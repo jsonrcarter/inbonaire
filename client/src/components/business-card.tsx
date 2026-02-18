@@ -8,6 +8,8 @@ import { useLocation } from "wouter";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme-minimal";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface BusinessCardProps {
   business: {
@@ -43,6 +45,7 @@ interface BusinessCardProps {
 export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   const handleCardClick = () => {
     navigate(`/business/${business.id}`);
@@ -157,7 +160,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         {business.isPremium && (
           <div className="absolute top-2 right-2">
             <Badge className="bg-orange-500 text-white text-xs font-bold px-2 py-1 shadow-lg">
-              PREMIUM
+              {t('businessProfile.featured', 'PREMIUM')}
             </Badge>
           </div>
         )}
@@ -177,7 +180,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"
             )}>
-              {business.description}
+              {business.description && <TranslatableText text={business.description} context="business description" />}
             </p>
           </div>
         </div>
@@ -237,7 +240,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                   : "bg-orange-500 text-white"
               )}
             >
-              {business.isOpen ? "Open" : "Closed"}
+              {business.isOpen ? t('businessProfile.openNow', 'Open') : t('businessProfile.closedNow', 'Closed')}
             </Badge>
           </div>
         )}
@@ -246,8 +249,8 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         {(() => {
           const indicators: { icon: any; label: string; available: boolean }[] = [];
           
-          if (business.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift', available: true });
-          if (business.hasBookingCalendar || business.hasTableReservation) indicators.push({ icon: Calendar, label: 'Booking', available: true });
+          if (business.giftsEnabled) indicators.push({ icon: Gift, label: t('businessProfile.share', 'Gift'), available: true });
+          if (business.hasBookingCalendar || business.hasTableReservation) indicators.push({ icon: Calendar, label: t('businessProfile.booking', 'Booking'), available: true });
           
           if (indicators.length === 0) return null;
           
@@ -296,7 +299,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
               onClick={handleViewMenu}
             >
               <ChefHat className="h-4 w-4 mr-2" />
-              View Menu
+              {t('businessProfile.viewFullMenu', 'View Menu')}
             </Button>
           </div>
         )}

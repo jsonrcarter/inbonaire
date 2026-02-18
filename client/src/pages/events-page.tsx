@@ -1230,8 +1230,8 @@ export default function EventsPage() {
                     className="flex items-center gap-1 text-xs sm:text-sm border-2 data-[state=active]:border-cyan-500 data-[state=inactive]:border-cyan-500/30"
                   >
                     <Compass className="h-4 w-4" />
-                    <span className="hidden sm:inline">Tours & Attractions</span>
-                    <span className="sm:hidden">Tours</span>
+                    <span className="hidden sm:inline">{t('events.toursAttractions')}</span>
+                    <span className="sm:hidden">{t('events.tours')}</span>
                   </TabsTrigger>
                   <TabsTrigger 
                     value="upcoming" 
@@ -1239,14 +1239,14 @@ export default function EventsPage() {
                   >
                     <Calendar className="h-4 w-4" />
                     <span className="hidden sm:inline">{t('events.upcomingEvents', 'Upcoming Events')}</span>
-                    <span className="sm:hidden">Events</span>
+                    <span className="sm:hidden">{t('navigation.events')}</span>
                   </TabsTrigger>
                   <TabsTrigger 
                     value="vibes" 
                     className="flex items-center gap-1 text-xs sm:text-sm border-2 data-[state=active]:border-orange-500 data-[state=inactive]:border-orange-500/30"
                   >
                     <ImageIcon className="h-4 w-4" />
-                    Vibes
+                    {t('events.vibes')}
                   </TabsTrigger>
                 </TabsList>
 
@@ -1305,7 +1305,7 @@ export default function EventsPage() {
                       </div>
 
                       <div>
-                        <label className="text-sm font-medium mb-2 block">Distance</label>
+                        <label className="text-sm font-medium mb-2 block">{t('events.distance')}</label>
                         <div className="flex gap-2">
                           <Button
                             variant={locationFilter === 'all' ? "default" : "outline"}
@@ -1313,7 +1313,7 @@ export default function EventsPage() {
                             onClick={() => setLocationFilter('all')}
                             className="text-xs"
                           >
-                            All Locations
+                            {t('events.allLocations')}
                           </Button>
                           <Button
                             variant={locationFilter === 'close' ? "default" : "outline"}
@@ -1322,7 +1322,7 @@ export default function EventsPage() {
                             className="text-xs"
                           >
                             <MapPin className="h-3 w-3 mr-1" />
-                            Within 2km
+                            {t('events.within2km')}
                           </Button>
                           <Button
                             variant={locationFilter === 'nearby' ? "default" : "outline"}
@@ -1331,13 +1331,13 @@ export default function EventsPage() {
                             className="text-xs"
                           >
                             <MapPin className="h-3 w-3 mr-1" />
-                            Within 5km
+                            {t('events.within5km')}
                           </Button>
                         </div>
                       </div>
 
                       <div>
-                        <label className="text-sm font-medium mb-2 block">When</label>
+                        <label className="text-sm font-medium mb-2 block">{t('events.when')}</label>
                         <div className="flex gap-2">
                           <Button
                             variant={dateFilter === 'all' ? "default" : "outline"}
@@ -1345,7 +1345,7 @@ export default function EventsPage() {
                             onClick={() => setDateFilter('all')}
                             className="text-xs"
                           >
-                            All Dates
+                            {t('events.allDates')}
                           </Button>
                           <Button
                             variant={dateFilter === 'today' ? "default" : "outline"}
@@ -1353,7 +1353,7 @@ export default function EventsPage() {
                             onClick={() => setDateFilter('today')}
                             className="text-xs"
                           >
-                            Today
+                            {t('events.today')}
                           </Button>
                           <Button
                             variant={dateFilter === 'this_week' ? "default" : "outline"}
@@ -1361,7 +1361,7 @@ export default function EventsPage() {
                             onClick={() => setDateFilter('this_week')}
                             className="text-xs"
                           >
-                            This Week
+                            {t('events.thisWeek')}
                           </Button>
                           <Button
                             variant={dateFilter === 'this_month' ? "default" : "outline"}
@@ -1369,14 +1369,14 @@ export default function EventsPage() {
                             onClick={() => setDateFilter('this_month')}
                             className="text-xs"
                           >
-                            This Month
+                            {t('events.thisMonth')}
                           </Button>
                         </div>
                       </div>
 
                       <div className="flex justify-between items-center pt-2 border-t">
                         <span className="text-sm text-muted-foreground">
-                          {filteredEvents.length} events found
+                          {filteredEvents.length} {t('events.eventsFound')}
                         </span>
                         <Button
                           variant="ghost"
@@ -1384,7 +1384,7 @@ export default function EventsPage() {
                           onClick={clearFilters}
                           className="text-xs"
                         >
-                          Clear All
+                          {t('events.clearAll')}
                         </Button>
                       </div>
                     </div>
@@ -1402,8 +1402,8 @@ export default function EventsPage() {
                   <div className="col-span-full text-center py-8">
                     <div className="text-muted-foreground">
                       <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <h3 className="text-lg font-medium mb-2">No events found</h3>
-                      <p className="text-sm">Try adjusting your filters or search terms</p>
+                      <h3 className="text-lg font-medium mb-2">{t('events.noEventsFound')}</h3>
+                      <p className="text-sm">{t('events.adjustFilters')}</p>
                     </div>
                   </div>
                 )}
@@ -1421,13 +1421,13 @@ export default function EventsPage() {
             <TabsContent value="happyhour">
               <div className="mb-3 flex items-start justify-between">
                 <div>
-                  <h2 className="text-xl font-bold">Happy Hour Club</h2>
-                  <p className="text-sm text-muted-foreground">Discover the best happy hour deals on Bonaire</p>
+                  <h2 className="text-xl font-bold">{t('events.happyHourClub')}</h2>
+                  <p className="text-sm text-muted-foreground">{t('events.happyHourDesc')}</p>
                 </div>
                 {(isAdminOrSupport || isRestaurantOwner) && (
                   <Button onClick={() => setShowAddHappyHour(true)} size="sm">
                     <Plus className="h-4 w-4 mr-1" />
-                    Add Listing
+                    {t('events.addListing')}
                   </Button>
                 )}
               </div>
@@ -1469,13 +1469,13 @@ export default function EventsPage() {
                               <div className="flex-1">
                                 <h3 className="font-semibold text-sm mb-1">{listing.title}</h3>
                                 <p className="text-xs text-muted-foreground mb-1">
-                                  {listing.businessName || "Local Restaurant"}
+                                  {listing.businessName || t('events.localRestaurant')}
                                 </p>
                                 <p className="text-xs text-muted-foreground line-clamp-2">{listing.description}</p>
                               </div>
                               <div className="flex flex-col items-end gap-1">
                                 <Badge className="text-xs bg-amber-500 text-white border-none">
-                                  Happy Hour
+                                  {t('events.happyHour')}
                                 </Badge>
                                 {listing.discountPercentage && (
                                   <Badge variant="outline" className="text-xs text-green-600 border-green-300">
@@ -1520,7 +1520,7 @@ export default function EventsPage() {
                                 }}
                               >
                                 <UserPlus className="h-3 w-3 mr-1" />
-                                Invite
+                                {t('events.invite')}
                               </Button>
                               <Button 
                                 size="sm" 
@@ -1531,7 +1531,7 @@ export default function EventsPage() {
                                   navigate(`/business/${listing.businessId || 1}`);
                                 }}
                               >
-                                Visit Page
+                                {t('events.visitPage')}
                               </Button>
                             </div>
                           </div>
@@ -1543,8 +1543,8 @@ export default function EventsPage() {
                   {happyHourEvents.length === 0 && (
                     <div className="text-center py-12 text-muted-foreground">
                       <Beer className="h-12 w-12 mx-auto mb-3 opacity-40" />
-                      <p>No happy hour listings yet</p>
-                      <p className="text-sm mt-1">Check back soon for deals from local restaurants!</p>
+                      <p>{t('events.noHappyHourListings')}</p>
+                      <p className="text-sm mt-1">{t('events.checkBackSoon')}</p>
                     </div>
                   )}
                 </div>
@@ -1560,7 +1560,7 @@ export default function EventsPage() {
             {/* CHALLENGES TAB */}
             <TabsContent value="challenges">
               <div className="mb-3">
-                <h2 className="text-xl font-bold">Community Challenges</h2>
+                <h2 className="text-xl font-bold">{t('events.communityChallenges')}</h2>
               </div>
 
               <div className="grid grid-cols-1 gap-4">
@@ -1589,19 +1589,19 @@ export default function EventsPage() {
         <DialogContent className="max-w-md bg-background text-foreground border">
           <DialogHeader>
             <DialogTitle className="text-foreground font-semibold text-lg">
-              Invite Friends to {selectedEventTitle}
+              {t('events.inviteFriendsTo')} {selectedEventTitle}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <h4 className="text-sm font-medium mb-2 text-foreground">Select Friends</h4>
+              <h4 className="text-sm font-medium mb-2 text-foreground">{t('events.selectFriends')}</h4>
               {/* Search Bar for Friends */}
               <div className="relative mb-3">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   type="search"
-                  placeholder="Search friends by name or ID..."
+                  placeholder={t('events.searchFriends')}
                   className="pl-10"
                   value={friendSearchQuery}
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
@@ -1714,31 +1714,31 @@ export default function EventsPage() {
                         }
                       }}
                     >
-                      Visit Business
+                      {t('events.visitBusiness')}
                     </Button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Time</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.time')}</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <Clock className="h-4 w-4" />
                           {selectedHappyHour.startTime} - {selectedHappyHour.endTime}
                         </p>
                       </div>
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Location</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.location')}</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <MapPin className="h-4 w-4" />
-                          {selectedHappyHour.location || selectedHappyHour.businessAddress || "See business page"}
+                          {selectedHappyHour.location || selectedHappyHour.businessAddress || t('events.visitPage')}
                         </p>
                       </div>
                     </div>
                     <div className="space-y-3">
                       {selectedHappyHour.drinkSpecials && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground">Drink Specials</h4>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.drinkSpecials')}</h4>
                           <p className="text-sm text-green-600 dark:text-green-400">
                             {selectedHappyHour.drinkSpecials}
                           </p>
@@ -1746,7 +1746,7 @@ export default function EventsPage() {
                       )}
                       {selectedHappyHour.foodSpecials && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground">Food Specials</h4>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.foodSpecials')}</h4>
                           <p className="text-sm text-green-600 dark:text-green-400">
                             {selectedHappyHour.foodSpecials}
                           </p>
@@ -1754,7 +1754,7 @@ export default function EventsPage() {
                       )}
                       {selectedHappyHour.daysOfWeek && selectedHappyHour.daysOfWeek.length > 0 && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground">Days</h4>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.days')}</h4>
                           <div className="flex flex-wrap gap-1 mt-1">
                             {selectedHappyHour.daysOfWeek.map((day: string) => (
                               <Badge key={day} variant="secondary" className="text-xs">
@@ -1778,7 +1778,7 @@ export default function EventsPage() {
                       }}
                     >
                       <Beer className="h-4 w-4 mr-2" />
-                      View Menu
+                      {t('events.viewMenu')}
                     </Button>
                     <Button 
                       variant="outline" 
@@ -1789,7 +1789,7 @@ export default function EventsPage() {
                       }}
                     >
                       <UserPlus className="h-4 w-4 mr-2" />
-                      Invite Friends
+                      {t('events.inviteFriends')}
                     </Button>
                   </div>
                 </div>
@@ -1807,12 +1807,12 @@ export default function EventsPage() {
               <DialogHeader>
                 <div className="flex items-center justify-between">
                   <DialogTitle className="text-xl text-foreground font-bold">
-                    {editingEvent ? 'Edit Event' : selectedEvent.title}
+                    {editingEvent ? t('events.editEvent') : selectedEvent.title}
                   </DialogTitle>
                   {canEditEvent(selectedEvent) && !editingEvent && (
                     <Button variant="outline" size="sm" onClick={() => startEditEvent(selectedEvent)}>
                       <Pencil className="h-4 w-4 mr-1" />
-                      Edit
+                      {t('events.edit')}
                     </Button>
                   )}
                 </div>
@@ -1821,46 +1821,46 @@ export default function EventsPage() {
               {editingEvent ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label>Title *</Label>
+                    <Label>{t('events.title')} *</Label>
                     <Input value={editEventData.title} onChange={(e) => setEditEventData(prev => ({ ...prev, title: e.target.value }))} maxLength={200} />
                   </div>
                   <div className="space-y-2">
-                    <Label>Description</Label>
+                    <Label>{t('events.description')}</Label>
                     <Textarea value={editEventData.description} onChange={(e) => setEditEventData(prev => ({ ...prev, description: e.target.value }))} rows={4} maxLength={2000} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Date & Time</Label>
+                      <Label>{t('events.dateTime')}</Label>
                       <Input type="datetime-local" value={editEventData.startDate} onChange={(e) => setEditEventData(prev => ({ ...prev, startDate: e.target.value }))} />
                     </div>
                     <div className="space-y-2">
-                      <Label>Category</Label>
+                      <Label>{t('events.category')}</Label>
                       <Input value={editEventData.category} onChange={(e) => setEditEventData(prev => ({ ...prev, category: e.target.value }))} placeholder="e.g., Music, Food, Sports" />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Location</Label>
+                    <Label>{t('events.location')}</Label>
                     <Input value={editEventData.location} onChange={(e) => setEditEventData(prev => ({ ...prev, location: e.target.value }))} />
                   </div>
                   <div className="space-y-2">
-                    <Label>Image URL</Label>
+                    <Label>{t('events.imageUrl')}</Label>
                     <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://..." />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Price ($)</Label>
+                      <Label>{t('events.price')} ($)</Label>
                       <Input type="number" min="0" step="0.01" value={editEventData.price} onChange={(e) => setEditEventData(prev => ({ ...prev, price: e.target.value }))} placeholder="0 for free" />
                     </div>
                     <div className="space-y-2">
-                      <Label>Ticket Link</Label>
+                      <Label>{t('events.ticketLink')}</Label>
                       <Input value={editEventData.ticketLink} onChange={(e) => setEditEventData(prev => ({ ...prev, ticketLink: e.target.value }))} placeholder="https://..." />
                     </div>
                   </div>
                   <div className="flex gap-2 pt-2">
-                    <Button variant="outline" onClick={() => setEditingEvent(false)} className="flex-1">Cancel</Button>
+                    <Button variant="outline" onClick={() => setEditingEvent(false)} className="flex-1">{t('common.cancel')}</Button>
                     <Button onClick={handleSaveEvent} disabled={updateEventMutation.isPending} className="flex-1">
                       {updateEventMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                      Save Changes
+                      {t('events.saveChanges')}
                     </Button>
                   </div>
                 </div>
@@ -1885,7 +1885,7 @@ export default function EventsPage() {
 
                 <div className="flex-1 space-y-6">
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">About This Event</h3>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('events.aboutThisEvent')}</h3>
                     <p className="text-muted-foreground">{selectedEvent.description}</p>
                   </div>
 
@@ -1903,21 +1903,21 @@ export default function EventsPage() {
                         }
                       }}
                     >
-                      Visit Business
+                      {t('events.visitBusiness')}
                     </Button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Date & Time</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.dateTime')}</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <Calendar className="h-4 w-4" />
                           {format(selectedEvent.date, "MMM d, yyyy")} at {selectedEvent.time}
                         </p>
                       </div>
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Location</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.location')}</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <MapPin className="h-4 w-4" />
                           {selectedEvent.location}
@@ -1927,9 +1927,9 @@ export default function EventsPage() {
                     <div className="space-y-3">
                       {selectedEvent.price !== undefined && selectedEvent.price !== null && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground">Price</h4>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.price')}</h4>
                           {selectedEvent.price === 0 ? (
-                            <Badge className="bg-green-500 hover:bg-green-600 text-white text-sm">FREE EVENT</Badge>
+                            <Badge className="bg-green-500 hover:bg-green-600 text-white text-sm">{t('events.freeEvent')}</Badge>
                           ) : (
                             <p className="text-sm font-medium text-green-600 dark:text-green-400">
                               ${selectedEvent.price}
@@ -1938,9 +1938,9 @@ export default function EventsPage() {
                         </div>
                       )}
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Availability</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.availability')}</h4>
                         <p className="text-sm text-muted-foreground">
-                          {selectedEvent.ticketsAvailable ? 'Tickets Available' : 'Sold Out'}
+                          {selectedEvent.ticketsAvailable ? t('events.ticketsAvailable') : t('events.soldOut')}
                         </p>
                       </div>
                     </div>
@@ -1957,7 +1957,7 @@ export default function EventsPage() {
                           }}
                         >
                           <Ticket className="h-4 w-4 mr-2" />
-                          Buy Ticket - ${selectedEvent.price}
+                          {t('events.buyTicket')} - ${selectedEvent.price}
                         </Button>
                       ) : (
                         <Button 
@@ -1969,7 +1969,7 @@ export default function EventsPage() {
                           disabled={joinEventMutation.isPending}
                         >
                           <Check className="h-4 w-4 mr-2" />
-                          {joinEventMutation.isPending ? 'Joining...' : 'Join Event'}
+                          {joinEventMutation.isPending ? t('events.joining') : t('events.joinEvent')}
                         </Button>
                       )
                     ) : (
@@ -1978,7 +1978,7 @@ export default function EventsPage() {
                         variant="secondary"
                         disabled
                       >
-                        Sold Out
+                        {t('events.soldOut')}
                       </Button>
                     )}
                     <Button 
@@ -1990,7 +1990,7 @@ export default function EventsPage() {
                       }}
                     >
                       <UserPlus className="h-4 w-4 mr-2" />
-                      Invite Friends
+                      {t('events.inviteFriends')}
                     </Button>
                     <Button
                       variant="outline"
@@ -1998,8 +1998,8 @@ export default function EventsPage() {
                       onClick={() => {
                         if (!user) {
                           toast({
-                            title: "Sign in Required",
-                            description: "Please sign in to add events to your wishlist",
+                            title: t('events.signInRequired'),
+                            description: t('events.signInWishlist'),
                             variant: "destructive"
                           });
                           return;
@@ -2060,7 +2060,7 @@ export default function EventsPage() {
                 {/* Right Side - All Details */}
                 <div className="flex-1 space-y-6">
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">About This Challenge</h3>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('events.aboutThisChallenge')}</h3>
                     <p className="text-muted-foreground">{selectedChallenge.fullDescription}</p>
                   </div>
 
@@ -2090,23 +2090,23 @@ export default function EventsPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Location</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.location')}</h4>
                         <p className="text-sm text-muted-foreground">{selectedChallenge.location}</p>
                       </div>
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Participants</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.participants')}</h4>
                         <p className="text-sm text-muted-foreground">
-                          {selectedChallenge.participants}/{selectedChallenge.maxParticipants} joined
+                          {selectedChallenge.participants}/{selectedChallenge.maxParticipants} {t('events.joined')}
                         </p>
                       </div>
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Prize</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.prize')}</h4>
                         <p className="text-sm font-medium text-green-600 dark:text-green-400">{selectedChallenge.prize}</p>
                       </div>
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Ends</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('events.ends')}</h4>
                         <p className="text-sm text-muted-foreground">
                           {format(selectedChallenge.endDate, "MMM d, yyyy 'at' h:mm a")}
                         </p>
@@ -2116,7 +2116,7 @@ export default function EventsPage() {
 
                   {selectedChallenge.rules && (
                     <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Rules & Requirements</h3>
+                      <h3 className="font-semibold mb-2 text-foreground">{t('events.rulesRequirements')}</h3>
                       <ul className="space-y-1">
                         {selectedChallenge.rules.map((rule: string, index: number) => (
                           <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
@@ -2130,7 +2130,7 @@ export default function EventsPage() {
 
                   {selectedChallenge.prizes && (
                     <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Prizes & Rewards</h3>
+                      <h3 className="font-semibold mb-2 text-foreground">{t('events.prizesRewards')}</h3>
                       <ul className="space-y-1">
                         {selectedChallenge.prizes.map((prize: string, index: number) => (
                           <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
@@ -2154,7 +2154,7 @@ export default function EventsPage() {
                       disabled={joinChallengeMutation.isPending || selectedChallenge.status !== 'ACTIVE'}
                     >
                       <Target className="h-4 w-4 mr-2" />
-                      {selectedChallenge.isParticipating ? 'You\'re Participating' : 'Join Challenge'}
+                      {selectedChallenge.isParticipating ? t('events.youreParticipating') : t('events.joinChallenge')}
                     </Button>
                     <Button 
                       variant="outline" 
@@ -2165,7 +2165,7 @@ export default function EventsPage() {
                       }}
                     >
                       <UserPlus className="h-4 w-4 mr-2" />
-                      Invite Friends
+                      {t('events.inviteFriends')}
                     </Button>
                   </div>
                 </div>

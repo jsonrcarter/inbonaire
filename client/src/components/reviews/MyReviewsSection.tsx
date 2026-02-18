@@ -14,6 +14,8 @@ import { ReviewCard } from "./ReviewCard";
 import { ReviewDetailPopup } from "./ReviewDetailPopup";
 import { ReviewForm } from "./ReviewForm";
 import { formatDistanceToNow } from "date-fns";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface ReviewMedia {
   id: number;
@@ -55,6 +57,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
   const [deletingReviewId, setDeletingReviewId] = useState<number | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
 
   const { data: reviews, isLoading } = useQuery<Review[]>({
     queryKey: ['/api/users', userId, 'reviews'],
@@ -73,14 +76,14 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
       queryClient.invalidateQueries({ queryKey: ['/api/users', userId, 'reviews'] });
       setEditingReview(null);
       toast({
-        title: "Review updated",
-        description: "Your review has been updated successfully"
+        title: t('businessProfile.reviews', 'Review updated'),
+        description: t('common.success', 'Your review has been updated successfully')
       });
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to update review",
+        title: t('common.error', 'Error'),
+        description: t('common.error', 'Failed to update review'),
         variant: "destructive"
       });
     }
@@ -95,14 +98,14 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
       setDeletingReviewId(null);
       setSelectedReview(null);
       toast({
-        title: "Review deleted",
-        description: "Your review has been removed"
+        title: t('businessProfile.reviews', 'Review deleted'),
+        description: t('common.success', 'Your review has been removed')
       });
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to delete review",
+        title: t('common.error', 'Error'),
+        description: t('common.error', 'Failed to delete review'),
         variant: "destructive"
       });
     }
@@ -125,7 +128,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <MessageSquare className="h-5 w-5" />
-            {isOwnProfile ? "My Reviews" : "Reviews"}
+            {isOwnProfile ? t('businessProfile.customerReviews', 'My Reviews') : t('businessProfile.reviews', 'Reviews')}
             {reviews && reviews.length > 0 && (
               <Badge variant="secondary" className="ml-2">{reviews.length}</Badge>
             )}
@@ -165,7 +168,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <span className="font-medium truncate">
-                            {review.business?.name || "Unknown Business"}
+                            {review.business?.name || t('common.unknown', 'Unknown Business')}
                           </span>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
                             {formatDistanceToNow(new Date(review.createdAt), { addSuffix: true })}
@@ -181,7 +184,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
                         
                         {review.comment && (
                           <p className="text-sm text-muted-foreground line-clamp-2">
-                            {review.comment}
+                            <TranslatableText text={review.comment} context="customer review" />
                           </p>
                         )}
                         
@@ -193,7 +196,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
                               onClick={() => setEditingReview(review)}
                             >
                               <Edit2 className="h-3 w-3 mr-1" />
-                              Edit
+                              {t('common.edit', 'Edit')}
                             </Button>
                             <Button 
                               size="sm" 
@@ -201,7 +204,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
                               onClick={() => setDeletingReviewId(review.id)}
                             >
                               <Trash2 className="h-3 w-3 mr-1" />
-                              Delete
+                              {t('common.delete', 'Delete')}
                             </Button>
                           </div>
                         )}
@@ -214,7 +217,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
           ) : (
             <div className="text-center py-8 text-muted-foreground">
               <MessageSquare className="h-10 w-10 mx-auto mb-2 opacity-50" />
-              <p>{isOwnProfile ? "You haven't written any reviews yet" : "No reviews yet"}</p>
+              <p>{isOwnProfile ? t('businessProfile.noReviews', "You haven't written any reviews yet") : t('businessProfile.noReviews', 'No reviews yet')}</p>
             </div>
           )}
         </CardContent>
@@ -232,7 +235,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
       <Dialog open={!!editingReview} onOpenChange={(open) => !open && setEditingReview(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Review</DialogTitle>
+            <DialogTitle>{t('common.edit', 'Edit Review')}</DialogTitle>
           </DialogHeader>
           {editingReview && (
             <ReviewForm
@@ -256,18 +259,18 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
       <AlertDialog open={!!deletingReviewId} onOpenChange={(open) => !open && setDeletingReviewId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Review</AlertDialogTitle>
+            <AlertDialogTitle>{t('common.delete', 'Delete Review')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this review? This action cannot be undone.
+              {t('common.confirmDelete', 'Are you sure you want to delete this review? This action cannot be undone.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deletingReviewId && deleteReviewMutation.mutate(deletingReviewId)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteReviewMutation.isPending ? "Deleting..." : "Delete"}
+              {deleteReviewMutation.isPending ? t('common.pleaseWait', 'Deleting...') : t('common.delete', 'Delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -969,7 +969,7 @@ export default function ProfilePage() {
               ) : (
                 <Camera className="h-4 w-4" />
               )}
-              {(user as any)?.bannerImage ? 'Change Banner' : 'Add Banner'}
+              {(user as any)?.bannerImage ? t('profile.changeBanner', 'Change Banner') : t('profile.changeBanner', 'Add Banner')}
             </Button>
           </div>
         </div>
@@ -1011,7 +1011,7 @@ export default function ProfilePage() {
                     onClick={() => saveDisplayNameMutation.mutate(editedDisplayName)}
                     disabled={saveDisplayNameMutation.isPending}
                   >
-                    {saveDisplayNameMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                    {saveDisplayNameMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('common.save', 'Save')}
                   </Button>
                   <Button
                     size="sm"
@@ -1021,7 +1021,7 @@ export default function ProfilePage() {
                       setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
                     }}
                   >
-                    Cancel
+                    {t('common.cancel', 'Cancel')}
                   </Button>
                 </div>
               ) : (
@@ -1075,23 +1075,23 @@ export default function ProfilePage() {
           <TabsList className="grid w-full grid-cols-5 h-auto">
             <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <User className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">Profile</span>
+              <span className="text-xs sm:text-sm">{t('navigation.profile', 'Profile')}</span>
             </TabsTrigger>
             <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <LayoutDashboard className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">Dashboard</span>
+              <span className="text-xs sm:text-sm">{t('profile.dashboard', 'Dashboard')}</span>
             </TabsTrigger>
             <TabsTrigger value="wallet" data-testid="tab-wallet" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <Wallet className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">Wallet</span>
+              <span className="text-xs sm:text-sm">{t('profile.inWallet', 'inWallet')}</span>
             </TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <Settings className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">Settings</span>
+              <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
             </TabsTrigger>
             <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <MessageSquare className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">Messages</span>
+              <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1107,7 +1107,7 @@ export default function ProfilePage() {
                 <p className="text-2xl font-bold">{favorites.length}</p>
                 <p className="text-xs text-muted-foreground">{t('profile.favorites')}</p>
                 <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowFavoritesPopup(true); }}>
-                  Open Favorites
+                  {t('profile.favorites', 'Favorites')}
                 </Button>
               </Card>
               <Card 
@@ -1117,9 +1117,9 @@ export default function ProfilePage() {
               >
                 <Star className="h-6 w-6 mx-auto mb-2 text-amber-500" />
                 <p className="text-2xl font-bold">{wishlistItems.length}</p>
-                <p className="text-xs text-muted-foreground">Wishlist</p>
+                <p className="text-xs text-muted-foreground">{t('navigation.wishlist', 'Wishlist')}</p>
                 <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowWishlistPopup(true); }}>
-                  Open Wishlist
+                  {t('navigation.wishlist', 'Wishlist')}
                 </Button>
               </Card>
               <Card 
@@ -1129,9 +1129,9 @@ export default function ProfilePage() {
               >
                 <Trophy className="h-6 w-6 mx-auto mb-2 text-yellow-500" />
                 <p className="text-2xl font-bold">{challenges.length}</p>
-                <p className="text-xs text-muted-foreground">Challenges</p>
+                <p className="text-xs text-muted-foreground">{t('events.challenges', 'Challenges')}</p>
                 <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowChallengesPopup(true); }}>
-                  Browse Challenges
+                  {t('events.challenges', 'Challenges')}
                 </Button>
               </Card>
               <Card 
@@ -1141,9 +1141,9 @@ export default function ProfilePage() {
               >
                 <Calendar className="h-6 w-6 mx-auto mb-2 text-green-500" />
                 <p className="text-2xl font-bold">{confirmedEvents.length}</p>
-                <p className="text-xs text-muted-foreground">Confirmed Events</p>
+                <p className="text-xs text-muted-foreground">{t('events.upcomingEvents', 'Confirmed Events')}</p>
                 <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowConfirmedEventsPopup(true); }}>
-                  View Events
+                  {t('events.upcomingEvents', 'View Events')}
                 </Button>
               </Card>
             </div>
@@ -1164,8 +1164,8 @@ export default function ProfilePage() {
                         )}
                       </div>
                       <div>
-                        <CardTitle className="text-lg">Gift & Invite Requests</CardTitle>
-                        <CardDescription>{pendingGiftsCount} pending</CardDescription>
+                        <CardTitle className="text-lg">{t('profile.giftRequests', 'Gift & Invite Requests')}</CardTitle>
+                        <CardDescription>{pendingGiftsCount} {t('orders.pending', 'pending')}</CardDescription>
                       </div>
                     </div>
                   </div>
@@ -1185,7 +1185,7 @@ export default function ProfilePage() {
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground text-center py-2">No pending gift requests</p>
+                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingGifts', 'No pending gift requests')}</p>
                     )}
                   </div>
                 </CardContent>
@@ -1204,8 +1204,8 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div>
-                      <CardTitle className="text-lg">Friend Requests</CardTitle>
-                      <CardDescription>{pendingRequests.length} pending</CardDescription>
+                      <CardTitle className="text-lg">{t('profile.friendRequests', 'Friend Requests')}</CardTitle>
+                      <CardDescription>{pendingRequests.length} {t('orders.pending', 'pending')}</CardDescription>
                     </div>
                   </div>
                 </CardHeader>
@@ -1232,7 +1232,7 @@ export default function ProfilePage() {
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground text-center py-2">No pending friend requests</p>
+                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingFriendRequests', 'No pending friend requests')}</p>
                     )}
                   </div>
                 </CardContent>
@@ -1253,12 +1253,12 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div>
-                      <CardTitle className="text-lg">Active Pool Shares</CardTitle>
+                      <CardTitle className="text-lg">{t('profile.activePoolShares', 'Active Pool Shares')}</CardTitle>
                       <CardDescription>{activePools.length} active pools{poolInvites.length > 0 ? `, ${poolInvites.length} pending invite${poolInvites.length > 1 ? 's' : ''}` : ''}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setShowPoolSharePopup(true)}>
-                    View All
+                    {t('common.viewAll', 'View All')}
                   </Button>
                 </div>
               </CardHeader>
@@ -1271,8 +1271,8 @@ export default function ProfilePage() {
                   </div>
                 ) : activePools.length === 0 && poolInvites.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No active pools</p>
-                    <p className="text-xs mt-1">Create a pool to split payments with friends!</p>
+                    <p className="text-sm">{t('profile.noActivePools', 'No active pools')}</p>
+                    <p className="text-xs mt-1">{t('profile.startPoolHint', 'Create a pool to split payments with friends!')}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1285,8 +1285,8 @@ export default function ProfilePage() {
                         </div>
                         <p className="text-xs text-muted-foreground">From: {invite.inviterName}</p>
                         <div className="flex gap-2">
-                          <Button size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, true)}>Accept</Button>
-                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, false)}>Decline</Button>
+                          <Button size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, true)}>{t('common.accept', 'Accept')}</Button>
+                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, false)}>{t('common.decline', 'Decline')}</Button>
                         </div>
                       </div>
                     ))}
@@ -1329,12 +1329,12 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <ShoppingBag className="h-6 w-6 text-blue-500" />
                     <div>
-                      <CardTitle className="text-lg">Recent Orders</CardTitle>
-                      <CardDescription>{orders.length} orders</CardDescription>
+                      <CardTitle className="text-lg">{t('profile.recentActivity', 'Recent Orders')}</CardTitle>
+                      <CardDescription>{orders.length} {t('navigation.orders', 'orders')}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => navigate('/orders')}>
-                    View All
+                    {t('profile.viewAllOrders', 'View All')}
                   </Button>
                 </div>
               </CardHeader>
@@ -1347,7 +1347,7 @@ export default function ProfilePage() {
                   </div>
                 ) : orders.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No orders yet</p>
+                    <p className="text-sm">{t('orders.noOrders', 'No orders yet')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1379,12 +1379,12 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div>
-                      <CardTitle className="text-lg">My Tickets</CardTitle>
-                      <CardDescription>{tickets.length} tickets</CardDescription>
+                      <CardTitle className="text-lg">{t('profile.tickets', 'My Tickets')}</CardTitle>
+                      <CardDescription>{tickets.length} {t('profile.tickets', 'tickets')}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setShowTicketsPopup(true)}>
-                    View All
+                    {t('common.viewAll', 'View All')}
                   </Button>
                 </div>
               </CardHeader>
@@ -1397,9 +1397,9 @@ export default function ProfilePage() {
                   </div>
                 ) : tickets.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No tickets purchased yet</p>
+                    <p className="text-sm">{t('profile.noTickets', 'No tickets purchased yet')}</p>
                     <Button className="mt-2" variant="outline" size="sm" onClick={() => navigate('/events')}>
-                      Browse Events
+                      {t('events.upcomingEvents', 'Browse Events')}
                     </Button>
                   </div>
                 ) : (
@@ -1450,7 +1450,7 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div>
-                      <CardTitle className="text-lg">Booking Confirmations</CardTitle>
+                      <CardTitle className="text-lg">{t('profile.bookingConfirmations', 'Booking Confirmations')}</CardTitle>
                       <CardDescription>{upcomingBookings.length} upcoming</CardDescription>
                     </div>
                   </div>
@@ -1465,8 +1465,8 @@ export default function ProfilePage() {
                   </div>
                 ) : upcomingBookings.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No upcoming bookings</p>
-                    <p className="text-xs mt-1">Book appointments and reservations from business pages</p>
+                    <p className="text-sm">{t('profile.noUpcomingBookings', 'No upcoming bookings')}</p>
+                    <p className="text-xs mt-1">{t('profile.bookAppointmentsHint', 'Book appointments and reservations from business pages')}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1497,7 +1497,7 @@ export default function ProfilePage() {
                           {isWithin12Hours && (
                             <div className="mt-2 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
                               <Clock className="h-3 w-3" />
-                              <span>Coming up soon!</span>
+                              <span>{t('profile.comingUpSoon', 'Coming up soon!')}</span>
                             </div>
                           )}
                         </div>
@@ -1515,12 +1515,12 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <Trophy className="h-6 w-6 text-yellow-500" />
                     <div>
-                      <CardTitle className="text-lg">Active Challenges</CardTitle>
+                      <CardTitle className="text-lg">{t('events.challenges', 'Active Challenges')}</CardTitle>
                       <CardDescription>{challenges.length} challenges</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => navigate('/challenges')}>
-                    Browse
+                    {t('common.browse', 'Browse')}
                   </Button>
                 </div>
               </CardHeader>
@@ -1533,7 +1533,7 @@ export default function ProfilePage() {
                   </div>
                 ) : challenges.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No active challenges</p>
+                    <p className="text-sm">{t('profile.noActiveChallenges', 'No active challenges')}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1544,7 +1544,7 @@ export default function ProfilePage() {
                           <p className="font-medium text-sm">{challenge.title}</p>
                           <div className="mt-2 space-y-1">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="text-muted-foreground">Progress</span>
+                              <span className="text-muted-foreground">{t('profile.progress', 'Progress')}</span>
                               <span>{progress}%</span>
                             </div>
                             <Progress value={progress} className="h-2" />
@@ -1564,7 +1564,7 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <Calendar className="h-6 w-6 text-green-500" />
                     <div>
-                      <CardTitle className="text-lg">Upcoming Events</CardTitle>
+                      <CardTitle className="text-lg">{t('events.upcomingEvents', 'Upcoming Events')}</CardTitle>
                       <CardDescription>{confirmedEvents.length} confirmed</CardDescription>
                     </div>
                   </div>
@@ -1573,8 +1573,8 @@ export default function ProfilePage() {
               <CardContent>
                 {confirmedEvents.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No confirmed events</p>
-                    <p className="text-xs mt-1">Purchase tickets to see your events here</p>
+                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
+                    <p className="text-xs mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to see your events here')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1610,8 +1610,8 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <Users className="h-6 w-6 text-indigo-500" />
                     <div>
-                      <CardTitle className="text-lg">Friends</CardTitle>
-                      <CardDescription>{friends.length} friends</CardDescription>
+                      <CardTitle className="text-lg">{t('profile.friends', 'Friends')}</CardTitle>
+                      <CardDescription>{friends.length} {t('profile.friends', 'friends')}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setShowAddFriendDialog(true)}>
@@ -1664,7 +1664,7 @@ export default function ProfilePage() {
                       {isSearching ? (
                         <div className="flex items-center justify-center p-4">
                           <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          <span className="text-sm">Searching...</span>
+                          <span className="text-sm">{t('common.searching', 'Searching...')}</span>
                         </div>
                       ) : (searchResults as any[]).length === 0 ? (
                         <div className="text-center p-4">
@@ -1742,7 +1742,7 @@ export default function ProfilePage() {
                   </div>
                 ) : friends.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No friends yet</p>
+                    <p className="text-sm">{t('profile.noFriendsYet', 'No friends yet')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1790,7 +1790,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Heart className="h-5 w-5 text-red-500" />
-                    <CardTitle className="text-lg">Favorites</CardTitle>
+                    <CardTitle className="text-lg">{t('profile.favorites', 'Favorites')}</CardTitle>
                     <Badge variant="secondary">{favorites.length}</Badge>
                   </div>
                 </div>
@@ -1805,7 +1805,7 @@ export default function ProfilePage() {
                 ) : favorites.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <Heart className="h-10 w-10 mx-auto mb-2 opacity-20" />
-                    <p className="text-sm">No favorites yet</p>
+                    <p className="text-sm">{t('favorites.noFavorites', 'No favorites yet')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1862,7 +1862,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Star className="h-5 w-5 text-yellow-500" />
-                    <CardTitle className="text-lg">Wishlist</CardTitle>
+                    <CardTitle className="text-lg">{t('navigation.wishlist', 'Wishlist')}</CardTitle>
                     <Badge variant="secondary">{wishlistItems.length}</Badge>
                   </div>
                 </div>
@@ -1871,7 +1871,7 @@ export default function ProfilePage() {
                 {wishlistItems.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <Star className="h-10 w-10 mx-auto mb-2 opacity-20" />
-                    <p className="text-sm">No wishlist items yet</p>
+                    <p className="text-sm">{t('profile.noWishlistItems', 'No wishlist items yet')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1910,7 +1910,7 @@ export default function ProfilePage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <Trophy className="h-5 w-5 text-yellow-500" />
-                  <CardTitle className="text-lg">Challenges</CardTitle>
+                  <CardTitle className="text-lg">{t('events.challenges', 'Challenges')}</CardTitle>
                   <Badge variant="secondary">{challenges.length}</Badge>
                 </div>
               </CardHeader>
@@ -1919,7 +1919,7 @@ export default function ProfilePage() {
                   <Skeleton className="h-24 w-full" />
                 ) : challenges.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No challenges joined</p>
+                    <p className="text-sm">{t('profile.noChallengesJoined', 'No challenges joined')}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1964,15 +1964,15 @@ export default function ProfilePage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <Calendar className="h-5 w-5 text-green-500" />
-                  <CardTitle className="text-lg">Confirmed Events</CardTitle>
+                  <CardTitle className="text-lg">{t('events.upcomingEvents', 'Confirmed Events')}</CardTitle>
                   <Badge variant="secondary">{confirmedEvents.length}</Badge>
                 </div>
-                <CardDescription>Only shows events with purchased tickets</CardDescription>
+                <CardDescription>{t('profile.onlyPurchasedTickets', 'Only shows events with purchased tickets')}</CardDescription>
               </CardHeader>
               <CardContent>
                 {confirmedEvents.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No confirmed events</p>
+                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -2006,8 +2006,8 @@ export default function ProfilePage() {
             {/* Profile Visibility */}
             <Card>
               <CardHeader>
-                <CardTitle>Profile Visibility</CardTitle>
-                <CardDescription>Control who can find and view your profile</CardDescription>
+                <CardTitle>{t('settings.profileVisibility', 'Profile Visibility')}</CardTitle>
+                <CardDescription>{t('profile.controlVisibility', 'Control who can find and view your profile')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-3 gap-2">
@@ -2018,7 +2018,7 @@ export default function ProfilePage() {
                     data-testid="button-visibility-public"
                   >
                     <Globe className="h-5 w-5" />
-                    <span className="text-xs">Public</span>
+                    <span className="text-xs">{t('settings.public', 'Public')}</span>
                   </Button>
                   <Button
                     variant={profileVisibility === 'FRIENDS_ONLY' ? 'default' : 'outline'}
@@ -2027,7 +2027,7 @@ export default function ProfilePage() {
                     data-testid="button-visibility-friends"
                   >
                     <Users className="h-5 w-5" />
-                    <span className="text-xs">Friends Only</span>
+                    <span className="text-xs">{t('settings.friendsOnly', 'Friends Only')}</span>
                   </Button>
                   <Button
                     variant={profileVisibility === 'PRIVATE' ? 'default' : 'outline'}
@@ -2036,13 +2036,13 @@ export default function ProfilePage() {
                     data-testid="button-visibility-private"
                   >
                     <Lock className="h-5 w-5" />
-                    <span className="text-xs">Private</span>
+                    <span className="text-xs">{t('settings.private', 'Private')}</span>
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
-                  {profileVisibility === 'PUBLIC' && "Anyone can find and view your profile"}
-                  {profileVisibility === 'FRIENDS_ONLY' && "Only friends can view your profile"}
-                  {profileVisibility === 'PRIVATE' && "No one can view your profile except you"}
+                  {profileVisibility === 'PUBLIC' && t('profile.visibilityPublicDesc', 'Anyone can find and view your profile')}
+                  {profileVisibility === 'FRIENDS_ONLY' && t('profile.visibilityFriendsDesc', 'Only friends can view your profile')}
+                  {profileVisibility === 'PRIVATE' && t('profile.visibilityPrivateDesc', 'No one can view your profile except you')}
                 </p>
               </CardContent>
             </Card>
@@ -2050,8 +2050,8 @@ export default function ProfilePage() {
             {/* Language Settings */}
             <Card>
               <CardHeader>
-                <CardTitle>Language</CardTitle>
-                <CardDescription>Choose your preferred language</CardDescription>
+                <CardTitle>{t('profile.language', 'Language')}</CardTitle>
+                <CardDescription>{t('profile.chooseLanguage', 'Choose your preferred language')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button
@@ -2062,7 +2062,7 @@ export default function ProfilePage() {
                 >
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4" />
-                    <span>Language Settings</span>
+                    <span>{t('settings.locationSettings', 'Language Settings')}</span>
                   </div>
                   <span className="text-muted-foreground">English</span>
                 </Button>
@@ -2072,8 +2072,8 @@ export default function ProfilePage() {
             {/* Notifications */}
             <Card>
               <CardHeader>
-                <CardTitle>Notifications</CardTitle>
-                <CardDescription>Manage your notification preferences</CardDescription>
+                <CardTitle>{t('profile.notifications', 'Notifications')}</CardTitle>
+                <CardDescription>{t('profile.manageNotifications', 'Manage your notification preferences')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button
@@ -2084,7 +2084,7 @@ export default function ProfilePage() {
                 >
                   <div className="flex items-center gap-2">
                     <Bell className="h-4 w-4" />
-                    <span>Notification Settings</span>
+                    <span>{t('settings.notificationSettings', 'Notification Settings')}</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>
@@ -2095,9 +2095,9 @@ export default function ProfilePage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <LifeBuoy className="h-5 w-5" />
-                  Help & Support
+                  {t('profile.help', 'Help & Support')}
                 </CardTitle>
-                <CardDescription>Submit a support ticket or view your existing tickets</CardDescription>
+                <CardDescription>{t('profile.submitOrViewTickets', 'Submit a support ticket or view your existing tickets')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <Button
@@ -2107,7 +2107,7 @@ export default function ProfilePage() {
                   data-testid="button-submit-ticket"
                 >
                   <HelpCircle className="mr-2 h-4 w-4" />
-                  Submit Support Ticket
+                  {t('profile.submitSupportTicket', 'Submit Support Ticket')}
                 </Button>
 
                 {loadingSupportTickets ? (
@@ -2117,7 +2117,7 @@ export default function ProfilePage() {
                   </div>
                 ) : supportTickets.length > 0 ? (
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-muted-foreground">My Tickets</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground">{t('profile.tickets', 'My Tickets')}</h4>
                     {supportTickets.map((ticket: any) => (
                       <div key={ticket.id} className="flex items-center justify-between p-3 rounded-lg border">
                         <div className="flex-1 min-w-0">
@@ -2139,7 +2139,7 @@ export default function ProfilePage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground text-center py-2">No tickets submitted yet</p>
+                  <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noTicketsSubmitted', 'No tickets submitted yet')}</p>
                 )}
               </CardContent>
             </Card>
@@ -2147,12 +2147,12 @@ export default function ProfilePage() {
             <Dialog open={showSupportDialog} onOpenChange={setShowSupportDialog}>
               <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                  <DialogTitle>Submit Support Ticket</DialogTitle>
-                  <DialogDescription>Describe your issue and we'll get back to you as soon as possible.</DialogDescription>
+                  <DialogTitle>{t('profile.submitSupportTicket', 'Submit Support Ticket')}</DialogTitle>
+                  <DialogDescription>{t('profile.supportTicketDesc', "Describe your issue and we'll get back to you as soon as possible.")}</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
-                    <Label htmlFor="ticket-subject">Subject</Label>
+                    <Label htmlFor="ticket-subject">{t('profile.subject', 'Subject')}</Label>
                     <Input
                       id="ticket-subject"
                       placeholder="Brief description of your issue"
@@ -2161,7 +2161,7 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="ticket-category">Category</Label>
+                    <Label htmlFor="ticket-category">{t('profile.category', 'Category')}</Label>
                     <Select value={ticketCategory} onValueChange={setTicketCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a category" />
@@ -2176,7 +2176,7 @@ export default function ProfilePage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="ticket-message">Message</Label>
+                    <Label htmlFor="ticket-message">{t('navigation.messages', 'Message')}</Label>
                     <Textarea
                       id="ticket-message"
                       placeholder="Describe your issue in detail..."
@@ -2208,7 +2208,7 @@ export default function ProfilePage() {
                     ) : (
                       <Send className="mr-2 h-4 w-4" />
                     )}
-                    Submit Ticket
+                    {t('common.submit', 'Submit Ticket')}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -2217,8 +2217,8 @@ export default function ProfilePage() {
             {/* Session Card - Logout */}
             <Card>
               <CardHeader>
-                <CardTitle>Session</CardTitle>
-                <CardDescription>Manage your current session</CardDescription>
+                <CardTitle>{t('profile.session', 'Session')}</CardTitle>
+                <CardDescription>{t('profile.manageSession', 'Manage your current session')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button
@@ -2233,7 +2233,7 @@ export default function ProfilePage() {
                   ) : (
                     <LogOut className="mr-2 h-4 w-4" />
                   )}
-                  Log Out
+                  {t('auth.logout', 'Log Out')}
                 </Button>
               </CardContent>
             </Card>
@@ -2243,9 +2243,9 @@ export default function ProfilePage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="h-5 w-5" />
-                  Security & Account
+                  {t('settings.security', 'Security & Account')}
                 </CardTitle>
-                <CardDescription>Change password or delete your account</CardDescription>
+                <CardDescription>{t('profile.securityDesc', 'Change password or delete your account')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <Button
@@ -2258,7 +2258,7 @@ export default function ProfilePage() {
                   data-testid="button-change-password"
                 >
                   <Lock className="mr-2 h-4 w-4" />
-                  Change Password
+                  {t('settings.changePassword', 'Change Password')}
                 </Button>
 
                 <Separator />
@@ -2273,7 +2273,7 @@ export default function ProfilePage() {
                   data-testid="button-delete-account"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Delete Account
+                  {t('settings.deleteAccount', 'Delete Account')}
                 </Button>
               </CardContent>
             </Card>
@@ -2291,8 +2291,8 @@ export default function ProfilePage() {
                 <div className="flex items-center gap-3">
                   <MessageSquare className="h-5 w-5 text-primary" />
                   <div>
-                    <CardTitle>Messages</CardTitle>
-                    <CardDescription>Your conversations with businesses and friends</CardDescription>
+                    <CardTitle>{t('navigation.messages', 'Messages')}</CardTitle>
+                    <CardDescription>{t('profile.conversationsDesc', 'Your conversations with businesses and friends')}</CardDescription>
                   </div>
                 </div>
               </CardHeader>
@@ -2303,7 +2303,7 @@ export default function ProfilePage() {
                     <div className="space-y-3">
                       <h3 className="font-semibold flex items-center gap-2">
                         <UserPlus className="h-4 w-4" />
-                        Friend Requests ({pendingRequests.length})
+                        {t('profile.friendRequests', 'Friend Requests')} ({pendingRequests.length})
                       </h3>
                       <FriendRequests />
                     </div>
@@ -2314,7 +2314,7 @@ export default function ProfilePage() {
                     <div className="flex items-center justify-between">
                       <h3 className="font-semibold flex items-center gap-2">
                         <Users className="h-4 w-4" />
-                        Friends ({friends.length})
+                        {t('profile.friends', 'Friends')} ({friends.length})
                       </h3>
                       <Button
                         variant="outline"
@@ -2322,7 +2322,7 @@ export default function ProfilePage() {
                         onClick={() => setShowAddFriendDialog(true)}
                       >
                         <UserPlus className="h-4 w-4 mr-2" />
-                        Add Friend
+                        {t('profile.addFriend', 'Add Friend')}
                       </Button>
                     </div>
                     {isLoadingFriends ? (
@@ -2334,8 +2334,8 @@ export default function ProfilePage() {
                     ) : friends.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                        <p>No friends yet</p>
-                        <p className="text-sm">Add friends to start chatting!</p>
+                        <p>{t('profile.noFriendsYet', 'No friends yet')}</p>
+                        <p className="text-sm">{t('profile.addFriendsToChat', 'Add friends to start chatting!')}</p>
                       </div>
                     ) : (
                       <FriendList />
@@ -2346,7 +2346,7 @@ export default function ProfilePage() {
                   <div className="pt-4 border-t">
                     <h3 className="font-semibold mb-3 flex items-center gap-2">
                       <Search className="h-4 w-4" />
-                      Find Users
+                      {t('profile.findUsers', 'Find Users')}
                     </h3>
                     <div className="flex gap-2">
                       <Input
@@ -2360,7 +2360,7 @@ export default function ProfilePage() {
                       </Button>
                     </div>
                     {hasSearched && searchResults.length === 0 && (
-                      <p className="text-sm text-muted-foreground mt-2">No users found</p>
+                      <p className="text-sm text-muted-foreground mt-2">{t('common.noResults', 'No users found')}</p>
                     )}
                     {searchResults.length > 0 && (
                       <div className="mt-3 space-y-2">
@@ -2489,7 +2489,7 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Star className="h-5 w-5 text-yellow-500" />
-              Wishlist Item
+              {t('profile.wishlistItem', 'Wishlist Item')}
             </DialogTitle>
           </DialogHeader>
           {selectedWishlistItem && (
@@ -2501,7 +2501,7 @@ export default function ProfilePage() {
               </div>
               
               <div className="space-y-2">
-                <Label>Priority</Label>
+                <Label>{t('profile.priority', 'Priority')}</Label>
                 <div className="grid grid-cols-3 gap-2">
                   {(['LOW', 'MEDIUM', 'HIGH'] as const).map((level) => (
                     <Button
@@ -2518,7 +2518,7 @@ export default function ProfilePage() {
               </div>
               
               <div className="space-y-2">
-                <Label>Notes</Label>
+                <Label>{t('profile.notes', 'Notes')}</Label>
                 <Textarea
                   placeholder="Add a note about this item..."
                   value={wishlistNote}
@@ -2533,11 +2533,11 @@ export default function ProfilePage() {
                   className="flex-1"
                   onClick={() => { toast({ title: "Wishlist item updated" }); setShowWishlistDialog(false); }}
                 >
-                  Save Changes
+                  {t('profile.saveChanges', 'Save Changes')}
                 </Button>
                 <Button 
                   variant="destructive"
-                  onClick={() => { toast({ title: "Wishlist item removed" }); setShowWishlistDialog(false); }}
+                  onClick={() => { toast({ title: t('profile.wishlistItemRemoved', 'Wishlist item removed') }); setShowWishlistDialog(false); }}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -2553,7 +2553,7 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-yellow-500" />
-              Challenge Details
+              {t('profile.challengeDetails', 'Challenge Details')}
             </DialogTitle>
           </DialogHeader>
           {selectedChallenge && (
@@ -2564,13 +2564,13 @@ export default function ProfilePage() {
                   variant={(selectedChallenge.progress ?? 0) === 100 ? 'default' : 'secondary'}
                   className="mt-2"
                 >
-                  {(selectedChallenge.progress ?? 0) === 100 ? 'Completed' : 'In Progress'}
+                  {(selectedChallenge.progress ?? 0) === 100 ? t('orders.completed', 'Completed') : t('orders.inProgress', 'In Progress')}
                 </Badge>
               </div>
               
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span>Progress</span>
+                  <span>{t('profile.progress', 'Progress')}</span>
                   <span className="font-medium">{selectedChallenge.progress ?? 0}%</span>
                 </div>
                 <Progress value={selectedChallenge.progress ?? 0} className="h-3" />
@@ -2631,38 +2631,38 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Lock className="h-5 w-5" />
-              Change Password
+              {t('settings.changePassword', 'Change Password')}
             </DialogTitle>
             <DialogDescription>
-              {securityStep === 'password' && 'Enter your current password to continue'}
-              {securityStep === 'email_code' && 'Enter the verification code sent to your email'}
-              {securityStep === 'new_password' && 'Create your new password'}
+              {securityStep === 'password' && t('profile.enterCurrentPassword', 'Enter your current password to continue')}
+              {securityStep === 'email_code' && t('profile.enterVerificationCode', 'Enter the verification code sent to your email')}
+              {securityStep === 'new_password' && t('profile.createNewPassword', 'Create your new password')}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4 py-4">
             {securityStep === 'password' && (
               <div className="space-y-2">
-                <Label htmlFor="current-password">Current Password</Label>
+                <Label htmlFor="current-password">{t('profile.currentPassword', 'Current Password')}</Label>
                 <PasswordInput
                   id="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter your current password"
+                  placeholder={t('profile.enterCurrentPassword', 'Enter your current password')}
                 />
               </div>
             )}
             
             {securityStep === 'email_code' && (
               <div className="space-y-2">
-                <Label htmlFor="email-code">Verification Code</Label>
+                <Label htmlFor="email-code">{t('profile.verificationCode', 'Verification Code')}</Label>
                 <Input
                   id="email-code"
                   type="text"
                   maxLength={6}
                   value={emailCode}
                   onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Enter 6-digit code"
+                  placeholder={t('profile.enter6DigitCode', 'Enter 6-digit code')}
                   className="text-center text-lg tracking-widest"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -2674,21 +2674,21 @@ export default function ProfilePage() {
             {securityStep === 'new_password' && (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="new-password">New Password</Label>
+                  <Label htmlFor="new-password">{t('profile.newPassword', 'New Password')}</Label>
                   <PasswordInput
                     id="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password (min. 8 characters)"
+                    placeholder={t('profile.enterNewPassword', 'Enter new password (min. 8 characters)')}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="confirm-password">Confirm New Password</Label>
+                  <Label htmlFor="confirm-password">{t('profile.confirmNewPassword', 'Confirm New Password')}</Label>
                   <PasswordInput
                     id="confirm-password"
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    placeholder="Confirm new password"
+                    placeholder={t('profile.confirmNewPassword', 'Confirm new password')}
                   />
                 </div>
               </div>
@@ -2697,7 +2697,7 @@ export default function ProfilePage() {
           
           <DialogFooter>
             <Button variant="outline" onClick={resetSecurityDialogs}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             {securityStep === 'password' && (
               <Button 
@@ -2705,7 +2705,7 @@ export default function ProfilePage() {
                 disabled={isVerifyingPassword || isSendingCode}
               >
                 {(isVerifyingPassword || isSendingCode) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Continue
+                {t('common.continue', 'Continue')}
               </Button>
             )}
             {securityStep === 'email_code' && (
@@ -2714,7 +2714,7 @@ export default function ProfilePage() {
                 disabled={isVerifyingCode}
               >
                 {isVerifyingCode && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Verify Code
+                {t('profile.verifyCode', 'Verify Code')}
               </Button>
             )}
             {securityStep === 'new_password' && (
@@ -2723,7 +2723,7 @@ export default function ProfilePage() {
                 disabled={isChangingPassword}
               >
                 {isChangingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Change Password
+                {t('settings.changePassword', 'Change Password')}
               </Button>
             )}
           </DialogFooter>
@@ -2736,11 +2736,11 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="h-5 w-5" />
-              Delete Account
+              {t('settings.deleteAccount', 'Delete Account')}
             </DialogTitle>
             <DialogDescription>
-              {deleteStep === 'password' && 'Enter your current password to continue'}
-              {deleteStep === 'email_code' && 'Enter the verification code sent to your email to confirm deletion'}
+              {deleteStep === 'password' && t('profile.enterCurrentPassword', 'Enter your current password to continue')}
+              {deleteStep === 'email_code' && t('profile.enterVerificationCodeDelete', 'Enter the verification code sent to your email to confirm deletion')}
             </DialogDescription>
           </DialogHeader>
           
@@ -2749,19 +2749,19 @@ export default function ProfilePage() {
               <>
                 <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
                   <p className="text-sm text-destructive font-medium">
-                    Warning: This action cannot be undone!
+                    {t('profile.warningCannotUndo', 'Warning: This action cannot be undone!')}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    All your data, including orders, favorites, and wallet balance will be permanently deleted.
+                    {t('profile.deleteDataWarning', 'All your data, including orders, favorites, and wallet balance will be permanently deleted.')}
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="delete-password">Current Password</Label>
+                  <Label htmlFor="delete-password">{t('profile.currentPassword', 'Current Password')}</Label>
                   <PasswordInput
                     id="delete-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter your current password"
+                    placeholder={t('profile.enterCurrentPassword', 'Enter your current password')}
                   />
                 </div>
               </>
@@ -2771,21 +2771,21 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
                   <p className="text-sm text-destructive font-medium">
-                    Final confirmation required
+                    {t('profile.finalConfirmation', 'Final confirmation required')}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Enter the code we sent to confirm permanent account deletion.
+                    {t('profile.enterCodeToDelete', 'Enter the code we sent to confirm permanent account deletion.')}
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="delete-email-code">Verification Code</Label>
+                  <Label htmlFor="delete-email-code">{t('profile.verificationCode', 'Verification Code')}</Label>
                   <Input
                     id="delete-email-code"
                     type="text"
                     maxLength={6}
                     value={emailCode}
                     onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="Enter 6-digit code"
+                    placeholder={t('profile.enter6DigitCode', 'Enter 6-digit code')}
                     className="text-center text-lg tracking-widest"
                   />
                   <p className="text-sm text-muted-foreground">
@@ -2798,7 +2798,7 @@ export default function ProfilePage() {
           
           <DialogFooter>
             <Button variant="outline" onClick={resetSecurityDialogs}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             {deleteStep === 'password' && (
               <Button 
@@ -2807,7 +2807,7 @@ export default function ProfilePage() {
                 disabled={isVerifyingPassword || isSendingCode}
               >
                 {(isVerifyingPassword || isSendingCode) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Continue
+                {t('common.continue', 'Continue')}
               </Button>
             )}
             {deleteStep === 'email_code' && (
@@ -2817,7 +2817,7 @@ export default function ProfilePage() {
                 disabled={isVerifyingCode || isDeletingAccount}
               >
                 {(isVerifyingCode || isDeletingAccount) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Delete My Account
+                {t('settings.deleteAccount', 'Delete My Account')}
               </Button>
             )}
           </DialogFooter>
@@ -2830,10 +2830,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Heart className="h-5 w-5 text-red-500" />
-              My Favorites
+              {t('profile.favorites', 'My Favorites')}
             </DialogTitle>
             <DialogDescription>
-              Your favorite businesses and listings
+              {t('profile.favoriteBusinesses', 'Your favorite businesses and listings')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
@@ -2844,8 +2844,8 @@ export default function ProfilePage() {
             ) : favorites.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Heart className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No favorites yet</p>
-                <p className="text-sm mt-1">Start exploring and save your favorite places!</p>
+                <p>{t('favorites.noFavorites', 'No favorites yet')}</p>
+                <p className="text-sm mt-1">{t('profile.startExploring', 'Start exploring and save your favorite places!')}</p>
               </div>
             ) : (
               favorites.map((fav: any) => (
@@ -2885,10 +2885,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Star className="h-5 w-5 text-amber-500" />
-              My Wishlist
+              {t('navigation.wishlist', 'My Wishlist')}
             </DialogTitle>
             <DialogDescription>
-              Items you want to get or try
+              {t('profile.wishlistDesc', 'Items you want to get or try')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
@@ -2899,8 +2899,8 @@ export default function ProfilePage() {
             ) : wishlistItems.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Star className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>Your wishlist is empty</p>
-                <p className="text-sm mt-1">Add items from menus or products to your wishlist!</p>
+                <p>{t('profile.noWishlistItems', 'Your wishlist is empty')}</p>
+                <p className="text-sm mt-1">{t('profile.addItemsToWishlist', 'Add items from menus or products to your wishlist!')}</p>
               </div>
             ) : (
               wishlistItems.map((item: any) => (
@@ -2947,10 +2947,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-yellow-500" />
-              {selectedPopupChallenge ? selectedPopupChallenge.title : 'My Challenges'}
+              {selectedPopupChallenge ? selectedPopupChallenge.title : t('events.challenges', 'My Challenges')}
             </DialogTitle>
             <DialogDescription>
-              {selectedPopupChallenge ? 'Challenge details and progress' : 'Active challenges you are participating in'}
+              {selectedPopupChallenge ? t('profile.challengeDetailsProgress', 'Challenge details and progress') : t('profile.activeChallengesDesc', 'Active challenges you are participating in')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
@@ -2962,7 +2962,7 @@ export default function ProfilePage() {
                   onClick={() => setSelectedPopupChallenge(null)}
                   className="mb-2"
                 >
-                  ← Back to challenges
+                  ← {t('profile.backToChallenges', 'Back to challenges')}
                 </Button>
                 <div className="p-4 bg-muted/50 rounded-lg space-y-4">
                   <p className="text-sm">{selectedPopupChallenge.description}</p>
@@ -2974,7 +2974,7 @@ export default function ProfilePage() {
                     <Progress value={selectedPopupChallenge.progress || 0} className="h-2" />
                   </div>
                   <div className="space-y-2">
-                    <p className="font-medium text-sm">Challenge Steps:</p>
+                    <p className="font-medium text-sm">{t('profile.challengeSteps', 'Challenge Steps:')}</p>
                     {challengeSteps.length > 0 ? (
                       challengeSteps.map((step: any, idx: number) => (
                         <div key={step.id || idx} className="flex items-center gap-2 p-2 rounded bg-background">
@@ -2999,10 +2999,10 @@ export default function ProfilePage() {
             ) : challenges.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Trophy className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No active challenges</p>
-                <p className="text-sm mt-1">Join a challenge to start earning rewards!</p>
+                <p>{t('profile.noActiveChallenges', 'No active challenges')}</p>
+                <p className="text-sm mt-1">{t('profile.joinChallengeHint', 'Join a challenge to start earning rewards!')}</p>
                 <Button className="mt-4" onClick={() => navigate('/challenges')}>
-                  Browse Challenges
+                  {t('events.challenges', 'Browse Challenges')}
                 </Button>
               </div>
             ) : (
@@ -3017,7 +3017,7 @@ export default function ProfilePage() {
                     <Badge variant="secondary">{challenge.progress || 0}%</Badge>
                   </div>
                   <Progress value={challenge.progress || 0} className="h-2" />
-                  <p className="text-xs text-muted-foreground mt-2">Tap to view steps and details</p>
+                  <p className="text-xs text-muted-foreground mt-2">{t('profile.tapToViewDetails', 'Tap to view steps and details')}</p>
                 </div>
               ))
             )}
@@ -3031,10 +3031,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5 text-green-500" />
-              Confirmed Events
+              {t('events.upcomingEvents', 'Confirmed Events')}
             </DialogTitle>
             <DialogDescription>
-              Events you have tickets for
+              {t('profile.eventsWithTickets', 'Events you have tickets for')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
@@ -3045,10 +3045,10 @@ export default function ProfilePage() {
             ) : confirmedEvents.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No confirmed events</p>
-                <p className="text-sm mt-1">Purchase tickets to see your events here!</p>
+                <p>{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
+                <p className="text-sm mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to see your events here!')}</p>
                 <Button className="mt-4" onClick={() => navigate('/events')}>
-                  Browse Events
+                  {t('events.upcomingEvents', 'Browse Events')}
                 </Button>
               </div>
             ) : (
@@ -3081,7 +3081,7 @@ export default function ProfilePage() {
                     className="w-full mt-2"
                     onClick={() => navigate(`/events/${event?.id}`)}
                   >
-                    View Event Details
+                    {t('events.viewDetails', 'View Event Details')}
                   </Button>
                 </div>
               ))
@@ -3096,10 +3096,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
-              Pool Shares
+              {t('profile.activePoolShares', 'Pool Shares')}
             </DialogTitle>
             <DialogDescription>
-              Split payments with friends
+              {t('profile.splitPayments', 'Split payments with friends')}
             </DialogDescription>
           </DialogHeader>
           <Button 
@@ -3111,7 +3111,7 @@ export default function ProfilePage() {
             }}
           >
             <QrCode className="h-4 w-4 mr-2" />
-            Join Pool by Code
+            {t('profile.joinPoolByCode', 'Join Pool by Code')}
           </Button>
           <div className="space-y-3 py-4">
             {/* Pending Invites */}
@@ -3119,7 +3119,7 @@ export default function ProfilePage() {
               <div className="mb-4">
                 <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
                   <Badge variant="outline">{poolInvites.length}</Badge>
-                  Pending Invites
+                  {t('profile.pendingInvites', 'Pending Invites')}
                 </h4>
                 {poolInvites.map((invite: any) => (
                   <div key={invite.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-2 mb-2">
@@ -3135,7 +3135,7 @@ export default function ProfilePage() {
                         onClick={() => handlePoolInviteResponse(invite.id, true)}
                         disabled={poolInviteResponseMutation.isPending}
                       >
-                        Accept
+                        {t('common.accept', 'Accept')}
                       </Button>
                       <Button 
                         variant="outline" 
@@ -3144,7 +3144,7 @@ export default function ProfilePage() {
                         onClick={() => handlePoolInviteResponse(invite.id, false)}
                         disabled={poolInviteResponseMutation.isPending}
                       >
-                        Decline
+                        {t('common.decline', 'Decline')}
                       </Button>
                     </div>
                   </div>
@@ -3160,8 +3160,8 @@ export default function ProfilePage() {
             ) : poolShares.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No pool shares</p>
-                <p className="text-sm mt-1">Start a pool when ordering to split payments with friends!</p>
+                <p>{t('profile.noPoolShares', 'No pool shares')}</p>
+                <p className="text-sm mt-1">{t('profile.startPoolHint', 'Start a pool when ordering to split payments with friends!')}</p>
               </div>
             ) : (
               poolShares.map((pool: any) => {
@@ -3239,12 +3239,12 @@ export default function ProfilePage() {
                 {/* Pool Status & Progress */}
                 <div className="p-4 bg-muted/50 rounded-lg space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Status</span>
+                    <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
                     <Badge>{selectedPool.status}</Badge>
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
-                      <span>Collected</span>
+                      <span>{t('profile.collected', 'Collected')}</span>
                       <span className="font-medium">
                         ${parseFloat(selectedPool.collectedAmount || '0').toFixed(2)} / ${parseFloat(selectedPool.totalAmount || '0').toFixed(2)}
                       </span>
@@ -3318,7 +3318,7 @@ export default function ProfilePage() {
                 {/* Contribute Section */}
                 {(selectedPool.status === 'OPEN' || selectedPool.status === 'COLLECTING') && (
                   <div className="p-4 border rounded-lg space-y-3">
-                    <h4 className="font-medium text-sm">Contribute to Pool</h4>
+                    <h4 className="font-medium text-sm">{t('profile.contributeToPool', 'Contribute to Pool')}</h4>
                     <div className="flex gap-2">
                       <div className="relative flex-1">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
@@ -3339,7 +3339,7 @@ export default function ProfilePage() {
                         {poolContributeMutation.isPending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          'Pay'
+                          t('common.pay', 'Pay')
                         )}
                       </Button>
                     </div>
@@ -3351,7 +3351,7 @@ export default function ProfilePage() {
 
                 {/* QR Code Section */}
                 <div className="text-center p-4 border rounded-lg">
-                  <p className="text-sm font-medium mb-2">Share Pool QR Code</p>
+                  <p className="text-sm font-medium mb-2">{t('profile.sharePoolQR', 'Share Pool QR Code')}</p>
                   <div className="inline-block p-4 bg-white rounded-lg">
                     <div className="h-32 w-32 bg-muted flex items-center justify-center rounded">
                       <span className="text-xs text-muted-foreground text-center px-2">
@@ -3359,13 +3359,13 @@ export default function ProfilePage() {
                       </span>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">Scan to join this pool</p>
+                  <p className="text-xs text-muted-foreground mt-2">{t('profile.scanToJoinPool', 'Scan to join this pool')}</p>
                 </div>
               </div>
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setShowPoolDetailPopup(false)}>
-                  Close
+                  {t('common.close', 'Close')}
                 </Button>
               </DialogFooter>
             </>
@@ -3379,10 +3379,10 @@ export default function ProfilePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Ticket className="h-5 w-5 text-purple-500" />
-              My Tickets
+              {t('profile.tickets', 'My Tickets')}
             </DialogTitle>
             <DialogDescription>
-              Your event tickets
+              {t('profile.yourEventTickets', 'Your event tickets')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
@@ -3393,10 +3393,10 @@ export default function ProfilePage() {
             ) : tickets.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Ticket className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No tickets yet</p>
-                <p className="text-sm mt-1">Purchase tickets to events to see them here!</p>
+                <p>{t('profile.noTickets', 'No tickets yet')}</p>
+                <p className="text-sm mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to events to see them here!')}</p>
                 <Button className="mt-4" onClick={() => { setShowTicketsPopup(false); navigate('/events'); }}>
-                  Browse Events
+                  {t('events.upcomingEvents', 'Browse Events')}
                 </Button>
               </div>
             ) : (
@@ -3480,7 +3480,7 @@ export default function ProfilePage() {
                     className="mt-6"
                     onClick={() => setTicketQrExpanded(false)}
                   >
-                    Show Details
+                    {t('common.showDetails', 'Show Details')}
                   </Button>
                 </div>
               ) : (
@@ -3507,7 +3507,7 @@ export default function ProfilePage() {
 
                     {/* Ticket Status */}
                     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                      <span className="text-sm font-medium">Status</span>
+                      <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
                       <Badge variant={selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : 'outline'}>
                         {selectedTicket.status}
                       </Badge>
@@ -3518,7 +3518,7 @@ export default function ProfilePage() {
                       <div className="p-3 bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800 rounded-lg">
                         <div className="flex items-center gap-2 mb-2">
                           <Gift className="h-4 w-4 text-pink-500" />
-                          <span className="text-sm font-medium text-pink-600 dark:text-pink-400">This is a gift ticket!</span>
+                          <span className="text-sm font-medium text-pink-600 dark:text-pink-400">{t('profile.giftTicket', 'This is a gift ticket!')}</span>
                         </div>
                         {selectedTicket.giftMessage && (
                           <p className="text-sm italic text-pink-600 dark:text-pink-400">"{selectedTicket.giftMessage}"</p>
@@ -3550,13 +3550,13 @@ export default function ProfilePage() {
                       className="text-center p-4 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
                       onClick={() => setTicketQrExpanded(true)}
                     >
-                      <p className="text-sm font-medium mb-2">Tap to expand QR code</p>
+                      <p className="text-sm font-medium mb-2">{t('profile.tapToExpandQR', 'Tap to expand QR code')}</p>
                       <div className="inline-block p-3 bg-white rounded-lg shadow">
                         <div className="h-24 w-24 bg-muted flex items-center justify-center rounded">
                           <Ticket className="h-8 w-8 text-purple-500" />
                         </div>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-2">Show this at the entrance</p>
+                      <p className="text-xs text-muted-foreground mt-2">{t('profile.showAtEntrance', 'Show this at the entrance')}</p>
                     </div>
 
                     {/* Ticket Info */}
@@ -3577,11 +3577,11 @@ export default function ProfilePage() {
                           navigate(`/events/${selectedTicket.event.id}`); 
                         }}
                       >
-                        View Event
+                        {t('events.viewDetails', 'View Event')}
                       </Button>
                     )}
                     <Button onClick={() => setShowTicketDetailPopup(false)}>
-                      Close
+                      {t('common.close', 'Close')}
                     </Button>
                   </DialogFooter>
                 </>
@@ -3601,10 +3601,10 @@ export default function ProfilePage() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Bell className="h-5 w-5 text-teal-500 animate-pulse" />
-                  Booking Reminder
+                  {t('profile.bookingReminder', 'Booking Reminder')}
                 </DialogTitle>
                 <DialogDescription>
-                  Your upcoming booking is in less than 12 hours!
+                  {t('profile.bookingReminderDesc', 'Your upcoming booking is in less than 12 hours!')}
                 </DialogDescription>
               </DialogHeader>
               
@@ -3629,7 +3629,7 @@ export default function ProfilePage() {
                 </div>
                 
                 <p className="text-xs text-center text-muted-foreground">
-                  Tap below to dismiss this reminder
+                  {t('profile.tapToDismiss', 'Tap below to dismiss this reminder')}
                 </p>
               </div>
 
@@ -3638,7 +3638,7 @@ export default function ProfilePage() {
                   className="w-full bg-teal-500 hover:bg-teal-600"
                   onClick={dismissBookingReminder}
                 >
-                  Got it, thanks!
+                  {t('common.gotIt', 'Got it, thanks!')}
                 </Button>
               </DialogFooter>
             </>

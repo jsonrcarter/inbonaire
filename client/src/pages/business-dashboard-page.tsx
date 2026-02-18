@@ -83,6 +83,8 @@ import { BusinessOrderSettings } from "@/components/business-order-settings";
 import BusinessChallengeManager from "@/components/business-challenge-manager";
 import { BusinessManagementTabs } from "@/components/business/management-tabs";
 import { SpecialOffersManager } from "@/components/business/special-offers-manager";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,6 +118,7 @@ interface Challenge {
 }
 
 function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
+  const { t } = useLanguage();
   const { data: orders = [] } = useQuery<any[]>({
     queryKey: ['/api/business/orders', businessId],
     queryFn: async () => {
@@ -179,9 +182,9 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
+                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.totalRevenue', 'Total Revenue')}</p>
                 <p className="text-2xl font-bold">${totalRevenue.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground mt-1">All time</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.allTime', 'All time')}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
                 <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
@@ -193,9 +196,9 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">Total Orders</p>
+                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.totalOrders', 'Total Orders')}</p>
                 <p className="text-2xl font-bold">{totalOrders}</p>
-                <p className="text-xs text-muted-foreground mt-1">All time</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.allTime', 'All time')}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
                 <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
@@ -207,9 +210,9 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">Avg Order Value</p>
+                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.avgOrderValue', 'Avg Order Value')}</p>
                 <p className="text-2xl font-bold">${avgOrderValue.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Per order</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.perOrder', 'Per order')}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
                 <TrendingUp className="h-6 w-6 text-orange-600 dark:text-orange-400" />
@@ -221,9 +224,9 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">Customer Count</p>
+                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.customerCount', 'Customer Count')}</p>
                 <p className="text-2xl font-bold">{customerCount}</p>
-                <p className="text-xs text-muted-foreground mt-1">Unique customers</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.uniqueCustomers', 'Unique customers')}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
                 <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
@@ -235,8 +238,8 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Orders by Status</CardTitle>
-          <CardDescription>Breakdown of all orders by their current status</CardDescription>
+          <CardTitle>{t('business.dashboard.orders.ordersByStatus', 'Orders by Status')}</CardTitle>
+          <CardDescription>{t('business.dashboard.orders.statusBreakdown', 'Breakdown of all orders by their current status')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">
@@ -253,26 +256,26 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent Orders</CardTitle>
-          <CardDescription>Latest 10 orders</CardDescription>
+          <CardTitle>{t('business.dashboard.orders.recentOrders', 'Recent Orders')}</CardTitle>
+          <CardDescription>{t('business.dashboard.orders.latest10', 'Latest 10 orders')}</CardDescription>
         </CardHeader>
         <CardContent>
           {recentOrders.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-20" />
-              <p>No orders yet</p>
+              <p>{t('business.dashboard.orders.noOrders', 'No orders yet')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 border-b">
                   <tr>
-                    <th className="text-left p-3 font-medium">Order #</th>
-                    <th className="text-left p-3 font-medium">Customer</th>
-                    <th className="text-left p-3 font-medium">Items</th>
-                    <th className="text-left p-3 font-medium">Total</th>
-                    <th className="text-left p-3 font-medium">Status</th>
-                    <th className="text-left p-3 font-medium">Date</th>
+                    <th className="text-left p-3 font-medium">{t('business.dashboard.orders.orderNumber', 'Order #')}</th>
+                    <th className="text-left p-3 font-medium">{t('business.dashboard.orders.customer', 'Customer')}</th>
+                    <th className="text-left p-3 font-medium">{t('business.dashboard.orders.items', 'Items')}</th>
+                    <th className="text-left p-3 font-medium">{t('business.dashboard.orders.total', 'Total')}</th>
+                    <th className="text-left p-3 font-medium">{t('common.status', 'Status')}</th>
+                    <th className="text-left p-3 font-medium">{t('common.date', 'Date')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -303,8 +306,8 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Revenue by Day</CardTitle>
-          <CardDescription>Last 7 days of revenue</CardDescription>
+          <CardTitle>{t('business.dashboard.overview.revenueByDay', 'Revenue by Day')}</CardTitle>
+          <CardDescription>{t('business.dashboard.overview.last7Days', 'Last 7 days of revenue')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -330,6 +333,7 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
 function CustomerQRCodeSection({ businessId, businessName }: { businessId?: number, businessName?: string }) {
   const [qrCodeUrl, setQrCodeUrl] = React.useState<string>("");
   const { toast } = useToast();
+  const { t } = useLanguage();
   
   const tabUrl = businessId ? `${window.location.origin}/start-tab/${businessId}` : "";
   
@@ -349,18 +353,18 @@ function CustomerQRCodeSection({ businessId, businessName }: { businessId?: numb
     link.download = `${businessName || 'business'}-order-qr.png`;
     link.href = qrCodeUrl;
     link.click();
-    toast({ title: "QR Code Downloaded" });
+    toast({ title: t('business.dashboard.pos.qrDownloaded', 'QR Code Downloaded') });
   };
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(tabUrl);
-    toast({ title: "Link Copied", description: "Share this link with customers" });
+    toast({ title: t('business.dashboard.pos.linkCopied', 'Link Copied'), description: t('business.dashboard.pos.shareLink', 'Share this link with customers') });
   };
 
   if (!businessId) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        <p>No business selected</p>
+        <p>{t('business.dashboard.noBusinessSelected', 'No business selected')}</p>
       </div>
     );
   }
@@ -376,26 +380,26 @@ function CustomerQRCodeSection({ businessId, businessName }: { businessId?: numb
       </div>
       <div className="flex-1 space-y-4">
         <div>
-          <h4 className="font-medium mb-1">How it works:</h4>
+          <h4 className="font-medium mb-1">{t('business.dashboard.pos.howItWorks', 'How it works:')}</h4>
           <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-            <li>Customer scans QR code with their phone</li>
-            <li>They log in and start their own tab</li>
-            <li>They can browse menu and add items</li>
-            <li>Friends can join with the pool code to split the bill</li>
+            <li>{t('business.dashboard.pos.step1', 'Customer scans QR code with their phone')}</li>
+            <li>{t('business.dashboard.pos.step2', 'They log in and start their own tab')}</li>
+            <li>{t('business.dashboard.pos.step3', 'They can browse menu and add items')}</li>
+            <li>{t('business.dashboard.pos.step4', 'Friends can join with the pool code to split the bill')}</li>
           </ol>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={handleDownloadQR} disabled={!qrCodeUrl}>
             <Download className="h-4 w-4 mr-2" />
-            Download QR
+            {t('business.dashboard.pos.downloadQR', 'Download QR')}
           </Button>
           <Button variant="outline" onClick={handleCopyLink}>
             <Copy className="h-4 w-4 mr-2" />
-            Copy Link
+            {t('business.dashboard.pos.copyLink', 'Copy Link')}
           </Button>
         </div>
         <div className="text-xs text-muted-foreground break-all">
-          <span className="font-medium">Direct Link:</span> {tabUrl}
+          <span className="font-medium">{t('business.dashboard.pos.directLink', 'Direct Link:')}</span> {tabUrl}
         </div>
       </div>
     </div>
@@ -409,6 +413,7 @@ export default function BusinessDashboardPage() {
   const urlTab = useUrlTab();
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [challenges, setChallenges] = React.useState<Challenge[]>([]);
 
   const { data: businessOrders = [] } = useQuery<any[]>({
@@ -484,10 +489,10 @@ export default function BusinessDashboardPage() {
         chefPhotoUrl
       });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
-      toast({ title: "Chef profile saved successfully!" });
+      toast({ title: t('business.dashboard.chefProfileSaved', 'Chef profile saved successfully!') });
       setIsChefDialogOpen(false);
     } catch (error) {
-      toast({ title: "Failed to save chef profile", variant: "destructive" });
+      toast({ title: t('business.dashboard.failedSaveChef', 'Failed to save chef profile'), variant: "destructive" });
     } finally {
       setIsSavingChef(false);
     }
@@ -502,10 +507,10 @@ export default function BusinessDashboardPage() {
         cuisineCategories
       });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
-      toast({ title: "Business profile saved successfully!" });
+      toast({ title: t('business.dashboard.profileSaved', 'Business profile saved successfully!') });
       setIsEditingProfile(false);
     } catch (error) {
-      toast({ title: "Failed to save business profile", variant: "destructive" });
+      toast({ title: t('business.dashboard.failedSaveProfile', 'Failed to save business profile'), variant: "destructive" });
     } finally {
       setIsSavingProfile(false);
     }
@@ -519,10 +524,10 @@ export default function BusinessDashboardPage() {
         operatingHours
       });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
-      toast({ title: "Operating hours saved successfully!" });
+      toast({ title: t('business.dashboard.hoursSaved', 'Operating hours saved successfully!') });
       setIsEditingHours(false);
     } catch (error) {
-      toast({ title: "Failed to save operating hours", variant: "destructive" });
+      toast({ title: t('business.dashboard.failedSaveHours', 'Failed to save operating hours'), variant: "destructive" });
     } finally {
       setIsSavingHours(false);
     }
@@ -540,8 +545,8 @@ export default function BusinessDashboardPage() {
       if (prev.includes(category)) {
         if (prev.length <= MIN_CUISINE_CATEGORIES) {
           toast({ 
-            title: "Minimum categories required", 
-            description: `You must have at least ${MIN_CUISINE_CATEGORIES} category selected.`,
+            title: t('business.dashboard.minCategoriesRequired', 'Minimum categories required'), 
+            description: `${t('business.dashboard.mustHaveCategories', 'You must have at least')} ${MIN_CUISINE_CATEGORIES} ${t('business.dashboard.categorySelected', 'category selected')}.`,
             variant: "destructive" 
           });
           return prev;
@@ -550,8 +555,8 @@ export default function BusinessDashboardPage() {
       } else {
         if (prev.length >= MAX_CUISINE_CATEGORIES) {
           toast({ 
-            title: "Maximum categories reached", 
-            description: `You can only select up to ${MAX_CUISINE_CATEGORIES} categories.`,
+            title: t('business.dashboard.maxCategoriesReached', 'Maximum categories reached'), 
+            description: `${t('business.dashboard.canOnlySelect', 'You can only select up to')} ${MAX_CUISINE_CATEGORIES} ${t('business.dashboard.categories', 'categories')}.`,
             variant: "destructive" 
           });
           return prev;
@@ -583,7 +588,7 @@ export default function BusinessDashboardPage() {
       createdAt: new Date(),
     };
     setChallenges(prev => [...prev, newChallenge]);
-    toast({ title: "Challenge created successfully!" });
+    toast({ title: t('business.dashboard.challengeCreated', 'Challenge created successfully!') });
   }, [toast]);
 
   const handleChallengeUpdate = React.useCallback((id: number, data: any) => {
@@ -601,12 +606,12 @@ export default function BusinessDashboardPage() {
         maxParticipants: data.maxParticipants,
       } : c
     ));
-    toast({ title: "Challenge updated successfully!" });
+    toast({ title: t('business.dashboard.challengeUpdated', 'Challenge updated successfully!') });
   }, [toast]);
 
   const handleChallengeDelete = React.useCallback((id: number) => {
     setChallenges(prev => prev.filter(c => c.id !== id));
-    toast({ title: "Challenge deleted successfully!" });
+    toast({ title: t('business.dashboard.challengeDeleted', 'Challenge deleted successfully!') });
   }, [toast]);
 
   if (isLoading) {
@@ -627,9 +632,9 @@ export default function BusinessDashboardPage() {
     return (
       <div className="container mx-auto py-6">
         <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
+          <AlertTitle>{t('common.error', 'Error')}</AlertTitle>
           <AlertDescription>
-            {error.message || "An error occurred while loading your business account."}
+            {error.message || t('business.dashboard.loadError', 'An error occurred while loading your business account.')}
           </AlertDescription>
         </Alert>
       </div>
@@ -640,15 +645,15 @@ export default function BusinessDashboardPage() {
     return (
       <div className="container mx-auto py-6">
         <Alert>
-          <AlertTitle>Authentication Required</AlertTitle>
+          <AlertTitle>{t('auth.authRequired', 'Authentication Required')}</AlertTitle>
           <AlertDescription>
-            Please sign in to access your business dashboard.
+            {t('business.dashboard.signInRequired', 'Please sign in to access your business dashboard.')}
             <Button 
               variant="link" 
               className="px-0 text-primary"
               onClick={() => navigate("/auth")}
             >
-              Sign in now
+              {t('auth.signInNow', 'Sign in now')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -660,15 +665,15 @@ export default function BusinessDashboardPage() {
     return (
       <div className="container mx-auto py-6">
         <Alert>
-          <AlertTitle>No Business Account Found</AlertTitle>
+          <AlertTitle>{t('business.dashboard.noBusinessAccount', 'No Business Account Found')}</AlertTitle>
           <AlertDescription>
-            You don't have a business account yet. Create one to access the dashboard.
+            {t('business.dashboard.createAccountPrompt', "You don't have a business account yet. Create one to access the dashboard.")}
             <Button 
               variant="link" 
               className="px-0 text-primary"
               onClick={() => navigate("/business-setup")}
             >
-              Create Business Account
+              {t('business.dashboard.createBusinessAccount', 'Create Business Account')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -679,8 +684,8 @@ export default function BusinessDashboardPage() {
   const businessType = business?.businessType;
 
   const quickActions = [
-    { label: "New Menu Item", icon: Plus, color: "text-blue-600", action: () => setActiveTab("marketing") },
-    { label: "Create Post", icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("marketing") },
+    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => setActiveTab("marketing") },
+    { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("marketing") },
   ];
 
   return (
@@ -703,14 +708,14 @@ export default function BusinessDashboardPage() {
                   <Store className="h-8 w-8" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
-                  <p className="text-muted-foreground">Manage your business operations</p>
+                  <h1 className="text-2xl font-bold">{business?.name || t('business.dashboard.title', 'Business Dashboard')}</h1>
+                  <p className="text-muted-foreground">{t('business.dashboard.manageOperations', 'Manage your business operations')}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-xs">
-                  {businessAccount?.subscriptionTier || "Basic Plan"}
+                  {businessAccount?.subscriptionTier || t('business.dashboard.basicPlan', 'Basic Plan')}
                 </Badge>
               </div>
             </div>
@@ -724,35 +729,35 @@ export default function BusinessDashboardPage() {
                   <TabsList className="inline-flex w-max h-12 p-1 bg-transparent">
                     <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-my-team">
                       <Users className="h-4 w-4" />
-                      <span>My Team</span>
+                      <span>{t('business.dashboard.tabs.myTeam', 'My Team')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="overview" className="flex items-center gap-2 px-4" data-testid="tab-overview">
                       <Store className="h-4 w-4" />
-                      <span>Overview</span>
+                      <span>{t('business.dashboard.tabs.overview', 'Overview')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
                       <Megaphone className="h-4 w-4" />
-                      <span>Marketing</span>
+                      <span>{t('business.dashboard.tabs.marketing', 'Marketing')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="engagement" className="flex items-center gap-2 px-4" data-testid="tab-engagement">
                       <Heart className="h-4 w-4" />
-                      <span>Engagement</span>
+                      <span>{t('business.dashboard.tabs.engagement', 'Engagement')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
                       <Settings className="h-4 w-4" />
-                      <span>Settings</span>
+                      <span>{t('business.dashboard.tabs.settings', 'Settings')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="analytics" className="flex items-center gap-2 px-4" data-testid="tab-analytics">
                       <BarChart3 className="h-4 w-4" />
-                      <span>Analytics</span>
+                      <span>{t('business.dashboard.tabs.analytics', 'Analytics')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
                       <Camera className="h-4 w-4" />
-                      <span>Media</span>
+                      <span>{t('business.dashboard.tabs.media', 'Media')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="scanner" className="flex items-center gap-2 px-4" data-testid="tab-scanner">
                       <Eye className="h-4 w-4" />
-                      <span>Scanner</span>
+                      <span>{t('business.dashboard.tabs.scanner', 'Scanner')}</span>
                     </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
@@ -770,9 +775,9 @@ export default function BusinessDashboardPage() {
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground font-medium">Today's Revenue</p>
+                          <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.todaysRevenue', "Today's Revenue")}</p>
                           <p className="text-2xl font-bold">${todaysRevenue.toFixed(2)}</p>
-                          <p className="text-xs text-muted-foreground mt-1">Updated just now</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.updatedJustNow', 'Updated just now')}</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
                           <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
@@ -785,9 +790,9 @@ export default function BusinessDashboardPage() {
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground font-medium">Active Customers</p>
+                          <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.activeCustomers', 'Active Customers')}</p>
                           <p className="text-2xl font-bold">{activeCustomerCount}</p>
-                          <p className="text-xs text-muted-foreground mt-1">From orders</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.fromOrders', 'From orders')}</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
                           <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
@@ -800,9 +805,9 @@ export default function BusinessDashboardPage() {
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground font-medium">Low Stock Alerts</p>
+                          <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.lowStockAlerts', 'Low Stock Alerts')}</p>
                           <p className="text-2xl font-bold">0</p>
-                          <p className="text-xs text-muted-foreground mt-1">All items in stock</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.allInStock', 'All items in stock')}</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
                           <AlertTriangle className="h-6 w-6 text-amber-600 dark:text-amber-400" />
@@ -815,9 +820,9 @@ export default function BusinessDashboardPage() {
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground font-medium">Pending Orders</p>
+                          <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.pendingOrders', 'Pending Orders')}</p>
                           <p className="text-2xl font-bold">{pendingOrderCount}</p>
-                          <p className="text-xs text-muted-foreground mt-1">Awaiting action</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.awaitingAction', 'Awaiting action')}</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
                           <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
@@ -832,8 +837,8 @@ export default function BusinessDashboardPage() {
                 {/* Quick Actions Grid */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Quick Actions</CardTitle>
-                    <CardDescription>Common tasks for managing your business</CardDescription>
+                    <CardTitle>{t('dashboard.quickActions', 'Quick Actions')}</CardTitle>
+                    <CardDescription>{t('business.dashboard.commonTasks', 'Common tasks for managing your business')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-3 gap-4">
@@ -858,14 +863,14 @@ export default function BusinessDashboardPage() {
                 {/* Recent Activity Feed */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Recent Activity</CardTitle>
-                    <CardDescription>Latest updates from your business</CardDescription>
+                    <CardTitle>{t('business.dashboard.overview.recentActivity', 'Recent Activity')}</CardTitle>
+                    <CardDescription>{t('business.dashboard.overview.latestUpdates', 'Latest updates from your business')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="text-center py-8 text-muted-foreground">
                       <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No recent activity</p>
-                      <p className="text-sm mt-1">Activity from orders, reviews, and check-ins will appear here</p>
+                      <p>{t('business.dashboard.overview.noRecentActivity', 'No recent activity')}</p>
+                      <p className="text-sm mt-1">{t('business.dashboard.overview.activityWillAppear', 'Activity from orders, reviews, and check-ins will appear here')}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -877,10 +882,10 @@ export default function BusinessDashboardPage() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <QrCode className="h-5 w-5 text-primary" />
-                      Customer Order QR Code
+                      {t('business.dashboard.pos.customerOrderQR', 'Customer Order QR Code')}
                     </CardTitle>
                     <CardDescription>
-                      Let customers scan this QR code to start their own tab and place orders
+                      {t('business.dashboard.pos.scanQRDescription', 'Let customers scan this QR code to start their own tab and place orders')}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -895,28 +900,28 @@ export default function BusinessDashboardPage() {
                   <CardHeader>
                     <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2">
                       <Store className="h-5 w-5" />
-                      Advanced Business Management
+                      {t('business.dashboard.advancedManagement', 'Advanced Business Management')}
                     </CardTitle>
                     <CardDescription className="text-blue-700 dark:text-blue-400">
-                      Access advanced features through inBonaire Teams
+                      {t('business.dashboard.accessAdvancedFeatures', 'Access advanced features through inBonaire Teams')}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="text-blue-700 dark:text-blue-400">
                     <p className="mb-3">
-                      For comprehensive business management, use the <strong>inBonaire Teams</strong> companion app to access:
+                      {t('business.dashboard.teamsDescription', 'For comprehensive business management, use the')} <strong>inBonaire Teams</strong> {t('business.dashboard.companionAppAccess', 'companion app to access:')}
                     </p>
                     <ul className="space-y-2">
                       <li className="flex items-start gap-2">
                         <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                        <span><strong>Inventory Management</strong> - Track stock levels, manage products</span>
+                        <span><strong>{t('business.dashboard.inventoryManagement', 'Inventory Management')}</strong> - {t('business.dashboard.trackStock', 'Track stock levels, manage products')}</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                        <span><strong>Analytics Dashboard</strong> - Detailed insights and performance metrics</span>
+                        <span><strong>{t('business.dashboard.analyticsDashboard', 'Analytics Dashboard')}</strong> - {t('business.dashboard.detailedInsights', 'Detailed insights and performance metrics')}</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                        <span><strong>Customer Relationship Program</strong> - Loyalty programs</span>
+                        <span><strong>{t('business.dashboard.customerRelationship', 'Customer Relationship Program')}</strong> - {t('business.dashboard.loyaltyPrograms', 'Loyalty programs')}</span>
                       </li>
                     </ul>
                   </CardContent>
@@ -927,10 +932,10 @@ export default function BusinessDashboardPage() {
               <TabsContent value="marketing" className="space-y-6 mt-6">
                 <Tabs defaultValue="campaigns" className="w-full">
                   <TabsList className="mb-4">
-                    <TabsTrigger value="campaigns">Promotions</TabsTrigger>
-                    <TabsTrigger value="gallery">Photo Gallery</TabsTrigger>
-                    <TabsTrigger value="upload">Upload Center</TabsTrigger>
-                    <TabsTrigger value="profile-media">Profile Media</TabsTrigger>
+                    <TabsTrigger value="campaigns">{t('business.dashboard.tabs.promotions', 'Promotions')}</TabsTrigger>
+                    <TabsTrigger value="gallery">{t('business.dashboard.tabs.photoGallery', 'Photo Gallery')}</TabsTrigger>
+                    <TabsTrigger value="upload">{t('business.dashboard.tabs.uploadCenter', 'Upload Center')}</TabsTrigger>
+                    <TabsTrigger value="profile-media">{t('business.dashboard.tabs.profileMedia', 'Profile Media')}</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="campaigns" className="space-y-6">
@@ -945,14 +950,14 @@ export default function BusinessDashboardPage() {
                               <Star className="h-5 w-5 text-green-600" />
                             </div>
                             <div>
-                              <h4 className="font-semibold">Deal of the Week</h4>
-                              <p className="text-sm text-muted-foreground">$15/week</p>
+                              <h4 className="font-semibold">{t('business.dashboard.dealOfWeek', 'Deal of the Week')}</h4>
+                              <p className="text-sm text-muted-foreground">$15/{t('common.week', 'week')}</p>
                             </div>
                           </div>
                           <p className="text-sm text-muted-foreground mb-4">
-                            Featured weekly promotion in deals section
+                            {t('business.dashboard.featuredWeeklyPromotion', 'Featured weekly promotion in deals section')}
                           </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Create Deal</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.createDeal', 'Create Deal')}</Button>
                         </CardContent>
                       </Card>
 
@@ -963,14 +968,14 @@ export default function BusinessDashboardPage() {
                               <Clock className="h-5 w-5 text-purple-600" />
                             </div>
                             <div>
-                              <h4 className="font-semibold">Happy Hour</h4>
-                              <p className="text-sm text-muted-foreground">Custom pricing</p>
+                              <h4 className="font-semibold">{t('business.dashboard.happyHour', 'Happy Hour')}</h4>
+                              <p className="text-sm text-muted-foreground">{t('business.dashboard.customPricing', 'Custom pricing')}</p>
                             </div>
                           </div>
                           <p className="text-sm text-muted-foreground mb-4">
-                            Time-based special offers and discounts
+                            {t('business.dashboard.timeBasedOffers', 'Time-based special offers and discounts')}
                           </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Set Happy Hour</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.setHappyHour', 'Set Happy Hour')}</Button>
                         </CardContent>
                       </Card>
 
@@ -981,14 +986,14 @@ export default function BusinessDashboardPage() {
                               <FileText className="h-5 w-5 text-blue-600" />
                             </div>
                             <div>
-                              <h4 className="font-semibold">Featured Posts</h4>
-                              <p className="text-sm text-muted-foreground">Daily $5.50 / Weekly $17.50 / Monthly $40</p>
+                              <h4 className="font-semibold">{t('business.dashboard.featuredPosts', 'Featured Posts')}</h4>
+                              <p className="text-sm text-muted-foreground">{t('business.dashboard.featuredPostsPricing', 'Daily $5.50 / Weekly $17.50 / Monthly $40')}</p>
                             </div>
                           </div>
                           <p className="text-sm text-muted-foreground mb-4">
-                            Highlight your business in the feed
+                            {t('business.dashboard.highlightBusiness', 'Highlight your business in the feed')}
                           </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Create Post</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.createPost', 'Create Post')}</Button>
                         </CardContent>
                       </Card>
                     </div>
@@ -997,17 +1002,17 @@ export default function BusinessDashboardPage() {
                   <TabsContent value="gallery">
                     <Card>
                       <CardHeader>
-                        <CardTitle>Photo Gallery</CardTitle>
-                        <CardDescription>Manage images displayed on your business page</CardDescription>
+                        <CardTitle>{t('business.dashboard.tabs.photoGallery', 'Photo Gallery')}</CardTitle>
+                        <CardDescription>{t('business.dashboard.manageImages', 'Manage images displayed on your business page')}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="text-center py-12">
                           <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">No Photos Yet</h3>
-                          <p className="text-muted-foreground mb-4">Upload photos to showcase your business</p>
+                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noPhotosYet', 'No Photos Yet')}</h3>
+                          <p className="text-muted-foreground mb-4">{t('business.dashboard.uploadPhotosShowcase', 'Upload photos to showcase your business')}</p>
                           <Button variant="outline" onClick={() => setActiveTab("media")}>
                             <Upload className="h-4 w-4 mr-2" />
-                            Upload Photos
+                            {t('business.dashboard.uploadPhotos', 'Upload Photos')}
                           </Button>
                         </div>
                       </CardContent>
@@ -1021,8 +1026,8 @@ export default function BusinessDashboardPage() {
                   <TabsContent value="profile-media">
                     <Card>
                       <CardHeader>
-                        <CardTitle>Profile Media</CardTitle>
-                        <CardDescription>Manage your logo, cover image, and profile photos</CardDescription>
+                        <CardTitle>{t('business.dashboard.tabs.profileMedia', 'Profile Media')}</CardTitle>
+                        <CardDescription>{t('business.dashboard.manageProfileMedia', 'Manage your logo, cover image, and profile photos')}</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-6">
                         <div className="grid md:grid-cols-3 gap-4">
@@ -1031,9 +1036,9 @@ export default function BusinessDashboardPage() {
                               <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
                                 <Store className="h-10 w-10 text-muted-foreground" />
                               </div>
-                              <h4 className="font-semibold mb-1">Logo / Profile</h4>
-                              <p className="text-xs text-muted-foreground mb-3">Square image, 400x400px</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Logo", description: "Use the Media tab to upload your logo" }); setActiveTab("media"); }}>Upload</Button>
+                              <h4 className="font-semibold mb-1">{t('business.dashboard.logoProfile', 'Logo / Profile')}</h4>
+                              <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.squareImage', 'Square image, 400x400px')}</p>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadLogo', 'Upload Logo'), description: t('business.dashboard.useMediaTabLogo', 'Use the Media tab to upload your logo') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
@@ -1041,9 +1046,9 @@ export default function BusinessDashboardPage() {
                               <div className="w-full h-20 mb-3 rounded-lg bg-muted flex items-center justify-center">
                                 <Image className="h-10 w-10 text-muted-foreground" />
                               </div>
-                              <h4 className="font-semibold mb-1">Cover Image</h4>
-                              <p className="text-xs text-muted-foreground mb-3">Wide image, 1200x400px</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Cover Image", description: "Use the Media tab to upload your cover image" }); setActiveTab("media"); }}>Upload</Button>
+                              <h4 className="font-semibold mb-1">{t('business.dashboard.coverImage', 'Cover Image')}</h4>
+                              <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.wideImage', 'Wide image, 1200x400px')}</p>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadCoverImage', 'Upload Cover Image'), description: t('business.dashboard.useMediaTabCover', 'Use the Media tab to upload your cover image') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
@@ -1051,9 +1056,9 @@ export default function BusinessDashboardPage() {
                               <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
                                 <ChefHat className="h-10 w-10 text-muted-foreground" />
                               </div>
-                              <h4 className="font-semibold mb-1">Chef Photo</h4>
-                              <p className="text-xs text-muted-foreground mb-3">Portrait image, 400x500px</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Chef Photo", description: "Use the Media tab to upload the chef photo" }); setActiveTab("media"); }}>Upload</Button>
+                              <h4 className="font-semibold mb-1">{t('business.dashboard.chefPhoto', 'Chef Photo')}</h4>
+                              <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.portraitImage', 'Portrait image, 400x500px')}</p>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadChefPhoto', 'Upload Chef Photo'), description: t('business.dashboard.useMediaTabChef', 'Use the Media tab to upload the chef photo') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
                             </CardContent>
                           </Card>
                         </div>
@@ -1067,11 +1072,11 @@ export default function BusinessDashboardPage() {
               <TabsContent value="engagement" className="space-y-6 mt-6">
                 <Tabs defaultValue="crp" className="w-full">
                   <TabsList className="mb-4">
-                    <TabsTrigger value="crp">Loyalty Program</TabsTrigger>
-                    <TabsTrigger value="reviews">Reviews</TabsTrigger>
-                    <TabsTrigger value="bookings">Bookings</TabsTrigger>
-                    <TabsTrigger value="insights">Customer Insights</TabsTrigger>
-                    <TabsTrigger value="challenges">My Challenges</TabsTrigger>
+                    <TabsTrigger value="crp">{t('business.dashboard.tabs.loyaltyProgram', 'Loyalty Program')}</TabsTrigger>
+                    <TabsTrigger value="reviews">{t('business.dashboard.tabs.reviews', 'Reviews')}</TabsTrigger>
+                    <TabsTrigger value="bookings">{t('business.dashboard.tabs.bookings', 'Bookings')}</TabsTrigger>
+                    <TabsTrigger value="insights">{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</TabsTrigger>
+                    <TabsTrigger value="challenges">{t('business.dashboard.tabs.myChallenges', 'My Challenges')}</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="crp">
@@ -1081,14 +1086,14 @@ export default function BusinessDashboardPage() {
                   <TabsContent value="reviews">
                     <Card>
                       <CardHeader>
-                        <CardTitle>Reviews & Ratings</CardTitle>
-                        <CardDescription>Manage customer feedback</CardDescription>
+                        <CardTitle>{t('business.dashboard.reviewsRatings', 'Reviews & Ratings')}</CardTitle>
+                        <CardDescription>{t('business.dashboard.manageCustomerFeedback', 'Manage customer feedback')}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="text-center py-12 text-muted-foreground">
                           <Star className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">No Reviews Yet</h3>
-                          <p className="text-sm">Customer reviews will appear here</p>
+                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noReviewsYet', 'No Reviews Yet')}</h3>
+                          <p className="text-sm">{t('business.dashboard.reviewsWillAppear', 'Customer reviews will appear here')}</p>
                         </div>
                       </CardContent>
                     </Card>
@@ -1101,14 +1106,14 @@ export default function BusinessDashboardPage() {
                   <TabsContent value="insights">
                     <Card>
                       <CardHeader>
-                        <CardTitle>Customer Insights</CardTitle>
-                        <CardDescription>Understand your customer behavior</CardDescription>
+                        <CardTitle>{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</CardTitle>
+                        <CardDescription>{t('business.dashboard.understandBehavior', 'Understand your customer behavior')}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="text-center py-12 text-muted-foreground">
                           <BarChart3 className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">No Data Available</h3>
-                          <p className="text-sm">Insights will appear as you get more customers</p>
+                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noDataAvailable', 'No Data Available')}</h3>
+                          <p className="text-sm">{t('business.dashboard.insightsWillAppear', 'Insights will appear as you get more customers')}</p>
                         </div>
                       </CardContent>
                     </Card>
@@ -1144,7 +1149,7 @@ export default function BusinessDashboardPage() {
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">
                     <BarChart3 className="h-12 w-12 mx-auto mb-2 opacity-20" />
-                    <p>No business data available</p>
+                    <p>{t('business.dashboard.noBusinessData', 'No business data available')}</p>
                   </div>
                 )}
               </TabsContent>
@@ -1157,10 +1162,10 @@ export default function BusinessDashboardPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Calendar className="h-5 w-5" />
-                        Vacation Mode
+                        {t('business.dashboard.vacationMode', 'Vacation Mode')}
                       </CardTitle>
                       <CardDescription>
-                        Temporarily mark your business as closed. Customers will see that you're on vacation.
+                        {t('business.dashboard.vacationDescription', "Temporarily mark your business as closed. Customers will see that you're on vacation.")}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -1173,26 +1178,26 @@ export default function BusinessDashboardPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Building2 className="h-5 w-5" />
-                        Business Information
+                        {t('business.dashboard.businessInformation', 'Business Information')}
                       </CardTitle>
                       <CardDescription>
-                        Your business details and account information
+                        {t('business.dashboard.businessDetailsDesc', 'Your business details and account information')}
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         <div>
-                          <Label className="text-sm font-medium text-muted-foreground">Business Name</Label>
+                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.businessName', 'Business Name')}</Label>
                           <p className="text-base font-medium">{business?.name || 'N/A'}</p>
                         </div>
                         <Separator />
                         <div>
-                          <Label className="text-sm font-medium text-muted-foreground">Business Type</Label>
+                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.businessType', 'Business Type')}</Label>
                           <p className="text-base font-medium">{business?.businessType || 'N/A'}</p>
                         </div>
                         <Separator />
                         <div>
-                          <Label className="text-sm font-medium text-muted-foreground">Created Date</Label>
+                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.createdDate', 'Created Date')}</Label>
                           <p className="text-base font-medium">
                             {business?.createdAt 
                               ? new Date(business.createdAt).toLocaleDateString()
@@ -1216,6 +1221,7 @@ export default function BusinessDashboardPage() {
 function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
   const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
   const { toast } = useToast();
+  const { t } = useLanguage();
   
   const { data: bookings = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/bookings/business', businessId],
@@ -1247,8 +1253,8 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
       });
     } catch (err) {
       toast({
-        title: "Update Failed",
-        description: "Could not update the booking status.",
+        title: t('business.dashboard.updateFailed', 'Update Failed'),
+        description: t('business.dashboard.couldNotUpdateBooking', 'Could not update the booking status.'),
         variant: "destructive",
       });
     }
@@ -1256,14 +1262,14 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
 
   const formatBookingDate = (booking: any) => {
     const dateStr = booking.startTime;
-    if (!dateStr) return 'Date TBD';
+    if (!dateStr) return t('orders.dateTBD', 'Date TBD');
     const d = new Date(dateStr);
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   const formatBookingTime = (booking: any) => {
     const dateStr = booking.startTime;
-    if (!dateStr) return 'Time TBD';
+    if (!dateStr) return t('orders.timeTBD', 'Time TBD');
     const d = new Date(dateStr);
     return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   };
@@ -1271,26 +1277,26 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Bookings & Appointments</CardTitle>
-        <CardDescription>Manage incoming bookings and appointment requests</CardDescription>
+        <CardTitle>{t('business.dashboard.bookingsAppointments', 'Bookings & Appointments')}</CardTitle>
+        <CardDescription>{t('business.dashboard.manageBookings', 'Manage incoming bookings and appointment requests')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-center">
             <p className="text-2xl font-bold text-yellow-600">{pendingCount}</p>
-            <p className="text-xs text-yellow-600 font-medium">Pending</p>
+            <p className="text-xs text-yellow-600 font-medium">{t('common.pending', 'Pending')}</p>
           </div>
           <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
             <p className="text-2xl font-bold text-green-600">{confirmedCount}</p>
-            <p className="text-xs text-green-600 font-medium">Confirmed</p>
+            <p className="text-xs text-green-600 font-medium">{t('common.confirmed', 'Confirmed')}</p>
           </div>
           <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
             <p className="text-2xl font-bold text-blue-600">{completedCount}</p>
-            <p className="text-xs text-blue-600 font-medium">Completed</p>
+            <p className="text-xs text-blue-600 font-medium">{t('common.completed', 'Completed')}</p>
           </div>
           <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-center">
             <p className="text-2xl font-bold text-red-600">{cancelledCount}</p>
-            <p className="text-xs text-red-600 font-medium">Cancelled</p>
+            <p className="text-xs text-red-600 font-medium">{t('common.cancelled', 'Cancelled')}</p>
           </div>
         </div>
 
@@ -1326,9 +1332,9 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
           <div className="text-center py-12 text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
             <p className="text-sm font-medium">
-              {statusFilter === 'ALL' ? 'No bookings yet' : `No ${statusFilter.toLowerCase()} bookings`}
+              {statusFilter === 'ALL' ? t('business.dashboard.noBookingsYet', 'No bookings yet') : `${t('business.dashboard.no', 'No')} ${statusFilter.toLowerCase()} ${t('business.dashboard.tabs.bookings', 'bookings').toLowerCase()}`}
             </p>
-            <p className="text-xs mt-1">Bookings from customers will appear here</p>
+            <p className="text-xs mt-1">{t('business.dashboard.bookingsWillAppear', 'Bookings from customers will appear here')}</p>
           </div>
         ) : (
           <div className="space-y-3 max-h-[600px] overflow-y-auto">
@@ -1404,7 +1410,7 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
                           className="h-8 text-xs bg-green-600 hover:bg-green-700"
                           onClick={() => handleStatusUpdate(booking.id, 'CONFIRMED')}
                         >
-                          Confirm
+                          {t('common.confirm', 'Confirm')}
                         </Button>
                         <Button
                           size="sm"
@@ -1412,7 +1418,7 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
                           className="h-8 text-xs"
                           onClick={() => handleStatusUpdate(booking.id, 'CANCELLED')}
                         >
-                          Reject
+                          {t('common.reject', 'Reject')}
                         </Button>
                       </div>
                     )}
@@ -1425,7 +1431,7 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
                           className="h-8 text-xs"
                           onClick={() => handleStatusUpdate(booking.id, 'COMPLETED')}
                         >
-                          Complete
+                          {t('common.complete', 'Complete')}
                         </Button>
                         <Button
                           size="sm"
@@ -1433,7 +1439,7 @@ function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
                           className="h-8 text-xs text-destructive hover:text-destructive"
                           onClick={() => handleStatusUpdate(booking.id, 'CANCELLED')}
                         >
-                          Cancel
+                          {t('common.cancel', 'Cancel')}
                         </Button>
                       </div>
                     )}
@@ -1462,6 +1468,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
   const streamRef = React.useRef<MediaStream | null>(null);
   const scanIntervalRef = React.useRef<number | null>(null);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const validateQRCode = async (qrData: string, type: string) => {
     setIsValidating(true);
@@ -1495,13 +1502,13 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
       }, ...prev.slice(0, 9)]);
       
       if (result.valid) {
-        toast({ title: "Valid QR Code", description: `${result.type || type} validated successfully` });
+        toast({ title: t('business.dashboard.validQR', 'Valid QR Code'), description: `${result.type || type} ${t('business.dashboard.validatedSuccessfully', 'validated successfully')}` });
       } else {
-        toast({ title: "Invalid QR Code", description: result.message || result.error || "Code not recognized", variant: "destructive" });
+        toast({ title: t('business.dashboard.invalidQR', 'Invalid QR Code'), description: result.message || result.error || t('business.dashboard.codeNotRecognized', 'Code not recognized'), variant: "destructive" });
       }
     } catch (error) {
-      toast({ title: "Error", description: "Failed to validate QR code", variant: "destructive" });
-      setScanResult({ valid: false, message: "Validation failed" });
+      toast({ title: t('common.error', 'Error'), description: t('business.dashboard.failedValidateQR', 'Failed to validate QR code'), variant: "destructive" });
+      setScanResult({ valid: false, message: t('business.dashboard.validationFailed', 'Validation failed') });
     } finally {
       setIsValidating(false);
     }
@@ -1524,7 +1531,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
     } catch (err: any) {
       console.error("Camera access error:", err);
       setCameraError(err.message || "Failed to access camera");
-      toast({ title: "Camera Error", description: "Please ensure camera permissions are granted", variant: "destructive" });
+      toast({ title: t('business.dashboard.cameraError', 'Camera Error'), description: t('business.dashboard.ensureCameraPermissions', 'Please ensure camera permissions are granted'), variant: "destructive" });
     }
   };
 
@@ -1579,9 +1586,9 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />
-              QR Scanner
+              {t('business.dashboard.tabs.scanner', 'QR Scanner')}
             </CardTitle>
-            <CardDescription>Scan customer QR codes for tickets, payments, or challenges</CardDescription>
+            <CardDescription>{t('business.dashboard.scanDescription', 'Scan customer QR codes for tickets, payments, or challenges')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-2">
@@ -1590,21 +1597,21 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                 size="sm" 
                 onClick={() => setScanType('ticket')}
               >
-                Tickets
+                {t('business.dashboard.tickets', 'Tickets')}
               </Button>
               <Button 
                 variant={scanType === 'product' ? 'default' : 'outline'} 
                 size="sm" 
                 onClick={() => setScanType('product')}
               >
-                Products
+                {t('business.dashboard.products', 'Products')}
               </Button>
               <Button 
                 variant={scanType === 'challenge' ? 'default' : 'outline'} 
                 size="sm" 
                 onClick={() => setScanType('challenge')}
               >
-                Challenges
+                {t('business.dashboard.challenges', 'Challenges')}
               </Button>
             </div>
 
@@ -1621,21 +1628,21 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                   {cameraError ? (
                     <p className="text-destructive text-sm mb-4">{cameraError}</p>
                   ) : (
-                    <p className="text-sm mb-4">Camera is inactive</p>
+                    <p className="text-sm mb-4">{t('business.dashboard.cameraInactive', 'Camera is inactive')}</p>
                   )}
                   <Button onClick={startCamera}>
                     <Camera className="h-4 w-4 mr-2" />
-                    Activate Camera
+                    {t('business.dashboard.activateCamera', 'Activate Camera')}
                   </Button>
                 </div>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label>Manual Entry</Label>
+              <Label>{t('business.dashboard.manualEntry', 'Manual Entry')}</Label>
               <div className="flex gap-2">
                 <Input 
-                  placeholder="Enter code manually..." 
+                  placeholder={t('business.dashboard.enterCodeManually', 'Enter code manually...')} 
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                 />
@@ -1643,7 +1650,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                   disabled={!manualCode || isValidating}
                   onClick={() => validateQRCode(manualCode, scanType)}
                 >
-                  Validate
+                  {t('common.validate', 'Validate')}
                 </Button>
               </div>
             </div>
@@ -1653,13 +1660,13 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Validation Result</CardTitle>
+              <CardTitle>{t('business.dashboard.validationResult', 'Validation Result')}</CardTitle>
             </CardHeader>
             <CardContent>
               {isValidating ? (
                 <div className="flex flex-col items-center py-12">
                   <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-muted-foreground animate-pulse">Validating Code...</p>
+                  <p className="text-muted-foreground animate-pulse">{t('business.dashboard.validatingCode', 'Validating Code...')}</p>
                 </div>
               ) : scanResult ? (
                 <div className={`p-6 rounded-xl border-2 ${scanResult.valid ? 'bg-green-50/50 border-green-200 dark:bg-green-950/20 dark:border-green-800' : 'bg-destructive/5 border-destructive/20'}`}>
@@ -1669,9 +1676,9 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                     </div>
                     <div>
                       <h3 className={`text-lg font-bold ${scanResult.valid ? 'text-green-800 dark:text-green-300' : 'text-destructive'}`}>
-                        {scanResult.valid ? 'Validation Successful' : 'Validation Failed'}
+                        {scanResult.valid ? t('business.dashboard.validationSuccessful', 'Validation Successful') : t('business.dashboard.validationFailed', 'Validation Failed')}
                       </h3>
-                      <p className="text-sm text-muted-foreground">Type: {scanResult.type || scanType}</p>
+                      <p className="text-sm text-muted-foreground">{t('business.dashboard.type', 'Type')}: {scanResult.type || scanType}</p>
                     </div>
                   </div>
                   <div className="space-y-2 text-sm">
@@ -1682,12 +1689,12 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                       </pre>
                     )}
                   </div>
-                  <Button variant="outline" className="w-full mt-6" onClick={() => setScanResult(null)}>Clear Result</Button>
+                  <Button variant="outline" className="w-full mt-6" onClick={() => setScanResult(null)}>{t('business.dashboard.clearResult', 'Clear Result')}</Button>
                 </div>
               ) : (
                 <div className="text-center py-12 text-muted-foreground">
                   <FileText className="h-12 w-12 mx-auto mb-2 opacity-20" />
-                  <p>Scan a code to see results</p>
+                  <p>{t('business.dashboard.scanToSeeResults', 'Scan a code to see results')}</p>
                 </div>
               )}
             </CardContent>
@@ -1695,7 +1702,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent Scans</CardTitle>
+              <CardTitle>{t('business.dashboard.recentScans', 'Recent Scans')}</CardTitle>
             </CardHeader>
             <CardContent>
               {scanHistory.length > 0 ? (
@@ -1715,7 +1722,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
-                  <p className="text-sm">No recent scans</p>
+                  <p className="text-sm">{t('business.dashboard.noRecentScans', 'No recent scans')}</p>
                 </div>
               )}
             </CardContent>
@@ -1727,6 +1734,7 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
 }
 
 function CreditTransactionHistory({ businessId }: { businessId: number }) {
+  const { t } = useLanguage();
   const { data: transactions, isLoading } = useQuery<any[]>({
     queryKey: ['/api/business/credits', businessId, 'transactions'],
     queryFn: async () => {
@@ -1742,16 +1750,16 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
     <div className="space-y-4">
       <h3 className="text-lg font-semibold flex items-center gap-2">
         <Activity className="h-5 w-4" />
-        Transaction History
+        {t('business.dashboard.qredits.transactionHistory', 'Transaction History')}
       </h3>
       <div className="border rounded-lg overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 border-b">
             <tr>
-              <th className="text-left p-3 font-medium">Date</th>
-              <th className="text-left p-3 font-medium">Type</th>
-              <th className="text-left p-3 font-medium">Amount</th>
-              <th className="text-left p-3 font-medium">Reason</th>
+              <th className="text-left p-3 font-medium">{t('common.date', 'Date')}</th>
+              <th className="text-left p-3 font-medium">{t('business.dashboard.type', 'Type')}</th>
+              <th className="text-left p-3 font-medium">{t('business.dashboard.orders.total', 'Amount')}</th>
+              <th className="text-left p-3 font-medium">{t('business.dashboard.qredits.reason', 'Reason')}</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -1774,7 +1782,7 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
             {(!transactions || transactions.length === 0) && (
               <tr>
                 <td colSpan={4} className="p-8 text-center text-muted-foreground">
-                  No transaction history found
+                  {t('business.dashboard.qredits.noTransactions', 'No transaction history found')}
                 </td>
               </tr>
             )}
@@ -1787,6 +1795,7 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
 
 function VacationModeControl({ businessId }: { businessId?: number }) {
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   // Query to get current vacation status
   const { data: vacationData, isLoading: isLoadingStatus } = useQuery({
@@ -1811,15 +1820,15 @@ function VacationModeControl({ businessId }: { businessId?: number }) {
         queryKey: ['/api/business', businessId, 'vacation'],
       });
       toast({
-        title: "Vacation mode updated",
+        title: t('business.dashboard.vacationModeUpdated', 'Vacation mode updated'),
         description: isOnVacation
-          ? "Your business is now marked as on vacation"
-          : "Your business is now visible to customers",
+          ? t('business.dashboard.markedOnVacation', 'Your business is now marked as on vacation')
+          : t('business.dashboard.nowVisibleToCustomers', 'Your business is now visible to customers'),
       });
     },
     onError: () => {
       toast({
-        title: "Failed to update vacation mode",
+        title: t('business.dashboard.failedUpdateVacation', 'Failed to update vacation mode'),
         variant: "destructive",
       });
     },
@@ -1850,7 +1859,7 @@ function VacationModeControl({ businessId }: { businessId?: number }) {
             disabled={vacationMutation.isPending}
           />
           <Label className="text-base font-medium">
-            {isOnVacation ? "On Vacation" : "Business Open"}
+            {isOnVacation ? t('business.dashboard.onVacation', 'On Vacation') : t('business.dashboard.businessOpen', 'Business Open')}
           </Label>
         </div>
       </div>
@@ -1860,9 +1869,9 @@ function VacationModeControl({ businessId }: { businessId?: number }) {
           <div className="flex items-start gap-3">
             <Calendar className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-medium text-sm">Your business is currently marked as on vacation</p>
+              <p className="font-medium text-sm">{t('business.dashboard.currentlyOnVacation', 'Your business is currently marked as on vacation')}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Customers will see that you're temporarily closed and won't be able to place new orders.
+                {t('business.dashboard.vacationNotice', "Customers will see that you're temporarily closed and won't be able to place new orders.")}
               </p>
             </div>
           </div>
@@ -1870,9 +1879,9 @@ function VacationModeControl({ businessId }: { businessId?: number }) {
           <div className="flex items-start gap-3">
             <Store className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-medium text-sm">Your business is active and visible to customers</p>
+              <p className="font-medium text-sm">{t('business.dashboard.businessActive', 'Your business is active and visible to customers')}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Customers can browse your business and place orders.
+                {t('business.dashboard.customersCanBrowse', 'Customers can browse your business and place orders.')}
               </p>
             </div>
           </div>

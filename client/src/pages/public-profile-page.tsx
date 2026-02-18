@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import {
   Heart,
   Calendar,
@@ -45,6 +46,7 @@ export default function PublicProfilePage() {
   const [, navigate] = useLocation();
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   
   const numericUserId = userId ? parseInt(userId) : null;
@@ -80,7 +82,7 @@ export default function PublicProfilePage() {
       <div className="min-h-screen bg-background">
         <AppHeader />
         <div className="container mx-auto px-4 py-6">
-          <p className="text-center text-muted-foreground">Invalid user ID</p>
+          <p className="text-center text-muted-foreground">{t('profile.invalidUserId')}</p>
         </div>
       </div>
     );
@@ -97,7 +99,7 @@ export default function PublicProfilePage() {
             className="mb-4"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
+            {t('common.back')}
           </Button>
           <Card className="overflow-hidden">
             <ProfileViewSkeleton />
@@ -126,7 +128,7 @@ export default function PublicProfilePage() {
             data-testid="button-back"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
+            {t('common.back')}
           </Button>
           
           <Card className="text-center py-12">
@@ -135,19 +137,19 @@ export default function PublicProfilePage() {
                 {isPrivate ? (
                   <>
                     <Lock className="h-16 w-16 text-muted-foreground" />
-                    <h2 className="text-xl font-semibold">This Profile is Private</h2>
+                    <h2 className="text-xl font-semibold">{t('profile.thisProfilePrivate')}</h2>
                     <p className="text-muted-foreground max-w-sm">
                       {errorMessage.includes("friends") 
-                        ? "This user only shares their profile with friends."
-                        : "This user has chosen to keep their profile private."}
+                        ? t('profile.friendsOnlyProfile')
+                        : t('profile.privateProfile')}
                     </p>
                   </>
                 ) : (
                   <>
                     <Users className="h-16 w-16 text-muted-foreground" />
-                    <h2 className="text-xl font-semibold">Profile Not Found</h2>
+                    <h2 className="text-xl font-semibold">{t('profile.profileNotFound')}</h2>
                     <p className="text-muted-foreground">
-                      We couldn't find this user's profile.
+                      {t('profile.profileNotFoundDesc')}
                     </p>
                   </>
                 )}
@@ -174,7 +176,7 @@ export default function PublicProfilePage() {
           data-testid="button-back"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back
+          {t('common.back')}
         </Button>
 
         <Card className="overflow-hidden">
@@ -197,7 +199,7 @@ export default function PublicProfilePage() {
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <Heart className="h-5 w-5 text-red-500" />
-                  <h3 className="font-semibold">Favorites</h3>
+                  <h3 className="font-semibold">{t('favorites.myFavorites')}</h3>
                 </div>
                 <Badge variant="secondary" data-testid="badge-favorites-count">
                   {profile.favorites.length}
@@ -234,7 +236,7 @@ export default function PublicProfilePage() {
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <ShoppingBag className="h-5 w-5 text-purple-500" />
-                    <h3 className="font-semibold">Wishlist</h3>
+                    <h3 className="font-semibold">{t('events.wishlist')}</h3>
                   </div>
                   <Badge variant="secondary" data-testid="badge-wishlist-count">
                     {profile.wishlist.length}
@@ -268,10 +270,10 @@ export default function PublicProfilePage() {
               <div className="p-4" data-testid="section-challenges">
                 <div className="flex items-center gap-2 mb-3">
                   <Trophy className="h-5 w-5 text-amber-500" />
-                  <h3 className="font-semibold">Challenges</h3>
+                  <h3 className="font-semibold">{t('events.challenges')}</h3>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  No challenges to display
+                  {t('profile.noChallenges')}
                 </p>
               </div>
             </>
@@ -284,10 +286,10 @@ export default function PublicProfilePage() {
               <div className="p-4" data-testid="section-events">
                 <div className="flex items-center gap-2 mb-3">
                   <Calendar className="h-5 w-5 text-blue-500" />
-                  <h3 className="font-semibold">Confirmed Events</h3>
+                  <h3 className="font-semibold">{t('profile.confirmedEvents')}</h3>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  No confirmed events to display
+                  {t('profile.noConfirmedEvents')}
                 </p>
               </div>
             </>
@@ -300,13 +302,13 @@ export default function PublicProfilePage() {
             <Button data-testid="button-add-friend" onClick={async () => {
               try {
                 await apiRequest("POST", `/api/users/${numericUserId}/friend-request`);
-                toast({ title: "Friend Request Sent", description: `You sent a friend request to ${profile.displayName}.` });
+                toast({ title: t('profile.friendRequestSent'), description: `${profile.displayName}` });
               } catch (error: any) {
-                toast({ title: "Error", description: error.message || "Failed to send friend request.", variant: "destructive" });
+                toast({ title: t('common.error'), description: error.message || t('profile.failedFriendRequest'), variant: "destructive" });
               }
             }}>
               <UserPlus className="h-4 w-4 mr-2" />
-              Add Friend
+              {t('profile.addFriend')}
             </Button>
           </div>
         )}

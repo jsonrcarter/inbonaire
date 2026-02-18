@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Lock, ArrowLeft, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useLanguage } from "@/hooks/use-language";
 import inBonaireLogo from "@assets/White inbonaire Flmaingo _1762874808012.png";
 
 const resetPasswordSchema = z.object({
@@ -33,6 +34,7 @@ type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export default function ResetPasswordPage() {
   const [location, navigate] = useLocation();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isValidating, setIsValidating] = useState(true);
@@ -89,13 +91,13 @@ export default function ResetPasswordPage() {
       });
       setIsSuccess(true);
       toast({
-        title: "Password reset successful",
-        description: "You can now log in with your new password.",
+        title: t('auth.passwordResetSuccessful'),
+        description: t('auth.passwordResetSuccessDesc'),
       });
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Failed to reset password",
+        title: t('common.error'),
+        description: error.message || t('auth.failedToResetPassword'),
         variant: "destructive",
       });
     } finally {
@@ -110,7 +112,7 @@ export default function ResetPasswordPage() {
           <CardContent className="pt-6">
             <div className="flex flex-col items-center space-y-4">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <p className="text-muted-foreground">Validating reset link...</p>
+              <p className="text-muted-foreground">{t('auth.validatingLink')}</p>
             </div>
           </CardContent>
         </Card>
@@ -126,21 +128,21 @@ export default function ResetPasswordPage() {
             <div className="mx-auto mb-4 w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
               <XCircle className="w-8 h-8 text-red-600" />
             </div>
-            <CardTitle className="text-2xl">Invalid Reset Link</CardTitle>
+            <CardTitle className="text-2xl">{t('auth.invalidResetLink')}</CardTitle>
             <CardDescription>{tokenError}</CardDescription>
           </CardHeader>
           <CardContent className="text-center space-y-4">
             <p className="text-muted-foreground">
-              This password reset link is invalid or has expired.
+              {t('auth.linkExpired')}
             </p>
             <div className="flex flex-col gap-2">
               <Link href="/forgot-password">
-                <Button className="w-full">Request a new reset link</Button>
+                <Button className="w-full">{t('auth.requestNewLink')}</Button>
               </Link>
               <Link href="/auth">
                 <Button variant="ghost" className="w-full">
                   <ArrowLeft className="w-4 h-4 mr-2" />
-                  Back to login
+                  {t('auth.backToLogin')}
                 </Button>
               </Link>
             </div>
@@ -157,13 +159,13 @@ export default function ResetPasswordPage() {
           <div className="mx-auto mb-4 w-20 h-20 bg-primary rounded-full flex items-center justify-center">
             <img src={inBonaireLogo} alt="inBonaire" className="w-16 h-16 object-contain" />
           </div>
-          <CardTitle className="text-2xl">Reset Password</CardTitle>
+          <CardTitle className="text-2xl">{t('auth.resetPasswordTitle')}</CardTitle>
           <CardDescription>
             {isSuccess
-              ? "Your password has been reset"
+              ? t('auth.passwordHasBeenReset')
               : userEmail
-              ? `Enter a new password for ${userEmail}`
-              : "Enter your new password"}
+              ? `${t('auth.enterNewPasswordFor')} ${userEmail}`
+              : t('auth.enterYourNewPassword')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -173,10 +175,10 @@ export default function ResetPasswordPage() {
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
               <p className="text-muted-foreground">
-                Your password has been successfully reset. You can now log in with your new password.
+                {t('auth.passwordResetComplete')}
               </p>
               <Link href="/auth">
-                <Button className="w-full">Go to Login</Button>
+                <Button className="w-full">{t('auth.goToLogin')}</Button>
               </Link>
             </div>
           ) : (
@@ -187,12 +189,12 @@ export default function ResetPasswordPage() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>New Password</FormLabel>
+                      <FormLabel>{t('auth.newPassword')}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4 z-10" />
                           <PasswordInput
-                            placeholder="Enter new password"
+                            placeholder={t('auth.enterNewPassword')}
                             className="pl-10"
                             {...field}
                           />
@@ -207,12 +209,12 @@ export default function ResetPasswordPage() {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Confirm Password</FormLabel>
+                      <FormLabel>{t('auth.confirmPasswordLabel')}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4 z-10" />
                           <PasswordInput
-                            placeholder="Confirm new password"
+                            placeholder={t('auth.confirmNewPassword')}
                             className="pl-10"
                             {...field}
                           />
@@ -223,12 +225,12 @@ export default function ResetPasswordPage() {
                   )}
                 />
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting ? "Resetting..." : "Reset Password"}
+                  {isSubmitting ? t('auth.resetting') : t('auth.resetPassword')}
                 </Button>
                 <Link href="/auth">
                   <Button variant="ghost" className="w-full">
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back to login
+                    {t('auth.backToLogin')}
                   </Button>
                 </Link>
               </form>

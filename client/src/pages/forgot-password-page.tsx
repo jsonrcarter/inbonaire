@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Mail, ArrowLeft, CheckCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useLanguage } from "@/hooks/use-language";
 import inBonaireLogo from "@assets/White inbonaire Flmaingo _1762874808012.png";
 
 const forgotPasswordSchema = z.object({
@@ -28,6 +29,7 @@ type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export default function ForgotPasswordPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -44,13 +46,13 @@ export default function ForgotPasswordPage() {
       await apiRequest("POST", "/api/forgot-password", { email: data.email });
       setIsSuccess(true);
       toast({
-        title: "Check your email",
-        description: "If an account exists with that email, you'll receive a reset link.",
+        title: t('auth.checkYourEmail'),
+        description: t('auth.resetLinkSent'),
       });
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Failed to send reset link",
+        title: t('common.error'),
+        description: error.message || t('auth.failedToSendResetLink'),
         variant: "destructive",
       });
     } finally {
@@ -65,11 +67,11 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto mb-4 w-20 h-20 bg-primary rounded-full flex items-center justify-center">
             <img src={inBonaireLogo} alt="inBonaire" className="w-16 h-16 object-contain" />
           </div>
-          <CardTitle className="text-2xl">Forgot Password</CardTitle>
+          <CardTitle className="text-2xl">{t('auth.forgotPasswordTitle')}</CardTitle>
           <CardDescription>
             {isSuccess
-              ? "Check your email for the reset link"
-              : "Enter your email and we'll send you a reset link"}
+              ? t('auth.checkEmailForReset')
+              : t('auth.enterEmailDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -79,19 +81,19 @@ export default function ForgotPasswordPage() {
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
               <p className="text-muted-foreground">
-                If an account exists with that email address, you will receive a password reset link shortly.
+                {t('auth.resetLinkSuccess')}
               </p>
               <p className="text-sm text-muted-foreground">
-                Didn't receive an email? Check your spam folder or try again.
+                {t('auth.didntReceive')}
               </p>
               <div className="flex flex-col gap-2">
                 <Button variant="outline" onClick={() => setIsSuccess(false)}>
-                  Try another email
+                  {t('auth.tryAnotherEmail')}
                 </Button>
                 <Link href="/auth">
                   <Button variant="ghost" className="w-full">
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back to login
+                    {t('auth.backToLogin')}
                   </Button>
                 </Link>
               </div>
@@ -104,12 +106,12 @@ export default function ForgotPasswordPage() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email</FormLabel>
+                      <FormLabel>{t('auth.email')}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                           <Input
-                            placeholder="Enter your email"
+                            placeholder={t('auth.enterEmail')}
                             className="pl-10"
                             {...field}
                           />
@@ -120,12 +122,12 @@ export default function ForgotPasswordPage() {
                   )}
                 />
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting ? "Sending..." : "Send Reset Link"}
+                  {isSubmitting ? t('auth.sending') : t('auth.sendResetLink')}
                 </Button>
                 <Link href="/auth">
                   <Button variant="ghost" className="w-full">
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back to login
+                    {t('auth.backToLogin')}
                   </Button>
                 </Link>
               </form>

@@ -84,7 +84,7 @@ export default function SearchPage() {
   const renderEmptyState = (label: string) => (
     <div className="text-center py-12">
       <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-      <h3 className="text-lg font-medium mb-2 text-foreground">No {label} found</h3>
+      <h3 className="text-lg font-medium mb-2 text-foreground">{t('search.noResultsFound')}</h3>
       <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms') || "Try adjusting your search terms"}</p>
       <Button variant="outline" onClick={() => setSearchQuery("")}>
         {t('search.clearSearch') || "Clear search"}
@@ -201,7 +201,7 @@ export default function SearchPage() {
         )}
         {filteredEvents.length > 0 && (
           <div>
-            {renderSectionHeader(Calendar, "Events", filteredEvents.length)}
+            {renderSectionHeader(Calendar, t('search.events'), filteredEvents.length)}
             {renderEventsGrid(filteredEvents)}
           </div>
         )}
@@ -229,7 +229,7 @@ export default function SearchPage() {
           <div className="overflow-x-auto -mx-4 px-4">
             <TabsList className="inline-flex w-auto min-w-full mb-6">
               <TabsTrigger value="all" className="flex-shrink-0">
-                All {allResultsCount > 0 && <span className="ml-1 text-xs">({allResultsCount})</span>}
+                {t('common.all')} {allResultsCount > 0 && <span className="ml-1 text-xs">({allResultsCount})</span>}
               </TabsTrigger>
               <TabsTrigger value="restaurants" className="flex-shrink-0">
                 <Utensils className="h-3.5 w-3.5 mr-1" />
@@ -245,7 +245,7 @@ export default function SearchPage() {
               </TabsTrigger>
               <TabsTrigger value="events" className="flex-shrink-0">
                 <Calendar className="h-3.5 w-3.5 mr-1" />
-                Events {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
+                {t('search.events')} {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
               </TabsTrigger>
             </TabsList>
           </div>

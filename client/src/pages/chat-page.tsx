@@ -261,7 +261,7 @@ export default function ChatPage() {
               <Plus className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: "Chat Settings", description: "Notification preferences updated" });
+              toast({ title: t('messages.chatSettings'), description: t('messages.notificationPrefs') });
             }}>
               <Settings className="h-4 w-4" />
             </Button>
@@ -410,7 +410,7 @@ export default function ChatPage() {
               <Video className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: "Chat Archived", description: "This conversation has been archived" });
+              toast({ title: t('messages.chatArchived'), description: t('messages.chatArchivedDesc') });
             }}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
@@ -536,8 +536,8 @@ export default function ChatPage() {
             ) : (
               <div className="text-center p-8">
                 <MessageCircle className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-xl font-medium dark:text-white mb-2">Select a conversation</h2>
-                <p className="text-muted-foreground">Choose from your existing conversations or start a new one</p>
+                <h2 className="text-xl font-medium dark:text-white mb-2">{t('messages.selectConversation')}</h2>
+                <p className="text-muted-foreground">{t('messages.selectConversationDesc')}</p>
               </div>
             )}
           </div>
@@ -550,12 +550,12 @@ export default function ChatPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {showCallDialog === 'voice' ? <Phone className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-              {showCallDialog === 'voice' ? 'Voice Call' : 'Video Call'}
+              {showCallDialog === 'voice' ? t('messages.voiceCall') : t('messages.videoCall')}
             </DialogTitle>
             <DialogDescription>
               {showCallDialog === 'voice' 
-                ? 'Start a voice call with this contact' 
-                : 'Start a video call with this contact'}
+                ? t('messages.startVoiceCall')
+                : t('messages.startVideoCall')}
             </DialogDescription>
           </DialogHeader>
           <div className="text-center py-6">
@@ -570,24 +570,24 @@ export default function ChatPage() {
               {chats.find(c => c.recipientId === selectedChat)?.name || 'Contact'}
             </p>
             <p className="text-sm text-muted-foreground mb-4">
-              {showCallDialog === 'voice' ? 'Calling...' : 'Connecting video...'}
+              {showCallDialog === 'voice' ? t('messages.calling') : t('messages.connectingVideo')}
             </p>
             <div className="flex items-center justify-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg">
               <PhoneOff className="h-4 w-4" />
-              <span>Calling requires both users to be online. This feature uses peer-to-peer connection.</span>
+              <span>{t('messages.callFeatureNote')}</span>
             </div>
           </div>
           <DialogFooter className="flex gap-2 sm:gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowCallDialog(null)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button 
               variant="destructive" 
               className="flex-1"
               onClick={() => {
                 toast({ 
-                  title: showCallDialog === 'voice' ? "Voice Call Ended" : "Video Call Ended", 
-                  description: "The call has been disconnected" 
+                  title: t('messages.callEnded'),
+                  description: t('messages.callDisconnected')
                 });
                 setShowCallDialog(null);
               }}

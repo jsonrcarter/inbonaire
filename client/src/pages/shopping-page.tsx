@@ -332,7 +332,7 @@ export default function ShoppingPage() {
                               : "bg-orange-500 text-white"
                           )}
                         >
-                          {shop.isOpen ? "Open" : "Closed"}
+                          {shop.isOpen ? t('common.open') : t('common.closed')}
                         </Badge>
                       </div>
                     )}

@@ -16,6 +16,7 @@ import { FlamingoIcon } from "@/lib/flamingo-icon";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 
 const reviewSchema = z.object({
   rating: z.number().min(1, "Please select a rating").max(5),
@@ -33,6 +34,7 @@ interface ReviewFormProps {
 export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps) {
   const [hoverRating, setHoverRating] = useState(0);
   const { toast } = useToast();
+  const { t } = useLanguage();
   
   const form = useForm<ReviewFormValues>({
     resolver: zodResolver(reviewSchema),
@@ -53,14 +55,14 @@ export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps)
     },
     onSuccess: () => {
       toast({
-        title: "Review submitted",
-        description: "Thank you for your feedback!",
+        title: t('businessProfile.reviews', 'Review submitted'),
+        description: t('common.success', 'Thank you for your feedback!'),
       });
       onSuccess();
     },
     onError: (error: Error) => {
       toast({
-        title: "Error submitting review",
+        title: t('common.error', 'Error submitting review'),
         description: error.message,
         variant: "destructive",
       });
@@ -73,7 +75,7 @@ export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps)
   
   return (
     <div className="bg-gray-100 rounded-lg p-4 mb-4">
-      <h3 className="font-medium mb-4">Write a Review</h3>
+      <h3 className="font-medium mb-4">{t('businessProfile.writeReview', 'Write a Review')}</h3>
       
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -82,7 +84,7 @@ export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps)
             name="rating"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Rating</FormLabel>
+                <FormLabel>{t('businessProfile.rating', 'Rating')}</FormLabel>
                 <FormControl>
                   <div className="flex items-center">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -115,10 +117,10 @@ export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps)
             name="comment"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Your Review</FormLabel>
+                <FormLabel>{t('businessProfile.customerReviews', 'Your Review')}</FormLabel>
                 <FormControl>
                   <Textarea
-                    placeholder="Share your experience with this business..."
+                    placeholder={t('businessProfile.writeReview', 'Share your experience with this business...')}
                     className="resize-none min-h-[100px]"
                     {...field}
                   />
@@ -135,13 +137,13 @@ export function ReviewForm({ businessId, onSuccess, onCancel }: ReviewFormProps)
               onClick={onCancel}
               disabled={reviewMutation.isPending}
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               type="submit"
               disabled={reviewMutation.isPending}
             >
-              {reviewMutation.isPending ? "Submitting..." : "Submit Review"}
+              {reviewMutation.isPending ? t('common.pleaseWait', 'Submitting...') : t('common.submit', 'Submit Review')}
             </Button>
           </div>
         </form>

@@ -12,6 +12,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { ReviewCard } from "./ReviewCard";
 import { ReviewDetailPopup } from "./ReviewDetailPopup";
 import { ReviewForm } from "./ReviewForm";
+import { useLanguage } from "@/hooks/use-language";
 
 interface ReviewMedia {
   id: number;
@@ -59,6 +60,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
   const [replyText, setReplyText] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
 
   const { data: reviews, isLoading } = useQuery<Review[]>({
     queryKey: ['/api/businesses', businessId, 'reviews'],
@@ -119,14 +121,14 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       queryClient.invalidateQueries({ queryKey: ['/api/businesses', businessId, 'reviews'] });
       setIsFormOpen(false);
       toast({
-        title: "Review submitted",
-        description: "Thank you for your feedback!"
+        title: t('businessProfile.reviews', 'Review submitted'),
+        description: t('common.success', 'Thank you for your feedback!')
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to submit review",
+        title: t('common.error', 'Error'),
+        description: error.message || t('common.error', 'Failed to submit review'),
         variant: "destructive"
       });
     }
@@ -142,14 +144,14 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       setReplyingToReview(null);
       setReplyText("");
       toast({
-        title: "Response posted",
-        description: "Your response has been added to the review"
+        title: t('businessProfile.ownerResponse', 'Response posted'),
+        description: t('businessProfile.ownerResponse', 'Your response has been added to the review')
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to post response",
+        title: t('common.error', 'Error'),
+        description: error.message || t('common.error', 'Failed to post response'),
         variant: "destructive"
       });
     }
@@ -178,7 +180,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         <div className="flex items-center justify-between w-full">
           <CardTitle className="text-lg flex items-center gap-2">
             <MessageSquare className="h-5 w-5" />
-            Reviews
+            {t('businessProfile.reviews', 'Reviews')}
           </CardTitle>
           
           {currentUserId && !hasUserReviewed && (
@@ -186,12 +188,12 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
               <DialogTrigger asChild>
                 <Button size="sm">
                   <Plus className="h-4 w-4 mr-1" />
-                  Write Review
+                  {t('businessProfile.writeReview', 'Write Review')}
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Write a Review</DialogTitle>
+                  <DialogTitle>{t('businessProfile.writeReview', 'Write a Review')}</DialogTitle>
                 </DialogHeader>
                 <ReviewForm
                   businessId={businessId}
@@ -223,7 +225,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
                 ))}
               </div>
               <span className="text-sm text-muted-foreground">
-                {reviews.length} total reviews
+                {reviews.length} {t('businessProfile.reviews', 'total reviews')}
               </span>
             </div>
 
@@ -274,9 +276,9 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <MessageSquare className="h-10 w-10 mx-auto mb-2 opacity-50" />
-            <p>No reviews yet</p>
+            <p>{t('businessProfile.noReviews', 'No reviews yet')}</p>
             {currentUserId && (
-              <p className="text-sm mt-1">Be the first to leave a review!</p>
+              <p className="text-sm mt-1">{t('businessProfile.beFirstToReview', 'Be the first to leave a review!')}</p>
             )}
           </div>
         )}
@@ -292,7 +294,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       <Dialog open={!!replyingToReview} onOpenChange={(open) => !open && setReplyingToReview(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reply to Review</DialogTitle>
+            <DialogTitle>{t('businessProfile.ownerResponse', 'Reply to Review')}</DialogTitle>
           </DialogHeader>
           
           {replyingToReview && (
@@ -310,19 +312,19 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
                     ))}
                   </div>
                   <span className="text-sm font-medium">
-                    {replyingToReview.author?.fullName || replyingToReview.author?.username || "Customer"}
+                    {replyingToReview.author?.fullName || replyingToReview.author?.username || t('common.anonymous', 'Customer')}
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground line-clamp-3">
-                  {replyingToReview.comment || "No comment"}
+                  {replyingToReview.comment || t('businessProfile.noReviews', 'No comment')}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="reply">Your Response</Label>
+                <Label htmlFor="reply">{t('businessProfile.ownerResponse', 'Your Response')}</Label>
                 <Textarea
                   id="reply"
-                  placeholder="Write your response to this review..."
+                  placeholder={t('businessProfile.ownerResponse', 'Write your response to this review...')}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   rows={4}
@@ -333,7 +335,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setReplyingToReview(null)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={() => {
@@ -347,11 +349,11 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
               disabled={!replyText.trim() || replyToReviewMutation.isPending}
             >
               {replyToReviewMutation.isPending ? (
-                "Posting..."
+                t('common.pleaseWait', 'Posting...')
               ) : (
                 <>
                   <Send className="h-4 w-4 mr-2" />
-                  Post Response
+                  {t('common.submit', 'Post Response')}
                 </>
               )}
             </Button>

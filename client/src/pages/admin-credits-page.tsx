@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -48,6 +49,7 @@ interface BusinessCredit {
 
 export default function AdminCreditsPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessCredit | null>(null);
@@ -74,7 +76,7 @@ export default function AdminCreditsPage() {
     },
     onSuccess: (result: any) => {
       toast({
-        title: "Credits Sent",
+        title: t('admin.creditsSent', 'Credits Sent'),
         description: result.message,
       });
       setSendDialogOpen(false);
@@ -85,8 +87,8 @@ export default function AdminCreditsPage() {
     },
     onError: (error: any) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to send credits",
+        title: t('common.error', 'Error'),
+        description: error.message || t('admin.failedSendCredits', 'Failed to send credits'),
         variant: "destructive",
       });
     },
@@ -101,7 +103,7 @@ export default function AdminCreditsPage() {
     },
     onSuccess: (result: any) => {
       toast({
-        title: "Broadcast Complete",
+        title: t('admin.broadcastComplete', 'Broadcast Complete'),
         description: result.message,
       });
       setBroadcastDialogOpen(false);
@@ -111,8 +113,8 @@ export default function AdminCreditsPage() {
     },
     onError: (error: any) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to broadcast credits",
+        title: t('common.error', 'Error'),
+        description: error.message || t('admin.failedBroadcastCredits', 'Failed to broadcast credits'),
         variant: "destructive",
       });
     },
@@ -127,7 +129,7 @@ export default function AdminCreditsPage() {
     },
     onSuccess: (result: any) => {
       toast({
-        title: "Message Sent",
+        title: t('admin.messageSent', 'Message Sent'),
         description: result.message,
       });
       setMessageDialogOpen(false);
@@ -135,8 +137,8 @@ export default function AdminCreditsPage() {
     },
     onError: (error: any) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to send message",
+        title: t('common.error', 'Error'),
+        description: error.message || t('admin.failedSendMessage', 'Failed to send message'),
         variant: "destructive",
       });
     },
@@ -191,15 +193,15 @@ export default function AdminCreditsPage() {
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" data-testid="link-back-profile" onClick={() => window.history.back()}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
+            {t('admin.backToDashboard', 'Back to Dashboard')}
           </Button>
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold tracking-tight" data-testid="text-page-title">
-                Business Credit Management
+                {t('admin.businessCreditManagement', 'Business Credit Management')}
               </h1>
               <p className="text-muted-foreground mt-1">
-                Manage advertisement credits for businesses on the platform
+                {t('admin.manageAdCredits', 'Manage advertisement credits for businesses on the platform')}
               </p>
             </div>
             <div className="flex gap-2">
@@ -209,7 +211,7 @@ export default function AdminCreditsPage() {
                 data-testid="button-refresh"
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh
+                {t('common.refresh', 'Refresh')}
               </Button>
             </div>
           </div>
@@ -218,7 +220,7 @@ export default function AdminCreditsPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card data-testid="card-stat-businesses">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Businesses</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('admin.totalBusinesses', 'Total Businesses')}</CardTitle>
               <Building2 className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -227,7 +229,7 @@ export default function AdminCreditsPage() {
           </Card>
           <Card data-testid="card-stat-credits">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Credits Outstanding</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('admin.totalCreditsOutstanding', 'Total Credits Outstanding')}</CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -236,7 +238,7 @@ export default function AdminCreditsPage() {
           </Card>
           <Card data-testid="card-stat-actions">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Quick Actions</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('admin.quickActions', 'Quick Actions')}</CardTitle>
               <Megaphone className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="flex gap-2">
@@ -244,19 +246,19 @@ export default function AdminCreditsPage() {
                 <DialogTrigger asChild>
                   <Button size="sm" data-testid="button-broadcast-credits">
                     <DollarSign className="h-4 w-4 mr-1" />
-                    Broadcast Credits
+                    {t('admin.broadcastCredits', 'Broadcast Credits')}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Broadcast Credits to All Businesses</DialogTitle>
+                    <DialogTitle>{t('admin.broadcastCreditsTitle', 'Broadcast Credits to All Businesses')}</DialogTitle>
                     <DialogDescription>
-                      Send advertisement credits to all {businesses.length} businesses on the platform.
+                      {t('admin.broadcastCreditsDesc', `Send advertisement credits to all ${businesses.length} businesses on the platform.`)}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="broadcast-amount">Credit Amount</Label>
+                      <Label htmlFor="broadcast-amount">{t('business.dashboard.qredits.creditAmount', 'Credit Amount')}</Label>
                       <Input
                         id="broadcast-amount"
                         type="number"
@@ -269,7 +271,7 @@ export default function AdminCreditsPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="broadcast-message">Message (Optional)</Label>
+                      <Label htmlFor="broadcast-message">{t('admin.messageOptional', 'Message (Optional)')}</Label>
                       <Textarea
                         id="broadcast-message"
                         placeholder="Thank you for being part of inBonaire!"
@@ -285,7 +287,7 @@ export default function AdminCreditsPage() {
                       onClick={() => setBroadcastDialogOpen(false)}
                       data-testid="button-cancel-broadcast"
                     >
-                      Cancel
+                      {t('common.cancel', 'Cancel')}
                     </Button>
                     <Button 
                       onClick={handleBroadcastCredits}
@@ -297,7 +299,7 @@ export default function AdminCreditsPage() {
                       ) : (
                         <Megaphone className="h-4 w-4 mr-2" />
                       )}
-                      Send to All ({businesses.length})
+                      {t('admin.sendToAll', 'Send to All')} ({businesses.length})
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -307,22 +309,22 @@ export default function AdminCreditsPage() {
                 <DialogTrigger asChild>
                   <Button size="sm" variant="outline" data-testid="button-broadcast-message">
                     <MessageSquare className="h-4 w-4 mr-1" />
-                    Broadcast Message
+                    {t('admin.broadcastMessage', 'Broadcast Message')}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Broadcast Message to All Businesses</DialogTitle>
+                    <DialogTitle>{t('admin.broadcastMessageTitle', 'Broadcast Message to All Businesses')}</DialogTitle>
                     <DialogDescription>
-                      Send a message to all business owners on the platform.
+                      {t('admin.broadcastMessageDesc', 'Send a message to all business owners on the platform.')}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="message-content">Message</Label>
+                      <Label htmlFor="message-content">{t('admin.message', 'Message')}</Label>
                       <Textarea
                         id="message-content"
-                        placeholder="Enter your message..."
+                        placeholder={t('admin.enterMessage', 'Enter your message...')}
                         rows={4}
                         value={messageContent}
                         onChange={(e) => setMessageContent(e.target.value)}
@@ -336,7 +338,7 @@ export default function AdminCreditsPage() {
                       onClick={() => setMessageDialogOpen(false)}
                       data-testid="button-cancel-message"
                     >
-                      Cancel
+                      {t('common.cancel', 'Cancel')}
                     </Button>
                     <Button 
                       onClick={handleBroadcastMessage}
@@ -348,7 +350,7 @@ export default function AdminCreditsPage() {
                       ) : (
                         <Send className="h-4 w-4 mr-2" />
                       )}
-                      Send to All
+                      {t('admin.sendToAll', 'Send to All')}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -361,15 +363,15 @@ export default function AdminCreditsPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>All Businesses</CardTitle>
+                <CardTitle>{t('admin.allBusinesses', 'All Businesses')}</CardTitle>
                 <CardDescription>
-                  View and manage advertisement credits for each business
+                  {t('admin.viewManageCredits', 'View and manage advertisement credits for each business')}
                 </CardDescription>
               </div>
               <div className="relative w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search businesses..."
+                  placeholder={t('admin.searchBusinesses', 'Search businesses...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -385,17 +387,17 @@ export default function AdminCreditsPage() {
               </div>
             ) : filteredBusinesses.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
-                {searchQuery ? 'No businesses match your search' : 'No businesses found'}
+                {searchQuery ? t('admin.noBusinessesMatch', 'No businesses match your search') : t('admin.noBusinessesFound', 'No businesses found')}
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Business Name</TableHead>
-                    <TableHead>Owner</TableHead>
-                    <TableHead>Subscription</TableHead>
-                    <TableHead className="text-right">Credit Balance</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('admin.businessName', 'Business Name')}</TableHead>
+                    <TableHead>{t('admin.owner', 'Owner')}</TableHead>
+                    <TableHead>{t('admin.subscription', 'Subscription')}</TableHead>
+                    <TableHead className="text-right">{t('business.dashboard.qredits.creditBalance', 'Credit Balance')}</TableHead>
+                    <TableHead className="text-right">{t('admin.actions', 'Actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -429,19 +431,19 @@ export default function AdminCreditsPage() {
                               data-testid={`button-send-credits-${business.businessId}`}
                             >
                               <Send className="h-4 w-4 mr-1" />
-                              Send Credits
+                              {t('admin.sendCredits', 'Send Credits')}
                             </Button>
                           </DialogTrigger>
                           <DialogContent>
                             <DialogHeader>
-                              <DialogTitle>Send Credits to {business.businessName}</DialogTitle>
+                              <DialogTitle>{t('admin.sendCreditsTo', 'Send Credits to')} {business.businessName}</DialogTitle>
                               <DialogDescription>
-                                Current balance: ${parseFloat(business.creditBalance || '0').toFixed(2)}
+                                {t('admin.currentBalance', 'Current balance')}: ${parseFloat(business.creditBalance || '0').toFixed(2)}
                               </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 py-4">
                               <div className="space-y-2">
-                                <Label htmlFor="send-amount">Credit Amount</Label>
+                                <Label htmlFor="send-amount">{t('business.dashboard.qredits.creditAmount', 'Credit Amount')}</Label>
                                 <Input
                                   id="send-amount"
                                   type="number"
@@ -454,10 +456,10 @@ export default function AdminCreditsPage() {
                                 />
                               </div>
                               <div className="space-y-2">
-                                <Label htmlFor="send-message">Message (Optional)</Label>
+                                <Label htmlFor="send-message">{t('admin.messageOptional', 'Message (Optional)')}</Label>
                                 <Textarea
                                   id="send-message"
-                                  placeholder="Add a message to notify the business owner..."
+                                  placeholder={t('admin.addMessage', 'Add a message to notify the business owner...')}
                                   value={sendMessage}
                                   onChange={(e) => setSendMessage(e.target.value)}
                                   data-testid="input-send-message"
@@ -473,7 +475,7 @@ export default function AdminCreditsPage() {
                                 }}
                                 data-testid="button-cancel-send"
                               >
-                                Cancel
+                                {t('common.cancel', 'Cancel')}
                               </Button>
                               <Button 
                                 onClick={handleSendCredits}
@@ -485,7 +487,7 @@ export default function AdminCreditsPage() {
                                 ) : (
                                   <Send className="h-4 w-4 mr-2" />
                                 )}
-                                Send Credits
+                                {t('admin.sendCredits', 'Send Credits')}
                               </Button>
                             </DialogFooter>
                           </DialogContent>

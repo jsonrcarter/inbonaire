@@ -17,10 +17,12 @@ import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { formatCategory } from "@/lib/utils/constants";
 import { useLocation } from "wouter";
+import { useLanguage } from '@/hooks/use-language';
 
 export default function HomePage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   // Redirect based on user type
   useEffect(() => {
@@ -145,7 +147,7 @@ export default function HomePage() {
           <div className="my-2">
             <CustomBreadcrumbs 
               items={[
-                { label: 'Food' }
+                { label: t('home.food', 'Food') }
               ]}
             />
           </div>
@@ -158,15 +160,15 @@ export default function HomePage() {
           {/* Deals Section */}
           <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Deals of the Week</h2>
-              <a href="/shopping" className="text-sm text-primary font-medium">View All</a>
+              <h2 className="text-lg font-bold">{t('home.dealsOfTheWeek', 'Deals of the Week')}</h2>
+              <a href="/shopping" className="text-sm text-primary font-medium">{t('common.viewAll', 'View All')}</a>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
               <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                 {dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
-                    Loading deals...
+                    {t('home.loadingDeals', 'Loading deals...')}
                   </div>
                 ) : deals.length > 0 ? (
                   deals.map((deal: any) => (
@@ -174,7 +176,7 @@ export default function HomePage() {
                   ))
                 ) : (
                   <div className="w-full py-8 text-center text-muted-foreground">
-                    No deals available at this time
+                    {t('home.noDeals', 'No deals available at this time')}
                   </div>
                 )}
               </div>
@@ -184,7 +186,7 @@ export default function HomePage() {
           {/* Restaurant Filters */}
           <section className="my-4">
             <div className="mb-2 flex justify-between items-center">
-              <h2 className="text-lg font-bold">Restaurants</h2>
+              <h2 className="text-lg font-bold">{t('home.restaurants', 'Restaurants')}</h2>
               <div className="flex items-center space-x-2">
                 <VeganFilter 
                   isActive={veganFilterActive}
@@ -197,14 +199,14 @@ export default function HomePage() {
                   onClick={toggleMapDrawer}
                 >
                   <Map className="h-4 w-4 mr-1" />
-                  {isMapDrawerOpen ? "Hide Map" : "View Map"}
+                  {isMapDrawerOpen ? t('home.hideMap', 'Hide Map') : t('home.viewMap', 'View Map')}
                 </Button>
               </div>
             </div>
 
             <CategoryFilters 
               categories={[
-                { id: "ALL", label: "All" },
+                { id: "ALL", label: t('home.all', 'All') },
                 ...RESTAURANT_CATEGORIES
               ]}
               selectedCategory={selectedCategory}
@@ -216,7 +218,7 @@ export default function HomePage() {
           <section className="mb-6">
             {restaurantsLoading ? (
               <div className="py-8 text-center text-muted-foreground">
-                Loading restaurants...
+                {t('home.loadingRestaurants', 'Loading restaurants...')}
               </div>
             ) : filteredRestaurants.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -232,7 +234,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="py-8 text-center text-muted-foreground">
-                No restaurants found for your search
+                {t('home.noRestaurantsFound', 'No restaurants found for your search')}
               </div>
             )}
           </section>
@@ -240,7 +242,7 @@ export default function HomePage() {
           {/* Explore Bonaire Map Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Explore Bonaire</h2>
+              <h2 className="text-lg font-bold">{t('home.exploreBonaire', 'Explore Bonaire')}</h2>
             </div>
 
             <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
@@ -251,12 +253,12 @@ export default function HomePage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent opacity-60"></div>
               <div className="absolute bottom-0 left-0 p-4 text-white">
-                <h3 className="text-lg font-bold mb-1">Discover the Island</h3>
-                <p className="text-sm">Find local businesses across Bonaire</p>
+                <h3 className="text-lg font-bold mb-1">{t('home.discoverTheIsland', 'Discover the Island')}</h3>
+                <p className="text-sm">{t('home.findLocalBusinesses', 'Find local businesses across Bonaire')}</p>
               </div>
               <div className="absolute top-0 right-0 p-3">
                 <Button variant="default" size="sm" className="shadow-lg" onClick={(e) => { e.stopPropagation(); openFullMap(); }}>
-                  <Navigation className="mr-1 h-4 w-4" /> Open Full Map
+                  <Navigation className="mr-1 h-4 w-4" /> {t('home.openFullMap', 'Open Full Map')}
                 </Button>
               </div>
             </div>

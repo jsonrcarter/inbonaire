@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Store, Users, CheckCircle, ArrowRight } from "lucide-react";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { AppHeader } from "@/components/app-header";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function StartTabPage() {
   const { businessId } = useParams<{ businessId: string }>();
   const [, navigate] = useLocation();
   const { user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [createdPool, setCreatedPool] = useState<any>(null);
   const [showPoolWindow, setShowPoolWindow] = useState(false);
 
@@ -45,12 +47,12 @@ export default function StartTabPage() {
       setCreatedPool(pool);
       setShowPoolWindow(true);
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
-      toast({ title: "Tab Started!", description: "You can now add items and invite others." });
+      toast({ title: t('common.tabStarted'), description: t('common.tabStartedDesc') });
     },
     onError: (error: any) => {
       toast({ 
-        title: "Failed to start tab", 
-        description: error.message || "Please try again",
+        title: t('common.failedStartTab'), 
+        description: error.message || t('common.tryAgain'),
         variant: "destructive"
       });
     }
@@ -87,14 +89,14 @@ export default function StartTabPage() {
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="max-w-md w-full">
             <CardHeader className="text-center">
-              <CardTitle className="text-red-500">Business Not Found</CardTitle>
+              <CardTitle className="text-red-500">{t('common.businessNotFound')}</CardTitle>
               <CardDescription>
-                This QR code may be invalid or the business is no longer available.
+                {t('common.invalidQRCode')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Button className="w-full" onClick={() => navigate('/')}>
-                Go to Home
+                {t('common.goToHome')}
               </Button>
             </CardContent>
           </Card>
@@ -114,7 +116,7 @@ export default function StartTabPage() {
             </div>
             <CardTitle>{business.name}</CardTitle>
             <CardDescription>
-              {createdPool ? "Your tab is ready!" : "Start a tab to order and pay together"}
+              {createdPool ? t('common.tabReady') : t('common.startTabDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -123,10 +125,10 @@ export default function StartTabPage() {
                 <div className="p-4 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
                   <div className="flex items-center gap-2 text-green-700 dark:text-green-300 mb-2">
                     <CheckCircle className="h-5 w-5" />
-                    <span className="font-medium">Tab Active</span>
+                    <span className="font-medium">{t('common.tabActive')}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Share this code with friends to split the bill:
+                    {t('common.shareCode')}
                   </p>
                   <p className="font-mono font-bold text-lg mt-1 text-center">
                     {createdPool.poolCode}
@@ -138,7 +140,7 @@ export default function StartTabPage() {
                   onClick={() => setShowPoolWindow(true)}
                 >
                   <Users className="h-4 w-4 mr-2" />
-                  Open Pool Window
+                  {t('common.openPoolWindow')}
                 </Button>
 
                 <Button 
@@ -147,7 +149,7 @@ export default function StartTabPage() {
                   onClick={() => navigate(`/business/${businessId}`)}
                 >
                   <ArrowRight className="h-4 w-4 mr-2" />
-                  Browse Menu & Add Items
+                  {t('common.browseMenu')}
                 </Button>
               </>
             ) : (
@@ -155,10 +157,10 @@ export default function StartTabPage() {
                 <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
                   <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 mb-2">
                     <Users className="h-5 w-5" />
-                    <span className="font-medium">Pool Share</span>
+                    <span className="font-medium">{t('common.poolShare')}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Start a tab to order items and split the bill with friends. Everyone can contribute to the payment.
+                    {t('common.poolShareDesc')}
                   </p>
                 </div>
 
@@ -173,7 +175,7 @@ export default function StartTabPage() {
                   ) : (
                     <Users className="h-4 w-4 mr-2" />
                   )}
-                  Start My Tab
+                  {t('common.startMyTab')}
                 </Button>
 
                 <Button 
@@ -181,7 +183,7 @@ export default function StartTabPage() {
                   className="w-full"
                   onClick={() => navigate(`/business/${businessId}`)}
                 >
-                  Just Browse Menu
+                  {t('common.justBrowseMenu')}
                 </Button>
               </>
             )}

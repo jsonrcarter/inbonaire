@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/hooks/use-language';
 
 interface ProductShareButtonProps {
   productName: string;
@@ -29,6 +30,7 @@ export function ProductShareButton({
   variant = 'icon'
 }: ProductShareButtonProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   
   const shareUrl = url || window.location.href;
@@ -56,10 +58,10 @@ export function ProductShareButton({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      toast({ title: "Link copied!", description: "Share it with your friends" });
+      toast({ title: t('toasts.copiedToClipboard', 'Link copied!'), description: t('businessProfile.share', 'Share it with your friends') });
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      toast({ title: "Failed to copy", variant: "destructive" });
+      toast({ title: t('common.error', 'Failed to copy'), variant: "destructive" });
     }
   };
   
@@ -88,7 +90,7 @@ export function ProductShareButton({
         onClick={handleNativeShare}
       >
         <Share2 className="h-4 w-4" />
-        {variant === 'button' && <span className="ml-2">Share</span>}
+        {variant === 'button' && <span className="ml-2">{t('businessProfile.share', 'Share')}</span>}
       </Button>
     );
   }
@@ -102,13 +104,13 @@ export function ProductShareButton({
           className={className}
         >
           <Share2 className="h-4 w-4" />
-          {variant === 'button' && <span className="ml-2">Share</span>}
+          {variant === 'button' && <span className="ml-2">{t('businessProfile.share', 'Share')}</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={handleCopyLink}>
           {copied ? <Check className="h-4 w-4 mr-2 text-green-500" /> : <Copy className="h-4 w-4 mr-2" />}
-          {copied ? 'Copied!' : 'Copy Link'}
+          {copied ? t('toasts.copiedToClipboard', 'Copied!') : t('businessProfile.share', 'Copy Link')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleWhatsAppShare}>

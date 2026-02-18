@@ -6,6 +6,7 @@ import { FlashSaleTimer } from "./flash-sale-timer";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
 import { useCartStore } from "@/lib/cart-store";
+import { useLanguage } from "@/hooks/use-language";
 
 interface SpecialOfferItem {
   id: number;
@@ -83,6 +84,7 @@ export function SpecialOfferCard({
 }: SpecialOfferCardProps) {
   const [, navigate] = useLocation();
   const cartStore = useCartStore();
+  const { t } = useLanguage();
   
   // Guard against undefined data - accept either offer or deal
   if (!offer && !deal) return null;
@@ -174,7 +176,7 @@ export function SpecialOfferCard({
           </div>
           {(savingsPercentage > 0 || discount) && (
             <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold shadow-lg">
-              {discount || `Save ${savingsPercentage}%`}
+              {discount || `${t('businessProfile.sale', 'Save')} ${savingsPercentage}%`}
             </Badge>
           )}
           {/* Always show countdown timer */}
@@ -215,7 +217,7 @@ export function SpecialOfferCard({
           </div>
           {offer?.items && (
             <p className="text-xs text-muted-foreground">
-              {offer.items.length} items included
+              {offer.items.length} {t('food.items', 'items included')}
             </p>
           )}
         </CardContent>
@@ -255,7 +257,7 @@ export function SpecialOfferCard({
         
         {(savingsPercentage > 0 || discount) && (
           <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold text-xs px-2 py-0.5 shadow-lg border-0">
-            <span className="mr-1">🔥</span> {discount || `Save ${savingsPercentage}%`}
+            <span className="mr-1">🔥</span> {discount || `${t('businessProfile.sale', 'Save')} ${savingsPercentage}%`}
           </Badge>
         )}
         
@@ -279,7 +281,7 @@ export function SpecialOfferCard({
                 />
               </div>
               <span className="text-white text-[10px] font-bold bg-black/40 px-1.5 py-0.5 rounded-full">
-                {offer.maxQuantity - offer.soldCount} left!
+                {offer.maxQuantity - offer.soldCount} {t('businessProfile.lowStock', 'left!')}
               </span>
             </div>
           </div>
@@ -324,7 +326,7 @@ export function SpecialOfferCard({
             </div>
             {offer?.items && (
               <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                {offer.items.length} items
+                {offer.items.length} {t('food.items', 'items')}
               </span>
             )}
           </div>
@@ -341,7 +343,7 @@ export function SpecialOfferCard({
             onClick={handleAddToCart}
           >
             <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-            Add to Cart
+            {t('businessProfile.addToCart', 'Add to Cart')}
           </Button>
         )}
       </CardContent>
@@ -358,8 +360,10 @@ interface SpecialOffersSectionProps {
 export function SpecialOffersSection({
   offers,
   variant = "carousel",
-  title = "Special Offers"
+  title
 }: SpecialOffersSectionProps) {
+  const { t } = useLanguage();
+  const displayTitle = title || t('businessProfile.specialOffers', 'Special Offers');
   if (!offers || offers.length === 0) {
     return null;
   }
@@ -370,7 +374,7 @@ export function SpecialOffersSection({
         <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500">
           <Sparkles className="w-4 h-4 text-white" />
         </div>
-        <h3 className="font-bold text-lg">{title}</h3>
+        <h3 className="font-bold text-lg">{displayTitle}</h3>
         <Badge variant="secondary" className="ml-auto bg-gradient-to-r from-violet-100 to-fuchsia-100 dark:from-violet-900/30 dark:to-fuchsia-900/30 text-violet-700 dark:text-violet-300 border-0">
           {offers.length} offer{offers.length !== 1 ? 's' : ''}
         </Badge>

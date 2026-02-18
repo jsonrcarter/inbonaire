@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface ReviewMedia {
   id: number;
@@ -62,6 +64,7 @@ export function ReviewDetailPopup({
 }: ReviewDetailPopupProps) {
   const [selectedMediaIndex, setSelectedMediaIndex] = useState<number | null>(null);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const { t } = useLanguage();
 
   if (!review) return null;
 
@@ -105,7 +108,7 @@ export function ReviewDetailPopup({
         <DialogContent className="max-w-2xl max-h-[90vh] p-0 overflow-hidden">
           <DialogHeader className="p-4 pb-0">
             <DialogTitle className="flex items-center justify-between">
-              <span>Review Details</span>
+              <span>{t('businessProfile.reviews', 'Review Details')}</span>
               {isOwner && (
                 <div className="flex gap-2">
                   {onEdit && (
@@ -115,7 +118,7 @@ export function ReviewDetailPopup({
                       onClick={() => onEdit(review)}
                     >
                       <Edit2 className="h-4 w-4 mr-1" />
-                      Edit
+                      {t('common.edit', 'Edit')}
                     </Button>
                   )}
                   {onDelete && (
@@ -125,7 +128,7 @@ export function ReviewDetailPopup({
                       onClick={() => onDelete(review.id)}
                     >
                       <Trash2 className="h-4 w-4 mr-1" />
-                      Delete
+                      {t('common.delete', 'Delete')}
                     </Button>
                   )}
                 </div>
@@ -146,7 +149,7 @@ export function ReviewDetailPopup({
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">
-                      {author?.fullName || author?.username || "Anonymous"}
+                      {author?.fullName || author?.username || t('common.anonymous', 'Anonymous')}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}
@@ -155,7 +158,7 @@ export function ReviewDetailPopup({
                   
                   {business && (
                     <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-                      <span>Review for</span>
+                      <span>{t('businessProfile.reviews', 'Review for')}</span>
                       <span className="font-medium text-foreground">{business.name}</span>
                       <Badge variant="outline" className="text-xs">
                         {business.businessType}
@@ -178,14 +181,14 @@ export function ReviewDetailPopup({
               
               {comment && (
                 <div className="bg-muted/50 rounded-lg p-4">
-                  <p className="text-sm whitespace-pre-wrap">{comment}</p>
+                  <p className="text-sm whitespace-pre-wrap"><TranslatableText text={comment} context="customer review" /></p>
                 </div>
               )}
               
               {media && media.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-medium text-sm">Photos & Videos</h4>
+                    <h4 className="font-medium text-sm">{t('businessProfile.photos', 'Photos')} & {t('businessProfile.gallery', 'Videos')}</h4>
                     {photos.length > 0 && (
                       <Badge variant="secondary" className="text-xs">
                         <Image className="h-3 w-3 mr-1" />

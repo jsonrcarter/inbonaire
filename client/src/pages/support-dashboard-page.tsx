@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { useLocation } from "wouter";
 import { 
   MessageSquare, 
@@ -150,6 +151,7 @@ const orderStatusColors: Record<string, string> = {
 
 export default function SupportDashboardPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
@@ -181,9 +183,9 @@ export default function SupportDashboardPage() {
         <Card className="w-96">
           <CardContent className="pt-6 text-center">
             <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-            <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
-            <p className="text-muted-foreground mb-4">You don't have permission to access the support dashboard.</p>
-            <Button onClick={() => setLocation("/")} data-testid="button-go-home">Go Home</Button>
+            <h2 className="text-xl font-semibold mb-2">{t('support.accessDenied', 'Access Denied')}</h2>
+            <p className="text-muted-foreground mb-4">{t('support.noPermission', "You don't have permission to access the support dashboard.")}</p>
+            <Button onClick={() => setLocation("/")} data-testid="button-go-home">{t('common.goBack', 'Go Home')}</Button>
           </CardContent>
         </Card>
       </div>
@@ -367,7 +369,7 @@ export default function SupportDashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <h1 className="text-xl font-bold flex items-center gap-2">
                 <TicketIcon className="w-5 h-5" />
-                Support Dashboard
+                {t('support.title', 'Support Dashboard')}
               </h1>
               <Button variant="ghost" size="icon" onClick={() => refetchTickets()} data-testid="button-refresh-tickets">
                 <RefreshCw className="w-4 h-4" />
@@ -377,7 +379,7 @@ export default function SupportDashboardPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <Input 
-                placeholder="Search tickets..." 
+                placeholder={t('support.searchTickets', 'Search tickets...')} 
                 className="pl-9"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -408,9 +410,9 @@ export default function SupportDashboardPage() {
 
           <ScrollArea className="flex-1">
             {ticketsLoading ? (
-              <div className="p-4 text-center text-muted-foreground">Loading tickets...</div>
+              <div className="p-4 text-center text-muted-foreground">{t('common.loading', 'Loading...')}</div>
             ) : filteredTickets.length === 0 ? (
-              <div className="p-4 text-center text-muted-foreground">No tickets found</div>
+              <div className="p-4 text-center text-muted-foreground">{t('support.noResults', 'No results found')}</div>
             ) : (
               filteredTickets.map((ticket) => {
                 const StatusIcon = statusIcons[ticket.status] || AlertCircle;
@@ -481,7 +483,7 @@ export default function SupportDashboardPage() {
               </div>
 
               <div className="p-4 bg-muted/50 border-b">
-                <p className="text-sm font-medium mb-1">Original Message:</p>
+                <p className="text-sm font-medium mb-1">{t('support.originalMessage', 'Original Message')}:</p>
                 <p className="text-sm">{selectedTicket.message}</p>
               </div>
 
@@ -510,7 +512,7 @@ export default function SupportDashboardPage() {
               <div className="p-4 border-t bg-card">
                 <div className="flex gap-2">
                   <Textarea
-                    placeholder="Type your response..."
+                    placeholder={t('support.typeResponse', 'Type your response...')}
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     className="flex-1 min-h-[60px]"
@@ -530,13 +532,13 @@ export default function SupportDashboardPage() {
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <div className="border-b px-4">
                 <TabsList className="h-12 grid grid-cols-7 w-full">
-                  <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-                  <TabsTrigger value="users" data-testid="tab-users">Users</TabsTrigger>
-                  <TabsTrigger value="orders" data-testid="tab-orders">Orders</TabsTrigger>
-                  <TabsTrigger value="businesses" data-testid="tab-businesses">Businesses</TabsTrigger>
-                  <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">Knowledge Base</TabsTrigger>
-                  <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">Canned Responses</TabsTrigger>
-                  <TabsTrigger value="feedback" data-testid="tab-feedback">Feedback</TabsTrigger>
+                  <TabsTrigger value="overview" data-testid="tab-overview">{t('support.overview', 'Overview')}</TabsTrigger>
+                  <TabsTrigger value="users" data-testid="tab-users">{t('support.users', 'Users')}</TabsTrigger>
+                  <TabsTrigger value="orders" data-testid="tab-orders">{t('support.orders', 'Orders')}</TabsTrigger>
+                  <TabsTrigger value="businesses" data-testid="tab-businesses">{t('support.businesses', 'Businesses')}</TabsTrigger>
+                  <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
+                  <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
+                  <TabsTrigger value="feedback" data-testid="tab-feedback">{t('support.feedback', 'Feedback')}</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -544,37 +546,37 @@ export default function SupportDashboardPage() {
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Total Tickets</CardDescription>
+                      <CardDescription>{t('support.totalTickets', 'Total Tickets')}</CardDescription>
                       <CardTitle className="text-3xl">{stats?.totalTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Open</CardDescription>
+                      <CardDescription>{t('support.open', 'Open')}</CardDescription>
                       <CardTitle className="text-3xl text-yellow-600">{stats?.openTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>In Progress</CardDescription>
+                      <CardDescription>{t('support.inProgress', 'In Progress')}</CardDescription>
                       <CardTitle className="text-3xl text-blue-600">{stats?.inProgressTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Resolved Today</CardDescription>
+                      <CardDescription>{t('support.resolvedToday', 'Resolved Today')}</CardDescription>
                       <CardTitle className="text-3xl text-green-600">{stats?.resolvedToday ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Total Resolved</CardDescription>
+                      <CardDescription>{t('support.totalResolved', 'Total Resolved')}</CardDescription>
                       <CardTitle className="text-3xl text-green-700">{stats?.totalResolved ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Avg Response Time</CardDescription>
+                      <CardDescription>{t('support.avgResponseTime', 'Avg Response Time')}</CardDescription>
                       <CardTitle className="text-3xl">{stats?.avgResponseHours?.toFixed(1) ?? '0.0'}h</CardTitle>
                     </CardHeader>
                   </Card>
@@ -582,28 +584,28 @@ export default function SupportDashboardPage() {
 
                 <Card className="mb-8">
                   <CardHeader>
-                    <CardTitle>Quick Actions</CardTitle>
+                    <CardTitle>{t('support.quickActions', 'Quick Actions')}</CardTitle>
                   </CardHeader>
                   <CardContent className="flex gap-4">
                     <Button variant="outline" onClick={() => setStatusFilter('OPEN')} data-testid="button-view-open">
                       <AlertCircle className="w-4 h-4 mr-2" />
-                      View Open Tickets
+                      {t('support.viewOpenTickets', 'View Open Tickets')}
                     </Button>
                     <Button variant="outline" onClick={() => setStatusFilter('IN_PROGRESS')} data-testid="button-view-in-progress">
                       <Clock className="w-4 h-4 mr-2" />
-                      View In Progress
+                      {t('support.viewInProgress', 'View In Progress')}
                     </Button>
                   </CardContent>
                 </Card>
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Recent Tickets</CardTitle>
-                    <CardDescription>Last 5 tickets</CardDescription>
+                    <CardTitle>{t('support.recentTickets', 'Recent Tickets')}</CardTitle>
+                    <CardDescription>{t('support.last5Tickets', 'Last 5 tickets')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     {recentTickets.length === 0 ? (
-                      <p className="text-sm text-muted-foreground text-center py-4">No tickets yet</p>
+                      <p className="text-sm text-muted-foreground text-center py-4">{t('support.noTicketsYet', 'No tickets yet')}</p>
                     ) : (
                       <div className="space-y-3">
                         {recentTickets.map((ticket) => (
@@ -636,10 +638,10 @@ export default function SupportDashboardPage() {
                   <div>
                     <Button variant="ghost" className="mb-4" onClick={() => setSelectedUserDetail(null)}>
                       <ArrowLeft className="w-4 h-4 mr-2" />
-                      Back to Search
+                      {t('support.backToSearch', 'Back to Search')}
                     </Button>
                     {userDetailLoading ? (
-                      <p className="text-muted-foreground text-center py-8">Loading...</p>
+                      <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
                     ) : userDetailData ? (
                       <div className="space-y-6">
                         <Card>
@@ -683,13 +685,13 @@ export default function SupportDashboardPage() {
                           <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                               <ShoppingCart className="w-5 h-5" />
-                              Recent Orders
+                              {t('support.recentOrders', 'Recent Orders')}
                             </CardTitle>
-                            <CardDescription>{userDetailData.orders?.length || 0} orders</CardDescription>
+                            <CardDescription>{userDetailData.orders?.length || 0} {t('support.orders', 'Orders').toLowerCase()}</CardDescription>
                           </CardHeader>
                           <CardContent>
                             {!userDetailData.orders?.length ? (
-                              <p className="text-sm text-muted-foreground text-center py-4">No orders found</p>
+                              <p className="text-sm text-muted-foreground text-center py-4">{t('support.noOrdersFound', 'No orders found')}</p>
                             ) : (
                               <div className="space-y-2">
                                 {userDetailData.orders.slice(0, 10).map((order: any) => (
@@ -714,7 +716,7 @@ export default function SupportDashboardPage() {
                             <CardHeader>
                               <CardTitle className="flex items-center gap-2">
                                 <Building2 className="w-5 h-5" />
-                                Businesses Owned
+                                {t('support.businessesOwned', 'Businesses Owned')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent>
@@ -738,7 +740,7 @@ export default function SupportDashboardPage() {
                             <CardHeader>
                               <CardTitle className="flex items-center gap-2">
                                 <TicketIcon className="w-5 h-5" />
-                                Support Tickets
+                                {t('support.supportTickets', 'Support Tickets')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent>
@@ -758,19 +760,19 @@ export default function SupportDashboardPage() {
                         )}
                       </div>
                     ) : (
-                      <p className="text-muted-foreground text-center py-8">User not found</p>
+                      <p className="text-muted-foreground text-center py-8">{t('support.userNotFound', 'User not found')}</p>
                     )}
                   </div>
                 ) : (
                   <div>
                     <div className="flex items-center gap-2 mb-6">
                       <Users className="w-5 h-5" />
-                      <h2 className="text-xl font-semibold">User Lookup</h2>
+                      <h2 className="text-xl font-semibold">{t('support.userLookup', 'User Lookup')}</h2>
                     </div>
                     <div className="relative mb-6">
                       <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                       <Input
-                        placeholder="Search by name, email, or username..."
+                        placeholder={t('support.searchUsers', 'Search users...')}
                         className="pl-9"
                         value={userSearchQuery}
                         onChange={(e) => setUserSearchQuery(e.target.value)}
@@ -781,12 +783,12 @@ export default function SupportDashboardPage() {
                     ) : debouncedUserSearch.length < 2 ? (
                       <div className="text-center py-12">
                         <Users className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                        <p className="text-muted-foreground">Enter at least 2 characters to search users</p>
+                        <p className="text-muted-foreground">{t('support.enterMinChars', 'Enter at least 2 characters to search users')}</p>
                       </div>
                     ) : userSearchResults.length === 0 ? (
                       <div className="text-center py-12">
                         <Users className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                        <p className="text-muted-foreground">No users found matching "{debouncedUserSearch}"</p>
+                        <p className="text-muted-foreground">{t('support.noResults', 'No results found')}</p>
                       </div>
                     ) : (
                       <div className="border rounded-lg overflow-hidden">
@@ -827,13 +829,13 @@ export default function SupportDashboardPage() {
               <TabsContent value="orders" className="flex-1 p-6 overflow-auto">
                 <div className="flex items-center gap-2 mb-6">
                   <ShoppingCart className="w-5 h-5" />
-                  <h2 className="text-xl font-semibold">Orders</h2>
+                  <h2 className="text-xl font-semibold">{t('support.orders', 'Orders')}</h2>
                 </div>
                 <div className="flex gap-4 mb-6">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                     <Input
-                      placeholder="Search orders..."
+                      placeholder={t('support.searchOrders', 'Search orders...')}
                       className="pl-9"
                       value={orderSearchQuery}
                       onChange={(e) => setOrderSearchQuery(e.target.value)}
@@ -856,11 +858,11 @@ export default function SupportDashboardPage() {
                   </Select>
                 </div>
                 {ordersLoading ? (
-                  <p className="text-muted-foreground text-center py-8">Loading...</p>
+                  <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
                 ) : orders.length === 0 ? (
                   <div className="text-center py-12">
                     <ShoppingCart className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                    <p className="text-muted-foreground">No orders found</p>
+                    <p className="text-muted-foreground">{t('support.noResults', 'No results found')}</p>
                   </div>
                 ) : (
                   <div className="border rounded-lg overflow-hidden">
@@ -897,23 +899,23 @@ export default function SupportDashboardPage() {
               <TabsContent value="businesses" className="flex-1 p-6 overflow-auto">
                 <div className="flex items-center gap-2 mb-6">
                   <Building2 className="w-5 h-5" />
-                  <h2 className="text-xl font-semibold">Businesses</h2>
+                  <h2 className="text-xl font-semibold">{t('support.businesses', 'Businesses')}</h2>
                 </div>
                 <div className="relative mb-6">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                   <Input
-                    placeholder="Search businesses..."
+                    placeholder={t('support.searchBusinesses', 'Search businesses...')}
                     className="pl-9"
                     value={businessSearchQuery}
                     onChange={(e) => setBusinessSearchQuery(e.target.value)}
                   />
                 </div>
                 {businessesLoading ? (
-                  <p className="text-muted-foreground text-center py-8">Loading...</p>
+                  <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
                 ) : businesses.length === 0 ? (
                   <div className="text-center py-12">
                     <Building2 className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                    <p className="text-muted-foreground">No businesses found</p>
+                    <p className="text-muted-foreground">{t('support.noResults', 'No results found')}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -959,17 +961,17 @@ export default function SupportDashboardPage() {
 
               <TabsContent value="knowledge-base" className="flex-1 p-6">
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-semibold">Knowledge Base Articles</h2>
+                  <h2 className="text-xl font-semibold">{t('support.knowledgeBaseArticles', 'Knowledge Base Articles')}</h2>
                   <Dialog open={isArticleDialogOpen} onOpenChange={setIsArticleDialogOpen}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-create-article">
                         <Plus className="w-4 h-4 mr-2" />
-                        Create Article
+                        {t('support.createArticle', 'Create Article')}
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl">
                       <DialogHeader>
-                        <DialogTitle>Create Knowledge Base Article</DialogTitle>
+                        <DialogTitle>{t('support.createKBArticle', 'Create Knowledge Base Article')}</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div>
@@ -1015,7 +1017,7 @@ export default function SupportDashboardPage() {
                           className="w-full"
                           data-testid="button-save-article"
                         >
-                          Create Article
+                          {t('support.createArticle', 'Create Article')}
                         </Button>
                       </div>
                     </DialogContent>
@@ -1024,11 +1026,11 @@ export default function SupportDashboardPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {articlesLoading ? (
-                    <div className="col-span-full text-center text-muted-foreground py-8">Loading articles...</div>
+                    <div className="col-span-full text-center text-muted-foreground py-8">{t('common.loading', 'Loading...')}</div>
                   ) : articles.length === 0 ? (
                     <div className="col-span-full text-center text-muted-foreground py-8">
                       <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No articles yet. Create your first article to help customers.</p>
+                      <p>{t('support.noArticlesYet', 'No articles yet. Create your first article to help customers.')}</p>
                     </div>
                   ) : (
                     articles.map((article) => (
@@ -1037,7 +1039,7 @@ export default function SupportDashboardPage() {
                           <div className="flex items-center justify-between">
                             <Badge variant="outline">{article.category}</Badge>
                             <Badge variant={article.isPublished ? "default" : "secondary"}>
-                              {article.isPublished ? "Published" : "Draft"}
+                              {article.isPublished ? t('support.published', 'Published') : t('support.draft', 'Draft')}
                             </Badge>
                           </div>
                           <CardTitle className="text-lg">{article.title}</CardTitle>
@@ -1059,18 +1061,18 @@ export default function SupportDashboardPage() {
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-semibold flex items-center gap-2">
                     <Zap className="w-5 h-5" />
-                    Canned Responses
+                    {t('support.cannedResponses', 'Canned Responses')}
                   </h2>
                   <Dialog open={isCannedDialogOpen} onOpenChange={setIsCannedDialogOpen}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-create-canned">
                         <Plus className="w-4 h-4 mr-2" />
-                        Create Response
+                        {t('support.createResponse', 'Create Response')}
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl">
                       <DialogHeader>
-                        <DialogTitle>Create Canned Response</DialogTitle>
+                        <DialogTitle>{t('support.createCannedResponse', 'Create Canned Response')}</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div>
@@ -1117,7 +1119,7 @@ export default function SupportDashboardPage() {
                           className="w-full"
                           data-testid="button-save-canned"
                         >
-                          Create Response
+                          {t('support.createResponse', 'Create Response')}
                         </Button>
                       </div>
                     </DialogContent>
@@ -1126,11 +1128,11 @@ export default function SupportDashboardPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {cannedLoading ? (
-                    <div className="col-span-full text-center text-muted-foreground py-8">Loading canned responses...</div>
+                    <div className="col-span-full text-center text-muted-foreground py-8">{t('common.loading', 'Loading...')}</div>
                   ) : cannedResponses.length === 0 ? (
                     <div className="col-span-full text-center text-muted-foreground py-8">
                       <Zap className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No canned responses yet. Create your first response to speed up support.</p>
+                      <p>{t('support.noCannedResponses', 'No canned responses yet. Create your first response to speed up support.')}</p>
                     </div>
                   ) : (
                     cannedResponses.map((response: any) => (
@@ -1175,6 +1177,7 @@ export default function SupportDashboardPage() {
 }
 
 function FeedbackManagementTab() {
+  const { t } = useLanguage();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -1215,11 +1218,11 @@ function FeedbackManagementTab() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "NEW": return <Badge variant="destructive">New</Badge>;
-      case "REVIEWED": return <Badge variant="secondary">Reviewed</Badge>;
-      case "IN_PROGRESS": return <Badge className="bg-yellow-500">In Progress</Badge>;
-      case "RESOLVED": return <Badge className="bg-green-500 text-white">Resolved</Badge>;
-      case "DISMISSED": return <Badge variant="outline">Dismissed</Badge>;
+      case "NEW": return <Badge variant="destructive">{t('support.new', 'New')}</Badge>;
+      case "REVIEWED": return <Badge variant="secondary">{t('support.reviewed', 'Reviewed')}</Badge>;
+      case "IN_PROGRESS": return <Badge className="bg-yellow-500">{t('support.inProgress', 'In Progress')}</Badge>;
+      case "RESOLVED": return <Badge className="bg-green-500 text-white">{t('support.resolved', 'Resolved')}</Badge>;
+      case "DISMISSED": return <Badge variant="outline">{t('support.dismissed', 'Dismissed')}</Badge>;
       default: return <Badge variant="outline">{status}</Badge>;
     }
   };
@@ -1229,7 +1232,7 @@ function FeedbackManagementTab() {
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold flex items-center gap-2">
           <MessageSquarePlus className="w-5 h-5" />
-          User Feedback
+          {t('support.userFeedback', 'User Feedback')}
         </h2>
       </div>
 
@@ -1237,25 +1240,25 @@ function FeedbackManagementTab() {
         <Card>
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold">{statusCounts.total}</div>
-            <p className="text-sm text-muted-foreground">Total</p>
+            <p className="text-sm text-muted-foreground">{t('support.total', 'Total')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-red-500">{statusCounts.new}</div>
-            <p className="text-sm text-muted-foreground">New</p>
+            <p className="text-sm text-muted-foreground">{t('support.new', 'New')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-blue-500">{statusCounts.reviewed}</div>
-            <p className="text-sm text-muted-foreground">Reviewed</p>
+            <p className="text-sm text-muted-foreground">{t('support.reviewed', 'Reviewed')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-green-500">{statusCounts.resolved}</div>
-            <p className="text-sm text-muted-foreground">Resolved</p>
+            <p className="text-sm text-muted-foreground">{t('support.resolved', 'Resolved')}</p>
           </CardContent>
         </Card>
       </div>
@@ -1266,33 +1269,33 @@ function FeedbackManagementTab() {
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="NEW">New</SelectItem>
-            <SelectItem value="REVIEWED">Reviewed</SelectItem>
-            <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-            <SelectItem value="RESOLVED">Resolved</SelectItem>
-            <SelectItem value="DISMISSED">Dismissed</SelectItem>
+            <SelectItem value="all">{t('support.allStatus', 'All Status')}</SelectItem>
+            <SelectItem value="NEW">{t('support.new', 'New')}</SelectItem>
+            <SelectItem value="REVIEWED">{t('support.reviewed', 'Reviewed')}</SelectItem>
+            <SelectItem value="IN_PROGRESS">{t('support.inProgress', 'In Progress')}</SelectItem>
+            <SelectItem value="RESOLVED">{t('support.resolved', 'Resolved')}</SelectItem>
+            <SelectItem value="DISMISSED">{t('support.dismissed', 'Dismissed')}</SelectItem>
           </SelectContent>
         </Select>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Type" />
+            <SelectValue placeholder={t('support.type', 'Type')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Types</SelectItem>
-            <SelectItem value="bug_report">Bug Reports</SelectItem>
-            <SelectItem value="suggestion">Suggestions</SelectItem>
-            <SelectItem value="general">General</SelectItem>
+            <SelectItem value="all">{t('support.allTypes', 'All Types')}</SelectItem>
+            <SelectItem value="bug_report">{t('feedback.bugReport', 'Bug Reports')}</SelectItem>
+            <SelectItem value="suggestion">{t('feedback.suggestion', 'Suggestions')}</SelectItem>
+            <SelectItem value="general">{t('feedback.general', 'General')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {isLoading ? (
-        <div className="text-center text-muted-foreground py-8">Loading feedback...</div>
+        <div className="text-center text-muted-foreground py-8">{t('common.loading', 'Loading...')}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center text-muted-foreground py-12">
           <MessageSquarePlus className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>No feedback found matching your filters.</p>
+          <p>{t('support.noFeedbackFound', 'No feedback found matching your filters.')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1327,11 +1330,11 @@ function FeedbackManagementTab() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="NEW">New</SelectItem>
-                        <SelectItem value="REVIEWED">Reviewed</SelectItem>
-                        <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                        <SelectItem value="RESOLVED">Resolved</SelectItem>
-                        <SelectItem value="DISMISSED">Dismissed</SelectItem>
+                        <SelectItem value="NEW">{t('support.new', 'New')}</SelectItem>
+                        <SelectItem value="REVIEWED">{t('support.reviewed', 'Reviewed')}</SelectItem>
+                        <SelectItem value="IN_PROGRESS">{t('support.inProgress', 'In Progress')}</SelectItem>
+                        <SelectItem value="RESOLVED">{t('support.resolved', 'Resolved')}</SelectItem>
+                        <SelectItem value="DISMISSED">{t('support.dismissed', 'Dismissed')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

@@ -1031,7 +1031,7 @@ TOTAL: ${formatCurrency(total)}
                 <Users className="h-10 w-10 text-primary" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">Pool Share Active</h3>
+                <h3 className="text-xl font-bold">{t('checkout.poolShareActive', 'Pool Share Active')}</h3>
                 <p className="text-muted-foreground max-w-sm">
                   Your pool is ready! Share the code with friends so they can join and split the bill together.
                 </p>
@@ -1055,7 +1055,7 @@ TOTAL: ${formatCurrency(total)}
                 onClick={() => setShowConsumerPoolWindow(true)}
               >
                 <Users className="h-4 w-4 mr-2" />
-                Open Pool Window
+                {t('checkout.openPoolWindow', 'Open Pool Window')}
               </Button>
               <Button 
                 variant="outline" 
@@ -1068,7 +1068,7 @@ TOTAL: ${formatCurrency(total)}
                 }}
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                Change Order Type
+                {t('checkout.changeOrderType', 'Change Order Type')}
               </Button>
             </div>
           </div>
@@ -1094,7 +1094,7 @@ TOTAL: ${formatCurrency(total)}
               {items.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <ShoppingBag className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>Your cart is empty</p>
+                  <p>{t('cart.emptyCart', 'Your cart is empty')}</p>
                 </div>
               ) : (
                 <>
@@ -1178,7 +1178,7 @@ TOTAL: ${formatCurrency(total)}
                   <Separator />
                   
                   <div className="space-y-3">
-                    <Label className="text-sm font-medium">Add Tip (Optional)</Label>
+                    <Label className="text-sm font-medium">{t('checkout.addTip', 'Add Tip (Optional)')}</Label>
                     <div className="grid grid-cols-5 gap-2">
                       {[10, 15, 20].map((pct) => (
                         <Button key={pct} variant={tipPercentage === pct ? "default" : "outline"} size="sm"
@@ -1188,7 +1188,7 @@ TOTAL: ${formatCurrency(total)}
                       ))}
                       <Button variant={tipPercentage === 0 ? "default" : "outline"} size="sm"
                         onClick={() => { setTipPercentage(0); setCustomTip(''); }} data-testid="btn-tip-none">
-                        None
+                        {t('checkout.none', 'None')}
                       </Button>
                       <Input placeholder="$" value={customTip} className="h-9"
                         onChange={(e) => { setCustomTip(e.target.value); setTipPercentage(null); }}
@@ -1202,7 +1202,7 @@ TOTAL: ${formatCurrency(total)}
                   <div className="space-y-2">
                     <Label className="text-sm font-medium flex items-center gap-1">
                       <Tag className="h-4 w-4" />
-                      Promo Code
+                      {t('cart.promoCode', 'Promo Code')}
                     </Label>
                     {promoCodeApplied ? (
                       <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950 border-2 border-green-500 dark:border-green-600 rounded-lg shadow-sm">
@@ -1212,7 +1212,7 @@ TOTAL: ${formatCurrency(total)}
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-green-700 dark:text-green-300">
-                              Promo applied! You saved {formatCurrency(promoCodeApplied.discountAmount)}
+                              {t('cart.promoApplied', 'Promo applied!')} {t('checkout.youSaved', 'You saved')} {formatCurrency(promoCodeApplied.discountAmount)}
                             </p>
                             <p className="text-xs text-green-600 dark:text-green-400">
                               Code: {promoCodeApplied.code}
@@ -1228,7 +1228,7 @@ TOTAL: ${formatCurrency(total)}
                         <div className="flex gap-2">
                           <div className="relative flex-1">
                             <Input 
-                              placeholder="Enter promo code" 
+                              placeholder={t('checkout.enterPromoCode', 'Enter promo code')} 
                               value={promoCode}
                               onChange={(e) => {
                                 setPromoCode(e.target.value.toUpperCase());
@@ -1262,7 +1262,7 @@ TOTAL: ${formatCurrency(total)}
                                 <span className="sr-only">Validating</span>
                               </>
                             ) : (
-                              'Apply'
+                              t('common.apply', 'Apply')
                             )}
                           </Button>
                         </div>
@@ -1280,36 +1280,36 @@ TOTAL: ${formatCurrency(total)}
                   
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span>Subtotal</span>
+                      <span>{t('checkout.subtotal', 'Subtotal')}</span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
                     {tipAmount > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span>Tip</span>
+                        <span>{t('checkout.tip', 'Tip')}</span>
                         <span>{formatCurrency(tipAmount)}</span>
                       </div>
                     )}
                     {bookingFee > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span>Booking Fee</span>
+                        <span>{t('checkout.bookingFee', 'Booking Fee')}</span>
                         <span>{formatCurrency(bookingFee)}</span>
                       </div>
                     )}
                     {discountAmount > 0 && (
                       <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
-                        <span>Discount</span>
+                        <span>{t('checkout.discount', 'Discount')}</span>
                         <span>-{formatCurrency(discountAmount)}</span>
                       </div>
                     )}
                     {!isBusinessPOS && transactionFee > 0 && (
                       <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Transaction Fee</span>
+                        <span>{t('checkout.transactionFee', 'Transaction Fee')}</span>
                         <span>{formatCurrency(transactionFee)}</span>
                       </div>
                     )}
                     <Separator />
                     <div className="flex justify-between font-bold text-lg">
-                      <span>Total</span>
+                      <span>{t('checkout.total', 'Total')}</span>
                       <span data-testid="text-total">{formatCurrency(total)}</span>
                     </div>
                   </div>
@@ -1321,12 +1321,12 @@ TOTAL: ${formatCurrency(total)}
               {noOrderTypesAvailable ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <X className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p className="font-medium">Online ordering is not available</p>
-                  <p className="text-sm">This business has not enabled any order types.</p>
+                  <p className="font-medium">{t('checkout.onlineOrderingUnavailable', 'Online ordering is not available')}</p>
+                  <p className="text-sm">{t('checkout.noOrderTypes', 'This business has not enabled any order types.')}</p>
                 </div>
               ) : (
                 <>
-                  <Label className="text-sm font-medium">Select Order Type</Label>
+                  <Label className="text-sm font-medium">{t('checkout.selectOrderType', 'Select Order Type')}</Label>
                   <RadioGroup value={orderType || ''} onValueChange={(v) => setOrderType(v as OrderType)}>
                     <div className="grid grid-cols-2 gap-3">
                       {availableOrderTypes.map(({ value, label, icon: Icon }) => (
@@ -2588,27 +2588,27 @@ TOTAL: ${formatCurrency(total)}
                   <Card>
                     <CardContent className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">Order Confirmation</span>
+                        <span className="font-medium">{t('checkout.orderConfirmation', 'Order Confirmation')}</span>
                         <Badge variant="default" className="bg-green-600">
-                          <Check className="h-3 w-3 mr-1" /> Placed
+                          <Check className="h-3 w-3 mr-1" /> {t('checkout.orderPlaced', 'Placed')}
                         </Badge>
                       </div>
                       <Separator />
                       <div className="text-sm space-y-1">
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Transaction ID</span>
+                          <span className="text-muted-foreground">{t('checkout.transactionId', 'Transaction ID')}</span>
                           <span className="font-mono text-xs">{orderData.transactionId}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Date</span>
+                          <span className="text-muted-foreground">{t('checkout.date', 'Date')}</span>
                           <span>{orderData.timestamp?.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Business</span>
+                          <span className="text-muted-foreground">{t('checkout.business', 'Business')}</span>
                           <span>{businessName}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Order Type</span>
+                          <span className="text-muted-foreground">{t('checkout.orderType', 'Order Type')}</span>
                           <span className="capitalize">{orderData.orderType?.replace('-', ' ')}</span>
                         </div>
                       </div>
@@ -2622,31 +2622,31 @@ TOTAL: ${formatCurrency(total)}
                       <Separator />
                       <div className="space-y-1 text-sm">
                         <div className="flex justify-between">
-                          <span>Subtotal</span>
+                          <span>{t('checkout.subtotal', 'Subtotal')}</span>
                           <span>{formatCurrency(subtotal)}</span>
                         </div>
                         {tipAmount > 0 && (
                           <div className="flex justify-between">
-                            <span>Tip</span>
+                            <span>{t('checkout.tip', 'Tip')}</span>
                             <span>{formatCurrency(tipAmount)}</span>
                           </div>
                         )}
                         {bookingFee > 0 && (
                           <div className="flex justify-between">
-                            <span>Booking</span>
+                            <span>{t('checkout.bookingFee', 'Booking Fee')}</span>
                             <span>{formatCurrency(bookingFee)}</span>
                           </div>
                         )}
                         {!isBusinessPOS && transactionFee > 0 && (
                           <div className="flex justify-between text-muted-foreground">
-                            <span>Fee</span>
+                            <span>{t('checkout.fee', 'Fee')}</span>
                             <span>{formatCurrency(transactionFee)}</span>
                           </div>
                         )}
                       </div>
                       <Separator />
                       <div className="flex justify-between font-bold text-lg">
-                        <span>Total</span>
+                        <span>{t('checkout.total', 'Total')}</span>
                         <span>{formatCurrency(total)}</span>
                       </div>
                     </CardContent>
@@ -2657,7 +2657,7 @@ TOTAL: ${formatCurrency(total)}
                       <>
                         <Button variant="outline" className="w-full" onClick={handlePrint}
                           data-testid="btn-print-receipt">
-                          <Printer className="h-4 w-4 mr-2" /> Print Receipt
+                          <Printer className="h-4 w-4 mr-2" /> {t('checkout.printReceipt', 'Print Receipt')}
                         </Button>
                         <div className="flex gap-2">
                           <Input placeholder="customer@email.com" value={receiptEmail}
@@ -2665,7 +2665,7 @@ TOTAL: ${formatCurrency(total)}
                             className="flex-1" data-testid="input-receipt-email" />
                           <Button variant="outline" onClick={handleEmailReceipt}
                             data-testid="btn-email-receipt">
-                            <Mail className="h-4 w-4 mr-2" /> Email
+                            <Mail className="h-4 w-4 mr-2" /> {t('checkout.email', 'Email')}
                           </Button>
                         </div>
                       </>
@@ -2673,7 +2673,7 @@ TOTAL: ${formatCurrency(total)}
                     
                     <Button variant="outline" className="w-full" onClick={handleDownloadReceipt}
                       data-testid="btn-download-receipt">
-                      <Download className="h-4 w-4 mr-2" /> Download Receipt
+                      <Download className="h-4 w-4 mr-2" /> {t('checkout.downloadReceipt', 'Download Receipt')}
                     </Button>
                   </div>
                 </>
@@ -2685,18 +2685,18 @@ TOTAL: ${formatCurrency(total)}
             {currentTab === 'summary' && (
               <Button className="w-full" onClick={handleNext} disabled={!canProceedFromSummary}
                 data-testid="btn-next-summary">
-                Next <ArrowRight className="h-4 w-4 ml-2" />
+                {t('common.next', 'Next')} <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
             )}
             
             {currentTab === 'order-type' && (
               <div className="flex gap-2">
                 <Button variant="outline" onClick={handleBack} data-testid="btn-back-order">
-                  <ArrowLeft className="h-4 w-4 mr-2" /> Back
+                  <ArrowLeft className="h-4 w-4 mr-2" /> {t('common.back', 'Back')}
                 </Button>
                 <Button className="flex-1" onClick={handleNext} disabled={!canProceedFromOrderType || noOrderTypesAvailable}
                   data-testid="btn-next-order">
-                  Next <ArrowRight className="h-4 w-4 ml-2" />
+                  {t('common.next', 'Next')} <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
               </div>
             )}
@@ -2704,18 +2704,18 @@ TOTAL: ${formatCurrency(total)}
             {currentTab === 'payment' && (
               <div className="flex gap-2">
                 <Button variant="outline" onClick={handleBack} data-testid="btn-back-payment">
-                  <ArrowLeft className="h-4 w-4 mr-2" /> Back
+                  <ArrowLeft className="h-4 w-4 mr-2" /> {t('common.back', 'Back')}
                 </Button>
                 <Button className="flex-1" onClick={handlePlaceOrder} 
                   disabled={!canProceedFromPayment || isProcessing}
                   data-testid="btn-place-order">
                   {isProcessing ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('checkout.processing', 'Processing...')}
                     </>
                   ) : (
                     <>
-                      <Check className="h-4 w-4 mr-2" /> Place Order - {formatCurrency(total)}
+                      <Check className="h-4 w-4 mr-2" /> {t('checkout.placeOrder', 'Place Order')} - {formatCurrency(total)}
                     </>
                   )}
                 </Button>
@@ -2724,7 +2724,7 @@ TOTAL: ${formatCurrency(total)}
             
             {currentTab === 'receipt' && (
               <Button className="w-full" onClick={handleFinish} data-testid="btn-finish">
-                <Check className="h-4 w-4 mr-2" /> Finish
+                <Check className="h-4 w-4 mr-2" /> {t('common.finish', 'Finish')}
               </Button>
             )}
           </div>
@@ -2745,10 +2745,10 @@ TOTAL: ${formatCurrency(total)}
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Gift className="h-5 w-5 text-pink-600" />
-              Choose Gift Recipient
+              {t('checkout.chooseGiftRecipient', 'Choose Gift Recipient')}
             </DialogTitle>
             <DialogDescription>
-              Select a friend to send this gift to
+              {t('checkout.selectFriendForGift', 'Select a friend to send this gift to')}
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[300px] pr-4">
@@ -2790,8 +2790,8 @@ TOTAL: ${formatCurrency(total)}
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="font-medium">No friends yet</p>
-                <p className="text-sm">Add friends to send them gifts!</p>
+                <p className="font-medium">{t('checkout.noFriendsYet', 'No friends yet')}</p>
+                <p className="text-sm">{t('checkout.addFriendsForGifts', 'Add friends to send them gifts!')}</p>
               </div>
             )}
           </ScrollArea>

@@ -354,8 +354,8 @@ export default function ServicesPage() {
   const handleSubmitRental = () => {
     if (!user) {
       toast({
-        title: "Login Required",
-        description: "Please login to create a rental listing",
+        title: t('services.loginRequired'),
+        description: t('services.loginToCreate'),
         variant: "destructive"
       });
       navigate("/auth");
@@ -364,8 +364,8 @@ export default function ServicesPage() {
 
     if (!hasBusinessAccount) {
       toast({
-        title: "Business Account Required",
-        description: "You need a registered business account to create rental listings",
+        title: t('services.businessRequired'),
+        description: t('services.businessRequiredDesc'),
         variant: "destructive"
       });
       navigate("/business-setup");
@@ -387,7 +387,7 @@ export default function ServicesPage() {
 
         <div className="mt-4">
           <div className="mb-3 flex justify-between items-center">
-            <h2 className="text-xl font-bold">Services</h2>
+            <h2 className="text-xl font-bold">{t('services.services')}</h2>
             {user?.role === "BUSINESS" && (
               <Button 
                 variant="outline" 
@@ -395,7 +395,7 @@ export default function ServicesPage() {
                 onClick={() => navigate(hasBusinessAccount ? "/business-dashboard" : "/business-setup")}
                 data-testid="button-manage-services"
               >
-                {hasBusinessAccount ? "Manage Your Services" : "Add Your Services"}
+                {hasBusinessAccount ? t('services.manageYourServices') : t('services.addYourServices')}
               </Button>
             )}
           </div>
@@ -550,7 +550,7 @@ export default function ServicesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       type="text"
-                      placeholder="Search services..."
+                      placeholder={t('search.searchPlaceholder')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="pl-10"

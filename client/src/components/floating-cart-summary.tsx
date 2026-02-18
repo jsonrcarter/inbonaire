@@ -65,27 +65,22 @@ export function FloatingCartSummary({
   const { toast } = useToast();
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Fetch saved payment methods for express checkout
   const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
     queryKey: ['/api/payment-methods'],
     enabled: !!user
   });
 
-  // Fetch saved carts for this business
   const { data: savedCarts = [] } = useQuery<SavedCart[]>({
     queryKey: ['/api/saved-carts', businessId],
     enabled: !!user && !!businessId
   });
 
-  // Filter saved carts for the current business
   const businessSavedCarts = savedCarts.filter(cart => cart.businessId === businessId);
   const hasSavedCarts = businessSavedCarts.length > 0;
 
-  // Get default payment method (first saved card)
   const defaultPaymentMethod = savedPaymentMethods.find(pm => pm.isDefault) || savedPaymentMethods[0];
   const canUseExpressCheckout = !!user && !!defaultPaymentMethod && !!businessId;
 
-  // Express checkout mutation
   const expressCheckoutMutation = useMutation({
     mutationFn: async () => {
       if (!businessId || !defaultPaymentMethod) throw new Error('Missing required info for express checkout');
@@ -142,7 +137,6 @@ export function FloatingCartSummary({
     }
   });
 
-  // Save Cart functionality
   const [showSaveCartDialog, setShowSaveCartDialog] = useState(false);
   const [saveCartName, setSaveCartName] = useState('');
   
@@ -165,7 +159,7 @@ export function FloatingCartSummary({
     },
     onSuccess: () => {
       toast({
-        title: "Cart Saved!",
+        title: t('cart.cartSaved', 'Cart Saved!'),
         description: `"${saveCartName}" has been saved for later.`
       });
       setShowSaveCartDialog(false);
@@ -174,7 +168,7 @@ export function FloatingCartSummary({
     },
     onError: (error: any) => {
       toast({
-        title: "Save Failed",
+        title: t('common.error', 'Error'),
         description: error.message || "Could not save cart. Please try again.",
         variant: "destructive"
       });
@@ -212,9 +206,9 @@ export function FloatingCartSummary({
               </Badge>
             </div>
             <div>
-              <p className="font-semibold">{businessName || "Your Cart"}</p>
+              <p className="font-semibold">{businessName || t('cart.viewCart', 'View Cart')}</p>
               <p className="text-sm text-muted-foreground">
-                {totalItems} {totalItems === 1 ? "item" : "items"} · ${total.toFixed(2)}
+                {totalItems} {totalItems === 1 ? t('cart.item', 'item') : t('cart.items', 'items')} · ${total.toFixed(2)}
               </p>
             </div>
           </div>
@@ -226,7 +220,7 @@ export function FloatingCartSummary({
                 onCheckout();
               }}
             >
-              Checkout
+              {t('cart.checkout', 'Checkout')}
             </Button>
             {isExpanded ? (
               <ChevronDown className="h-5 w-5 text-muted-foreground" />
@@ -298,7 +292,7 @@ export function FloatingCartSummary({
 
             <div className="space-y-1 pt-2 border-t">
               <div className="flex justify-between text-sm">
-                <span>Subtotal</span>
+                <span>{t('cart.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
@@ -306,13 +300,12 @@ export function FloatingCartSummary({
                 <span>${tax.toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-semibold">
-                <span>Total</span>
+                <span>{t('cart.total', 'Total')}</span>
                 <span>${total.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="flex flex-col gap-2 pt-2">
-              {/* Express Checkout Button - Only show if user has saved payment method */}
               {canUseExpressCheckout && (
                 <Button 
                   size="sm" 
@@ -347,9 +340,8 @@ export function FloatingCartSummary({
                   }}
                 >
                   <Trash2 className="h-4 w-4 mr-1" />
-                  Clear
+                  {t('cart.clearCart', 'Clear Cart')}
                 </Button>
-                {/* Load Saved Cart Button - Only show if user has saved carts for this business */}
                 {user && businessId && hasSavedCarts && onLoadSavedCart && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -357,7 +349,7 @@ export function FloatingCartSummary({
                         variant="outline" 
                         size="sm"
                         onClick={(e) => e.stopPropagation()}
-                        title="Load saved cart"
+                        title={t('cart.loadSavedCart', 'Load Saved Cart')}
                       >
                         <FolderOpen className="h-4 w-4" />
                       </Button>
@@ -369,7 +361,7 @@ export function FloatingCartSummary({
                           onClick={() => {
                             onLoadSavedCart(savedCart.items);
                             toast({
-                              title: "Cart Loaded!",
+                              title: t('cart.cartSaved', 'Cart Loaded!'),
                               description: `"${savedCart.name}" has been loaded into your cart.`
                             });
                           }}
@@ -378,7 +370,7 @@ export function FloatingCartSummary({
                           <div className="flex flex-col">
                             <span className="font-medium">{savedCart.name}</span>
                             <span className="text-xs text-muted-foreground">
-                              {savedCart.items.length} item{savedCart.items.length !== 1 ? 's' : ''}
+                              {savedCart.items.length} {savedCart.items.length !== 1 ? t('cart.items', 'items') : t('cart.item', 'item')}
                             </span>
                           </div>
                         </DropdownMenuItem>
@@ -386,7 +378,6 @@ export function FloatingCartSummary({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-                {/* Save Cart Button - Only show for logged in users */}
                 {user && businessId && (
                   <Button 
                     variant="outline" 
@@ -395,7 +386,7 @@ export function FloatingCartSummary({
                       e.stopPropagation();
                       setShowSaveCartDialog(true);
                     }}
-                    title="Save cart for later"
+                    title={t('cart.saveCart', 'Save Cart')}
                   >
                     <Bookmark className="h-4 w-4" />
                   </Button>
@@ -408,7 +399,7 @@ export function FloatingCartSummary({
                     onCheckout();
                   }}
                 >
-                  Checkout
+                  {t('cart.checkout', 'Checkout')}
                 </Button>
               </div>
             </div>
@@ -416,18 +407,17 @@ export function FloatingCartSummary({
         )}
       </Card>
       
-      {/* Save Cart Dialog */}
       <Dialog open={showSaveCartDialog} onOpenChange={setShowSaveCartDialog}>
         <DialogContent onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Bookmark className="h-5 w-5" />
-              Save Cart for Later
+              {t('cart.saveCart', 'Save Cart')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="cart-name">Cart Name</Label>
+              <Label htmlFor="cart-name">{t('cart.savedCart', 'Saved Cart')}</Label>
               <Input
                 id="cart-name"
                 placeholder="e.g., My favorite order, Weekend brunch..."
@@ -436,7 +426,7 @@ export function FloatingCartSummary({
               />
             </div>
             <p className="text-sm text-muted-foreground">
-              {items.length} item{items.length !== 1 ? 's' : ''} • ${total.toFixed(2)} total
+              {items.length} {items.length !== 1 ? t('cart.items', 'items') : t('cart.item', 'item')} • ${total.toFixed(2)} {t('cart.total', 'total')}
             </p>
           </div>
           <DialogFooter>
@@ -447,7 +437,7 @@ export function FloatingCartSummary({
                 setSaveCartName('');
               }}
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={() => saveCartMutation.mutate()}
@@ -459,7 +449,7 @@ export function FloatingCartSummary({
                   Saving...
                 </>
               ) : (
-                'Save Cart'
+                t('cart.saveCart', 'Save Cart')
               )}
             </Button>
           </DialogFooter>

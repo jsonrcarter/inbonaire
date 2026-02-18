@@ -13,6 +13,8 @@ import { PremiumTag } from "@/components/premium-tag";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { ServiceAppointment, ScheduleResult } from "@/components/service-appointment";
@@ -144,6 +146,7 @@ export function ServiceLayout({
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const cartStore = useCartStore();
   
   // Query for favorite status using react-query
@@ -378,7 +381,7 @@ export function ServiceLayout({
             data-testid="button-edit-hero"
           >
             <Pencil className="h-4 w-4 mr-1" />
-            Edit Images
+            {t('businessProfile.editImages', 'Edit Images')}
           </Button>
         )}
 
@@ -430,13 +433,13 @@ export function ServiceLayout({
           {business.bookingsEnabled && (
             <Badge variant="outline" className="text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-900/20">
               <Calendar className="h-3 w-3 mr-1" />
-              Appointments
+              {t('businessProfile.bookAppointment', 'Appointments')}
             </Badge>
           )}
           {business.tabsEnabled && (
             <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20">
               <Users className="h-3 w-3 mr-1" />
-              Open Tab
+              {t('businessProfile.openTab', 'Open Tab')}
             </Badge>
           )}
         </div>
@@ -454,7 +457,7 @@ export function ServiceLayout({
             className="flex items-center gap-2"
           >
             <Calendar className="h-4 w-4" />
-            View Availability
+            {t('businessProfile.viewAvailability', 'View Availability')}
           </Button>
         )}
         {business.tabsEnabled && onStartTab && (
@@ -464,7 +467,7 @@ export function ServiceLayout({
             className="flex items-center gap-2 border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20"
           >
             <Users className="h-4 w-4" />
-            Start Tab
+            {t('businessProfile.startTab', 'Start Tab')}
           </Button>
         )}
       </div>
@@ -477,7 +480,7 @@ export function ServiceLayout({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>About Us</CardTitle>
+              <CardTitle>{t('businessProfile.aboutUs', 'About Us')}</CardTitle>
               <div className="flex gap-1">
                 {isOwner && onEditFeatures && (
                   <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
@@ -496,7 +499,7 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description || "Professional services tailored to your wellness and beauty needs. Our experienced staff provides personalized care in a relaxing environment."}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultServiceDescription', "Professional services tailored to your wellness and beauty needs. Our experienced staff provides personalized care in a relaxing environment.")}
             </p>
             <div className="flex flex-wrap gap-2">
               {business.features && business.features.length > 0 ? (
@@ -522,7 +525,7 @@ export function ServiceLayout({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
-                <CardTitle>Business Hours</CardTitle>
+                <CardTitle>{t('businessProfile.openingHours', 'Business Hours')}</CardTitle>
               </div>
               {isOwner && onEditHours && (
                 <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
@@ -561,7 +564,7 @@ export function ServiceLayout({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <User className="h-5 w-5" />
-              <CardTitle>Meet Our Manager</CardTitle>
+              <CardTitle>{t('businessProfile.businessManager', 'Meet Our Manager')}</CardTitle>
             </div>
             {isOwner && onEditManager && (
               <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
@@ -581,9 +584,9 @@ export function ServiceLayout({
               />
             </div>
             <div className="flex-1">
-              <h4 className="font-semibold mb-2">{business.managerName || "Service Manager"}</h4>
+              <h4 className="font-semibold mb-2">{business.managerName || t('businessProfile.businessManager', 'Service Manager')}</h4>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                {business.managerBio || "Our experienced manager leads our dedicated team in providing exceptional service to every client. With years of industry experience, they ensure the highest standards of professionalism and customer satisfaction."}
+                {business.managerBio ? <TranslatableText text={business.managerBio} context="staff member bio" /> : t('businessProfile.defaultManagerBio', "Our experienced manager leads our dedicated team in providing exceptional service to every client. With years of industry experience, they ensure the highest standards of professionalism and customer satisfaction.")}
               </p>
             </div>
           </div>
@@ -596,7 +599,7 @@ export function ServiceLayout({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MapPin className="h-5 w-5" />
-              <CardTitle>Location & Contact</CardTitle>
+              <CardTitle>{t('businessProfile.locationAndContact', 'Location & Contact')}</CardTitle>
             </div>
             <div className="flex gap-1">
               {isOwner && onEditLocation && (
@@ -628,7 +631,7 @@ export function ServiceLayout({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
               >
                 <Navigation className="h-4 w-4" />
-                Get Directions
+                {t('businessProfile.getDirections', 'Get Directions')}
               </a>
             ) : (
               <a 
@@ -638,7 +641,7 @@ export function ServiceLayout({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
               >
                 <Navigation className="h-4 w-4" />
-                Get Directions
+                {t('businessProfile.getDirections', 'Get Directions')}
               </a>
             )}
           </div>
@@ -690,7 +693,7 @@ export function ServiceLayout({
       <div className="order-2 md:order-6">
       <Card>
         <CardHeader>
-          <CardTitle>Latest Updates & Deals</CardTitle>
+          <CardTitle>{t('businessProfile.latestUpdates', 'Latest Updates & Deals')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
@@ -712,9 +715,9 @@ export function ServiceLayout({
       {displayProducts.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>New Products & Services</CardTitle>
+            <CardTitle>{t('businessProfile.newProductsServices', 'New Products & Services')}</CardTitle>
             <CardDescription>
-              Check out our latest offerings
+              {t('businessProfile.latestOfferings', 'Check out our latest offerings')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -781,7 +784,7 @@ export function ServiceLayout({
             <CardContent className="py-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">Service Options:</span>
+                  <span className="text-sm font-medium text-muted-foreground">{t('businessProfile.serviceOptions', 'Service Options')}:</span>
                   {isOwner && onEditOrderTypes && (
                     <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2">
                       <Pencil className="h-3 w-3" />
@@ -814,17 +817,17 @@ export function ServiceLayout({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5" />
-                <CardTitle>Our Services</CardTitle>
+                <CardTitle>{t('businessProfile.servicesSection', 'Our Services')}</CardTitle>
               </div>
               {isOwner && onAddListing && (
                 <Button size="sm" onClick={onAddListing} data-testid="add-service-btn">
                   <Plus className="h-4 w-4 mr-1" />
-                  Add Service
+                  {t('businessProfile.addService', 'Add Service')}
                 </Button>
               )}
             </div>
             <CardDescription>
-              Professional services tailored to your needs
+              {t('businessProfile.servicesDescription', 'Professional services tailored to your needs')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -884,10 +887,10 @@ export function ServiceLayout({
           <CardHeader>
             <div className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              <CardTitle>Available Rentals</CardTitle>
+              <CardTitle>{t('businessProfile.rentalItems', 'Available Rentals')}</CardTitle>
             </div>
             <CardDescription>
-              Browse and book rental items
+              {t('businessProfile.browseRentals', 'Browse and book rental items')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -949,7 +952,7 @@ export function ServiceLayout({
                     }}
                   >
                     <Calendar className="h-4 w-4 mr-2" />
-                    Book This Rental
+                    {t('businessProfile.bookNow', 'Book This Rental')}
                   </Button>
                 </div>
               ))}
@@ -962,7 +965,7 @@ export function ServiceLayout({
       <Dialog open={showRentalBooking} onOpenChange={setShowRentalBooking}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Book Rental</DialogTitle>
+            <DialogTitle>{t('businessProfile.bookRental', 'Book Rental')}</DialogTitle>
           </DialogHeader>
           {selectedRental && (
             <div className="space-y-4">
@@ -1045,7 +1048,7 @@ export function ServiceLayout({
                   });
                 }}
               >
-                {createRentalBookingMutation.isPending ? "Booking..." : "Confirm Booking"}
+                {createRentalBookingMutation.isPending ? t('common.submitting', 'Booking...') : t('businessProfile.confirmBooking', 'Confirm Booking')}
               </Button>
             </div>
           )}
@@ -1059,9 +1062,9 @@ export function ServiceLayout({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Photo Gallery</CardTitle>
+              <CardTitle>{t('businessProfile.gallery', 'Photo Gallery')}</CardTitle>
               <CardDescription>
-                See our facility and services
+                {t('businessProfile.galleryDescription', 'See our facility and services')}
               </CardDescription>
             </div>
             {isOwner && onEditGallery && (
@@ -1091,7 +1094,7 @@ export function ServiceLayout({
         <Card>
           <CardContent className="p-8 text-center">
             <CheckCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No Services Yet</h3>
+            <h3 className="text-lg font-medium mb-2">{t('businessProfile.noServicesYet', 'No Services Yet')}</h3>
             <p className="text-muted-foreground mb-4">
               This business is still setting up their service offerings
             </p>
@@ -1137,9 +1140,9 @@ export function ServiceLayout({
                 <div className="flex-1 space-y-6">
                   {/* Full Description */}
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">About This Service</h3>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.about', 'About This Service')}</h3>
                     <p className="text-muted-foreground">
-                      {selectedService.fullDescription || selectedService.description}
+                      <TranslatableText text={selectedService.fullDescription || selectedService.description} context="service description" />
                     </p>
                   </div>
 
@@ -1147,7 +1150,7 @@ export function ServiceLayout({
                   {selectedService.photos && selectedService.photos.length > 0 && 
                    selectedService.category.toLowerCase().includes('rental') && (
                     <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Photo Gallery</h3>
+                      <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.gallery', 'Photo Gallery')}</h3>
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                         {selectedService.photos.slice(0, 7).map((photo, index) => (
                           <img 
@@ -1198,7 +1201,7 @@ export function ServiceLayout({
                 {/* Benefits */}
                 {selectedService.benefits && selectedService.benefits.length > 0 && (
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">Benefits</h3>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.benefits', 'Benefits')}</h3>
                     <ul className="space-y-1">
                       {selectedService.benefits.map((benefit, index) => (
                         <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
@@ -1213,14 +1216,14 @@ export function ServiceLayout({
                   {/* Requirements */}
                   {selectedService.requirements && (
                     <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Requirements</h3>
+                      <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.requirements', 'Requirements')}</h3>
                       <p className="text-sm text-muted-foreground">{selectedService.requirements}</p>
                     </div>
                   )}
 
                   {/* Quantity Selector */}
                   <div className="flex items-center gap-3 pt-4 border-t">
-                    <span className="text-sm font-medium">Quantity:</span>
+                    <span className="text-sm font-medium">{t('businessProfile.quantity', 'Quantity')}:</span>
                     <div className="flex items-center gap-2">
                       <Button 
                         variant="outline"
@@ -1266,7 +1269,7 @@ export function ServiceLayout({
                       data-testid="service-add-to-cart-button"
                     >
                       <Calendar className="h-4 w-4 mr-2" />
-                      Schedule & Add to Cart
+                      {t('businessProfile.scheduleAndAdd', 'Schedule & Add to Cart')}
                     </Button>
                     <Button
                       variant="outline"
@@ -1336,7 +1339,7 @@ export function ServiceLayout({
                   {/* Fade-out gradient on right edge (only on md+ screens) */}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                   <div className="absolute top-3 left-3">
-                    <Badge className="text-sm px-3 py-1">New Product</Badge>
+                    <Badge className="text-sm px-3 py-1">{t('businessProfile.new', 'New Product')}</Badge>
                   </div>
                 </div>
 
@@ -1344,15 +1347,15 @@ export function ServiceLayout({
                 <div className="flex-1 space-y-6">
                   {/* Product Description */}
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">About This Product</h3>
-                    <p className="text-muted-foreground">{selectedProduct.description}</p>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.about', 'About This Product')}</h3>
+                    <p className="text-muted-foreground"><TranslatableText text={selectedProduct.description} context="product description" /></p>
                   </div>
 
                   {/* Product Details */}
                   <div className="p-4 bg-muted/50 rounded-lg border">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground mb-1">Price</h4>
+                        <h4 className="font-medium text-sm text-foreground mb-1">{t('businessProfile.price', 'Price')}</h4>
                         <p className="text-2xl font-bold text-green-600 dark:text-green-400">
                           ${selectedProduct.price}
                         </p>
@@ -1389,7 +1392,7 @@ export function ServiceLayout({
                       data-testid="product-add-to-cart"
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
-                      Add to Cart
+                      {t('businessProfile.addToCart', 'Add to Cart')}
                     </Button>
                     <Button
                       variant="outline"
@@ -1552,6 +1555,7 @@ interface ServiceCardProps {
 }
 
 function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
+  const { t } = useLanguage();
   return (
     <div 
       className="service-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
@@ -1564,7 +1568,7 @@ function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
             <h3 className="font-semibold text-lg">{service.name}</h3>
             {service.popular && (
               <Badge variant="secondary" className="text-xs">
-                Popular
+                {t('businessProfile.popular', 'Popular')}
               </Badge>
             )}
           </div>
@@ -1607,7 +1611,7 @@ function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
             data-testid={`service-add-cart-${service.id}`}
           >
             <ShoppingCart className="h-4 w-4 mr-2" />
-            Add to Cart
+            {t('businessProfile.addToCart', 'Add to Cart')}
           </Button>
         </div>
       </div>

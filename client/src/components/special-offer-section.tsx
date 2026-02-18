@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Sparkles, Pencil, Clock, Wine } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 interface SpecialOfferSectionProps {
   businessId: number;
@@ -57,6 +58,7 @@ interface HappyHourListing {
 }
 
 function HappyHourCard({ listing, onClick }: { listing: HappyHourListing; onClick?: () => void }) {
+  const { t } = useLanguage();
   const formatTime = (time?: string) => {
     if (!time) return '';
     const [h, m] = time.split(':');
@@ -67,8 +69,8 @@ function HappyHourCard({ listing, onClick }: { listing: HappyHourListing; onClic
   };
 
   const formatDays = (days?: string[]) => {
-    if (!days || days.length === 0) return 'Every day';
-    if (days.length === 7) return 'Every day';
+    if (!days || days.length === 0) return t('events.allDates', 'Every day');
+    if (days.length === 7) return t('events.allDates', 'Every day');
     const dayMap: Record<string, string> = {
       'monday': 'Mon', 'tuesday': 'Tue', 'wednesday': 'Wed',
       'thursday': 'Thu', 'friday': 'Fri', 'saturday': 'Sat', 'sunday': 'Sun',
@@ -89,7 +91,7 @@ function HappyHourCard({ listing, onClick }: { listing: HappyHourListing; onClic
       <div className="p-4 text-white">
         <div className="flex items-center gap-2 mb-2">
           <Wine className="w-5 h-5" />
-          <span className="font-bold text-sm uppercase tracking-wider">Happy Hour</span>
+          <span className="font-bold text-sm uppercase tracking-wider">{t('events.happyHour', 'Happy Hour')}</span>
         </div>
         <h4 className="font-bold text-lg leading-tight mb-1">{listing.title}</h4>
         {listing.startTime && listing.endTime && (
@@ -124,6 +126,7 @@ export function SpecialOfferSection({
 }: SpecialOfferSectionProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -191,8 +194,8 @@ export function SpecialOfferSection({
 
   const handleSendGift = () => {
     toast({
-      title: "Send as Gift",
-      description: "Opening gift options...",
+      title: t('businessProfile.share', 'Send as Gift'),
+      description: t('common.loading', 'Opening gift options...'),
     });
     setIsDetailOpen(false);
   };
@@ -200,8 +203,8 @@ export function SpecialOfferSection({
   const handleCreateNew = () => {
     if (activeDeals.length >= 4) {
       toast({
-        title: "Limit Reached",
-        description: "You can only have 4 active special offers at a time. Edit or delete an existing offer first.",
+        title: t('common.warning', 'Limit Reached'),
+        description: t('businessProfile.specialOffers', 'You can only have 4 active special offers at a time. Edit or delete an existing offer first.'),
         variant: "destructive"
       });
       return;
@@ -218,7 +221,7 @@ export function SpecialOfferSection({
       <div className="py-4">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="w-5 h-5 text-primary" />
-          <h3 className="font-bold text-lg">Special Offers</h3>
+          <h3 className="font-bold text-lg">{t('businessProfile.specialOffers', 'Special Offers')}</h3>
         </div>
         <div className="flex gap-3 overflow-x-auto pb-2">
           {[1, 2].map(i => (
@@ -235,7 +238,7 @@ export function SpecialOfferSection({
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-primary" />
-          <h3 className="font-bold text-lg">Special Offers</h3>
+          <h3 className="font-bold text-lg">{t('businessProfile.specialOffers', 'Special Offers')}</h3>
         </div>
         {isOwner && (
           <Button
@@ -245,7 +248,7 @@ export function SpecialOfferSection({
             disabled={activeDeals.length >= 4}
           >
             <Plus className="w-4 h-4 mr-1" />
-            Add Offer
+            {t('common.add', 'Add Offer')}
           </Button>
         )}
       </div>
@@ -296,17 +299,17 @@ export function SpecialOfferSection({
         >
           <Sparkles className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
           <p className="text-muted-foreground">
-            Create your first special offer to attract more customers
+            {t('businessProfile.noSpecialOffers', 'Create your first special offer to attract more customers')}
           </p>
           <p className="text-sm text-muted-foreground/70 mt-1">
-            $3.50 per day • Paid via inWallet or Ad Credit
+            {t('businessProfile.specialOffers', '$3.50 per day • Paid via inWallet or Ad Credit')}
           </p>
         </div>
       ) : (
         <div className="border border-muted rounded-xl p-6 text-center bg-muted/30">
           <Sparkles className="w-6 h-6 text-muted-foreground/50 mx-auto mb-2" />
           <p className="text-muted-foreground text-sm">
-            No special offers available at the moment
+            {t('businessProfile.noSpecialOffers', 'No special offers available at the moment')}
           </p>
         </div>
       )}

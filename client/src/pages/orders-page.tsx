@@ -21,6 +21,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
@@ -69,14 +70,14 @@ export default function OrdersPage() {
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Thank you!", description: "Your rating has been submitted." });
+      toast({ title: t('orders.thankYou', 'Thank you!'), description: t('orders.ratingSubmitted', 'Your rating has been submitted.') });
       setRatingOrder(null);
       setRatingValue(0);
       setRatingComment("");
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     },
     onError: () => {
-      toast({ title: "Error", description: "Could not submit rating.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('orders.couldNotSubmitRating', 'Could not submit rating.'), variant: "destructive" });
     }
   });
 
@@ -87,10 +88,10 @@ export default function OrdersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({ title: "Order cancelled", description: "Your order has been cancelled successfully." });
+      toast({ title: t('orders.orderCancelled', 'Order cancelled'), description: t('orders.orderCancelledDesc', 'Your order has been cancelled successfully.') });
     },
     onError: () => {
-      toast({ title: "Error", description: "Could not cancel order. It may be too late to cancel.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('orders.couldNotCancelOrder', 'Could not cancel order. It may be too late to cancel.'), variant: "destructive" });
     }
   });
 
@@ -101,12 +102,12 @@ export default function OrdersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({ title: "Order updated", description: "Your order notes have been updated." });
+      toast({ title: t('orders.orderUpdated', 'Order updated'), description: t('orders.orderNotesUpdated', 'Your order notes have been updated.') });
       setEditingOrder(null);
       setEditNotes("");
     },
     onError: () => {
-      toast({ title: "Error", description: "Could not modify order. It may be too late to make changes.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('orders.couldNotModifyOrder', 'Could not modify order. It may be too late to make changes.'), variant: "destructive" });
     }
   });
 
@@ -129,12 +130,12 @@ export default function OrdersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({ title: "Order updated", description: "Your order items have been modified." });
+      toast({ title: t('orders.orderUpdated', 'Order updated'), description: t('orders.orderItemsModified', 'Your order items have been modified.') });
       setModifyingItemsOrder(null);
       setModifiedItems([]);
     },
     onError: () => {
-      toast({ title: "Error", description: "Could not modify order items. It may be too late to make changes.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('orders.couldNotModifyItems', 'Could not modify order items. It may be too late to make changes.'), variant: "destructive" });
     }
   });
 
@@ -179,7 +180,7 @@ export default function OrdersPage() {
 
   const handleSaveModifiedItems = () => {
     if (!modifyingItemsOrder || modifiedItems.length === 0) {
-      toast({ title: "Error", description: "Order must have at least one item.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('orders.orderMustHaveItem', 'Order must have at least one item.'), variant: "destructive" });
       return;
     }
     const { subtotal, tax, total } = calculateModifiedTotals();
@@ -212,8 +213,8 @@ export default function OrdersPage() {
     
     if (!items || items.length === 0) {
       toast({ 
-        title: "Unable to reorder", 
-        description: "This order has no items to add to your cart.", 
+        title: t('orders.unableToReorder', 'Unable to reorder'), 
+        description: t('orders.noItemsToReorder', 'This order has no items to add to your cart.'), 
         variant: "destructive" 
       });
       return;
@@ -235,7 +236,7 @@ export default function OrdersPage() {
       });
     }
     
-    toast({ title: "Items added to cart", description: `${items.length} item(s) from your previous order are ready for checkout.` });
+    toast({ title: t('orders.itemsAddedToCart', 'Items added to cart'), description: `${items.length} ${t('orders.itemsReadyForCheckout', 'item(s) from your previous order are ready for checkout.')}` });
     navigate(`/business/${order.businessId}`);
   };
 
@@ -358,7 +359,7 @@ export default function OrdersPage() {
             <CardContent className="p-4">
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <h3 className="font-semibold">Order #{order.id}</h3>
+                  <h3 className="font-semibold">{t('orders.order', 'Order')} #{order.id}</h3>
                   <p className="text-sm text-muted-foreground">
                     {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
                   </p>
@@ -384,7 +385,7 @@ export default function OrdersPage() {
                 <div className="mb-3">
                   {showQrForOrder === order.id ? (
                     <div className="bg-white dark:bg-zinc-900 p-4 rounded-lg border-2 border-primary/30 text-center">
-                      <p className="text-sm font-medium mb-2 text-primary">Show this QR code at pickup</p>
+                      <p className="text-sm font-medium mb-2 text-primary">{t('orders.showQRAtPickup', 'Show this QR code at pickup')}</p>
                       <SecureQRCode 
                         qrType="ORDER"
                         referenceId={order.id}
@@ -400,7 +401,7 @@ export default function OrdersPage() {
                         onClick={() => setShowQrForOrder(null)}
                         className="mt-2"
                       >
-                        Hide QR Code
+                        {t('orders.hideQRCode', 'Hide QR Code')}
                       </Button>
                     </div>
                   ) : (
@@ -411,7 +412,7 @@ export default function OrdersPage() {
                       className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
                     >
                       <QrCode className="h-4 w-4 mr-2" />
-                      Show Pickup QR Code
+                      {t('orders.showPickupQRCode', 'Show Pickup QR Code')}
                     </Button>
                   )}
                 </div>
@@ -432,7 +433,7 @@ export default function OrdersPage() {
                         className="flex-1"
                       >
                         <RefreshCcw className="h-4 w-4 mr-1" />
-                        Reorder
+                        {t('orders.reorder', 'Reorder')}
                       </Button>
                       {!order.rating && (
                         <Button 
@@ -446,7 +447,7 @@ export default function OrdersPage() {
                           className="flex-1"
                         >
                           <Star className="h-4 w-4 mr-1" />
-                          Rate
+                          {t('orders.rate', 'Rate')}
                         </Button>
                       )}
                       {order.rating && (
@@ -466,7 +467,7 @@ export default function OrdersPage() {
                       className="flex-1 bg-blue-600 hover:bg-blue-700"
                     >
                       <Pencil className="h-4 w-4 mr-1" />
-                      Modify Order
+                      {t('orders.modifyOrder', 'Modify Order')}
                     </Button>
                   )}
                   {canCancelOrder(order) && (
@@ -478,7 +479,7 @@ export default function OrdersPage() {
                         className="flex-1"
                       >
                         <Pencil className="h-4 w-4 mr-1" />
-                        Edit Notes
+                        {t('orders.editNotes', 'Edit Notes')}
                       </Button>
                       <Button 
                         size="sm" 
@@ -488,7 +489,7 @@ export default function OrdersPage() {
                         className="flex-1"
                       >
                         <X className="h-4 w-4 mr-1" />
-                        Cancel
+                        {t('common.cancel', 'Cancel')}
                       </Button>
                     </>
                   )}
@@ -521,15 +522,15 @@ export default function OrdersPage() {
           <TabsList className="grid w-full grid-cols-3 h-auto p-1">
             <TabsTrigger value="restaurant-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <UtensilsCrossed className="h-4 w-4" />
-              <span>Restaurant POS</span>
+              <span>{t('orders.restaurantPOS', 'Restaurant POS')}</span>
             </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
               <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
+              <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
             <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Store className="h-4 w-4" />
-              <span>Retail POS</span>
+              <span>{t('orders.retailPOS', 'Retail POS')}</span>
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-4">
@@ -551,11 +552,11 @@ export default function OrdersPage() {
           <TabsList className="grid w-full grid-cols-2 h-auto p-1">
             <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Store className="h-4 w-4" />
-              <span>Retail POS</span>
+              <span>{t('orders.retailPOS', 'Retail POS')}</span>
             </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
               <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
+              <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-4">
@@ -574,19 +575,19 @@ export default function OrdersPage() {
           <TabsList className="grid w-full grid-cols-4 h-auto p-1">
             <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Briefcase className="h-4 w-4" />
-              <span>Services POS</span>
+              <span>{t('orders.servicesPOS', 'Services POS')}</span>
             </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
               <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
+              <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
             <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Car className="h-4 w-4" />
-              <span>Rental POS</span>
+              <span>{t('orders.rentalPOS', 'Rental POS')}</span>
             </TabsTrigger>
             <TabsTrigger value="events-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Ticket className="h-4 w-4" />
-              <span>Events POS</span>
+              <span>{t('orders.eventsPOS', 'Events POS')}</span>
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-4">
@@ -610,11 +611,11 @@ export default function OrdersPage() {
         <TabsList className="grid w-full grid-cols-2 h-auto p-1">
           <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Store className="h-4 w-4" />
-            <span>Retail POS</span>
+            <span>{t('orders.retailPOS', 'Retail POS')}</span>
           </TabsTrigger>
           <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
             <ClipboardList className="h-4 w-4" />
-            <span>Orders</span>
+            <span>{t('orders.orders', 'Orders')}</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="retail-pos" className="mt-4">
@@ -686,17 +687,17 @@ export default function OrdersPage() {
       <div className="flex items-center justify-between">
         <h3 className="font-semibold flex items-center gap-2">
           <CreditCard className="h-5 w-5" />
-          Active Tabs
+          {t('orders.activeTabs', 'Active Tabs')}
         </h3>
-        <Badge variant="secondary">{allTabs.length} Open</Badge>
+        <Badge variant="secondary">{allTabs.length} {t('orders.open', 'Open')}</Badge>
       </div>
       
       {!hasRealTabs && (
         <div className="text-xs text-muted-foreground mb-2 p-2 bg-muted/50 rounded-lg">
           <div className="flex items-center gap-1 mb-1">
-            <Badge variant="outline" className="text-xs">Preview Mode</Badge>
+            <Badge variant="outline" className="text-xs">{t('orders.previewMode', 'Preview Mode')}</Badge>
           </div>
-          <span>Demo tabs shown for preview. Create a real tab via checkout to see it here.</span>
+          <span>{t('orders.demoTabsDesc', 'Demo tabs shown for preview. Create a real tab via checkout to see it here.')}</span>
         </div>
       )}
       
@@ -704,9 +705,9 @@ export default function OrdersPage() {
         <Card>
           <CardContent className="text-center py-8">
             <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-20" />
-            <p className="text-muted-foreground">No active tabs</p>
+            <p className="text-muted-foreground">{t('orders.noActiveTabs', 'No active tabs')}</p>
             <p className="text-sm text-muted-foreground mt-1">
-              Start a tab at any participating restaurant or bar
+              {t('orders.startTabDesc', 'Start a tab at any participating restaurant or bar')}
             </p>
           </CardContent>
         </Card>
@@ -723,8 +724,8 @@ export default function OrdersPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {!hasRealTabs && <Badge variant="outline" className="text-xs">Demo</Badge>}
-                    <Badge className="bg-blue-500">Active</Badge>
+                    {!hasRealTabs && <Badge variant="outline" className="text-xs">{t('orders.demo', 'Demo')}</Badge>}
+                    <Badge className="bg-blue-500">{t('orders.active', 'Active')}</Badge>
                   </div>
                 </div>
                 
@@ -738,14 +739,14 @@ export default function OrdersPage() {
                 </div>
                 
                 <div className="flex items-center justify-between pt-3 border-t">
-                  <span className="font-semibold">Running Total</span>
+                  <span className="font-semibold">{t('orders.runningTotal', 'Running Total')}</span>
                   <span className="text-lg font-bold text-primary">{formatCurrency(tab.total)}</span>
                 </div>
                 
                 <div className="flex gap-2 mt-3">
                   <Button size="sm" variant="outline" className="flex-1" disabled={!hasRealTabs}>
                     <Plus className="h-4 w-4 mr-1" />
-                    Add Items
+                    {t('orders.addItems', 'Add Items')}
                   </Button>
                   <Button 
                     size="sm" 
@@ -771,7 +772,7 @@ export default function OrdersPage() {
                     }}
                   >
                     <CreditCard className="h-4 w-4 mr-1" />
-                    Close Tab
+                    {t('orders.closeTab', 'Close Tab')}
                   </Button>
                 </div>
               </CardContent>
@@ -791,11 +792,11 @@ export default function OrdersPage() {
           <TabsList className="grid w-full grid-cols-4 h-auto p-1 mb-4">
             <TabsTrigger value="orders" className="flex items-center gap-1 py-3 text-xs">
               <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
+              <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
             <TabsTrigger value="bookings" className="flex items-center gap-1 py-3 text-xs">
               <CalendarCheck className="h-4 w-4" />
-              <span>Bookings</span>
+              <span>{t('orders.bookings', 'Bookings')}</span>
               {myBookings.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
                   {myBookings.length}
@@ -804,7 +805,7 @@ export default function OrdersPage() {
             </TabsTrigger>
             <TabsTrigger value="rentals" className="flex items-center gap-1 py-3 text-xs">
               <Key className="h-4 w-4" />
-              <span>Rentals</span>
+              <span>{t('orders.rentals', 'Rentals')}</span>
               {myRentalBookings.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
                   {myRentalBookings.length}
@@ -813,7 +814,7 @@ export default function OrdersPage() {
             </TabsTrigger>
             <TabsTrigger value="tabs" className="flex items-center gap-1 py-3 text-xs">
               <CreditCard className="h-4 w-4" />
-              <span>Tabs</span>
+              <span>{t('orders.tabs', 'Tabs')}</span>
               {allTabs.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
                   {allTabs.length}
@@ -846,9 +847,9 @@ export default function OrdersPage() {
               <Card>
                 <CardContent className="text-center py-12">
                   <CalendarCheck className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                  <p className="text-muted-foreground">No bookings yet</p>
+                  <p className="text-muted-foreground">{t('orders.noBookingsYet', 'No bookings yet')}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Make a reservation at a restaurant or book a service
+                    {t('orders.makeReservationDesc', 'Make a reservation at a restaurant or book a service')}
                   </p>
                 </CardContent>
               </Card>
@@ -859,9 +860,9 @@ export default function OrdersPage() {
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between mb-3">
                         <div>
-                          <h3 className="font-semibold">Booking #{booking.id}</h3>
+                          <h3 className="font-semibold">{t('orders.booking', 'Booking')} #{booking.id}</h3>
                           <p className="text-sm text-muted-foreground">
-                            {booking.startTime ? new Date(booking.startTime).toLocaleDateString() : 'Date pending'}
+                            {booking.startTime ? new Date(booking.startTime).toLocaleDateString() : t('orders.datePending', 'Date pending')}
                           </p>
                           <p className="text-sm text-muted-foreground">
                             {booking.startTime ? new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
@@ -885,7 +886,7 @@ export default function OrdersPage() {
                       {booking.status === 'PENDING' && (
                         <div className="bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded mt-2">
                           <p className="text-sm text-yellow-700 dark:text-yellow-400">
-                            Awaiting confirmation from the business
+                            {t('orders.awaitingConfirmation', 'Awaiting confirmation from the business')}
                           </p>
                         </div>
                       )}
@@ -894,7 +895,7 @@ export default function OrdersPage() {
                         <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded mt-2">
                           <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
                             <CheckCircle className="h-4 w-4" />
-                            Your booking is confirmed!
+                            {t('orders.bookingConfirmed', 'Your booking is confirmed!')}
                           </p>
                         </div>
                       )}
@@ -921,9 +922,9 @@ export default function OrdersPage() {
               <Card>
                 <CardContent className="text-center py-12">
                   <Key className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                  <p className="text-muted-foreground">No rentals yet</p>
+                  <p className="text-muted-foreground">{t('orders.noRentalsYet', 'No rentals yet')}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Browse service businesses to rent vehicles, equipment, and more
+                    {t('orders.browseRentalsDesc', 'Browse service businesses to rent vehicles, equipment, and more')}
                   </p>
                 </CardContent>
               </Card>
@@ -956,23 +957,23 @@ export default function OrdersPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-sm mb-3">
                           <div>
-                            <span className="text-muted-foreground">Start:</span>{" "}
+                            <span className="text-muted-foreground">{t('orders.start', 'Start')}:</span>{" "}
                             <span className="font-medium">{new Date(rental.startDate).toLocaleDateString()}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">End:</span>{" "}
+                            <span className="text-muted-foreground">{t('orders.end', 'End')}:</span>{" "}
                             <span className="font-medium">{new Date(rental.endDate).toLocaleDateString()}</span>
                           </div>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-lg font-bold text-primary">${rental.totalAmount}</span>
                           {rental.depositAmount && (
-                            <span className="text-xs text-muted-foreground">Deposit: ${rental.depositAmount}</span>
+                            <span className="text-xs text-muted-foreground">{t('orders.deposit', 'Deposit')}: ${rental.depositAmount}</span>
                           )}
                         </div>
                         {rental.pickupLocation && (
                           <p className="text-xs text-muted-foreground mt-2">
-                            Pickup: {rental.pickupLocation}
+                            {t('orders.pickup', 'Pickup')}: {rental.pickupLocation}
                           </p>
                         )}
                         {rental.notes && (
@@ -983,7 +984,7 @@ export default function OrdersPage() {
                         {rental.status === 'PENDING' && (
                           <div className="bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded mt-2">
                             <p className="text-sm text-yellow-700 dark:text-yellow-400">
-                              Awaiting confirmation from the business
+                              {t('orders.awaitingConfirmation', 'Awaiting confirmation from the business')}
                             </p>
                           </div>
                         )}
@@ -991,7 +992,7 @@ export default function OrdersPage() {
                           <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded mt-2">
                             <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
                               <CheckCircle className="h-4 w-4" />
-                              Currently rented - Return by {new Date(rental.endDate).toLocaleDateString()}
+                              {t('orders.currentlyRented', 'Currently rented - Return by')} {new Date(rental.endDate).toLocaleDateString()}
                             </p>
                           </div>
                         )}
@@ -1013,36 +1014,36 @@ export default function OrdersPage() {
       <Dialog open={!!editingOrder} onOpenChange={(open) => !open && setEditingOrder(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Modify Order</DialogTitle>
+            <DialogTitle>{t('orders.modifyOrder', 'Modify Order')}</DialogTitle>
             <DialogDescription>
-              Add or update special instructions for your order. You have 5 minutes from order placement to make changes.
+              {t('orders.modifyOrderDesc', 'Add or update special instructions for your order. You have 5 minutes from order placement to make changes.')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Special Instructions</Label>
+              <Label>{t('orders.specialInstructions', 'Special Instructions')}</Label>
               <Textarea
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
-                placeholder="E.g., no onions, extra sauce, allergies..."
+                placeholder={t('orders.specialInstructionsPlaceholder', 'E.g., no onions, extra sauce, allergies...')}
                 rows={4}
               />
             </div>
             {editingOrder && (
               <div className="text-sm text-muted-foreground">
-                <p>Order #{editingOrder.id} - {editingOrder.items?.length || 0} items</p>
+                <p>{t('orders.order', 'Order')} #{editingOrder.id} - {editingOrder.items?.length || 0} {t('orders.items', 'items')}</p>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditingOrder(null)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={() => editingOrder && modifyOrderMutation.mutate({ orderId: editingOrder.id, notes: editNotes })}
               disabled={modifyOrderMutation.isPending}
             >
-              {modifyOrderMutation.isPending ? "Saving..." : "Save Changes"}
+              {modifyOrderMutation.isPending ? t('orders.saving', 'Saving...') : t('orders.saveChanges', 'Save Changes')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1054,10 +1055,10 @@ export default function OrdersPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Star className="h-5 w-5 text-yellow-500" />
-              Rate Your Order
+              {t('orders.rateYourOrder', 'Rate Your Order')}
             </DialogTitle>
             <DialogDescription>
-              How was your experience with {ratingOrder?.businessName}?
+              {t('orders.rateExperienceWith', 'How was your experience with')} {ratingOrder?.businessName}?
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -1080,17 +1081,17 @@ export default function OrdersPage() {
               ))}
             </div>
             <div className="text-center text-sm text-muted-foreground">
-              {ratingValue === 0 && "Tap a star to rate"}
-              {ratingValue === 1 && "Poor"}
-              {ratingValue === 2 && "Fair"}
-              {ratingValue === 3 && "Good"}
-              {ratingValue === 4 && "Very Good"}
-              {ratingValue === 5 && "Excellent!"}
+              {ratingValue === 0 && t('orders.tapToRate', 'Tap a star to rate')}
+              {ratingValue === 1 && t('orders.ratingPoor', 'Poor')}
+              {ratingValue === 2 && t('orders.ratingFair', 'Fair')}
+              {ratingValue === 3 && t('orders.ratingGood', 'Good')}
+              {ratingValue === 4 && t('orders.ratingVeryGood', 'Very Good')}
+              {ratingValue === 5 && t('orders.ratingExcellent', 'Excellent!')}
             </div>
             <div className="space-y-2">
-              <Label>Comments (optional)</Label>
+              <Label>{t('orders.commentsOptional', 'Comments (optional)')}</Label>
               <Textarea
-                placeholder="Tell us about your experience..."
+                placeholder={t('orders.tellUsExperience', 'Tell us about your experience...')}
                 value={ratingComment}
                 onChange={(e) => setRatingComment(e.target.value)}
                 rows={3}
@@ -1099,7 +1100,7 @@ export default function OrdersPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRatingOrder(null)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={() => ratingOrder && rateOrderMutation.mutate({
@@ -1109,7 +1110,7 @@ export default function OrdersPage() {
               })}
               disabled={ratingValue === 0 || rateOrderMutation.isPending}
             >
-              {rateOrderMutation.isPending ? "Submitting..." : "Submit Rating"}
+              {rateOrderMutation.isPending ? t('orders.submitting', 'Submitting...') : t('orders.submitRating', 'Submit Rating')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1121,17 +1122,17 @@ export default function OrdersPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pencil className="h-5 w-5 text-blue-500" />
-              Modify Order Items
+              {t('orders.modifyOrderItems', 'Modify Order Items')}
             </DialogTitle>
             <DialogDescription>
-              Adjust quantities or remove items from Order #{modifyingItemsOrder?.id}. Only available for pending orders.
+              {t('orders.modifyOrderItemsDesc', 'Adjust quantities or remove items from Order #{{id}}. Only available for pending orders.').replace('{{id}}', String(modifyingItemsOrder?.id || ''))}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             {modifiedItems.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
                 <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-30" />
-                <p>No items remaining. Add at least one item to save.</p>
+                <p>{t('orders.noItemsRemaining', 'No items remaining. Add at least one item to save.')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1140,7 +1141,7 @@ export default function OrdersPage() {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{item.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {formatCurrency(parseFloat(item.price) || 0)} each
+                        {formatCurrency(parseFloat(item.price) || 0)} {t('orders.each', 'each')}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1178,15 +1179,15 @@ export default function OrdersPage() {
             {modifiedItems.length > 0 && (
               <div className="border-t pt-4 space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">{t('orders.subtotal', 'Subtotal')}</span>
                   <span>{formatCurrency(calculateModifiedTotals().subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Tax (6%)</span>
+                  <span className="text-muted-foreground">{t('orders.tax', 'Tax')} (6%)</span>
                   <span>{formatCurrency(calculateModifiedTotals().tax)}</span>
                 </div>
                 <div className="flex justify-between font-semibold text-lg pt-2 border-t">
-                  <span>New Total</span>
+                  <span>{t('orders.newTotal', 'New Total')}</span>
                   <span className="text-primary">{formatCurrency(calculateModifiedTotals().total)}</span>
                 </div>
               </div>
@@ -1194,14 +1195,14 @@ export default function OrdersPage() {
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setModifyingItemsOrder(null)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={handleSaveModifiedItems}
               disabled={modifiedItems.length === 0 || modifyOrderItemsMutation.isPending}
               className="bg-blue-600 hover:bg-blue-700"
             >
-              {modifyOrderItemsMutation.isPending ? "Saving..." : "Save Changes"}
+              {modifyOrderItemsMutation.isPending ? t('orders.saving', 'Saving...') : t('orders.saveChanges', 'Save Changes')}
             </Button>
           </DialogFooter>
         </DialogContent>

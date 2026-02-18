@@ -145,8 +145,8 @@ export default function FoodPage() {
   // Add item to wishlist
   const handleAddToWishlist = (item: any) => {
     toast({
-      title: "Added to Wishlist",
-      description: `${item.name} has been saved to your wishlist`,
+      title: t('events.wishlist'),
+      description: item.name,
     });
   };
 
@@ -611,9 +611,9 @@ export default function FoodPage() {
               ) : menuItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="text-4xl mb-4">🍽️</div>
-                  <h3 className="text-lg font-semibold text-muted-foreground">No Menu Available</h3>
+                  <h3 className="text-lg font-semibold text-muted-foreground">{t('food.noMenuAvailable')}</h3>
                   <p className="text-sm text-muted-foreground mt-2">
-                    This restaurant hasn't added their menu items yet.
+                    {t('food.menuNotAdded')}
                   </p>
                 </div>
               ) : (
@@ -653,27 +653,27 @@ export default function FoodPage() {
                       <div className="flex flex-wrap gap-1">
                         {item.isSeasonal && (
                           <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 text-xs">
-                            🍂 Seasonal
+                            🍂 {t('food.seasonal')}
                           </Badge>
                         )}
                         {item.isSpecial && (
                           <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
-                            ⭐ Chef's Special
+                            ⭐ {t('food.chefsSpecial')}
                           </Badge>
                         )}
                         {item.isVegan && (
                           <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-xs">
-                            🌱 Vegan
+                            🌱 {t('food.vegan')}
                           </Badge>
                         )}
                         {item.isGlutenFree && (
                           <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 text-xs">
-                            🌾 Gluten Free
+                            🌾 {t('food.glutenFree')}
                           </Badge>
                         )}
                         {item.isHealthy && (
                           <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">
-                            💚 Healthy Choice
+                            💚 {t('food.healthyChoice')}
                           </Badge>
                         )}
                       </div>
@@ -692,7 +692,7 @@ export default function FoodPage() {
                         )}
                       >
                         <Plus className="h-4 w-4 mr-1" />
-                        Add
+                        {t('food.addToCart')}
                       </Button>
                     </div>
                   </div>
@@ -704,7 +704,7 @@ export default function FoodPage() {
             <div className="pt-4 border-t mt-auto">
               {cartStore.getItemCount() > 0 && (
                 <div className="flex justify-between items-center mb-3 p-2 bg-primary/10 rounded-lg">
-                  <span className="text-sm font-medium">Cart: {cartStore.getItemCount()} items</span>
+                  <span className="text-sm font-medium">{t('food.cart')}: {cartStore.getItemCount()} {t('food.items')}</span>
                   <span className="font-bold">${cartStore.getTotal().toFixed(2)}</span>
                 </div>
               )}
@@ -714,7 +714,7 @@ export default function FoodPage() {
                   className="flex-1" 
                   onClick={() => setShowMenuPopup(false)}
                 >
-                  Close
+                  {t('common.close')}
                 </Button>
                 {cartStore.getItemCount() > 0 ? (
                   <Button 
@@ -725,7 +725,7 @@ export default function FoodPage() {
                     }}
                   >
                     <ShoppingCart className="h-4 w-4 mr-2" />
-                    View Cart
+                    {t('food.viewCart')}
                   </Button>
                 ) : (
                   <Button 
@@ -735,7 +735,7 @@ export default function FoodPage() {
                       navigate(`/business/${selectedRestaurant?.id}`);
                     }}
                   >
-                    Visit Restaurant Page
+                    {t('food.visitRestaurantPage')}
                   </Button>
                 )}
               </div>
@@ -747,7 +747,7 @@ export default function FoodPage() {
         <Dialog open={showSponsoredPopup} onOpenChange={setShowSponsoredPopup}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Special Offers & Deals</DialogTitle>
+              <DialogTitle>{t('food.specialOffersDeals')}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               {deals.map((deal: any) => (
@@ -759,7 +759,7 @@ export default function FoodPage() {
                     <Button size="sm" onClick={() => {
                       setShowSponsoredPopup(false);
                       if (deal.businessId) navigate(`/business/${deal.businessId}`);
-                    }}>View Details</Button>
+                    }}>{t('common.viewDetails')}</Button>
                   </div>
                 </div>
               ))}
@@ -776,7 +776,7 @@ export default function FoodPage() {
               onClick={() => setShowCheckout(true)}
             >
               <ShoppingCart className="h-5 w-5 mr-2" />
-              <span className="font-medium">{cartStore.getItemCount()} items</span>
+              <span className="font-medium">{cartStore.getItemCount()} {t('food.items')}</span>
               <span className="ml-2 font-bold">${cartStore.getTotal().toFixed(2)}</span>
             </Button>
           </div>
@@ -825,12 +825,12 @@ export default function FoodPage() {
               <div className="flex flex-wrap gap-2">
                 {selectedMenuItem?.isSeasonal && (
                   <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                    🍂 Seasonal
+                    🍂 {t('food.seasonal')}
                   </Badge>
                 )}
                 {selectedMenuItem?.isSpecial && (
                   <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                    ⭐ Chef's Special
+                    ⭐ {t('food.chefsSpecial')}
                   </Badge>
                 )}
                 {selectedMenuItem?.dietaryTags?.map((tag: string, idx: number) => (
@@ -845,7 +845,7 @@ export default function FoodPage() {
 
               {/* Size Selection */}
               <div className="space-y-2">
-                <p className="text-sm font-medium">Select Size</p>
+                <p className="text-sm font-medium">{t('food.selectSize')}</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['small', 'medium', 'large'] as const).map((size) => {
                     const basePrice = selectedMenuItem?.price ? parseFloat(selectedMenuItem.price) : 0;
@@ -867,7 +867,7 @@ export default function FoodPage() {
 
               {/* Quantity Selector */}
               <div className="flex items-center justify-between">
-                <p className="text-sm font-medium">Quantity</p>
+                <p className="text-sm font-medium">{t('common.quantity')}</p>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
@@ -892,7 +892,7 @@ export default function FoodPage() {
 
               {/* Price Display */}
               <div className="flex items-center justify-between py-2">
-                <span className="text-sm text-muted-foreground">Total</span>
+                <span className="text-sm text-muted-foreground">{t('common.total')}</span>
                 <span className="text-2xl font-bold text-green-600">
                   ${selectedMenuItem?.price 
                     ? (getAdjustedPrice(parseFloat(selectedMenuItem.price), menuItemSize) * menuItemQuantity).toFixed(2) 
@@ -911,7 +911,7 @@ export default function FoodPage() {
                     }
                   }}
                 >
-                  Visit Restaurant
+                  {t('food.visitRestaurant')}
                 </Button>
                 <Button 
                   className="flex-1"
@@ -923,11 +923,11 @@ export default function FoodPage() {
                   }}
                 >
                   <ShoppingCart className="w-4 h-4 mr-2" />
-                  Add to Cart
+                  {t('food.addToCart')}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground text-center mt-2">
-                {cartStore.getItemCount() > 0 && `${cartStore.getItemCount()} items in cart`}
+                {cartStore.getItemCount() > 0 && `${cartStore.getItemCount()} ${t('food.itemsInCart')}`}
               </p>
             </div>
           </DialogContent>
@@ -978,8 +978,8 @@ export default function FoodPage() {
             cartStore.clearCart();
             setShowCheckout(false);
             toast({
-              title: "Order Complete!",
-              description: "Your order has been placed successfully."
+              title: t('food.orderComplete'),
+              description: t('food.orderPlaced')
             });
           }}
         />

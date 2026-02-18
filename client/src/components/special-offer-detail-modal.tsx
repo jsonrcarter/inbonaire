@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch } from "lucide-react";
 import { useLocation } from "wouter";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface SpecialOfferDetailModalProps {
   isOpen: boolean;
@@ -82,6 +84,7 @@ export function SpecialOfferDetailModal({
   onVisitPage
 }: SpecialOfferDetailModalProps) {
   const [, setLocation] = useLocation();
+  const { t } = useLanguage();
   
   if (!deal) return null;
 
@@ -103,7 +106,7 @@ export function SpecialOfferDetailModal({
         <DialogHeader>
           <DialogTitle className={`${theme.text} flex items-center gap-2`}>
             <Tag className="w-5 h-5" />
-            Special Offer
+            {t('businessProfile.specialOffers', 'Special Offer')}
           </DialogTitle>
         </DialogHeader>
 
@@ -134,7 +137,7 @@ export function SpecialOfferDetailModal({
           </div>
 
           {deal.description && (
-            <p className="text-foreground">{deal.description}</p>
+            <p className="text-foreground"><TranslatableText text={deal.description} context="special offer description" /></p>
           )}
 
           {showDietaryTags && (
@@ -167,7 +170,7 @@ export function SpecialOfferDetailModal({
             {deal.validUntil && (
               <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
                 <Clock className="w-4 h-4" />
-                <span>Valid until {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
+                <span>{t('businessProfile.availability', 'Valid until')} {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
               </div>
             )}
           </div>
@@ -179,7 +182,7 @@ export function SpecialOfferDetailModal({
               className={`w-full ${theme.border} ${theme.text}`}
             >
               <ExternalLink className="w-4 h-4 mr-2" />
-              Visit Page
+              {t('events.visitPage', 'Visit Page')}
             </Button>
             <div className="flex gap-2">
               {(businessType === "SERVICE" || deal.business?.businessType === "SERVICE") ? (
@@ -188,7 +191,7 @@ export function SpecialOfferDetailModal({
                   className={`flex-1 ${theme.button} text-white`}
                 >
                   <CalendarSearch className="w-4 h-4 mr-2" />
-                  Check Availability
+                  {t('businessProfile.checkAvailability', 'Check Availability')}
                 </Button>
               ) : (
                 <Button
@@ -196,7 +199,7 @@ export function SpecialOfferDetailModal({
                   className={`flex-1 ${theme.button} text-white`}
                 >
                   <ShoppingCart className="w-4 h-4 mr-2" />
-                  Add to Cart
+                  {t('businessProfile.addToCart', 'Add to Cart')}
                 </Button>
               )}
               {deal.isGiftable && (
@@ -206,7 +209,7 @@ export function SpecialOfferDetailModal({
                   className={`flex-1 ${theme.border} ${theme.text}`}
                 >
                   <Gift className="w-4 h-4 mr-2" />
-                  Send Gift
+                  {t('businessProfile.share', 'Send Gift')}
                 </Button>
               )}
             </div>

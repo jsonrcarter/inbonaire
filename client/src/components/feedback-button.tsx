@@ -7,28 +7,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-
-const feedbackTypes = [
-  { value: "bug_report", label: "Report an Issue", icon: Bug, color: "text-red-500" },
-  { value: "suggestion", label: "Suggest Improvement", icon: Lightbulb, color: "text-yellow-500" },
-  { value: "general", label: "General Feedback", icon: MessageCircle, color: "text-blue-500" },
-];
-
-const categories = [
-  { value: "ui", label: "App Design & Layout" },
-  { value: "payments", label: "Payments & Wallet" },
-  { value: "orders", label: "Orders & Delivery" },
-  { value: "business", label: "Business Features" },
-  { value: "account", label: "Account & Profile" },
-  { value: "performance", label: "Speed & Performance" },
-  { value: "other", label: "Other" },
-];
 
 export function FeedbackButton() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [feedbackType, setFeedbackType] = useState<string>("general");
   const [category, setCategory] = useState<string>("other");
@@ -36,15 +22,31 @@ export function FeedbackButton() {
   const [rating, setRating] = useState(0);
   const [hoveredStar, setHoveredStar] = useState(0);
 
+  const feedbackTypes = [
+    { value: "bug_report", label: t('feedback.bugReport', 'Bug Report'), icon: Bug, color: "text-red-500" },
+    { value: "suggestion", label: t('feedback.suggestion', 'Suggestion'), icon: Lightbulb, color: "text-yellow-500" },
+    { value: "general", label: t('feedback.general', 'General'), icon: MessageCircle, color: "text-blue-500" },
+  ];
+
+  const categories = [
+    { value: "ui", label: t('feedback.ui', 'User Interface') },
+    { value: "payments", label: t('feedback.payments', 'Payments') },
+    { value: "orders", label: t('feedback.ordersCategory', 'Orders') },
+    { value: "business", label: t('feedback.businessCategory', 'Business') },
+    { value: "account", label: t('feedback.account', 'Account') },
+    { value: "performance", label: t('feedback.performance', 'Performance') },
+    { value: "other", label: t('feedback.other', 'Other') },
+  ];
+
   const submitMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/feedback/send", data),
     onSuccess: () => {
-      toast({ title: "Thank you!", description: "Your feedback has been submitted successfully." });
+      toast({ title: t('feedback.thankYou', 'Thank You!'), description: t('feedback.feedbackReceived', 'Your feedback has been received. We appreciate your input!') });
       resetForm();
       setOpen(false);
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to submit feedback. Please try again.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('feedback.feedbackFailed', 'Failed to submit feedback. Please try again.'), variant: "destructive" });
     },
   });
 
@@ -58,11 +60,11 @@ export function FeedbackButton() {
 
   const handleSubmit = () => {
     if (!message.trim()) {
-      toast({ title: "Missing message", description: "Please describe your feedback.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('feedback.yourFeedback', 'Your Feedback'), variant: "destructive" });
       return;
     }
     if (rating === 0) {
-      toast({ title: "Missing rating", description: "Please select a star rating.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('feedback.rateExperience', 'Rate your experience'), variant: "destructive" });
       return;
     }
     submitMutation.mutate({ message: message.trim(), rating, feedbackType, category });
@@ -75,7 +77,7 @@ export function FeedbackButton() {
       <button
         onClick={() => setOpen(true)}
         className="fixed bottom-24 right-4 z-40 bg-primary text-primary-foreground rounded-full p-3 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
-        aria-label="Send Feedback"
+        aria-label={t('feedback.sendFeedback', 'Send Feedback')}
       >
         <MessageSquarePlus className="h-5 w-5" />
       </button>
@@ -85,16 +87,16 @@ export function FeedbackButton() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MessageSquarePlus className="h-5 w-5 text-primary" />
-              Send Feedback
+              {t('feedback.sendFeedback', 'Send Feedback')}
             </DialogTitle>
             <DialogDescription>
-              Help us improve inBonaire by sharing your thoughts
+              {t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 mt-2">
             <div>
-              <Label className="text-sm font-medium mb-2 block">What type of feedback?</Label>
+              <Label className="text-sm font-medium mb-2 block">{t('feedback.feedbackType', 'Feedback Type')}</Label>
               <div className="grid grid-cols-3 gap-2">
                 {feedbackTypes.map((type) => {
                   const Icon = type.icon;
@@ -117,10 +119,10 @@ export function FeedbackButton() {
             </div>
 
             <div>
-              <Label className="text-sm font-medium mb-2 block">Category</Label>
+              <Label className="text-sm font-medium mb-2 block">{t('feedback.category', 'Category')}</Label>
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a category" />
+                  <SelectValue placeholder={t('feedback.selectCategory', 'Select a category')} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((cat) => (
@@ -131,15 +133,9 @@ export function FeedbackButton() {
             </div>
 
             <div>
-              <Label className="text-sm font-medium mb-2 block">Your message</Label>
+              <Label className="text-sm font-medium mb-2 block">{t('feedback.yourFeedback', 'Your Feedback')}</Label>
               <Textarea
-                placeholder={
-                  feedbackType === "bug_report"
-                    ? "Describe the issue you're experiencing..."
-                    : feedbackType === "suggestion"
-                    ? "What would you like to see improved?"
-                    : "Share your thoughts with us..."
-                }
+                placeholder={t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={4}
@@ -150,7 +146,7 @@ export function FeedbackButton() {
             </div>
 
             <div>
-              <Label className="text-sm font-medium mb-2 block">Rate your experience</Label>
+              <Label className="text-sm font-medium mb-2 block">{t('feedback.rateExperience', 'Rate your experience')}</Label>
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -178,11 +174,11 @@ export function FeedbackButton() {
               className="w-full"
             >
               {submitMutation.isPending ? (
-                "Submitting..."
+                t('feedback.submitting', 'Submitting...')
               ) : (
                 <>
                   <Send className="h-4 w-4 mr-2" />
-                  Submit Feedback
+                  {t('feedback.submit', 'Submit Feedback')}
                 </>
               )}
             </Button>

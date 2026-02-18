@@ -16,6 +16,8 @@ import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { 
   ChefHat, 
   Clock, 
@@ -186,7 +188,7 @@ function GalleryContent({ photos, selectedIndex, isOpen }: {
     <div className="relative h-full">
       <DialogHeader className="px-6 pt-6 pb-4">
         <DialogTitle className="text-xl text-foreground font-bold">
-          Photo Gallery
+          {t('businessProfile.gallery', 'Photo Gallery')}
         </DialogTitle>
       </DialogHeader>
       
@@ -238,6 +240,7 @@ export function RestaurantLayout({
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const globalCartStore = useCartStore();
   
   // Business switch warning state
@@ -682,7 +685,7 @@ export function RestaurantLayout({
             data-testid="button-play-video"
           >
             <Play className="h-5 w-5 mr-2" />
-            Watch Video
+            {t('businessProfile.watchVideo', 'Watch Video')}
           </Button>
         )}
         
@@ -695,7 +698,7 @@ export function RestaurantLayout({
             data-testid="button-edit-hero"
           >
             <Pencil className="h-4 w-4 mr-1" />
-            Edit Images
+            {t('businessProfile.editImages', 'Edit Images')}
           </Button>
         )}
 
@@ -773,7 +776,7 @@ export function RestaurantLayout({
             className="flex items-center gap-2"
           >
             <Calendar className="h-4 w-4" />
-            Reserve Table
+            {t('businessProfile.makeReservation', 'Reserve Table')}
           </Button>
         )}
         {(business as any).tabsEnabled && onStartTab && (
@@ -783,7 +786,7 @@ export function RestaurantLayout({
             className="flex items-center gap-2 border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20"
           >
             <Users className="h-4 w-4" />
-            Start Tab
+            {t('businessProfile.startTab', 'Start Tab')}
           </Button>
         )}
       </div>
@@ -796,7 +799,7 @@ export function RestaurantLayout({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>About Our Restaurant</CardTitle>
+              <CardTitle>{t('businessProfile.aboutUs', 'About Our Restaurant')}</CardTitle>
               {ownerVerified && onEditAbout && (
                 <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
                   <Pencil className="h-4 w-4 mr-1" />
@@ -807,14 +810,14 @@ export function RestaurantLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultRestaurantDescription', "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride.")}
             </p>
 
             {/* Restaurant Categories */}
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <ChefHat className="h-4 w-4" />
-                <h4 className="font-medium">Cuisine Type</h4>
+                <h4 className="font-medium">{t('businessProfile.cuisineType', 'Cuisine Type')}</h4>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">Caribbean</Badge>
@@ -831,7 +834,7 @@ export function RestaurantLayout({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Location & Opening Hours</CardTitle>
+              <CardTitle>{t('businessProfile.locationAndHours', 'Location & Opening Hours')}</CardTitle>
               {ownerVerified && onEditContact && (
                 <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
                   <Pencil className="h-4 w-4 mr-1" />
@@ -858,7 +861,7 @@ export function RestaurantLayout({
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4" />
-                  <h4 className="font-medium">Opening Hours</h4>
+                  <h4 className="font-medium">{t('businessProfile.openingHours', 'Opening Hours')}</h4>
                 </div>
                 {ownerVerified && onEditHours && (
                   <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
@@ -905,7 +908,7 @@ export function RestaurantLayout({
         <div className="md:order-2">
         <Card>
           <CardHeader>
-            <CardTitle>Latest Updates & Deals</CardTitle>
+            <CardTitle>{t('businessProfile.latestUpdates', 'Latest Updates & Deals')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
@@ -934,7 +937,7 @@ export function RestaurantLayout({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Meet Our Head Chef</CardTitle>
+              <CardTitle>{t('businessProfile.headChef', 'Meet Our Head Chef')}</CardTitle>
               {ownerVerified && onEditChef && (
                 <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
                   <Pencil className="h-4 w-4 mr-1" />
@@ -988,7 +991,7 @@ export function RestaurantLayout({
             <CardContent className="py-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                  <span className="text-sm font-medium text-muted-foreground">{t('businessProfile.orderTypes', 'Order Options')}:</span>
                   {ownerVerified && onEditOrderTypes && (
                     <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2">
                       <Pencil className="h-3 w-3" />
@@ -1025,7 +1028,7 @@ export function RestaurantLayout({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5" />
-                <CardTitle>Features & Amenities</CardTitle>
+                <CardTitle>{t('businessProfile.featuresAmenities', 'Features & Amenities')}</CardTitle>
               </div>
               {ownerVerified && onEditFeatures && (
                 <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
@@ -1070,7 +1073,7 @@ export function RestaurantLayout({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ChefHat className="h-5 w-5" />
-                <CardTitle>Our Menu</CardTitle>
+                <CardTitle>{t('businessProfile.ourMenu', 'Our Menu')}</CardTitle>
               </div>
               {ownerVerified && (
                 <Button size="sm" onClick={() => {
@@ -1078,12 +1081,12 @@ export function RestaurantLayout({
                   setShowEditMenuItemDialog(true);
                 }} data-testid="add-menu-item-btn">
                   <Plus className="h-4 w-4 mr-1" />
-                  Add Item
+                  {t('businessProfile.addItem', 'Add Item')}
                 </Button>
               )}
             </div>
             <CardDescription>
-              Fresh, local ingredients prepared with passion
+              {t('businessProfile.menuDescription', 'Fresh, local ingredients prepared with passion')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1162,19 +1165,19 @@ export function RestaurantLayout({
                                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                                       <h3 className="font-semibold text-lg">{item.name}</h3>
                                       {(item.popular || item.isPopular) && (
-                                        <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">Popular</Badge>
+                                        <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">{t('businessProfile.popular', 'Popular')}</Badge>
                                       )}
                                       {item.isSeasonal && (
-                                        <Badge className="text-xs bg-orange-500 hover:bg-orange-600 text-white">Seasonal</Badge>
+                                        <Badge className="text-xs bg-orange-500 hover:bg-orange-600 text-white">{t('businessProfile.seasonal', 'Seasonal')}</Badge>
                                       )}
                                       {item.isSpecial && (
-                                        <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-white">Chef's Special</Badge>
+                                        <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-white">{t('businessProfile.chefsSpecial', "Chef's Special")}</Badge>
                                       )}
                                       {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
-                                        <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">Only {item.availableQuantity} left</Badge>
+                                        <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">{t('businessProfile.onlyLeft', 'Only')} {item.availableQuantity} {t('businessProfile.left', 'left')}</Badge>
                                       )}
                                       {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
-                                        <Badge variant="destructive" className="text-xs">Sold Out</Badge>
+                                        <Badge variant="destructive" className="text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Badge>
                                       )}
                                     </div>
                                     <p className="text-muted-foreground text-sm mb-2 line-clamp-2">{item.description}</p>
@@ -1197,7 +1200,7 @@ export function RestaurantLayout({
                                     <span className="text-xl font-bold">${item.price}</span>
                                     <div className="flex items-center gap-2 mt-2">
                                       {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-                                        <Button size="sm" disabled variant="outline">Sold Out</Button>
+                                        <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
                                       ) : cart[item.id]?.quantity ? (
                                         <div className="flex items-center gap-2">
                                           <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
@@ -1220,7 +1223,7 @@ export function RestaurantLayout({
                                           setPopupQuantity(1);
                                           setSpecialRequests("");
                                           setShowMenuItemDetails(true);
-                                        }}>Add</Button>
+                                        }}>{t('businessProfile.addToCart', 'Add')}</Button>
                                       )}
                                     </div>
                                   </div>
@@ -1335,27 +1338,27 @@ export function RestaurantLayout({
                                     <h3 className="font-semibold text-lg">{item.name}</h3>
                                     {(item.popular || item.isPopular) && (
                                       <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">
-                                        Popular
+                                        {t('businessProfile.popular', 'Popular')}
                                       </Badge>
                                     )}
                                     {item.isSeasonal && (
                                       <Badge className="text-xs bg-orange-500 hover:bg-orange-600 text-white">
-                                        Seasonal
+                                        {t('businessProfile.seasonal', 'Seasonal')}
                                       </Badge>
                                     )}
                                     {item.isSpecial && (
                                       <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-white">
-                                        Chef's Special
+                                        {t('businessProfile.chefsSpecial', "Chef's Special")}
                                       </Badge>
                                     )}
                                     {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
                                       <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">
-                                        Only {item.availableQuantity} left
+                                        {t('businessProfile.onlyLeft', 'Only')} {item.availableQuantity} {t('businessProfile.left', 'left')}
                                       </Badge>
                                     )}
                                     {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
                                       <Badge variant="destructive" className="text-xs">
-                                        Sold Out
+                                        {t('businessProfile.soldOut', 'Sold Out')}
                                       </Badge>
                                     )}
                                   </div>
@@ -1397,7 +1400,7 @@ export function RestaurantLayout({
                                   <div className="flex items-center gap-2 mt-2">
                                     {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
                                       <Button size="sm" disabled variant="outline">
-                                        Sold Out
+                                        {t('businessProfile.soldOut', 'Sold Out')}
                                       </Button>
                                     ) : cart[item.id]?.quantity ? (
                                       <div className="flex items-center gap-2">
@@ -1434,7 +1437,7 @@ export function RestaurantLayout({
                                           setShowMenuItemDetails(true);
                                         }}
                                       >
-                                        Add
+                                        {t('businessProfile.addToCart', 'Add')}
                                       </Button>
                                     )}
                                   </div>
@@ -1520,9 +1523,9 @@ export function RestaurantLayout({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Photo Gallery</CardTitle>
+              <CardTitle>{t('businessProfile.gallery', 'Photo Gallery')}</CardTitle>
               <CardDescription>
-                See what makes our restaurant special
+                {t('businessProfile.galleryDescription', 'See what makes our restaurant special')}
               </CardDescription>
             </div>
             {ownerVerified && onEditGallery && (
@@ -1559,7 +1562,7 @@ export function RestaurantLayout({
         <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editingMenuItem ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
+              <DialogTitle>{editingMenuItem ? t('businessProfile.editMenuItem', 'Edit Menu Item') : t('businessProfile.addMenuItem', 'Add Menu Item')}</DialogTitle>
             </DialogHeader>
             <MenuItemUploadForm
               key={editingMenuItem ? `edit-${editingMenuItem.id}` : 'add-new'}
@@ -1578,9 +1581,9 @@ export function RestaurantLayout({
         <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
+              <AlertDialogTitle>{t('businessProfile.deleteMenuItem', 'Delete Menu Item')}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this menu item? This action cannot be undone.
+                {t('businessProfile.deleteConfirmation', 'Are you sure you want to delete this menu item? This action cannot be undone.')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -1650,14 +1653,14 @@ export function RestaurantLayout({
                 {/* Right Side - All Details */}
                 <div className="flex-1 space-y-6">
                   <div>
-                    <h3 className="font-semibold mb-2 text-foreground">Description</h3>
-                    <p className="text-muted-foreground">{selectedMenuItem.description}</p>
+                    <h3 className="font-semibold mb-2 text-foreground">{t('businessProfile.description', 'Description')}</h3>
+                    <p className="text-muted-foreground"><TranslatableText text={selectedMenuItem.description} context="menu item description" /></p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-medium text-sm text-foreground">Price</h4>
+                        <h4 className="font-medium text-sm text-foreground">{t('businessProfile.price', 'Price')}</h4>
                         <p className="text-2xl font-bold text-green-600 dark:text-green-400">
                           ${(() => {
                             const basePrice = parseFloat(selectedMenuItem.price);
@@ -1691,7 +1694,7 @@ export function RestaurantLayout({
                     <div className="space-y-3">
                       {selectedMenuItem.dietary && selectedMenuItem.dietary.length > 0 && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground mb-2">Dietary Info</h4>
+                          <h4 className="font-medium text-sm text-foreground mb-2">{t('businessProfile.dietaryInfo', 'Dietary Info')}</h4>
                           <div className="flex flex-wrap gap-2">
                             {selectedMenuItem.dietary.map(diet => {
                               const dietLower = diet.toLowerCase();
@@ -1749,7 +1752,7 @@ export function RestaurantLayout({
                     return (
                       <div className="space-y-2 pt-4 border-t">
                         <Label className="text-base font-medium">
-                          Select Size <span className="text-red-500">*</span>
+                          {t('businessProfile.selectSize', 'Select Size')} <span className="text-red-500">*</span>
                         </Label>
                         <Select value={selectedMenuItemSize} onValueChange={setSelectedMenuItemSize}>
                           <SelectTrigger data-testid="select-menu-item-size">
@@ -1773,7 +1776,7 @@ export function RestaurantLayout({
                     <div className="space-y-3 pt-4 border-t">
                       <Label className="text-base font-medium flex items-center gap-2">
                         <Settings2 className="h-4 w-4 text-muted-foreground" />
-                        Customize Your Order
+                        {t('businessProfile.customizeOrder', 'Customize Your Order')}
                       </Label>
                       <div className="space-y-4">
                         {menuItemModifierGroups.map((group: any) => (
@@ -2047,7 +2050,7 @@ export function RestaurantLayout({
                       disabled={addToWishlistMutation.isPending}
                     >
                       <Heart className="h-4 w-4 mr-2" />
-                      Add to Wishlist
+                      {t('businessProfile.addToWishlist', 'Add to Wishlist')}
                     </Button>
                     <Button 
                       variant="outline"
@@ -2072,7 +2075,7 @@ export function RestaurantLayout({
                       }}
                     >
                       <Gift className="h-4 w-4 mr-2" />
-                      Send as Gift
+                      {t('businessProfile.sendAsGift', 'Send as Gift')}
                     </Button>
                   </div>
                 </div>
@@ -2127,14 +2130,14 @@ export function RestaurantLayout({
         <DialogContent className="max-w-2xl bg-background text-foreground border">
           <DialogHeader>
             <DialogTitle className="text-xl text-foreground font-bold">
-              Write a Review for {business.name}
+              {t('businessProfile.writeReview', 'Write a Review')} - {business.name}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             {/* Star Rating */}
             <div>
-              <label className="text-sm font-medium mb-2 block">Rating</label>
+              <label className="text-sm font-medium mb-2 block">{t('businessProfile.rating', 'Rating')}</label>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -2158,7 +2161,7 @@ export function RestaurantLayout({
 
             {/* Review Text */}
             <div>
-              <label className="text-sm font-medium mb-2 block">Your Review</label>
+              <label className="text-sm font-medium mb-2 block">{t('businessProfile.yourReview', 'Your Review')}</label>
               <Textarea
                 placeholder="Share your experience at this restaurant..."
                 value={reviewText}
@@ -2211,7 +2214,7 @@ export function RestaurantLayout({
                 disabled={!reviewText.trim() || submitReviewMutation.isPending}
                 data-testid="button-submit-review"
               >
-                {submitReviewMutation.isPending ? 'Submitting...' : 'Submit Review'}
+                {submitReviewMutation.isPending ? t('common.submitting', 'Submitting...') : t('businessProfile.submitReview', 'Submit Review')}
               </Button>
             </div>
           </div>

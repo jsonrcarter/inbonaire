@@ -7,6 +7,8 @@ import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
 import { FlashSaleTimer } from "./flash-sale-timer";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Tag } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface DealCardProps {
   deal: {
@@ -45,6 +47,7 @@ const gradientVariants = [
 export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, businessType }: DealCardProps) {
   const [, navigate] = useLocation();
   const [showOfferModal, setShowOfferModal] = useState(false);
+  const { t } = useLanguage();
 
   if (!deal || !deal.business) {
     return null;
@@ -163,7 +166,7 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
         <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{deal.title}</h4>
         {deal.description && (
           <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-            {deal.description}
+            <TranslatableText text={deal.description} context="special offer description" />
           </p>
         )}
 
@@ -195,7 +198,7 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
           </div>
         ) : (
           !deal.validUntil && (
-            <p className="text-xs text-primary font-medium mt-1.5">Limited time offer</p>
+            <p className="text-xs text-primary font-medium mt-1.5">{t('businessProfile.specialOffers', 'Limited time offer')}</p>
           )
         )}
       </div>

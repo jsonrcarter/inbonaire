@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -149,6 +150,7 @@ const statusColors: Record<string, string> = {
 
 export default function AdminDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("users");
 
@@ -197,13 +199,13 @@ export default function AdminDashboardPage() {
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" onClick={() => window.history.back()}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Profile
+            {t('admin.backToProfile', 'Back to Profile')}
           </Button>
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
+              <h1 className="text-3xl font-bold tracking-tight">{t('admin.title', 'Admin Dashboard')}</h1>
               <p className="text-muted-foreground mt-1">
-                Manage users, businesses, finances, and system operations
+                {t('admin.subtitle', 'Manage users, businesses, finances, and system operations')}
               </p>
             </div>
           </div>
@@ -216,7 +218,7 @@ export default function AdminDashboardPage() {
                 <Users className="h-4 w-4 text-blue-600 dark:text-blue-300" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Users</p>
+                <p className="text-xs text-muted-foreground">{t('admin.totalUsers', 'Total Users')}</p>
                 <p className="text-xl font-bold">{totalUsers}</p>
               </div>
             </div>
@@ -227,7 +229,7 @@ export default function AdminDashboardPage() {
                 <Building2 className="h-4 w-4 text-purple-600 dark:text-purple-300" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Businesses</p>
+                <p className="text-xs text-muted-foreground">{t('admin.totalBusinesses', 'Total Businesses')}</p>
                 <p className="text-xl font-bold">{businessesOverview.length}</p>
               </div>
             </div>
@@ -238,7 +240,7 @@ export default function AdminDashboardPage() {
                 <DollarSign className="h-4 w-4 text-green-600 dark:text-green-300" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Revenue</p>
+                <p className="text-xs text-muted-foreground">{t('admin.totalRevenue', 'Total Revenue')}</p>
                 <p className="text-xl font-bold">${parseFloat(financialOverview?.totalRevenue || '0').toFixed(0)}</p>
               </div>
             </div>
@@ -249,7 +251,7 @@ export default function AdminDashboardPage() {
                 <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-300" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Active Disputes</p>
+                <p className="text-xs text-muted-foreground">{t('admin.activeDisputes', 'Active Disputes')}</p>
                 <p className="text-xl font-bold">{activeDisputes}</p>
               </div>
             </div>
@@ -260,7 +262,7 @@ export default function AdminDashboardPage() {
                 <Server className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">System Status</p>
+                <p className="text-xs text-muted-foreground">{t('admin.systemStatus', 'System Status')}</p>
                 <p className="text-xl font-bold capitalize">{healthOverview?.status || 'Unknown'}</p>
               </div>
             </div>
@@ -271,27 +273,27 @@ export default function AdminDashboardPage() {
           <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="users" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Users</span>
+              <span className="hidden sm:inline">{t('admin.users', 'Users')}</span>
             </TabsTrigger>
             <TabsTrigger value="businesses" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Businesses</span>
+              <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
             </TabsTrigger>
             <TabsTrigger value="financial" className="flex items-center gap-2">
               <DollarSign className="h-4 w-4" />
-              <span className="hidden sm:inline">Financial</span>
+              <span className="hidden sm:inline">{t('admin.financial', 'Financial')}</span>
             </TabsTrigger>
             <TabsTrigger value="system" className="flex items-center gap-2">
               <Activity className="h-4 w-4" />
-              <span className="hidden sm:inline">System</span>
+              <span className="hidden sm:inline">{t('admin.system', 'System')}</span>
             </TabsTrigger>
             <TabsTrigger value="disputes" className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" />
-              <span className="hidden sm:inline">Disputes</span>
+              <span className="hidden sm:inline">{t('admin.disputes', 'Disputes')}</span>
             </TabsTrigger>
             <TabsTrigger value="activity" className="flex items-center gap-2">
               <Clock className="h-4 w-4" />
-              <span className="hidden sm:inline">Activity</span>
+              <span className="hidden sm:inline">{t('admin.activity', 'Activity')}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -325,6 +327,7 @@ export default function AdminDashboardPage() {
 }
 
 function UserManagementTab() {
+  const { t } = useLanguage();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -344,11 +347,11 @@ function UserManagementTab() {
       return await apiRequest('POST', `/api/admin/users/${userId}/suspend`);
     },
     onSuccess: () => {
-      toast({ title: "User suspended successfully" });
+      toast({ title: t('admin.userSuspended', 'User suspended successfully') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to suspend user", variant: "destructive" });
+      toast({ title: t('admin.failedSuspend', 'Failed to suspend user'), variant: "destructive" });
     },
   });
 
@@ -357,11 +360,11 @@ function UserManagementTab() {
       return await apiRequest('POST', `/api/admin/users/${userId}/unsuspend`);
     },
     onSuccess: () => {
-      toast({ title: "User unsuspended successfully" });
+      toast({ title: t('admin.userUnsuspended', 'User unsuspended successfully') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to unsuspend user", variant: "destructive" });
+      toast({ title: t('admin.failedUnsuspend', 'Failed to unsuspend user'), variant: "destructive" });
     },
   });
 
@@ -370,14 +373,14 @@ function UserManagementTab() {
       return await apiRequest('PATCH', `/api/admin/users/${userId}/role`, { role });
     },
     onSuccess: () => {
-      toast({ title: "User role updated successfully" });
+      toast({ title: t('admin.roleUpdated', 'User role updated successfully') });
       setRoleDialogOpen(false);
       setSelectedUser(null);
       setNewRole("");
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to update user role", variant: "destructive" });
+      toast({ title: t('admin.failedRoleUpdate', 'Failed to update user role'), variant: "destructive" });
     },
   });
 
@@ -394,12 +397,12 @@ function UserManagementTab() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>User Management</CardTitle>
-            <CardDescription>Manage user accounts, roles, and access</CardDescription>
+            <CardTitle>{t('admin.userManagement', 'User Management')}</CardTitle>
+            <CardDescription>{t('admin.userManagementDesc', 'Manage user accounts, roles, and access')}</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
+            {t('common.refresh', 'Refresh')}
           </Button>
         </div>
       </CardHeader>
@@ -408,7 +411,7 @@ function UserManagementTab() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
-              placeholder="Search users..."
+              placeholder={t('admin.searchUsers', 'Search users...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
@@ -419,11 +422,11 @@ function UserManagementTab() {
               <SelectValue placeholder="Filter by role" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="USER">User</SelectItem>
-              <SelectItem value="BUSINESS">Business</SelectItem>
-              <SelectItem value="ADMIN">Admin</SelectItem>
-              <SelectItem value="SUPERADMIN">Super Admin</SelectItem>
+              <SelectItem value="all">{t('admin.allRoles', 'All Roles')}</SelectItem>
+              <SelectItem value="USER">{t('admin.roleUser', 'User')}</SelectItem>
+              <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
+              <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
+              <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -439,20 +442,20 @@ function UserManagementTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Username</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Wallet</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{t('admin.username', 'Username')}</TableHead>
+                  <TableHead>{t('admin.email', 'Email')}</TableHead>
+                  <TableHead>{t('admin.role', 'Role')}</TableHead>
+                  <TableHead>{t('admin.status', 'Status')}</TableHead>
+                  <TableHead>{t('admin.wallet', 'Wallet')}</TableHead>
+                  <TableHead>{t('admin.created', 'Created')}</TableHead>
+                  <TableHead>{t('admin.actions', 'Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-muted-foreground">
-                      No users found
+                      {t('admin.noUsersFound', 'No users found')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -515,37 +518,37 @@ function UserManagementTab() {
         <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Change User Role</DialogTitle>
+              <DialogTitle>{t('admin.changeUserRole', 'Change User Role')}</DialogTitle>
               <DialogDescription>
-                Update the role for {selectedUser?.username}
+                {t('admin.updateRoleFor', 'Update the role for')} {selectedUser?.username}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>New Role</Label>
+                <Label>{t('admin.newRole', 'New Role')}</Label>
                 <Select value={newRole} onValueChange={setNewRole}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">User</SelectItem>
-                    <SelectItem value="BUSINESS">Business</SelectItem>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
-                    <SelectItem value="SUPERADMIN">Super Admin</SelectItem>
+                    <SelectItem value="USER">{t('admin.roleUser', 'User')}</SelectItem>
+                    <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
+                    <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
+                    <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setRoleDialogOpen(false)}>
-                Cancel
+                {t('common.cancel', 'Cancel')}
               </Button>
               <Button
                 onClick={() => selectedUser && changeRoleMutation.mutate({ userId: selectedUser.id, role: newRole })}
                 disabled={changeRoleMutation.isPending}
               >
                 {changeRoleMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Update Role
+                {t('admin.updateRole', 'Update Role')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -556,6 +559,7 @@ function UserManagementTab() {
 }
 
 function BusinessManagementTab() {
+  const { t } = useLanguage();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -570,11 +574,11 @@ function BusinessManagementTab() {
       return await apiRequest('POST', `/api/admin/businesses/${businessId}/approve`);
     },
     onSuccess: () => {
-      toast({ title: "Business approved successfully" });
+      toast({ title: t('admin.businessApproved', 'Business approved successfully') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to approve business", variant: "destructive" });
+      toast({ title: t('admin.failedApprove', 'Failed to approve business'), variant: "destructive" });
     },
   });
 
@@ -583,11 +587,11 @@ function BusinessManagementTab() {
       return await apiRequest('POST', `/api/admin/businesses/${businessId}/reject`);
     },
     onSuccess: () => {
-      toast({ title: "Business rejected" });
+      toast({ title: t('admin.businessRejected', 'Business rejected') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to reject business", variant: "destructive" });
+      toast({ title: t('admin.failedReject', 'Failed to reject business'), variant: "destructive" });
     },
   });
 
@@ -605,12 +609,12 @@ function BusinessManagementTab() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Business Management</CardTitle>
-            <CardDescription>Review and manage business registrations</CardDescription>
+            <CardTitle>{t('admin.businessManagement', 'Business Management')}</CardTitle>
+            <CardDescription>{t('admin.businessManagementDesc', 'Review and manage business registrations')}</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
+            {t('common.refresh', 'Refresh')}
           </Button>
         </div>
       </CardHeader>
@@ -619,7 +623,7 @@ function BusinessManagementTab() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
-              placeholder="Search businesses..."
+              placeholder={t('admin.searchBusinesses', 'Search businesses...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
@@ -627,10 +631,10 @@ function BusinessManagementTab() {
           </div>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Filter by type" />
+              <SelectValue placeholder={t('admin.filterByType', 'Filter by type')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
+              <SelectItem value="all">{t('admin.allTypes', 'All Types')}</SelectItem>
               {businessTypes.map((type) => (
                 <SelectItem key={type} value={type}>{type}</SelectItem>
               ))}
@@ -638,13 +642,13 @@ function BusinessManagementTab() {
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Filter by status" />
+              <SelectValue placeholder={t('admin.filterByStatus', 'Filter by status')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="PENDING">Pending</SelectItem>
-              <SelectItem value="APPROVED">Approved</SelectItem>
-              <SelectItem value="REJECTED">Rejected</SelectItem>
+              <SelectItem value="all">{t('admin.allStatus', 'All Status')}</SelectItem>
+              <SelectItem value="PENDING">{t('admin.pending', 'Pending')}</SelectItem>
+              <SelectItem value="APPROVED">{t('admin.approved', 'Approved')}</SelectItem>
+              <SelectItem value="REJECTED">{t('admin.rejected', 'Rejected')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -660,19 +664,19 @@ function BusinessManagementTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{t('admin.name', 'Name')}</TableHead>
+                  <TableHead>{t('admin.type', 'Type')}</TableHead>
+                  <TableHead>{t('admin.owner', 'Owner')}</TableHead>
+                  <TableHead>{t('admin.status', 'Status')}</TableHead>
+                  <TableHead>{t('admin.created', 'Created')}</TableHead>
+                  <TableHead>{t('admin.actions', 'Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredBusinesses.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      No businesses found
+                      {t('admin.noBusinessesFound', 'No businesses found')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -728,6 +732,7 @@ function BusinessManagementTab() {
 }
 
 function FinancialOversightTab() {
+  const { t } = useLanguage();
   const { data: summary, isLoading: summaryLoading } = useQuery<FinancialSummary>({
     queryKey: ['/api/admin/financial/summary'],
   });
@@ -745,7 +750,7 @@ function FinancialOversightTab() {
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.totalUsers', 'Total Users')}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -758,7 +763,7 @@ function FinancialOversightTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Businesses</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.totalBusinesses', 'Total Businesses')}</CardTitle>
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -771,7 +776,7 @@ function FinancialOversightTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.totalOrders', 'Total Orders')}</CardTitle>
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -784,7 +789,7 @@ function FinancialOversightTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.totalRevenue', 'Total Revenue')}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -797,7 +802,7 @@ function FinancialOversightTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Wallet Balances</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.walletBalances', 'Wallet Balances')}</CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -813,8 +818,8 @@ function FinancialOversightTab() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Wallet Balances</CardTitle>
-            <CardDescription>User wallet balances overview</CardDescription>
+            <CardTitle>{t('admin.walletBalances', 'Wallet Balances')}</CardTitle>
+            <CardDescription>{t('admin.walletBalancesDesc', 'User wallet balances overview')}</CardDescription>
           </CardHeader>
           <CardContent>
             {walletsLoading ? (
@@ -828,16 +833,16 @@ function FinancialOversightTab() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead className="text-right">Balance</TableHead>
+                      <TableHead>{t('admin.user', 'User')}</TableHead>
+                      <TableHead>{t('admin.email', 'Email')}</TableHead>
+                      <TableHead className="text-right">{t('admin.balance', 'Balance')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {wallets.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={3} className="text-center text-muted-foreground">
-                          No wallet data
+                          {t('admin.noWalletData', 'No wallet data')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -858,8 +863,8 @@ function FinancialOversightTab() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Transactions</CardTitle>
-            <CardDescription>Latest platform transactions</CardDescription>
+            <CardTitle>{t('admin.recentTransactions', 'Recent Transactions')}</CardTitle>
+            <CardDescription>{t('admin.latestTransactions', 'Latest platform transactions')}</CardDescription>
           </CardHeader>
           <CardContent>
             {transactionsLoading ? (
@@ -873,17 +878,17 @@ function FinancialOversightTab() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Date</TableHead>
+                      <TableHead>{t('admin.user', 'User')}</TableHead>
+                      <TableHead>{t('admin.type', 'Type')}</TableHead>
+                      <TableHead>{t('admin.amount', 'Amount')}</TableHead>
+                      <TableHead>{t('admin.date', 'Date')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {transactions.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center text-muted-foreground">
-                          No transactions
+                          {t('admin.noTransactions', 'No transactions')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -912,6 +917,7 @@ function FinancialOversightTab() {
 }
 
 function SystemMonitoringTab() {
+  const { t } = useLanguage();
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
     refetchInterval: 30000,
@@ -934,14 +940,14 @@ function SystemMonitoringTab() {
       <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={() => refetchHealth()}>
           <RefreshCw className="h-4 w-4 mr-2" />
-          Refresh
+          {t('common.refresh', 'Refresh')}
         </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">System Status</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.systemStatus', 'System Status')}</CardTitle>
             <Server className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -957,7 +963,7 @@ function SystemMonitoringTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Uptime</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.uptime', 'Uptime')}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -970,7 +976,7 @@ function SystemMonitoringTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Memory Usage</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.memoryUsage', 'Memory Usage')}</CardTitle>
             <Cpu className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -988,7 +994,7 @@ function SystemMonitoringTab() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Database</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('admin.database', 'Database')}</CardTitle>
             <Database className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -998,7 +1004,7 @@ function SystemMonitoringTab() {
               <div className="flex items-center gap-2">
                 <div className={`h-3 w-3 rounded-full ${health?.database?.connected ? 'bg-green-500' : 'bg-red-500'}`} />
                 <div>
-                  <span className="text-lg font-bold">{health?.database?.connected ? 'Connected' : 'Disconnected'}</span>
+                  <span className="text-lg font-bold">{health?.database?.connected ? t('admin.connected', 'Connected') : t('admin.disconnected', 'Disconnected')}</span>
                   {health?.database?.latency && (
                     <p className="text-xs text-muted-foreground">{health.database.latency}ms latency</p>
                   )}
@@ -1012,8 +1018,8 @@ function SystemMonitoringTab() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Activity Metrics</CardTitle>
-            <CardDescription>Real-time system activity</CardDescription>
+            <CardTitle>{t('admin.activityMetrics', 'Activity Metrics')}</CardTitle>
+            <CardDescription>{t('admin.realTimeActivity', 'Real-time system activity')}</CardDescription>
           </CardHeader>
           <CardContent>
             {metricsLoading ? (
@@ -1027,28 +1033,28 @@ function SystemMonitoringTab() {
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
                     <Users className="h-5 w-5 text-primary" />
-                    <span>Active Users</span>
+                    <span>{t('admin.activeUsers', 'Active Users')}</span>
                   </div>
                   <span className="text-xl font-bold">{metrics?.activeUsers || 0}</span>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
                     <TrendingUp className="h-5 w-5 text-primary" />
-                    <span>Requests/min</span>
+                    <span>{t('admin.requestsPerMin', 'Requests/min')}</span>
                   </div>
                   <span className="text-xl font-bold">{metrics?.requestsPerMinute || 0}</span>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
                     <Clock className="h-5 w-5 text-primary" />
-                    <span>Avg Response Time</span>
+                    <span>{t('admin.avgResponseTime', 'Avg Response Time')}</span>
                   </div>
                   <span className="text-xl font-bold">{metrics?.averageResponseTime || 0}ms</span>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
                     <AlertTriangle className="h-5 w-5 text-primary" />
-                    <span>Error Rate</span>
+                    <span>{t('admin.errorRate', 'Error Rate')}</span>
                   </div>
                   <span className="text-xl font-bold">{metrics?.errorRate?.toFixed(2) || 0}%</span>
                 </div>
@@ -1059,8 +1065,8 @@ function SystemMonitoringTab() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Errors</CardTitle>
-            <CardDescription>Latest system errors</CardDescription>
+            <CardTitle>{t('admin.recentErrors', 'Recent Errors')}</CardTitle>
+            <CardDescription>{t('admin.latestErrors', 'Latest system errors')}</CardDescription>
           </CardHeader>
           <CardContent>
             {metricsLoading ? (
@@ -1073,7 +1079,7 @@ function SystemMonitoringTab() {
               <ScrollArea className="h-[300px]">
                 {(!metrics?.recentErrors || metrics.recentErrors.length === 0) ? (
                   <div className="text-center text-muted-foreground py-8">
-                    No recent errors
+                    {t('admin.noRecentErrors', 'No recent errors')}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1097,6 +1103,7 @@ function SystemMonitoringTab() {
 }
 
 function DisputeResolutionTab() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState("all");
@@ -1113,11 +1120,11 @@ function DisputeResolutionTab() {
       return await apiRequest('POST', `/api/admin/disputes/${disputeId}/assign`);
     },
     onSuccess: () => {
-      toast({ title: "Dispute assigned to you" });
+      toast({ title: t('admin.disputeAssigned', 'Dispute assigned to you') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to assign dispute", variant: "destructive" });
+      toast({ title: t('admin.failedAssign', 'Failed to assign dispute'), variant: "destructive" });
     },
   });
 
@@ -1126,14 +1133,14 @@ function DisputeResolutionTab() {
       return await apiRequest('POST', `/api/admin/disputes/${disputeId}/resolve`, { resolution });
     },
     onSuccess: () => {
-      toast({ title: "Dispute resolved successfully" });
+      toast({ title: t('admin.disputeResolved', 'Dispute resolved successfully') });
       setDetailDialogOpen(false);
       setSelectedDispute(null);
       setResolution("");
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to resolve dispute", variant: "destructive" });
+      toast({ title: t('admin.failedResolve', 'Failed to resolve dispute'), variant: "destructive" });
     },
   });
 
@@ -1142,11 +1149,11 @@ function DisputeResolutionTab() {
       return await apiRequest('PATCH', `/api/admin/disputes/${disputeId}`, { status });
     },
     onSuccess: () => {
-      toast({ title: "Dispute status updated" });
+      toast({ title: t('admin.disputeStatusUpdated', 'Dispute status updated') });
       refetch();
     },
     onError: () => {
-      toast({ title: "Failed to update dispute", variant: "destructive" });
+      toast({ title: t('admin.failedUpdateDispute', 'Failed to update dispute'), variant: "destructive" });
     },
   });
 
@@ -1159,12 +1166,12 @@ function DisputeResolutionTab() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Dispute Resolution</CardTitle>
-            <CardDescription>Manage and resolve customer disputes</CardDescription>
+            <CardTitle>{t('admin.disputeResolution', 'Dispute Resolution')}</CardTitle>
+            <CardDescription>{t('admin.disputeResolutionDesc', 'Manage and resolve customer disputes')}</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
+            {t('common.refresh', 'Refresh')}
           </Button>
         </div>
       </CardHeader>
@@ -1175,11 +1182,11 @@ function DisputeResolutionTab() {
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="OPEN">Open</SelectItem>
-              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-              <SelectItem value="RESOLVED">Resolved</SelectItem>
-              <SelectItem value="CLOSED">Closed</SelectItem>
+              <SelectItem value="all">{t('admin.allStatus', 'All Status')}</SelectItem>
+              <SelectItem value="OPEN">{t('admin.open', 'Open')}</SelectItem>
+              <SelectItem value="IN_PROGRESS">{t('admin.inProgress', 'In Progress')}</SelectItem>
+              <SelectItem value="RESOLVED">{t('admin.resolved', 'Resolved')}</SelectItem>
+              <SelectItem value="CLOSED">{t('admin.closed', 'Closed')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1195,20 +1202,20 @@ function DisputeResolutionTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Assigned To</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{t('admin.id', 'ID')}</TableHead>
+                  <TableHead>{t('admin.user', 'User')}</TableHead>
+                  <TableHead>{t('admin.type', 'Type')}</TableHead>
+                  <TableHead>{t('admin.status', 'Status')}</TableHead>
+                  <TableHead>{t('admin.assignedTo', 'Assigned To')}</TableHead>
+                  <TableHead>{t('admin.created', 'Created')}</TableHead>
+                  <TableHead>{t('admin.actions', 'Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredDisputes.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-muted-foreground">
-                      No disputes found
+                      {t('admin.noDisputesFound', 'No disputes found')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -1245,7 +1252,7 @@ function DisputeResolutionTab() {
                               onClick={() => assignMutation.mutate(dispute.id)}
                               disabled={assignMutation.isPending}
                             >
-                              Assign to Me
+                              {t('admin.assignToMe', 'Assign to Me')}
                             </Button>
                           )}
                         </div>
@@ -1261,54 +1268,54 @@ function DisputeResolutionTab() {
         <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Dispute #{selectedDispute?.id}</DialogTitle>
+              <DialogTitle>{t('admin.dispute', 'Dispute')} #{selectedDispute?.id}</DialogTitle>
               <DialogDescription>
-                Review and resolve this dispute
+                {t('admin.reviewAndResolve', 'Review and resolve this dispute')}
               </DialogDescription>
             </DialogHeader>
             {selectedDispute && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-muted-foreground">User</Label>
+                    <Label className="text-muted-foreground">{t('admin.user', 'User')}</Label>
                     <p className="font-medium">{selectedDispute.userName}</p>
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Type</Label>
+                    <Label className="text-muted-foreground">{t('admin.type', 'Type')}</Label>
                     <p className="font-medium">{selectedDispute.type}</p>
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Status</Label>
+                    <Label className="text-muted-foreground">{t('admin.status', 'Status')}</Label>
                     <Badge className={statusColors[selectedDispute.status] || ""}>
                       {selectedDispute.status}
                     </Badge>
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Assigned To</Label>
-                    <p className="font-medium">{selectedDispute.assignedToName || 'Unassigned'}</p>
+                    <Label className="text-muted-foreground">{t('admin.assignedTo', 'Assigned To')}</Label>
+                    <p className="font-medium">{selectedDispute.assignedToName || t('admin.unassigned', 'Unassigned')}</p>
                   </div>
                   {selectedDispute.businessName && (
                     <div>
-                      <Label className="text-muted-foreground">Business</Label>
+                      <Label className="text-muted-foreground">{t('admin.business', 'Business')}</Label>
                       <p className="font-medium">{selectedDispute.businessName}</p>
                     </div>
                   )}
                   {selectedDispute.orderId && (
                     <div>
-                      <Label className="text-muted-foreground">Order ID</Label>
+                      <Label className="text-muted-foreground">{t('admin.orderId', 'Order ID')}</Label>
                       <p className="font-medium">#{selectedDispute.orderId}</p>
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <Label className="text-muted-foreground">Description</Label>
+                  <Label className="text-muted-foreground">{t('admin.description', 'Description')}</Label>
                   <p className="mt-1 p-3 bg-muted rounded-lg">{selectedDispute.description}</p>
                 </div>
 
                 {selectedDispute.resolution && (
                   <div>
-                    <Label className="text-muted-foreground">Resolution</Label>
+                    <Label className="text-muted-foreground">{t('admin.resolution', 'Resolution')}</Label>
                     <p className="mt-1 p-3 bg-green-50 dark:bg-green-950 rounded-lg">
                       {selectedDispute.resolution}
                     </p>
@@ -1317,9 +1324,9 @@ function DisputeResolutionTab() {
 
                 {selectedDispute.status !== 'RESOLVED' && selectedDispute.status !== 'CLOSED' && (
                   <div className="space-y-2">
-                    <Label>Resolution Notes</Label>
+                    <Label>{t('admin.resolutionNotes', 'Resolution Notes')}</Label>
                     <Textarea
-                      placeholder="Enter resolution details..."
+                      placeholder={t('admin.enterResolution', 'Enter resolution details...')}
                       value={resolution}
                       onChange={(e) => setResolution(e.target.value)}
                       rows={3}
@@ -1330,7 +1337,7 @@ function DisputeResolutionTab() {
             )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>
-                Close
+                {t('common.close', 'Close')}
               </Button>
               {selectedDispute && selectedDispute.status !== 'RESOLVED' && selectedDispute.status !== 'CLOSED' && (
                 <>
@@ -1342,7 +1349,7 @@ function DisputeResolutionTab() {
                       }}
                       disabled={assignMutation.isPending}
                     >
-                      Assign to Me
+                      {t('admin.assignToMe', 'Assign to Me')}
                     </Button>
                   )}
                   <Button
@@ -1354,7 +1361,7 @@ function DisputeResolutionTab() {
                     disabled={resolveMutation.isPending || !resolution}
                   >
                     {resolveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    Resolve Dispute
+                    {t('admin.resolveDispute', 'Resolve Dispute')}
                   </Button>
                 </>
               )}
@@ -1397,6 +1404,7 @@ function getActivityIcon(entityType: string, action: string) {
 }
 
 function ActivityFeedTab() {
+  const { t } = useLanguage();
   const { data: activities = [], isLoading } = useQuery<ActivityLogEntry[]>({
     queryKey: ['/api/admin/activity-log'],
   });
@@ -1404,8 +1412,8 @@ function ActivityFeedTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Recent Activity</CardTitle>
-        <CardDescription>Chronological feed of platform-wide actions</CardDescription>
+        <CardTitle>{t('admin.recentActivity', 'Recent Activity')}</CardTitle>
+        <CardDescription>{t('admin.activityFeedDesc', 'Chronological feed of platform-wide actions')}</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -1423,8 +1431,8 @@ function ActivityFeedTab() {
         ) : activities.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Clock className="h-12 w-12 text-muted-foreground/30 mb-4" />
-            <p className="text-lg font-medium text-muted-foreground">No recent activity</p>
-            <p className="text-sm text-muted-foreground/70">Platform activity will appear here as actions are performed</p>
+            <p className="text-lg font-medium text-muted-foreground">{t('admin.noRecentActivity', 'No recent activity')}</p>
+            <p className="text-sm text-muted-foreground/70">{t('admin.activityWillAppear', 'Platform activity will appear here as actions are performed')}</p>
           </div>
         ) : (
           <ScrollArea className="h-[500px]">

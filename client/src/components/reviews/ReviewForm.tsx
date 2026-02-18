@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 
 interface ReviewFormProps {
   businessId: number;
@@ -30,6 +31,7 @@ export function ReviewForm({
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaType, setMediaType] = useState<'photo' | 'video' | null>(null);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const maxPhotos = 3;
   const maxVideoDuration = 80;
@@ -44,8 +46,8 @@ export function ReviewForm({
 
     if (!isVideo && !isPhoto) {
       toast({
-        title: "Invalid file type",
-        description: "Please upload photos (jpg, png) or videos (mp4, mov)",
+        title: t('common.error', 'Invalid file type'),
+        description: t('common.error', 'Please upload photos (jpg, png) or videos (mp4, mov)'),
         variant: "destructive"
       });
       return;
@@ -54,16 +56,16 @@ export function ReviewForm({
     if (isVideo) {
       if (mediaFiles.length > 0 && mediaType === 'photo') {
         toast({
-          title: "Choose one type",
-          description: "You can upload either photos OR a video, not both",
+          title: t('common.warning', 'Choose one type'),
+          description: t('common.warning', 'You can upload either photos OR a video, not both'),
           variant: "destructive"
         });
         return;
       }
       if (mediaFiles.length > 0) {
         toast({
-          title: "One video only",
-          description: "You can only upload 1 video per review",
+          title: t('common.warning', 'One video only'),
+          description: t('common.warning', 'You can only upload 1 video per review'),
           variant: "destructive"
         });
         return;
@@ -73,16 +75,16 @@ export function ReviewForm({
     } else {
       if (mediaFiles.length > 0 && mediaType === 'video') {
         toast({
-          title: "Choose one type",
-          description: "You can upload either photos OR a video, not both",
+          title: t('common.warning', 'Choose one type'),
+          description: t('common.warning', 'You can upload either photos OR a video, not both'),
           variant: "destructive"
         });
         return;
       }
       if (mediaFiles.length + files.length > maxPhotos) {
         toast({
-          title: "Too many photos",
-          description: `Maximum ${maxPhotos} photos per review`,
+          title: t('common.warning', 'Too many photos'),
+          description: `${t('common.warning', 'Maximum')} ${maxPhotos} ${t('businessProfile.photos', 'photos per review')}`,
           variant: "destructive"
         });
         return;
@@ -105,8 +107,8 @@ export function ReviewForm({
     
     if (rating === 0) {
       toast({
-        title: "Rating required",
-        description: "Please select a star rating",
+        title: t('businessProfile.rating', 'Rating required'),
+        description: t('businessProfile.rating', 'Please select a star rating'),
         variant: "destructive"
       });
       return;
@@ -116,8 +118,8 @@ export function ReviewForm({
       await onSubmit({ rating, comment, media: mediaFiles });
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to submit review",
+        title: t('common.error', 'Error'),
+        description: t('common.error', 'Failed to submit review'),
         variant: "destructive"
       });
     }
@@ -126,7 +128,7 @@ export function ReviewForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <Label className="mb-2 block">Rating *</Label>
+        <Label className="mb-2 block">{t('businessProfile.rating', 'Rating')} *</Label>
         <div className="flex gap-1">
           {Array.from({ length: 5 }, (_, i) => (
             <button
@@ -155,12 +157,12 @@ export function ReviewForm({
       </div>
 
       <div>
-        <Label htmlFor="comment" className="mb-2 block">Your Review</Label>
+        <Label htmlFor="comment" className="mb-2 block">{t('businessProfile.customerReviews', 'Your Review')}</Label>
         <Textarea
           id="comment"
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          placeholder="Share your experience..."
+          placeholder={t('businessProfile.writeReview', 'Share your experience...')}
           rows={4}
         />
       </div>
@@ -168,10 +170,10 @@ export function ReviewForm({
       {!isEditing && (
         <div>
           <Label className="mb-2 block">
-            Add Photos or Video (optional)
+            {t('businessProfile.photos', 'Add Photos or Video')} ({t('common.optional', 'optional')})
           </Label>
           <p className="text-xs text-muted-foreground mb-2">
-            Upload up to {maxPhotos} photos OR 1 video (max 1:20 minutes)
+            {t('businessProfile.photos', 'Upload up to')} {maxPhotos} {t('businessProfile.photos', 'photos OR 1 video (max 1:20 minutes)')}
           </p>
           
           {mediaFiles.length > 0 && (
@@ -214,7 +216,7 @@ export function ReviewForm({
                 <Button type="button" variant="outline" size="sm" asChild>
                   <span>
                     <Image className="h-4 w-4 mr-2" />
-                    Add Photos
+                    {t('businessProfile.photos', 'Add Photos')}
                   </span>
                 </Button>
               </label>
@@ -230,7 +232,7 @@ export function ReviewForm({
                   <Button type="button" variant="outline" size="sm" asChild>
                     <span>
                       <Video className="h-4 w-4 mr-2" />
-                      Add Video
+                      {t('businessProfile.gallery', 'Add Video')}
                     </span>
                   </Button>
                 </label>
@@ -243,12 +245,12 @@ export function ReviewForm({
       <div className="flex justify-end gap-2 pt-2">
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t('common.cancel', 'Cancel')}
           </Button>
         )}
         <Button type="submit" disabled={isLoading || rating === 0}>
           {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          {isEditing ? "Update Review" : "Submit Review"}
+          {isEditing ? t('common.save', 'Update Review') : t('common.submit', 'Submit Review')}
         </Button>
       </div>
     </form>

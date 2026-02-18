@@ -2,6 +2,8 @@ import { useLocation } from "wouter";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { InbonaireRating } from "./inbonaire-rating";
 import { formatDistanceToNow } from "date-fns";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface ReviewCardProps {
   review: {
@@ -20,6 +22,7 @@ interface ReviewCardProps {
 
 export function ReviewCard({ review }: ReviewCardProps) {
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
 
   return (
     <div className="p-3 bg-gray-100 rounded-lg">
@@ -45,7 +48,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
           {formatDistanceToNow(new Date(review.createdAt), { addSuffix: true })}
         </span>
       </div>
-      <p className="text-sm">{review.comment}</p>
+      <p className="text-sm"><TranslatableText text={review.comment} context="customer review" /></p>
     </div>
   );
 }

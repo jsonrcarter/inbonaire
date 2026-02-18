@@ -4,6 +4,8 @@ import { useCartStore } from "@/lib/cart-store";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -168,6 +170,7 @@ export function RetailLayout({
 }: RetailLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const cartStore = useCartStore();
   const [searchTerm, setSearchTerm] = useState("");
   
@@ -427,7 +430,7 @@ export function RetailLayout({
             data-testid="button-edit-hero"
           >
             <Pencil className="h-4 w-4 mr-1" />
-            Edit Images
+            {t('businessProfile.editImages', 'Edit Images')}
           </Button>
         )}
 
@@ -491,11 +494,11 @@ export function RetailLayout({
         <div className="order-2 sm:order-8 mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>Latest Updates & Deals</CardTitle>
+              <CardTitle>{t('businessProfile.latestUpdates', 'Latest Updates & Deals')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-                <h4 className="font-medium text-sm mb-1">New Arrivals</h4>
+                <h4 className="font-medium text-sm mb-1">{t('businessProfile.newArrivals', 'New Arrivals')}</h4>
                 <p className="text-xs text-muted-foreground">Fresh products just added to our collection. Come check them out!</p>
                 <p className="text-xs text-primary font-medium mt-1">Available now</p>
               </div>
@@ -513,9 +516,9 @@ export function RetailLayout({
           <div className="order-4 sm:order-3 mt-6">
             <Card>
               <CardHeader>
-                <CardTitle>New Products</CardTitle>
+                <CardTitle>{t('businessProfile.ourProducts', 'New Products')}</CardTitle>
                 <CardDescription>
-                  Check out our latest arrivals
+                  {t('businessProfile.latestArrivals', 'Check out our latest arrivals')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -600,7 +603,7 @@ export function RetailLayout({
                     : "bg-white text-gray-700 hover:bg-yellow-50"
                   }`}
                 >
-                  All Products
+                  {t('businessProfile.allProducts', 'All Products')}
                 </button>
                 
                 {/* Custom category tabs */}
@@ -730,7 +733,7 @@ export function RetailLayout({
                       className="h-10 px-3 bg-white"
                     >
                       <Plus className="h-4 w-4 mr-1" />
-                      Add Category
+                      {t('businessProfile.addCategory', 'Add Category')}
                     </Button>
                   )}
                 </div>
@@ -758,7 +761,7 @@ export function RetailLayout({
               {isOwner && onAddListing && (
                 <Button size="sm" onClick={onAddListing} data-testid="add-product-btn">
                   <Plus className="h-4 w-4 mr-1" />
-                  Add Product
+                  {t('businessProfile.addProduct', 'Add Product')}
                 </Button>
               )}
             </div>
@@ -787,7 +790,7 @@ export function RetailLayout({
                       />
                       {!product.inStock && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                          <Badge variant="destructive" className="text-[10px] px-1">Out of Stock</Badge>
+                          <Badge variant="destructive" className="text-[10px] px-1">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
                         </div>
                       )}
                       <div className="absolute top-1 right-1 flex gap-1">
@@ -819,7 +822,7 @@ export function RetailLayout({
                         product.stockQuantity <= 5 ? (
                           <LowStockBadge stock={product.stockQuantity} threshold={5} />
                         ) : (
-                          <p className="text-[10px] text-green-600">In Stock</p>
+                          <p className="text-[10px] text-green-600">{t('businessProfile.inStock', 'In Stock')}</p>
                         )
                       ) : (
                         <LowStockBadge stock={0} />
@@ -834,7 +837,7 @@ export function RetailLayout({
                         }}
                       >
                         <Plus className="h-3 w-3 mr-1" />
-                        Add to Cart
+                        {t('businessProfile.addToCart', 'Add to Cart')}
                       </Button>
                     </CardContent>
                   </Card>
@@ -859,7 +862,7 @@ export function RetailLayout({
                           />
                           {!product.inStock && (
                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
-                              <Badge variant="destructive" className="text-xs">Out of Stock</Badge>
+                              <Badge variant="destructive" className="text-xs">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
                             </div>
                           )}
                         </div>
@@ -889,11 +892,11 @@ export function RetailLayout({
                                 )}
                                 {product.inStock ? (
                                   <Badge variant="outline" className="text-green-600">
-                                    In Stock ({product.stockQuantity || 0})
+                                    {t('businessProfile.inStock', 'In Stock')} ({product.stockQuantity || 0})
                                   </Badge>
                                 ) : (
                                   <Badge variant="destructive">
-                                    Out of Stock
+                                    {t('businessProfile.outOfStock', 'Out of Stock')}
                                   </Badge>
                                 )}
                               </div>
@@ -918,7 +921,7 @@ export function RetailLayout({
                                 }}
                               >
                                 <Eye className="h-4 w-4 mr-1" />
-                                View
+                                {t('businessProfile.viewDetails', 'View')}
                               </Button>
                               <Button
                                 size="sm"
@@ -929,7 +932,7 @@ export function RetailLayout({
                                 }}
                               >
                                 <ShoppingCart className="h-4 w-4 mr-1" />
-                                Add
+                                {t('businessProfile.addToCart', 'Add')}
                               </Button>
                             </div>
                           </div>
@@ -945,7 +948,7 @@ export function RetailLayout({
               <Card>
                 <CardContent className="p-8 text-center">
                   <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium mb-2">No products found</h3>
+                  <h3 className="text-lg font-medium mb-2">{t('businessProfile.noProductsFound', 'No products found')}</h3>
                   <p className="text-muted-foreground">
                     {searchTerm || selectedCategory !== "all" 
                       ? "Try adjusting your search or filter criteria"
@@ -966,7 +969,7 @@ export function RetailLayout({
                   className="flex items-center gap-2"
                 >
                   <ChevronLeft className="h-4 w-4" />
-                  Previous
+                  {t('common.previous', 'Previous')}
                 </Button>
                 
                 <span className="text-sm text-muted-foreground">
@@ -979,7 +982,7 @@ export function RetailLayout({
                   disabled={clampedPage >= totalPages - 1}
                   className="flex items-center gap-2"
                 >
-                  Next
+                  {t('common.next', 'Next')}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -994,7 +997,7 @@ export function RetailLayout({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>About Us</CardTitle>
+              <CardTitle>{t('businessProfile.aboutUs', 'About Us')}</CardTitle>
               {isOwner && onEditAbout && (
                 <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
                   <Pencil className="h-4 w-4 mr-1" />
@@ -1005,7 +1008,7 @@ export function RetailLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description || "Your trusted local shop offering quality products and exceptional customer service. We pride ourselves on bringing the best selection to the Bonaire community."}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultRetailDescription', "Your trusted local shop offering quality products and exceptional customer service. We pride ourselves on bringing the best selection to the Bonaire community.")}
             </p>
             
             {/* Order Options inside About Us */}
@@ -1023,7 +1026,7 @@ export function RetailLayout({
               return (
                 <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t('businessProfile.orderTypes', 'Order Options')}:</span>
                     {isOwner && onEditOrderTypes && (
                       <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
                         <Pencil className="h-3 w-3" />
@@ -1072,7 +1075,7 @@ export function RetailLayout({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
-                <CardTitle>Opening Hours</CardTitle>
+                <CardTitle>{t('businessProfile.openingHours', 'Opening Hours')}</CardTitle>
               </div>
               {isOwner && onEditHours && (
                 <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
@@ -1114,7 +1117,7 @@ export function RetailLayout({
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Contact</span>
+                  <span className="text-sm font-medium">{t('businessProfile.contactInfo', 'Contact')}</span>
                 </div>
                 {isOwner && onEditContact && (
                   <Button variant="ghost" size="sm" onClick={onEditContact} className="h-6 px-2" data-testid="button-edit-contact">
@@ -1138,7 +1141,7 @@ export function RetailLayout({
                       className="h-auto p-0 text-xs text-primary"
                       onClick={handleViewOnMaps}
                     >
-                      View on Maps
+                      {t('businessProfile.getDirections', 'View on Maps')}
                     </Button>
                   </div>
                   {isOwner && onEditLocation && (
@@ -1179,7 +1182,7 @@ export function RetailLayout({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <User className="h-5 w-5" />
-                    <CardTitle>Meet Our Manager</CardTitle>
+                    <CardTitle>{t('businessProfile.businessManager', 'Meet Our Manager')}</CardTitle>
                   </div>
                   {isOwner && onEditManager && (
                     <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
@@ -1194,14 +1197,14 @@ export function RetailLayout({
                   <div className="w-24 h-36 flex-shrink-0">
                     <img 
                       src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                      alt="Store Manager"
+                      alt={t('businessProfile.businessManager', 'Store Manager')}
                       className="w-full h-full object-cover rounded-lg"
                     />
                   </div>
                   <div className="flex-1">
                     <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
+                      {business.managerBio ? <TranslatableText text={business.managerBio} context="staff member bio" /> : t('businessProfile.defaultManagerBio', "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience.")}
                     </p>
                   </div>
                 </div>
@@ -1218,7 +1221,7 @@ export function RetailLayout({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Image className="h-5 w-5" />
-                    <CardTitle>Photo Gallery</CardTitle>
+                    <CardTitle>{t('businessProfile.gallery', 'Photo Gallery')}</CardTitle>
                   </div>
                   {isOwner && onEditGallery && (
                     <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">

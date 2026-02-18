@@ -3,6 +3,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDistanceToNow } from "date-fns";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 
 interface ReviewMedia {
   id: number;
@@ -41,6 +43,7 @@ interface ReviewCardProps {
 }
 
 export function ReviewCard({ review, onClick, showReplyButton, onReply }: ReviewCardProps) {
+  const { t } = useLanguage();
   const { author, rating, comment, hasPhotos, hasVideo, createdAt, media, ownerResponse, ownerResponseAt } = review;
   
   const renderStars = (rating: number) => {
@@ -76,7 +79,7 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply }: Review
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="font-medium text-sm truncate">
-                {author?.fullName || author?.username || "Anonymous"}
+                {author?.fullName || author?.username || t('common.anonymous', 'Anonymous')}
               </span>
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}
@@ -105,7 +108,7 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply }: Review
             
             {comment && (
               <p className="text-sm text-muted-foreground line-clamp-3">
-                {comment}
+                <TranslatableText text={comment} context="customer review" />
               </p>
             )}
             
@@ -140,7 +143,7 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply }: Review
               <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border-l-4 border-blue-500">
                 <div className="flex items-center gap-2 mb-1">
                   <Store className="h-4 w-4 text-blue-600" />
-                  <span className="text-xs font-medium text-blue-700 dark:text-blue-400">Business Response</span>
+                  <span className="text-xs font-medium text-blue-700 dark:text-blue-400">{t('businessProfile.ownerResponse', 'Business Response')}</span>
                   {ownerResponseAt && (
                     <span className="text-xs text-muted-foreground">
                       {formatDistanceToNow(new Date(ownerResponseAt), { addSuffix: true })}
@@ -148,7 +151,7 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply }: Review
                   )}
                 </div>
                 <p className="text-sm text-blue-900 dark:text-blue-100 line-clamp-3">
-                  {ownerResponse}
+                  <TranslatableText text={ownerResponse} context="business owner response to review" />
                 </p>
               </div>
             )}
@@ -162,7 +165,7 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply }: Review
                 className="mt-2 flex items-center gap-1 text-xs text-primary hover:underline"
               >
                 <MessageSquare className="h-3 w-3" />
-                Reply to this review
+                {t('businessProfile.ownerResponse', 'Reply to this review')}
               </button>
             )}
           </div>

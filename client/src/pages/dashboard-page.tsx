@@ -60,6 +60,8 @@ import {
   ShoppingBag
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/hooks/use-language";
+import { TranslatableText } from "@/components/translatable-text";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
 import { OrderHistoryPopup } from "@/components/order-history-popup";
 import { format, formatDistanceToNow } from "date-fns";
@@ -71,6 +73,7 @@ import { useToast } from "@/hooks/use-toast";
 function NotificationsSection() {
   const [expanded, setExpanded] = useState(false);
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
   
   const { user } = useAuth();
   
@@ -145,7 +148,7 @@ function NotificationsSection() {
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold flex items-center gap-2">
           <Bell className="h-5 w-5" />
-          Notifications
+          {t('navigation.notifications', 'Notifications')}
           {unreadCount > 0 && (
             <Badge variant="destructive" className="ml-2">{unreadCount}</Badge>
           )}
@@ -157,7 +160,7 @@ function NotificationsSection() {
             onClick={() => markAllReadMutation.mutate()}
             disabled={markAllReadMutation.isPending}
           >
-            Mark all as read
+            {t('notifications.markAllRead', 'Mark all as read')}
           </Button>
         )}
       </div>
@@ -168,7 +171,7 @@ function NotificationsSection() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CardDescription>
-                  {isLoading ? "Loading..." : `${notifications.length} notifications`}
+                  {isLoading ? t('common.loading', 'Loading...') : `${notifications.length} ${t('navigation.notifications', 'notifications')}`}
                 </CardDescription>
               </div>
               <CollapsibleTrigger asChild>
@@ -195,8 +198,8 @@ function NotificationsSection() {
               ) : notifications.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <Bell className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                  <p className="text-sm">No notifications yet</p>
-                  <p className="text-xs mt-1">You'll see your notifications here</p>
+                  <p className="text-sm">{t('notifications.noNotifications', 'No notifications yet')}</p>
+                  <p className="text-xs mt-1">{t('notifications.willAppearHere', "You'll see your notifications here")}</p>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -254,7 +257,7 @@ function NotificationsSection() {
                               onClick={(e) => handleNotificationAction(notification, e)}
                             >
                               <ExternalLink className="h-3 w-3 mr-1" />
-                              View
+                              {t('common.viewAll', 'View')}
                             </Button>
                             <Button
                               size="sm"
@@ -263,7 +266,7 @@ function NotificationsSection() {
                               onClick={(e) => handleNotificationDismiss(notification, e)}
                             >
                               <X className="h-3 w-3 mr-1" />
-                              Dismiss
+                              {t('notifications.dismiss', 'Dismiss')}
                             </Button>
                           </div>
                         )}
@@ -285,6 +288,7 @@ export default function DashboardPage() {
   const [, navigate] = useLocation();
   const { friends, isLoadingFriends } = useFriends();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   // Check URL parameters for initial tab
   const urlParams = new URLSearchParams(window.location.search);
@@ -344,10 +348,10 @@ export default function DashboardPage() {
       setPmExpiryMonth("");
       setPmExpiryYear("");
       setPmNickname("");
-      toast({ title: "Payment method added successfully" });
+      toast({ title: t('wallet.paymentMethodAdded', 'Payment method added successfully') });
     },
     onError: () => {
-      toast({ title: "Failed to add payment method", variant: "destructive" });
+      toast({ title: t('wallet.failedAddPaymentMethod', 'Failed to add payment method'), variant: "destructive" });
     }
   });
 
@@ -357,10 +361,10 @@ export default function DashboardPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
-      toast({ title: "Payment method removed" });
+      toast({ title: t('wallet.paymentMethodRemoved', 'Payment method removed') });
     },
     onError: () => {
-      toast({ title: "Failed to remove payment method", variant: "destructive" });
+      toast({ title: t('wallet.failedRemovePaymentMethod', 'Failed to remove payment method'), variant: "destructive" });
     }
   });
 
@@ -370,7 +374,7 @@ export default function DashboardPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
-      toast({ title: "Default payment method updated" });
+      toast({ title: t('wallet.defaultPaymentUpdated', 'Default payment method updated') });
     }
   });
 
@@ -510,11 +514,11 @@ export default function DashboardPage() {
       return apiRequest('POST', `/api/gifts/${giftId}/accept`);
     },
     onSuccess: () => {
-      toast({ title: "Gift Accepted", description: "The gift has been added to your account." });
+      toast({ title: t('dashboard.giftAccepted', 'Gift Accepted'), description: t('dashboard.giftAddedToAccount', 'The gift has been added to your account.') });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to accept gift.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('dashboard.failedAcceptGift', 'Failed to accept gift.'), variant: "destructive" });
     },
   });
 
@@ -523,11 +527,11 @@ export default function DashboardPage() {
       return apiRequest('POST', `/api/gifts/${giftId}/decline`);
     },
     onSuccess: () => {
-      toast({ title: "Gift Declined", description: "The gift has been declined." });
+      toast({ title: t('dashboard.giftDeclined', 'Gift Declined'), description: t('dashboard.giftHasBeenDeclined', 'The gift has been declined.') });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to decline gift.", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('dashboard.failedDeclineGift', 'Failed to decline gift.'), variant: "destructive" });
     },
   });
 
@@ -565,10 +569,10 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold mb-2">
-                {user ? `Welcome, ${(user as any).displayName || user.fullName || user.username}!` : 'Account'}
+                {user ? `${t('business.dashboard.welcome', 'Welcome')}, ${(user as any).displayName || user.fullName || user.username}!` : t('profile.accountSettings', 'Account')}
               </h1>
               <p className="text-muted-foreground">
-                Manage your profile, preferences, and account settings
+                {t('profile.manageProfile', 'Manage your profile, preferences, and account settings')}
               </p>
             </div>
             {!isLoading && user?.role === 'SUPERADMIN' && (
@@ -580,7 +584,7 @@ export default function DashboardPage() {
               >
                 <Shield className="h-4 w-4" />
                 <Database className="h-4 w-4" />
-                <span className="hidden sm:inline">Data Migration</span>
+                <span className="hidden sm:inline">{t('admin.dataMigration', 'Data Migration')}</span>
               </Button>
             )}
           </div>
@@ -590,23 +594,23 @@ export default function DashboardPage() {
           <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="dashboard" data-testid="tab-dashboard">
               <Heart className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">{t('navigation.dashboard', 'Dashboard')}</span>
             </TabsTrigger>
             <TabsTrigger value="messages" data-testid="tab-messages">
               <MessageSquare className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Messages</span>
+              <span className="hidden sm:inline">{t('navigation.messages', 'Messages')}</span>
             </TabsTrigger>
             <TabsTrigger value="profile" data-testid="tab-public-profile">
               <User className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Profile</span>
+              <span className="hidden sm:inline">{t('navigation.profile', 'Profile')}</span>
             </TabsTrigger>
             <TabsTrigger value="inwallet" data-testid="tab-inwallet">
               <Wallet className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">inWallet</span>
+              <span className="hidden sm:inline">{t('navigation.wallet', 'inWallet')}</span>
             </TabsTrigger>
             <TabsTrigger value="personalize" data-testid="tab-personalize">
               <Settings className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Personalize</span>
+              <span className="hidden sm:inline">{t('settings.general', 'Personalize')}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -615,21 +619,21 @@ export default function DashboardPage() {
             {!user ? (
               <Card>
                 <CardHeader>
-                  <CardTitle>Dashboard</CardTitle>
+                  <CardTitle>{t('navigation.dashboard', 'Dashboard')}</CardTitle>
                   <CardDescription>
-                    Sign in to access your personalized dashboard
+                    {t('auth.signInToAccessProfile', 'Sign in to access your personalized dashboard')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <p className="text-muted-foreground">
-                    Access your favorites, orders, bookings, and more by signing in or creating an account.
+                    {t('dashboard.signInPrompt', 'Access your favorites, orders, bookings, and more by signing in or creating an account.')}
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3">
                     <Button onClick={() => navigate('/auth')} data-testid="button-login">
-                      Sign In
+                      {t('common.signIn', 'Sign In')}
                     </Button>
                     <Button variant="outline" onClick={() => navigate('/auth')} data-testid="button-register">
-                      Create Account
+                      {t('auth.createAccount', 'Create Account')}
                     </Button>
                   </div>
                 </CardContent>
@@ -646,7 +650,7 @@ export default function DashboardPage() {
                           <ShoppingBag className="h-5 w-5 text-blue-600" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Total Orders</p>
+                          <p className="text-xs text-muted-foreground">{t('orders.myOrders', 'Total Orders')}</p>
                           <p className="text-xl font-bold">{loadingOrders ? '—' : orders.length}</p>
                         </div>
                       </div>
@@ -659,7 +663,7 @@ export default function DashboardPage() {
                           <Heart className="h-5 w-5 text-red-600" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Favorites</p>
+                          <p className="text-xs text-muted-foreground">{t('navigation.favorites', 'Favorites')}</p>
                           <p className="text-xl font-bold">{loadingFavorites ? '—' : favorites.length}</p>
                         </div>
                       </div>
@@ -672,7 +676,7 @@ export default function DashboardPage() {
                           <Wallet className="h-5 w-5 text-green-600" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Wallet Balance</p>
+                          <p className="text-xs text-muted-foreground">{t('wallet.balance', 'Wallet Balance')}</p>
                           <p className="text-xl font-bold">
                             {loadingWallet ? '—' : `$${(walletData?.balance ?? 0).toFixed(2)}`}
                           </p>
@@ -687,7 +691,7 @@ export default function DashboardPage() {
                           <Calendar className="h-5 w-5 text-purple-600" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Upcoming Bookings</p>
+                          <p className="text-xs text-muted-foreground">{t('business.dashboard.overview.upcomingBookings', 'Upcoming Bookings')}</p>
                           <p className="text-xl font-bold">
                             {loadingBookings ? '—' : bookings.filter((b: any) => {
                               const d = b.startTime || b.bookingDate || b.dateTime;
@@ -702,7 +706,7 @@ export default function DashboardPage() {
 
 
                 <div className="space-y-4">
-                  <h2 className="text-xl font-semibold">Quick Lists</h2>
+                  <h2 className="text-xl font-semibold">{t('dashboard.quickLists', 'Quick Lists')}</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Favorites Card */}
                     <Collapsible open={favoritesExpanded} onOpenChange={setFavoritesExpanded}>
@@ -712,9 +716,9 @@ export default function DashboardPage() {
                             <div className="flex items-center gap-3">
                               <Heart className="h-6 w-6 text-red-500" />
                               <div>
-                                <CardTitle className="text-lg">Favorites</CardTitle>
+                                <CardTitle className="text-lg">{t('navigation.favorites', 'Favorites')}</CardTitle>
                                 <CardDescription className="text-sm">
-                                  {loadingFavorites ? "Loading..." : `${favorites.length} saved businesses`}
+                                  {loadingFavorites ? t('common.loading', 'Loading...') : `${favorites.length} ${t('profile.savedBusinesses', 'saved businesses')}`}
                                 </CardDescription>
                               </div>
                             </div>
@@ -742,8 +746,8 @@ export default function DashboardPage() {
                             ) : favorites.length === 0 ? (
                               <div className="text-center py-8 text-muted-foreground">
                                 <Heart className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                                <p className="text-sm">No favorites yet</p>
-                                <p className="text-xs mt-1">Start exploring and save your favorite businesses!</p>
+                                <p className="text-sm">{t('profile.noFavorites', 'No favorites yet')}</p>
+                                <p className="text-xs mt-1">{t('profile.startExploring', 'Start exploring and save your favorite businesses!')}</p>
                               </div>
                             ) : (
                               <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -760,7 +764,7 @@ export default function DashboardPage() {
                                         className="w-12 h-12 rounded object-cover"
                                       />
                                       <div>
-                                        <p className="font-medium text-sm">{fav.business?.name || 'Business'}</p>
+                                        <p className="font-medium text-sm">{fav.business?.name || t('common.business', 'Business')}</p>
                                         <div className="flex items-center gap-1 mt-1">
                                           <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
                                           <span className="text-xs text-muted-foreground">{fav.business?.avgRating || 'N/A'}</span>
@@ -773,7 +777,7 @@ export default function DashboardPage() {
                                       onClick={() => navigate(`/businesses/${fav.businessId}`)}
                                       data-testid={`view-favorite-${idx}`}
                                     >
-                                      View
+                                      {t('common.view', 'View')}
                                     </Button>
                                   </div>
                                 ))}
@@ -792,9 +796,9 @@ export default function DashboardPage() {
                             <div className="flex items-center gap-3">
                               <Users className="h-6 w-6 text-red-500" />
                               <div>
-                                <CardTitle className="text-lg">Friends</CardTitle>
+                                <CardTitle className="text-lg">{t('profile.friends', 'Friends')}</CardTitle>
                                 <CardDescription className="text-sm">
-                                  {isLoadingFriends ? "Loading..." : `${friends.length} friends`}
+                                  {isLoadingFriends ? t('common.loading', 'Loading...') : `${friends.length} ${t('profile.friends', 'friends')}`}
                                 </CardDescription>
                               </div>
                             </div>
@@ -822,8 +826,8 @@ export default function DashboardPage() {
                             ) : friends.length === 0 ? (
                               <div className="text-center py-8 text-muted-foreground">
                                 <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                                <p className="text-sm">No friends yet</p>
-                                <p className="text-xs mt-1">Connect with others to share experiences!</p>
+                                <p className="text-sm">{t('profile.noFriends', 'No friends yet')}</p>
+                                <p className="text-xs mt-1">{t('profile.connectWithOthers', 'Connect with others to share experiences!')}</p>
                               </div>
                             ) : (
                               <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -851,7 +855,7 @@ export default function DashboardPage() {
                                       onClick={() => navigate('/chat')}
                                       data-testid={`message-friend-${idx}`}
                                     >
-                                      Message
+                                      {t('messages.sendMessage', 'Message')}
                                     </Button>
                                   </div>
                                 ))}
@@ -868,7 +872,7 @@ export default function DashboardPage() {
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold flex items-center gap-2">
                     <Calendar className="h-5 w-5 text-primary" />
-                    My Bookings & Appointments
+                    {t('orders.myBookings', 'My Bookings & Appointments')}
                   </h2>
                   <Card className="hover:shadow-lg transition-shadow">
                     <CardContent className="pt-6">
@@ -887,15 +891,15 @@ export default function DashboardPage() {
                       ) : bookings.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
                           <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                          <p className="text-sm">No upcoming bookings</p>
-                          <p className="text-xs mt-1">Book a service or make a reservation!</p>
+                          <p className="text-sm">{t('orders.noBookings', 'No upcoming bookings')}</p>
+                          <p className="text-xs mt-1">{t('orders.bookServicePrompt', 'Book a service or make a reservation!')}</p>
                         </div>
                       ) : (
                         <div className="space-y-3 max-h-[500px] overflow-y-auto">
                           {bookings.map((booking: any) => {
                             const bookingDate = booking.startTime || booking.bookingDate || booking.dateTime;
-                            const formattedDate = bookingDate ? format(new Date(bookingDate), 'EEEE, MMM d, yyyy') : 'Date TBD';
-                            const formattedTime = bookingDate ? format(new Date(bookingDate), 'h:mm a') : 'Time TBD';
+                            const formattedDate = bookingDate ? format(new Date(bookingDate), 'EEEE, MMM d, yyyy') : t('orders.dateTBD', 'Date TBD');
+                            const formattedTime = bookingDate ? format(new Date(bookingDate), 'h:mm a') : t('orders.timeTBD', 'Time TBD');
                             const statusColor = booking.status === 'CONFIRMED' ? 'default' : 
                                                booking.status === 'PENDING' ? 'secondary' : 
                                                booking.status === 'CANCELLED' ? 'destructive' : 
@@ -918,7 +922,7 @@ export default function DashboardPage() {
                                       <Calendar className="h-5 w-5 text-primary" />
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="font-semibold text-sm truncate">{booking.businessName || 'Appointment'}</p>
+                                      <p className="font-semibold text-sm truncate">{booking.businessName || t('orders.appointment', 'Appointment')}</p>
                                       {booking.serviceName && (
                                         <p className="text-xs text-primary font-medium mt-0.5">{booking.serviceName}</p>
                                       )}
@@ -932,7 +936,7 @@ export default function DashboardPage() {
                                         <div className="flex items-center gap-2 mt-1">
                                           <User className="h-3 w-3 text-muted-foreground shrink-0" />
                                           <span className="text-xs text-muted-foreground">
-                                            with {booking.staffName}
+                                            {t('orders.withStaff', 'with')} {booking.staffName}
                                           </span>
                                         </div>
                                       )}
@@ -956,7 +960,7 @@ export default function DashboardPage() {
                                         className="h-7 text-xs px-2"
                                         onClick={() => navigate(`/businesses/${booking.businessId}`)}
                                       >
-                                        View
+                                        {t('common.view', 'View')}
                                       </Button>
                                       {canCancel && (
                                         <Button 
@@ -972,7 +976,7 @@ export default function DashboardPage() {
                                             }
                                           }}
                                         >
-                                          Cancel
+                                          {t('common.cancel', 'Cancel')}
                                         </Button>
                                       )}
                                     </div>
@@ -989,7 +993,7 @@ export default function DashboardPage() {
 
                 {/* SECTION 2: QUICK ACTIONS */}
                 <div className="space-y-4">
-                  <h2 className="text-xl font-semibold">Quick Actions</h2>
+                  <h2 className="text-xl font-semibold">{t('dashboard.quickActions', 'Quick Actions')}</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Gift & Invite Requests Card */}
                     <Card 
@@ -1012,9 +1016,9 @@ export default function DashboardPage() {
                               )}
                             </div>
                             <div>
-                              <CardTitle className="text-lg">Gift & Invite Requests</CardTitle>
+                              <CardTitle className="text-lg">{t('dashboard.giftInviteRequests', 'Gift & Invite Requests')}</CardTitle>
                               <CardDescription className="text-sm">
-                                {pendingGiftsCount} pending {pendingGiftsCount === 1 ? 'request' : 'requests'}
+                                {pendingGiftsCount} {t('common.pending', 'pending')} {pendingGiftsCount === 1 ? t('common.request', 'request') : t('common.requests', 'requests')}
                               </CardDescription>
                             </div>
                           </div>
@@ -1023,11 +1027,11 @@ export default function DashboardPage() {
                       <CardContent>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Received Gifts</span>
+                            <span className="text-muted-foreground">{t('dashboard.receivedGifts', 'Received Gifts')}</span>
                             <Badge variant="secondary">{giftRequests.received.length}</Badge>
                           </div>
                           <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Sent Invites</span>
+                            <span className="text-muted-foreground">{t('dashboard.sentInvites', 'Sent Invites')}</span>
                             <Badge variant="secondary">{giftRequests.sent.length}</Badge>
                           </div>
                         </div>
@@ -1040,9 +1044,9 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-3">
                           <Wallet className="h-6 w-6 text-red-500" />
                           <div>
-                            <CardTitle className="text-lg">Pool Share</CardTitle>
+                            <CardTitle className="text-lg">{t('wallet.poolShare', 'Pool Share')}</CardTitle>
                             <CardDescription className="text-sm">
-                              {activePools.length} active {activePools.length === 1 ? 'pool' : 'pools'}
+                              {activePools.length} {t('common.active', 'active')} {activePools.length === 1 ? t('wallet.pool', 'pool') : t('wallet.pools', 'pools')}
                             </CardDescription>
                           </div>
                         </div>
@@ -1051,8 +1055,8 @@ export default function DashboardPage() {
                         {activePools.length === 0 ? (
                           <div className="text-center py-4 text-muted-foreground">
                             <Wallet className="h-10 w-10 mx-auto mb-2 opacity-20" />
-                            <p className="text-sm">No active pools</p>
-                            <p className="text-xs mt-1">Create a pool to split payments with friends!</p>
+                            <p className="text-sm">{t('wallet.noActivePools', 'No active pools')}</p>
+                            <p className="text-xs mt-1">{t('wallet.createPoolPrompt', 'Create a pool to split payments with friends!')}</p>
                           </div>
                         ) : (
                           <div className="space-y-3">
@@ -1071,7 +1075,7 @@ export default function DashboardPage() {
                                     <Badge variant="default" className="text-xs">{pool.status}</Badge>
                                   </div>
                                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                    <span>{pool.participants?.length || 0} participants</span>
+                                    <span>{pool.participants?.length || 0} {t('wallet.participants', 'participants')}</span>
                                     <span>${collected.toFixed(2)} / ${total.toFixed(2)}</span>
                                   </div>
                                   <Progress value={progressPercent} className="h-2" />
@@ -1090,9 +1094,9 @@ export default function DashboardPage() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Store className="h-5 w-5" />
-                      Order History
+                      {t('orders.orderHistory', 'Order History')}
                     </CardTitle>
-                    <CardDescription>View and filter your past orders by month and year</CardDescription>
+                    <CardDescription>{t('orders.viewFilterOrders', 'View and filter your past orders by month and year')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <Button 
@@ -1101,7 +1105,7 @@ export default function DashboardPage() {
                       onClick={() => setShowOrderHistory(true)}
                       data-testid="open-order-history"
                     >
-                      View Order History
+                      {t('orders.viewOrderHistory', 'View Order History')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -1114,7 +1118,7 @@ export default function DashboardPage() {
 
                 {/* SECTION 4: CHALLENGES */}
                 <div className="space-y-4">
-                  <h2 className="text-xl font-semibold">Active Challenges</h2>
+                  <h2 className="text-xl font-semibold">{t('dashboard.activeChallenges', 'Active Challenges')}</h2>
                   {loadingChallenges ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[1, 2, 3, 4].map((i) => (
@@ -1131,14 +1135,14 @@ export default function DashboardPage() {
                     <Card>
                       <CardContent className="text-center py-12">
                         <Trophy className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                        <p className="text-muted-foreground">No active challenges</p>
-                        <p className="text-sm text-muted-foreground mt-1">Check out the Challenges page to join new adventures!</p>
+                        <p className="text-muted-foreground">{t('dashboard.noActiveChallenges', 'No active challenges')}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t('dashboard.browseChallengesPrompt', 'Check out the Challenges page to join new adventures!')}</p>
                         <Button 
                           variant="outline" 
                           className="mt-4"
                           onClick={() => navigate('/challenges')}
                         >
-                          Browse Challenges
+                          {t('dashboard.browseChallenges', 'Browse Challenges')}
                         </Button>
                       </CardContent>
                     </Card>
@@ -1167,12 +1171,12 @@ export default function DashboardPage() {
                               <h3 className="font-semibold text-sm mb-2 line-clamp-2">{challenge.title}</h3>
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between text-xs">
-                                  <span className="text-muted-foreground">Progress</span>
+                                  <span className="text-muted-foreground">{t('common.progress', 'Progress')}</span>
                                   <span className="font-medium">{progress}%</span>
                                 </div>
                                 <Progress value={progress} className="h-2" />
                                 <Badge variant="secondary" className="w-full justify-center text-xs">
-                                  {progress === 100 ? 'Completed' : 'In Progress'}
+                                  {progress === 100 ? t('common.completed', 'Completed') : t('common.inProgress', 'In Progress')}
                                 </Badge>
                               </div>
                             </CardContent>
@@ -1185,7 +1189,7 @@ export default function DashboardPage() {
 
                 {/* SECTION 4: MY TICKETS */}
                 <div className="space-y-4">
-                  <h2 className="text-xl font-semibold">My Tickets</h2>
+                  <h2 className="text-xl font-semibold">{t('dashboard.myTickets', 'My Tickets')}</h2>
                   {loadingTickets ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[1, 2, 3, 4].map((i) => (
@@ -1202,14 +1206,14 @@ export default function DashboardPage() {
                     <Card>
                       <CardContent className="text-center py-12">
                         <Ticket className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                        <p className="text-muted-foreground">No tickets purchased yet</p>
-                        <p className="text-sm text-muted-foreground mt-1">Purchase event tickets to see them here!</p>
+                        <p className="text-muted-foreground">{t('dashboard.noTickets', 'No tickets purchased yet')}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t('dashboard.purchaseTicketsPrompt', 'Purchase event tickets to see them here!')}</p>
                         <Button 
                           variant="outline" 
                           className="mt-4"
                           onClick={() => navigate('/events')}
                         >
-                          Browse Events
+                          {t('dashboard.browseEvents', 'Browse Events')}
                         </Button>
                       </CardContent>
                     </Card>
@@ -1256,7 +1260,7 @@ export default function DashboardPage() {
                             </div>
                             <CardContent className="pt-4 space-y-2">
                               <h3 className="font-semibold text-sm line-clamp-2">
-                                {ticket.event?.title || 'Event Ticket'}
+                                {ticket.event?.title || t('dashboard.eventTicket', 'Event Ticket')}
                               </h3>
                               {ticket.event?.startDate && (
                                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1277,7 +1281,7 @@ export default function DashboardPage() {
 
                 {/* SECTION 5: UPCOMING EVENTS */}
                 <div className="space-y-4">
-                  <h2 className="text-xl font-semibold">Upcoming Events</h2>
+                  <h2 className="text-xl font-semibold">{t('dashboard.upcomingEvents', 'Upcoming Events')}</h2>
                   {loadingEvents ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[1, 2, 3, 4].map((i) => (
@@ -1294,14 +1298,14 @@ export default function DashboardPage() {
                     <Card>
                       <CardContent className="text-center py-12">
                         <Calendar className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                        <p className="text-muted-foreground">No upcoming events</p>
-                        <p className="text-sm text-muted-foreground mt-1">Discover exciting events happening in Bonaire!</p>
+                        <p className="text-muted-foreground">{t('dashboard.noUpcomingEvents', 'No upcoming events')}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t('dashboard.discoverEvents', 'Discover exciting events happening in Bonaire!')}</p>
                         <Button 
                           variant="outline" 
                           className="mt-4"
                           onClick={() => navigate('/events')}
                         >
-                          Browse Events
+                          {t('dashboard.browseEvents', 'Browse Events')}
                         </Button>
                       </CardContent>
                     </Card>
@@ -1372,9 +1376,9 @@ export default function DashboardPage() {
           <TabsContent value="profile" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Your Public Profile</CardTitle>
+                <CardTitle>{t('profile.publicProfile', 'Your Public Profile')}</CardTitle>
                 <CardDescription>
-                  This is how other users see your profile
+                  {t('profile.howOthersSee', 'This is how other users see your profile')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -1386,7 +1390,7 @@ export default function DashboardPage() {
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <h3 className="text-xl font-bold">{user?.fullName || user?.username || 'Guest User'}</h3>
+                    <h3 className="text-xl font-bold">{user?.fullName || user?.username || t('profile.guestUser', 'Guest User')}</h3>
                     <p className="text-muted-foreground">@{user?.username || 'guest'}</p>
                     {user && (
                       <p className="text-sm text-muted-foreground mt-1">
@@ -1396,7 +1400,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">
                     <MapPin className="h-4 w-4" />
-                    <span>Kralendijk, Bonaire</span>
+                    <span>{t('profile.location', 'Kralendijk, Bonaire')}</span>
                   </div>
                 </div>
               </CardContent>
@@ -1407,17 +1411,17 @@ export default function DashboardPage() {
           <TabsContent value="personalize" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Profile Visibility</CardTitle>
+                <CardTitle>{t('profile.profileVisibility', 'Profile Visibility')}</CardTitle>
                 <CardDescription>
-                  Control what information is visible on your public profile
+                  {t('profile.controlVisibility', 'Control what information is visible on your public profile')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label htmlFor="favorites-visibility">Favorites Visibility</Label>
-                      <p className="text-sm text-muted-foreground">Who can see your favorite businesses</p>
+                      <Label htmlFor="favorites-visibility">{t('profile.favoritesVisibility', 'Favorites Visibility')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('profile.whoCanSeeFavorites', 'Who can see your favorite businesses')}</p>
                     </div>
                     <select 
                       id="favorites-visibility"
@@ -1426,9 +1430,9 @@ export default function DashboardPage() {
                       className="border rounded-md px-3 py-2 text-sm"
                       data-testid="select-favorites-visibility"
                     >
-                      <option value="public">Public</option>
-                      <option value="friends">Friends Only</option>
-                      <option value="private">Private</option>
+                      <option value="public">{t('common.public', 'Public')}</option>
+                      <option value="friends">{t('profile.friendsOnly', 'Friends Only')}</option>
+                      <option value="private">{t('common.private', 'Private')}</option>
                     </select>
                   </div>
 
@@ -1436,8 +1440,8 @@ export default function DashboardPage() {
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label htmlFor="show-birthday">Show Birthday</Label>
-                      <p className="text-sm text-muted-foreground">Display your birthday to friends</p>
+                      <Label htmlFor="show-birthday">{t('profile.showBirthday', 'Show Birthday')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('profile.displayBirthday', 'Display your birthday to friends')}</p>
                     </div>
                     <Switch
                       id="show-birthday"
@@ -1451,8 +1455,8 @@ export default function DashboardPage() {
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label htmlFor="show-reviews">Show Reviews</Label>
-                      <p className="text-sm text-muted-foreground">Display your reviews on your profile</p>
+                      <Label htmlFor="show-reviews">{t('profile.showReviews', 'Show Reviews')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('profile.displayReviews', 'Display your reviews on your profile')}</p>
                     </div>
                     <Switch
                       id="show-reviews"
@@ -1466,8 +1470,8 @@ export default function DashboardPage() {
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label htmlFor="show-challenges">Show Challenges</Label>
-                      <p className="text-sm text-muted-foreground">Display your challenge progress</p>
+                      <Label htmlFor="show-challenges">{t('profile.showChallenges', 'Show Challenges')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('profile.displayChallenges', 'Display your challenge progress')}</p>
                     </div>
                     <Switch
                       id="show-challenges"
@@ -1481,8 +1485,8 @@ export default function DashboardPage() {
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label htmlFor="show-events">Show Events</Label>
-                      <p className="text-sm text-muted-foreground">Display events you're attending</p>
+                      <Label htmlFor="show-events">{t('profile.showEvents', 'Show Events')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('profile.displayEvents', "Display events you're attending")}</p>
                     </div>
                     <Switch
                       id="show-events"
@@ -1497,15 +1501,15 @@ export default function DashboardPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Account Settings</CardTitle>
+                <CardTitle>{t('profile.accountSettings', 'Account Settings')}</CardTitle>
                 <CardDescription>
-                  Manage your account preferences and security
+                  {t('profile.managePreferences', 'Manage your account preferences and security')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-4">
                   <div>
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email">{t('profile.email', 'Email')}</Label>
                     <Input
                       id="email"
                       type="email"
@@ -1516,7 +1520,7 @@ export default function DashboardPage() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="username">Username</Label>
+                    <Label htmlFor="username">{t('profile.username', 'Username')}</Label>
                     <Input
                       id="username"
                       value={user?.username || ''}
@@ -1532,7 +1536,7 @@ export default function DashboardPage() {
                     data-testid="button-logout"
                   >
                     <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
+                    {t('common.signOut', 'Sign Out')}
                   </Button>
                 </div>
               </CardContent>
@@ -1543,16 +1547,16 @@ export default function DashboardPage() {
           <TabsContent value="inwallet" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>inWallet Account</CardTitle>
+                <CardTitle>{t('wallet.inWalletAccount', 'inWallet Account')}</CardTitle>
                 <CardDescription>
-                  Manage your inWallet balance and payment methods
+                  {t('wallet.manageBalance', 'Manage your inWallet balance and payment methods')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="bg-gradient-to-br from-primary/20 to-primary/5 rounded-lg p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-muted-foreground">Available Balance</p>
+                      <p className="text-sm text-muted-foreground">{t('wallet.availableBalance', 'Available Balance')}</p>
                       <h2 className="text-3xl font-bold">
                         {loadingWallet ? (
                           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -1564,11 +1568,11 @@ export default function DashboardPage() {
                     <Wallet className="h-12 w-12 text-primary opacity-80" />
                   </div>
                   <div className="flex gap-2">
-                    <Button className="flex-1" data-testid="button-add-funds" onClick={() => { navigate('/profile?tab=wallet'); toast({ title: "Add Funds", description: "Navigate to your wallet to add funds." }); }}>
-                      Add Funds
+                    <Button className="flex-1" data-testid="button-add-funds" onClick={() => { navigate('/profile?tab=wallet'); toast({ title: t('wallet.addFunds', 'Add Funds'), description: t('wallet.navigateToWallet', 'Navigate to your wallet to add funds.') }); }}>
+                      {t('wallet.addFunds', 'Add Funds')}
                     </Button>
-                    <Button variant="outline" className="flex-1" data-testid="button-withdraw" onClick={() => toast({ title: "Withdraw", description: "Withdrawal feature coming soon. Please contact support for assistance." })}>
-                      Withdraw
+                    <Button variant="outline" className="flex-1" data-testid="button-withdraw" onClick={() => toast({ title: t('wallet.withdraw', 'Withdraw'), description: t('wallet.withdrawComingSoon', 'Withdrawal feature coming soon. Please contact support for assistance.') })}>
+                      {t('wallet.withdraw', 'Withdraw')}
                     </Button>
                   </div>
                 </div>
@@ -1576,7 +1580,7 @@ export default function DashboardPage() {
                 <Separator />
 
                 <div className="space-y-4">
-                  <h3 className="font-semibold">Transaction History</h3>
+                  <h3 className="font-semibold">{t('wallet.transactionHistory', 'Transaction History')}</h3>
                   {loadingTransactions ? (
                     <div className="flex items-center justify-center py-8">
                       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -1584,8 +1588,8 @@ export default function DashboardPage() {
                   ) : transactions.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">
                       <Wallet className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">No transactions yet</p>
-                      <p className="text-xs mt-1">Your transaction history will appear here</p>
+                      <p className="text-sm">{t('wallet.noTransactions', 'No transactions yet')}</p>
+                      <p className="text-xs mt-1">{t('wallet.transactionHistoryAppear', 'Your transaction history will appear here')}</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -1626,7 +1630,7 @@ export default function DashboardPage() {
                           className="w-full"
                           onClick={() => setShowAllTransactions(true)}
                         >
-                          View All ({transactions.length} transactions)
+                          {t('common.viewAll', 'View All')} ({transactions.length} {t('wallet.transactions', 'transactions')})
                         </Button>
                       )}
                     </div>
@@ -1637,10 +1641,10 @@ export default function DashboardPage() {
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-semibold">Payment Methods</h3>
+                    <h3 className="font-semibold">{t('wallet.paymentMethods', 'Payment Methods')}</h3>
                     <Button variant="outline" size="sm" data-testid="button-add-payment-method" onClick={() => setShowAddPaymentMethod(true)}>
                       <Plus className="h-4 w-4 mr-1" />
-                      Add
+                      {t('common.add', 'Add')}
                     </Button>
                   </div>
                   {loadingPaymentMethods ? (
@@ -1650,11 +1654,11 @@ export default function DashboardPage() {
                   ) : paymentMethods.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">
                       <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">No payment methods added</p>
-                      <p className="text-xs mt-1">Add a credit or debit card to use with inWallet</p>
+                      <p className="text-sm">{t('wallet.noPaymentMethods', 'No payment methods added')}</p>
+                      <p className="text-xs mt-1">{t('wallet.addCardPrompt', 'Add a credit or debit card to use with inWallet')}</p>
                       <Button variant="outline" className="mt-4" onClick={() => setShowAddPaymentMethod(true)}>
                         <Plus className="h-4 w-4 mr-1" />
-                        Add Payment Method
+                        {t('wallet.addPaymentMethod', 'Add Payment Method')}
                       </Button>
                     </div>
                   ) : (
@@ -1668,15 +1672,15 @@ export default function DashboardPage() {
                                 {pm.nickname || `${(pm.cardType || 'card').charAt(0).toUpperCase() + (pm.cardType || 'card').slice(1)} ****${pm.last4}`}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {pm.expiryMonth && pm.expiryYear ? `Expires ${pm.expiryMonth}/${pm.expiryYear}` : pm.cardType}
+                                {pm.expiryMonth && pm.expiryYear ? `${t('wallet.expires', 'Expires')} ${pm.expiryMonth}/${pm.expiryYear}` : pm.cardType}
                               </p>
                             </div>
-                            {pm.isDefault && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                            {pm.isDefault && <Badge variant="secondary" className="text-xs">{t('common.default', 'Default')}</Badge>}
                           </div>
                           <div className="flex items-center gap-1">
                             {!pm.isDefault && (
                               <Button variant="ghost" size="sm" className="text-xs" onClick={() => setDefaultPaymentMethodMutation.mutate(pm.id)}>
-                                Set Default
+                                {t('wallet.setDefault', 'Set Default')}
                               </Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deletePaymentMethodMutation.mutate(pm.id)}>
@@ -1692,13 +1696,13 @@ export default function DashboardPage() {
                 <Separator />
 
                 <div className="space-y-4">
-                  <h3 className="font-semibold">Wallet Settings</h3>
+                  <h3 className="font-semibold">{t('wallet.walletSettings', 'Wallet Settings')}</h3>
                   <div className="space-y-3">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
-                          <Label htmlFor="auto-reload">Auto-Reload</Label>
-                          <p className="text-sm text-muted-foreground">Automatically add funds when balance is low</p>
+                          <Label htmlFor="auto-reload">{t('wallet.autoReload', 'Auto-Reload')}</Label>
+                          <p className="text-sm text-muted-foreground">{t('wallet.autoReloadDesc', 'Automatically add funds when balance is low')}</p>
                         </div>
                         <Switch
                           id="auto-reload"
@@ -1709,7 +1713,7 @@ export default function DashboardPage() {
                       </div>
                       {autoReloadEnabled && (
                         <div className="pl-4 border-l-2 border-primary/20 space-y-2">
-                          <Label htmlFor="auto-reload-amount">Reload Amount (Max $200)</Label>
+                          <Label htmlFor="auto-reload-amount">{t('wallet.reloadAmount', 'Reload Amount (Max $200)')}</Label>
                           <div className="flex items-center gap-2">
                             <span className="text-muted-foreground">$</span>
                             <Input
@@ -1728,7 +1732,7 @@ export default function DashboardPage() {
                             />
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            When your balance drops below $10, we'll automatically add ${autoReloadAmount} to your wallet.
+                            {t('wallet.autoReloadExplain', `When your balance drops below $10, we'll automatically add $${autoReloadAmount} to your wallet.`)}
                           </p>
                         </div>
                       )}
@@ -1737,8 +1741,8 @@ export default function DashboardPage() {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
-                          <Label htmlFor="notifications">Transaction Notifications</Label>
-                          <p className="text-sm text-muted-foreground">Get notified for all transactions</p>
+                          <Label htmlFor="notifications">{t('wallet.transactionNotifications', 'Transaction Notifications')}</Label>
+                          <p className="text-sm text-muted-foreground">{t('wallet.getNotified', 'Get notified for all transactions')}</p>
                         </div>
                         <Switch
                           id="notifications"
@@ -1751,12 +1755,12 @@ export default function DashboardPage() {
                         <div className="pl-4 border-l-2 border-primary/20 space-y-2">
                           <p className="text-sm text-muted-foreground">
                             <Bell className="h-4 w-4 inline mr-1" />
-                            Notifications are sent via:
+                            {t('wallet.notificationsSentVia', 'Notifications are sent via:')}
                           </p>
                           <ul className="text-xs text-muted-foreground space-y-1 ml-5">
-                            <li>• Push notifications on your device</li>
-                            <li>• In-app notification bell (top right)</li>
-                            <li>• Each transaction appears in your Transaction History above</li>
+                            <li>• {t('wallet.pushNotifications', 'Push notifications on your device')}</li>
+                            <li>• {t('wallet.inAppNotifications', 'In-app notification bell (top right)')}</li>
+                            <li>• {t('wallet.transactionAppears', 'Each transaction appears in your Transaction History above')}</li>
                           </ul>
                         </div>
                       )}
@@ -1771,17 +1775,17 @@ export default function DashboardPage() {
           <TabsContent value="messages" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Messages</CardTitle>
+                <CardTitle>{t('navigation.messages', 'Messages')}</CardTitle>
                 <CardDescription>
-                  View and manage your conversations
+                  {t('messages.viewConversations', 'View and manage your conversations')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="text-center py-12">
                   <MessageSquare className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                  <p className="text-muted-foreground">No messages yet</p>
+                  <p className="text-muted-foreground">{t('messages.noMessages', 'No messages yet')}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Start a conversation with your friends!
+                    {t('messages.startConversation', 'Start a conversation with your friends!')}
                   </p>
                   <Button 
                     variant="outline" 
@@ -1789,7 +1793,7 @@ export default function DashboardPage() {
                     onClick={() => navigate('/chat')}
                     data-testid="button-go-to-chat"
                   >
-                    Go to Chat
+                    {t('messages.goToChat', 'Go to Chat')}
                   </Button>
                 </div>
               </CardContent>
@@ -1802,17 +1806,17 @@ export default function DashboardPage() {
       <Dialog open={showGiftRequestsPopup} onOpenChange={setShowGiftRequestsPopup}>
         <DialogContent className="max-w-2xl" data-testid="gift-requests-popup">
           <DialogHeader>
-            <DialogTitle>Gift & Invite Requests</DialogTitle>
+            <DialogTitle>{t('dashboard.giftInviteRequests', 'Gift & Invite Requests')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-6">
             {/* Received Gifts */}
             <div>
               <h3 className="font-semibold mb-3 flex items-center gap-2">
                 <Gift className="h-5 w-5 text-primary" />
-                Received Gifts
+                {t('dashboard.receivedGifts', 'Received Gifts')}
               </h3>
               {giftRequests.received.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">No received gifts</p>
+                <p className="text-sm text-muted-foreground text-center py-6">{t('dashboard.noReceivedGifts', 'No received gifts')}</p>
               ) : (
                 <div className="space-y-3">
                   {giftRequests.received.map((gift: any) => (
@@ -1822,20 +1826,20 @@ export default function DashboardPage() {
                       data-testid={`received-gift-${gift.id}`}
                     >
                       <div>
-                        <p className="font-medium text-sm">Gift Order #{gift.giftCode?.slice(-6) || gift.id}</p>
+                        <p className="font-medium text-sm">{t('dashboard.giftOrder', 'Gift Order')} #{gift.giftCode?.slice(-6) || gift.id}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Total: ${parseFloat(gift.total || 0).toFixed(2)}
+                          {t('orders.total', 'Total')}: ${parseFloat(gift.total || 0).toFixed(2)}
                         </p>
-                        <Badge variant="secondary" className="mt-2 text-xs">{gift.status || 'Pending'}</Badge>
+                        <Badge variant="secondary" className="mt-2 text-xs">{gift.status || t('common.pending', 'Pending')}</Badge>
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" className="flex-1" data-testid={`accept-gift-${gift.id}`} onClick={() => acceptGiftMutation.mutate(gift.id)} disabled={acceptGiftMutation.isPending}>
                           <CheckCircle2 className="h-4 w-4 mr-1" />
-                          Accept
+                          {t('common.accept', 'Accept')}
                         </Button>
                         <Button size="sm" variant="outline" className="flex-1" data-testid={`decline-gift-${gift.id}`} onClick={() => declineGiftMutation.mutate(gift.id)} disabled={declineGiftMutation.isPending}>
                           <XCircle className="h-4 w-4 mr-1" />
-                          Decline
+                          {t('common.decline', 'Decline')}
                         </Button>
                       </div>
                     </div>
@@ -1850,10 +1854,10 @@ export default function DashboardPage() {
             <div>
               <h3 className="font-semibold mb-3 flex items-center gap-2">
                 <Bell className="h-5 w-5 text-primary" />
-                Sent Invites
+                {t('dashboard.sentInvites', 'Sent Invites')}
               </h3>
               {giftRequests.sent.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">No sent invites</p>
+                <p className="text-sm text-muted-foreground text-center py-6">{t('dashboard.noSentInvites', 'No sent invites')}</p>
               ) : (
                 <div className="space-y-3">
                   {giftRequests.sent.map((invite: any) => (
@@ -1863,11 +1867,11 @@ export default function DashboardPage() {
                       data-testid={`sent-invite-${invite.id}`}
                     >
                       <div>
-                        <p className="font-medium text-sm">Gift Order #{invite.giftCode?.slice(-6) || invite.id}</p>
+                        <p className="font-medium text-sm">{t('dashboard.giftOrder', 'Gift Order')} #{invite.giftCode?.slice(-6) || invite.id}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Total: ${parseFloat(invite.total || 0).toFixed(2)}
+                          {t('orders.total', 'Total')}: ${parseFloat(invite.total || 0).toFixed(2)}
                         </p>
-                        <Badge variant="outline" className="mt-2 text-xs">{invite.status || 'Pending'}</Badge>
+                        <Badge variant="outline" className="mt-2 text-xs">{invite.status || t('common.pending', 'Pending')}</Badge>
                       </div>
                     </div>
                   ))}
@@ -1884,7 +1888,7 @@ export default function DashboardPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Bell className="h-5 w-5 text-primary" />
-              Upcoming Reservation Reminder
+              {t('dashboard.upcomingReservationReminder', 'Upcoming Reservation Reminder')}
             </DialogTitle>
           </DialogHeader>
           {upcomingBooking && (
@@ -1893,29 +1897,29 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-3">
                   <Calendar className="h-8 w-8 text-primary" />
                   <div>
-                    <p className="font-medium">{upcomingBooking.businessName || 'Restaurant Reservation'}</p>
+                    <p className="font-medium">{upcomingBooking.businessName || t('dashboard.restaurantReservation', 'Restaurant Reservation')}</p>
                     <p className="text-sm text-muted-foreground">
                       {upcomingBooking.bookingDate || upcomingBooking.dateTime 
                         ? format(new Date(upcomingBooking.bookingDate || upcomingBooking.dateTime), 'EEEE, MMM d, yyyy') 
-                        : 'Date TBD'}
+                        : t('orders.dateTBD', 'Date TBD')}
                     </p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span>{upcomingBooking.startTime || 'Time TBD'}</span>
+                    <span>{upcomingBooking.startTime || t('orders.timeTBD', 'Time TBD')}</span>
                   </div>
                   {upcomingBooking.partySize && (
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-muted-foreground" />
-                      <span>{upcomingBooking.partySize} guests</span>
+                      <span>{upcomingBooking.partySize} {t('orders.guests', 'guests')}</span>
                     </div>
                   )}
                 </div>
               </div>
               <p className="text-sm text-muted-foreground text-center">
-                Your reservation is coming up soon! Don't forget to arrive on time.
+                {t('dashboard.reservationReminder', "Your reservation is coming up soon! Don't forget to arrive on time.")}
               </p>
               <div className="flex gap-3">
                 <Button 
@@ -1923,7 +1927,7 @@ export default function DashboardPage() {
                   className="flex-1"
                   onClick={() => setShowBookingReminder(false)}
                 >
-                  Dismiss
+                  {t('notifications.dismiss', 'Dismiss')}
                 </Button>
                 <Button 
                   className="flex-1"
@@ -1932,7 +1936,7 @@ export default function DashboardPage() {
                     navigate(`/businesses/${upcomingBooking.businessId}`);
                   }}
                 >
-                  View Restaurant
+                  {t('dashboard.viewRestaurant', 'View Restaurant')}
                 </Button>
               </div>
             </div>
@@ -1951,12 +1955,12 @@ export default function DashboardPage() {
       <Dialog open={showAddPaymentMethod} onOpenChange={setShowAddPaymentMethod}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Payment Method</DialogTitle>
-            <DialogDescription>Add a credit or debit card to your inWallet</DialogDescription>
+            <DialogTitle>{t('wallet.addPaymentMethod', 'Add Payment Method')}</DialogTitle>
+            <DialogDescription>{t('wallet.addCardPrompt', 'Add a credit or debit card to your inWallet')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Card Type</Label>
+              <Label>{t('wallet.cardType', 'Card Type')}</Label>
               <Select value={pmCardType} onValueChange={setPmCardType}>
                 <SelectTrigger>
                   <SelectValue />
@@ -1970,15 +1974,15 @@ export default function DashboardPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Cardholder Name</Label>
+              <Label>{t('wallet.cardholderName', 'Cardholder Name')}</Label>
               <Input
                 value={pmCardholderName}
                 onChange={(e) => setPmCardholderName(e.target.value)}
-                placeholder="Name on card"
+                placeholder={t('wallet.nameOnCard', 'Name on card')}
               />
             </div>
             <div className="space-y-2">
-              <Label>Last 4 Digits</Label>
+              <Label>{t('wallet.last4Digits', 'Last 4 Digits')}</Label>
               <Input
                 value={pmLast4}
                 onChange={(e) => {
@@ -1991,10 +1995,10 @@ export default function DashboardPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Expiry Month</Label>
+                <Label>{t('wallet.expiryMonth', 'Expiry Month')}</Label>
                 <Select value={pmExpiryMonth} onValueChange={setPmExpiryMonth}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Month" />
+                    <SelectValue placeholder={t('wallet.month', 'Month')} />
                   </SelectTrigger>
                   <SelectContent>
                     {Array.from({ length: 12 }, (_, i) => {
@@ -2005,10 +2009,10 @@ export default function DashboardPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Expiry Year</Label>
+                <Label>{t('wallet.expiryYear', 'Expiry Year')}</Label>
                 <Select value={pmExpiryYear} onValueChange={setPmExpiryYear}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Year" />
+                    <SelectValue placeholder={t('wallet.year', 'Year')} />
                   </SelectTrigger>
                   <SelectContent>
                     {Array.from({ length: 10 }, (_, i) => {
@@ -2020,16 +2024,16 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Nickname (optional)</Label>
+              <Label>{t('wallet.nickname', 'Nickname (optional)')}</Label>
               <Input
                 value={pmNickname}
                 onChange={(e) => setPmNickname(e.target.value)}
-                placeholder="e.g., Personal Card"
+                placeholder={t('wallet.nicknamePlaceholder', 'e.g., Personal Card')}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddPaymentMethod(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowAddPaymentMethod(false)}>{t('common.cancel', 'Cancel')}</Button>
             <Button
               disabled={!pmLast4 || pmLast4.length !== 4 || !pmCardholderName || !pmExpiryMonth || !pmExpiryYear || addPaymentMethodMutation.isPending}
               onClick={() => {
@@ -2044,7 +2048,7 @@ export default function DashboardPage() {
                 });
               }}
             >
-              {addPaymentMethodMutation.isPending ? "Adding..." : "Add Card"}
+              {addPaymentMethodMutation.isPending ? t('common.adding', 'Adding...') : t('wallet.addCard', 'Add Card')}
             </Button>
           </DialogFooter>
         </DialogContent>
