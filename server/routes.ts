@@ -3194,13 +3194,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Business account not found" });
       }
 
-      const { dietaryTags, ...menuItemData } = req.body;
+      const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
+      const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = req.body;
 
-      // Create the menu item
-      const menuItem = await storage.createMenuItem({
-        ...menuItemData,
+      if (!category || !STANDARD_CATEGORIES.includes(category)) {
+        return res.status(400).json({ message: `Invalid category. Must be one of: ${STANDARD_CATEGORIES.join(", ")}` });
+      }
+
+      let categoryId: number;
+      const categories = await storage.getMenuCategoriesByBusiness(businessAccount.businessId);
+      const existingCategory = categories.find((c: any) => c.name === category);
+      if (existingCategory) {
+        categoryId = existingCategory.id;
+      } else {
+        const newCategory = await storage.createMenuCategory({
+          businessId: businessAccount.businessId,
+          name: category,
+          displayOrder: STANDARD_CATEGORIES.indexOf(category)
+        });
+        categoryId = newCategory.id;
+      }
+
+      const menuItemData = {
+        name: rawData.name,
+        description: rawData.description,
+        price: rawData.price,
+        priceKids: rawData.priceKids,
+        priceSmall: rawData.priceSmall,
+        priceLarge: rawData.priceLarge,
+        imageId: rawData.imageId,
+        imageUrl: rawData.imageUrl,
+        isAvailable: rawData.isAvailable,
+        isPopular: rawData.isPopular,
+        isSeasonal: rawData.isSeasonal,
+        isSpecial: rawData.isSpecial,
+        sizeKidsAvailable: rawData.sizeKidsAvailable,
+        sizeSmallAvailable: rawData.sizeSmallAvailable,
+        sizeLargeAvailable: rawData.sizeLargeAvailable,
+        ingredients: rawData.ingredients,
+        availableQuantity: rawData.availableQuantity,
+        quantityMode: rawData.quantityMode,
+        inventoryItemId: rawData.inventoryItemId,
+        teamsSyncOverride: rawData.teamsSyncOverride,
+        displayOrder: rawData.displayOrder,
+        itemType: rawData.itemType,
+        budgetEligible: rawData.budgetEligible,
+        prepStation: rawData.prepStation,
+        prepTimeMinutes: rawData.prepTimeMinutes,
+        categoryId,
         businessId: businessAccount.businessId
-      });
+      };
+
+      const menuItem = await storage.createMenuItem(menuItemData);
 
       // Add dietary tags if provided
       if (dietaryTags && Array.isArray(dietaryTags)) {
@@ -3233,11 +3278,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
+      const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
       const menuItemId = parseInt(req.params.id);
-      const { dietaryTags, ...menuItemData } = req.body;
-      
-      // Update menu item
-      const menuItem = await storage.updateMenuItem(menuItemId, menuItemData);
+      const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = req.body;
+
+      const updateData: any = {};
+      const allowedFields = [
+        'name', 'description', 'price', 'priceKids', 'priceSmall', 'priceLarge',
+        'imageId', 'imageUrl', 'isAvailable', 'isPopular', 'isSeasonal', 'isSpecial',
+        'sizeKidsAvailable', 'sizeSmallAvailable', 'sizeLargeAvailable', 'ingredients',
+        'availableQuantity', 'quantityMode', 'inventoryItemId', 'teamsSyncOverride',
+        'displayOrder', 'itemType', 'budgetEligible', 'prepStation', 'prepTimeMinutes'
+      ];
+      for (const field of allowedFields) {
+        if (rawData[field] !== undefined) {
+          updateData[field] = rawData[field];
+        }
+      }
+
+      if (category) {
+        if (!STANDARD_CATEGORIES.includes(category)) {
+          return res.status(400).json({ message: `Invalid category. Must be one of: ${STANDARD_CATEGORIES.join(", ")}` });
+        }
+        const existingMenuItem = await storage.getMenuItem(menuItemId);
+        if (existingMenuItem) {
+          const categories = await storage.getMenuCategoriesByBusiness(existingMenuItem.businessId);
+          const existingCategory = categories.find((c: any) => c.name === category);
+          if (existingCategory) {
+            updateData.categoryId = existingCategory.id;
+          } else {
+            const newCategory = await storage.createMenuCategory({
+              businessId: existingMenuItem.businessId,
+              name: category,
+              displayOrder: STANDARD_CATEGORIES.indexOf(category)
+            });
+            updateData.categoryId = newCategory.id;
+          }
+        }
+      }
+
+      const menuItem = await storage.updateMenuItem(menuItemId, updateData);
 
       // Update dietary tags if provided
       if (dietaryTags && Array.isArray(dietaryTags)) {

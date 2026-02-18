@@ -592,7 +592,13 @@ export function RestaurantLayout({
     return true;
   });
 
-  const categories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
+  const STANDARD_CATEGORY_ORDER = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
+  const rawCategories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
+  const categories = rawCategories.sort((a, b) => {
+    const idxA = STANDARD_CATEGORY_ORDER.indexOf(a);
+    const idxB = STANDARD_CATEGORY_ORDER.indexOf(b);
+    return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+  });
 
   // Check if any menu items match the dietary filters (dynamic visibility)
   // Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal

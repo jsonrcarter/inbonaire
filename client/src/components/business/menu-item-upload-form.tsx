@@ -64,8 +64,7 @@ const ALLERGENS = [
 ];
 
 const CATEGORIES = [
-  "APPETIZERS", "MAIN_COURSES", "DESSERTS", "BEVERAGES",
-  "SALADS", "SOUPS", "SIDES", "SPECIALS"
+  "Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"
 ];
 
 interface EditMenuItem {
@@ -340,7 +339,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                   <SelectContent>
                     {CATEGORIES.map((category) => (
                       <SelectItem key={category} value={category}>
-                        {category.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
+                        {category}
                       </SelectItem>
                     ))}
                   </SelectContent>
