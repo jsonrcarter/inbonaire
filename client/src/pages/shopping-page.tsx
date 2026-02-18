@@ -171,6 +171,10 @@ export default function ShoppingPage() {
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
 
+          <section className="mb-6">
+            <AdBanner />
+          </section>
+
           {/* Special Offers Section - Same layout as business profile page */}
           {sortedRealDeals.length > 0 && (
             <section className="mb-6 py-4">
@@ -385,11 +389,6 @@ export default function ShoppingPage() {
               </div>
             </section>
           )}
-
-          {/* Advertisement Banner moved to bottom */}
-          <section className="mt-4 mb-6">
-            <AdBanner />
-          </section>
         </div>
       </div>
 
