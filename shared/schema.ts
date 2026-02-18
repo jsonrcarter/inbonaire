@@ -1951,17 +1951,25 @@ export const userFeedback = pgTable("user_feedback", {
   userId: integer("user_id").references(() => users.id).notNull(),
   userName: text("user_name").notNull(),
   userEmail: text("user_email").notNull(),
-  rating: integer("rating").notNull(), // 1-5 stars
+  rating: integer("rating").notNull(),
   feedbackText: text("feedback_text").notNull(),
+  feedbackType: text("feedback_type").default("general"),
+  category: text("category").default("other"),
+  status: text("status").default("NEW"),
+  adminNotes: text("admin_notes"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertUserFeedbackSchema = createInsertSchema(userFeedback).omit({
   id: true,
   createdAt: true,
+  status: true,
+  adminNotes: true,
 }).extend({
   rating: z.number().min(1).max(5),
-  feedbackText: z.string().min(1).max(500),
+  feedbackText: z.string().min(1).max(1000),
+  feedbackType: z.enum(["bug_report", "suggestion", "general"]).optional().default("general"),
+  category: z.enum(["ui", "payments", "orders", "business", "account", "performance", "other"]).optional().default("other"),
 });
 
 export type UserFeedback = typeof userFeedback.$inferSelect;

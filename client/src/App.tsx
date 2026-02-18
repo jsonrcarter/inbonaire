@@ -68,6 +68,7 @@ import WishlistPage from '@/pages/wishlist-page';
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
 import { OrderNotificationBanner } from '@/components/order-notifications';
 import { PoolFloatingButton } from '@/components/business/pool-floating-button';
+import { FeedbackButton } from '@/components/feedback-button';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -178,6 +179,7 @@ export default function App() {
                             <TeamsWrapper />
                             <OrderNotificationBanner />
                             <PoolFloatingButton />
+                            <FeedbackButton />
                             <Toaster />
                             </div>
                           </Router>

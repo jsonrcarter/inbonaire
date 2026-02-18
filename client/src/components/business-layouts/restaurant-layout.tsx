@@ -824,7 +824,36 @@ export function RestaurantLayout({
               </div>
             </div>
 
-            {/* Opening Hours */}
+          </CardContent>
+        </Card>
+
+        {/* Location & Opening Hours */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Location & Opening Hours</CardTitle>
+              {ownerVerified && onEditContact && (
+                <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+              <div>
+                <p className="text-sm font-medium">{business.address}</p>
+                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+              </div>
+              <GoogleMapsButton 
+                address={business.address}
+                latitude={(business as any).latitude}
+                longitude={(business as any).longitude}
+                placeName={business.name}
+              />
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -866,80 +895,42 @@ export function RestaurantLayout({
             </div>
           </CardContent>
         </Card>
+      </div>
+      </div>
 
-        {/* Location */}
+      <div className="order-2 md:order-3">
+      {/* Head Chef Profile + Latest Updates & Deals side by side */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Latest Updates & Deals (first in DOM for mobile-first order) */}
+        <div className="md:order-2">
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Location</CardTitle>
-              {ownerVerified && onEditContact && (
-                <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
+            <CardTitle>Latest Updates & Deals</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium">{business.address}</p>
-                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
-              </div>
-              <GoogleMapsButton 
-                address={business.address}
-                latitude={(business as any).latitude}
-                longitude={(business as any).longitude}
-                placeName={business.name}
-              />
+            <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
+              <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
+              <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
+              <p className="text-xs text-primary font-medium mt-1">Available now</p>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-      </div>
 
-      <div className="order-7 md:order-3">
-      {/* Location Map + Head Chef Profile side by side */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Location Map */}
-        <Card className="bg-muted/30">
-          <CardContent className="py-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-primary/10 rounded-lg">
-                  <MapPin className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm mb-1">Location</h4>
-                  <p className="text-sm text-muted-foreground">{business.address || "Address not set"}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Bonaire, Caribbean Netherlands</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <GoogleMapsButton 
-                  address={business.address}
-                  latitude={(business as any).latitude}
-                  longitude={(business as any).longitude}
-                  placeName={business.name}
-                  size="sm"
-                />
-                {ownerVerified && onEditLocation && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                    onClick={onEditLocation}
-                    data-testid="button-edit-location"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
+            <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+              <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
+              <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
+              <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
+            </div>
+
+            <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+              <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
+              <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
+              <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
             </div>
           </CardContent>
         </Card>
+        </div>
 
         {/* Head Chef Profile */}
+        <div className="md:order-1">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -973,38 +964,12 @@ export function RestaurantLayout({
             </div>
           </CardContent>
         </Card>
+        </div>
       </div>
       </div>
 
-      <div className="order-2 md:order-4">
-      {/* Latest Updates & Deals */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Latest Updates & Deals</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-            <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
-            <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
-            <p className="text-xs text-primary font-medium mt-1">Available now</p>
-          </div>
 
-          <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
-            <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
-            <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
-            <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
-          </div>
-
-          <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
-            <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
-            <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
-            <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
-          </div>
-        </CardContent>
-      </Card>
-      </div>
-
-      <div className="order-4 md:order-5">
+      <div className="order-3 md:order-5">
       {/* Available Order Types Banner */}
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
@@ -1097,7 +1062,7 @@ export function RestaurantLayout({
       />
       </div>
 
-      <div className="order-3 md:order-8">
+      <div className="order-4 md:order-8">
       {/* Menu Section */}
       {(displayMenuItems.length > 0 || isOwner) && (
         <Card>
@@ -1549,47 +1514,6 @@ export function RestaurantLayout({
       )}
       </div>
 
-      <div className="order-9 md:order-9">
-      {/* Mobile/Tablet Chef/Manager Cards */}
-      <div className="md:hidden space-y-6">
-        {/* Card 3: Head Chef Profile (Mobile) */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Meet Our Head Chef</CardTitle>
-              {ownerVerified && onEditChef && (
-                <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef-mobile">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              {/* Chef Photo (4x6 ratio - left side) */}
-              <div className="w-24 h-36 flex-shrink-0">
-                <img 
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
-                  alt="Head Chef"
-                  className="w-full h-full object-cover rounded-lg"
-                />
-              </div>
-
-              {/* Chef Bio (6x4 ratio - right side) */}
-              <div className="flex-1">
-                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-      </div>
-      </div>
-
       <div className="order-10 md:order-10">
       {/* Photo Gallery */}
       <Card>
@@ -1625,118 +1549,6 @@ export function RestaurantLayout({
               />
             ))}
           </div>
-        </CardContent>
-      </Card>
-      </div>
-
-      <div className="order-11 md:order-11">
-      {/* Customer Reviews - Unified section for all screen sizes */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Customer Reviews</CardTitle>
-              <CardDescription>
-                What our guests are saying
-              </CardDescription>
-            </div>
-            {user && (
-              <Button 
-                size="sm" 
-                onClick={() => setShowReviewForm(true)}
-                data-testid="button-write-review"
-              >
-                <Star className="h-4 w-4 mr-2" />
-                Write a Review
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {reviewStats.total > 0 && (
-            <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
-              <div className="text-center pr-6 border-r border-border">
-                <div className="text-4xl font-bold text-primary">{reviewStats.avg.toFixed(1)}</div>
-                <div className="flex justify-center my-1">
-                  {[1,2,3,4,5].map(star => (
-                    <Star key={star} className={`h-4 w-4 ${star <= Math.round(reviewStats.avg) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground">{reviewStats.total} {reviewStats.total === 1 ? 'review' : 'reviews'}</p>
-              </div>
-              <div className="flex-1 space-y-1">
-                {[5, 4, 3, 2, 1].map(stars => {
-                  const percentage = reviewStats.total > 0 ? (reviewStats.counts[stars] / reviewStats.total) * 100 : 0;
-                  return (
-                    <div key={stars} className="flex items-center gap-2">
-                      <span className="text-xs w-3">{stars}</span>
-                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                        <div className="h-full bg-yellow-400 rounded-full transition-all" style={{ width: `${percentage}%` }} />
-                      </div>
-                      <span className="text-xs text-muted-foreground w-4">{reviewStats.counts[stars]}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {businessReviews.length > 0 ? (
-            <div className="space-y-4">
-              {businessReviews.map((review: any) => {
-                const timeAgo = review.createdAt ? (() => {
-                  const diff = Date.now() - new Date(review.createdAt).getTime();
-                  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                  if (days === 0) return 'Today';
-                  if (days === 1) return '1 day ago';
-                  if (days < 7) return `${days} days ago`;
-                  if (days < 30) return `${Math.floor(days / 7)} week${Math.floor(days / 7) > 1 ? 's' : ''} ago`;
-                  return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
-                })() : '';
-                const initials = review.author?.initials || '??';
-                const displayName = review.author?.fullName || review.author?.username || 'Anonymous';
-                return (
-                  <div key={review.id} className="border-b pb-4 last:border-b-0">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
-                        {review.author?.profilePicture ? (
-                          <img src={review.author.profilePicture} alt={displayName} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-medium text-primary">{initials}</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium">{displayName}</span>
-                          <div className="flex">
-                            {[1,2,3,4,5].map(star => (
-                              <Star key={star} className={`h-4 w-4 ${star <= review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
-                            ))}
-                          </div>
-                        </div>
-                        {timeAgo && <p className="text-sm text-muted-foreground mb-1">{timeAgo}</p>}
-                        {review.comment && <p className="text-sm">{review.comment}</p>}
-                        {review.ownerResponse && (
-                          <div className="mt-3 p-3 bg-muted/50 rounded-lg border-l-4 border-primary">
-                            <p className="text-xs font-medium text-primary mb-1">Owner Response</p>
-                            <p className="text-sm text-muted-foreground">{review.ownerResponse}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <Star className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">No reviews yet. Be the first to share your experience!</p>
-            </div>
-          )}
         </CardContent>
       </Card>
       </div>

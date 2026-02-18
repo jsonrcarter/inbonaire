@@ -5861,6 +5861,8 @@ app.post("/api/business/setup", async (req, res) => {
         userEmail: req.user.email || '',
         feedbackText: req.body.message,
         rating: req.body.rating,
+        feedbackType: req.body.feedbackType || 'general',
+        category: req.body.category || 'other',
       });
       
       const feedback = await storage.createUserFeedback(feedbackData);
@@ -5876,6 +5878,43 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ message: "Invalid feedback data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to submit feedback" });
+    }
+  });
+
+  app.get("/api/feedback", authMiddleware, async (req, res) => {
+    try {
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const { desc } = await import("drizzle-orm");
+      const { userFeedback } = await import("@shared/schema");
+      const allFeedback = await db.select().from(userFeedback).orderBy(desc(userFeedback.createdAt));
+      res.json(allFeedback);
+    } catch (error) {
+      console.error("Error fetching feedback:", error);
+      res.status(500).json({ message: "Failed to fetch feedback" });
+    }
+  });
+
+  app.patch("/api/feedback/:id/status", authMiddleware, async (req, res) => {
+    try {
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const { eq } = await import("drizzle-orm");
+      const { userFeedback } = await import("@shared/schema");
+      const { status, adminNotes } = req.body;
+      const updateData: any = {};
+      if (status) updateData.status = status;
+      if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
+      const [updated] = await db.update(userFeedback).set(updateData).where(eq(userFeedback.id, parseInt(req.params.id))).returning();
+      if (!updated) return res.status(404).json({ message: "Feedback not found" });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating feedback:", error);
+      res.status(500).json({ message: "Failed to update feedback" });
     }
   });
 
