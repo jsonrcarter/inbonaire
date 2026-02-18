@@ -510,7 +510,7 @@ export function RetailLayout({
 
         {/* New Products Card - Order 3 on mobile */}
         {displayNewProducts.length > 0 && (
-          <div className="order-3 sm:order-3 mt-6">
+          <div className="order-4 sm:order-3 mt-6">
             <Card>
               <CardHeader>
                 <CardTitle>New Products</CardTitle>
@@ -568,7 +568,7 @@ export function RetailLayout({
         )}
 
         {/* Search Bar - Order 3 on mobile */}
-        <div className="order-4 sm:order-4 mt-6">
+        <div className="order-5 sm:order-4 mt-6">
           <Card>
             <CardContent className="p-4">
               <div className="relative">
@@ -585,7 +585,7 @@ export function RetailLayout({
         </div>
 
         {/* Products Section with Filters - Order 4 on mobile */}
-        <div className="order-5 sm:order-5 mt-6">
+        <div className="order-6 sm:order-5 mt-6">
           <div className="space-y-4">
             {/* Category Tabs */}
             <div className="flex justify-center items-center w-full">
@@ -987,8 +987,8 @@ export function RetailLayout({
           </div>
         </div>
 
-        {/* About Us and Business Hours Cards - Order 5 on mobile (pushed down) */}
-        <div className="order-6 sm:order-1 mt-6 sm:mt-0">
+        {/* About Us and Business Hours Cards */}
+        <div className="order-3 sm:order-1 mt-6 sm:mt-0">
           <div className="grid md:grid-cols-2 gap-6">
         {/* About Us */}
         <Card>

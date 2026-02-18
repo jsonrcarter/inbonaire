@@ -446,7 +446,7 @@ export function ServiceLayout({
       <div className="flex flex-col gap-6">
 
       {/* Action Buttons */}
-      <div className="order-5 md:order-1">
+      <div className="order-6 md:order-1">
       <div className="flex flex-wrap gap-3 justify-center">
         {business.bookingsEnabled && (
           <Button 
@@ -471,7 +471,7 @@ export function ServiceLayout({
       </div>
 
       {/* About Us and Business Hours Cards */}
-      <div className="order-6 md:order-2">
+      <div className="order-7 md:order-2">
       <div className="grid md:grid-cols-2 gap-6">
         {/* About Us (merged with Features & Highlights) */}
         <Card>
@@ -553,7 +553,7 @@ export function ServiceLayout({
       </div>
 
       {/* Location & Contact Info - Merged Card */}
-      <div className="order-7 md:order-3">
+      <div className="order-8 md:order-3">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -633,7 +633,7 @@ export function ServiceLayout({
       </div>
 
       {/* Manager/Owner */}
-      <div className="order-8 md:order-4">
+      <div className="order-9 md:order-4">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -707,7 +707,7 @@ export function ServiceLayout({
       </div>
 
       {/* New Products/Services Card */}
-      <div className="order-4 md:order-7">
+      <div className="order-5 md:order-7">
       {displayProducts.length > 0 && (
         <Card>
           <CardHeader>
@@ -764,7 +764,7 @@ export function ServiceLayout({
       </div>
 
       {/* Available Order Types Banner */}
-      <div className="order-3 md:order-8">
+      <div className="order-4 md:order-8">
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Calendar, label: 'Booking', available: (business as any).hasBookingCalendar === true },
@@ -806,7 +806,7 @@ export function ServiceLayout({
       </div>
 
       {/* Services Section */}
-      <div className="order-9 md:order-9">
+      <div className="order-3 md:order-9">
       {(services.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
