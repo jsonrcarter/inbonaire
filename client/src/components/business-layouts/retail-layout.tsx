@@ -410,7 +410,7 @@ export function RetailLayout({
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Hero Section with Profile Photo */}
+      {/* Hero Banner */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
         <img 
           src={business.imageUrl}
@@ -418,7 +418,6 @@ export function RetailLayout({
           className="w-full h-full object-cover"
         />
 
-        {/* Edit Hero Button - Owner Only */}
         {isOwner && onEditHero && (
           <Button 
             variant="secondary" 
@@ -432,10 +431,24 @@ export function RetailLayout({
           </Button>
         )}
 
-        {/* Profile Photo Thumbnail - Centered */}
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="relative group/logo">
-            <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+          onClick={handleToggleFavorite}
+          disabled={toggleFavoriteMutation.isPending}
+        >
+          <Heart 
+            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
+          />
+        </Button>
+      </div>
+
+      {/* Profile Photo & Business Name - Below Banner */}
+      <div className="relative -mt-12 mb-2">
+        <div className="flex flex-row items-center justify-center gap-4 md:flex-col md:gap-1">
+          <div className="relative group/logo flex-shrink-0">
+            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
               <img 
                 src={business.profileImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=200&h=200&fit=crop&auto=format&q=80"}
                 alt={`${business.name} profile`}
@@ -454,27 +467,12 @@ export function RetailLayout({
               </Button>
             )}
           </div>
-        </div>
-
-        {/* Favorite Heart Button */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
-          onClick={handleToggleFavorite}
-          disabled={toggleFavoriteMutation.isPending}
-        >
-          <Heart 
-            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
-          />
-        </Button>
-      </div>
-
-      {/* Business Name - Below Banner */}
-      <div className="text-center py-4">
-        <div className="flex items-center justify-center gap-2">
-          <h1 className="text-3xl font-bold">{business.name}</h1>
-          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+          <div className="text-left md:text-center pt-6 md:pt-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl md:text-3xl font-bold">{business.name}</h1>
+              <PremiumTag isPremium={business.isPremium || false} size="lg" />
+            </div>
+          </div>
         </div>
       </div>
 

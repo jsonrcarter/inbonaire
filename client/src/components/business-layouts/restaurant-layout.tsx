@@ -630,7 +630,7 @@ export function RestaurantLayout({
         </Button>
       )}
 
-      {/* Hero Section with Profile Photo */}
+      {/* Hero Banner */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
         <img 
           src={business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=80"}
@@ -638,7 +638,6 @@ export function RestaurantLayout({
           className="w-full h-full object-cover"
         />
         
-        {/* Video Play Button - When video is enabled */}
         {business.videoEnabled && business.videoUrl && (
           <Button 
             variant="secondary" 
@@ -652,7 +651,6 @@ export function RestaurantLayout({
           </Button>
         )}
         
-        {/* Edit Hero Button - Owner Only */}
         {ownerVerified && onEditHero && (
           <Button 
             variant="secondary" 
@@ -666,10 +664,24 @@ export function RestaurantLayout({
           </Button>
         )}
 
-        {/* Profile Photo Thumbnail - Centered */}
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="relative group/logo">
-            <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+          onClick={handleToggleFavorite}
+          disabled={toggleFavoriteMutation.isPending}
+        >
+          <Heart 
+            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
+          />
+        </Button>
+      </div>
+
+      {/* Profile Photo & Business Name - Below Banner */}
+      <div className="relative -mt-12 mb-2">
+        <div className="flex flex-row items-center justify-center gap-4 md:flex-col md:gap-1">
+          <div className="relative group/logo flex-shrink-0">
+            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
               <img 
                 src={business.logoUrl || business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=200&h=200&fit=crop&auto=format&q=80"}
                 alt={`${business.name} logo`}
@@ -688,47 +700,31 @@ export function RestaurantLayout({
               </Button>
             )}
           </div>
-        </div>
-
-        {/* Favorite Heart Button */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
-          onClick={handleToggleFavorite}
-          disabled={toggleFavoriteMutation.isPending}
-        >
-          <Heart 
-            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
-          />
-        </Button>
-      </div>
-
-      {/* Business Name - Below Banner */}
-      <div className="text-center py-4">
-        <div className="flex items-center justify-center gap-2">
-          <h1 className="text-3xl font-bold">{business.name}</h1>
-          <PremiumTag isPremium={business.isPremium || false} size="lg" />
-          {/* Price Range Badge */}
-          {business.priceRange && (
-            <div className="relative group/price inline-flex items-center">
-              <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20 font-semibold">
-                <DollarSign className="h-3 w-3 mr-0.5" />
-                {business.priceRange}
-              </Badge>
-              {ownerVerified && onEditPriceRange && (
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  className="h-6 w-6 p-0 ml-1 opacity-0 group-hover/price:opacity-100 transition-opacity"
-                  onClick={onEditPriceRange}
-                  data-testid="button-edit-price-range"
-                >
-                  <Pencil className="h-3 w-3" />
-                </Button>
+          <div className="text-left md:text-center pt-6 md:pt-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl md:text-3xl font-bold">{business.name}</h1>
+              <PremiumTag isPremium={business.isPremium || false} size="lg" />
+              {business.priceRange && (
+                <div className="relative group/price inline-flex items-center">
+                  <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20 font-semibold">
+                    <DollarSign className="h-3 w-3 mr-0.5" />
+                    {business.priceRange}
+                  </Badge>
+                  {ownerVerified && onEditPriceRange && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      className="h-6 w-6 p-0 ml-1 opacity-0 group-hover/price:opacity-100 transition-opacity"
+                      onClick={onEditPriceRange}
+                      data-testid="button-edit-price-range"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          </div>
         </div>
         {/* Feature Badges */}
         <div className="flex items-center justify-center gap-2 mt-2">
