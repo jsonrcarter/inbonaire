@@ -446,7 +446,7 @@ export function RetailLayout({
 
       {/* Profile Photo & Business Name - Below Banner */}
       <div className="relative -mt-12 mb-2">
-        <div className="flex flex-row items-center justify-center gap-4 md:flex-col md:gap-1">
+        <div className="flex flex-row items-center justify-center gap-4">
           <div className="relative group/logo flex-shrink-0">
             <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
               <img 
