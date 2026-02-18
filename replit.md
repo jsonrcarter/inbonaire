@@ -5,6 +5,7 @@ inBonaire is a comprehensive local marketplace platform for Bonaire, connecting 
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+- **No social media links**: Do NOT add social media link sections/fields to any business profile pages or dashboards. This has been explicitly rejected multiple times.
 
 ### Speed Commands
 - **c41**: Refresh and restart all servers and databases to make sure updates are running for deployment

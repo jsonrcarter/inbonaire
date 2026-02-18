@@ -77,7 +77,6 @@ import {
   KeyFeaturesEditor,
   ChefProfileEditor,
   LogoEditor,
-  SocialMediaEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -137,7 +136,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
-  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
 
   const { data: menuItems = [] } = useQuery<any[]>({
     queryKey: [`/api/menu-items/${business?.id}`],
@@ -729,18 +727,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                     <Image className="h-4 w-4" />
                     Edit Cover Image
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    className="justify-start gap-2 sm:col-span-2"
-                    onClick={() => setIsSocialMediaEditorOpen(true)}
-                  >
-                    <Globe className="h-4 w-4" />
-                    Social Media Links
-                  </Button>
                 </div>
                 <div className="pt-2 border-t">
                   <p className="text-sm text-muted-foreground">
-                    Add your logo, cover image, and social media links to make your business page stand out.
+                    Add your logo and cover image to make your business page stand out.
                   </p>
                 </div>
               </CardContent>
@@ -1012,14 +1002,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         />
       )}
 
-      {isSocialMediaEditorOpen && business && (
-        <SocialMediaEditor
-          open={isSocialMediaEditorOpen}
-          onOpenChange={setIsSocialMediaEditorOpen}
-          businessId={business.id}
-          currentSocialMedia={business.socialMedia || {}}
-        />
-      )}
     </div>
   );
 }

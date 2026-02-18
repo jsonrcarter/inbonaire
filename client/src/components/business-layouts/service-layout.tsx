@@ -44,8 +44,6 @@ import {
   Lock,
   Mail,
   ExternalLink,
-  Facebook,
-  Instagram,
   Sparkles,
   Navigation
 } from "lucide-react";
@@ -96,12 +94,6 @@ interface ServiceLayoutProps {
     bookingsEnabled?: boolean;
     latitude?: number;
     longitude?: number;
-    socialMedia?: {
-      facebook?: string;
-      instagram?: string;
-      twitter?: string;
-      linkedin?: string;
-    };
     features?: string[];
     managerName?: string;
     managerBio?: string;
@@ -124,7 +116,6 @@ interface ServiceLayoutProps {
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
-  onEditSocialMedia?: () => void;
   onEditLogo?: () => void;
   onEditManager?: () => void;
 }
@@ -148,7 +139,6 @@ export function ServiceLayout({
   onEditOrderTypes,
   onEditPriceRange,
   onEditLocation,
-  onEditSocialMedia,
   onEditLogo,
   onEditManager
 }: ServiceLayoutProps) {

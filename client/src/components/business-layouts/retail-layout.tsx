@@ -42,9 +42,6 @@ import {
   Store,
   ShoppingBag,
   Gift,
-  Facebook,
-  Instagram,
-  Twitter,
   X,
   Trash2
 } from "lucide-react";
@@ -147,7 +144,6 @@ interface RetailLayoutProps {
   onEditLogo?: () => void;
   onEditManager?: () => void;
   onEditFeatures?: () => void;
-  onEditSocialMedia?: () => void;
 }
 
 export function RetailLayout({ 

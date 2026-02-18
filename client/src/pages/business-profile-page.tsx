@@ -22,7 +22,6 @@ import {
   TakeoutEditor,
   PriceRangeEditor,
   LocationEditor,
-  SocialMediaEditor,
   LogoEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
@@ -44,7 +43,6 @@ export default function BusinessProfilePage() {
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
-  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
@@ -117,7 +115,6 @@ export default function BusinessProfilePage() {
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
@@ -269,15 +266,6 @@ export default function BusinessProfilePage() {
         currentAddress={business.address || ""}
         currentLatitude={business.latitude}
         currentLongitude={business.longitude}
-      />
-      <SocialMediaEditor
-        open={isSocialMediaEditorOpen}
-        onOpenChange={setIsSocialMediaEditorOpen}
-        businessId={business.id}
-        currentFacebook={business.facebookUrl || ""}
-        currentInstagram={business.instagramUrl || ""}
-        currentTwitter={business.twitterUrl || ""}
-        currentWebsite={business.website || ""}
       />
       {businessType === "RESTAURANT" && (
         <TakeoutEditor

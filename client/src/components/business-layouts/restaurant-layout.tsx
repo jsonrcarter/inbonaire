@@ -28,7 +28,6 @@ import {
   ShoppingBag,
   Calendar,
   Navigation,
-  Globe,
   X as CloseIcon,
   Store,
   Gift,
@@ -48,9 +47,6 @@ import {
   Settings2,
   Leaf,
   Ban,
-  Facebook,
-  Instagram,
-  ExternalLink,
   Truck,
   Package
 } from "lucide-react";
@@ -160,7 +156,6 @@ interface RestaurantLayoutProps {
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
-  onEditSocialMedia?: () => void;
   onEditTakeout?: () => void;
   onEditLogo?: () => void;
   onEditManager?: () => void;
@@ -235,7 +230,6 @@ export function RestaurantLayout({
   onEditOrderTypes,
   onEditPriceRange,
   onEditLocation,
-  onEditSocialMedia,
   onEditTakeout,
   onEditLogo,
   onEditManager
@@ -770,111 +764,43 @@ export function RestaurantLayout({
         )}
       </div>
 
-      {/* Location & Social Media Quick Info */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Location Card */}
-        <Card className="bg-muted/30">
-          <CardContent className="py-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-primary/10 rounded-lg">
-                  <MapPin className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm mb-1">Location</h4>
-                  <p className="text-sm text-muted-foreground">{business.address || "Address not set"}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Bonaire, Caribbean Netherlands</p>
-                </div>
+      {/* Location */}
+      <Card className="bg-muted/30">
+        <CardContent className="py-4">
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <MapPin className="h-5 w-5 text-primary" />
               </div>
-              <div className="flex items-center gap-1">
-                <GoogleMapsButton 
-                  address={business.address}
-                  latitude={(business as any).latitude}
-                  longitude={(business as any).longitude}
-                  placeName={business.name}
-                  size="sm"
-                />
-                {ownerVerified && onEditLocation && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                    onClick={onEditLocation}
-                    data-testid="button-edit-location"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                )}
+              <div>
+                <h4 className="font-medium text-sm mb-1">Location</h4>
+                <p className="text-sm text-muted-foreground">{business.address || "Address not set"}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Bonaire, Caribbean Netherlands</p>
               </div>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Social Media Card */}
-        <Card className="bg-muted/30">
-          <CardContent className="py-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-blue-500/10 rounded-lg">
-                  <Globe className="h-5 w-5 text-blue-500" />
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-medium text-sm mb-2">Connect With Us</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {(business as any).facebookUrl && (
-                      <a 
-                        href={(business as any).facebookUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 rounded-full text-xs font-medium transition-colors"
-                      >
-                        <Facebook className="h-3.5 w-3.5" />
-                        Facebook
-                      </a>
-                    )}
-                    {(business as any).instagramUrl && (
-                      <a 
-                        href={(business as any).instagramUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-pink-600/10 hover:bg-pink-600/20 text-pink-600 rounded-full text-xs font-medium transition-colors"
-                      >
-                        <Instagram className="h-3.5 w-3.5" />
-                        Instagram
-                      </a>
-                    )}
-                    {business.website && (
-                      <a 
-                        href={business.website} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-600/10 hover:bg-gray-600/20 text-gray-600 dark:text-gray-300 rounded-full text-xs font-medium transition-colors"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        Website
-                      </a>
-                    )}
-                    {!(business as any).facebookUrl && !(business as any).instagramUrl && !business.website && (
-                      <span className="text-sm text-muted-foreground">No social links added</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {ownerVerified && onEditSocialMedia && (
+            <div className="flex items-center gap-1">
+              <GoogleMapsButton 
+                address={business.address}
+                latitude={(business as any).latitude}
+                longitude={(business as any).longitude}
+                placeName={business.name}
+                size="sm"
+              />
+              {ownerVerified && onEditLocation && (
                 <Button 
                   variant="ghost" 
                   size="sm"
                   className="h-8 w-8 p-0"
-                  onClick={onEditSocialMedia}
-                  data-testid="button-edit-social-media"
+                  onClick={onEditLocation}
+                  data-testid="button-edit-location"
                 >
                   <Pencil className="h-4 w-4" />
                 </Button>
               )}
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Desktop Layout: All 4 cards in 2x2 grid */}
       <div className="hidden lg:block space-y-6">

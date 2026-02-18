@@ -29,7 +29,6 @@ import {
   ChefProfileEditor,
   PriceRangeEditor,
   LocationEditor,
-  SocialMediaEditor,
   TakeoutEditor
 } from "@/components/profile-editors";
 import { 
@@ -101,7 +100,6 @@ export default function BusinessDetailPage() {
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
-  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
@@ -466,7 +464,6 @@ export default function BusinessDetailPage() {
             onEditChef={() => setIsChefEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
           />
         );
@@ -544,7 +541,6 @@ export default function BusinessDetailPage() {
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
           />
@@ -569,7 +565,6 @@ export default function BusinessDetailPage() {
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
           />
@@ -724,13 +719,6 @@ export default function BusinessDetailPage() {
             businessId={business.id}
             currentLatitude={business.latitude}
             currentLongitude={business.longitude}
-          />
-
-          <SocialMediaEditor
-            open={isSocialMediaEditorOpen}
-            onOpenChange={setIsSocialMediaEditorOpen}
-            businessId={business.id}
-            currentSocialMedia={business.socialMedia || {}}
           />
 
           {business.businessType === 'RESTAURANT' && (
