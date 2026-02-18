@@ -738,21 +738,6 @@ export function RestaurantLayout({
             </div>
           </div>
         </div>
-        {/* Feature Badges */}
-        <div className="flex items-center justify-center gap-2 mt-2">
-          {(business as any).bookingsEnabled && (
-            <Badge variant="outline" className="text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-900/20">
-              <Calendar className="h-3 w-3 mr-1" />
-              Reservations
-            </Badge>
-          )}
-          {(business as any).tabsEnabled && (
-            <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20">
-              <Users className="h-3 w-3 mr-1" />
-              Open Tab
-            </Badge>
-          )}
-        </div>
       </div>
 
       {/* Action Buttons */}
@@ -778,328 +763,15 @@ export function RestaurantLayout({
         )}
       </div>
 
-      {/* Location */}
-      <Card className="bg-muted/30">
-        <CardContent className="py-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-start gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <MapPin className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-medium text-sm mb-1">Location</h4>
-                <p className="text-sm text-muted-foreground">{business.address || "Address not set"}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Bonaire, Caribbean Netherlands</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <GoogleMapsButton 
-                address={business.address}
-                latitude={(business as any).latitude}
-                longitude={(business as any).longitude}
-                placeName={business.name}
-                size="sm"
-              />
-              {ownerVerified && onEditLocation && (
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  className="h-8 w-8 p-0"
-                  onClick={onEditLocation}
-                  data-testid="button-edit-location"
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Desktop Layout: All 4 cards in 2x2 grid */}
-      <div className="hidden lg:block space-y-6">
-        <div className="grid grid-cols-2 gap-6">
-          {/* Card 1: Restaurant Description (Left) */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>About Our Restaurant</CardTitle>
-                {ownerVerified && onEditAbout && (
-                  <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-muted-foreground leading-relaxed">
-                {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
-              </p>
-
-              {/* Opening Hours */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4" />
-                    <h4 className="font-medium">Opening Hours</h4>
-                  </div>
-                  {ownerVerified && onEditHours && (
-                    <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
-                      <Pencil className="h-4 w-4 mr-1" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                  )}
-                </div>
-                <div className="space-y-1 text-sm">
-                  {business.operatingHours && Object.keys(business.operatingHours).length > 0 ? (
-                    Object.entries(business.operatingHours).map(([day, hours]) => (
-                      <div key={day} className="flex justify-between">
-                        <span>{day}</span>
-                        <span>{hours.closed ? 'Closed' : `${hours.open} - ${hours.close}`}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <>
-                      <div className="flex justify-between">
-                        <span>Monday - Friday</span>
-                        <span>11:00 AM - 10:00 PM</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Saturday</span>
-                        <span>10:00 AM - 11:00 PM</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Sunday</span>
-                        <span>10:00 AM - 9:00 PM</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: Location & Reviews - Combined (Right) */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Location & Reviews</CardTitle>
-                  <CardDescription>What our guests are saying</CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                  {user && (
-                    <Button 
-                      size="sm" 
-                      onClick={() => setShowReviewForm(true)}
-                      data-testid="button-write-review-desktop"
-                    >
-                      <Star className="h-4 w-4 mr-2" />
-                      Write a Review
-                    </Button>
-                  )}
-                  {ownerVerified && onEditContact && (
-                    <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
-                      <Pencil className="h-4 w-4 mr-1" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Location Info */}
-              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                <div>
-                  <p className="text-sm font-medium">{business.address}</p>
-                  <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
-                </div>
-                <GoogleMapsButton 
-                  address={business.address}
-                  latitude={business.latitude}
-                  longitude={business.longitude}
-                  placeName={business.name}
-                />
-              </div>
-
-              {/* Rating Summary with 1-5 Star Breakdown */}
-              <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
-                {/* Overall Rating */}
-                <div className="text-center pr-6 border-r border-border">
-                  <div className="text-4xl font-bold text-primary">4.7</div>
-                  <div className="flex justify-center my-1">
-                    {[1,2,3,4,5].map(star => (
-                      <Star key={star} className={`h-4 w-4 ${star <= 4 ? 'fill-yellow-400 text-yellow-400' : 'fill-yellow-400/50 text-yellow-400/50'}`} />
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground">3 reviews</p>
-                </div>
-                
-                {/* Star Breakdown Bars */}
-                <div className="flex-1 space-y-1">
-                  {[5, 4, 3, 2, 1].map(stars => {
-                    const counts: Record<number, number> = { 5: 2, 4: 1, 3: 0, 2: 0, 1: 0 };
-                    const percentage = (counts[stars] / 3) * 100;
-                    return (
-                      <div key={stars} className="flex items-center gap-2">
-                        <span className="text-xs w-3">{stars}</span>
-                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                          <div 
-                            className="h-full bg-yellow-400 rounded-full transition-all"
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted-foreground w-4">{counts[stars]}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Full Customer Reviews */}
-              <div className="space-y-4">
-                <div className="border-b pb-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-sm font-medium text-primary">MK</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium">Maria K.</span>
-                        <div className="flex">
-                          {[1,2,3,4,5].map(star => (
-                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                          ))}
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
-                      <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-b pb-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-sm font-medium text-primary">JD</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium">John D.</span>
-                        <div className="flex">
-                          {[1,2,3,4].map(star => (
-                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                          ))}
-                          <Star className="h-4 w-4 text-gray-300" />
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
-                      <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pb-2">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-sm font-medium text-primary">SL</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium">Sarah L.</span>
-                        <div className="flex">
-                          {[1,2,3,4,5].map(star => (
-                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                          ))}
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
-                      <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid grid-cols-2 gap-6">
-          {/* Card 3: Head Chef Profile (Desktop) */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Meet Our Head Chef</CardTitle>
-                {ownerVerified && onEditChef && (
-                  <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                {/* Chef Photo (4x6 ratio - left side) */}
-                <div className="w-24 h-36 flex-shrink-0">
-                  <img 
-                    src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
-                    alt="Head Chef"
-                    className="w-full h-full object-cover rounded-lg"
-                  />
-                </div>
-
-                {/* Chef Bio (6x4 ratio - right side) */}
-                <div className="flex-1">
-                  <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-        </div>
-
-        <div className="grid grid-cols-2 gap-6">
-          <Card className="col-span-2">
-            <CardHeader>
-              <CardTitle>Latest Updates & Deals</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-                <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
-                <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
-                <p className="text-xs text-primary font-medium mt-1">Available now</p>
-              </div>
-
-              <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
-                <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
-                <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
-                <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
-              </div>
-
-              <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
-                <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
-                <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
-                <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      {/* Mobile/Tablet Layout: Only Cards 1 & 4 visible before menu */}
-      <div className="lg:hidden space-y-6">
-        {/* Card 1: Restaurant Description */}
+      {/* Restaurant Description + Location & Reviews side by side */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Restaurant Description */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>About Our Restaurant</CardTitle>
               {ownerVerified && onEditAbout && (
-                <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about-mobile">
+                <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
                   <Pencil className="h-4 w-4 mr-1" />
                   <span className="hidden sm:inline">Edit</span>
                 </Button>
@@ -1133,7 +805,7 @@ export function RestaurantLayout({
                   <h4 className="font-medium">Opening Hours</h4>
                 </div>
                 {ownerVerified && onEditHours && (
-                  <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours-mobile">
+                  <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
                     <Pencil className="h-4 w-4 mr-1" />
                     <span className="hidden sm:inline">Edit</span>
                   </Button>
@@ -1168,32 +840,252 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
 
-        {/* Card 4: Latest Updates & Promos */}
+        {/* Location & Reviews */}
         <Card>
           <CardHeader>
-            <CardTitle>Latest Updates & Deals</CardTitle>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Location & Reviews</CardTitle>
+                <CardDescription>What our guests are saying</CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                {user && (
+                  <Button 
+                    size="sm" 
+                    onClick={() => setShowReviewForm(true)}
+                    data-testid="button-write-review-desktop"
+                  >
+                    <Star className="h-4 w-4 mr-2" />
+                    Write a Review
+                  </Button>
+                )}
+                {ownerVerified && onEditContact && (
+                  <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-              <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
-              <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
-              <p className="text-xs text-primary font-medium mt-1">Available now</p>
+          <CardContent className="space-y-6">
+            {/* Location Info */}
+            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+              <div>
+                <p className="text-sm font-medium">{business.address}</p>
+                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+              </div>
+              <GoogleMapsButton 
+                address={business.address}
+                latitude={(business as any).latitude}
+                longitude={(business as any).longitude}
+                placeName={business.name}
+              />
             </div>
 
-            <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
-              <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
-              <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
-              <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
+            {/* Rating Summary with 1-5 Star Breakdown */}
+            <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
+              {/* Overall Rating */}
+              <div className="text-center pr-6 border-r border-border">
+                <div className="text-4xl font-bold text-primary">4.7</div>
+                <div className="flex justify-center my-1">
+                  {[1,2,3,4,5].map(star => (
+                    <Star key={star} className={`h-4 w-4 ${star <= 4 ? 'fill-yellow-400 text-yellow-400' : 'fill-yellow-400/50 text-yellow-400/50'}`} />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">3 reviews</p>
+              </div>
+              
+              {/* Star Breakdown Bars */}
+              <div className="flex-1 space-y-1">
+                {[5, 4, 3, 2, 1].map(stars => {
+                  const counts: Record<number, number> = { 5: 2, 4: 1, 3: 0, 2: 0, 1: 0 };
+                  const percentage = (counts[stars] / 3) * 100;
+                  return (
+                    <div key={stars} className="flex items-center gap-2">
+                      <span className="text-xs w-3">{stars}</span>
+                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-yellow-400 rounded-full transition-all"
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-muted-foreground w-4">{counts[stars]}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
-              <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
-              <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
-              <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
+            {/* Full Customer Reviews */}
+            <div className="space-y-4">
+              <div className="border-b pb-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-medium text-primary">MK</span>
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium">Maria K.</span>
+                      <div className="flex">
+                        {[1,2,3,4,5].map(star => (
+                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
+                    <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-b pb-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-medium text-primary">JD</span>
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium">John D.</span>
+                      <div className="flex">
+                        {[1,2,3,4].map(star => (
+                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                        ))}
+                        <Star className="h-4 w-4 text-gray-300" />
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
+                    <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pb-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-medium text-primary">SL</span>
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium">Sarah L.</span>
+                      <div className="flex">
+                        {[1,2,3,4,5].map(star => (
+                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
+                    <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Location Map + Head Chef Profile side by side */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Location Map */}
+        <Card className="bg-muted/30">
+          <CardContent className="py-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-primary/10 rounded-lg">
+                  <MapPin className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h4 className="font-medium text-sm mb-1">Location</h4>
+                  <p className="text-sm text-muted-foreground">{business.address || "Address not set"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Bonaire, Caribbean Netherlands</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <GoogleMapsButton 
+                  address={business.address}
+                  latitude={(business as any).latitude}
+                  longitude={(business as any).longitude}
+                  placeName={business.name}
+                  size="sm"
+                />
+                {ownerVerified && onEditLocation && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    onClick={onEditLocation}
+                    data-testid="button-edit-location"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Head Chef Profile */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Meet Our Head Chef</CardTitle>
+              {ownerVerified && onEditChef && (
+                <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              {/* Chef Photo (4x6 ratio - left side) */}
+              <div className="w-24 h-36 flex-shrink-0">
+                <img 
+                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
+                  alt="Head Chef"
+                  className="w-full h-full object-cover rounded-lg"
+                />
+              </div>
+
+              {/* Chef Bio (6x4 ratio - right side) */}
+              <div className="flex-1">
+                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Latest Updates & Deals */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Latest Updates & Deals</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
+            <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
+            <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
+            <p className="text-xs text-primary font-medium mt-1">Available now</p>
+          </div>
+
+          <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+            <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
+            <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
+            <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
+          </div>
+
+          <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+            <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
+            <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
+            <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Available Order Types Banner */}
       {(() => {
@@ -1780,7 +1672,7 @@ export function RestaurantLayout({
       )}
 
       {/* Mobile/Tablet Chef/Manager Cards */}
-      <div className="lg:hidden space-y-6">
+      <div className="md:hidden space-y-6">
         {/* Card 3: Head Chef Profile (Mobile) */}
         <Card>
           <CardHeader>
@@ -1855,83 +1747,6 @@ export function RestaurantLayout({
         </CardContent>
       </Card>
 
-      {/* Mobile/Tablet Cards - Cards 2 & 3 appear here on smaller screens */}
-      <div className="lg:hidden space-y-6">
-        {/* Card 2: Location & Reviews (Mobile) */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Location & Reviews</CardTitle>
-              {ownerVerified && onEditContact && (
-                <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact-mobile">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Location Info */}
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium">{business.address}</p>
-                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => {
-                const lat = business.address ? encodeURIComponent(business.address) : '12.1784,-68.2385';
-                window.open(`https://www.google.com/maps/search/?api=1&query=${lat}`, '_blank');
-              }}>
-                <MapPin className="h-4 w-4 mr-1" />
-                View Map
-              </Button>
-            </div>
-
-            {/* Top 3 Reviews */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium">Recent Reviews</h4>
-
-              <div className="space-y-2">
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs font-medium">Maria K.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
-                </div>
-
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs font-medium">John D.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
-                </div>
-
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                      <Star className="h-3 w-3 text-gray-300" />
-                    </div>
-                    <span className="text-xs font-medium">Sarah L.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
 
       {/* Customer Reviews - Mobile Only (hidden on tablet/desktop as it's combined in Location & Reviews) */}
       <Card className="md:hidden">
