@@ -170,27 +170,14 @@ export default function SupportDashboardPage() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [businessSearchQuery, setBusinessSearchQuery] = useState("");
 
+  const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedUserSearch(userSearchQuery);
     }, 300);
     return () => clearTimeout(timer);
   }, [userSearchQuery]);
-
-  if (!user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role)) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Card className="w-96">
-          <CardContent className="pt-6 text-center">
-            <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-            <h2 className="text-xl font-semibold mb-2">{t('support.accessDenied', 'Access Denied')}</h2>
-            <p className="text-muted-foreground mb-4">{t('support.noPermission', "You don't have permission to access the support dashboard.")}</p>
-            <Button onClick={() => setLocation("/")} data-testid="button-go-home">{t('common.goBack', 'Go Home')}</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   const { data: tickets = [], isLoading: ticketsLoading, refetch: refetchTickets } = useQuery<SupportTicket[]>({
     queryKey: ['/api/support/tickets', statusFilter],
@@ -199,7 +186,8 @@ export default function SupportDashboardPage() {
       const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch tickets');
       return res.json();
-    }
+    },
+    enabled: hasAccess
   });
 
   const { data: messages = [], refetch: refetchMessages } = useQuery<ChatMessage[]>({
@@ -210,11 +198,12 @@ export default function SupportDashboardPage() {
       if (!res.ok) throw new Error('Failed to fetch messages');
       return res.json();
     },
-    enabled: !!selectedTicket
+    enabled: hasAccess && !!selectedTicket
   });
 
   const { data: articles = [], isLoading: articlesLoading } = useQuery<KnowledgeBaseArticle[]>({
-    queryKey: ['/api/knowledge-base/admin/articles']
+    queryKey: ['/api/knowledge-base/admin/articles'],
+    enabled: hasAccess
   });
 
   const { data: stats } = useQuery<SupportStats>({
@@ -223,7 +212,8 @@ export default function SupportDashboardPage() {
       const res = await fetch('/api/support/stats', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch stats');
       return res.json();
-    }
+    },
+    enabled: hasAccess
   });
 
   const { data: userSearchResults = [], isLoading: userSearchLoading } = useQuery<LookupUser[]>({
@@ -233,7 +223,7 @@ export default function SupportDashboardPage() {
       if (!res.ok) throw new Error('Failed to search users');
       return res.json();
     },
-    enabled: debouncedUserSearch.length >= 2
+    enabled: hasAccess && debouncedUserSearch.length >= 2
   });
 
   const { data: userDetailData, isLoading: userDetailLoading } = useQuery<UserDetail>({
@@ -243,7 +233,7 @@ export default function SupportDashboardPage() {
       if (!res.ok) throw new Error('Failed to fetch user details');
       return res.json();
     },
-    enabled: !!selectedUserDetail
+    enabled: hasAccess && !!selectedUserDetail
   });
 
   const { data: orders = [], isLoading: ordersLoading } = useQuery<any[]>({
@@ -255,7 +245,8 @@ export default function SupportDashboardPage() {
       const res = await fetch(`/api/support/orders?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch orders');
       return res.json();
-    }
+    },
+    enabled: hasAccess
   });
 
   const { data: businesses = [], isLoading: businessesLoading } = useQuery<SupportBusiness[]>({
@@ -266,7 +257,8 @@ export default function SupportDashboardPage() {
       const res = await fetch(`/api/support/businesses?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch businesses');
       return res.json();
-    }
+    },
+    enabled: hasAccess
   });
 
   const sendMessageMutation = useMutation({
@@ -315,7 +307,8 @@ export default function SupportDashboardPage() {
   });
 
   const { data: cannedResponses = [], isLoading: cannedLoading } = useQuery<any[]>({
-    queryKey: ['/api/support/canned-responses']
+    queryKey: ['/api/support/canned-responses'],
+    enabled: hasAccess
   });
 
   const createCannedMutation = useMutation({
@@ -345,6 +338,21 @@ export default function SupportDashboardPage() {
       toast({ title: "Failed to delete canned response", variant: "destructive" });
     }
   });
+
+  if (!hasAccess) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Card className="w-96">
+          <CardContent className="pt-6 text-center">
+            <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+            <h2 className="text-xl font-semibold mb-2">{t('support.accessDenied', 'Access Denied')}</h2>
+            <p className="text-muted-foreground mb-4">{t('support.noPermission', "You don't have permission to access the support dashboard.")}</p>
+            <Button onClick={() => setLocation("/")} data-testid="button-go-home">{t('common.goBack', 'Go Home')}</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const filteredTickets = tickets.filter(ticket => 
     ticket.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Component } from 'react';
 import { Router, Route, Switch, useLocation, Redirect } from 'wouter';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
@@ -7,6 +7,43 @@ import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
+
+class GlobalErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', padding: '2rem', fontFamily: 'system-ui, sans-serif', background: '#fafafa' }}>
+          <div style={{ maxWidth: '400px', textAlign: 'center' }}>
+            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>!</div>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '0.5rem', color: '#1a1a1a' }}>Something went wrong</h1>
+            <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
+              The page encountered an unexpected error. Please try refreshing.
+            </p>
+            <button
+              onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = '/'; }}
+              style={{ padding: '0.6rem 1.5rem', background: '#f97316', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 500 }}
+            >
+              Refresh App
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Import providers
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
@@ -114,6 +151,7 @@ export default function App() {
   }, []);
 
   return (
+    <GlobalErrorBoundary>
     <DevAccessGate>
       {isInitialLoading ? (
         <AnimatedLoadingScreen />
@@ -193,5 +231,6 @@ export default function App() {
         </QueryClientProvider>
       )}
     </DevAccessGate>
+    </GlobalErrorBoundary>
   );
 }
