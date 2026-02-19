@@ -171,10 +171,10 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       setCustomerEmail("");
       setCustomerID("");
       queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
-      toast({ title: "Rental booked successfully!" });
+      toast({ title: t('pos.rentalBookedSuccessfully', 'Rental booked successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to process rental", variant: "destructive" });
+      toast({ title: t('pos.failedToProcessRental', 'Failed to process rental'), variant: "destructive" });
     }
   });
 
@@ -189,7 +189,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
   const openRentalDialog = (asset: RentalAsset) => {
     if (!asset.available) {
-      toast({ title: "This item is currently unavailable", variant: "destructive" });
+      toast({ title: t('pos.itemUnavailable', 'This item is currently unavailable'), variant: "destructive" });
       return;
     }
     setSelectedAsset(asset);
@@ -202,7 +202,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
   const addToCart = () => {
     if (!selectedAsset || !rentalDate) {
-      toast({ title: "Please fill in all required fields", variant: "destructive" });
+      toast({ title: t('pos.fillRequiredFieldsRental', 'Please fill in all required fields'), variant: "destructive" });
       return;
     }
 
@@ -225,7 +225,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
     setCart(prev => [...prev, cartItem]);
     setShowRentalDialog(false);
-    toast({ title: `Added ${selectedAsset.name} to cart` });
+    toast({ title: t('pos.addedToCart', 'Added {{name}} to cart').replace('{{name}}', selectedAsset.name) });
   };
 
   const removeFromCart = (itemId: string) => {
@@ -246,7 +246,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
   const handleCheckout = () => {
     if (!canCheckout()) {
-      toast({ title: "Please fill in customer information", variant: "destructive" });
+      toast({ title: t('pos.fillCustomerInfo', 'Please fill in customer information'), variant: "destructive" });
       return;
     }
     setShowCheckout(true);
@@ -254,7 +254,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
-      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
 
@@ -303,46 +303,46 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           <div className="space-y-2">
             <Label className="flex items-center gap-1">
               <User className="h-4 w-4" />
-              Customer Name *
+              {t('pos.customerNameRequired', 'Customer Name')} *
             </Label>
             <Input
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Full name"
+              placeholder={t('pos.fullName', 'Full name')}
             />
           </div>
           <div className="space-y-2">
             <Label className="flex items-center gap-1">
               <Phone className="h-4 w-4" />
-              Phone *
+              {t('pos.phone', 'Phone')} *
             </Label>
             <Input
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="Phone number"
+              placeholder={t('pos.phoneNumber', 'Phone number')}
             />
           </div>
           <div className="space-y-2">
             <Label className="flex items-center gap-1">
               <Mail className="h-4 w-4" />
-              Email
+              {t('pos.email', 'Email')}
             </Label>
             <Input
               type="email"
               value={customerEmail}
               onChange={(e) => setCustomerEmail(e.target.value)}
-              placeholder="Email (optional)"
+              placeholder={t('pos.emailOptional', 'Email (optional)')}
             />
           </div>
           <div className="space-y-2">
             <Label className="flex items-center gap-1">
               <IdCard className="h-4 w-4" />
-              ID/License *
+              {t('pos.idLicense', 'ID/License')} *
             </Label>
             <Input
               value={customerID}
               onChange={(e) => setCustomerID(e.target.value)}
-              placeholder="ID or license number"
+              placeholder={t('pos.idOrLicenseNumber', 'ID or license number')}
             />
           </div>
         </div>
@@ -354,8 +354,8 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Rental Assets</CardTitle>
-                  <CardDescription>Select items to rent</CardDescription>
+                  <CardTitle>{t('pos.rentalAssets', 'Rental Assets')}</CardTitle>
+                  <CardDescription>{t('pos.selectItemsToRent', 'Select items to rent')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -378,7 +378,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search assets..."
+                    placeholder={t('pos.searchAssets', 'Search assets...')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-9"
@@ -395,7 +395,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                       onClick={() => setSelectedCategory(cat.id)}
                     >
                       <span className="mr-1">{cat.icon}</span>
-                      {cat.name}
+                      {t(`pos.rentalCat_${cat.id}`, cat.name)}
                     </Button>
                   ))}
                 </div>
@@ -405,7 +405,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               <ScrollArea className="h-full">
                 {filteredAssets.length === 0 ? (
                   <div className="flex items-center justify-center h-40">
-                    <p className="text-muted-foreground">No assets found</p>
+                    <p className="text-muted-foreground">{t('pos.noAssetsFound', 'No assets found')}</p>
                   </div>
                 ) : viewMode === "grid" ? (
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -423,7 +423,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                         <div className="flex items-center justify-between mb-2">
                           {getCategoryIcon(asset.category)}
                           <Badge variant={asset.available ? "default" : "destructive"}>
-                            {asset.available ? "Available" : "Rented"}
+                            {asset.available ? t('pos.available', 'Available') : t('pos.rented', 'Rented')}
                           </Badge>
                         </div>
                         <p className="font-medium truncate">{asset.name}</p>
@@ -459,7 +459,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                           <div className="flex items-center gap-2">
                             <p className="font-medium">{asset.name}</p>
                             <Badge variant={asset.available ? "default" : "destructive"} className="text-xs">
-                              {asset.available ? "Available" : "Rented"}
+                              {asset.available ? t('pos.available', 'Available') : t('pos.rented', 'Rented')}
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground">{asset.description}</p>
@@ -484,12 +484,12 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5" />
-                Rental Cart
+                {t('pos.rentalCart', 'Rental Cart')}
                 {cart.length > 0 && <Badge variant="secondary">{cart.length}</Badge>}
               </CardTitle>
               {cart.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearCart}>
-                  Clear
+                  {t('pos.clear', 'Clear')}
                 </Button>
               )}
             </div>
@@ -499,8 +499,8 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                   <ShoppingCart className="h-12 w-12 mb-2" />
-                  <p>No rentals selected</p>
-                  <p className="text-sm">Click on items to add</p>
+                  <p>{t('pos.noRentalsSelected', 'No rentals selected')}</p>
+                  <p className="text-sm">{t('pos.clickItemsToAdd', 'Click on items to add')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -539,16 +539,16 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           <CardFooter className="flex-col border-t pt-4">
             <div className="w-full space-y-2">
               <div className="flex justify-between text-sm">
-                <span>Subtotal</span>
+                <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>Tax (8.5%)</span>
+                <span>{t('pos.tax', 'Tax')} (8.5%)</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
+                <span>{t('pos.total', 'Total')}</span>
                 <span>${total.toFixed(2)}</span>
               </div>
             </div>
@@ -558,7 +558,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               disabled={!canCheckout()}
               onClick={handleCheckout}
             >
-              Book Rentals ${total.toFixed(2)}
+              {t('pos.bookRentals', 'Book Rentals')} ${total.toFixed(2)}
             </Button>
           </CardFooter>
         </Card>
@@ -567,13 +567,13 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       <Dialog open={showRentalDialog} onOpenChange={setShowRentalDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rent {selectedAsset?.name}</DialogTitle>
+            <DialogTitle>{t('pos.rent', 'Rent')} {selectedAsset?.name}</DialogTitle>
             <DialogDescription>{selectedAsset?.description}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Start Date *</Label>
+                <Label>{t('pos.startDate', 'Start Date')} *</Label>
                 <Input
                   type="date"
                   value={rentalDate}
@@ -582,7 +582,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Start Time</Label>
+                <Label>{t('pos.startTime', 'Start Time')}</Label>
                 <Input
                   type="time"
                   value={rentalTime}
@@ -592,7 +592,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
             </div>
             
             <div className="space-y-2">
-              <Label>Duration Type</Label>
+              <Label>{t('pos.durationType', 'Duration Type')}</Label>
               <RadioGroup 
                 value={durationType} 
                 onValueChange={(v) => setDurationType(v as 'hour' | 'day')}
@@ -601,18 +601,18 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                 {selectedAsset?.pricePerHour && selectedAsset.pricePerHour > 0 && (
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="hour" id="hour" />
-                    <Label htmlFor="hour">Hourly (${selectedAsset.pricePerHour}/hr)</Label>
+                    <Label htmlFor="hour">{t('pos.hourly', 'Hourly')} (${selectedAsset.pricePerHour}/{t('pos.hr', 'hr')})</Label>
                   </div>
                 )}
                 <div className="flex items-center gap-2">
                   <RadioGroupItem value="day" id="day" />
-                  <Label htmlFor="day">Daily (${selectedAsset?.pricePerDay}/day)</Label>
+                  <Label htmlFor="day">{t('pos.daily', 'Daily')} (${selectedAsset?.pricePerDay}/{t('pos.day', 'day')})</Label>
                 </div>
               </RadioGroup>
             </div>
 
             <div className="space-y-2">
-              <Label>Duration ({durationType === 'hour' ? 'Hours' : 'Days'})</Label>
+              <Label>{t('pos.duration', 'Duration')} ({durationType === 'hour' ? t('pos.hours', 'Hours') : t('pos.days', 'Days')})</Label>
               <Select value={rentalDuration} onValueChange={setRentalDuration}>
                 <SelectTrigger>
                   <SelectValue />
@@ -620,7 +620,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                 <SelectContent>
                   {[1, 2, 3, 4, 5, 6, 7, 8, 12, 24].map(n => (
                     <SelectItem key={n} value={n.toString()}>
-                      {n} {durationType === 'hour' ? 'hour' : 'day'}{n > 1 ? 's' : ''}
+                      {n} {durationType === 'hour' ? (n > 1 ? t('pos.hours', 'hours') : t('pos.hour', 'hour')) : (n > 1 ? t('pos.days', 'days') : t('pos.day', 'day'))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -629,7 +629,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
             {selectedAsset?.features && selectedAsset.features.length > 0 && (
               <div className="space-y-2">
-                <Label>Included Features</Label>
+                <Label>{t('pos.includedFeatures', 'Included Features')}</Label>
                 <div className="flex flex-wrap gap-2">
                   {selectedAsset.features.map((f, i) => (
                     <Badge key={i} variant="secondary">{f}</Badge>
@@ -640,7 +640,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
             <div className="p-3 bg-muted rounded-lg">
               <p className="text-sm">
-                Total: <span className="font-bold text-lg">
+                {t('pos.total', 'Total')}: <span className="font-bold text-lg">
                   ${((parseInt(rentalDuration) || 1) * (durationType === 'hour' 
                     ? (selectedAsset?.pricePerHour || 0) 
                     : (selectedAsset?.pricePerDay || 0))).toFixed(2)}
@@ -650,10 +650,10 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRentalDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={addToCart}>
-              Add to Cart
+              {t('pos.addToCart', 'Add to Cart')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -662,29 +662,29 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Complete Rental</DialogTitle>
+            <DialogTitle>{t('pos.completeRental', 'Complete Rental')}</DialogTitle>
             <DialogDescription>
-              Customer: {customerName} | Total: ${total.toFixed(2)}
+              {t('pos.customer', 'Customer')}: {customerName} | {t('pos.total', 'Total')}: ${total.toFixed(2)}
             </DialogDescription>
           </DialogHeader>
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
-                Cash
+                {t('pos.cash', 'Cash')}
               </TabsTrigger>
               <TabsTrigger value="card" className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4" />
-                Card
+                {t('pos.card', 'Card')}
               </TabsTrigger>
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
-                Wallet
+                {t('pos.wallet', 'Wallet')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
-                <Label>Amount Received</Label>
+                <Label>{t('pos.amountReceived', 'Amount Received')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -696,31 +696,31 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-sm text-green-600 dark:text-green-400">
-                    Change: ${change.toFixed(2)}
+                    {t('pos.change', 'Change')}: ${change.toFixed(2)}
                   </p>
                 </div>
               )}
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment via terminal
+                {t('pos.cardPaymentViaTerminal', 'Card payment via terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                InWallet payment
+                {t('pos.inWalletPayment', 'InWallet payment')}
               </p>
             </TabsContent>
           </Tabs>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
             >
-              {createOrderMutation.isPending ? "Processing..." : `Confirm $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.confirm', 'Confirm')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -731,26 +731,26 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-500" />
-              Rental Confirmed
+              {t('pos.rentalConfirmed', 'Rental Confirmed')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="p-4 border rounded-lg space-y-2">
               <div className="text-center border-b pb-2">
                 <p className="font-bold">{business?.name}</p>
-                <p className="text-sm text-muted-foreground">Rental Agreement</p>
+                <p className="text-sm text-muted-foreground">{t('pos.rentalAgreement', 'Rental Agreement')}</p>
               </div>
               {lastOrder && (
                 <>
-                  <p className="text-sm">Booking #{lastOrder.id}</p>
+                  <p className="text-sm">{t('pos.booking', 'Booking')} #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
                   <Separator />
                   <div className="flex justify-between font-bold">
-                    <span>Total</span>
+                    <span>{t('pos.total', 'Total')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
                   </p>
                 </>
               )}
@@ -759,10 +759,10 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
-              Print Agreement
+              {t('pos.printAgreement', 'Print Agreement')}
             </Button>
             <Button onClick={() => setShowReceipt(false)}>
-              New Rental
+              {t('pos.newRental', 'New Rental')}
             </Button>
           </DialogFooter>
         </DialogContent>

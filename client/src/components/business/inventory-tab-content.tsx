@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/hooks/use-language';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -56,12 +57,12 @@ import { Progress } from "@/components/ui/progress";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 
-// Item form schema
-const itemSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  category: z.string().min(1, "Category is required"),
-  quantity: z.coerce.number().min(0, "Quantity can't be negative"),
-  unit: z.string().min(1, "Unit is required"),
+// Item form schema factory
+const createItemSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(2, t('validation.nameMinLength', 'Name must be at least 2 characters')),
+  category: z.string().min(1, t('validation.categoryRequired', 'Category is required')),
+  quantity: z.coerce.number().min(0, t('validation.quantityNotNegative', "Quantity can't be negative")),
+  unit: z.string().min(1, t('validation.unitRequired', 'Unit is required')),
   supplier: z.string().optional(),
   linkedBusinessId: z.number().optional(),
   linkedBusinessName: z.string().optional(),
@@ -70,7 +71,7 @@ const itemSchema = z.object({
   price: z.coerce.number().min(0).optional(),
 });
 
-type ItemFormValues = z.infer<typeof itemSchema>;
+type ItemFormValues = z.infer<ReturnType<typeof createItemSchema>>;
 
 interface InventoryTabContentProps {
   businessAccount: any;
@@ -78,6 +79,7 @@ interface InventoryTabContentProps {
 
 export function InventoryTabContent({ businessAccount }: InventoryTabContentProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('name-asc');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -146,6 +148,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   }, [supplierSearchQuery]);
 
   // Forms for adding items
+  const itemSchema = createItemSchema(t);
   const addItemForm = useForm<ItemFormValues>({
     resolver: zodResolver(itemSchema),
     defaultValues: {
@@ -214,16 +217,16 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           addItemForm.setValue('price', matchedItem.price || 0);
 
           toast({
-            title: "Item Found",
-            description: `${matchedItem.name} details loaded into form`,
+            title: t('business.inventory.itemFound', 'Item Found'),
+            description: `${matchedItem.name} ${t('business.inventory.detailsLoaded', 'details loaded into form')}`,
           });
         } else {
           // Regular scan mode
           setSelectedItem(matchedItem);
           setShowItemDetails(true);
           toast({
-            title: "Item Found",
-            description: `${matchedItem.name} was found in inventory`,
+            title: t('business.inventory.itemFound', 'Item Found'),
+            description: `${matchedItem.name} ${t('business.inventory.foundInInventory', 'was found in inventory')}`,
           });
         }
       } else {
@@ -232,13 +235,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           // Pre-fill just the barcode in add item form
           addItemForm.setValue('barcode', data.code);
           toast({
-            title: "New Item",
-            description: `Barcode ${data.code} not found. Please complete item details.`,
+            title: t('business.inventory.newItem', 'New Item'),
+            description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
           });
         } else {
           toast({
-            title: "Item Not Found",
-            description: `No inventory item matched barcode: ${data.code}`,
+            title: t('business.inventory.itemNotFound', 'Item Not Found'),
+            description: `${t('business.inventory.noItemMatchedBarcode', 'No inventory item matched barcode:')} ${data.code}`,
             variant: "destructive"
           });
         }
@@ -253,7 +256,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
   const handleScanError = (error: string) => {
     toast({
-      title: "Scanner Error",
+      title: t('business.inventory.scannerError', 'Scanner Error'),
       description: error,
       variant: "destructive"
     });
@@ -271,8 +274,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   const onAddItem = (values: ItemFormValues) => {
     console.log("Adding new item:", values);
     toast({
-      title: "Item Added",
-      description: `${values.name} has been added to inventory`,
+      title: t('business.inventory.itemAdded', 'Item Added'),
+      description: `${values.name} ${t('business.inventory.addedToInventory', 'has been added to inventory')}`,
     });
     setShowAddItemDialog(false);
     addItemForm.reset();
@@ -315,19 +318,19 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     a.download = 'inventory-items-template.csv';
     a.click();
     URL.revokeObjectURL(url);
-    toast({ title: "Template downloaded", description: "Fill in the CSV and upload it" });
+    toast({ title: t('business.inventory.templateDownloaded', 'Template downloaded'), description: t('business.inventory.fillCSV', 'Fill in the CSV and upload it') });
   };
 
   const parseInventoryCSV = (csvText: string) => {
     const lines = csvText.split('\n').filter(line => line.trim());
     if (lines.length < 2) {
-      toast({ title: "Invalid CSV", description: "File must have a header row and at least one data row", variant: "destructive" });
+      toast({ title: t('business.inventory.invalidCSV', 'Invalid CSV'), description: t('business.inventory.csvMustHaveHeader', 'File must have a header row and at least one data row'), variant: "destructive" });
       return;
     }
 
     const header = lines[0].toLowerCase();
     if (!header.includes('name') || !header.includes('currentstock')) {
-      toast({ title: "Invalid CSV format", description: "CSV must have 'name' and 'currentStock' columns", variant: "destructive" });
+      toast({ title: t('business.inventory.invalidCSVFormat', 'Invalid CSV format'), description: t('business.inventory.csvMustHaveColumns', "CSV must have 'name' and 'currentStock' columns"), variant: "destructive" });
       return;
     }
 
@@ -366,13 +369,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
       if (!item.name) {
         item.valid = false;
-        item.error = 'Name is required';
+        item.error = t('validation.nameRequired', 'Name is required');
       } else if (!INVENTORY_CATEGORIES.includes(item.category)) {
         item.valid = false;
-        item.error = `Invalid category. Use: ${INVENTORY_CATEGORIES.join(', ')}`;
+        item.error = `${t('validation.invalidCategory', 'Invalid category. Use')}: ${INVENTORY_CATEGORIES.join(', ')}`;
       } else if (item.currentStock < 0) {
         item.valid = false;
-        item.error = 'Stock must be >= 0';
+        item.error = t('validation.stockNotNegative', 'Stock must be >= 0');
       }
 
       parsed.push(item);
@@ -380,8 +383,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
     setParsedInventoryItems(parsed);
     toast({ 
-      title: "CSV parsed", 
-      description: `Found ${parsed.length} items (${parsed.filter(i => i.valid).length} valid)` 
+      title: t('business.inventory.csvParsed', 'CSV parsed'), 
+      description: `${t('business.inventory.found', 'Found')} ${parsed.length} ${t('business.inventory.items', 'items')} (${parsed.filter(i => i.valid).length} ${t('business.inventory.valid', 'valid')})` 
     });
   };
 
@@ -400,7 +403,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   const submitBulkInventory = async () => {
     const validItems = parsedInventoryItems.filter(item => item.valid);
     if (validItems.length === 0) {
-      toast({ title: "No valid items", description: "Please fix errors before uploading", variant: "destructive" });
+      toast({ title: t('business.inventory.noValidItems', 'No valid items'), description: t('business.inventory.fixErrorsBeforeUpload', 'Please fix errors before uploading'), variant: "destructive" });
       return;
     }
 
@@ -426,12 +429,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         setUploadProgress(Math.round(((i + 1) / validItems.length) * 100));
       }
 
-      toast({ title: "Success", description: `Uploaded ${validItems.length} inventory items` });
+      toast({ title: t('common.success', 'Success'), description: `${t('business.inventory.uploaded', 'Uploaded')} ${validItems.length} ${t('business.inventory.inventoryItems', 'inventory items')}` });
       queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
       setShowBulkUploadDialog(false);
       setParsedInventoryItems([]);
     } catch (error) {
-      toast({ title: "Upload failed", description: "Failed to upload some items", variant: "destructive" });
+      toast({ title: t('business.inventory.uploadFailed', 'Upload failed'), description: t('business.inventory.failedToUpload', 'Failed to upload some items'), variant: "destructive" });
     } finally {
       setIsProcessingBulk(false);
       setUploadProgress(0);
@@ -508,23 +511,23 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Inventory Management</h1>
+          <h1 className="text-2xl font-semibold">{t('business.inventory.title', 'Inventory Management')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Track, scan and manage inventory items
+            {t('business.inventory.subtitle', 'Track, scan and manage inventory items')}
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setOpenScanner(true)}>
             <ScanLine className="h-4 w-4 mr-2" />
-            Scan
+            {t('business.inventory.scan', 'Scan')}
           </Button>
           <Button variant="outline" onClick={() => setShowBulkUploadDialog(true)}>
             <Upload className="h-4 w-4 mr-2" />
-            Import
+            {t('business.inventory.import', 'Import')}
           </Button>
           <Button onClick={() => handleShowAddItemDialog('manual')}>
             <Plus className="h-4 w-4 mr-2" />
-            Add Item
+            {t('business.inventory.addItem', 'Add Item')}
           </Button>
         </div>
       </div>
@@ -534,7 +537,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Total Items</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.totalItems', 'Total Items')}</p>
               <p className="text-2xl font-bold">{inventoryItems?.length || 0}</p>
             </div>
           </CardContent>
@@ -542,7 +545,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Categories</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.categories', 'Categories')}</p>
               <p className="text-2xl font-bold">{Object.keys(categoryCounts).length || 0}</p>
             </div>
           </CardContent>
@@ -550,7 +553,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <Card className={lowStockItems.length > 0 ? "border-amber-500 dark:border-amber-500" : ""}>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Low Stock Items</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.lowStockItems', 'Low Stock Items')}</p>
               <p className={`text-2xl font-bold ${lowStockItems.length > 0 ? "text-amber-500" : ""}`}>
                 {lowStockItems.length || 0}
               </p>
@@ -560,7 +563,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Total Value</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.totalValue', 'Total Value')}</p>
               <p className="text-2xl font-bold">
                 ${inventoryItems?.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2) || "0.00"}
               </p>
@@ -573,32 +576,32 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <TabsList>
           <TabsTrigger value="overview">
             <Clipboard className="h-4 w-4 mr-2" />
-            Overview
+            {t('business.inventory.overview', 'Overview')}
           </TabsTrigger>
           <TabsTrigger value="analytics">
             <BarChart2 className="h-4 w-4 mr-2" />
-            Analytics
+            {t('business.inventory.analyticsTab', 'Analytics')}
           </TabsTrigger>
           <TabsTrigger value="lowstock">
             <AlertTriangle className="h-4 w-4 mr-2" />
-            Low Stock
+            {t('business.inventory.lowStock', 'Low Stock')}
           </TabsTrigger>
           <TabsTrigger value="schedule">
             <Clock className="h-4 w-4 mr-2" />
-            Count Schedule
+            {t('business.inventory.countSchedule', 'Count Schedule')}
           </TabsTrigger>
           <TabsTrigger value="scan">
             <ScanLine className="h-4 w-4 mr-2" />
-            Scan History
+            {t('business.inventory.scanHistory', 'Scan History')}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
           <Card>
             <CardHeader>
-              <CardTitle>Inventory Items</CardTitle>
+              <CardTitle>{t('business.inventory.inventoryItemsTitle', 'Inventory Items')}</CardTitle>
               <CardDescription>
-                Manage and view all your inventory items
+                {t('business.inventory.manageViewItems', 'Manage and view all your inventory items')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -607,7 +610,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     type="search"
-                    placeholder="Search items by name, barcode, or category..."
+                    placeholder={t('business.inventory.searchPlaceholder', 'Search items by name, barcode, or category...')}
                     className="pl-8"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -620,12 +623,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     onValueChange={setCategoryFilter}
                   >
                     <SelectTrigger className="w-[160px]">
-                      <SelectValue placeholder="All Categories" />
+                      <SelectValue placeholder={t('business.inventory.allCategories', 'All Categories')} />
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map(category => (
                         <SelectItem key={category} value={category}>
-                          {category === 'all' ? 'All Categories' : category}
+                          {category === 'all' ? t('business.inventory.allCategories', 'All Categories') : category}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -636,15 +639,15 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     onValueChange={setSortOrder}
                   >
                     <SelectTrigger className="w-[160px]">
-                      <SelectValue placeholder="Sort By" />
+                      <SelectValue placeholder={t('business.inventory.sortBy', 'Sort By')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="name-asc">Name (A-Z)</SelectItem>
-                      <SelectItem value="name-desc">Name (Z-A)</SelectItem>
-                      <SelectItem value="quantity-asc">Quantity (Low-High)</SelectItem>
-                      <SelectItem value="quantity-desc">Quantity (High-Low)</SelectItem>
-                      <SelectItem value="category-asc">Category (A-Z)</SelectItem>
-                      <SelectItem value="category-desc">Category (Z-A)</SelectItem>
+                      <SelectItem value="name-asc">{t('business.inventory.nameAZ', 'Name (A-Z)')}</SelectItem>
+                      <SelectItem value="name-desc">{t('business.inventory.nameZA', 'Name (Z-A)')}</SelectItem>
+                      <SelectItem value="quantity-asc">{t('business.inventory.quantityLowHigh', 'Quantity (Low-High)')}</SelectItem>
+                      <SelectItem value="quantity-desc">{t('business.inventory.quantityHighLow', 'Quantity (High-Low)')}</SelectItem>
+                      <SelectItem value="category-asc">{t('business.inventory.categoryAZ', 'Category (A-Z)')}</SelectItem>
+                      <SelectItem value="category-desc">{t('business.inventory.categoryZA', 'Category (Z-A)')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -653,18 +656,18 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               {/* Inventory Items Table */}
               <div className="border rounded-md">
                 <div className="grid grid-cols-5 gap-4 p-4 bg-muted/50 font-medium">
-                  <div>Item</div>
-                  <div>Category</div>
-                  <div>Quantity</div>
-                  <div>Supplier</div>
-                  <div>Actions</div>
+                  <div>{t('business.inventory.item', 'Item')}</div>
+                  <div>{t('business.inventory.category', 'Category')}</div>
+                  <div>{t('business.inventory.quantity', 'Quantity')}</div>
+                  <div>{t('business.inventory.supplier', 'Supplier')}</div>
+                  <div>{t('business.inventory.actions', 'Actions')}</div>
                 </div>
                 <Separator />
                 {isLoading ? (
-                  <div className="p-4 text-center">Loading inventory items...</div>
+                  <div className="p-4 text-center">{t('business.inventory.loading', 'Loading inventory items...')}</div>
                 ) : sortedItems.length === 0 ? (
                   <div className="p-4 text-center text-muted-foreground">
-                    No items found. Try adjusting your filters or add new inventory items.
+                    {t('business.inventory.noItemsFound', 'No items found. Try adjusting your filters or add new inventory items.')}
                   </div>
                 ) : (
                   <div className="divide-y">
@@ -678,7 +681,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           </span>
                           {item.quantity <= item.reorderPoint && (
                             <Badge variant="outline" className="ml-2 text-red-500 border-red-200 bg-red-50">
-                              Low
+                              {t('business.inventory.low', 'Low')}
                             </Badge>
                           )}
                         </div>
@@ -692,7 +695,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                               setShowItemDetails(true);
                             }}
                           >
-                            Details
+                            {t('business.inventory.details', 'Details')}
                           </Button>
                         </div>
                       </div>
@@ -707,15 +710,15 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <TabsContent value="analytics">
           <Card>
             <CardHeader>
-              <CardTitle>Inventory Analytics</CardTitle>
+              <CardTitle>{t('business.inventory.inventoryAnalytics', 'Inventory Analytics')}</CardTitle>
               <CardDescription>
-                Visualize your inventory data
+                {t('business.inventory.visualizeData', 'Visualize your inventory data')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <h3 className="text-lg font-medium">Category Distribution</h3>
+                  <h3 className="text-lg font-medium">{t('business.inventory.categoryDistribution', 'Category Distribution')}</h3>
                   <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
@@ -741,7 +744,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-lg font-medium">Quantity by Category</h3>
+                  <h3 className="text-lg font-medium">{t('business.inventory.quantityByCategory', 'Quantity by Category')}</h3>
                   <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
@@ -761,7 +764,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                         <YAxis />
                         <Tooltip />
                         <Legend />
-                        <Bar dataKey="quantity" fill="#82ca9d" name="Total Quantity" />
+                        <Bar dataKey="quantity" fill="#82ca9d" name={t('business.inventory.totalQuantity', 'Total Quantity')} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -774,15 +777,15 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <TabsContent value="lowstock">
           <Card>
             <CardHeader>
-              <CardTitle>Low Stock Items</CardTitle>
+              <CardTitle>{t('business.inventory.lowStockItems', 'Low Stock Items')}</CardTitle>
               <CardDescription>
-                Items that need to be restocked soon
+                {t('business.inventory.needRestock', 'Items that need to be restocked soon')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {lowStockItems.length === 0 ? (
                 <div className="p-4 text-center bg-green-50 dark:bg-green-900/20 rounded-md border border-green-200 dark:border-green-800">
-                  <p className="text-green-600 dark:text-green-400">All items are well-stocked! No items below their reorder points.</p>
+                  <p className="text-green-600 dark:text-green-400">{t('business.inventory.allWellStocked', 'All items are well-stocked! No items below their reorder points.')}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -791,11 +794,11 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       <div className="flex-1">
                         <div className="font-medium">{item.name}</div>
                         <div className="text-sm text-muted-foreground">
-                          {item.quantity} {item.unit} available (reorder at {item.reorderPoint})
+                          {item.quantity} {item.unit} {t('business.inventory.availableReorderAt', 'available (reorder at')} {item.reorderPoint})
                         </div>
                         {item.daysToStockout && (
                           <Badge variant="outline" className="mt-1 text-amber-500 border-amber-200 bg-amber-50 dark:bg-amber-900/20">
-                            {item.daysToStockout} days until stockout
+                            {item.daysToStockout} {t('business.inventory.daysUntilStockout', 'days until stockout')}
                           </Badge>
                         )}
                       </div>
@@ -804,25 +807,25 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           size="sm" 
                           onClick={() => {
                             toast({
-                              title: "Reorder Triggered",
-                              description: `Purchase order for ${item.name} (${item.reorderPoint * 2} ${item.unit}) has been created.`,
+                              title: t('business.inventory.reorderTriggered', 'Reorder Triggered'),
+                              description: `${t('business.inventory.purchaseOrderFor', 'Purchase order for')} ${item.name} (${item.reorderPoint * 2} ${item.unit}) ${t('business.inventory.hasBeenCreated', 'has been created.')}`,
                             });
                           }}
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" />
-                          Order
+                          {t('business.inventory.order', 'Order')}
                         </Button>
                         <Button 
                           size="sm" 
                           variant="outline"
                           onClick={() => {
                             toast({
-                              title: "Auto-Reorder Enabled",
-                              description: `${item.name} will be automatically reordered when stock falls below ${item.reorderPoint} ${item.unit}.`,
+                              title: t('business.inventory.autoReorderEnabled', 'Auto-Reorder Enabled'),
+                              description: `${item.name} ${t('business.inventory.willBeAutoReordered', 'will be automatically reordered when stock falls below')} ${item.reorderPoint} ${item.unit}.`,
                             });
                           }}
                         >
-                          Auto
+                          {t('business.inventory.auto', 'Auto')}
                         </Button>
                       </div>
                     </div>
@@ -838,10 +841,10 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
-                Inventory Count Schedule
+                {t('business.inventory.inventoryCountSchedule', 'Inventory Count Schedule')}
               </CardTitle>
               <CardDescription>
-                Set up regular inventory count reminders
+                {t('business.inventory.setupReminders', 'Set up regular inventory count reminders')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -851,12 +854,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-primary" />
-                        <span className="font-medium">Weekly Count</span>
+                        <span className="font-medium">{t('business.inventory.weeklyCount', 'Weekly Count')}</span>
                       </div>
-                      <Badge variant="outline">Recommended</Badge>
+                      <Badge variant="outline">{t('business.inventory.recommended', 'Recommended')}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Count all inventory items weekly for accurate stock levels
+                      {t('business.inventory.weeklyCountDesc', 'Count all inventory items weekly for accurate stock levels')}
                     </p>
                     <Button 
                       size="sm" 
@@ -864,13 +867,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       className="w-full"
                       onClick={() => {
                         toast({
-                          title: "Weekly Count Scheduled",
-                          description: "You'll receive a reminder every Monday at 9:00 AM",
+                          title: t('business.inventory.weeklyCountScheduled', 'Weekly Count Scheduled'),
+                          description: t('business.inventory.weeklyReminder', "You'll receive a reminder every Monday at 9:00 AM"),
                         });
                       }}
                     >
                       <Clock className="h-4 w-4 mr-2" />
-                      Enable Weekly
+                      {t('business.inventory.enableWeekly', 'Enable Weekly')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -880,12 +883,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-amber-500" />
-                        <span className="font-medium">Daily Quick Check</span>
+                        <span className="font-medium">{t('business.inventory.dailyQuickCheck', 'Daily Quick Check')}</span>
                       </div>
-                      <Badge variant="secondary">Optional</Badge>
+                      <Badge variant="secondary">{t('business.inventory.optional', 'Optional')}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Quick check of high-turnover items daily
+                      {t('business.inventory.dailyCheckDesc', 'Quick check of high-turnover items daily')}
                     </p>
                     <Button 
                       size="sm" 
@@ -893,13 +896,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       className="w-full"
                       onClick={() => {
                         toast({
-                          title: "Daily Check Scheduled",
-                          description: "You'll receive a reminder every day at 6:00 PM",
+                          title: t('business.inventory.dailyCheckScheduled', 'Daily Check Scheduled'),
+                          description: t('business.inventory.dailyReminder', "You'll receive a reminder every day at 6:00 PM"),
                         });
                       }}
                     >
                       <Clock className="h-4 w-4 mr-2" />
-                      Enable Daily
+                      {t('business.inventory.enableDaily', 'Enable Daily')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -908,27 +911,27 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               <Separator />
               
               <div>
-                <h4 className="font-medium mb-3">Upcoming Counts</h4>
+                <h4 className="font-medium mb-3">{t('business.inventory.upcomingCounts', 'Upcoming Counts')}</h4>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between p-3 border rounded-lg">
                     <div>
-                      <p className="font-medium">Full Inventory Count</p>
-                      <p className="text-sm text-muted-foreground">Next: Monday at 9:00 AM</p>
+                      <p className="font-medium">{t('business.inventory.fullInventoryCount', 'Full Inventory Count')}</p>
+                      <p className="text-sm text-muted-foreground">{t('business.inventory.nextMonday', 'Next: Monday at 9:00 AM')}</p>
                     </div>
                     <Button size="sm" variant="ghost" onClick={() => {
                       setActiveTab('overview');
                       toast({
-                        title: "Inventory Count Started",
-                        description: "Review your inventory items and update stock levels as needed.",
+                        title: t('business.inventory.inventoryCountStarted', 'Inventory Count Started'),
+                        description: t('business.inventory.reviewItems', 'Review your inventory items and update stock levels as needed.'),
                       });
-                    }}>Start Now</Button>
+                    }}>{t('business.inventory.startNow', 'Start Now')}</Button>
                   </div>
                   <div className="flex items-center justify-between p-3 border rounded-lg">
                     <div>
-                      <p className="font-medium">Low Stock Items Check</p>
-                      <p className="text-sm text-muted-foreground">{lowStockItems.length} items need attention</p>
+                      <p className="font-medium">{t('business.inventory.lowStockItemsCheck', 'Low Stock Items Check')}</p>
+                      <p className="text-sm text-muted-foreground">{lowStockItems.length} {t('business.inventory.itemsNeedAttention', 'items need attention')}</p>
                     </div>
-                    <Button size="sm" variant="ghost" onClick={() => setActiveTab('lowstock')}>View</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setActiveTab('lowstock')}>{t('business.inventory.view', 'View')}</Button>
                   </div>
                 </div>
               </div>
@@ -939,22 +942,22 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         <TabsContent value="scan">
           <Card>
             <CardHeader>
-              <CardTitle>Scan History</CardTitle>
+              <CardTitle>{t('business.inventory.scanHistory', 'Scan History')}</CardTitle>
               <CardDescription>
-                Recent barcode scans and results
+                {t('business.inventory.recentScans', 'Recent barcode scans and results')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {scannedItems.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">
-                  <p>No scan history available. Scan items to see your history here.</p>
+                  <p>{t('business.inventory.noScanHistory', 'No scan history available. Scan items to see your history here.')}</p>
                   <Button 
                     variant="outline" 
                     className="mt-2"
                     onClick={() => setOpenScanner(true)}
                   >
                     <ScanLine className="h-4 w-4 mr-2" />
-                    Start Scanning
+                    {t('business.inventory.startScanning', 'Start Scanning')}
                   </Button>
                 </div>
               ) : (
@@ -965,19 +968,19 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       <div key={index} className="flex items-center justify-between p-4 border rounded-md">
                         <div className="flex-1">
                           <div className="font-medium">
-                            {matchedItem ? matchedItem.name : "Unknown Item"}
+                            {matchedItem ? matchedItem.name : t('business.inventory.unknownItem', 'Unknown Item')}
                           </div>
                           <div className="text-sm text-muted-foreground">
-                            Barcode: {scan.code} ({scan.format})
+                            {t('business.inventory.barcode', 'Barcode')}: {scan.code} ({scan.format})
                           </div>
                           <div className="text-sm text-muted-foreground">
-                            Scanned: {formatTimestamp(scan.timestamp)}
+                            {t('business.inventory.scanned', 'Scanned')}: {formatTimestamp(scan.timestamp)}
                           </div>
                         </div>
                         {matchedItem ? (
-                          <Badge className="bg-green-500">Found</Badge>
+                          <Badge className="bg-green-500">{t('business.inventory.found', 'Found')}</Badge>
                         ) : (
-                          <Badge variant="outline" className="border-amber-500 text-amber-500">Not Found</Badge>
+                          <Badge variant="outline" className="border-amber-500 text-amber-500">{t('business.inventory.notFound', 'Not Found')}</Badge>
                         )}
                       </div>
                     );
@@ -993,9 +996,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       <Dialog open={openScanner} onOpenChange={setOpenScanner}>
         <DialogContent className="sm:max-w-md bg-background">
           <DialogHeader>
-            <DialogTitle>Scan Barcode</DialogTitle>
+            <DialogTitle>{t('business.inventory.scanBarcode', 'Scan Barcode')}</DialogTitle>
             <DialogDescription>
-              Position the barcode in the camera view
+              {t('business.inventory.positionBarcode', 'Position the barcode in the camera view')}
             </DialogDescription>
           </DialogHeader>
           <BarcodeScanner 
@@ -1010,43 +1013,43 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       <Dialog open={showItemDetails} onOpenChange={setShowItemDetails}>
         <DialogContent className="sm:max-w-lg bg-background">
           <DialogHeader>
-            <DialogTitle>Item Details</DialogTitle>
+            <DialogTitle>{t('business.inventory.itemDetails', 'Item Details')}</DialogTitle>
           </DialogHeader>
           {selectedItem && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Name</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.name', 'Name')}</p>
                   <p className="font-medium">{selectedItem.name}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Category</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.category', 'Category')}</p>
                   <p>{selectedItem.category}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Quantity</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.quantity', 'Quantity')}</p>
                   <p className={selectedItem.quantity <= selectedItem.reorderPoint ? "text-red-500 font-medium" : ""}>
                     {selectedItem.quantity} {selectedItem.unit}
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Reorder Point</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.reorderPoint', 'Reorder Point')}</p>
                   <p>{selectedItem.reorderPoint} {selectedItem.unit}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Supplier</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.supplier', 'Supplier')}</p>
                   <p>{selectedItem.supplier || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Barcode</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.barcode', 'Barcode')}</p>
                   <p>{selectedItem.barcode || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Price</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.price', 'Price')}</p>
                   <p>${selectedItem.price?.toFixed(2) || "0.00"} / {selectedItem.unit}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Last Restocked</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.lastRestocked', 'Last Restocked')}</p>
                   <p>{formatTimestamp(selectedItem.lastRestocked)}</p>
                 </div>
               </div>
@@ -1055,7 +1058,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
               <div className="flex justify-between">
                 <Button variant="outline" onClick={() => setShowItemDetails(false)}>
-                  Close
+                  {t('common.close', 'Close')}
                 </Button>
                 <div className="space-x-2">
                   <Button variant="outline" onClick={() => {
@@ -1074,7 +1077,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       setAddItemMethod('manual');
                       setShowAddItemDialog(true);
                     }
-                  }}>Edit</Button>
+                  }}>{t('common.edit', 'Edit')}</Button>
                   <Button onClick={async () => {
                     if (selectedItem) {
                       try {
@@ -1084,18 +1087,18 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                         queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
                         setShowItemDetails(false);
                         toast({
-                          title: "Stock Updated",
-                          description: `Added 10 ${selectedItem.unit} to ${selectedItem.name}. New total: ${selectedItem.quantity + 10} ${selectedItem.unit}`,
+                          title: t('business.inventory.stockUpdated', 'Stock Updated'),
+                          description: `${t('business.inventory.added', 'Added')} 10 ${selectedItem.unit} ${t('business.inventory.to', 'to')} ${selectedItem.name}. ${t('business.inventory.newTotal', 'New total')}: ${selectedItem.quantity + 10} ${selectedItem.unit}`,
                         });
                       } catch {
                         toast({
-                          title: "Failed to update stock",
-                          description: `Could not add stock for ${selectedItem.name}`,
+                          title: t('business.inventory.failedUpdateStock', 'Failed to update stock'),
+                          description: `${t('business.inventory.couldNotAddStock', 'Could not add stock for')} ${selectedItem.name}`,
                           variant: "destructive",
                         });
                       }
                     }
-                  }}>Add Stock</Button>
+                  }}>{t('business.inventory.addStock', 'Add Stock')}</Button>
                 </div>
               </div>
             </div>
@@ -1107,16 +1110,16 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       <Dialog open={showAddItemDialog} onOpenChange={setShowAddItemDialog}>
         <DialogContent className="sm:max-w-lg bg-background">
           <DialogHeader>
-            <DialogTitle>Add Inventory Item</DialogTitle>
+            <DialogTitle>{t('business.inventory.addInventoryItem', 'Add Inventory Item')}</DialogTitle>
             <DialogDescription>
-              Add a new item to your inventory
+              {t('business.inventory.addNewItem', 'Add a new item to your inventory')}
             </DialogDescription>
           </DialogHeader>
           <div className="mb-4">
             <Tabs value={addItemMethod} onValueChange={(v) => setAddItemMethod(v as 'manual' | 'scan')}>
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="manual">Manual Entry</TabsTrigger>
-                <TabsTrigger value="scan">Scan Barcode</TabsTrigger>
+                <TabsTrigger value="manual">{t('business.inventory.manualEntry', 'Manual Entry')}</TabsTrigger>
+                <TabsTrigger value="scan">{t('business.inventory.scanBarcode', 'Scan Barcode')}</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -1124,7 +1127,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
             <div className="flex justify-center mb-4">
               <Button onClick={() => setOpenScanner(true)}>
                 <ScanLine className="h-4 w-4 mr-2" />
-                Start Scanner
+                {t('business.inventory.startScanner', 'Start Scanner')}
               </Button>
             </div>
           )}
@@ -1136,9 +1139,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Item Name</FormLabel>
+                      <FormLabel>{t('business.inventory.itemName', 'Item Name')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter item name" {...field} />
+                        <Input placeholder={t('business.inventory.enterItemName', 'Enter item name')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1149,9 +1152,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="category"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Category</FormLabel>
+                      <FormLabel>{t('business.inventory.category', 'Category')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter category" {...field} />
+                        <Input placeholder={t('business.inventory.enterCategory', 'Enter category')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1162,7 +1165,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="quantity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Quantity</FormLabel>
+                      <FormLabel>{t('business.inventory.quantity', 'Quantity')}</FormLabel>
                       <FormControl>
                         <Input type="number" {...field} />
                       </FormControl>
@@ -1175,9 +1178,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="unit"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Unit</FormLabel>
+                      <FormLabel>{t('business.inventory.unit', 'Unit')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. bags, bottles" {...field} />
+                        <Input placeholder={t('business.inventory.unitPlaceholder', 'e.g. bags, bottles')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1188,12 +1191,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="supplier"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Supplier (Optional)</FormLabel>
+                      <FormLabel>{t('business.inventory.supplierOptional', 'Supplier (Optional)')}</FormLabel>
                       <div className="space-y-2 relative">
                         <FormControl>
                           <div className="relative">
                             <Input 
-                              placeholder="Search inBonaire businesses or enter supplier name..." 
+                              placeholder={t('business.inventory.searchSupplier', 'Search inBonaire businesses or enter supplier name...')} 
                               {...field}
                               value={addItemForm.watch('linkedBusinessId') ? addItemForm.watch('linkedBusinessName') : supplierSearchQuery || field.value}
                               onChange={(e) => {
@@ -1251,7 +1254,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
                             <Building2 className="h-4 w-4 text-green-600" />
                             <span className="text-sm text-green-700 dark:text-green-400 flex-1">
-                              Linked to: {addItemForm.watch('linkedBusinessName')}
+                              {t('business.inventory.linkedTo', 'Linked to')}: {addItemForm.watch('linkedBusinessName')}
                             </span>
                             <Button
                               type="button"
@@ -1271,7 +1274,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                         ) : (
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Link2 className="h-3 w-3" />
-                            <span>Search inBonaire businesses to link as supplier (min 2 characters)</span>
+                            <span>{t('business.inventory.searchSupplierHint', 'Search inBonaire businesses to link as supplier (min 2 characters)')}</span>
                           </div>
                         )}
                       </div>
@@ -1284,9 +1287,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="barcode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Barcode (Optional)</FormLabel>
+                      <FormLabel>{t('business.inventory.barcodeOptional', 'Barcode (Optional)')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Product barcode" {...field} />
+                        <Input placeholder={t('business.inventory.productBarcode', 'Product barcode')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1297,7 +1300,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="reorderPoint"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Reorder Point (Optional)</FormLabel>
+                      <FormLabel>{t('business.inventory.reorderPointOptional', 'Reorder Point (Optional)')}</FormLabel>
                       <FormControl>
                         <Input type="number" {...field} />
                       </FormControl>
@@ -1310,7 +1313,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   name="price"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Price (Optional)</FormLabel>
+                      <FormLabel>{t('business.inventory.priceOptional', 'Price (Optional)')}</FormLabel>
                       <FormControl>
                         <Input type="number" step="0.01" {...field} />
                       </FormControl>
@@ -1321,10 +1324,10 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowAddItemDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit">
-                  Add Item
+                  {t('business.inventory.addItem', 'Add Item')}
                 </Button>
               </DialogFooter>
             </form>
@@ -1337,8 +1340,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         open={showPasscodeDialog} 
         onOpenChange={setShowPasscodeDialog} 
         onSuccess={handlePasscodeSuccess}
-        title="Enter Admin Passcode"
-        description="Please enter the passcode to add or modify inventory items"
+        title={t('business.inventory.enterAdminPasscode', 'Enter Admin Passcode')}
+        description={t('business.inventory.passcodeDescription', 'Please enter the passcode to add or modify inventory items')}
       />
 
       {/* Bulk Upload Dialog */}
@@ -1347,10 +1350,10 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5" />
-              Bulk Inventory Import
+              {t('business.inventory.bulkImport', 'Bulk Inventory Import')}
             </DialogTitle>
             <DialogDescription>
-              Upload a CSV file to add multiple inventory items at once
+              {t('business.inventory.bulkImportDesc', 'Upload a CSV file to add multiple inventory items at once')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1358,7 +1361,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
             <div className="flex gap-2">
               <Button variant="outline" onClick={downloadInventoryTemplate}>
                 <Download className="h-4 w-4 mr-2" />
-                Download Template
+                {t('business.inventory.downloadTemplate', 'Download Template')}
               </Button>
               <div className="flex-1">
                 <Input
@@ -1375,11 +1378,11 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 <div className="flex items-center gap-4 p-3 bg-muted rounded-lg">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-green-600" />
-                    <span className="text-sm">{parsedInventoryItems.filter(i => i.valid).length} valid</span>
+                    <span className="text-sm">{parsedInventoryItems.filter(i => i.valid).length} {t('business.inventory.valid', 'valid')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 text-red-600" />
-                    <span className="text-sm">{parsedInventoryItems.filter(i => !i.valid).length} errors</span>
+                    <span className="text-sm">{parsedInventoryItems.filter(i => !i.valid).length} {t('business.inventory.errors', 'errors')}</span>
                   </div>
                 </div>
 
@@ -1387,13 +1390,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-8">Status</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Stock</TableHead>
-                        <TableHead>Threshold</TableHead>
-                        <TableHead>Price</TableHead>
-                        <TableHead>Supplier</TableHead>
+                        <TableHead className="w-8">{t('business.inventory.status', 'Status')}</TableHead>
+                        <TableHead>{t('business.inventory.name', 'Name')}</TableHead>
+                        <TableHead>{t('business.inventory.category', 'Category')}</TableHead>
+                        <TableHead>{t('business.inventory.stock', 'Stock')}</TableHead>
+                        <TableHead>{t('business.inventory.threshold', 'Threshold')}</TableHead>
+                        <TableHead>{t('business.inventory.price', 'Price')}</TableHead>
+                        <TableHead>{t('business.inventory.supplier', 'Supplier')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1422,7 +1425,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   <div className="space-y-2">
                     <Progress value={uploadProgress} />
                     <p className="text-sm text-center text-muted-foreground">
-                      Uploading... {uploadProgress}%
+                      {t('business.inventory.uploading', 'Uploading...')} {uploadProgress}%
                     </p>
                   </div>
                 )}
@@ -1435,7 +1438,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               setShowBulkUploadDialog(false);
               setParsedInventoryItems([]);
             }}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={submitBulkInventory} 
@@ -1444,12 +1447,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               {isProcessingBulk ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Uploading...
+                  {t('business.inventory.uploading', 'Uploading...')}
                 </>
               ) : (
                 <>
                   <Upload className="h-4 w-4 mr-2" />
-                  Import {parsedInventoryItems.filter(i => i.valid).length} Items
+                  {t('business.inventory.importItems', 'Import')} {parsedInventoryItems.filter(i => i.valid).length} {t('business.inventory.items', 'Items')}
                 </>
               )}
             </Button>

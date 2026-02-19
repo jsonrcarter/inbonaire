@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from 'react';
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -342,6 +343,7 @@ function PaymentDialog({
   orderType = 'dine-in',
   toast
 }: PaymentDialogProps) {
+  const { t } = useLanguage();
   const [paymentMethod, setPaymentMethod] = useState<string>('card');
   const [tipPercentage, setTipPercentage] = useState<number | null>(null);
   const [customTipAmount, setCustomTipAmount] = useState<string>('');
@@ -396,7 +398,7 @@ function PaymentDialog({
   const handleProcessPayment = () => {
     if (paymentMethod === 'wallet') {
       if (walletBalance < total) {
-        toast({ title: "Insufficient Wallet Balance", description: "Please add funds or use another payment method", variant: "destructive" });
+        toast({ title: t('pos.insufficientWalletBalance', 'Insufficient Wallet Balance'), description: t('pos.addFundsOrOtherMethod', 'Please add funds or use another payment method'), variant: "destructive" });
         return;
       }
       setIsProcessing(true);
@@ -427,7 +429,7 @@ function PaymentDialog({
           
           onPaymentComplete(paymentData);
           setIsProcessing(false);
-          toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via inWallet` });
+          toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidViaWallet', 'paid via inWallet')}` });
           onClose();
         }, 1000);
       }, 1500);
@@ -437,12 +439,12 @@ function PaymentDialog({
     if (poolPaymentMode) {
       const unpaidMembers = poolMembers.filter(m => !m.paid);
       if (unpaidMembers.length > 0) {
-        toast({ title: "Pool Share Incomplete", description: `${unpaidMembers.length} member(s) still need to pay`, variant: "destructive" });
+        toast({ title: t('pos.poolShareIncomplete', 'Pool Share Incomplete'), description: `${unpaidMembers.length} ${t('pos.membersNeedToPay', 'member(s) still need to pay')}`, variant: "destructive" });
         return;
       }
       
       if (totalPoolContributions < total) {
-        toast({ title: "Insufficient Pool Amount", description: `Pool total is ${formatCurrency(totalPoolContributions)}, but bill is ${formatCurrency(total)}`, variant: "destructive" });
+        toast({ title: t('pos.insufficientPoolAmount', 'Insufficient Pool Amount'), description: `${t('pos.poolTotalIs', 'Pool total is')} ${formatCurrency(totalPoolContributions)}, ${t('pos.butBillIs', 'but bill is')} ${formatCurrency(total)}`, variant: "destructive" });
         return;
       }
       
@@ -466,24 +468,24 @@ function PaymentDialog({
         };
         onPaymentComplete(paymentData);
         setIsProcessing(false);
-        toast({ title: "Pool Share Successful", description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}` });
+        toast({ title: t('pos.poolShareSuccessful', 'Pool Share Successful'), description: `${poolMembers.length} ${t('pos.membersContributed', 'members contributed')} ${formatCurrency(totalPoolContributions)}` });
         onClose();
       }, 1500);
       return;
     }
 
     if (paymentMethod === 'card' && !cardLastFour) {
-      toast({ title: "Card Information Required", description: "Please enter the last 4 digits of the card", variant: "destructive" });
+      toast({ title: t('pos.cardInfoRequired', 'Card Information Required'), description: t('pos.enterLast4Digits', 'Please enter the last 4 digits of the card'), variant: "destructive" });
       return;
     }
 
     if (paymentMethod === 'cash' && (!cashAmount || parseFloat(cashAmount) < total)) {
-      toast({ title: "Invalid Cash Amount", description: "Please enter a cash amount that covers the total", variant: "destructive" });
+      toast({ title: t('pos.invalidCashAmount', 'Invalid Cash Amount'), description: t('pos.enterCashCoveringTotal', 'Please enter a cash amount that covers the total'), variant: "destructive" });
       return;
     }
 
     if (emitReceipt && receiptType === 'email' && !receiptEmail) {
-      toast({ title: "Email Required", description: "Please enter an email for the receipt", variant: "destructive" });
+      toast({ title: t('pos.emailRequired', 'Email Required'), description: t('pos.enterEmailForReceipt', 'Please enter an email for the receipt'), variant: "destructive" });
       return;
     }
 
@@ -508,7 +510,7 @@ function PaymentDialog({
 
       onPaymentComplete(paymentData);
       setIsProcessing(false);
-      toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via ${paymentMethod}` });
+      toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidVia', 'paid via')} ${paymentMethod}` });
       onClose();
     }, 1500);
   };
@@ -516,32 +518,32 @@ function PaymentDialog({
   if (!open) return null;
 
   const paymentMethods = [
-    { id: 'card', label: 'Card', icon: <CreditCard className="w-5 h-5" /> },
-    { id: 'cash', label: 'Cash', icon: <Banknote className="w-5 h-5" /> },
+    { id: 'card', label: t('pos.card', 'Card'), icon: <CreditCard className="w-5 h-5" /> },
+    { id: 'cash', label: t('pos.cash', 'Cash'), icon: <Banknote className="w-5 h-5" /> },
     { id: 'wallet', label: 'inWallet', icon: <Wallet className="w-5 h-5" /> },
-    { id: 'qr', label: 'QR Code', icon: <QrCode className="w-5 h-5" /> },
+    { id: 'qr', label: t('pos.qrCode', 'QR Code'), icon: <QrCode className="w-5 h-5" /> },
   ];
 
   return (
     <Dialog open={open} onOpenChange={() => onClose()}>
       <DialogContent className="max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Process Payment</DialogTitle>
+          <DialogTitle>{t('pos.processPayment', 'Process Payment')}</DialogTitle>
           <DialogDescription>
             {tableInfo 
-              ? `Table ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} guests)` 
+              ? `${t('pos.table', 'Table')} ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} ${t('pos.guests', 'guests')})` 
               : orderInfo?.customerName 
-                ? `Order for ${orderInfo.customerName}`
-                : `Order ${orderInfo?.orderId}`
+                ? `${t('pos.orderFor', 'Order for')} ${orderInfo.customerName}`
+                : `${t('pos.orderLabel', 'Order')} ${orderInfo?.orderId}`
             }
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="summary">Summary</TabsTrigger>
-            <TabsTrigger value="payment">Payment</TabsTrigger>
-            <TabsTrigger value="receipt">Receipt</TabsTrigger>
+            <TabsTrigger value="summary">{t('pos.summary', 'Summary')}</TabsTrigger>
+            <TabsTrigger value="payment">{t('pos.payment', 'Payment')}</TabsTrigger>
+            <TabsTrigger value="receipt">{t('pos.receipt', 'Receipt')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="summary" className="space-y-4">
@@ -568,24 +570,24 @@ function PaymentDialog({
             
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span>Subtotal</span>
+                <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Tax ({(taxRate * 100).toFixed(0)}%)</span>
+                <span>{t('pos.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
                 <span>{formatCurrency(tax)}</span>
               </div>
               {tipAmount > 0 && (
                 <div className="flex justify-between">
-                  <span>Tip {tipPercentage ? `(${tipPercentage}%)` : ''}</span>
+                  <span>{t('pos.tip', 'Tip')} {tipPercentage ? `(${tipPercentage}%)` : ''}</span>
                   <span>{formatCurrency(tipAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between pt-2 border-t border-dashed">
                 <div className="flex flex-col">
-                  <span className="text-muted-foreground">Transaction Fee ({transactionFeeRate})</span>
+                  <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
                   <span className="text-xs text-muted-foreground">
-                    {isOnlineOrder ? 'Paid by customer (online order)' : 'Paid by business (in-person)'}
+                    {isOnlineOrder ? t('pos.paidByCustomerOnline', 'Paid by customer (online order)') : t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}
                   </span>
                 </div>
                 <span className={isOnlineOrder ? '' : 'text-muted-foreground'}>{formatCurrency(transactionFee)}</span>
@@ -595,17 +597,17 @@ function PaymentDialog({
             <Separator />
             
             <div className="flex justify-between font-semibold text-lg">
-              <span>Total</span>
+              <span>{t('pos.total', 'Total')}</span>
               <span>{formatCurrency(total)}</span>
             </div>
             
             {!isOnlineOrder && (
               <div className="bg-amber-50 dark:bg-amber-900/20 p-3 rounded-lg text-sm">
                 <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
-                  <span className="font-medium">Business Transaction Fee</span>
+                  <span className="font-medium">{t('pos.businessTransactionFee', 'Business Transaction Fee')}</span>
                 </div>
                 <p className="text-amber-600 dark:text-amber-500 mt-1">
-                  A fee of {formatCurrency(transactionFee)} ({transactionFeeRate}) will be charged to your business account.
+                  {t('pos.feeChargedToBusiness', 'A fee of {fee} ({rate}) will be charged to your business account.').replace('{fee}', formatCurrency(transactionFee)).replace('{rate}', transactionFeeRate)}
                 </p>
               </div>
             )}
@@ -614,8 +616,8 @@ function PaymentDialog({
           <TabsContent value="payment" className="space-y-6">
             <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
               <div>
-                <p className="font-medium">Pool Share</p>
-                <p className="text-sm text-muted-foreground">Split bill among multiple guests</p>
+                <p className="font-medium">{t('pos.poolShare', 'Pool Share')}</p>
+                <p className="text-sm text-muted-foreground">{t('pos.splitBillAmongGuests', 'Split bill among multiple guests')}</p>
               </div>
               <Switch checked={poolPaymentMode} onCheckedChange={setPoolPaymentMode} />
             </div>
@@ -623,7 +625,7 @@ function PaymentDialog({
             {!poolPaymentMode && (
               <>
                 <div className="space-y-2">
-                  <Label>Payment Method</Label>
+                  <Label>{t('pos.paymentMethod', 'Payment Method')}</Label>
                   <div className="grid grid-cols-2 gap-3">
                     {paymentMethods.map((method) => (
                       <button
@@ -644,7 +646,7 @@ function PaymentDialog({
 
                 {paymentMethod === 'card' && (
                   <div className="space-y-2">
-                    <Label>Card Last 4 Digits</Label>
+                    <Label>{t('pos.cardLast4', 'Card Last 4 Digits')}</Label>
                     <Input
                       value={cardLastFour}
                       onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -657,7 +659,7 @@ function PaymentDialog({
                 {paymentMethod === 'cash' && (
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label>Cash Amount Received</Label>
+                      <Label>{t('pos.cashAmountReceived', 'Cash Amount Received')}</Label>
                       <Input
                         type="number"
                         step="0.01"
@@ -669,7 +671,7 @@ function PaymentDialog({
                     {change > 0 && (
                       <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
                         <p className="text-green-700 dark:text-green-400 font-medium">
-                          Change Due: {formatCurrency(change)}
+                          {t('pos.changeDue', 'Change Due')}: {formatCurrency(change)}
                         </p>
                       </div>
                     )}
@@ -679,12 +681,12 @@ function PaymentDialog({
                 {paymentMethod === 'wallet' && (
                   <div className="border rounded-lg p-4 space-y-3">
                     <div className="flex justify-between items-center">
-                      <span>inWallet Balance</span>
+                      <span>{t('pos.inWalletBalance', 'inWallet Balance')}</span>
                       <span className="font-semibold">{formatCurrency(walletBalance)}</span>
                     </div>
                     {walletBalance < total && (
                       <div className="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg text-sm text-red-600">
-                        Insufficient balance. Need {formatCurrency(total - walletBalance)} more.
+                        {t('pos.insufficientBalance', 'Insufficient balance. Need {amount} more.').replace('{amount}', formatCurrency(total - walletBalance))}
                       </div>
                     )}
                   </div>
@@ -695,12 +697,12 @@ function PaymentDialog({
                     <div className="w-32 h-32 mx-auto bg-muted rounded-lg flex items-center justify-center">
                       <QrCode className="w-16 h-16 text-muted-foreground" />
                     </div>
-                    <p className="text-sm text-muted-foreground">Scan QR code to pay {formatCurrency(total)}</p>
+                    <p className="text-sm text-muted-foreground">{t('pos.scanQrToPay', 'Scan QR code to pay')} {formatCurrency(total)}</p>
                   </div>
                 )}
 
                 <div className="space-y-3">
-                  <Label>Add Tip</Label>
+                  <Label>{t('pos.addTip', 'Add Tip')}</Label>
                   <div className="grid grid-cols-4 gap-2">
                     {tipSuggestions.map((percentage) => (
                       <button
@@ -730,13 +732,13 @@ function PaymentDialog({
                         setCustomTipAmount('');
                       }}
                     >
-                      <div className="font-bold">No Tip</div>
+                      <div className="font-bold">{t('pos.noTip', 'No Tip')}</div>
                       <div className="text-xs text-muted-foreground">$0.00</div>
                     </button>
                   </div>
                   <Input
                     type="number"
-                    placeholder="Custom tip amount"
+                    placeholder={t('pos.customTipAmount', 'Custom tip amount')}
                     value={customTipAmount}
                     onChange={(e) => {
                       setCustomTipAmount(e.target.value);
@@ -751,19 +753,19 @@ function PaymentDialog({
               <div className="space-y-4">
                 <div className="border rounded-md">
                   <div className="p-3 bg-muted border-b flex justify-between items-center">
-                    <h3 className="font-medium">Pool Members</h3>
+                    <h3 className="font-medium">{t('pos.poolMembers', 'Pool Members')}</h3>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => {
                         setPoolMembers([
                           ...poolMembers, 
-                          { name: `Guest ${poolMembers.length + 1}`, contribution: 0, paid: false }
+                          { name: `${t('pos.guest', 'Guest')} ${poolMembers.length + 1}`, contribution: 0, paid: false }
                         ]);
                       }}
                     >
                       <Plus className="w-4 h-4 mr-1" />
-                      Add Member
+                      {t('pos.addMember', 'Add Member')}
                     </Button>
                   </div>
                   <div className="divide-y">
@@ -779,7 +781,7 @@ function PaymentDialog({
                                 setPoolMembers(newMembers);
                               }}
                               className="w-32 h-8 text-sm"
-                              placeholder="Guest name"
+                              placeholder={t('pos.guestName', 'Guest name')}
                             />
                             <Input
                               type="number"
@@ -818,14 +820,14 @@ function PaymentDialog({
                                 disabled={!member.contribution || member.contribution <= 0}
                                 onClick={() => {
                                   if (!member.contribution || member.contribution <= 0) {
-                                    toast({ title: "Invalid Amount", description: "Please enter a valid contribution amount first", variant: "destructive" });
+                                    toast({ title: t('pos.invalidAmount', 'Invalid Amount'), description: t('pos.enterValidContribution', 'Please enter a valid contribution amount first'), variant: "destructive" });
                                     return;
                                   }
                                   const newMembers = [...poolMembers];
                                   newMembers[index].paid = true;
                                   newMembers[index].paymentMethod = method;
                                   setPoolMembers(newMembers);
-                                  toast({ title: "Payment Received", description: `${member.name} paid ${formatCurrency(member.contribution)} via ${method}` });
+                                  toast({ title: t('pos.paymentReceived', 'Payment Received'), description: `${member.name} ${t('pos.paid', 'paid')} ${formatCurrency(member.contribution)} ${t('pos.via', 'via')} ${method}` });
                                 }}
                               >
                                 {method}
@@ -834,23 +836,23 @@ function PaymentDialog({
                           </div>
                         )}
                         {member.paid && (
-                          <span className="text-xs text-green-600">Paid via {member.paymentMethod}</span>
+                          <span className="text-xs text-green-600">{t('pos.paidVia', 'Paid via')} {member.paymentMethod}</span>
                         )}
                       </div>
                     ))}
                   </div>
                   <div className="p-3 bg-muted border-t space-y-1">
                     <div className="flex justify-between text-sm">
-                      <span>Total Contributed:</span>
+                      <span>{t('pos.totalContributed', 'Total Contributed')}:</span>
                       <span className="font-medium">{formatCurrency(totalPoolContributions)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span>Bill Total:</span>
+                      <span>{t('pos.billTotal', 'Bill Total')}:</span>
                       <span className="font-medium">{formatCurrency(total)}</span>
                     </div>
                     <div className="flex justify-between text-sm font-medium">
                       <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
-                        {totalPoolContributions < total ? 'Shortage' : 'Excess'}:
+                        {totalPoolContributions < total ? t('pos.shortage', 'Shortage') : t('pos.excess', 'Excess')}:
                       </span>
                       <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
                         {formatCurrency(Math.abs(totalPoolContributions - total))}
@@ -860,7 +862,7 @@ function PaymentDialog({
                 </div>
 
                 <div className="border rounded-lg p-4">
-                  <h4 className="font-medium mb-3">Invite to Pool</h4>
+                  <h4 className="font-medium mb-3">{t('pos.inviteToPool', 'Invite to Pool')}</h4>
                   <div className="flex items-center gap-2 mb-4">
                     <Input
                       value={inviteCode}
@@ -871,10 +873,10 @@ function PaymentDialog({
                       variant="outline"
                       onClick={() => {
                         navigator.clipboard.writeText(inviteCode);
-                        toast({ title: "Copied", description: "Invite code copied to clipboard" });
+                        toast({ title: t('pos.copied', 'Copied'), description: t('pos.inviteCodeCopied', 'Invite code copied to clipboard') });
                       }}
                     >
-                      Copy
+                      {t('pos.copy', 'Copy')}
                     </Button>
                   </div>
                   <div className="flex justify-center">
@@ -882,7 +884,7 @@ function PaymentDialog({
                       <QrCode className="w-16 h-16 text-muted-foreground" />
                     </div>
                   </div>
-                  <p className="text-center text-sm text-muted-foreground mt-2">Scan to join payment pool</p>
+                  <p className="text-center text-sm text-muted-foreground mt-2">{t('pos.scanToJoinPool', 'Scan to join payment pool')}</p>
                 </div>
               </div>
             )}
@@ -891,8 +893,8 @@ function PaymentDialog({
           <TabsContent value="receipt" className="space-y-4">
             <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
               <div>
-                <p className="font-medium">Send Receipt</p>
-                <p className="text-sm text-muted-foreground">Email or print receipt for customer</p>
+                <p className="font-medium">{t('pos.sendReceipt', 'Send Receipt')}</p>
+                <p className="text-sm text-muted-foreground">{t('pos.emailOrPrintReceipt', 'Email or print receipt for customer')}</p>
               </div>
               <Switch checked={emitReceipt} onCheckedChange={setEmitReceipt} />
             </div>
@@ -904,19 +906,19 @@ function PaymentDialog({
                     className={`p-4 border rounded-lg text-center ${receiptType === 'print' ? 'border-primary bg-primary/5' : 'border-border'}`}
                     onClick={() => setReceiptType('print')}
                   >
-                    <div className="font-medium">Print Receipt</div>
+                    <div className="font-medium">{t('pos.printReceipt', 'Print Receipt')}</div>
                   </button>
                   <button
                     className={`p-4 border rounded-lg text-center ${receiptType === 'email' ? 'border-primary bg-primary/5' : 'border-border'}`}
                     onClick={() => setReceiptType('email')}
                   >
-                    <div className="font-medium">Email Receipt</div>
+                    <div className="font-medium">{t('pos.emailReceipt', 'Email Receipt')}</div>
                   </button>
                 </div>
 
                 {receiptType === 'email' && (
                   <div className="space-y-2">
-                    <Label>Email Address</Label>
+                    <Label>{t('pos.emailAddress', 'Email Address')}</Label>
                     <Input
                       type="email"
                       value={receiptEmail}
@@ -931,9 +933,9 @@ function PaymentDialog({
         </Tabs>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isProcessing}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={isProcessing}>{t('pos.cancel', 'Cancel')}</Button>
           <Button onClick={handleProcessPayment} disabled={isProcessing}>
-            {isProcessing ? 'Processing...' : `Pay ${formatCurrency(total)}`}
+            {isProcessing ? t('pos.processing', 'Processing...') : `${t('pos.pay', 'Pay')} ${formatCurrency(total)}`}
           </Button>
         </DialogFooter>
 
@@ -945,8 +947,8 @@ function PaymentDialog({
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
                 </svg>
               </div>
-              <h3 className="text-lg font-semibold">Biometric Verification</h3>
-              <p className="text-sm text-muted-foreground mt-1">Verifying your identity...</p>
+              <h3 className="text-lg font-semibold">{t('pos.biometricVerification', 'Biometric Verification')}</h3>
+              <p className="text-sm text-muted-foreground mt-1">{t('pos.verifyingIdentity', 'Verifying your identity...')}</p>
             </div>
           </div>
         )}
@@ -961,6 +963,7 @@ function PaymentDialog({
 
 export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   
   // Fetch menu items from API if available
   const { data: apiMenuItems, isLoading: isLoadingMenu } = useQuery<any[]>({
@@ -1027,7 +1030,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       };
       setCart([...cart, newItem]);
       setShowCustomizeDialog(false);
-      toast({ title: "Item Added", description: `${itemQuantity}x ${itemToCustomize.name} added to order` });
+      toast({ title: t('pos.itemAdded', 'Item Added'), description: `${itemQuantity}x ${itemToCustomize.name} ${t('pos.addedToOrder', 'added to order')}` });
     }
   };
 
@@ -1050,11 +1053,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const handleSelectTable = (table: Table) => {
     if (table.status === 'occupied') {
-      toast({ title: "Table Occupied", description: `Table ${table.tableNumber} is currently occupied.`, variant: "destructive" });
+      toast({ title: t('pos.tableOccupied', 'Table Occupied'), description: `${t('pos.table', 'Table')} ${table.tableNumber} ${t('pos.isCurrentlyOccupied', 'is currently occupied.')}`, variant: "destructive" });
       return;
     }
     if (table.status === 'reserved') {
-      toast({ title: "Table Reserved", description: `Table ${table.tableNumber} is currently reserved.` });
+      toast({ title: t('pos.tableReserved', 'Table Reserved'), description: `${t('pos.table', 'Table')} ${table.tableNumber} ${t('pos.isCurrentlyReserved', 'is currently reserved.')}` });
     }
     setSelectedTable(table);
     setShowFloorPlanDialog(false);
@@ -1082,7 +1085,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const handleCreateReservation = () => {
     if (!reservationName || !reservationPhone || !reservationDate || !reservationTime) {
-      toast({ title: "Missing Information", description: "Please fill in all required fields for the reservation.", variant: "destructive" });
+      toast({ title: t('pos.missingInformation', 'Missing Information'), description: t('pos.fillRequiredFields', 'Please fill in all required fields for the reservation.'), variant: "destructive" });
       return;
     }
 
@@ -1105,20 +1108,20 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     generateInviteCodes('', reservationId);
     setShowInviteDialog(true);
     setShowReservationDialog(false);
-    toast({ title: "Reservation Created", description: `Reservation ${reservationId} has been created for ${reservationName}` });
+    toast({ title: t('pos.reservationCreated', 'Reservation Created'), description: `${t('pos.reservation', 'Reservation')} ${reservationId} ${t('pos.hasBeenCreatedFor', 'has been created for')} ${reservationName}` });
   };
 
   const handleCheckout = () => {
     if (cart.length === 0) {
-      toast({ title: "Empty Order", description: "Please add items to the order before proceeding to checkout.", variant: "destructive" });
+      toast({ title: t('pos.emptyOrder', 'Empty Order'), description: t('pos.addItemsBeforeCheckout', 'Please add items to the order before proceeding to checkout.'), variant: "destructive" });
       return;
     }
     if (orderType === 'dine-in' && !selectedTable) {
-      toast({ title: "Table Required", description: "Please select a table for dine-in orders.", variant: "destructive" });
+      toast({ title: t('pos.tableRequired', 'Table Required'), description: t('pos.selectTableForDineIn', 'Please select a table for dine-in orders.'), variant: "destructive" });
       return;
     }
     if (orderType === 'pickup' && (!customerName || !customerPhone)) {
-      toast({ title: "Customer Information Required", description: "Please provide customer name and phone for pickup.", variant: "destructive" });
+      toast({ title: t('pos.customerInfoRequired', 'Customer Information Required'), description: t('pos.provideNameAndPhone', 'Please provide customer name and phone for pickup.'), variant: "destructive" });
       return;
     }
     setShowPaymentDialog(true);
@@ -1142,7 +1145,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       payment: paymentData
     });
 
-    toast({ title: "Order Completed", description: `Order ${orderId} has been processed successfully.` });
+    toast({ title: t('pos.orderCompleted', 'Order Completed'), description: `${t('pos.order', 'Order')} ${orderId} ${t('pos.processedSuccessfully', 'has been processed successfully.')}` });
     
     if (!showInviteDialog) {
       resetOrder();
@@ -1162,12 +1165,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Point of Sale</h1>
-          <p className="text-sm text-muted-foreground">Process orders and payments</p>
+          <h1 className="text-2xl font-semibold">{t('pos.pointOfSale', 'Point of Sale')}</h1>
+          <p className="text-sm text-muted-foreground">{t('pos.processOrdersAndPayments', 'Process orders and payments')}</p>
         </div>
         <Button variant="outline" onClick={() => setShowReservationDialog(true)}>
           <Calendar className="w-4 h-4 mr-2" />
-          Create Reservation
+          {t('pos.createReservation', 'Create Reservation')}
         </Button>
       </div>
 
@@ -1186,7 +1189,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     onChange={() => setOrderType(type)}
                     className="w-4 h-4"
                   />
-                  <span className="capitalize">{type}</span>
+                  <span className="capitalize">{type === 'dine-in' ? t('pos.dineIn', 'Dine-in') : t('pos.pickup', 'Pickup')}</span>
                 </label>
               ))}
             </div>
@@ -1197,23 +1200,23 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             {orderType === 'dine-in' ? (
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <h3 className="font-medium">Table Selection</h3>
+                  <h3 className="font-medium">{t('pos.tableSelection', 'Table Selection')}</h3>
                   <Button variant="outline" size="sm" onClick={() => setShowFloorPlanDialog(true)}>
-                    Floor Plan
+                    {t('pos.floorPlan', 'Floor Plan')}
                   </Button>
                 </div>
 
                 {selectedTable ? (
                   <div className="bg-muted p-3 rounded-md flex justify-between items-center">
                     <div>
-                      <div className="font-medium">Table {selectedTable.tableNumber}</div>
-                      <div className="text-sm text-muted-foreground">Capacity: {selectedTable.capacity}</div>
+                      <div className="font-medium">{t('pos.table', 'Table')} {selectedTable.tableNumber}</div>
+                      <div className="text-sm text-muted-foreground">{t('pos.capacity', 'Capacity')}: {selectedTable.capacity}</div>
                     </div>
                     <Badge variant={
                       selectedTable.status === 'available' ? 'default' :
                       selectedTable.status === 'reserved' ? 'secondary' : 'outline'
                     }>
-                      {selectedTable.status}
+                      {selectedTable.status === 'available' ? t('pos.available', 'Available') : selectedTable.status === 'reserved' ? t('pos.reserved', 'Reserved') : t('pos.occupied', 'Occupied')}
                     </Badge>
                   </div>
                 ) : (
@@ -1227,7 +1230,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         disabled={table.status === 'occupied'}
                         className={table.status === 'reserved' ? 'border-orange-300 text-orange-700' : ''}
                       >
-                        Table {table.tableNumber}
+                        {t('pos.table', 'Table')} {table.tableNumber}
                       </Button>
                     ))}
                   </div>
@@ -1235,22 +1238,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </div>
             ) : (
               <div className="space-y-3">
-                <h3 className="font-medium">Customer Information</h3>
+                <h3 className="font-medium">{t('pos.customerInformation', 'Customer Information')}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-muted-foreground">Name</Label>
+                    <Label className="text-muted-foreground">{t('pos.name', 'Name')}</Label>
                     <Input
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Customer name"
+                      placeholder={t('pos.customerName', 'Customer name')}
                     />
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Phone</Label>
+                    <Label className="text-muted-foreground">{t('pos.phone', 'Phone')}</Label>
                     <Input
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="Phone number"
+                      placeholder={t('pos.phoneNumber', 'Phone number')}
                     />
                   </div>
                 </div>
@@ -1261,7 +1264,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           {/* Menu Items */}
           <div className="bg-card border rounded-lg">
             <div className="p-4 border-b">
-              <h3 className="font-semibold">Menu Items</h3>
+              <h3 className="font-semibold">{t('pos.menuItems', 'Menu Items')}</h3>
             </div>
             <div className="p-4">
               {/* Categories */}
@@ -1271,7 +1274,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   size="sm"
                   onClick={() => setActiveCategory('all')}
                 >
-                  All
+                  {t('pos.all', 'All')}
                 </Button>
                 {menuCategories.map(category => (
                   <Button
@@ -1281,7 +1284,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     onClick={() => setActiveCategory(category.id)}
                   >
                     <span className="mr-1">{category.icon}</span>
-                    {category.name}
+                    {t(`pos.menuCat_${category.id}`, category.name)}
                   </Button>
                 ))}
               </div>
@@ -1305,7 +1308,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                           />
                           {item.syncedFromMainApp && (
                             <div className="absolute top-1 right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded">
-                              Synced
+                              {t('pos.synced', 'Synced')}
                             </div>
                           )}
                         </div>
@@ -1326,11 +1329,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         <div className="space-y-4">
           <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px)]">
             <div className="p-4 border-b">
-              <h3 className="font-semibold">Current Order</h3>
+              <h3 className="font-semibold">{t('pos.currentOrder', 'Current Order')}</h3>
               <p className="text-sm text-muted-foreground">
                 {orderType === 'dine-in' 
-                  ? selectedTable ? `Table ${selectedTable.tableNumber}` : 'No table selected'
-                  : customerName ? `Pickup for ${customerName}` : 'Pickup order'
+                  ? selectedTable ? `${t('pos.table', 'Table')} ${selectedTable.tableNumber}` : t('pos.noTableSelected', 'No table selected')
+                  : customerName ? `${t('pos.pickupFor', 'Pickup for')} ${customerName}` : t('pos.pickupOrder', 'Pickup order')
                 }
               </p>
             </div>
@@ -1338,8 +1341,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <ScrollArea className="flex-1 p-4">
               {cart.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center p-4">
-                  <p className="text-muted-foreground">No items in order</p>
-                  <p className="text-sm text-muted-foreground mt-1">Select items from the menu</p>
+                  <p className="text-muted-foreground">{t('pos.noItemsInOrder', 'No items in order')}</p>
+                  <p className="text-sm text-muted-foreground mt-1">{t('pos.selectItemsFromMenu', 'Select items from the menu')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1373,7 +1376,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       <div className="flex items-center gap-2">
                         <div className="text-right">
                           <div>${(item.price * item.quantity).toFixed(2)}</div>
-                          <div className="text-xs text-muted-foreground">${item.price.toFixed(2)} each</div>
+                          <div className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</div>
                         </div>
                         <Button
                           variant="ghost"
@@ -1392,11 +1395,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
             <div className="p-4 border-t space-y-3">
               <div className="flex justify-between">
-                <span>Subtotal</span>
+                <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${calculateSubtotal().toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-semibold text-lg">
-                <span>Total</span>
+                <span>{t('pos.total', 'Total')}</span>
                 <span>${calculateSubtotal().toFixed(2)}</span>
               </div>
               <Button
@@ -1404,7 +1407,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 disabled={cart.length === 0}
                 onClick={handleCheckout}
               >
-                Checkout
+                {t('pos.checkout', 'Checkout')}
               </Button>
               <Button
                 variant="outline"
@@ -1412,7 +1415,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 disabled={cart.length === 0}
                 onClick={() => setCart([])}
               >
-                Clear Order
+                {t('pos.clearOrder', 'Clear Order')}
               </Button>
             </div>
           </div>
@@ -1423,13 +1426,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showCustomizeDialog} onOpenChange={setShowCustomizeDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Customize Item</DialogTitle>
+            <DialogTitle>{t('pos.customizeItem', 'Customize Item')}</DialogTitle>
             <DialogDescription>{itemToCustomize?.name}</DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
             <div>
-              <Label>Quantity</Label>
+              <Label>{t('pos.quantity', 'Quantity')}</Label>
               <div className="flex items-center gap-2 mt-1">
                 <Button
                   variant="outline"
@@ -1455,26 +1458,26 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
 
             <div>
-              <Label>Special Instructions</Label>
+              <Label>{t('pos.specialInstructions', 'Special Instructions')}</Label>
               <Input
                 value={itemNotes}
                 onChange={(e) => setItemNotes(e.target.value)}
-                placeholder="E.g., No onions, extra sauce, etc."
+                placeholder={t('pos.specialInstructionsPlaceholder', 'E.g., No onions, extra sauce, etc.')}
                 className="mt-1"
               />
             </div>
 
             <div className="text-right text-sm">
-              Item total: ${((itemToCustomize?.price || 0) * itemQuantity).toFixed(2)}
+              {t('pos.itemTotal', 'Item total')}: ${((itemToCustomize?.price || 0) * itemQuantity).toFixed(2)}
             </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCustomizeDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={handleAddCustomizedItem}>
-              Add to Order
+              {t('pos.addToOrder', 'Add to Order')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1484,8 +1487,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showFloorPlanDialog} onOpenChange={setShowFloorPlanDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Select a Table</DialogTitle>
-            <DialogDescription>Floor plan view</DialogDescription>
+            <DialogTitle>{t('pos.selectTable', 'Select a Table')}</DialogTitle>
+            <DialogDescription>{t('pos.floorPlanView', 'Floor plan view')}</DialogDescription>
           </DialogHeader>
           
           <div className="border rounded-lg p-4 min-h-[300px] bg-muted">
@@ -1500,11 +1503,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   }`}
                   onClick={() => handleSelectTable(table)}
                 >
-                  <div className="font-semibold">Table {table.tableNumber}</div>
+                  <div className="font-semibold">{t('pos.table', 'Table')} {table.tableNumber}</div>
                   <div className="text-xs text-muted-foreground">
-                    {table.status === 'available' ? 'Available' : table.status === 'reserved' ? 'Reserved' : 'Occupied'}
+                    {table.status === 'available' ? t('pos.available', 'Available') : table.status === 'reserved' ? t('pos.reserved', 'Reserved') : t('pos.occupied', 'Occupied')}
                   </div>
-                  <div className="text-xs mt-1 text-muted-foreground">{table.capacity} seats</div>
+                  <div className="text-xs mt-1 text-muted-foreground">{table.capacity} {t('pos.seats', 'seats')}</div>
                 </div>
               ))}
             </div>
@@ -1512,7 +1515,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowFloorPlanDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1522,43 +1525,43 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showReservationDialog} onOpenChange={setShowReservationDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create Reservation</DialogTitle>
-            <DialogDescription>Fill in the details to create a new reservation</DialogDescription>
+            <DialogTitle>{t('pos.createReservation', 'Create Reservation')}</DialogTitle>
+            <DialogDescription>{t('pos.fillReservationDetails', 'Fill in the details to create a new reservation')}</DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Name *</Label>
+                <Label>{t('pos.name', 'Name')} *</Label>
                 <Input
                   value={reservationName}
                   onChange={(e) => setReservationName(e.target.value)}
-                  placeholder="Guest name"
+                  placeholder={t('pos.guestName', 'Guest name')}
                 />
               </div>
               <div>
-                <Label>Phone *</Label>
+                <Label>{t('pos.phone', 'Phone')} *</Label>
                 <Input
                   value={reservationPhone}
                   onChange={(e) => setReservationPhone(e.target.value)}
-                  placeholder="Phone number"
+                  placeholder={t('pos.phoneNumber', 'Phone number')}
                 />
               </div>
             </div>
             
             <div>
-              <Label>Email</Label>
+              <Label>{t('pos.email', 'Email')}</Label>
               <Input
                 type="email"
                 value={reservationEmail}
                 onChange={(e) => setReservationEmail(e.target.value)}
-                placeholder="Email address"
+                placeholder={t('pos.emailAddress', 'Email address')}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Date *</Label>
+                <Label>{t('pos.date', 'Date')} *</Label>
                 <Input
                   type="date"
                   value={reservationDate}
@@ -1566,7 +1569,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 />
               </div>
               <div>
-                <Label>Time *</Label>
+                <Label>{t('pos.time', 'Time')} *</Label>
                 <Input
                   type="time"
                   value={reservationTime}
@@ -1577,7 +1580,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Party Size</Label>
+                <Label>{t('pos.partySize', 'Party Size')}</Label>
                 <Input
                   type="number"
                   value={reservationPartySize}
@@ -1586,7 +1589,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 />
               </div>
               <div>
-                <Label>Table (Optional)</Label>
+                <Label>{t('pos.tableOptional', 'Table (Optional)')}</Label>
                 <select
                   className="w-full p-2 border rounded"
                   value={reservationTable?.id || ''}
@@ -1595,10 +1598,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     setReservationTable(table || null);
                   }}
                 >
-                  <option value="">No preference</option>
-                  {defaultTables.filter(t => t.status === 'available').map(table => (
+                  <option value="">{t('pos.noPreference', 'No preference')}</option>
+                  {defaultTables.filter(tbl => tbl.status === 'available').map(table => (
                     <option key={table.id} value={table.id}>
-                      Table {table.tableNumber} ({table.capacity} seats)
+                      {t('pos.table', 'Table')} {table.tableNumber} ({table.capacity} {t('pos.seats', 'seats')})
                     </option>
                   ))}
                 </select>
@@ -1606,21 +1609,21 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
 
             <div>
-              <Label>Notes</Label>
+              <Label>{t('pos.notes', 'Notes')}</Label>
               <Input
                 value={reservationNotes}
                 onChange={(e) => setReservationNotes(e.target.value)}
-                placeholder="Special requests or notes"
+                placeholder={t('pos.specialRequestsOrNotes', 'Special requests or notes')}
               />
             </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowReservationDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={handleCreateReservation}>
-              Create Reservation
+              {t('pos.createReservation', 'Create Reservation')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1633,24 +1636,24 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Order Created Successfully</DialogTitle>
-            <DialogDescription>Share this invite code with guests</DialogDescription>
+            <DialogTitle>{t('pos.orderCreatedSuccessfully', 'Order Created Successfully')}</DialogTitle>
+            <DialogDescription>{t('pos.shareInviteCode', 'Share this invite code with guests')}</DialogDescription>
           </DialogHeader>
           
           {inviteData && (
             <div className="space-y-4 text-center">
               <div className="p-6 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground mb-2">Invite Code</p>
+                <p className="text-sm text-muted-foreground mb-2">{t('pos.inviteCode', 'Invite Code')}</p>
                 <p className="text-3xl font-bold tracking-widest">{inviteData.inviteCode}</p>
               </div>
               
               <div className="text-sm text-muted-foreground">
-                <p>Table: {inviteData.tableNumber || 'N/A'}</p>
-                <p>Expires: {inviteData.expiresAt.toLocaleString()}</p>
+                <p>{t('pos.table', 'Table')}: {inviteData.tableNumber || 'N/A'}</p>
+                <p>{t('pos.expires', 'Expires')}: {inviteData.expiresAt.toLocaleString()}</p>
               </div>
 
               <div className="p-4 border rounded-lg">
-                <p className="text-sm text-muted-foreground mb-2">Or scan QR code</p>
+                <p className="text-sm text-muted-foreground mb-2">{t('pos.orScanQrCode', 'Or scan QR code')}</p>
                 <div className="w-32 h-32 mx-auto bg-muted rounded flex items-center justify-center">
                   <QrCode className="w-16 h-16 text-muted-foreground" />
                 </div>
@@ -1663,7 +1666,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               setShowInviteDialog(false);
               resetOrder();
             }}>
-              Done
+              {t('pos.done', 'Done')}
             </Button>
           </DialogFooter>
         </DialogContent>

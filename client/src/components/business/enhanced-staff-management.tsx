@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { format, formatDistanceToNow, addDays, startOfWeek, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday } from "date-fns";
 import { 
   Clock, 
@@ -156,6 +157,7 @@ function TipsSummaryCard() {
     thisWeek: string;
     thisMonth: string;
   }
+  const { t } = useLanguage();
   const [showEmployeeTips, setShowEmployeeTips] = useState(false);
   
   const { data: tipsData, isLoading } = useQuery<TipsData>({
@@ -176,16 +178,16 @@ function TipsSummaryCard() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Star className="h-4 w-4 text-green-600" />
-              Tips Summary
+              {t('staff.tipsSummary', 'Tips Summary')}
             </CardTitle>
-            <CardDescription>Track tips collected from customer orders</CardDescription>
+            <CardDescription>{t('staff.trackTips', 'Track tips collected from customer orders')}</CardDescription>
           </div>
           <Button 
             variant="ghost" 
             size="sm"
             onClick={() => setShowEmployeeTips(!showEmployeeTips)}
           >
-            {showEmployeeTips ? 'Hide' : 'Show'} By Employee
+            {showEmployeeTips ? t('staff.hide', 'Hide') : t('staff.show', 'Show')} {t('staff.byEmployee', 'By Employee')}
           </Button>
         </div>
       </CardHeader>
@@ -200,24 +202,24 @@ function TipsSummaryCard() {
           <>
             <div className="flex flex-wrap gap-8 mb-4">
               <div>
-                <p className="text-sm text-muted-foreground">Today</p>
+                <p className="text-sm text-muted-foreground">{t('staff.today', 'Today')}</p>
                 <p className="text-2xl font-bold text-green-600">${displayData.today}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">This Week</p>
+                <p className="text-sm text-muted-foreground">{t('staff.thisWeek', 'This Week')}</p>
                 <p className="text-2xl font-bold text-green-600">${displayData.thisWeek}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">This Month</p>
+                <p className="text-sm text-muted-foreground">{t('staff.thisMonth', 'This Month')}</p>
                 <p className="text-2xl font-bold text-green-600">${displayData.thisMonth}</p>
               </div>
             </div>
             
             {showEmployeeTips && (
               <div className="border-t pt-4 mt-4">
-                <p className="text-sm font-medium mb-3">Tips by Employee</p>
+                <p className="text-sm font-medium mb-3">{t('staff.tipsByEmployee', 'Tips by Employee')}</p>
                 {loadingEmployeeTips ? (
-                  <div className="text-sm text-muted-foreground">Loading...</div>
+                  <div className="text-sm text-muted-foreground">{t('staff.loading', 'Loading...')}</div>
                 ) : employeeTips && employeeTips.length > 0 ? (
                   <div className="space-y-2">
                     {employeeTips.map(emp => (
@@ -228,15 +230,15 @@ function TipsSummaryCard() {
                         </div>
                         <div className="flex gap-4 text-right">
                           <div>
-                            <p className="text-xs text-muted-foreground">Today</p>
+                            <p className="text-xs text-muted-foreground">{t('staff.today', 'Today')}</p>
                             <p className="text-sm font-medium text-green-600">${emp.today}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-muted-foreground">Week</p>
+                            <p className="text-xs text-muted-foreground">{t('staff.week', 'Week')}</p>
                             <p className="text-sm font-medium text-green-600">${emp.thisWeek}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-muted-foreground">Month</p>
+                            <p className="text-xs text-muted-foreground">{t('staff.month', 'Month')}</p>
                             <p className="text-sm font-medium text-green-600">${emp.thisMonth}</p>
                           </div>
                         </div>
@@ -244,7 +246,7 @@ function TipsSummaryCard() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No employee tips data available. Tips will appear here as they are allocated to staff.</p>
+                  <p className="text-sm text-muted-foreground">{t('staff.noEmployeeTipsData', 'No employee tips data available. Tips will appear here as they are allocated to staff.')}</p>
                 )}
               </div>
             )}
@@ -257,6 +259,7 @@ function TipsSummaryCard() {
 
 export function EnhancedStaffManagement() {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   
   // Tab state - Clock-In/Out is now the first tab
@@ -384,8 +387,8 @@ export function EnhancedStaffManagement() {
           if (prev <= 1) {
             setIsEditMode(false);
             toast({
-              title: "Edit Mode Expired",
-              description: "Your edit session has timed out due to inactivity",
+              title: t('staff.editModeExpired', 'Edit Mode Expired'),
+              description: t('staff.editSessionTimedOut', 'Your edit session has timed out due to inactivity'),
             });
             return EDIT_MODE_DURATION;
           }
@@ -406,9 +409,9 @@ export function EnhancedStaffManagement() {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
       setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
-      toast({ title: "Employee added successfully" });
+      toast({ title: t('staff.employeeAddedSuccessfully', 'Employee added successfully') });
     },
-    onError: (error: any) => toast({ title: error.message || "Failed to add employee", variant: "destructive" })
+    onError: (error: any) => toast({ title: error.message || t('staff.failedToAddEmployee', 'Failed to add employee'), variant: "destructive" })
   });
 
   const deleteEmployeeMutation = useMutation({
@@ -418,7 +421,7 @@ export function EnhancedStaffManagement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
-      toast({ title: "Employee removed" });
+      toast({ title: t('staff.employeeRemoved', 'Employee removed') });
     },
   });
 
@@ -436,8 +439,8 @@ export function EnhancedStaffManagement() {
         setPasscodeError("");
         setPasscodeAttempts(0);
         toast({
-          title: "Edit Mode Enabled",
-          description: "You can now make changes to staff settings",
+          title: t('staff.editModeEnabled', 'Edit Mode Enabled'),
+          description: t('staff.canMakeChanges', 'You can now make changes to staff settings'),
         });
       } else {
         setPasscodeAttempts((prev) => prev + 1);
@@ -445,12 +448,12 @@ export function EnhancedStaffManagement() {
           setIsPasscodeLocked(true);
           setTimeout(() => setIsPasscodeLocked(false), 15 * 60 * 1000);
           toast({
-            title: "Too Many Attempts",
-            description: "Please try again in 15 minutes",
+            title: t('staff.tooManyAttempts', 'Too Many Attempts'),
+            description: t('staff.tryAgain15Min', 'Please try again in 15 minutes'),
             variant: "destructive"
           });
         } else {
-          setPasscodeError("Invalid passcode");
+          setPasscodeError(t('staff.invalidPasscode', 'Invalid passcode'));
         }
       }
     },
@@ -464,7 +467,7 @@ export function EnhancedStaffManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/schedules"] });
       setShowShiftDialog(false);
-      toast({ title: "Schedule updated" });
+      toast({ title: t('staff.scheduleUpdated', 'Schedule updated') });
     },
   });
 
@@ -476,10 +479,10 @@ export function EnhancedStaffManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/settings"] });
       setEditingWorkHours(false);
-      toast({ title: "Work hours settings updated" });
+      toast({ title: t('staff.workHoursSettingsUpdated', 'Work hours settings updated') });
     },
     onError: () => {
-      toast({ title: "Failed to update settings", variant: "destructive" });
+      toast({ title: t('staff.failedToUpdateSettings', 'Failed to update settings'), variant: "destructive" });
     },
   });
 
@@ -505,8 +508,8 @@ export function EnhancedStaffManagement() {
   const getTodayShift = (employee: Employee): string => {
     const today = new Date().getDay();
     const schedule = getEmployeeSchedule(employee.id, today);
-    if (!schedule) return "No shift";
-    if (schedule.isOff) return "Day Off";
+    if (!schedule) return t('staff.noShift', 'No shift');
+    if (schedule.isOff) return t('staff.dayOff', 'Day Off');
     return `${schedule.startTime} - ${schedule.endTime}`;
   };
 
@@ -515,8 +518,8 @@ export function EnhancedStaffManagement() {
       setIsEditMode(false);
       setEditTimeLeft(EDIT_MODE_DURATION);
       toast({
-        title: "View Mode",
-        description: "Switched back to view-only mode",
+        title: t('staff.viewMode', 'View Mode'),
+        description: t('staff.switchedToViewOnly', 'Switched back to view-only mode'),
       });
     } else {
       if (passwordStatus?.hasPassword) {
@@ -525,8 +528,8 @@ export function EnhancedStaffManagement() {
         setIsEditMode(true);
         setEditTimeLeft(EDIT_MODE_DURATION);
         toast({
-          title: "Edit Mode Enabled",
-          description: "You can now make changes to staff settings",
+          title: t('staff.editModeEnabled', 'Edit Mode Enabled'),
+          description: t('staff.canMakeChanges', 'You can now make changes to staff settings'),
         });
       }
     }
@@ -569,9 +572,9 @@ export function EnhancedStaffManagement() {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Users className="h-6 w-6" />
-            Staff Management
+            {t('staff.staffManagement', 'Staff Management')}
           </h2>
-          <p className="text-muted-foreground text-sm">Manage employees, schedules, and time tracking</p>
+          <p className="text-muted-foreground text-sm">{t('staff.manageEmployees', 'Manage employees, schedules, and time tracking')}</p>
         </div>
         <div className="flex items-center gap-3">
           {isEditMode && (
@@ -588,12 +591,12 @@ export function EnhancedStaffManagement() {
             {isEditMode ? (
               <>
                 <Unlock className="h-4 w-4 mr-2" />
-                Exit Edit Mode
+                {t('staff.exitEditMode', 'Exit Edit Mode')}
               </>
             ) : (
               <>
                 <Lock className="h-4 w-4 mr-2" />
-                Enter Edit Mode
+                {t('staff.enterEditMode', 'Enter Edit Mode')}
               </>
             )}
           </Button>
@@ -605,19 +608,19 @@ export function EnhancedStaffManagement() {
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="clock" className="gap-2">
             <Clock className="h-4 w-4" />
-            Clock-In/Out
+            {t('staff.clockInOut', 'Clock-In/Out')}
           </TabsTrigger>
           <TabsTrigger value="staff" className="gap-2">
             <Users className="h-4 w-4" />
-            Staff
+            {t('staff.staff', 'Staff')}
           </TabsTrigger>
           <TabsTrigger value="scheduling" className="gap-2">
             <Calendar className="h-4 w-4" />
-            Scheduling
+            {t('staff.scheduling', 'Scheduling')}
           </TabsTrigger>
           <TabsTrigger value="tips" className="gap-2">
             <DollarSign className="h-4 w-4" />
-            Tips
+            {t('staff.tips', 'Tips')}
           </TabsTrigger>
         </TabsList>
 
@@ -630,9 +633,9 @@ export function EnhancedStaffManagement() {
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <Timer className="h-4 w-4" />
-                    Work Hours Settings
+                    {t('staff.workHoursSettings', 'Work Hours Settings')}
                   </CardTitle>
-                  <CardDescription>Configure regular work hours for overtime tracking</CardDescription>
+                  <CardDescription>{t('staff.configureWorkHours', 'Configure regular work hours for overtime tracking')}</CardDescription>
                 </div>
                 {isEditMode && !editingWorkHours && (
                   <Button variant="outline" size="sm" onClick={() => {
@@ -641,7 +644,7 @@ export function EnhancedStaffManagement() {
                     setEditingWorkHours(true);
                   }}>
                     <Edit className="h-3 w-3 mr-1" />
-                    Edit
+                    {t('staff.edit', 'Edit')}
                   </Button>
                 )}
               </div>
@@ -650,7 +653,7 @@ export function EnhancedStaffManagement() {
               {editingWorkHours ? (
                 <div className="flex flex-wrap gap-4 items-end">
                   <div className="space-y-1">
-                    <Label className="text-sm">Regular Hours/Week</Label>
+                    <Label className="text-sm">{t('staff.regularHoursWeek', 'Regular Hours/Week')}</Label>
                     <Input
                       type="number"
                       value={workHoursInput}
@@ -661,7 +664,7 @@ export function EnhancedStaffManagement() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-sm">Overtime Multiplier</Label>
+                    <Label className="text-sm">{t('staff.overtimeMultiplier', 'Overtime Multiplier')}</Label>
                     <Input
                       type="number"
                       step="0.25"
@@ -682,7 +685,7 @@ export function EnhancedStaffManagement() {
                       disabled={updateStaffSettingsMutation.isPending}
                     >
                       <Check className="h-3 w-3 mr-1" />
-                      Save
+                      {t('staff.save', 'Save')}
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setEditingWorkHours(false)}>
                       <X className="h-3 w-3" />
@@ -692,15 +695,15 @@ export function EnhancedStaffManagement() {
               ) : (
                 <div className="flex gap-8">
                   <div>
-                    <p className="text-sm text-muted-foreground">Regular Hours/Week</p>
+                    <p className="text-sm text-muted-foreground">{t('staff.regularHoursWeek', 'Regular Hours/Week')}</p>
                     <p className="text-2xl font-bold text-blue-600">{staffSettings?.regularHoursPerWeek || 40}h</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Overtime Rate</p>
+                    <p className="text-sm text-muted-foreground">{t('staff.overtimeRate', 'Overtime Rate')}</p>
                     <p className="text-2xl font-bold text-orange-600">{staffSettings?.overtimeMultiplier || "1.50"}x</p>
                   </div>
                   <div className="text-xs text-muted-foreground mt-auto">
-                    Hours exceeding {staffSettings?.regularHoursPerWeek || 40}/week are flagged as overtime
+                    {t('staff.hoursExceedingOvertime', 'Hours exceeding {{hours}}/week are flagged as overtime').replace('{{hours}}', String(staffSettings?.regularHoursPerWeek || 40))}
                   </div>
                 </div>
               )}
@@ -708,11 +711,11 @@ export function EnhancedStaffManagement() {
           </Card>
 
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">Staff Directory</h3>
+            <h3 className="text-lg font-semibold">{t('staff.staffDirectory', 'Staff Directory')}</h3>
             {isEditMode && (
               <Button onClick={() => setShowAddEmployee(true)}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Staff
+                {t('staff.addStaff', 'Add Staff')}
               </Button>
             )}
           </div>
@@ -720,7 +723,7 @@ export function EnhancedStaffManagement() {
           {employeesLoading ? (
             <div className="text-center py-8 text-muted-foreground">
               <RefreshCw className="h-8 w-8 mx-auto mb-2 animate-spin" />
-              Loading staff...
+              {t('staff.loadingStaff', 'Loading staff...')}
             </div>
           ) : (
             <div className="space-y-6">
@@ -743,7 +746,7 @@ export function EnhancedStaffManagement() {
                             <p className="text-sm text-muted-foreground">{employee.position}</p>
                           </div>
                         </div>
-                        <Badge variant="default" className="bg-green-500">Active</Badge>
+                        <Badge variant="default" className="bg-green-500">{t('staff.active', 'Active')}</Badge>
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm">
@@ -755,13 +758,13 @@ export function EnhancedStaffManagement() {
                       )}
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <Clock className="h-3 w-3" />
-                        Today: {getTodayShift(employee)}
+                        {t('staff.today', 'Today')}: {getTodayShift(employee)}
                       </div>
                     </CardContent>
                     <CardFooter className="pt-2 flex justify-between">
                       <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedStaff(employee); setShowStaffDetails(true); }}>
                         <Eye className="h-4 w-4 mr-1" />
-                        View Details
+                        {t('staff.viewDetails', 'View Details')}
                       </Button>
                       {isEditMode && (
                         <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedStaff(employee); setStaffEditMode(true); setShowStaffDetails(true); }}>
@@ -776,7 +779,7 @@ export function EnhancedStaffManagement() {
               {/* Inactive Staff */}
               {inactiveEmployees.length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="text-sm font-medium text-muted-foreground">Inactive Staff</h4>
+                  <h4 className="text-sm font-medium text-muted-foreground">{t('staff.inactiveStaff', 'Inactive Staff')}</h4>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {inactiveEmployees.map((employee) => (
                       <Card key={employee.id} className="opacity-60">
@@ -791,7 +794,7 @@ export function EnhancedStaffManagement() {
                                 <p className="text-xs text-muted-foreground">{employee.position}</p>
                               </div>
                             </div>
-                            <Badge variant="outline">Inactive</Badge>
+                            <Badge variant="outline">{t('staff.inactive', 'Inactive')}</Badge>
                           </div>
                         </CardHeader>
                       </Card>
@@ -809,20 +812,20 @@ export function EnhancedStaffManagement() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Staff Schedule</CardTitle>
+                  <CardTitle>{t('staff.staffSchedule', 'Staff Schedule')}</CardTitle>
                   <CardDescription>{format(currentDate, "MMMM yyyy")}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex border rounded-lg">
-                    <Button variant={calendarView === "day" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("day")}>Day</Button>
-                    <Button variant={calendarView === "week" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("week")}>Week</Button>
-                    <Button variant={calendarView === "month" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("month")}>Month</Button>
+                    <Button variant={calendarView === "day" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("day")}>{t('staff.day', 'Day')}</Button>
+                    <Button variant={calendarView === "week" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("week")}>{t('staff.week', 'Week')}</Button>
+                    <Button variant={calendarView === "month" ? "secondary" : "ghost"} size="sm" onClick={() => setCalendarView("month")}>{t('staff.month', 'Month')}</Button>
                   </div>
                   <div className="flex gap-1">
                     <Button variant="outline" size="icon" onClick={() => navigateCalendar(-1)}>
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Today</Button>
+                    <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>{t('staff.today', 'Today')}</Button>
                     <Button variant="outline" size="icon" onClick={() => navigateCalendar(1)}>
                       <ChevronRight className="h-4 w-4" />
                     </Button>
@@ -836,7 +839,7 @@ export function EnhancedStaffManagement() {
                 {SHIFT_TEMPLATES.map((template) => (
                   <div key={template.id} className="flex items-center gap-2 text-xs">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: template.color }} />
-                    <span>{template.name}</span>
+                    <span>{t(`staff.shift_${template.id}`, template.name)}</span>
                   </div>
                 ))}
               </div>
@@ -879,7 +882,7 @@ export function EnhancedStaffManagement() {
                           </div>
                         ))}
                         {calendarView === "month" && daySchedules.length > 2 && (
-                          <div className="text-xs text-muted-foreground">+{daySchedules.length - 2} more</div>
+                          <div className="text-xs text-muted-foreground">+{daySchedules.length - 2} {t('staff.more', 'more')}</div>
                         )}
                       </div>
                     </div>
@@ -893,9 +896,9 @@ export function EnhancedStaffManagement() {
         {/* Clock Tab */}
         <TabsContent value="clock" className="space-y-6 mt-6">
           <div>
-            <h3 className="text-lg font-semibold">Clock-In/Out Management</h3>
+            <h3 className="text-lg font-semibold">{t('staff.clockInOutManagement', 'Clock-In/Out Management')}</h3>
             <p className="text-sm text-muted-foreground">
-              Display QR codes for employees to scan when clocking in or out
+              {t('staff.displayQrCodesDesc', 'Display QR codes for employees to scan when clocking in or out')}
             </p>
           </div>
 
@@ -907,10 +910,10 @@ export function EnhancedStaffManagement() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <QrCode className="h-5 w-5" />
-                Clock QR Codes
+                {t('staff.clockQrCodes', 'Clock QR Codes')}
               </CardTitle>
               <CardDescription>
-                Display these for employees to scan. {clockQr?.rotationCycle ? `Codes rotate every ${clockQr.rotationCycle} days.` : 'Employees scan to clock in or out.'}
+                {t('staff.displayForScanning', 'Display these for employees to scan.')} {clockQr?.rotationCycle ? t('staff.codesRotateEvery', 'Codes rotate every {{days}} days.').replace('{{days}}', String(clockQr.rotationCycle)) : t('staff.employeesScanToClockInOut', 'Employees scan to clock in or out.')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -918,7 +921,7 @@ export function EnhancedStaffManagement() {
                 <div className="flex flex-col items-center gap-3 p-4 border-2 border-green-500 rounded-xl bg-green-50 dark:bg-green-950/20">
                   <div className="flex items-center gap-2">
                     <LogIn className="h-5 w-5 text-green-600" />
-                    <span className="font-bold text-green-700 dark:text-green-400">CLOCK IN</span>
+                    <span className="font-bold text-green-700 dark:text-green-400">{t('staff.clockIn', 'CLOCK IN')}</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg">
                     <QRCodeSVG value={clockQr?.clockIn?.token || "DEMO-CLOCK-IN-TOKEN-2024"} size={180} fgColor="#16a34a" />
@@ -927,7 +930,7 @@ export function EnhancedStaffManagement() {
                 <div className="flex flex-col items-center gap-3 p-4 border-2 border-red-500 rounded-xl bg-red-50 dark:bg-red-950/20">
                   <div className="flex items-center gap-2">
                     <LogOut className="h-5 w-5 text-red-600" />
-                    <span className="font-bold text-red-700 dark:text-red-400">CLOCK OUT</span>
+                    <span className="font-bold text-red-700 dark:text-red-400">{t('staff.clockOut', 'CLOCK OUT')}</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg">
                     <QRCodeSVG value={clockQr?.clockOut?.token || "DEMO-CLOCK-OUT-TOKEN-2024"} size={180} fgColor="#dc2626" />
@@ -942,9 +945,9 @@ export function EnhancedStaffManagement() {
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Users className="h-5 w-5" />
-                Currently Working
+                {t('staff.currentlyWorking', 'Currently Working')}
               </CardTitle>
-              <CardDescription>Real-time view of employee clock status</CardDescription>
+              <CardDescription>{t('staff.realtimeClockStatus', 'Real-time view of employee clock status')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -954,10 +957,10 @@ export function EnhancedStaffManagement() {
                   const isOnBreak = timeRecord?.recordType === "BREAK_START";
                   
                   const statusConfig = isOnBreak 
-                    ? { border: "border-yellow-500", bg: "bg-yellow-50 dark:bg-yellow-950/20", text: "On Break", icon: Coffee }
+                    ? { border: "border-yellow-500", bg: "bg-yellow-50 dark:bg-yellow-950/20", text: t('staff.onBreak', 'On Break'), icon: Coffee }
                     : isWorking
-                    ? { border: "border-green-500", bg: "bg-green-50 dark:bg-green-950/20", text: "Clocked In", icon: LogIn }
-                    : { border: "border-gray-300", bg: "bg-gray-50 dark:bg-gray-900/20", text: "Clocked Out", icon: LogOut };
+                    ? { border: "border-green-500", bg: "bg-green-50 dark:bg-green-950/20", text: t('staff.clockedIn', 'Clocked In'), icon: LogIn }
+                    : { border: "border-gray-300", bg: "bg-gray-50 dark:bg-gray-900/20", text: t('staff.clockedOut', 'Clocked Out'), icon: LogOut };
                   
                   const StatusIcon = statusConfig.icon;
                   
@@ -985,7 +988,7 @@ export function EnhancedStaffManagement() {
                       </div>
                       {isWorking && timeRecord?.timestamp && (
                         <p className="text-xs text-muted-foreground mt-2 pl-13">
-                          Since {formatDistanceToNow(new Date(timeRecord.timestamp), { addSuffix: false })} ago
+                          {t('staff.since', 'Since')} {formatDistanceToNow(new Date(timeRecord.timestamp), { addSuffix: false })} {t('staff.ago', 'ago')}
                         </p>
                       )}
                     </div>
@@ -995,7 +998,7 @@ export function EnhancedStaffManagement() {
               {activeEmployees.length === 0 && (
                 <div className="text-center py-6 text-muted-foreground">
                   <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>No employees found</p>
+                  <p>{t('staff.noEmployeesFound', 'No employees found')}</p>
                 </div>
               )}
             </CardContent>
@@ -1008,9 +1011,9 @@ export function EnhancedStaffManagement() {
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <Clock className="h-5 w-5" />
-                    Recent Activity
+                    {t('staff.recentActivity', 'Recent Activity')}
                   </CardTitle>
-                  <CardDescription>Latest employee clock-in and clock-out events</CardDescription>
+                  <CardDescription>{t('staff.latestClockEvents', 'Latest employee clock-in and clock-out events')}</CardDescription>
                 </div>
                 <Button 
                   variant="outline" 
@@ -1145,13 +1148,13 @@ export function EnhancedStaffManagement() {
                     a.click();
                     URL.revokeObjectURL(url);
                     toast({ 
-                      title: "Payroll exported", 
+                      title: t('staff.payrollExported', 'Payroll exported'), 
                       description: `${payrollRows.length} shifts, ${summaryRows.length} employees${warnings.length > 0 ? `, ${warnings.length} warnings` : ''}` 
                     });
                   }}
                 >
                   <FileDown className="h-4 w-4 mr-1" />
-                  Export Payroll
+                  {t('staff.exportPayroll', 'Export Payroll')}
                 </Button>
               </div>
             </CardHeader>
@@ -1180,17 +1183,17 @@ export function EnhancedStaffManagement() {
                             {record.recordType === "CLOCK_IN" ? (
                               <Badge className="bg-green-100 text-green-700 hover:bg-green-100 text-xs">
                                 <LogIn className="h-3 w-3 mr-1" />
-                                Clocked In
+                                {t('staff.clockedIn', 'Clocked In')}
                               </Badge>
                             ) : record.recordType === "BREAK_START" ? (
                               <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 text-xs">
                                 <Coffee className="h-3 w-3 mr-1" />
-                                On Break
+                                {t('staff.onBreak', 'On Break')}
                               </Badge>
                             ) : (
                               <Badge className="bg-red-100 text-red-700 hover:bg-red-100 text-xs">
                                 <LogOut className="h-3 w-3 mr-1" />
-                                Clocked Out
+                                {t('staff.clockedOut', 'Clocked Out')}
                               </Badge>
                             )}
                           </div>
@@ -1204,7 +1207,7 @@ export function EnhancedStaffManagement() {
                   {timeRecords.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                      <p>No recent activity</p>
+                      <p>{t('staff.noRecentActivity', 'No recent activity')}</p>
                     </div>
                   )}
                 </div>
@@ -1221,9 +1224,9 @@ export function EnhancedStaffManagement() {
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <DollarSign className="h-4 w-4" />
-                    Tip Pool Management
+                    {t('staff.tipPoolManagement', 'Tip Pool Management')}
                   </CardTitle>
-                  <CardDescription>Track and distribute tips among staff</CardDescription>
+                  <CardDescription>{t('staff.trackAndDistributeTips', 'Track and distribute tips among staff')}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -1237,17 +1240,17 @@ export function EnhancedStaffManagement() {
                         <Users className="h-5 w-5 text-green-600" />
                       </div>
                       <div>
-                        <h4 className="font-medium">Tip Pool (Equal)</h4>
-                        <p className="text-xs text-muted-foreground">Split tips equally among all staff</p>
+                        <h4 className="font-medium">{t('staff.tipPoolEqual', 'Tip Pool (Equal)')}</h4>
+                        <p className="text-xs text-muted-foreground">{t('staff.splitTipsEqually', 'Split tips equally among all staff')}</p>
                       </div>
                     </div>
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Today's Pool</span>
+                        <span className="text-muted-foreground">{t('staff.todaysPool', "Today's Pool")}</span>
                         <span className="font-medium">${((employees.length * 15) + 45).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Per Employee</span>
+                        <span className="text-muted-foreground">{t('staff.perEmployee', 'Per Employee')}</span>
                         <span className="font-medium text-green-600">${employees.length > 0 ? (((employees.length * 15) + 45) / employees.length).toFixed(2) : '0.00'}</span>
                       </div>
                     </div>
@@ -1260,17 +1263,17 @@ export function EnhancedStaffManagement() {
                         <Clock className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
-                        <h4 className="font-medium">Tip Pool (Hours)</h4>
-                        <p className="text-xs text-muted-foreground">Split tips based on hours worked</p>
+                        <h4 className="font-medium">{t('staff.tipPoolHours', 'Tip Pool (Hours)')}</h4>
+                        <p className="text-xs text-muted-foreground">{t('staff.splitTipsByHours', 'Split tips based on hours worked')}</p>
                       </div>
                     </div>
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Total Hours Today</span>
+                        <span className="text-muted-foreground">{t('staff.totalHoursToday', 'Total Hours Today')}</span>
                         <span className="font-medium">{employees.length * 6}h</span>
                       </div>
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Rate per Hour</span>
+                        <span className="text-muted-foreground">{t('staff.ratePerHour', 'Rate per Hour')}</span>
                         <span className="font-medium text-blue-600">${employees.length > 0 ? (((employees.length * 15) + 45) / (employees.length * 6)).toFixed(2) : '0.00'}/h</span>
                       </div>
                     </div>
@@ -1280,16 +1283,16 @@ export function EnhancedStaffManagement() {
 
               {/* Individual Staff Tips */}
               <div className="space-y-3">
-                <h4 className="font-medium text-sm">Individual Tip Tracking</h4>
+                <h4 className="font-medium text-sm">{t('staff.individualTipTracking', 'Individual Tip Tracking')}</h4>
                 <div className="rounded-lg border overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50">
                       <tr>
-                        <th className="text-left p-3 font-medium">Employee</th>
-                        <th className="text-left p-3 font-medium">Position</th>
-                        <th className="text-right p-3 font-medium">Direct Tips</th>
-                        <th className="text-right p-3 font-medium">Pool Share</th>
-                        <th className="text-right p-3 font-medium">Total</th>
+                        <th className="text-left p-3 font-medium">{t('staff.employee', 'Employee')}</th>
+                        <th className="text-left p-3 font-medium">{t('staff.position', 'Position')}</th>
+                        <th className="text-right p-3 font-medium">{t('staff.directTips', 'Direct Tips')}</th>
+                        <th className="text-right p-3 font-medium">{t('staff.poolShare', 'Pool Share')}</th>
+                        <th className="text-right p-3 font-medium">{t('staff.total', 'Total')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -1316,7 +1319,7 @@ export function EnhancedStaffManagement() {
                       {employees.length === 0 && (
                         <tr>
                           <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                            No employees found. Add staff to track tips.
+                            {t('staff.noEmployeesFoundTips', 'No employees found. Add staff to track tips.')}
                           </td>
                         </tr>
                       )}
@@ -1329,19 +1332,19 @@ export function EnhancedStaffManagement() {
               <div className="grid gap-3 md:grid-cols-4">
                 <div className="p-3 bg-muted/50 rounded-lg text-center">
                   <p className="text-2xl font-bold text-green-600">${((employees.length * 15) + 45).toFixed(0)}</p>
-                  <p className="text-xs text-muted-foreground">Today</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.today', 'Today')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg text-center">
                   <p className="text-2xl font-bold">${((employees.length * 15) + 45) * 7}</p>
-                  <p className="text-xs text-muted-foreground">This Week</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.thisWeek', 'This Week')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg text-center">
                   <p className="text-2xl font-bold">${((employees.length * 15) + 45) * 30}</p>
-                  <p className="text-xs text-muted-foreground">This Month</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.thisMonth', 'This Month')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg text-center">
                   <p className="text-2xl font-bold">{employees.length}</p>
-                  <p className="text-xs text-muted-foreground">Staff Sharing</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.staffSharing', 'Staff Sharing')}</p>
                 </div>
               </div>
             </CardContent>
@@ -1376,7 +1379,7 @@ export function EnhancedStaffManagement() {
           <div className="space-y-4">
             {/* Contact Info */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold">Contact Information</h4>
+              <h4 className="text-sm font-semibold">{t('staff.contactInfo', 'Contact Information')}</h4>
               <div className="grid gap-2 text-sm">
                 {selectedStaff?.user?.email && (
                   <div className="flex items-center gap-2">
@@ -1386,7 +1389,7 @@ export function EnhancedStaffManagement() {
                 )}
                 <div className="flex items-center gap-2">
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
-                  Profile: {selectedStaff?.user?.profileNumber}
+                  {t('staff.profile', 'Profile')}: {selectedStaff?.user?.profileNumber}
                 </div>
               </div>
             </div>
@@ -1395,7 +1398,7 @@ export function EnhancedStaffManagement() {
 
             {/* Weekly Schedule */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold">Weekly Schedule</h4>
+              <h4 className="text-sm font-semibold">{t('staff.weeklySchedule', 'Weekly Schedule')}</h4>
               <div className="grid grid-cols-7 gap-1">
                 {DAYS_OF_WEEK.map((day, idx) => {
                   const schedule = selectedStaff ? getEmployeeSchedule(selectedStaff.id, idx) : null;
@@ -1404,7 +1407,7 @@ export function EnhancedStaffManagement() {
                       <p className="font-medium">{day.slice(0, 3)}</p>
                       {schedule ? (
                         schedule.isOff ? (
-                          <Badge variant="secondary" className="mt-1 text-xs">Off</Badge>
+                          <Badge variant="secondary" className="mt-1 text-xs">{t('staff.off', 'Off')}</Badge>
                         ) : (
                           <p className="text-muted-foreground mt-1">{schedule.startTime}<br/>{schedule.endTime}</p>
                         )
@@ -1421,26 +1424,26 @@ export function EnhancedStaffManagement() {
 
             {/* Performance Metrics */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold">Performance Metrics</h4>
+              <h4 className="text-sm font-semibold">{t('staff.performanceMetrics', 'Performance Metrics')}</h4>
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 bg-muted/50 rounded-lg">
                   <p className="text-2xl font-bold">{selectedStaff?.performance?.ordersProcessed || 0}</p>
-                  <p className="text-xs text-muted-foreground">Orders Processed</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.ordersProcessed', 'Orders Processed')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg">
                   <p className="text-2xl font-bold">{selectedStaff?.performance?.avgOrderTime || 0} min</p>
-                  <p className="text-xs text-muted-foreground">Avg Order Time</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.avgOrderTime', 'Avg Order Time')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-1">
                     <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
                     <span className="text-2xl font-bold">{selectedStaff?.performance?.customerRating || 0}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Customer Rating</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.customerRating', 'Customer Rating')}</p>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg">
                   <p className="text-2xl font-bold">{selectedStaff?.performance?.attendance || 0}%</p>
-                  <p className="text-xs text-muted-foreground">Attendance</p>
+                  <p className="text-xs text-muted-foreground">{t('staff.attendance', 'Attendance')}</p>
                 </div>
               </div>
             </div>
@@ -1449,7 +1452,7 @@ export function EnhancedStaffManagement() {
 
             {/* Permissions */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold">System Permissions</h4>
+              <h4 className="text-sm font-semibold">{t('staff.systemPermissions', 'System Permissions')}</h4>
               <div className="flex flex-wrap gap-2">
                 {(selectedStaff?.permissions || ['orders']).map((perm) => {
                   const permInfo = PERMISSIONS.find(p => p.id === perm);
@@ -1468,10 +1471,10 @@ export function EnhancedStaffManagement() {
             {isEditMode && (
               <Button variant="destructive" onClick={() => selectedStaff && deleteEmployeeMutation.mutate(selectedStaff.id)}>
                 <Trash2 className="h-4 w-4 mr-2" />
-                Remove
+                {t('staff.remove', 'Remove')}
               </Button>
             )}
-            <Button variant="outline" onClick={() => setShowStaffDetails(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setShowStaffDetails(false)}>{t('staff.close', 'Close')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1480,37 +1483,37 @@ export function EnhancedStaffManagement() {
       <Dialog open={showAddEmployee} onOpenChange={setShowAddEmployee}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add New Employee</DialogTitle>
-            <DialogDescription>Enter the employee's inBonaire profile number to add them to your staff</DialogDescription>
+            <DialogTitle>{t('staff.addNewEmployee', 'Add New Employee')}</DialogTitle>
+            <DialogDescription>{t('staff.enterProfileNumberDesc', "Enter the employee's inBonaire profile number to add them to your staff")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Profile Number *</Label>
-              <Input placeholder="Enter profile number" value={newEmployeeData.profileNumber} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })} />
+              <Label>{t('staff.profileNumber', 'Profile Number')} *</Label>
+              <Input placeholder={t('staff.enterProfileNumberPlaceholder', 'Enter profile number')} value={newEmployeeData.profileNumber} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })} />
             </div>
             <div className="space-y-2">
-              <Label>Position *</Label>
+              <Label>{t('staff.positionRequired', 'Position')} *</Label>
               <Select value={newEmployeeData.position} onValueChange={(v) => setNewEmployeeData({ ...newEmployeeData, position: v })}>
-                <SelectTrigger><SelectValue placeholder="Select position" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={t('staff.selectPosition', 'Select position')} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Manager">Manager</SelectItem>
-                  <SelectItem value="Chef">Chef</SelectItem>
-                  <SelectItem value="Waitstaff">Waitstaff</SelectItem>
-                  <SelectItem value="Bartender">Bartender</SelectItem>
-                  <SelectItem value="Host">Host</SelectItem>
-                  <SelectItem value="Delivery Driver">Delivery Driver</SelectItem>
+                  <SelectItem value="Manager">{t('staff.manager', 'Manager')}</SelectItem>
+                  <SelectItem value="Chef">{t('staff.chef', 'Chef')}</SelectItem>
+                  <SelectItem value="Waitstaff">{t('staff.waitstaff', 'Waitstaff')}</SelectItem>
+                  <SelectItem value="Bartender">{t('staff.bartender', 'Bartender')}</SelectItem>
+                  <SelectItem value="Host">{t('staff.host', 'Host')}</SelectItem>
+                  <SelectItem value="Delivery Driver">{t('staff.deliveryDriver', 'Delivery Driver')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Hourly Rate (optional)</Label>
-              <Input type="number" step="0.01" placeholder="e.g., 15.00" value={newEmployeeData.hourlyRate} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, hourlyRate: e.target.value })} />
+              <Label>{t('staff.hourlyRateOptional', 'Hourly Rate (optional)')}</Label>
+              <Input type="number" step="0.01" placeholder={t('staff.hourlyRatePlaceholder', 'e.g., 15.00')} value={newEmployeeData.hourlyRate} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, hourlyRate: e.target.value })} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddEmployee(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowAddEmployee(false)}>{t('staff.cancel', 'Cancel')}</Button>
             <Button onClick={() => addEmployeeMutation.mutate(newEmployeeData)} disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}>
-              Add Employee
+              {t('staff.addEmployee', 'Add Employee')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1520,12 +1523,12 @@ export function EnhancedStaffManagement() {
       <Dialog open={showPasscodeDialog} onOpenChange={setShowPasscodeDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Enter Admin Passcode</DialogTitle>
-            <DialogDescription>Enter your passcode to enable edit mode</DialogDescription>
+            <DialogTitle>{t('staff.enterAdminPasscode', 'Enter Admin Passcode')}</DialogTitle>
+            <DialogDescription>{t('staff.enterPasscodeDesc', 'Enter your passcode to enable edit mode')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <PasswordInput
-              placeholder="Enter passcode"
+              placeholder={t('staff.enterPasscodePlaceholder', 'Enter passcode')}
               value={passcode}
               onChange={(e) => { setPasscode(e.target.value); setPasscodeError(""); }}
               onKeyDown={(e) => e.key === "Enter" && verifyPasswordMutation.mutate(passcode)}
@@ -1533,9 +1536,9 @@ export function EnhancedStaffManagement() {
             {passcodeError && <p className="text-sm text-destructive">{passcodeError}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPasscodeDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowPasscodeDialog(false)}>{t('staff.cancel', 'Cancel')}</Button>
             <Button onClick={() => verifyPasswordMutation.mutate(passcode)} disabled={verifyPasswordMutation.isPending}>
-              Verify
+              {t('staff.verify', 'Verify')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1546,16 +1549,16 @@ export function EnhancedStaffManagement() {
       <Dialog open={showShiftDialog} onOpenChange={setShowShiftDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Shift</DialogTitle>
+            <DialogTitle>{t('staff.addShift', 'Add Shift')}</DialogTitle>
             <DialogDescription>
               {selectedDate && format(selectedDate, "EEEE, MMMM d, yyyy")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Employee</Label>
+              <Label>{t('staff.employee', 'Employee')}</Label>
               <Select value={selectedShiftEmployee?.toString() || ""} onValueChange={(v) => setSelectedShiftEmployee(parseInt(v))}>
-                <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={t('staff.selectEmployee', 'Select employee')} /></SelectTrigger>
                 <SelectContent>
                   {activeEmployees.map((emp) => (
                     <SelectItem key={emp.id} value={emp.id.toString()}>
@@ -1566,9 +1569,9 @@ export function EnhancedStaffManagement() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Shift Template</Label>
+              <Label>{t('staff.shiftTemplate', 'Shift Template')}</Label>
               <Select value={selectedShiftTemplate} onValueChange={setSelectedShiftTemplate}>
-                <SelectTrigger><SelectValue placeholder="Select shift" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={t('staff.selectShift', 'Select shift')} /></SelectTrigger>
                 <SelectContent>
                   {SHIFT_TEMPLATES.map((template) => (
                     <SelectItem key={template.id} value={template.id}>
@@ -1583,7 +1586,7 @@ export function EnhancedStaffManagement() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowShiftDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowShiftDialog(false)}>{t('staff.cancel', 'Cancel')}</Button>
             <Button onClick={() => {
               if (selectedShiftEmployee && selectedDate && selectedShiftTemplate) {
                 const template = SHIFT_TEMPLATES.find(t => t.id === selectedShiftTemplate);
@@ -1598,7 +1601,7 @@ export function EnhancedStaffManagement() {
                 }
               }
             }} disabled={!selectedShiftEmployee || !selectedShiftTemplate}>
-              Add Shift
+              {t('staff.addShiftBtn', 'Add Shift')}
             </Button>
           </DialogFooter>
         </DialogContent>

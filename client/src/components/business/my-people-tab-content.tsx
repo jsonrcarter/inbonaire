@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { useLanguage } from "@/hooks/use-language";
 import { 
   MessageSquare, 
   Users, 
@@ -99,6 +100,7 @@ const mockTopProducts = [
 ];
 
 export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps) {
+  const { t } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState('communication');
   const [selectedClient, setSelectedClient] = useState(mockClients[0]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -134,11 +136,11 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
         <TabsList className="grid w-full grid-cols-2 max-w-md">
           <TabsTrigger value="communication" className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4" />
-            Communication
+            {t('business.people.communication', 'Communication')}
           </TabsTrigger>
           <TabsTrigger value="top-clients" className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" />
-            Top Clients
+            {t('business.people.topClients', 'Top Clients')}
           </TabsTrigger>
         </TabsList>
 
@@ -150,7 +152,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search clients..."
+                      placeholder={t('business.people.searchClients', 'Search clients...')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="pl-9"
@@ -207,10 +209,10 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                         {selectedClient.online ? (
                           <>
                             <span className="w-2 h-2 bg-green-500 rounded-full" />
-                            Online
+                            {t('business.people.online', 'Online')}
                           </>
                         ) : (
-                          'Offline'
+                          t('business.people.offline', 'Offline')
                         )}
                       </p>
                     </div>
@@ -270,7 +272,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                 <div className="p-4 border-t">
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Type a message..."
+                      placeholder={t('business.people.typeMessage', 'Type a message...')}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
@@ -293,7 +295,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                 <div className="flex items-center gap-2">
                   <DollarSign className="h-5 w-5 text-green-600" />
                   <div>
-                    <p className="text-sm text-muted-foreground">Total Revenue</p>
+                    <p className="text-sm text-muted-foreground">{t('business.people.totalRevenue', 'Total Revenue')}</p>
                     <p className="text-2xl font-bold">$18,618.00</p>
                   </div>
                 </div>
@@ -304,7 +306,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                 <div className="flex items-center gap-2">
                   <Users className="h-5 w-5 text-blue-600" />
                   <div>
-                    <p className="text-sm text-muted-foreground">Active Clients</p>
+                    <p className="text-sm text-muted-foreground">{t('business.people.activeClients', 'Active Clients')}</p>
                     <p className="text-2xl font-bold">156</p>
                   </div>
                 </div>
@@ -315,7 +317,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                 <div className="flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-purple-600" />
                   <div>
-                    <p className="text-sm text-muted-foreground">Avg. Order Value</p>
+                    <p className="text-sm text-muted-foreground">{t('business.people.avgOrderValue', 'Avg. Order Value')}</p>
                     <p className="text-2xl font-bold">$58.42</p>
                   </div>
                 </div>
@@ -327,9 +329,9 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <DollarSign className="h-5 w-5 text-green-600" />
-                Top 10 Clients by Spending
+                {t('business.people.top10BySpending', 'Top 10 Clients by Spending')}
               </CardTitle>
-              <CardDescription>Clients who have spent the most at your business</CardDescription>
+              <CardDescription>{t('business.people.clientsMostSpent', 'Clients who have spent the most at your business')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -342,12 +344,12 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                       </Avatar>
                       <div>
                         <p className="font-medium">{client.name}</p>
-                        <p className="text-sm text-muted-foreground">{client.orders} orders • ${client.avgOrder.toFixed(2)} avg</p>
+                        <p className="text-sm text-muted-foreground">{client.orders} {t('business.people.orders', 'orders')} • ${client.avgOrder.toFixed(2)} {t('business.people.avg', 'avg')}</p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="font-bold text-green-600">${client.totalSpent.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">Total Spent</p>
+                      <p className="text-xs text-muted-foreground">{t('business.people.totalSpent', 'Total Spent')}</p>
                     </div>
                   </div>
                 ))}
@@ -359,9 +361,9 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5 text-blue-600" />
-                Top 10 Most Frequent Visitors
+                {t('business.people.top10FrequentVisitors', 'Top 10 Most Frequent Visitors')}
               </CardTitle>
-              <CardDescription>Clients who visit your business most often</CardDescription>
+              <CardDescription>{t('business.people.clientsMostOften', 'Clients who visit your business most often')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -374,12 +376,12 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                       </Avatar>
                       <div>
                         <p className="font-medium">{client.name}</p>
-                        <p className="text-sm text-muted-foreground">Last visit: {client.lastVisit}</p>
+                        <p className="text-sm text-muted-foreground">{t('business.people.lastVisit', 'Last visit')}: {client.lastVisit}</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-blue-600">{client.visitCount} visits</p>
-                      <p className="text-xs text-muted-foreground">Since {client.memberSince}</p>
+                      <p className="font-bold text-blue-600">{client.visitCount} {t('business.people.visits', 'visits')}</p>
+                      <p className="text-xs text-muted-foreground">{t('business.people.since', 'Since')} {client.memberSince}</p>
                     </div>
                   </div>
                 ))}
@@ -391,9 +393,9 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-purple-600" />
-                Top 10 Best-Selling Products
+                {t('business.people.top10BestSelling', 'Top 10 Best-Selling Products')}
               </CardTitle>
-              <CardDescription>Your most popular menu items and services</CardDescription>
+              <CardDescription>{t('business.people.mostPopularItems', 'Your most popular menu items and services')}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -413,8 +415,8 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-purple-600">{product.unitsSold} sold</p>
-                      <p className="text-xs text-muted-foreground">${product.revenue.toFixed(2)} revenue</p>
+                      <p className="font-bold text-purple-600">{product.unitsSold} {t('business.people.sold', 'sold')}</p>
+                      <p className="text-xs text-muted-foreground">${product.revenue.toFixed(2)} {t('business.people.revenue', 'revenue')}</p>
                     </div>
                   </div>
                 ))}

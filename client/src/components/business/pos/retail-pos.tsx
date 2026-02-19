@@ -179,10 +179,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       setCustomerName("");
       setCustomerPhone("");
       queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
-      toast({ title: "Sale completed successfully!" });
+      toast({ title: t('pos.saleCompleted', 'Sale completed successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to process sale", variant: "destructive" });
+      toast({ title: t('pos.failedToProcessSale', 'Failed to process sale'), variant: "destructive" });
     }
   });
 
@@ -205,13 +205,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       const product = products.find(p => p.barcode === barcodeInput);
       if (product) {
         if (product.stock <= 0) {
-          toast({ title: "Product out of stock", variant: "destructive" });
+          toast({ title: t('pos.productOutOfStock', 'Product out of stock'), variant: "destructive" });
         } else {
           addToCart(product);
-          toast({ title: `Added ${product.name}` });
+          toast({ title: `${t('pos.added', 'Added')} ${product.name}` });
         }
       } else {
-        toast({ title: "Product not found", variant: "destructive" });
+        toast({ title: t('pos.productNotFound', 'Product not found'), variant: "destructive" });
       }
       setBarcodeInput("");
     }
@@ -250,7 +250,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const addWeightedItem = () => {
     if (!selectedProduct || !weightValue || parseFloat(weightValue) <= 0) {
-      toast({ title: "Please enter a valid weight", variant: "destructive" });
+      toast({ title: t('pos.enterValidWeight', 'Please enter a valid weight'), variant: "destructive" });
       return;
     }
 
@@ -272,7 +272,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     setShowWeightDialog(false);
     setSelectedProduct(null);
     setWeightValue("");
-    toast({ title: `Added ${weight} ${selectedProduct.unit} of ${selectedProduct.name}` });
+    toast({ title: `${t('pos.added', 'Added')} ${weight} ${selectedProduct.unit} ${t('pos.of', 'of')} ${selectedProduct.name}` });
   };
 
   const updateQuantity = (itemId: string, delta: number) => {
@@ -301,7 +301,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const handleCheckout = () => {
     if (cart.length === 0) {
-      toast({ title: "Cart is empty", variant: "destructive" });
+      toast({ title: t('pos.cartIsEmpty', 'Cart is empty'), variant: "destructive" });
       return;
     }
     setShowCheckout(true);
@@ -309,7 +309,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
-      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
 
@@ -350,13 +350,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               value={barcodeInput}
               onChange={(e) => setBarcodeInput(e.target.value)}
               onKeyDown={handleBarcodeScan}
-              placeholder="Scan barcode or enter manually..."
+              placeholder={t('pos.scanBarcode', 'Scan barcode or enter manually...')}
               className="pl-10 text-lg"
             />
           </div>
           <Button variant="outline" onClick={() => barcodeInputRef.current?.focus()}>
             <Barcode className="h-4 w-4 mr-2" />
-            Focus Scanner
+            {t('pos.focusScanner', 'Focus Scanner')}
           </Button>
         </div>
       </Card>
@@ -369,9 +369,9 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Package className="h-5 w-5" />
-                    Products
+                    {t('pos.products', 'Products')}
                   </CardTitle>
-                  <CardDescription>Select products or scan barcodes</CardDescription>
+                  <CardDescription>{t('pos.selectProductsOrScan', 'Select products or scan barcodes')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -394,7 +394,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search products, SKU, or brand..."
+                    placeholder={t('pos.searchProducts', 'Search products, SKU, or brand...')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-9"
@@ -411,7 +411,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                       onClick={() => setSelectedCategory(cat.id)}
                     >
                       <span className="mr-1">{cat.icon}</span>
-                      {cat.name}
+                      {t(`pos.retailCat_${cat.id}`, cat.name)}
                     </Button>
                   ))}
                 </div>
@@ -421,7 +421,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               <ScrollArea className="h-full">
                 {filteredProducts.length === 0 ? (
                   <div className="flex items-center justify-center h-40">
-                    <p className="text-muted-foreground">No products found</p>
+                    <p className="text-muted-foreground">{t('pos.noProductsFound', 'No products found')}</p>
                   </div>
                 ) : viewMode === "grid" ? (
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -434,13 +434,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                         {product.onSale && (
                           <Badge className="absolute top-2 right-2 bg-red-500">
                             <Tag className="h-3 w-3 mr-1" />
-                            Sale
+                            {t('pos.sale', 'Sale')}
                           </Badge>
                         )}
                         {product.byWeight && (
                           <Badge variant="secondary" className="absolute top-2 right-2">
                             <Scale className="h-3 w-3 mr-1" />
-                            By Weight
+                            {t('pos.byWeight', 'By Weight')}
                           </Badge>
                         )}
                         <p className="font-medium truncate">{product.name}</p>
@@ -459,7 +459,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                             <p className="text-sm text-primary font-semibold">${product.price.toFixed(2)}</p>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">SKU: {product.sku}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{t('pos.sku', 'SKU')}: {product.sku}</p>
                       </button>
                     ))}
                   </div>
@@ -474,11 +474,11 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                         <div className="text-left">
                           <div className="flex items-center gap-2">
                             <p className="font-medium">{product.name}</p>
-                            {product.onSale && <Badge className="bg-red-500 text-xs">Sale</Badge>}
-                            {product.byWeight && <Badge variant="secondary" className="text-xs">By Weight</Badge>}
+                            {product.onSale && <Badge className="bg-red-500 text-xs">{t('pos.sale', 'Sale')}</Badge>}
+                            {product.byWeight && <Badge variant="secondary" className="text-xs">{t('pos.byWeight', 'By Weight')}</Badge>}
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {product.brand && `${product.brand} • `}SKU: {product.sku}
+                            {product.brand && `${product.brand} • `}{t('pos.sku', 'SKU')}: {product.sku}
                           </p>
                         </div>
                         <div className="text-right">
@@ -507,14 +507,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5" />
-                Cart
+                {t('pos.cart', 'Cart')}
                 {cart.length > 0 && (
                   <Badge variant="secondary">{cart.reduce((sum, i) => sum + i.quantity, 0)}</Badge>
                 )}
               </CardTitle>
               {cart.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearCart}>
-                  Clear
+                  {t('pos.clear', 'Clear')}
                 </Button>
               )}
             </div>
@@ -524,8 +524,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                   <ShoppingCart className="h-12 w-12 mb-2" />
-                  <p>Cart is empty</p>
-                  <p className="text-sm">Scan or select products</p>
+                  <p>{t('pos.cartIsEmptyLabel', 'Cart is empty')}</p>
+                  <p className="text-sm">{t('pos.scanOrSelectProducts', 'Scan or select products')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -538,7 +538,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                             {item.weight} {item.unit} @ ${item.unitPrice?.toFixed(2)}/{item.unit}
                           </p>
                         ) : (
-                          <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} each</p>
+                          <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</p>
                         )}
                       </div>
                       {!item.isWeighted && (
@@ -582,16 +582,16 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <CardFooter className="flex-col border-t pt-4">
             <div className="w-full space-y-2">
               <div className="flex justify-between text-sm">
-                <span>Subtotal</span>
+                <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>Tax (8.5%)</span>
+                <span>{t('pos.tax', 'Tax')} (8.5%)</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
+                <span>{t('pos.total', 'Total')}</span>
                 <span>${total.toFixed(2)}</span>
               </div>
             </div>
@@ -601,7 +601,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               disabled={cart.length === 0}
               onClick={handleCheckout}
             >
-              Checkout ${total.toFixed(2)}
+              {t('pos.checkout', 'Checkout')} ${total.toFixed(2)}
             </Button>
           </CardFooter>
         </Card>
@@ -612,7 +612,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Scale className="h-5 w-5" />
-              Enter Weight
+              {t('pos.enterWeight', 'Enter Weight')}
             </DialogTitle>
             <DialogDescription>
               {selectedProduct?.name} - ${selectedProduct?.pricePerUnit?.toFixed(2)}/{selectedProduct?.unit}
@@ -620,7 +620,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Weight ({selectedProduct?.unit})</Label>
+              <Label>{t('pos.weight', 'Weight')} ({selectedProduct?.unit})</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -632,17 +632,17 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             {weightValue && parseFloat(weightValue) > 0 && (
               <div className="p-3 bg-muted rounded-lg">
                 <p className="text-sm">
-                  Total: <span className="font-bold">${(parseFloat(weightValue) * (selectedProduct?.pricePerUnit || 0)).toFixed(2)}</span>
+                  {t('pos.total', 'Total')}: <span className="font-bold">${(parseFloat(weightValue) * (selectedProduct?.pricePerUnit || 0)).toFixed(2)}</span>
                 </p>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowWeightDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={addWeightedItem}>
-              Add to Cart
+              {t('pos.addToCart', 'Add to Cart')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -651,25 +651,25 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Payment</DialogTitle>
-            <DialogDescription>Total: ${total.toFixed(2)}</DialogDescription>
+            <DialogTitle>{t('pos.payment', 'Payment')}</DialogTitle>
+            <DialogDescription>{t('pos.total', 'Total')}: ${total.toFixed(2)}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Customer Name (optional)</Label>
+                <Label>{t('pos.customerNameOptional', 'Customer Name (optional)')}</Label>
                 <Input
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Name"
+                  placeholder={t('pos.namePlaceholder', 'Name')}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Phone (optional)</Label>
+                <Label>{t('pos.phoneOptional', 'Phone (optional)')}</Label>
                 <Input
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Phone"
+                  placeholder={t('pos.phonePlaceholder', 'Phone')}
                 />
               </div>
             </div>
@@ -678,20 +678,20 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
-                Cash
+                {t('pos.cash', 'Cash')}
               </TabsTrigger>
               <TabsTrigger value="card" className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4" />
-                Card
+                {t('pos.card', 'Card')}
               </TabsTrigger>
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
-                Wallet
+                {t('pos.wallet', 'Wallet')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
-                <Label>Amount Received</Label>
+                <Label>{t('pos.amountReceived', 'Amount Received')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -703,31 +703,31 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-sm text-green-600 dark:text-green-400">
-                    Change: ${change.toFixed(2)}
+                    {t('pos.change', 'Change')}: ${change.toFixed(2)}
                   </p>
                 </div>
               )}
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment via terminal
+                {t('pos.cardPaymentViaTerminal', 'Card payment via terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                InWallet payment
+                {t('pos.inWalletPayment', 'InWallet payment')}
               </p>
             </TabsContent>
           </Tabs>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
             >
-              {createOrderMutation.isPending ? "Processing..." : `Pay $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -738,26 +738,26 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-500" />
-              Sale Complete
+              {t('pos.saleComplete', 'Sale Complete')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="p-4 border rounded-lg space-y-2">
               <div className="text-center border-b pb-2">
                 <p className="font-bold">{business?.name}</p>
-                <p className="text-sm text-muted-foreground">Receipt</p>
+                <p className="text-sm text-muted-foreground">{t('pos.receipt', 'Receipt')}</p>
               </div>
               {lastOrder && (
                 <>
-                  <p className="text-sm">Order #{lastOrder.id}</p>
+                  <p className="text-sm">{t('pos.order', 'Order')} #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
                   <Separator />
                   <div className="flex justify-between font-bold">
-                    <span>Total</span>
+                    <span>{t('pos.total', 'Total')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
                   </p>
                 </>
               )}
@@ -766,10 +766,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
-              Print
+              {t('pos.print', 'Print')}
             </Button>
             <Button onClick={() => setShowReceipt(false)}>
-              New Sale
+              {t('pos.newSale', 'New Sale')}
             </Button>
           </DialogFooter>
         </DialogContent>

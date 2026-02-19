@@ -23,6 +23,7 @@ import {
   X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { MenuItemUploadForm } from "./menu-item-upload-form";
 import { ProductUploadForm } from "./product-upload-form";
@@ -63,6 +64,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadComplete, setUploadComplete] = useState(false);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const downloadTemplate = () => {
     const csvTemplate = `name,description,price,category,isPopular,isAvailable
@@ -76,7 +78,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     a.download = 'menu-items-template.csv';
     a.click();
     URL.revokeObjectURL(url);
-    toast({ title: "Template downloaded", description: "Fill in the CSV and upload it" });
+    toast({ title: t('business.upload.templateDownloaded', 'Template downloaded'), description: t('business.upload.fillCsvUpload', 'Fill in the CSV and upload it') });
   };
 
   const parseCSV = (text: string): ParsedItem[] => {
@@ -115,13 +117,13 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
       
       if (!item.name) {
         item.valid = false;
-        item.error = 'Missing name';
+        item.error = t('business.upload.missingName', 'Missing name');
       } else if (isNaN(item.price) || item.price <= 0) {
         item.valid = false;
-        item.error = 'Invalid price';
+        item.error = t('business.upload.invalidPrice', 'Invalid price');
       } else if (!item.category) {
         item.valid = false;
-        item.error = 'Missing category';
+        item.error = t('business.upload.missingCategory', 'Missing category');
       }
       
       items.push(item);
@@ -140,8 +142,8 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
       setParsedItems(items);
       setUploadComplete(false);
       toast({
-        title: "File parsed",
-        description: `Found ${items.length} items (${items.filter(i => i.valid).length} valid)`
+        title: t('business.upload.fileParsed', 'File parsed'),
+        description: `${t('business.upload.found', 'Found')} ${items.length} ${t('business.upload.items', 'items')} (${items.filter(i => i.valid).length} ${t('business.upload.valid', 'valid')})`
       });
     };
     reader.readAsText(file);
@@ -151,7 +153,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     if (!business) return;
     const validItems = parsedItems.filter(i => i.valid);
     if (validItems.length === 0) {
-      toast({ title: "No valid items", description: "Please fix errors before uploading", variant: "destructive" });
+      toast({ title: t('business.upload.noValidItems', 'No valid items'), description: t('business.upload.fixErrorsBeforeUpload', 'Please fix errors before uploading'), variant: "destructive" });
       return;
     }
     
@@ -181,8 +183,8 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     setUploadComplete(true);
     queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
     toast({ 
-      title: "Upload complete", 
-      description: `${successCount} of ${validItems.length} items uploaded successfully` 
+      title: t('business.upload.uploadComplete', 'Upload complete'), 
+      description: `${successCount} ${t('business.upload.of', 'of')} ${validItems.length} ${t('business.upload.itemsUploadedSuccessfully', 'items uploaded successfully')}` 
     });
   };
 
@@ -191,9 +193,9 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
       <Card>
         <CardContent className="p-8 text-center">
           <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium mb-2">Business Not Found</h3>
+          <h3 className="text-lg font-medium mb-2">{t('common.businessNotFound', 'Business Not Found')}</h3>
           <p className="text-muted-foreground">
-            Please ensure your business is properly set up to use upload features.
+            {t('business.upload.ensureBusinessSetUp', 'Please ensure your business is properly set up to use upload features.')}
           </p>
         </CardContent>
       </Card>
@@ -204,42 +206,42 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     switch (business.businessType) {
       case "RESTAURANT":
         return {
-          title: "Menu Item Upload",
-          description: "Add new dishes, beverages, and menu items to your restaurant",
+          title: t('business.upload.menuItemUpload', 'Menu Item Upload'),
+          description: t('business.upload.menuItemUploadDesc', 'Add new dishes, beverages, and menu items to your restaurant'),
           icon: UtensilsCrossed,
           color: "bg-orange-50 border-orange-200",
           iconColor: "text-orange-600",
-          itemType: "menu items",
-          examples: ["Appetizers", "Main Courses", "Beverages", "Desserts"]
+          itemType: t('business.upload.menuItems', 'menu items'),
+          examples: [t('business.upload.appetizers', 'Appetizers'), t('business.upload.mainCourses', 'Main Courses'), t('business.upload.beverages', 'Beverages'), t('business.upload.desserts', 'Desserts')]
         };
       case "SHOP":
         return {
-          title: "Product Upload", 
-          description: "Add new products to your retail inventory catalog",
+          title: t('business.upload.productUpload', 'Product Upload'), 
+          description: t('business.upload.productUploadDesc', 'Add new products to your retail inventory catalog'),
           icon: ShoppingBag,
           color: "bg-blue-50 border-blue-200",
           iconColor: "text-blue-600",
-          itemType: "products",
-          examples: ["Clothing", "Electronics", "Home Goods", "Accessories"]
+          itemType: t('business.upload.products', 'products'),
+          examples: [t('business.upload.clothing', 'Clothing'), t('business.upload.electronics', 'Electronics'), t('business.upload.homeGoods', 'Home Goods'), t('business.upload.accessories', 'Accessories')]
         };
       case "SERVICE":
         return {
-          title: "Service Upload",
-          description: "Add new services and packages to your business offerings",
+          title: t('business.upload.serviceUpload', 'Service Upload'),
+          description: t('business.upload.serviceUploadDesc', 'Add new services and packages to your business offerings'),
           icon: Calendar,
           color: "bg-green-50 border-green-200", 
           iconColor: "text-green-600",
-          itemType: "services",
-          examples: ["Consultations", "Appointments", "Packages", "Workshops"]
+          itemType: t('business.upload.services', 'services'),
+          examples: [t('business.upload.consultations', 'Consultations'), t('business.upload.appointments', 'Appointments'), t('business.upload.packages', 'Packages'), t('business.upload.workshops', 'Workshops')]
         };
       default:
         return {
-          title: "Upload",
-          description: "Add new items to your business",
+          title: t('business.upload.upload', 'Upload'),
+          description: t('business.upload.addNewItems', 'Add new items to your business'),
           icon: Package,
           color: "bg-gray-50 border-gray-200",
           iconColor: "text-gray-600",
-          itemType: "items",
+          itemType: t('business.upload.items', 'items'),
           examples: []
         };
     }
@@ -261,9 +263,9 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
           <Card>
             <CardContent className="p-8 text-center">
               <Settings className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">Unsupported Business Type</h3>
+              <h3 className="text-lg font-medium mb-2">{t('business.upload.unsupportedType', 'Unsupported Business Type')}</h3>
               <p className="text-muted-foreground">
-                Upload functionality is not available for this business type.
+                {t('business.upload.unsupportedTypeDesc', 'Upload functionality is not available for this business type.')}
               </p>
             </CardContent>
           </Card>
@@ -314,24 +316,24 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="single" className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Single Upload
+            {t('business.upload.singleUpload', 'Single Upload')}
           </TabsTrigger>
           <TabsTrigger value="bulk" className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
-            Bulk Upload
+            {t('business.upload.bulkUpload', 'Bulk Upload')}
           </TabsTrigger>
           <TabsTrigger value="images" className="flex items-center gap-2">
             <FileImage className="h-4 w-4" />
-            Image Gallery
+            {t('business.upload.imageGallery', 'Image Gallery')}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="single" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Add New {business.businessType === "RESTAURANT" ? "Menu Item" : business.businessType === "SHOP" ? "Product" : "Service"}</CardTitle>
+              <CardTitle>{t('business.upload.addNew', 'Add New')} {business.businessType === "RESTAURANT" ? t('business.upload.menuItem', 'Menu Item') : business.businessType === "SHOP" ? t('business.upload.product', 'Product') : t('business.upload.service', 'Service')}</CardTitle>
               <CardDescription>
-                Fill out the form below to add a new {businessInfo.itemType.slice(0, -1)} to your business
+                {t('business.upload.fillFormBelow', 'Fill out the form below to add a new item to your business')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -345,14 +347,14 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Bulk Upload {business.businessType === "RESTAURANT" ? "Menu Items" : business.businessType === "SHOP" ? "Products" : "Services"}</CardTitle>
+                  <CardTitle>{t('business.upload.bulkUpload', 'Bulk Upload')} {business.businessType === "RESTAURANT" ? t('business.upload.menuItemsPlural', 'Menu Items') : business.businessType === "SHOP" ? t('business.upload.productsPlural', 'Products') : t('business.upload.servicesPlural', 'Services')}</CardTitle>
                   <CardDescription>
-                    Upload multiple {businessInfo.itemType} at once using CSV files
+                    {t('business.upload.uploadMultipleCsv', 'Upload multiple items at once using CSV files')}
                   </CardDescription>
                 </div>
                 <Button variant="outline" size="sm" onClick={downloadTemplate}>
                   <Download className="h-4 w-4 mr-2" />
-                  Download Template
+                  {t('business.upload.downloadTemplate', 'Download Template')}
                 </Button>
               </div>
             </CardHeader>
@@ -369,14 +371,14 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                     />
                     <label htmlFor="bulk-upload" className="cursor-pointer">
                       <FileSpreadsheet className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">Upload CSV File</h3>
+                      <h3 className="text-lg font-medium mb-2">{t('business.upload.uploadCsvFile', 'Upload CSV File')}</h3>
                       <p className="text-muted-foreground mb-4">
-                        Click to select a CSV file with your {businessInfo.itemType}
+                        {t('business.upload.clickToSelectCsv', 'Click to select a CSV file with your items')}
                       </p>
                       <Button variant="outline" asChild>
                         <span>
                           <Upload className="h-4 w-4 mr-2" />
-                          Choose File
+                          {t('business.upload.chooseFile', 'Choose File')}
                         </span>
                       </Button>
                     </label>
@@ -386,20 +388,20 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                         <Badge variant="outline" className="text-sm">
-                          {parsedItems.length} items parsed
+                          {parsedItems.length} {t('business.upload.itemsParsed', 'items parsed')}
                         </Badge>
                         <Badge variant={parsedItems.filter(i => i.valid).length === parsedItems.length ? "default" : "secondary"}>
-                          {parsedItems.filter(i => i.valid).length} valid
+                          {parsedItems.filter(i => i.valid).length} {t('business.upload.valid', 'valid')}
                         </Badge>
                         {parsedItems.filter(i => !i.valid).length > 0 && (
                           <Badge variant="destructive">
-                            {parsedItems.filter(i => !i.valid).length} errors
+                            {parsedItems.filter(i => !i.valid).length} {t('business.upload.errors', 'errors')}
                           </Badge>
                         )}
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => setParsedItems([])}>
                         <X className="h-4 w-4 mr-1" />
-                        Clear
+                        {t('common.clear', 'Clear')}
                       </Button>
                     </div>
                     
@@ -407,11 +409,11 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="w-[40px]">Status</TableHead>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Price</TableHead>
-                            <TableHead>Category</TableHead>
-                            <TableHead>Error</TableHead>
+                            <TableHead className="w-[40px]">{t('business.upload.status', 'Status')}</TableHead>
+                            <TableHead>{t('business.upload.name', 'Name')}</TableHead>
+                            <TableHead>{t('business.upload.price', 'Price')}</TableHead>
+                            <TableHead>{t('business.upload.category', 'Category')}</TableHead>
+                            <TableHead>{t('common.error', 'Error')}</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -438,7 +440,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                       <div className="space-y-2">
                         <div className="flex items-center gap-2">
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span className="text-sm">Uploading items...</span>
+                          <span className="text-sm">{t('business.upload.uploadingItems', 'Uploading items...')}</span>
                         </div>
                         <Progress value={uploadProgress} />
                       </div>
@@ -447,7 +449,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                     {uploadComplete && (
                       <div className="flex items-center gap-2 text-green-600">
                         <CheckCircle2 className="h-4 w-4" />
-                        <span className="text-sm font-medium">Upload complete!</span>
+                        <span className="text-sm font-medium">{t('business.upload.uploadComplete', 'Upload complete!')}</span>
                       </div>
                     )}
                     
@@ -459,12 +461,12 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                       {isProcessing ? (
                         <>
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Uploading...
+                          {t('business.upload.uploading', 'Uploading...')}
                         </>
                       ) : (
                         <>
                           <Upload className="h-4 w-4 mr-2" />
-                          Upload {parsedItems.filter(i => i.valid).length} Valid Items
+                          {t('business.upload.uploadValidItems', 'Upload')} {parsedItems.filter(i => i.valid).length} {t('business.upload.validItems', 'Valid Items')}
                         </>
                       )}
                     </Button>
@@ -472,9 +474,9 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                 )}
                 
                 <div className="bg-muted/50 rounded-lg p-4">
-                  <h4 className="font-medium mb-2">CSV Format Requirements</h4>
+                  <h4 className="font-medium mb-2">{t('business.upload.csvFormatRequirements', 'CSV Format Requirements')}</h4>
                   <p className="text-sm text-muted-foreground mb-2">
-                    Your file should include these columns:
+                    {t('business.upload.fileIncludeColumns', 'Your file should include these columns:')}
                   </p>
                   <code className="text-xs bg-background p-2 rounded block">
                     name, description, price, category, isPopular, isAvailable
@@ -488,9 +490,9 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
         <TabsContent value="images" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Image Gallery Management</CardTitle>
+              <CardTitle>{t('business.upload.imageGalleryManagement', 'Image Gallery Management')}</CardTitle>
               <CardDescription>
-                Manage images for your {businessInfo.itemType} and business profile
+                {t('business.upload.manageImages', 'Manage images for your items and business profile')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -506,29 +508,29 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                       const files = e.target.files;
                       if (files && files.length > 0) {
                         toast({
-                          title: "Images Selected",
-                          description: `${files.length} image(s) ready to upload`
+                          title: t('business.upload.imagesSelected', 'Images Selected'),
+                          description: `${files.length} ${t('business.upload.imagesReadyToUpload', 'image(s) ready to upload')}`
                         });
                       }
                     }}
                   />
                   <label htmlFor="image-upload" className="cursor-pointer">
                     <FileImage className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-medium mb-2">Upload Images</h3>
+                    <h3 className="text-lg font-medium mb-2">{t('business.upload.uploadImages', 'Upload Images')}</h3>
                     <p className="text-muted-foreground mb-4">
-                      Drag & drop or click to select images for your gallery
+                      {t('business.upload.dragDropImages', 'Drag & drop or click to select images for your gallery')}
                     </p>
                     <Button variant="outline" asChild>
                       <span>
                         <FileImage className="h-4 w-4 mr-2" />
-                        Select Images
+                        {t('business.upload.selectImages', 'Select Images')}
                       </span>
                     </Button>
                   </label>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="aspect-square rounded-lg bg-muted flex items-center justify-center text-muted-foreground text-sm">
-                    No images yet
+                    {t('business.upload.noImagesYet', 'No images yet')}
                   </div>
                 </div>
               </div>
@@ -540,26 +542,26 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
       {/* Business Information */}
       <Card>
         <CardHeader>
-          <CardTitle>Upload Guidelines</CardTitle>
+          <CardTitle>{t('business.upload.uploadGuidelines', 'Upload Guidelines')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid md:grid-cols-2 gap-6">
             <div>
-              <h4 className="font-medium mb-2">Best Practices</h4>
+              <h4 className="font-medium mb-2">{t('business.upload.bestPractices', 'Best Practices')}</h4>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Use high-quality, clear images</li>
-                <li>• Write descriptive names and descriptions</li>
-                <li>• Set accurate pricing and availability</li>
-                <li>• Include relevant categories and tags</li>
+                <li>• {t('business.upload.useHighQualityImages', 'Use high-quality, clear images')}</li>
+                <li>• {t('business.upload.writeDescriptiveNames', 'Write descriptive names and descriptions')}</li>
+                <li>• {t('business.upload.setAccuratePricing', 'Set accurate pricing and availability')}</li>
+                <li>• {t('business.upload.includeRelevantCategories', 'Include relevant categories and tags')}</li>
               </ul>
             </div>
             <div>
-              <h4 className="font-medium mb-2">Image Requirements</h4>
+              <h4 className="font-medium mb-2">{t('business.upload.imageRequirements', 'Image Requirements')}</h4>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Minimum resolution: 800x600px</li>
-                <li>• Supported formats: JPG, PNG, WebP</li>
-                <li>• Maximum file size: 5MB</li>
-                <li>• Square aspect ratio recommended</li>
+                <li>• {t('business.upload.minResolution', 'Minimum resolution: 800x600px')}</li>
+                <li>• {t('business.upload.supportedFormats', 'Supported formats: JPG, PNG, WebP')}</li>
+                <li>• {t('business.upload.maxFileSize', 'Maximum file size: 5MB')}</li>
+                <li>• {t('business.upload.squareAspectRatio', 'Square aspect ratio recommended')}</li>
               </ul>
             </div>
           </div>

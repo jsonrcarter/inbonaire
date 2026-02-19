@@ -27,6 +27,7 @@ import {
 import { OpenTab, useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { jsPDF } from "jspdf";
 
 interface PoolWindowProps {
@@ -55,6 +56,7 @@ export function PoolWindow({
   onStatusChange
 }: PoolWindowProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const openTabsStore = useOpenTabsStore();
   const [tipPercent, setTipPercent] = useState<number>(() => {
     if (tab?.tipAmount && tab.total > 0) {
@@ -91,7 +93,7 @@ export function PoolWindow({
   const handleRemoveItem = (itemId: string) => {
     if (!tab) return;
     openTabsStore.removeItemFromTab(tab.id, itemId);
-    toast({ title: "Item removed from tab" });
+    toast({ title: t('business.pool.itemRemoved', 'Item removed from tab') });
   };
 
   const handleAddParticipant = () => {
@@ -101,7 +103,7 @@ export function PoolWindow({
       name: newParticipantName.trim()
     });
     setNewParticipantName("");
-    toast({ title: "Participant added", description: `${newParticipantName} joined the pool` });
+    toast({ title: t('business.pool.participantAdded', 'Participant added'), description: `${newParticipantName} ${t('business.pool.joinedThePool', 'joined the pool')}` });
   };
 
   const handleSetTip = (percent: number) => {
@@ -117,8 +119,8 @@ export function PoolWindow({
       openTabsStore.closeTab(tab.id);
     }
     toast({ 
-      title: "Tab Closed", 
-      description: `Payment of ${formatCurrency(grandTotal)} processed for Table ${tableNumber}` 
+      title: t('business.pool.tabClosed', 'Tab Closed'), 
+      description: `${t('business.pool.paymentOf', 'Payment of')} ${formatCurrency(grandTotal)} ${t('business.pool.processedForTable', 'processed for Table')} ${tableNumber}` 
     });
     onCloseTab?.();
     onClose();
@@ -126,12 +128,12 @@ export function PoolWindow({
 
   const handleSplitEvenly = () => {
     setSplitMode('even');
-    toast({ title: "Split Evenly", description: `Each person owes ${formatCurrency(evenSplitAmount)}` });
+    toast({ title: t('business.pool.splitEvenly', 'Split Evenly'), description: `${t('business.pool.eachPersonOwes', 'Each person owes')} ${formatCurrency(evenSplitAmount)}` });
   };
 
   const handleSplitByItem = () => {
     setSplitMode('by_item');
-    toast({ title: "Split by Item", description: "Tap items to assign to participants" });
+    toast({ title: t('business.pool.splitByItem', 'Split by Item'), description: t('business.pool.tapItemsToAssign', 'Tap items to assign to participants') });
   };
 
   const handleDownloadReceipt = () => {
@@ -223,14 +225,14 @@ export function PoolWindow({
     doc.text('Thank you for dining with us!', pageWidth / 2, yPos, { align: 'center' });
     
     doc.save(`receipt-table-${tableNumber}-${Date.now()}.pdf`);
-    toast({ title: "Receipt Downloaded" });
+    toast({ title: t('business.pool.receiptDownloaded', 'Receipt Downloaded') });
   };
 
   const getPaymentStatus = () => {
-    if (!tab) return { status: 'no_tab', label: 'No Active Tab', color: 'bg-gray-100 text-gray-700' };
-    if (tab.status === 'closed') return { status: 'paid', label: 'Paid', color: 'bg-green-100 text-green-700' };
-    if (tab.total > 0) return { status: 'pending', label: 'Payment Pending', color: 'bg-yellow-100 text-yellow-700' };
-    return { status: 'active', label: 'Tab Open', color: 'bg-blue-100 text-blue-700' };
+    if (!tab) return { status: 'no_tab', label: t('business.pool.noActiveTab', 'No Active Tab'), color: 'bg-gray-100 text-gray-700' };
+    if (tab.status === 'closed') return { status: 'paid', label: t('business.pool.paid', 'Paid'), color: 'bg-green-100 text-green-700' };
+    if (tab.total > 0) return { status: 'pending', label: t('business.pool.paymentPending', 'Payment Pending'), color: 'bg-yellow-100 text-yellow-700' };
+    return { status: 'active', label: t('business.pool.tabOpen', 'Tab Open'), color: 'bg-blue-100 text-blue-700' };
   };
 
   const paymentStatus = getPaymentStatus();
@@ -242,7 +244,7 @@ export function PoolWindow({
           <div className="flex items-center justify-between">
             <DialogTitle className="text-xl flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Pool Window - Table {tableNumber}
+              {t('business.pool.poolWindow', 'Pool Window')} - {t('business.pool.table', 'Table')} {tableNumber}
             </DialogTitle>
             <Badge className={paymentStatus.color}>
               {paymentStatus.status === 'pending' && <AlertCircle className="h-3 w-3 mr-1" />}
@@ -259,32 +261,32 @@ export function PoolWindow({
               <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg border border-green-200 dark:border-green-800">
                 <Label className="text-green-700 dark:text-green-300 flex items-center gap-1 mb-2">
                   <QrCode className="h-4 w-4" />
-                  Pool Code
+                  {t('business.pool.poolCode', 'Pool Code')}
                 </Label>
                 <p className="text-2xl font-mono font-bold text-green-600 dark:text-green-400 tracking-wider">
                   {tab?.poolCode || 'N/A'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Share this code with guests to join the pool
+                  {t('business.pool.shareCodeWithGuests', 'Share this code with guests to join the pool')}
                 </p>
               </div>
 
               <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1">
-                    <Users className="h-3 w-3" /> Capacity
+                    <Users className="h-3 w-3" /> {t('business.pool.capacity', 'Capacity')}
                   </span>
-                  <span className="font-medium">{tableCapacity} guests</span>
+                  <span className="font-medium">{tableCapacity} {t('business.pool.guests', 'guests')}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1">
-                    <Users className="h-3 w-3" /> Seated
+                    <Users className="h-3 w-3" /> {t('business.pool.seated', 'Seated')}
                   </span>
-                  <span className="font-medium">{occupancy || 0} guests</span>
+                  <span className="font-medium">{occupancy || 0} {t('business.pool.guests', 'guests')}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> Opened
+                    <Clock className="h-3 w-3" /> {t('business.pool.opened', 'Opened')}
                   </span>
                   <span className="font-medium">
                     {tab?.openedAt ? new Date(tab.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
@@ -295,7 +297,7 @@ export function PoolWindow({
 
             {/* Table Status Control */}
             <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
-              <Label className="text-sm text-muted-foreground mb-2 block">Table Status</Label>
+              <Label className="text-sm text-muted-foreground mb-2 block">{t('business.pool.tableStatus', 'Table Status')}</Label>
               <div className="flex gap-2">
                 {(['available', 'reserved', 'active', 'needs_cleaning'] as const).map((status) => (
                   <Button
@@ -311,7 +313,7 @@ export function PoolWindow({
                     data-active={tableStatus === status}
                     onClick={() => onStatusChange?.(status)}
                   >
-                    {status === 'needs_cleaning' ? 'Cleaning' : status.charAt(0).toUpperCase() + status.slice(1)}
+                    {status === 'needs_cleaning' ? t('business.pool.cleaning', 'Cleaning') : status === 'available' ? t('business.pool.available', 'Available') : status === 'reserved' ? t('business.pool.reserved', 'Reserved') : t('business.pool.active', 'Active')}
                   </Button>
                 ))}
               </div>
@@ -322,7 +324,7 @@ export function PoolWindow({
               <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
                 <Label className="text-blue-700 dark:text-blue-300 flex items-center gap-1 mb-3">
                   <UserPlus className="h-4 w-4" />
-                  Pool Participants ({tab.participants?.length || 0})
+                  {t('business.pool.poolParticipants', 'Pool Participants')} ({tab.participants?.length || 0})
                 </Label>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {tab.participants?.map((p) => (
@@ -334,12 +336,12 @@ export function PoolWindow({
                     </Badge>
                   ))}
                   {(!tab.participants || tab.participants.length === 0) && (
-                    <span className="text-sm text-muted-foreground">No participants added yet</span>
+                    <span className="text-sm text-muted-foreground">{t('business.pool.noParticipantsYet', 'No participants added yet')}</span>
                   )}
                 </div>
                 <div className="flex gap-2">
                   <Input 
-                    placeholder="Add participant name..."
+                    placeholder={t('business.pool.addParticipantName', 'Add participant name...')}
                     value={newParticipantName}
                     onChange={(e) => setNewParticipantName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddParticipant()}
@@ -352,7 +354,7 @@ export function PoolWindow({
 
                 {tab.participants && tab.participants.length > 1 && (
                   <div className="mt-4 pt-3 border-t border-blue-200 dark:border-blue-700">
-                    <Label className="text-sm text-blue-600 dark:text-blue-400 mb-2 block">Split Bill</Label>
+                    <Label className="text-sm text-blue-600 dark:text-blue-400 mb-2 block">{t('business.pool.splitBill', 'Split Bill')}</Label>
                     <div className="flex gap-2">
                       <Button 
                         size="sm" 
@@ -361,22 +363,22 @@ export function PoolWindow({
                         className="flex-1"
                       >
                         <Calculator className="h-3 w-3 mr-1" />
-                        Split Evenly
+                        {t('business.pool.splitEvenly', 'Split Evenly')}
                       </Button>
                       <Button 
                         size="sm" 
                         variant="outline"
                         disabled
                         className="flex-1 opacity-50"
-                        title="Coming soon"
+                        title={t('business.pool.comingSoon', 'Coming soon')}
                       >
                         <Split className="h-3 w-3 mr-1" />
-                        By Item
+                        {t('business.pool.byItem', 'By Item')}
                       </Button>
                     </div>
                     {splitMode === 'even' && (
                       <p className="text-xs text-center text-blue-600 mt-2">
-                        {formatCurrency(evenSplitAmount)} per person
+                        {formatCurrency(evenSplitAmount)} {t('business.pool.perPerson', 'per person')}
                       </p>
                     )}
                   </div>
@@ -392,14 +394,14 @@ export function PoolWindow({
                         <div key={p.id} className="flex items-center justify-between text-xs p-2 bg-white dark:bg-gray-800 rounded border">
                           <span className="font-medium">{p.name}</span>
                           <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">Owes: {formatCurrency(owes)}</span>
+                            <span className="text-muted-foreground">{t('business.pool.owes', 'Owes')}: {formatCurrency(owes)}</span>
                             {remaining > 0 ? (
                               <Badge variant="outline" className="text-orange-600 border-orange-300">
-                                {formatCurrency(remaining)} left
+                                {formatCurrency(remaining)} {t('business.pool.left', 'left')}
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="text-green-600 border-green-300">
-                                <CheckCircle className="h-3 w-3 mr-1" /> Paid
+                                <CheckCircle className="h-3 w-3 mr-1" /> {t('business.pool.paid', 'Paid')}
                               </Badge>
                             )}
                           </div>
@@ -418,10 +420,10 @@ export function PoolWindow({
               <div className="flex items-center justify-between mb-3">
                 <Label className="text-lg flex items-center gap-2">
                   <Receipt className="h-4 w-4" />
-                  Order Items ({tab?.items?.length || 0})
+                  {t('business.pool.orderItems', 'Order Items')} ({tab?.items?.length || 0})
                 </Label>
                 <Button size="sm" variant="outline" onClick={onAddItems}>
-                  <Plus className="h-4 w-4 mr-1" /> Add Items
+                  <Plus className="h-4 w-4 mr-1" /> {t('business.pool.addItems', 'Add Items')}
                 </Button>
               </div>
 
@@ -440,7 +442,7 @@ export function PoolWindow({
                           </p>
                         )}
                         <p className="text-sm text-muted-foreground">
-                          {formatCurrency(item.price)} each
+                          {formatCurrency(item.price)} {t('business.pool.each', 'each')}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -481,9 +483,9 @@ export function PoolWindow({
               ) : (
                 <div className="p-8 text-center text-muted-foreground bg-gray-50 dark:bg-gray-900 rounded-lg border border-dashed">
                   <Receipt className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>No items ordered yet</p>
+                  <p>{t('business.pool.noItemsOrdered', 'No items ordered yet')}</p>
                   <Button size="sm" variant="link" onClick={onAddItems}>
-                    Add items from the menu
+                    {t('business.pool.addItemsFromMenu', 'Add items from the menu')}
                   </Button>
                 </div>
               )}
@@ -495,7 +497,7 @@ export function PoolWindow({
             <div className="p-4 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
               <Label className="text-amber-700 dark:text-amber-300 flex items-center gap-1 mb-3">
                 <Percent className="h-4 w-4" />
-                Tip
+                {t('business.pool.tip', 'Tip')}
               </Label>
               <div className="flex gap-2 mb-3">
                 {[15, 18, 20, 25].map((pct) => (
@@ -511,7 +513,7 @@ export function PoolWindow({
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Custom:</span>
+                <span className="text-sm text-muted-foreground">{t('business.pool.custom', 'Custom')}:</span>
                 <div className="relative flex-1">
                   <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
@@ -536,20 +538,20 @@ export function PoolWindow({
             {/* Payment Summary */}
             <div className="p-4 bg-gradient-to-br from-gray-100 to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-lg border-2 space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subtotal</span>
+                <span className="text-muted-foreground">{t('business.pool.subtotal', 'Subtotal')}</span>
                 <span className="font-medium">{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Tip ({tipPercent}%)</span>
+                <span className="text-muted-foreground">{t('business.pool.tip', 'Tip')} ({tipPercent}%)</span>
                 <span className="font-medium">{formatCurrency(tipAmount)}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-lg">
-                <span className="font-bold">Grand Total</span>
+                <span className="font-bold">{t('business.pool.grandTotal', 'Grand Total')}</span>
                 <span className="font-bold text-green-600">{formatCurrency(grandTotal)}</span>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Est. processing fee at checkout</span>
+                <span>{t('business.pool.estProcessingFee', 'Est. processing fee at checkout')}</span>
                 <span>{formatCurrency(processingFee)}</span>
               </div>
               {tab?.participants && tab.participants.length > 1 && splitMode === 'even' && (
@@ -566,7 +568,7 @@ export function PoolWindow({
         <div className="flex-shrink-0 pt-4 border-t space-y-2">
           <div className="grid grid-cols-3 gap-2">
             <Button variant="secondary" className="w-full" onClick={onClose}>
-              Close Window
+              {t('business.pool.closeWindow', 'Close Window')}
             </Button>
             <Button 
               variant="outline"
@@ -575,7 +577,7 @@ export function PoolWindow({
               disabled={!tab || subtotal === 0}
             >
               <Download className="h-4 w-4 mr-1" />
-              Receipt
+              {t('business.pool.receipt', 'Receipt')}
             </Button>
             <Button 
               className="w-full bg-green-600 hover:bg-green-700" 
@@ -583,7 +585,7 @@ export function PoolWindow({
               disabled={!tab || subtotal === 0}
             >
               <CreditCard className="h-4 w-4 mr-1" />
-              Pay {formatCurrency(grandTotal)}
+              {t('business.pool.pay', 'Pay')} {formatCurrency(grandTotal)}
             </Button>
           </div>
         </div>

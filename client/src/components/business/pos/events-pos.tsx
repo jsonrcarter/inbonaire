@@ -195,10 +195,10 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setCustomerPhone("");
       setCustomerEmail("");
       queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
-      toast({ title: "Tickets sold successfully!" });
+      toast({ title: t('pos.ticketsSoldSuccessfully', 'Tickets sold successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to process sale", variant: "destructive" });
+      toast({ title: t('pos.failedToProcessSale', 'Failed to process sale'), variant: "destructive" });
     }
   });
 
@@ -215,11 +215,11 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   const openTicketDialog = (event: Event) => {
     if (event.status === 'sold_out') {
-      toast({ title: "This event is sold out", variant: "destructive" });
+      toast({ title: t('pos.eventSoldOut', 'This event is sold out'), variant: "destructive" });
       return;
     }
     if (event.status !== 'published') {
-      toast({ title: "This event is not available for sale", variant: "destructive" });
+      toast({ title: t('pos.eventNotAvailable', 'This event is not available for sale'), variant: "destructive" });
       return;
     }
     setSelectedEvent(event);
@@ -238,7 +238,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
     const available = selectedEvent.capacity - selectedEvent.ticketsSold;
     if (quantity > available) {
-      toast({ title: `Only ${available} tickets available`, variant: "destructive" });
+      toast({ title: `${t('pos.only', 'Only')} ${available} ${t('pos.ticketsAvailable', 'tickets available')}`, variant: "destructive" });
       return;
     }
 
@@ -261,7 +261,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     }
 
     setShowEventDialog(false);
-    toast({ title: `Added ${quantity} ${selectedTicketType} ticket(s) for ${selectedEvent.name}` });
+    toast({ title: `${t('pos.added', 'Added')} ${quantity} ${selectedTicketType} ${t('pos.ticketsFor', 'ticket(s) for')} ${selectedEvent.name}` });
   };
 
   const updateQuantity = (index: number, delta: number) => {
@@ -294,7 +294,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   const handleCheckout = () => {
     if (!canCheckout()) {
-      toast({ title: "Please enter customer name and email", variant: "destructive" });
+      toast({ title: t('pos.enterNameAndEmail', 'Please enter customer name and email'), variant: "destructive" });
       return;
     }
     setShowCheckout(true);
@@ -302,7 +302,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
-      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
 
@@ -353,7 +353,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         };
         setLastScannedTicket(scannedTicket);
         setScannedTickets(prev => [scannedTicket, ...prev]);
-        toast({ title: "Ticket validated successfully!" });
+        toast({ title: t('pos.ticketValidated', 'Ticket validated successfully!') });
       } else {
         const errorTicket: ScannedTicket = {
           ticketId: pendingScanToken,
@@ -381,7 +381,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setShowScanResult(true);
       setScannerInput("");
       setPendingScanToken("");
-      toast({ title: "Failed to validate ticket", variant: "destructive" });
+      toast({ title: t('pos.failedToValidateTicket', 'Failed to validate ticket'), variant: "destructive" });
     }
   });
 
@@ -402,7 +402,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setLastScannedTicket(errorTicket);
       setShowScanResult(true);
       setScannerInput("");
-      toast({ title: "Invalid ticket format", variant: "destructive" });
+      toast({ title: t('pos.invalidTicketFormat', 'Invalid ticket format'), variant: "destructive" });
     }
   };
 
@@ -436,19 +436,19 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="sell" className="flex items-center gap-2">
             <Ticket className="h-4 w-4" />
-            Sell Tickets
+            {t('pos.sellTickets', 'Sell Tickets')}
           </TabsTrigger>
           <TabsTrigger value="manage" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
-            Manage Events
+            {t('pos.manageEvents', 'Manage Events')}
           </TabsTrigger>
           <TabsTrigger value="scanner" className="flex items-center gap-2">
             <ScanLine className="h-4 w-4" />
-            Door Scanner
+            {t('pos.doorScanner', 'Door Scanner')}
           </TabsTrigger>
           <TabsTrigger value="analytics" className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" />
-            Analytics
+            {t('pos.analytics', 'Analytics')}
           </TabsTrigger>
         </TabsList>
 
@@ -458,35 +458,35 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <div className="space-y-2">
                 <Label className="flex items-center gap-1">
                   <User className="h-4 w-4" />
-                  Attendee Name *
+                  {t('pos.attendeeName', 'Attendee Name')} *
                 </Label>
                 <Input
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Full name"
+                  placeholder={t('pos.fullName', 'Full name')}
                 />
               </div>
               <div className="space-y-2">
                 <Label className="flex items-center gap-1">
                   <Mail className="h-4 w-4" />
-                  Email *
+                  {t('pos.email', 'Email')} *
                 </Label>
                 <Input
                   type="email"
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="Email for tickets"
+                  placeholder={t('pos.emailForTickets', 'Email for tickets')}
                 />
               </div>
               <div className="space-y-2">
                 <Label className="flex items-center gap-1">
                   <Phone className="h-4 w-4" />
-                  Phone
+                  {t('pos.phone', 'Phone')}
                 </Label>
                 <Input
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Phone (optional)"
+                  placeholder={t('pos.phoneOptionalPlaceholder', 'Phone (optional)')}
                 />
               </div>
             </div>
@@ -500,16 +500,16 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     <div>
                       <CardTitle className="flex items-center gap-2">
                         <PartyPopper className="h-5 w-5" />
-                        Available Events
+                        {t('pos.availableEvents', 'Available Events')}
                       </CardTitle>
-                      <CardDescription>Select events to sell tickets</CardDescription>
+                      <CardDescription>{t('pos.selectEventsToSell', 'Select events to sell tickets')}</CardDescription>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
-                        placeholder="Search events..."
+                        placeholder={t('pos.searchEvents', 'Search events...')}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="pl-9"
@@ -526,7 +526,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                           onClick={() => setSelectedCategory(cat.id)}
                         >
                           <span className="mr-1">{cat.icon}</span>
-                          {cat.name}
+                          {t(`pos.eventCat_${cat.id}`, cat.name)}
                         </Button>
                       ))}
                     </div>
@@ -536,7 +536,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   <ScrollArea className="h-full">
                     {publishedEvents.length === 0 ? (
                       <div className="flex items-center justify-center h-40">
-                        <p className="text-muted-foreground">No events available</p>
+                        <p className="text-muted-foreground">{t('pos.noEventsAvailable', 'No events available')}</p>
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -595,14 +595,14 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
                     <ShoppingCart className="h-5 w-5" />
-                    Ticket Cart
+                    {t('pos.ticketCart', 'Ticket Cart')}
                     {cart.length > 0 && (
                       <Badge variant="secondary">{cart.reduce((s, i) => s + i.quantity, 0)}</Badge>
                     )}
                   </CardTitle>
                   {cart.length > 0 && (
                     <Button variant="ghost" size="sm" onClick={clearCart}>
-                      Clear
+                      {t('pos.clear', 'Clear')}
                     </Button>
                   )}
                 </div>
@@ -612,8 +612,8 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   {cart.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                       <Ticket className="h-12 w-12 mb-2" />
-                      <p>No tickets selected</p>
-                      <p className="text-sm">Click on events to add</p>
+                      <p>{t('pos.noTicketsSelected', 'No tickets selected')}</p>
+                      <p className="text-sm">{t('pos.clickEventsToAdd', 'Click on events to add')}</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -623,7 +623,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                             <div className="flex-1">
                               <p className="font-medium">{item.eventName}</p>
                               <Badge variant="secondary" className="text-xs mt-1">
-                                {item.ticketType} ticket
+                                {item.ticketType} {t('pos.ticket', 'ticket')}
                               </Badge>
                             </div>
                             <Button
@@ -666,16 +666,16 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardFooter className="flex-col border-t pt-4">
                 <div className="w-full space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span>Subtotal</span>
+                    <span>{t('pos.subtotal', 'Subtotal')}</span>
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Tax (6%)</span>
+                    <span>{t('pos.tax', 'Tax')} (6%)</span>
                     <span>${tax.toFixed(2)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold text-lg">
-                    <span>Total</span>
+                    <span>{t('pos.total', 'Total')}</span>
                     <span>${total.toFixed(2)}</span>
                   </div>
                 </div>
@@ -685,7 +685,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   disabled={!canCheckout()}
                   onClick={handleCheckout}
                 >
-                  Sell Tickets ${total.toFixed(2)}
+                  {t('pos.sellTickets', 'Sell Tickets')} ${total.toFixed(2)}
                 </Button>
               </CardFooter>
             </Card>
@@ -694,10 +694,10 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
         <TabsContent value="manage" className="mt-4">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Your Events</h3>
+            <h3 className="text-lg font-semibold">{t('pos.yourEvents', 'Your Events')}</h3>
             <Button onClick={() => setShowCreateEventDialog(true)}>
               <Plus className="h-4 w-4 mr-2" />
-              Create Event
+              {t('pos.createEvent', 'Create Event')}
             </Button>
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -715,7 +715,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                           setSelectedEvent(event);
                           setShowEventDialog(true);
                         }}
-                        title="View event details"
+                        title={t('pos.viewEventDetails', 'View event details')}
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
@@ -739,7 +739,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                           setSelectedEvent(event);
                           setShowCreateEventDialog(true);
                         }}
-                        title="Edit event"
+                        title={t('pos.editEvent', 'Edit event')}
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -762,11 +762,11 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   <div className="flex items-center justify-between pt-2 border-t">
                     <div>
                       <p className="font-semibold">${event.ticketPrice}</p>
-                      {event.vipPrice && <p className="text-xs text-muted-foreground">VIP: ${event.vipPrice}</p>}
+                      {event.vipPrice && <p className="text-xs text-muted-foreground">{t('pos.vip', 'VIP')}: ${event.vipPrice}</p>}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold">{event.ticketsSold}/{event.capacity}</p>
-                      <p className="text-xs text-muted-foreground">tickets sold</p>
+                      <p className="text-xs text-muted-foreground">{t('pos.ticketsSold', 'tickets sold')}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -781,9 +781,9 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ScanLine className="h-5 w-5" />
-                  Ticket Scanner
+                  {t('pos.ticketScanner', 'Ticket Scanner')}
                 </CardTitle>
-                <CardDescription>Scan QR codes or enter ticket IDs manually</CardDescription>
+                <CardDescription>{t('pos.scanQrOrEnterIds', 'Scan QR codes or enter ticket IDs manually')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
@@ -793,7 +793,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                       value={scannerInput}
                       onChange={(e) => setScannerInput(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleScanTicket()}
-                      placeholder="Scan QR code or enter ticket ID..."
+                      placeholder={t('pos.scanQrPlaceholder', 'Scan QR code or enter ticket ID...')}
                       className="pl-10 text-lg"
                     />
                   </div>
@@ -807,26 +807,26 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     {lastScannedTicket.status === 'valid' && (
                       <>
                         <CheckCircle className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">VALID TICKET</p>
+                        <p className="text-2xl font-bold mb-2">{t('pos.validTicket', 'VALID TICKET')}</p>
                         <p className="text-lg">{lastScannedTicket.attendeeName}</p>
                         <p className="text-sm opacity-90">{lastScannedTicket.eventName}</p>
-                        <p className="text-sm opacity-90">{lastScannedTicket.ticketType} Ticket</p>
-                        <p className="text-xs mt-2">Checked in at {lastScannedTicket.checkedInAt}</p>
+                        <p className="text-sm opacity-90">{lastScannedTicket.ticketType} {t('pos.ticket', 'Ticket')}</p>
+                        <p className="text-xs mt-2">{t('pos.checkedInAt', 'Checked in at')} {lastScannedTicket.checkedInAt}</p>
                       </>
                     )}
                     {lastScannedTicket.status === 'used' && (
                       <>
                         <X className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">ALREADY USED</p>
+                        <p className="text-2xl font-bold mb-2">{t('pos.alreadyUsed', 'ALREADY USED')}</p>
                         <p className="text-lg">{lastScannedTicket.attendeeName}</p>
-                        <p className="text-sm opacity-90">This ticket has already been checked in</p>
+                        <p className="text-sm opacity-90">{t('pos.ticketAlreadyCheckedIn', 'This ticket has already been checked in')}</p>
                       </>
                     )}
                     {lastScannedTicket.status === 'invalid' && (
                       <>
                         <X className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">INVALID TICKET</p>
-                        <p className="text-sm opacity-90">This ticket ID was not found</p>
+                        <p className="text-2xl font-bold mb-2">{t('pos.invalidTicket', 'INVALID TICKET')}</p>
+                        <p className="text-sm opacity-90">{t('pos.ticketIdNotFound', 'This ticket ID was not found')}</p>
                       </>
                     )}
                   </div>
@@ -836,15 +836,15 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
             <Card>
               <CardHeader>
-                <CardTitle>Recent Check-ins</CardTitle>
-                <CardDescription>Today's scanned tickets</CardDescription>
+                <CardTitle>{t('pos.recentCheckIns', 'Recent Check-ins')}</CardTitle>
+                <CardDescription>{t('pos.todaysScannedTickets', "Today's scanned tickets")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ScrollArea className="h-[400px]">
                   {scannedTickets.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">
                       <ScanLine className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No tickets scanned yet</p>
+                      <p>{t('pos.noTicketsScannedYet', 'No tickets scanned yet')}</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -878,7 +878,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Total Events</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.totalEvents', 'Total Events')}</p>
                     <p className="text-2xl font-bold">{events.length}</p>
                   </div>
                   <Calendar className="h-8 w-8 text-primary" />
@@ -889,7 +889,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Tickets Sold</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.ticketsSoldLabel', 'Tickets Sold')}</p>
                     <p className="text-2xl font-bold">{totalTicketsSold}</p>
                   </div>
                   <Ticket className="h-8 w-8 text-blue-600" />
@@ -900,7 +900,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Total Capacity</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.totalCapacity', 'Total Capacity')}</p>
                     <p className="text-2xl font-bold">{totalCapacity}</p>
                   </div>
                   <Users className="h-8 w-8 text-purple-600" />
@@ -911,7 +911,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Revenue</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.revenue', 'Revenue')}</p>
                     <p className="text-2xl font-bold text-green-600">${totalRevenue.toLocaleString()}</p>
                   </div>
                   <Banknote className="h-8 w-8 text-green-600" />
@@ -922,7 +922,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Event Performance</CardTitle>
+              <CardTitle>{t('pos.eventPerformance', 'Event Performance')}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -946,7 +946,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     </div>
                     <div className="text-right w-24">
                       <p className="font-semibold">${event.ticketsSold * event.ticketPrice}</p>
-                      <p className="text-xs text-muted-foreground">revenue</p>
+                      <p className="text-xs text-muted-foreground">{t('pos.revenueLabel', 'revenue')}</p>
                     </div>
                   </div>
                 ))}
@@ -966,7 +966,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Ticket Type</Label>
+              <Label>{t('pos.ticketType', 'Ticket Type')}</Label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setSelectedTicketType("standard")}
@@ -974,7 +974,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     selectedTicketType === "standard" ? 'border-primary bg-primary/10' : 'hover:border-primary'
                   }`}
                 >
-                  <p className="font-medium">Standard</p>
+                  <p className="font-medium">{t('pos.standard', 'Standard')}</p>
                   <p className="text-lg font-bold text-primary">${selectedEvent?.ticketPrice}</p>
                 </button>
                 {selectedEvent?.vipPrice && (
@@ -984,32 +984,32 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                       selectedTicketType === "vip" ? 'border-primary bg-primary/10' : 'hover:border-primary'
                     }`}
                   >
-                    <p className="font-medium">VIP</p>
+                    <p className="font-medium">{t('pos.vip', 'VIP')}</p>
                     <p className="text-lg font-bold text-primary">${selectedEvent.vipPrice}</p>
                   </button>
                 )}
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Quantity</Label>
+              <Label>{t('pos.quantity', 'Quantity')}</Label>
               <Select value={ticketQuantity} onValueChange={setTicketQuantity}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-                    <SelectItem key={n} value={n.toString()}>{n} ticket{n > 1 ? 's' : ''}</SelectItem>
+                    <SelectItem key={n} value={n.toString()}>{n} {n > 1 ? t('pos.tickets', 'tickets') : t('pos.ticket', 'ticket')}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>Available:</span>
-              <span>{selectedEvent ? selectedEvent.capacity - selectedEvent.ticketsSold : 0} tickets</span>
+              <span>{t('pos.availableLabel', 'Available:')}</span>
+              <span>{selectedEvent ? selectedEvent.capacity - selectedEvent.ticketsSold : 0} {t('pos.tickets', 'tickets')}</span>
             </div>
             <div className="p-3 bg-muted rounded-lg">
               <p className="text-sm">
-                Total: <span className="font-bold text-lg">
+                {t('pos.total', 'Total')}: <span className="font-bold text-lg">
                   ${((parseInt(ticketQuantity) || 1) * (selectedTicketType === 'vip' 
                     ? (selectedEvent?.vipPrice || 0) 
                     : (selectedEvent?.ticketPrice || 0))).toFixed(2)}
@@ -1019,10 +1019,10 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEventDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={addToCart}>
-              Add to Cart
+              {t('pos.addToCart', 'Add to Cart')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1031,30 +1031,30 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       <Dialog open={showCreateEventDialog} onOpenChange={setShowCreateEventDialog}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create New Event</DialogTitle>
-            <DialogDescription>Fill in the event details</DialogDescription>
+            <DialogTitle>{t('pos.createNewEvent', 'Create New Event')}</DialogTitle>
+            <DialogDescription>{t('pos.fillEventDetails', 'Fill in the event details')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Event Name</Label>
+              <Label>{t('pos.eventName', 'Event Name')}</Label>
               <Input
                 value={eventForm.name}
                 onChange={(e) => setEventForm(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="Event name"
+                placeholder={t('pos.eventNamePlaceholder', 'Event name')}
               />
             </div>
             <div className="space-y-2">
-              <Label>Description</Label>
+              <Label>{t('pos.description', 'Description')}</Label>
               <Textarea
                 value={eventForm.description}
                 onChange={(e) => setEventForm(prev => ({ ...prev, description: e.target.value }))}
-                placeholder="Event description"
+                placeholder={t('pos.eventDescriptionPlaceholder', 'Event description')}
                 rows={2}
               />
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-2">
-                <Label>Date</Label>
+                <Label>{t('pos.date', 'Date')}</Label>
                 <Input
                   type="date"
                   value={eventForm.date}
@@ -1062,7 +1062,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Start Time</Label>
+                <Label>{t('pos.startTime', 'Start Time')}</Label>
                 <Input
                   type="time"
                   value={eventForm.startTime}
@@ -1070,7 +1070,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>End Time</Label>
+                <Label>{t('pos.endTime', 'End Time')}</Label>
                 <Input
                   type="time"
                   value={eventForm.endTime}
@@ -1079,16 +1079,16 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Location</Label>
+              <Label>{t('pos.location', 'Location')}</Label>
               <Input
                 value={eventForm.location}
                 onChange={(e) => setEventForm(prev => ({ ...prev, location: e.target.value }))}
-                placeholder="Event location"
+                placeholder={t('pos.eventLocationPlaceholder', 'Event location')}
               />
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-2">
-                <Label>Capacity</Label>
+                <Label>{t('pos.capacityLabel', 'Capacity')}</Label>
                 <Input
                   type="number"
                   value={eventForm.capacity}
@@ -1097,7 +1097,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Ticket Price</Label>
+                <Label>{t('pos.ticketPrice', 'Ticket Price')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1107,7 +1107,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>VIP Price (opt)</Label>
+                <Label>{t('pos.vipPriceOpt', 'VIP Price (opt)')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1118,7 +1118,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Category</Label>
+              <Label>{t('pos.category', 'Category')}</Label>
               <Select value={eventForm.category} onValueChange={(v) => setEventForm(prev => ({ ...prev, category: v }))}>
                 <SelectTrigger>
                   <SelectValue />
@@ -1135,14 +1135,14 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreateEventDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={() => {
-              toast({ title: "Event created successfully!" });
+              toast({ title: t('pos.eventCreatedSuccessfully', 'Event created successfully!') });
               setShowCreateEventDialog(false);
               setEventForm({ name: "", description: "", date: "", startTime: "", endTime: "", location: "", capacity: "", ticketPrice: "", vipPrice: "", category: "party" });
             }}>
-              Create Event
+              {t('pos.createEvent', 'Create Event')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1151,65 +1151,65 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Complete Ticket Sale</DialogTitle>
+            <DialogTitle>{t('pos.completeTicketSale', 'Complete Ticket Sale')}</DialogTitle>
             <DialogDescription>
-              Attendee: {customerName} | Total: ${total.toFixed(2)}
+              {t('pos.attendee', 'Attendee')}: {customerName} | {t('pos.total', 'Total')}: ${total.toFixed(2)}
             </DialogDescription>
           </DialogHeader>
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
-                Cash
+                {t('pos.cash', 'Cash')}
               </TabsTrigger>
               <TabsTrigger value="card" className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4" />
-                Card
+                {t('pos.card', 'Card')}
               </TabsTrigger>
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
-                Wallet
+                {t('pos.wallet', 'Wallet')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
-                <Label>Amount Received</Label>
+                <Label>{t('pos.amountReceived', 'Amount Received')}</Label>
                 <Input
                   type="number"
                   step="0.01"
                   value={amountReceived}
                   onChange={(e) => setAmountReceived(e.target.value)}
-                  placeholder="0.00"
+                  placeholder={t('pos.amountPlaceholder', '0.00')}
                 />
               </div>
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-sm text-green-600 dark:text-green-400">
-                    Change: ${change.toFixed(2)}
+                    {t('pos.change', 'Change')}: ${change.toFixed(2)}
                   </p>
                 </div>
               )}
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment via terminal
+                {t('pos.cardPaymentViaTerminal', 'Card payment via terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                InWallet payment
+                {t('pos.inWalletPayment', 'InWallet payment')}
               </p>
             </TabsContent>
           </Tabs>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
             >
-              {createOrderMutation.isPending ? "Processing..." : `Confirm $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.confirm', 'Confirm')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1220,29 +1220,29 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-500" />
-              Tickets Sold
+              {t('pos.ticketsSoldTitle', 'Tickets Sold')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="p-4 border rounded-lg space-y-2">
               <div className="text-center border-b pb-2">
                 <p className="font-bold">{business?.name}</p>
-                <p className="text-sm text-muted-foreground">Ticket Confirmation</p>
+                <p className="text-sm text-muted-foreground">{t('pos.ticketConfirmation', 'Ticket Confirmation')}</p>
               </div>
               {lastOrder && (
                 <>
-                  <p className="text-sm">Order #{lastOrder.id}</p>
+                  <p className="text-sm">{t('pos.orderNumber', 'Order')} #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
                   <Separator />
                   <div className="flex justify-between font-bold">
-                    <span>Total</span>
+                    <span>{t('pos.total', 'Total')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
                   </p>
                   <p className="text-xs text-center text-muted-foreground mt-2">
-                    Tickets will be sent to {customerEmail}
+                    {t('pos.ticketsWillBeSentTo', 'Tickets will be sent to')} {customerEmail}
                   </p>
                 </>
               )}
@@ -1251,10 +1251,10 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
-              Print
+              {t('pos.print', 'Print')}
             </Button>
             <Button onClick={() => setShowReceipt(false)}>
-              New Sale
+              {t('pos.newSale', 'New Sale')}
             </Button>
           </DialogFooter>
         </DialogContent>

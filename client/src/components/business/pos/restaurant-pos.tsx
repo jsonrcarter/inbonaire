@@ -206,6 +206,7 @@ function FloorPlanView({
   selectedTable: Table | null;
   onSelectTable: (table: Table) => void;
 }) {
+  const { t } = useLanguage();
   const getTableColor = (status: string, isSelected: boolean) => {
     if (isSelected) return 'fill-primary stroke-primary';
     switch (status) {
@@ -218,15 +219,15 @@ function FloorPlanView({
 
   return (
     <div className="relative w-full h-[200px] bg-muted/30 rounded-lg border-2 border-dashed overflow-hidden">
-      <div className="absolute top-2 left-2 text-xs text-muted-foreground font-medium">Floor Plan</div>
+      <div className="absolute top-2 left-2 text-xs text-muted-foreground font-medium">{t('pos.floorPlan', 'Floor Plan')}</div>
       <svg viewBox="0 0 300 180" className="w-full h-full">
         {/* Kitchen area indicator */}
         <rect x="250" y="0" width="50" height="180" fill="rgba(0,0,0,0.05)" />
-        <text x="275" y="90" fontSize="8" textAnchor="middle" className="fill-muted-foreground">Kitchen</text>
+        <text x="275" y="90" fontSize="8" textAnchor="middle" className="fill-muted-foreground">{t('pos.kitchen', 'Kitchen')}</text>
         
         {/* Entrance */}
         <rect x="0" y="80" width="10" height="40" fill="rgba(0,0,0,0.1)" />
-        <text x="5" y="105" fontSize="6" textAnchor="middle" transform="rotate(-90, 5, 105)" className="fill-muted-foreground">Entry</text>
+        <text x="5" y="105" fontSize="6" textAnchor="middle" transform="rotate(-90, 5, 105)" className="fill-muted-foreground">{t('pos.entry', 'Entry')}</text>
         
         {tables.map((table) => {
           const isSelected = selectedTable?.id === table.id;
@@ -286,15 +287,15 @@ function FloorPlanView({
       <div className="absolute bottom-2 right-2 flex gap-2 text-[10px]">
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded-full bg-green-100 border border-green-500" />
-          <span>Available</span>
+          <span>{t('pos.available', 'Available')}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded-full bg-red-100 border border-red-500" />
-          <span>Occupied</span>
+          <span>{t('pos.occupied', 'Occupied')}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded-full bg-yellow-100 border border-yellow-500" />
-          <span>Reserved</span>
+          <span>{t('pos.reserved', 'Reserved')}</span>
         </div>
       </div>
     </div>
@@ -440,7 +441,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         })));
       }
       toast({ 
-        title: "Pool Share Tab Active",
+        title: t('pos.poolShareTabActive', 'Pool Share Tab Active'),
         description: `Table ${table.tableNumber} has an open Pool Share tab (Code: ${tab.poolCode})`
       });
     }
@@ -450,7 +451,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     const code = generateInviteCodeFormatted();
     setGeneratedInviteCode(code);
     setShowInviteCodeDialog(true);
-    toast({ title: "Invite code generated!", description: `Code: ${code}` });
+    toast({ title: t('pos.inviteCodeGenerated', 'Invite code generated!'), description: `Code: ${code}` });
     return code;
   };
 
@@ -548,10 +549,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setCustomerPhone("");
       setCustomerAddress("");
       queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
-      toast({ title: "Order completed successfully!" });
+      toast({ title: t('pos.orderCompletedSuccessfully', 'Order completed successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to process order", variant: "destructive" });
+      toast({ title: t('pos.failedToProcessOrder', 'Failed to process order'), variant: "destructive" });
     }
   });
 
@@ -567,10 +568,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setCustomerPhone("");
       setCustomerAddress("");
       queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'held-orders'] });
-      toast({ title: "Order parked successfully!" });
+      toast({ title: t('pos.orderParkedSuccessfully', 'Order parked successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to park order", variant: "destructive" });
+      toast({ title: t('pos.failedToParkOrder', 'Failed to park order'), variant: "destructive" });
     }
   });
 
@@ -593,10 +594,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setShowReceipt(false);
       setLastOrder(null);
       queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
-      toast({ title: "Order voided", description: "The order has been cancelled." });
+      toast({ title: t('pos.orderVoided', 'Order voided'), description: t('pos.orderCancelled', 'The order has been cancelled.') });
     },
     onError: () => {
-      toast({ title: "Failed to void order", variant: "destructive" });
+      toast({ title: t('pos.failedToVoidOrder', 'Failed to void order'), variant: "destructive" });
     }
   });
 
@@ -624,10 +625,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const getSizeLabel = (size: SizeOption): string => {
     switch (size) {
-      case 'kids': return 'Kids';
-      case 'small': return 'Small';
-      case 'large': return 'Large';
-      default: return 'Regular';
+      case 'kids': return t('pos.kids', 'Kids');
+      case 'small': return t('pos.small', 'Small');
+      case 'large': return t('pos.large', 'Large');
+      default: return t('pos.regular', 'Regular');
     }
   };
 
@@ -761,13 +762,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setSelectedMenuItem(null);
     setSelectedModifiers([]);
     setItemNotes("");
-    toast({ title: "Item updated" });
+    toast({ title: t('pos.itemUpdated', 'Item updated') });
   };
 
   // Park/hold current order
   const handleParkOrder = () => {
     if (cart.length === 0) {
-      toast({ title: "No items in cart to park", variant: "destructive" });
+      toast({ title: t('pos.noItemsInCartToPark', 'No items in cart to park'), variant: "destructive" });
       return;
     }
     
@@ -824,7 +825,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     // Mark the held order as resumed
     resumeOrderMutation.mutate(heldOrder.id);
     setShowHeldOrdersDialog(false);
-    toast({ title: "Order resumed!" });
+    toast({ title: t('pos.orderResumed', 'Order resumed!') });
   };
 
   const updateQuantity = (cartItemKey: string, delta: number) => {
@@ -898,9 +899,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const handleCheckout = () => {
     if (!canCheckout()) {
       if (orderType === "dine-in" && !selectedTable) {
-        toast({ title: "Please select a table", variant: "destructive" });
+        toast({ title: t('pos.pleaseSelectTable', 'Please select a table'), variant: "destructive" });
       } else if (!customerName || !customerPhone) {
-        toast({ title: "Please enter customer information", variant: "destructive" });
+        toast({ title: t('pos.pleaseEnterCustomerInfo', 'Please enter customer information'), variant: "destructive" });
       }
       return;
     }
@@ -909,7 +910,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
-      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
 
@@ -975,7 +976,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           className="flex items-center gap-2"
         >
           <Users className="h-4 w-4" />
-          {selectedTable ? `Table ${selectedTable.tableNumber}` : "Select Table"}
+          {selectedTable ? `${t('pos.table', 'Table')} ${selectedTable.tableNumber}` : t('pos.selectTable', 'Select Table')}
         </Button>
         
         <Button 
@@ -984,7 +985,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           onClick={() => setShowReservationDialog(true)}
         >
           <Calendar className="h-4 w-4 mr-2" />
-          New Reservation
+          {t('pos.newReservation', 'New Reservation')}
         </Button>
 
         <Button 
@@ -994,7 +995,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           className="relative"
         >
           <Clock className="h-4 w-4 mr-2" />
-          Waitlist
+          {t('pos.waitlist', 'Waitlist')}
           {waitlist.length > 0 && (
             <Badge variant="destructive" className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
               {waitlist.length}
@@ -1008,7 +1009,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           onClick={generateInviteCode}
         >
           <QrCode className="h-4 w-4 mr-2" />
-          Generate Invite Code
+          {t('pos.generateInviteCode', 'Generate Invite Code')}
         </Button>
 
         <Button 
@@ -1018,7 +1019,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           disabled={cart.length === 0 || parkOrderMutation.isPending}
         >
           <Clock className="h-4 w-4 mr-2" />
-          Park Order
+          {t('pos.parkOrder', 'Park Order')}
         </Button>
 
         <Button 
@@ -1028,7 +1029,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           className="relative"
         >
           <List className="h-4 w-4 mr-2" />
-          Held Orders
+          {t('pos.heldOrders', 'Held Orders')}
           {heldOrders.length > 0 && (
             <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center">
               {heldOrders.length}
@@ -1041,19 +1042,19 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           size="sm"
           onClick={() => {
             if (cart.length === 0) {
-              toast({ title: "No items to void", variant: "destructive" });
+              toast({ title: t('pos.noItemsToVoid', 'No items to void'), variant: "destructive" });
               return;
             }
             setCart([]);
             setSelectedTable(null);
             setCustomerName("");
             setCustomerPhone("");
-            toast({ title: "Order Voided", description: "All items removed from cart" });
+            toast({ title: t('pos.orderVoided', 'Order Voided'), description: t('pos.allItemsRemovedFromCart', 'All items removed from cart') });
           }}
           disabled={cart.length === 0}
         >
           <X className="h-4 w-4 mr-2" />
-          Void Order
+          {t('pos.voidOrder', 'Void Order')}
         </Button>
       </div>
 
@@ -1064,23 +1065,23 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="space-y-2">
               <Label className="flex items-center gap-1">
                 <User className="h-4 w-4" />
-                Customer Name
+                {t('pos.customerName', 'Customer Name')}
               </Label>
               <Input
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Enter customer name"
+                placeholder={t('pos.enterCustomerName', 'Enter customer name')}
               />
             </div>
             <div className="space-y-2">
               <Label className="flex items-center gap-1">
                 <Phone className="h-4 w-4" />
-                Phone Number
+                {t('pos.phoneNumberLabel', 'Phone Number')}
               </Label>
               <Input
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="Enter phone number"
+                placeholder={t('pos.enterPhoneNumber', 'Enter phone number')}
               />
             </div>
           </div>
@@ -1093,8 +1094,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Menu Items</CardTitle>
-                  <CardDescription>Select items to add to order</CardDescription>
+                  <CardTitle>{t('pos.menuItems', 'Menu Items')}</CardTitle>
+                  <CardDescription>{t('pos.selectItemsToAddToOrder', 'Select items to add to order')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -1117,7 +1118,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search menu..."
+                    placeholder={t('pos.searchMenu', 'Search menu...')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-9"
@@ -1144,11 +1145,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <ScrollArea className="h-full">
                 {isLoading ? (
                   <div className="flex items-center justify-center h-40">
-                    <p className="text-muted-foreground">Loading menu...</p>
+                    <p className="text-muted-foreground">{t('pos.loadingMenu', 'Loading menu...')}</p>
                   </div>
                 ) : filteredItems.length === 0 ? (
                   <div className="flex items-center justify-center h-40">
-                    <p className="text-muted-foreground">No items found</p>
+                    <p className="text-muted-foreground">{t('pos.noItemsFound', 'No items found')}</p>
                   </div>
                 ) : viewMode === "grid" ? (
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -1205,15 +1206,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5" />
-                Current Order
+                {t('pos.currentOrder', 'Current Order')}
                 {orderType === "dine-in" && selectedTable && (
                   <>
-                    <Badge variant="outline">Table {selectedTable.tableNumber}</Badge>
+                    <Badge variant="outline">{t('pos.table', 'Table')} {selectedTable.tableNumber}</Badge>
                     {(() => {
                       const tab = business?.id ? openTabsStore.getTabByTable(selectedTable.tableNumber, business.id) : null;
                       return tab?.poolCode ? (
                         <Badge variant="secondary" className="bg-green-100 text-green-700 border-green-300">
-                          Pool: {tab.poolCode}
+                          {t('pos.poolLabel', 'Pool')}: {tab.poolCode}
                         </Badge>
                       ) : null;
                     })()}
@@ -1222,7 +1223,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </CardTitle>
               {cart.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearCart}>
-                  Clear
+                  {t('pos.clear', 'Clear')}
                 </Button>
               )}
             </div>
@@ -1232,8 +1233,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                   <ShoppingCart className="h-12 w-12 mb-2" />
-                  <p>Cart is empty</p>
-                  <p className="text-sm">Add items from the menu</p>
+                  <p>{t('pos.cartIsEmptyLabel', 'Cart is empty')}</p>
+                  <p className="text-sm">{t('pos.addItemsFromMenu', 'Add items from the menu')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1242,14 +1243,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       <div className="flex items-center gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="font-medium truncate">{item.name}</p>
-                          <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
+                          <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</p>
                           {item.modifiers && item.modifiers.length > 0 && (
                             <p className="text-xs text-primary">
                               + {item.modifiers.map(m => m.name).join(', ')}
                             </p>
                           )}
                           {item.notes && (
-                            <p className="text-xs text-muted-foreground italic">Note: {item.notes}</p>
+                            <p className="text-xs text-muted-foreground italic">{t('pos.note', 'Note')}: {item.notes}</p>
                           )}
                         </div>
                         <div className="flex items-center gap-1">
@@ -1275,7 +1276,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                             size="icon"
                             className="h-7 w-7"
                             onClick={() => handleEditCartItem(item)}
-                            title="Edit item"
+                            title={t('pos.editItem', 'Edit item')}
                           >
                             <Edit2 className="h-3 w-3" />
                           </Button>
@@ -1301,16 +1302,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <CardFooter className="flex-col border-t pt-4">
             <div className="w-full space-y-2">
               <div className="flex justify-between text-sm">
-                <span>Subtotal</span>
+                <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>Tax (6%)</span>
+                <span>{t('pos.tax', 'Tax')} (6%)</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
+                <span>{t('pos.total', 'Total')}</span>
                 <span>${total.toFixed(2)}</span>
               </div>
             </div>
@@ -1320,7 +1321,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               disabled={!canCheckout()}
               onClick={handleCheckout}
             >
-              Checkout ${total.toFixed(2)}
+              {t('pos.checkout', 'Checkout')} ${total.toFixed(2)}
             </Button>
           </CardFooter>
         </Card>
@@ -1331,8 +1332,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <DialogHeader>
             <div className="flex items-center justify-between">
               <div>
-                <DialogTitle>Select Table</DialogTitle>
-                <DialogDescription>Choose an available table for this order</DialogDescription>
+                <DialogTitle>{t('pos.selectTable', 'Select Table')}</DialogTitle>
+                <DialogDescription>{t('pos.chooseAvailableTable', 'Choose an available table for this order')}</DialogDescription>
               </div>
               <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
                 <Button
@@ -1342,7 +1343,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   className="h-7 px-2"
                 >
                   <Grid3X3 className="h-4 w-4 mr-1" />
-                  Floor
+                  {t('pos.floor', 'Floor')}
                 </Button>
                 <Button
                   variant={tableViewMode === "list" ? "default" : "ghost"}
@@ -1351,7 +1352,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   className="h-7 px-2"
                 >
                   <List className="h-4 w-4 mr-1" />
-                  List
+                  {t('pos.list', 'List')}
                 </Button>
               </div>
             </div>
@@ -1384,10 +1385,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       : getTableStatusColor(table.status)
                   } ${table.status !== 'available' ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary cursor-pointer'}`}
                 >
-                  <p className="font-bold text-lg">Table {table.tableNumber}</p>
-                  <p className="text-sm">{table.capacity} seats</p>
+                  <p className="font-bold text-lg">{t('pos.table', 'Table')} {table.tableNumber}</p>
+                  <p className="text-sm">{table.capacity} {t('pos.seats', 'seats')}</p>
                   <Badge variant="secondary" className="mt-1 capitalize text-xs">
-                    {table.status}
+                    {table.status === 'available' ? t('pos.available', 'Available') : table.status === 'reserved' ? t('pos.reserved', 'Reserved') : t('pos.occupied', 'Occupied')}
                   </Badge>
                 </button>
               ))}
@@ -1395,14 +1396,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           )}
           
           <div className="space-y-2">
-            <Label>Party Size</Label>
+            <Label>{t('pos.partySize', 'Party Size')}</Label>
             <Select value={partySize} onValueChange={setPartySize}>
               <SelectTrigger>
-                <SelectValue placeholder="Select party size" />
+                <SelectValue placeholder={t('pos.selectPartySize', 'Select party size')} />
               </SelectTrigger>
               <SelectContent>
                 {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                  <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? 'person' : 'people'}</SelectItem>
+                  <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? t('pos.person', 'person') : t('pos.people', 'people')}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -1413,40 +1414,40 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showReservationDialog} onOpenChange={setShowReservationDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>New Reservation</DialogTitle>
-            <DialogDescription>Create a table reservation</DialogDescription>
+            <DialogTitle>{t('pos.newReservation', 'New Reservation')}</DialogTitle>
+            <DialogDescription>{t('pos.createTableReservation', 'Create a table reservation')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Name</Label>
+                <Label>{t('pos.name', 'Name')}</Label>
                 <Input
                   value={reservationForm.name}
                   onChange={(e) => setReservationForm(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="Customer name"
+                  placeholder={t('pos.customerNamePlaceholder', 'Customer name')}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Phone</Label>
+                <Label>{t('pos.phone', 'Phone')}</Label>
                 <Input
                   value={reservationForm.phone}
                   onChange={(e) => setReservationForm(prev => ({ ...prev, phone: e.target.value }))}
-                  placeholder="Phone number"
+                  placeholder={t('pos.phoneNumber', 'Phone number')}
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Email (optional)</Label>
+              <Label>{t('pos.emailOptional', 'Email (optional)')}</Label>
               <Input
                 type="email"
                 value={reservationForm.email}
                 onChange={(e) => setReservationForm(prev => ({ ...prev, email: e.target.value }))}
-                placeholder="Email address"
+                placeholder={t('pos.emailAddress', 'Email address')}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Date</Label>
+                <Label>{t('pos.date', 'Date')}</Label>
                 <Input
                   type="date"
                   value={reservationForm.date}
@@ -1454,7 +1455,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 />
               </div>
               <div className="space-y-2">
-                <Label>Time</Label>
+                <Label>{t('pos.time', 'Time')}</Label>
                 <Input
                   type="time"
                   value={reservationForm.time}
@@ -1463,7 +1464,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Party Size</Label>
+              <Label>{t('pos.partySize', 'Party Size')}</Label>
               <Select 
                 value={reservationForm.partySize} 
                 onValueChange={(v) => setReservationForm(prev => ({ ...prev, partySize: v }))}
@@ -1473,43 +1474,43 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 </SelectTrigger>
                 <SelectContent>
                   {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map(n => (
-                    <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? 'person' : 'people'}</SelectItem>
+                    <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? t('pos.person', 'person') : t('pos.people', 'people')}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Special Occasion</Label>
+              <Label>{t('pos.specialOccasion', 'Special Occasion')}</Label>
               <Select 
                 value={reservationForm.specialOccasion} 
                 onValueChange={(v) => setReservationForm(prev => ({ ...prev, specialOccasion: v }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select occasion (optional)" />
+                  <SelectValue placeholder={t('pos.selectOccasion', 'Select occasion (optional)')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="birthday">🎂 Birthday</SelectItem>
-                  <SelectItem value="anniversary">💍 Anniversary</SelectItem>
-                  <SelectItem value="date-night">❤️ Date Night</SelectItem>
-                  <SelectItem value="business">💼 Business Dinner</SelectItem>
-                  <SelectItem value="celebration">🎉 Celebration</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="none">{t('pos.none', 'None')}</SelectItem>
+                  <SelectItem value="birthday">🎂 {t('pos.birthday', 'Birthday')}</SelectItem>
+                  <SelectItem value="anniversary">💍 {t('pos.anniversary', 'Anniversary')}</SelectItem>
+                  <SelectItem value="date-night">❤️ {t('pos.dateNight', 'Date Night')}</SelectItem>
+                  <SelectItem value="business">💼 {t('pos.businessDinner', 'Business Dinner')}</SelectItem>
+                  <SelectItem value="celebration">🎉 {t('pos.celebration', 'Celebration')}</SelectItem>
+                  <SelectItem value="other">{t('pos.other', 'Other')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Notes (optional)</Label>
+              <Label>{t('pos.notesOptional', 'Notes (optional)')}</Label>
               <Input
                 value={reservationForm.notes}
                 onChange={(e) => setReservationForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Special requests, dietary restrictions, etc."
+                placeholder={t('pos.specialRequestsPlaceholder', 'Special requests, dietary restrictions, etc.')}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowReservationDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={() => {
               // Validate party size against available tables
@@ -1519,27 +1520,27 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 const maxCapacity = Math.max(...tables.filter(t => t.status === 'available').map(t => t.capacity), 0);
                 if (maxCapacity === 0) {
                   toast({ 
-                    title: "No tables available", 
-                    description: "All tables are currently occupied or reserved.",
+                    title: t('pos.noTablesAvailable', 'No tables available'), 
+                    description: t('pos.allTablesOccupiedOrReserved', 'All tables are currently occupied or reserved.'),
                     variant: "destructive" 
                   });
                 } else {
                   toast({ 
-                    title: "Party size too large", 
-                    description: `Maximum available table capacity is ${maxCapacity} people.`,
+                    title: t('pos.partySizeTooLarge', 'Party size too large'), 
+                    description: t('pos.maxTableCapacity', 'Maximum available table capacity is {{count}} people.').replace('{{count}}', String(maxCapacity)),
                     variant: "destructive" 
                   });
                 }
                 return;
               }
               const occasionMessage = reservationForm.specialOccasion && reservationForm.specialOccasion !== 'none' 
-                ? ` Special occasion: ${reservationForm.specialOccasion}` 
+                ? ` ${t('pos.specialOccasionLabel', 'Special occasion')}: ${reservationForm.specialOccasion}` 
                 : '';
-              toast({ title: "Reservation created successfully!", description: `Table ${availableTable.tableNumber} (${availableTable.capacity} seats) reserved.${occasionMessage}` });
+              toast({ title: t('pos.reservationCreated', 'Reservation created successfully!'), description: `${t('pos.table', 'Table')} ${availableTable.tableNumber} (${availableTable.capacity} ${t('pos.seats', 'seats')}) ${t('pos.reservedDot', 'reserved.')}${occasionMessage}` });
               setShowReservationDialog(false);
               setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "", specialOccasion: "" });
             }}>
-              Create Reservation
+              {t('pos.createReservation', 'Create Reservation')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1549,14 +1550,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showWaitlistDialog} onOpenChange={setShowWaitlistDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Dine-in Waitlist</DialogTitle>
-            <DialogDescription>Manage guests waiting for a table</DialogDescription>
+            <DialogTitle>{t('pos.dineInWaitlist', 'Dine-in Waitlist')}</DialogTitle>
+            <DialogDescription>{t('pos.manageGuestsWaiting', 'Manage guests waiting for a table')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             {waitlist.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                <p>No guests on waitlist</p>
+                <p>{t('pos.noGuestsOnWaitlist', 'No guests on waitlist')}</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -1565,10 +1566,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     <div>
                       <p className="font-medium">{entry.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {entry.partySize} guests • {entry.phone}
+                        {entry.partySize} {t('pos.guests', 'guests')} • {entry.phone}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Est. wait: ~{entry.estimatedWait} min
+                        {t('pos.estWait', 'Est. wait')}: ~{entry.estimatedWait} {t('pos.min', 'min')}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -1579,13 +1580,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                           const availableTable = tables.find(t => t.status === 'available' && t.capacity >= entry.partySize);
                           if (availableTable) {
                             setWaitlist(prev => prev.filter(w => w.id !== entry.id));
-                            toast({ title: "Guest seated", description: `${entry.name} seated at Table ${availableTable.tableNumber}` });
+                            toast({ title: t('pos.guestSeated', 'Guest seated'), description: `${entry.name} ${t('pos.seatedAtTable', 'seated at Table')} ${availableTable.tableNumber}` });
                           } else {
-                            toast({ title: "No table available", variant: "destructive" });
+                            toast({ title: t('pos.noTableAvailable', 'No table available'), variant: "destructive" });
                           }
                         }}
                       >
-                        Seat
+                        {t('pos.seat', 'Seat')}
                       </Button>
                       <Button 
                         size="sm" 
@@ -1601,18 +1602,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             )}
             <Separator />
             <div className="space-y-2">
-              <Label>Add to Waitlist</Label>
+              <Label>{t('pos.addToWaitlist', 'Add to Waitlist')}</Label>
               <div className="grid grid-cols-2 gap-2">
-                <Input placeholder="Guest name" id="waitlist-name" />
-                <Input placeholder="Phone" id="waitlist-phone" />
+                <Input placeholder={t('pos.guestName', 'Guest name')} id="waitlist-name" />
+                <Input placeholder={t('pos.phonePlaceholder', 'Phone')} id="waitlist-phone" />
               </div>
               <Select defaultValue="2">
                 <SelectTrigger id="waitlist-party">
-                  <SelectValue placeholder="Party size" />
+                  <SelectValue placeholder={t('pos.partySizePlaceholder', 'Party size')} />
                 </SelectTrigger>
                 <SelectContent>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                    <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? 'guest' : 'guests'}</SelectItem>
+                    <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? t('pos.guest', 'guest') : t('pos.guests', 'guests')}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -1634,12 +1635,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     }]);
                     nameInput.value = '';
                     if (phoneInput) phoneInput.value = '';
-                    toast({ title: "Added to waitlist" });
+                    toast({ title: t('pos.addedToWaitlist', 'Added to waitlist') });
                   }
                 }}
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Add Guest
+                {t('pos.addGuest', 'Add Guest')}
               </Button>
             </div>
           </div>
@@ -1661,17 +1662,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   )}
                   {(selectedMenuItem?.isPopular || selectedMenuItem?.popular) && (
                     <Badge className="text-xs bg-blue-500 hover:bg-blue-600">
-                      Popular
+                      {t('pos.popular', 'Popular')}
                     </Badge>
                   )}
                   {selectedMenuItem?.isSeasonal && (
                     <Badge className="text-xs bg-orange-500 hover:bg-orange-600">
-                      Seasonal
+                      {t('pos.seasonal', 'Seasonal')}
                     </Badge>
                   )}
                   {selectedMenuItem?.isSpecial && (
                     <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400">
-                      Chef's Special
+                      {t('pos.chefsSpecial', "Chef's Special")}
                     </Badge>
                   )}
                 </div>
@@ -1680,7 +1681,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <span className="text-2xl font-bold text-primary">
                   ${selectedMenuItem ? parseFloat(selectedMenuItem.price).toFixed(2) : '0.00'}
                 </span>
-                <p className="text-xs text-muted-foreground">Regular price</p>
+                <p className="text-xs text-muted-foreground">{t('pos.regularPrice', 'Regular price')}</p>
               </div>
             </div>
             {selectedMenuItem?.description && (
@@ -1728,7 +1729,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
-                  <Label className="text-sm font-semibold">Ingredients</Label>
+                  <Label className="text-sm font-semibold">{t('pos.ingredients', 'Ingredients')}</Label>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg border">
                   <div className="flex flex-wrap gap-2">
@@ -1745,23 +1746,23 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <div className="space-y-3">
                 <Label className="text-sm font-semibold flex items-center gap-2">
                   <Grid3X3 className="h-4 w-4 text-muted-foreground" />
-                  Size Options & Pricing
+                  {t('pos.sizeOptionsAndPricing', 'Size Options & Pricing')}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50">
                       <tr>
-                        <th className="text-left p-2 font-medium">Size</th>
-                        <th className="text-right p-2 font-medium">Price</th>
-                        <th className="text-center p-2 font-medium w-16">Select</th>
+                        <th className="text-left p-2 font-medium">{t('pos.size', 'Size')}</th>
+                        <th className="text-right p-2 font-medium">{t('pos.price', 'Price')}</th>
+                        <th className="text-center p-2 font-medium w-16">{t('pos.select', 'Select')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {/* Regular Size - Always available */}
                       <tr className={`border-t ${selectedSize === 'regular' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                         <td className="p-2">
-                          <span className="font-medium">Regular</span>
-                          <span className="text-muted-foreground ml-1 text-xs">(Standard)</span>
+                          <span className="font-medium">{t('pos.regular', 'Regular')}</span>
+                          <span className="text-muted-foreground ml-1 text-xs">({t('pos.standard', 'Standard')})</span>
                         </td>
                         <td className="p-2 text-right font-semibold text-primary">
                           ${parseFloat(selectedMenuItem.price).toFixed(2)}
@@ -1777,8 +1778,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       {(selectedMenuItem.sizeKidsAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'kids' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
-                            <span className="font-medium">Kids</span>
-                            <span className="text-muted-foreground ml-1 text-xs">(Smaller portion)</span>
+                            <span className="font-medium">{t('pos.kids', 'Kids')}</span>
+                            <span className="text-muted-foreground ml-1 text-xs">({t('pos.smallerPortion', 'Smaller portion')})</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
                             ${(selectedMenuItem.priceKids ? parseFloat(selectedMenuItem.priceKids) : parseFloat(selectedMenuItem.price) * 0.65).toFixed(2)}
@@ -1795,8 +1796,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       {(selectedMenuItem.sizeSmallAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'small' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
-                            <span className="font-medium">Small</span>
-                            <span className="text-muted-foreground ml-1 text-xs">(Appetizer size)</span>
+                            <span className="font-medium">{t('pos.small', 'Small')}</span>
+                            <span className="text-muted-foreground ml-1 text-xs">({t('pos.appetizerSize', 'Appetizer size')})</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
                             ${(selectedMenuItem.priceSmall ? parseFloat(selectedMenuItem.priceSmall) : parseFloat(selectedMenuItem.price) * 0.75).toFixed(2)}
@@ -1813,8 +1814,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       {(selectedMenuItem.sizeLargeAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'large' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
-                            <span className="font-medium">Large</span>
-                            <span className="text-muted-foreground ml-1 text-xs">(Family/Sharing)</span>
+                            <span className="font-medium">{t('pos.large', 'Large')}</span>
+                            <span className="text-muted-foreground ml-1 text-xs">({t('pos.familySharing', 'Family/Sharing')})</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
                             ${(selectedMenuItem.priceLarge ? parseFloat(selectedMenuItem.priceLarge) : parseFloat(selectedMenuItem.price) * 1.5).toFixed(2)}
@@ -1830,7 +1831,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </table>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Selected: <span className="font-medium capitalize">{selectedSize}</span> - 
+                  {t('pos.selected', 'Selected')}: <span className="font-medium capitalize">{selectedSize}</span> - 
                   <span className="font-semibold text-primary ml-1">
                     ${getItemPriceForSize(selectedMenuItem, selectedSize).toFixed(2)}
                   </span>
@@ -1842,7 +1843,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <div className="space-y-3">
                   <Label className="text-sm font-semibold flex items-center gap-2">
                     <Settings2 className="h-4 w-4 text-muted-foreground" />
-                    Customize Your Order
+                    {t('pos.customizeYourOrder', 'Customize Your Order')}
                   </Label>
                   <div className="space-y-4">
                     {menuItemModifierGroups.map((group: any) => (
@@ -1850,10 +1851,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-medium text-sm">{group.name}</span>
                           {group.isRequired && (
-                            <Badge variant="destructive" className="text-xs">Required</Badge>
+                            <Badge variant="destructive" className="text-xs">{t('pos.required', 'Required')}</Badge>
                           )}
                           {!group.isRequired && (
-                            <Badge variant="secondary" className="text-xs">Optional</Badge>
+                            <Badge variant="secondary" className="text-xs">{t('pos.optional', 'Optional')}</Badge>
                           )}
                         </div>
                         {group.description && (
@@ -1890,7 +1891,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                                   const groupSelections = prev.filter(m => m.groupId === group.id).length;
                                   if (group.maxSelections && groupSelections >= group.maxSelections) {
                                     toast({ 
-                                      title: "Maximum selections reached", 
+                                      title: t('pos.maximumSelectionsReached', 'Maximum selections reached'), 
                                       description: `You can only select ${group.maxSelections} options from ${group.name}`,
                                       variant: "destructive"
                                     });
@@ -1949,7 +1950,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
               {/* Quantity Selector */}
               <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
-                <Label className="text-sm font-semibold">Quantity</Label>
+                <Label className="text-sm font-semibold">{t('pos.quantity', 'Quantity')}</Label>
                 <div className="flex items-center gap-3">
                   <Button
                     variant="outline"
@@ -1982,14 +1983,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   return (
                     <>
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-medium">Order Total:</span>
+                        <span className="text-sm font-medium">{t('pos.orderTotal', 'Order Total:')}</span>
                         <span className="text-xl font-bold text-primary">
                           ${grandTotal.toFixed(2)}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
                         {itemQuantity} × {selectedMenuItem.name} ({selectedSize}) @ ${basePrice.toFixed(2)}
-                        {modifiersTotal > 0 && ` + $${modifiersTotal.toFixed(2)} modifiers`}
+                        {modifiersTotal > 0 && ` + $${modifiersTotal.toFixed(2)} ${t('pos.modifiers', 'modifiers')}`}
                       </p>
                       {selectedModifiers.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
@@ -2009,7 +2010,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
           <DialogFooter className="flex-col sm:flex-row gap-2 mt-4">
             <Button variant="outline" onClick={() => setShowItemDetailDialog(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={() => {
@@ -2020,8 +2021,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   const hasSelection = selectedModifiers.some(m => m.groupId === group.id);
                   if (!hasSelection) {
                     toast({
-                      title: "Selection Required",
-                      description: `Please select an option from "${group.name}"`,
+                      title: t('pos.selectionRequired', 'Selection Required'),
+                      description: t('pos.pleaseSelectOptionFrom', 'Please select an option from "{{name}}"').replace('{{name}}', group.name),
                       variant: "destructive"
                     });
                     return;
@@ -2033,7 +2034,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               size="lg"
             >
               <ShoppingCart className="h-4 w-4" />
-              Add to Order
+              {t('pos.addToOrder', 'Add to Order')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2042,19 +2043,19 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
         <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Payment</DialogTitle>
+            <DialogTitle>{t('pos.payment', 'Payment')}</DialogTitle>
             <DialogDescription>
-              {orderType === "dine-in" && selectedTable && `Table ${selectedTable.tableNumber} - `}
-              Total: ${total.toFixed(2)}
+              {orderType === "dine-in" && selectedTable && `${t('pos.table', 'Table')} ${selectedTable.tableNumber} - `}
+              {t('pos.total', 'Total')}: ${total.toFixed(2)}
             </DialogDescription>
           </DialogHeader>
           
           {/* Customer Profile ID Lookup */}
           <div className="space-y-3 pb-3 border-b">
-            <Label className="text-sm font-medium">Link Customer (Optional)</Label>
+            <Label className="text-sm font-medium">{t('pos.linkCustomerOptional', 'Link Customer (Optional)')}</Label>
             <div className="flex gap-2">
               <Input
-                placeholder="Enter Profile # (e.g. 101)"
+                placeholder={t('pos.enterProfileNumber', 'Enter Profile # (e.g. 101)')}
                 value={customerProfileId}
                 onChange={(e) => setCustomerProfileId(e.target.value)}
                 className="flex-1"
@@ -2107,20 +2108,20 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
-                Cash
+                {t('pos.cash', 'Cash')}
               </TabsTrigger>
               <TabsTrigger value="card" className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4" />
-                Card
+                {t('pos.card', 'Card')}
               </TabsTrigger>
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
-                Wallet
+                {t('pos.wallet', 'Wallet')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
-                <Label>Amount Received</Label>
+                <Label>{t('pos.amountReceived', 'Amount Received')}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -2149,12 +2150,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 onClick={() => setAmountReceived(Math.ceil(total).toFixed(2))}
                 className="w-full"
               >
-                Exact: ${Math.ceil(total).toFixed(2)}
+                {t('pos.exact', 'Exact')}: ${Math.ceil(total).toFixed(2)}
               </Button>
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-sm text-green-600 dark:text-green-400">
-                    Change: ${change.toFixed(2)}
+                    {t('pos.change', 'Change')}: ${change.toFixed(2)}
                   </p>
                 </div>
               )}
@@ -2162,27 +2163,27 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <Button 
                 variant="ghost" 
                 size="sm" 
-                onClick={() => toast({ title: "Cash Drawer", description: "Cash drawer opened" })}
+                onClick={() => toast({ title: t('pos.cashDrawer', 'Cash Drawer'), description: t('pos.cashDrawerOpened', 'Cash drawer opened') })}
                 className="w-full text-muted-foreground"
               >
-                Open Cash Drawer
+                {t('pos.openCashDrawer', 'Open Cash Drawer')}
               </Button>
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment will be processed through terminal
+                {t('pos.cardPaymentProcessedThroughTerminal', 'Card payment will be processed through terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Customer wallet payment
+                {t('pos.customerWalletPayment', 'Customer wallet payment')}
               </p>
             </TabsContent>
           </Tabs>
 
           {/* Tip Selection */}
           <div className="space-y-3 pt-2">
-            <Label className="text-sm font-medium">Add Tip</Label>
+            <Label className="text-sm font-medium">{t('pos.addTip', 'Add Tip')}</Label>
             <div className="grid grid-cols-4 gap-2">
               {[15, 18, 20, 25].map((percent) => (
                 <Button
@@ -2209,11 +2210,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   setCustomTip(e.target.value);
                   setTipPercentage(null);
                 }}
-                placeholder="Custom tip amount"
+                placeholder={t('pos.customTipAmount', 'Custom tip amount')}
                 className="flex-1"
               />
               <span className="text-sm text-muted-foreground whitespace-nowrap">
-                Tip: ${tipAmount.toFixed(2)}
+                {t('pos.tip', 'Tip')}: ${tipAmount.toFixed(2)}
               </span>
             </div>
           </div>
@@ -2223,7 +2224,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-muted-foreground" />
-                <Label className="text-sm font-medium">Split Bill</Label>
+                <Label className="text-sm font-medium">{t('pos.splitBill', 'Split Bill')}</Label>
               </div>
               <Switch 
                 checked={splitBillEnabled} 
@@ -2246,7 +2247,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             {splitBillEnabled && (
               <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
                 <div className="flex items-center gap-3">
-                  <Label className="text-sm">Guests:</Label>
+                  <Label className="text-sm">{t('pos.guests', 'Guests')}:</Label>
                   <div className="flex items-center gap-2">
                     <Button 
                       variant="outline" 
@@ -2287,13 +2288,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     </Button>
                   </div>
                   <span className="text-sm text-muted-foreground ml-auto">
-                    ${(total / splitCount).toFixed(2)} each
+                    ${(total / splitCount).toFixed(2)} {t('pos.each', 'each')}
                   </span>
                 </div>
                 <div className="space-y-2">
                   {splitPayments.map((payment, idx) => (
                     <div key={idx} className={`flex items-center justify-between p-2 rounded ${payment.paid ? 'bg-green-100 dark:bg-green-900/30' : 'bg-background'}`}>
-                      <span className="text-sm">Guest {payment.guestNumber}</span>
+                      <span className="text-sm">{t('pos.guest', 'Guest')} {payment.guestNumber}</span>
                       <span className="text-sm font-medium">${payment.amount.toFixed(2)}</span>
                       <div className="flex items-center gap-2">
                         <Select 
@@ -2309,9 +2310,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="pending">--</SelectItem>
-                            <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="card">Card</SelectItem>
-                            <SelectItem value="wallet">Wallet</SelectItem>
+                            <SelectItem value="cash">{t('pos.cash', 'Cash')}</SelectItem>
+                            <SelectItem value="card">{t('pos.card', 'Card')}</SelectItem>
+                            <SelectItem value="wallet">{t('pos.wallet', 'Wallet')}</SelectItem>
                           </SelectContent>
                         </Select>
                         <Button 
@@ -2324,16 +2325,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                             ));
                           }}
                         >
-                          {payment.paid ? '✓ Paid' : 'Mark Paid'}
+                          {payment.paid ? `✓ ${t('pos.paid', 'Paid')}` : t('pos.markPaid', 'Mark Paid')}
                         </Button>
                       </div>
                     </div>
                   ))}
                 </div>
                 <div className="flex justify-between text-sm pt-2 border-t">
-                  <span>Paid: {splitPayments.filter(p => p.paid).length}/{splitCount}</span>
+                  <span>{t('pos.paid', 'Paid')}: {splitPayments.filter(p => p.paid).length}/{splitCount}</span>
                   <span className={splitPayments.every(p => p.paid) ? 'text-green-600 font-medium' : ''}>
-                    {splitPayments.every(p => p.paid) ? '✓ All Paid' : `Remaining: $${splitPayments.filter(p => !p.paid).reduce((s, p) => s + p.amount, 0).toFixed(2)}`}
+                    {splitPayments.every(p => p.paid) ? `✓ ${t('pos.allPaid', 'All Paid')}` : `${t('pos.remaining', 'Remaining')}: $${splitPayments.filter(p => !p.paid).reduce((s, p) => s + p.amount, 0).toFixed(2)}`}
                   </span>
                 </div>
               </div>
@@ -2346,7 +2347,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-muted-foreground" />
-                  <Label className="text-sm font-medium">Split Payment Methods</Label>
+                  <Label className="text-sm font-medium">{t('pos.splitPaymentMethods', 'Split Payment Methods')}</Label>
                 </div>
                 <Switch 
                   checked={multiPaymentEnabled} 
@@ -2375,7 +2376,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   <div className="flex gap-2">
                     <Input 
                       type="number" 
-                      placeholder="Amount" 
+                      placeholder={t('pos.amount', 'Amount')} 
                       value={currentPaymentAmount}
                       onChange={(e) => setCurrentPaymentAmount(e.target.value)}
                       className="flex-1 h-8"
@@ -2390,15 +2391,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         }
                       }}
                     >
-                      Add {paymentMethod}
+                      {t('pos.add', 'Add')} {paymentMethod}
                     </Button>
                   </div>
                   <div className="flex justify-between text-sm pt-2 border-t">
-                    <span>Total Applied: ${payments.reduce((s, p) => s + p.amount, 0).toFixed(2)}</span>
+                    <span>{t('pos.totalApplied', 'Total Applied')}: ${payments.reduce((s, p) => s + p.amount, 0).toFixed(2)}</span>
                     <span className={payments.reduce((s, p) => s + p.amount, 0) >= total ? 'text-green-600' : 'text-orange-600'}>
                       {payments.reduce((s, p) => s + p.amount, 0) >= total 
-                        ? '✓ Covered' 
-                        : `Remaining: $${(total - payments.reduce((s, p) => s + p.amount, 0)).toFixed(2)}`}
+                        ? `✓ ${t('pos.covered', 'Covered')}` 
+                        : `${t('pos.remaining', 'Remaining')}: $${(total - payments.reduce((s, p) => s + p.amount, 0)).toFixed(2)}`}
                     </span>
                   </div>
                 </div>
@@ -2411,8 +2412,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="flex items-center gap-2">
               <Flame className={`h-5 w-5 ${isRushOrder ? 'text-orange-500' : 'text-muted-foreground'}`} />
               <div>
-                <p className="font-medium text-sm">Rush Order</p>
-                <p className="text-xs text-muted-foreground">Priority kitchen preparation</p>
+                <p className="font-medium text-sm">{t('pos.rushOrder', 'Rush Order')}</p>
+                <p className="text-xs text-muted-foreground">{t('pos.priorityKitchenPrep', 'Priority kitchen preparation')}</p>
               </div>
             </div>
             <Switch 
@@ -2424,14 +2425,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button 
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
               className={isRushOrder ? 'bg-orange-500 hover:bg-orange-600' : ''}
             >
-              {createOrderMutation.isPending ? "Processing..." : `${isRushOrder ? '🔥 ' : ''}Pay $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${isRushOrder ? '🔥 ' : ''}${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2442,7 +2443,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-500" />
-              Order Complete
+              {t('pos.orderComplete', 'Order Complete')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -2458,7 +2459,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </Avatar>
                 </div>
                 <p className="font-bold text-lg">{business?.name}</p>
-                <p className="text-sm text-muted-foreground">Receipt</p>
+                <p className="text-sm text-muted-foreground">{t('pos.receipt', 'Receipt')}</p>
               </div>
               {lastOrder && (
                 <>
@@ -2476,17 +2477,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   )}
                   <Separator />
                   <div className="flex justify-between font-bold">
-                    <span>Total</span>
+                    <span>{t('pos.total', 'Total')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
                   </p>
                   
                   {/* Pool Share QR Code (only for pool share orders) */}
                   {lastOrder.poolCode && (
                     <div className="border-t pt-3 mt-3">
-                      <p className="text-xs text-center text-muted-foreground mb-2">Pool Share Code</p>
+                      <p className="text-xs text-center text-muted-foreground mb-2">{t('pos.poolShareCode', 'Pool Share Code')}</p>
                       <div className="flex justify-center">
                         <div className="p-3 bg-white rounded-lg shadow-sm">
                           <svg viewBox="0 0 100 100" className="w-24 h-24">
@@ -2512,7 +2513,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </div>
                       </div>
                       <p className="text-center mt-2 font-mono text-lg font-bold tracking-widest">{lastOrder.poolCode}</p>
-                      <p className="text-xs text-center text-muted-foreground">Scan or share to join Pool Share</p>
+                      <p className="text-xs text-center text-muted-foreground">{t('pos.scanOrSharePoolCode', 'Scan or share to join Pool Share')}</p>
                     </div>
                   )}
                 </>
@@ -2528,15 +2529,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 className="flex items-center gap-2"
               >
                 <XCircle className="h-4 w-4" />
-                {voidOrderMutation.isPending ? "Voiding..." : "Void Order"}
+                {voidOrderMutation.isPending ? t('pos.voiding', 'Voiding...') : t('pos.voidOrder', 'Void Order')}
               </Button>
             )}
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
-              Print Receipt
+              {t('pos.printReceipt', 'Print Receipt')}
             </Button>
             <Button onClick={() => setShowReceipt(false)}>
-              New Order
+              {t('pos.newOrder', 'New Order')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2547,10 +2548,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5 text-primary" />
-              Invite Code Generated
+              {t('pos.inviteCodeGenerated', 'Invite Code Generated')}
             </DialogTitle>
             <DialogDescription>
-              Share this code with customers for group orders or reservations
+              {t('pos.shareCodeWithCustomers', 'Share this code with customers for group orders or reservations')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -2589,7 +2590,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               
               {/* Code Display */}
               <div className="p-4 bg-muted rounded-lg text-center w-full">
-                <p className="text-xs text-muted-foreground mb-1">Invite Code</p>
+                <p className="text-xs text-muted-foreground mb-1">{t('pos.inviteCode', 'Invite Code')}</p>
                 <p className="text-3xl font-mono font-bold tracking-[0.3em]">{generatedInviteCode}</p>
               </div>
             </div>
@@ -2597,12 +2598,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="space-y-2 text-sm text-muted-foreground">
               <p className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
-                Party Size: {partySize} guests
+                {t('pos.partySize', 'Party Size')}: {partySize} {t('pos.guests', 'guests')}
               </p>
               {selectedTable && (
                 <p className="flex items-center gap-2">
                   <UtensilsCrossed className="h-4 w-4" />
-                  Table: {selectedTable.tableNumber}
+                  {t('pos.table', 'Table')}: {selectedTable.tableNumber}
                 </p>
               )}
             </div>
@@ -2612,13 +2613,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               variant="outline" 
               onClick={() => {
                 navigator.clipboard.writeText(generatedInviteCode || "");
-                toast({ title: "Code copied to clipboard" });
+                toast({ title: t('pos.codeCopiedToClipboard', 'Code copied to clipboard') });
               }}
             >
-              Copy Code
+              {t('pos.copyCode', 'Copy Code')}
             </Button>
             <Button onClick={() => setShowInviteCodeDialog(false)}>
-              Done
+              {t('pos.done', 'Done')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2630,17 +2631,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pause className="h-5 w-5" />
-              Held Orders
+              {t('pos.heldOrders', 'Held Orders')}
             </DialogTitle>
             <DialogDescription>
-              Resume or cancel parked orders
+              {t('pos.resumeOrCancelParkedOrders', 'Resume or cancel parked orders')}
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-96">
             {heldOrders.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
                 <Pause className="h-8 w-8 mb-2" />
-                <p>No held orders</p>
+                <p>{t('pos.noHeldOrders', 'No held orders')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -2661,7 +2662,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                           onClick={() => handleResumeOrder(order)}
                         >
                           <Play className="h-4 w-4 mr-1" />
-                          Resume
+                          {t('pos.resume', 'Resume')}
                         </Button>
                       </div>
                     </div>
@@ -2669,7 +2670,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       {order.items?.slice(0, 3).map((item: any, i: number) => (
                         <span key={i}>{item.quantity}x {item.name}{i < Math.min(order.items.length, 3) - 1 ? ', ' : ''}</span>
                       ))}
-                      {order.items?.length > 3 && ` +${order.items.length - 3} more`}
+                      {order.items?.length > 3 && ` +${order.items.length - 3} ${t('pos.more', 'more')}`}
                     </div>
                   </div>
                 ))}
@@ -2683,9 +2684,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <Dialog open={showEditCartDialog} onOpenChange={setShowEditCartDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit Item</DialogTitle>
+            <DialogTitle>{t('pos.editItem', 'Edit Item')}</DialogTitle>
             <DialogDescription>
-              Update quantity, size, or add notes
+              {t('pos.updateQuantitySizeNotes', 'Update quantity, size, or add notes')}
             </DialogDescription>
           </DialogHeader>
           {selectedMenuItem && (
@@ -2708,7 +2709,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
               {/* Quantity */}
               <div className="flex items-center justify-between">
-                <Label>Quantity</Label>
+                <Label>{t('pos.quantity', 'Quantity')}</Label>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
@@ -2730,7 +2731,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
               {/* Size Selection */}
               <div className="space-y-2">
-                <Label>Size</Label>
+                <Label>{t('pos.size', 'Size')}</Label>
                 <RadioGroup 
                   value={selectedSize} 
                   onValueChange={(v) => setSelectedSize(v as SizeOption)}
@@ -2738,18 +2739,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="regular" id="edit-regular" />
-                    <Label htmlFor="edit-regular">Regular</Label>
+                    <Label htmlFor="edit-regular">{t('pos.regular', 'Regular')}</Label>
                   </div>
                   {selectedMenuItem.sizeSmallAvailable !== false && (
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="small" id="edit-small" />
-                      <Label htmlFor="edit-small">Small</Label>
+                      <Label htmlFor="edit-small">{t('pos.small', 'Small')}</Label>
                     </div>
                   )}
                   {selectedMenuItem.sizeLargeAvailable !== false && (
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="large" id="edit-large" />
-                      <Label htmlFor="edit-large">Large</Label>
+                      <Label htmlFor="edit-large">{t('pos.large', 'Large')}</Label>
                     </div>
                   )}
                 </RadioGroup>
@@ -2757,18 +2758,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
               {/* Notes */}
               <div className="space-y-2">
-                <Label>Special Instructions</Label>
+                <Label>{t('pos.specialInstructions', 'Special Instructions')}</Label>
                 <Input
                   value={itemNotes}
                   onChange={(e) => setItemNotes(e.target.value)}
-                  placeholder="e.g., no onions, extra sauce"
+                  placeholder={t('pos.specialInstructionsPlaceholder', 'e.g., no onions, extra sauce')}
                 />
               </div>
 
               {/* Total */}
               <div className="p-3 bg-muted rounded-lg">
                 <div className="flex justify-between font-semibold">
-                  <span>Total</span>
+                  <span>{t('pos.total', 'Total')}</span>
                   <span>${(getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2)}</span>
                 </div>
               </div>
@@ -2780,14 +2781,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               setEditingCartItem(null);
               setSelectedMenuItem(null);
             }}>
-              Cancel
+              {t('pos.cancel', 'Cancel')}
             </Button>
             <Button onClick={() => {
               if (selectedMenuItem) {
                 updateCartItem(selectedMenuItem, selectedSize, itemQuantity, selectedModifiers, itemNotes);
               }
             }}>
-              Update Item
+              {t('pos.updateItem', 'Update Item')}
             </Button>
           </DialogFooter>
         </DialogContent>

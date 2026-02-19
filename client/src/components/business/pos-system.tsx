@@ -185,7 +185,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
 
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
-      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
 
@@ -244,7 +244,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search items..."
+                  placeholder={t('pos.searchItems', 'Search items...')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-9"
@@ -275,7 +275,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                 </div>
               ) : filteredItems.length === 0 ? (
                 <div className="flex items-center justify-center h-40">
-                  <p className="text-muted-foreground">No items found</p>
+                  <p className="text-muted-foreground">{t('pos.noItemsFound', 'No items found')}</p>
                 </div>
               ) : viewMode === "grid" ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -355,7 +355,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                   <div key={item.id} className="flex items-center gap-2 p-2 border rounded-lg">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{item.name}</p>
-                      <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
+                      <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <Button
@@ -464,12 +464,12 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment will be processed through terminal
+                {t('pos.cardPayment', 'Card payment via terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                Customer wallet payment
+                {t('pos.walletPayment', 'InWallet payment')}
               </p>
             </TabsContent>
           </Tabs>
@@ -481,7 +481,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
             >
-              {createOrderMutation.isPending ? t("common.loading") : `Pay $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? t("common.loading") : `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -503,7 +503,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               </div>
               {lastOrder && (
                 <>
-                  <p className="text-sm">Order #{lastOrder.id}</p>
+                  <p className="text-sm">{t('pos.order', 'Order')} #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
                   <Separator />
                   <div className="flex justify-between font-bold">
@@ -511,7 +511,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
+                    {t('pos.paidVia', 'Paid via {method}').replace('{method}', paymentMethod)}
                   </p>
                 </>
               )}

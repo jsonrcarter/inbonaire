@@ -38,6 +38,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 
 import { InventoryItem } from "@/types/inventory";
 
@@ -122,6 +123,7 @@ export const InventoryAnalytics = ({
   isLoadingTransactions = false 
 }: InventoryAnalyticsProps) => {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [timeframe, setTimeframe] = useState("week");
   const [activeTab, setActiveTab] = useState("consumption");
   const [comparisonMode, setComparisonMode] = useState<"week" | "month">("week");
@@ -147,7 +149,7 @@ export const InventoryAnalytics = ({
     
     if (comparisonMode === "week") {
       // Week-over-week: Compare each day of this week vs same day last week
-      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const dayNames = [t('business.analytics.daySun', 'Sun'), t('business.analytics.dayMon', 'Mon'), t('business.analytics.dayTue', 'Tue'), t('business.analytics.dayWed', 'Wed'), t('business.analytics.dayThu', 'Thu'), t('business.analytics.dayFri', 'Fri'), t('business.analytics.daySat', 'Sat')];
       
       // Get start of current week (Sunday)
       const currentWeekStart = new Date(now);
@@ -195,7 +197,7 @@ export const InventoryAnalytics = ({
       });
     } else {
       // Month-over-month: Compare each week of this month vs same week last month
-      const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
+      const weeks = [t('business.analytics.week1', 'Week 1'), t('business.analytics.week2', 'Week 2'), t('business.analytics.week3', 'Week 3'), t('business.analytics.week4', 'Week 4')];
       
       // Get start of current month
       const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -251,18 +253,21 @@ export const InventoryAnalytics = ({
   // Create data for pie chart (inventory health)
   const inventoryHealthData = [
     { 
-      name: 'Optimal',
+      status: 'optimal',
+      name: t('business.inventory.analytics.optimal', 'Optimal'),
       value: inventoryItems.filter(item => item.currentStock >= item.minStockThreshold * 1.5).length
     },
     {
-      name: 'Low',
+      status: 'low',
+      name: t('business.inventory.analytics.low', 'Low'),
       value: inventoryItems.filter(item => 
         item.currentStock < item.minStockThreshold * 1.5 && 
         item.currentStock >= item.minStockThreshold
       ).length
     },
     {
-      name: 'Critical',
+      status: 'critical',
+      name: t('business.inventory.analytics.critical', 'Critical'),
       value: inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length
     }
   ];
@@ -274,8 +279,8 @@ export const InventoryAnalytics = ({
   // Generate consumption rate data strictly from real transactions (no fallback estimates)
   const generateConsumptionRateData = () => {
     const days = timeframe === 'week' 
-      ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-      : Array.from({ length: 30 }, (_, i) => `Day ${i+1}`);
+      ? [t('business.analytics.dayMon', 'Mon'), t('business.analytics.dayTue', 'Tue'), t('business.analytics.dayWed', 'Wed'), t('business.analytics.dayThu', 'Thu'), t('business.analytics.dayFri', 'Fri'), t('business.analytics.daySat', 'Sat'), t('business.analytics.daySun', 'Sun')]
+      : Array.from({ length: 30 }, (_, i) => `${t('business.analytics.dayLabel', 'Day')} ${i+1}`);
     
     // Only generate data from real transactions
     return days.map(day => {
@@ -326,16 +331,16 @@ export const InventoryAnalytics = ({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-primary" />
-          Inventory Analytics
+          {t('business.analytics.inventoryAnalytics', 'Inventory Analytics')}
           {isLoadingTransactions && (
             <span className="ml-2 text-sm font-normal text-muted-foreground flex items-center">
               <span className="h-3 w-3 rounded-full border-2 border-r-transparent border-primary animate-spin ml-1 mr-2"></span>
-              Loading transaction data...
+              {t('business.analytics.loadingTransactions', 'Loading transaction data...')}
             </span>
           )}
         </CardTitle>
         <CardDescription>
-          Track consumption trends, monitor stock levels, and get insights about your inventory
+          {t('business.analytics.trackConsumption', 'Track consumption trends, monitor stock levels, and get insights about your inventory')}
         </CardDescription>
       </CardHeader>
       
@@ -343,19 +348,19 @@ export const InventoryAnalytics = ({
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <div className="flex justify-between items-center">
             <TabsList>
-              <TabsTrigger value="consumption">Consumption</TabsTrigger>
-              <TabsTrigger value="health">Stock Health</TabsTrigger>
-              <TabsTrigger value="alerts">Restock Alerts</TabsTrigger>
-              <TabsTrigger value="comparison">Comparison</TabsTrigger>
+              <TabsTrigger value="consumption">{t('business.analytics.consumption', 'Consumption')}</TabsTrigger>
+              <TabsTrigger value="health">{t('business.analytics.stockHealth', 'Stock Health')}</TabsTrigger>
+              <TabsTrigger value="alerts">{t('business.analytics.restockAlerts', 'Restock Alerts')}</TabsTrigger>
+              <TabsTrigger value="comparison">{t('business.analytics.comparison', 'Comparison')}</TabsTrigger>
             </TabsList>
             
             <Select value={timeframe} onValueChange={setTimeframe}>
               <SelectTrigger className="w-32">
-                <SelectValue placeholder="Timeframe" />
+                <SelectValue placeholder={t('business.analytics.timeframe', 'Timeframe')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="week">Last 7 Days</SelectItem>
-                <SelectItem value="month">Last 30 Days</SelectItem>
+                <SelectItem value="week">{t('business.analytics.last7Days', 'Last 7 Days')}</SelectItem>
+                <SelectItem value="month">{t('business.analytics.last30Days', 'Last 30 Days')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -364,20 +369,19 @@ export const InventoryAnalytics = ({
             {!hasConsumptionTransactions ? (
               <div className="w-full py-12 flex flex-col items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed">
                 <PieChartIcon className="h-16 w-16 text-muted-foreground/50 mb-4" />
-                <h4 className="text-lg font-medium text-muted-foreground">No Consumption Data Available</h4>
+                <h4 className="text-lg font-medium text-muted-foreground">{t('business.analytics.noConsumptionData', 'No Consumption Data Available')}</h4>
                 <p className="text-sm text-muted-foreground mt-2 max-w-md text-center">
-                  Start recording inventory consumption transactions to see usage analytics, 
-                  top consumed items, and consumption trends over time.
+                  {t('business.analytics.startRecording', 'Start recording inventory consumption transactions to see usage analytics, top consumed items, and consumption trends over time.')}
                 </p>
                 <p className="text-xs text-muted-foreground mt-4">
-                  Add transactions in the Overview tab to begin tracking consumption patterns.
+                  {t('business.analytics.addTransactions', 'Add transactions in the Overview tab to begin tracking consumption patterns.')}
                 </p>
               </div>
             ) : (
               <>
             {/* Top Consumed Items */}
             <div>
-              <h3 className="text-lg font-medium mb-4">Top Consumed Items</h3>
+              <h3 className="text-lg font-medium mb-4">{t('business.analytics.topConsumedItems', 'Top Consumed Items')}</h3>
               <div className="space-y-2">
                 {topConsumedItems.map((item, idx) => (
                   <div 
@@ -395,7 +399,7 @@ export const InventoryAnalytics = ({
                       </div>
                     </div>
                     <div className="flex items-center">
-                      <p className="font-medium">{item.weeklyUsage} units/week</p>
+                      <p className="font-medium">{item.weeklyUsage} {t('business.analytics.unitsPerWeek', 'units/week')}</p>
                       <Badge 
                         variant="outline" 
                         className={`ml-2 ${item.percentChange > 0 ? 'text-green-500' : 'text-red-500'}`}
@@ -410,7 +414,7 @@ export const InventoryAnalytics = ({
             
             {/* Consumption Rate Graph */}
             <div>
-              <h3 className="text-lg font-medium mb-4">Consumption Rate Over Time</h3>
+              <h3 className="text-lg font-medium mb-4">{t('business.analytics.consumptionRateOverTime', 'Consumption Rate Over Time')}</h3>
               <div className="w-full h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
@@ -439,16 +443,16 @@ export const InventoryAnalytics = ({
               <p className="text-sm text-muted-foreground mt-2">
                 {hasConsumptionTransactions ? (
                   <>
-                    This chart shows the daily consumption rate for your top {topConsumedItems.length} items.
+                    {t('business.analytics.chartShowsDaily', 'This chart shows the daily consumption rate for your top')} {topConsumedItems.length} {t('business.analytics.items', 'items')}.
                     <span className="ml-1 text-green-500 font-medium">
-                      Based on real transaction data.
+                      {t('business.analytics.basedOnReal', 'Based on real transaction data.')}
                     </span>
                   </>
                 ) : (
                   <>
-                    No consumption transaction data available. 
+                    {t('business.analytics.noConsumptionTransactions', 'No consumption transaction data available.')} 
                     <span className="ml-1 italic">
-                      Add consumption transactions in the Overview tab to see usage trends.
+                      {t('business.analytics.addConsumptionTransactions', 'Add consumption transactions in the Overview tab to see usage trends.')}
                     </span>
                   </>
                 )}
@@ -462,7 +466,7 @@ export const InventoryAnalytics = ({
             {/* Inventory Health Distribution */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div>
-                <h3 className="text-lg font-medium mb-4">Inventory Health Distribution</h3>
+                <h3 className="text-lg font-medium mb-4">{t('business.analytics.inventoryHealthDistribution', 'Inventory Health Distribution')}</h3>
                 <div className="w-full h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -480,23 +484,23 @@ export const InventoryAnalytics = ({
                           <Cell 
                             key={`cell-${index}`} 
                             fill={
-                              entry.name === "Optimal" 
+                              entry.status === "optimal" 
                                 ? STATUS_COLORS.optimal 
-                                : entry.name === "Low" 
+                                : entry.status === "low" 
                                 ? STATUS_COLORS.low 
                                 : STATUS_COLORS.critical
                             } 
                           />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value) => [`${value} items`, 'Count']} />
+                      <Tooltip formatter={(value) => [`${value} ${t('business.analytics.itemsCount', 'items')}`, t('business.analytics.count', 'Count')]} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
               </div>
               
               <div>
-                <h3 className="text-lg font-medium mb-4">Category Distribution</h3>
+                <h3 className="text-lg font-medium mb-4">{t('business.analytics.categoryDistribution', 'Category Distribution')}</h3>
                 <div className="w-full h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
@@ -508,20 +512,20 @@ export const InventoryAnalytics = ({
                       <YAxis />
                       <Tooltip />
                       <Legend />
-                      <Bar dataKey="count" name="Item Count" fill="#8884d8" />
+                      <Bar dataKey="count" name={t('business.analytics.itemCount', 'Item Count')} fill="#8884d8" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
                 
                 <div className="mt-6">
-                  <h3 className="text-lg font-medium mb-2">Quick Stats</h3>
+                  <h3 className="text-lg font-medium mb-2">{t('business.analytics.quickStats', 'Quick Stats')}</h3>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-muted/30 p-4 rounded-md">
-                      <p className="text-sm text-muted-foreground">Total Categories</p>
+                      <p className="text-sm text-muted-foreground">{t('business.analytics.totalCategories', 'Total Categories')}</p>
                       <p className="text-2xl font-bold">{Object.keys(categoryCount).length}</p>
                     </div>
                     <div className="bg-muted/30 p-4 rounded-md">
-                      <p className="text-sm text-muted-foreground">Avg. Items Per Category</p>
+                      <p className="text-sm text-muted-foreground">{t('business.analytics.avgItemsPerCategory', 'Avg. Items Per Category')}</p>
                       <p className="text-2xl font-bold">
                         {(inventoryItems.length / Object.keys(categoryCount).length).toFixed(1)}
                       </p>
@@ -533,7 +537,7 @@ export const InventoryAnalytics = ({
           </TabsContent>
           
           <TabsContent value="alerts" className="space-y-4">
-            <h3 className="text-lg font-medium">Items to Restock Soon</h3>
+            <h3 className="text-lg font-medium">{t('business.analytics.itemsToRestockSoon', 'Items to Restock Soon')}</h3>
             
             {itemsNeedingRestock.length > 0 ? (
               <div className="space-y-3">
@@ -544,14 +548,14 @@ export const InventoryAnalytics = ({
                         <h4 className="font-medium">{item.name}</h4>
                         <div className="flex items-center gap-2 mt-1">
                           <Badge variant="outline" className="text-amber-500 border-amber-200">
-                            {item.currentStock} units left
+                            {item.currentStock} {t('business.analytics.unitsLeft', 'units left')}
                           </Badge>
                           <p className="text-sm text-muted-foreground">
-                            Reorder point: {item.minStockThreshold}
+                            {t('business.analytics.reorderPoint', 'Reorder point')}: {item.minStockThreshold}
                           </p>
                         </div>
                         {item.supplier && (
-                          <p className="text-sm mt-1">Supplier: {item.supplier}</p>
+                          <p className="text-sm mt-1">{t('business.analytics.supplier', 'Supplier')}: {item.supplier}</p>
                         )}
                       </div>
                       
@@ -561,13 +565,13 @@ export const InventoryAnalytics = ({
                         className="gap-1"
                         onClick={() => {
                           if (item.supplier) {
-                            toast({ title: "Contacting Supplier", description: `Initiating contact with ${item.supplier} for ${item.name}` });
+                            toast({ title: t('business.analytics.contactingSupplier', 'Contacting Supplier'), description: `${t('business.analytics.initiatingContact', 'Initiating contact with')} ${item.supplier} ${t('business.analytics.for', 'for')} ${item.name}` });
                           } else {
-                            toast({ title: "No Supplier", description: "No supplier information available for this item.", variant: "destructive" });
+                            toast({ title: t('business.analytics.noSupplier', 'No Supplier'), description: t('business.analytics.noSupplierInfo', 'No supplier information available for this item.'), variant: "destructive" });
                           }
                         }}
                       >
-                        Contact
+                        {t('business.analytics.contact', 'Contact')}
                         <ArrowRight className="h-3 w-3" />
                       </Button>
                     </CardContent>
@@ -576,19 +580,19 @@ export const InventoryAnalytics = ({
                 
                 <div className="mt-4">
                   <p className="text-sm text-muted-foreground">
-                    These items are approaching their minimum threshold and should be restocked soon to avoid stockouts.
+                    {t('business.analytics.approachingThreshold', 'These items are approaching their minimum threshold and should be restocked soon to avoid stockouts.')}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="bg-muted/30 p-6 rounded-md text-center">
-                <p className="text-muted-foreground">No items need restocking soon!</p>
-                <p className="text-sm mt-1">All your inventory is at healthy levels.</p>
+                <p className="text-muted-foreground">{t('business.analytics.noItemsNeedRestock', 'No items need restocking soon!')}</p>
+                <p className="text-sm mt-1">{t('business.analytics.healthyLevels', 'All your inventory is at healthy levels.')}</p>
               </div>
             )}
             
             <div className="mt-6">
-              <h3 className="text-lg font-medium mb-4">Critical Low Stock Items</h3>
+              <h3 className="text-lg font-medium mb-4">{t('business.analytics.criticalLowStock', 'Critical Low Stock Items')}</h3>
               
               {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length > 0 ? (
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 rounded-md p-4">
@@ -602,10 +606,10 @@ export const InventoryAnalytics = ({
                             <p className="font-medium">{item.name}</p>
                             <div className="flex items-center gap-2">
                               <Badge variant="destructive">
-                                {item.currentStock} left
+                                {item.currentStock} {t('business.analytics.left', 'left')}
                               </Badge>
                               <p className="text-sm text-muted-foreground">
-                                Reorder point: {item.minStockThreshold}
+                                {t('business.analytics.reorderPoint', 'Reorder point')}: {item.minStockThreshold}
                               </p>
                             </div>
                           </div>
@@ -615,12 +619,12 @@ export const InventoryAnalytics = ({
                             size="sm"
                             onClick={() => {
                               toast({
-                                title: "Restock Initiated",
-                                description: `Restock request created for ${item.name} (current: ${item.currentStock}, minimum: ${item.minStockThreshold})`,
+                                title: t('business.analytics.restockInitiated', 'Restock Initiated'),
+                                description: `${t('business.analytics.restockRequestCreated', 'Restock request created for')} ${item.name} (${t('business.analytics.current', 'current')}: ${item.currentStock}, ${t('business.analytics.minimum', 'minimum')}: ${item.minStockThreshold})`,
                               });
                             }}
                           >
-                            Restock Now
+                            {t('business.analytics.restockNow', 'Restock Now')}
                           </Button>
                         </div>
                       ))
@@ -633,13 +637,13 @@ export const InventoryAnalytics = ({
                       className="mt-2 h-auto p-0"
                       onClick={() => setShowAllCritical(true)}
                     >
-                      View {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length - 3} more critical items
+                      {t('business.analytics.viewMore', 'View')} {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length - 3} {t('business.analytics.moreCriticalItems', 'more critical items')}
                     </Button>
                   )}
                 </div>
               ) : (
                 <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900/30 rounded-md p-4 text-center text-green-700 dark:text-green-300">
-                  <p>No critical low stock items! 🎉</p>
+                  <p>{t('business.analytics.noCriticalItems', 'No critical low stock items!')} 🎉</p>
                 </div>
               )}
             </div>
@@ -649,26 +653,26 @@ export const InventoryAnalytics = ({
             {/* Comparison Controls */}
             <div className="flex flex-wrap items-center gap-4 p-4 bg-muted/30 rounded-lg">
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium">Compare:</label>
+                <label className="text-sm font-medium">{t('business.analytics.compare', 'Compare')}:</label>
                 <Select value={comparisonMode} onValueChange={(v: "week" | "month") => setComparisonMode(v)}>
                   <SelectTrigger className="w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="week">Week over Week</SelectItem>
-                    <SelectItem value="month">Month over Month</SelectItem>
+                    <SelectItem value="week">{t('business.analytics.weekOverWeek', 'Week over Week')}</SelectItem>
+                    <SelectItem value="month">{t('business.analytics.monthOverMonth', 'Month over Month')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium">Show Previous Period:</label>
+                <label className="text-sm font-medium">{t('business.analytics.showPreviousPeriod', 'Show Previous Period')}:</label>
                 <Button
                   variant={showComparison ? "default" : "outline"}
                   size="sm"
                   onClick={() => setShowComparison(!showComparison)}
                 >
-                  {showComparison ? "On" : "Off"}
+                  {showComparison ? t('common.on', 'On') : t('common.off', 'Off')}
                 </Button>
               </div>
             </div>
@@ -676,19 +680,18 @@ export const InventoryAnalytics = ({
             {/* Week-over-Week / Month-over-Month Comparison Chart */}
             <div>
               <h3 className="text-lg font-medium mb-4">
-                {comparisonMode === "week" ? "Week-over-Week" : "Month-over-Month"} Consumption Comparison
+                {comparisonMode === "week" ? t('business.analytics.weekOverWeek', 'Week-over-Week') : t('business.analytics.monthOverMonth', 'Month-over-Month')} {t('business.analytics.consumptionComparison', 'Consumption Comparison')}
               </h3>
               
               {!hasComparisonData ? (
                 <div className="w-full h-[350px] flex flex-col items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed">
                   <BarChart3 className="h-16 w-16 text-muted-foreground/50 mb-4" />
-                  <h4 className="text-lg font-medium text-muted-foreground">No Comparison Data Available</h4>
+                  <h4 className="text-lg font-medium text-muted-foreground">{t('business.analytics.noComparisonData', 'No Comparison Data Available')}</h4>
                   <p className="text-sm text-muted-foreground mt-2 max-w-md text-center">
-                    Comparison reports require transaction history. Start recording inventory consumption 
-                    transactions to see week-over-week and month-over-month comparisons.
+                    {t('business.analytics.comparisonRequires', 'Comparison reports require transaction history. Start recording inventory consumption transactions to see week-over-week and month-over-month comparisons.')}
                   </p>
                   <p className="text-xs text-muted-foreground mt-4">
-                    Add transactions in the Overview tab to begin tracking consumption patterns.
+                    {t('business.analytics.addTransactions', 'Add transactions in the Overview tab to begin tracking consumption patterns.')}
                   </p>
                 </div>
               ) : (
@@ -720,15 +723,15 @@ export const InventoryAnalytics = ({
                                   <p className="font-medium text-sm">{label}</p>
                                   <div className="mt-2 space-y-1">
                                     <p className="text-sm text-primary">
-                                      Current: <span className="font-bold">{data.current} units</span>
+                                      {t('business.analytics.current', 'Current')}: <span className="font-bold">{data.current} {t('business.analytics.units', 'units')}</span>
                                     </p>
                                     {showComparison && (
                                       <>
                                         <p className="text-sm text-muted-foreground">
-                                          Previous: <span className="font-bold">{data.previous} units</span>
+                                          {t('business.analytics.previous', 'Previous')}: <span className="font-bold">{data.previous} {t('business.analytics.units', 'units')}</span>
                                         </p>
                                         <p className={`text-sm font-medium ${data.percentChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                          {data.percentChange >= 0 ? '▲' : '▼'} {Math.abs(data.percentChange)}% change
+                                          {data.percentChange >= 0 ? '▲' : '▼'} {Math.abs(data.percentChange)}% {t('business.analytics.change', 'change')}
                                         </p>
                                       </>
                                     )}
@@ -742,14 +745,14 @@ export const InventoryAnalytics = ({
                         <Legend />
                         <Bar 
                           dataKey="current" 
-                          name={comparisonMode === "week" ? "This Week" : "This Month"} 
+                          name={comparisonMode === "week" ? t('business.analytics.thisWeek', 'This Week') : t('business.analytics.thisMonth', 'This Month')} 
                           fill="#0088FE" 
                           radius={[4, 4, 0, 0]}
                         />
                         {showComparison && (
                           <Bar 
                             dataKey="previous" 
-                            name={comparisonMode === "week" ? "Last Week" : "Last Month"} 
+                            name={comparisonMode === "week" ? t('business.analytics.lastWeek', 'Last Week') : t('business.analytics.lastMonth', 'Last Month')} 
                             fill="#8884d8" 
                             radius={[4, 4, 0, 0]}
                             opacity={0.6}
@@ -763,21 +766,21 @@ export const InventoryAnalytics = ({
                   {hoveredData && (
                     <div className="mt-4 p-4 bg-muted/50 rounded-lg flex items-center justify-center gap-8">
                       <div className="text-center">
-                        <p className="text-sm text-muted-foreground">Selected Period</p>
+                        <p className="text-sm text-muted-foreground">{t('business.analytics.selectedPeriod', 'Selected Period')}</p>
                         <p className="text-xl font-bold">{hoveredData.name}</p>
                       </div>
                       <div className="text-center">
-                        <p className="text-sm text-muted-foreground">Current</p>
-                        <p className="text-xl font-bold text-primary">{hoveredData.current} units</p>
+                        <p className="text-sm text-muted-foreground">{t('business.analytics.current', 'Current')}</p>
+                        <p className="text-xl font-bold text-primary">{hoveredData.current} {t('business.analytics.units', 'units')}</p>
                       </div>
                       {showComparison && (
                         <>
                           <div className="text-center">
-                            <p className="text-sm text-muted-foreground">Previous</p>
-                            <p className="text-xl font-bold text-muted-foreground">{hoveredData.previous} units</p>
+                            <p className="text-sm text-muted-foreground">{t('business.analytics.previous', 'Previous')}</p>
+                            <p className="text-xl font-bold text-muted-foreground">{hoveredData.previous} {t('business.analytics.units', 'units')}</p>
                           </div>
                           <div className="text-center">
-                            <p className="text-sm text-muted-foreground">Change</p>
+                            <p className="text-sm text-muted-foreground">{t('business.analytics.change', 'Change')}</p>
                             <p className={`text-xl font-bold ${hoveredData.percentChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {hoveredData.percentChange >= 0 ? '+' : ''}{hoveredData.percentChange}%
                             </p>
@@ -797,7 +800,7 @@ export const InventoryAnalytics = ({
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
                     <TrendingUp className="h-4 w-4" />
-                    Most Improved Day
+                    {t('business.analytics.mostImprovedDay', 'Most Improved Day')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -808,9 +811,9 @@ export const InventoryAnalytics = ({
                     );
                     return (
                       <>
-                        <p className="font-medium">{bestDay?.name || 'N/A'}</p>
+                        <p className="font-medium">{bestDay?.name || t('common.notAvailable', 'N/A')}</p>
                         <p className="text-sm text-muted-foreground">
-                          {bestDay?.percentChange >= 0 ? '+' : ''}{bestDay?.percentChange || 0}% vs previous {comparisonMode}
+                          {bestDay?.percentChange >= 0 ? '+' : ''}{bestDay?.percentChange || 0}% {t('business.analytics.vsPrevious', 'vs previous')} {comparisonMode === 'week' ? t('business.analytics.weekLabel', 'week') : t('business.analytics.monthLabel', 'month')}
                         </p>
                       </>
                     );
@@ -822,15 +825,15 @@ export const InventoryAnalytics = ({
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm text-blue-700 dark:text-blue-400 flex items-center gap-2">
                     <BarChart3 className="h-4 w-4" />
-                    Total Consumption
+                    {t('business.analytics.totalConsumption', 'Total Consumption')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="font-medium">
-                    {comparisonData.reduce((sum, day) => sum + day.current, 0)} units
+                    {comparisonData.reduce((sum, day) => sum + day.current, 0)} {t('business.analytics.units', 'units')}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Previous: {comparisonData.reduce((sum, day) => sum + day.previous, 0)} units
+                    {t('business.analytics.previous', 'Previous')}: {comparisonData.reduce((sum, day) => sum + day.previous, 0)} {t('business.analytics.units', 'units')}
                   </p>
                 </CardContent>
               </Card>
@@ -839,7 +842,7 @@ export const InventoryAnalytics = ({
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
                     <ArrowRight className="h-4 w-4" />
-                    Average Change
+                    {t('business.analytics.averageChange', 'Average Change')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -851,7 +854,7 @@ export const InventoryAnalytics = ({
                       return `${avgChange >= 0 ? '+' : ''}${avgChange}%`;
                     })()}
                   </p>
-                  <p className="text-sm text-muted-foreground">vs previous {comparisonMode}</p>
+                  <p className="text-sm text-muted-foreground">{t('business.analytics.vsPrevious', 'vs previous')} {comparisonMode === 'week' ? t('business.analytics.weekLabel', 'week') : t('business.analytics.monthLabel', 'month')}</p>
                 </CardContent>
               </Card>
             </div>
@@ -859,7 +862,7 @@ export const InventoryAnalytics = ({
             
             {hasComparisonData && (
             <p className="text-sm text-muted-foreground text-center">
-              Hover over the chart bars to see detailed comparison data. Toggle comparison mode to switch between week-over-week and month-over-month analysis.
+              {t('business.analytics.hoverChartBars', 'Hover over the chart bars to see detailed comparison data. Toggle comparison mode to switch between week-over-week and month-over-month analysis.')}
             </p>
             )}
           </TabsContent>

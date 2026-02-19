@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -98,16 +99,17 @@ interface BusinessChallengesTabProps {
 }
 
 const challengeTypes = [
-  { value: 'PHOTO_CONTEST', label: 'Photo Contest', icon: Camera },
-  { value: 'CHECK_IN', label: 'Check-in Challenge', icon: MapPin },
-  { value: 'PURCHASE_GOAL', label: 'Purchase Goal', icon: Target },
-  { value: 'TRIVIA', label: 'Trivia Challenge', icon: Star },
-  { value: 'SCAVENGER_HUNT', label: 'Scavenger Hunt', icon: Gift },
-  { value: 'OTHER', label: '*Other', icon: Trophy },
+  { value: 'PHOTO_CONTEST', labelKey: 'business.challenges.typePhotoContest', labelDefault: 'Photo Contest', icon: Camera },
+  { value: 'CHECK_IN', labelKey: 'business.challenges.typeCheckIn', labelDefault: 'Check-in Challenge', icon: MapPin },
+  { value: 'PURCHASE_GOAL', labelKey: 'business.challenges.typePurchaseGoal', labelDefault: 'Purchase Goal', icon: Target },
+  { value: 'TRIVIA', labelKey: 'business.challenges.typeTrivia', labelDefault: 'Trivia Challenge', icon: Star },
+  { value: 'SCAVENGER_HUNT', labelKey: 'business.challenges.typeScavengerHunt', labelDefault: 'Scavenger Hunt', icon: Gift },
+  { value: 'OTHER', labelKey: 'business.challenges.typeOther', labelDefault: '*Other', icon: Trophy },
 ];
 
 export function BusinessChallengesTab({ businessId, businessName }: BusinessChallengesTabProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("overview");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -149,10 +151,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
       setIsCreateDialogOpen(false);
       resetForm();
-      toast({ title: "Challenge created successfully!" });
+      toast({ title: t('business.challenges.challengeCreated', 'Challenge created successfully!') });
     },
     onError: (error: any) => {
-      toast({ title: "Failed to create challenge", description: error.message, variant: "destructive" });
+      toast({ title: t('business.challenges.failedCreateChallenge', 'Failed to create challenge'), description: error.message, variant: "destructive" });
     }
   });
 
@@ -165,10 +167,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
       setIsEditDialogOpen(false);
       setSelectedChallenge(null);
-      toast({ title: "Challenge updated successfully!" });
+      toast({ title: t('business.challenges.challengeUpdated', 'Challenge updated successfully!') });
     },
     onError: (error: any) => {
-      toast({ title: "Failed to update challenge", description: error.message, variant: "destructive" });
+      toast({ title: t('business.challenges.failedUpdateChallenge', 'Failed to update challenge'), description: error.message, variant: "destructive" });
     }
   });
 
@@ -178,10 +180,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
-      toast({ title: "Challenge deleted" });
+      toast({ title: t('business.challenges.challengeDeleted', 'Challenge deleted') });
     },
     onError: (error: any) => {
-      toast({ title: "Failed to delete challenge", description: error.message, variant: "destructive" });
+      toast({ title: t('business.challenges.failedDeleteChallenge', 'Failed to delete challenge'), description: error.message, variant: "destructive" });
     }
   });
 
@@ -204,7 +206,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
 
   const handleCreateChallenge = () => {
     if (!formData.title || !formData.description || !formData.startDate || !formData.endDate) {
-      toast({ title: "Please fill in all required fields", variant: "destructive" });
+      toast({ title: t('business.challenges.fillRequiredFields', 'Please fill in all required fields'), variant: "destructive" });
       return;
     }
     createChallengeMutation.mutate({
@@ -257,13 +259,13 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "ACTIVE":
-        return <Badge className="bg-green-500">Active</Badge>;
+        return <Badge className="bg-green-500">{t('business.challenges.active', 'Active')}</Badge>;
       case "DRAFT":
-        return <Badge variant="secondary">Draft</Badge>;
+        return <Badge variant="secondary">{t('business.challenges.draft', 'Draft')}</Badge>;
       case "COMPLETED":
-        return <Badge variant="outline">Completed</Badge>;
+        return <Badge variant="outline">{t('business.challenges.completed', 'Completed')}</Badge>;
       case "CANCELLED":
-        return <Badge variant="destructive">Cancelled</Badge>;
+        return <Badge variant="destructive">{t('business.challenges.cancelled', 'Cancelled')}</Badge>;
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -298,13 +300,13 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Trophy className="h-6 w-6 text-primary" />
-            My Challenges
+            {t('business.challenges.myChallenges', 'My Challenges')}
           </h2>
-          <p className="text-muted-foreground">Create and manage community challenges for your customers</p>
+          <p className="text-muted-foreground">{t('business.challenges.manageDescription', 'Create and manage community challenges for your customers')}</p>
         </div>
         <Button onClick={() => setIsCreateDialogOpen(true)} className="gap-2">
           <Plus className="h-4 w-4" />
-          Create Challenge
+          {t('business.challenges.createChallenge', 'Create Challenge')}
         </Button>
       </div>
 
@@ -318,7 +320,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               </div>
               <div>
                 <p className="text-2xl font-bold">{activeChallenges.length}</p>
-                <p className="text-sm text-muted-foreground">Active</p>
+                <p className="text-sm text-muted-foreground">{t('business.challenges.active', 'Active')}</p>
               </div>
             </div>
           </CardContent>
@@ -331,7 +333,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               </div>
               <div>
                 <p className="text-2xl font-bold">{totalParticipants}</p>
-                <p className="text-sm text-muted-foreground">Participants</p>
+                <p className="text-sm text-muted-foreground">{t('business.challenges.participants', 'Participants')}</p>
               </div>
             </div>
           </CardContent>
@@ -344,7 +346,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               </div>
               <div>
                 <p className="text-2xl font-bold">{draftChallenges.length}</p>
-                <p className="text-sm text-muted-foreground">Drafts</p>
+                <p className="text-sm text-muted-foreground">{t('business.challenges.drafts', 'Drafts')}</p>
               </div>
             </div>
           </CardContent>
@@ -357,7 +359,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               </div>
               <div>
                 <p className="text-2xl font-bold">{completedChallenges.length}</p>
-                <p className="text-sm text-muted-foreground">Completed</p>
+                <p className="text-sm text-muted-foreground">{t('business.challenges.completed', 'Completed')}</p>
               </div>
             </div>
           </CardContent>
@@ -367,9 +369,9 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       {/* Challenge Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="overview">All Challenges</TabsTrigger>
-          <TabsTrigger value="active">Active ({activeChallenges.length})</TabsTrigger>
-          <TabsTrigger value="drafts">Drafts ({draftChallenges.length})</TabsTrigger>
+          <TabsTrigger value="overview">{t('business.challenges.allChallenges', 'All Challenges')}</TabsTrigger>
+          <TabsTrigger value="active">{t('business.challenges.active', 'Active')} ({activeChallenges.length})</TabsTrigger>
+          <TabsTrigger value="drafts">{t('business.challenges.drafts', 'Drafts')} ({draftChallenges.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
@@ -413,9 +415,9 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Create New Challenge</DialogTitle>
+            <DialogTitle>{t('business.challenges.createNewChallenge', 'Create New Challenge')}</DialogTitle>
             <DialogDescription>
-              Set up a community challenge with 8 QR code steps for participants to complete
+              {t('business.challenges.createDescription', 'Set up a community challenge with 8 QR code steps for participants to complete')}
             </DialogDescription>
           </DialogHeader>
           <ChallengeForm
@@ -423,7 +425,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             setFormData={setFormData}
             onSubmit={handleCreateChallenge}
             isSubmitting={createChallengeMutation.isPending}
-            submitLabel="Create Challenge"
+            submitLabel={t('business.challenges.createChallenge', 'Create Challenge')}
             businessId={businessId}
           />
         </DialogContent>
@@ -433,9 +435,9 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit Challenge</DialogTitle>
+            <DialogTitle>{t('business.challenges.editChallenge', 'Edit Challenge')}</DialogTitle>
             <DialogDescription>
-              Update your challenge details
+              {t('business.challenges.updateDetails', 'Update your challenge details')}
             </DialogDescription>
           </DialogHeader>
           <ChallengeForm
@@ -454,7 +456,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               }
             }}
             isSubmitting={updateChallengeMutation.isPending}
-            submitLabel="Save Changes"
+            submitLabel={t('common.saveChanges', 'Save Changes')}
             businessId={businessId}
             challengeId={selectedChallenge?.id}
           />
@@ -467,10 +469,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5" />
-              Challenge QR Codes - {selectedChallenge?.title}
+              {t('business.challenges.challengeQRCodes', 'Challenge QR Codes')} - {selectedChallenge?.title}
             </DialogTitle>
             <DialogDescription>
-              Print or download QR codes for each step. Place them at your locations for participants to scan.
+              {t('business.challenges.qrCodesDescription', 'Print or download QR codes for each step. Place them at your locations for participants to scan.')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
@@ -479,9 +481,9 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               return (
                 <Card key={stepNum} className="text-center">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Step {stepNum}</CardTitle>
+                    <CardTitle className="text-sm">{t('business.challenges.step', 'Step')} {stepNum}</CardTitle>
                     <CardDescription className="text-xs">
-                      {step?.title || `Checkpoint ${stepNum}`}
+                      {step?.title || `${t('business.challenges.checkpoint', 'Checkpoint')} ${stepNum}`}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="pt-0">
@@ -497,7 +499,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
                       />
                     )}
                     <p className="text-xs text-muted-foreground mt-2">
-                      {step?.location || "Set location"}
+                      {step?.location || t('business.challenges.setLocation', 'Set location')}
                     </p>
                   </CardContent>
                 </Card>
@@ -506,12 +508,12 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
           </div>
           <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setIsQRDialogOpen(false)}>
-              Close
+              {t('common.close', 'Close')}
             </Button>
             <Button className="gap-2" onClick={() => {
               const canvases = document.querySelectorAll('[id^="step-qr-"] canvas');
               if (canvases.length === 0) {
-                toast({ title: "No QR codes available", description: "QR codes haven't been generated yet", variant: "destructive" });
+                toast({ title: t('business.challenges.noQRCodes', 'No QR codes available'), description: t('business.challenges.qrNotGenerated', "QR codes haven't been generated yet"), variant: "destructive" });
                 return;
               }
               canvases.forEach((canvas, index) => {
@@ -520,10 +522,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
                 link.href = (canvas as HTMLCanvasElement).toDataURL('image/png');
                 link.click();
               });
-              toast({ title: "QR Codes Downloaded", description: `Downloaded ${canvases.length} QR code images` });
+              toast({ title: t('business.challenges.qrDownloaded', 'QR Codes Downloaded'), description: `${t('business.challenges.downloaded', 'Downloaded')} ${canvases.length} ${t('business.challenges.qrCodeImages', 'QR code images')}` });
             }}>
               <Download className="h-4 w-4" />
-              Download All QR Codes
+              {t('business.challenges.downloadAllQR', 'Download All QR Codes')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -535,18 +537,18 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Participants - {selectedChallenge?.title}
+              {t('business.challenges.participants', 'Participants')} - {selectedChallenge?.title}
             </DialogTitle>
             <DialogDescription>
-              Track participant progress through the challenge steps
+              {t('business.challenges.trackProgress', 'Track participant progress through the challenge steps')}
             </DialogDescription>
           </DialogHeader>
           <div className="mt-4">
             {participants.length === 0 ? (
               <div className="text-center py-8">
                 <Users className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-                <p className="text-muted-foreground">No participants yet</p>
-                <p className="text-sm text-muted-foreground">Share your challenge to get participants!</p>
+                <p className="text-muted-foreground">{t('business.challenges.noParticipantsYet', 'No participants yet')}</p>
+                <p className="text-sm text-muted-foreground">{t('business.challenges.shareToGetParticipants', 'Share your challenge to get participants!')}</p>
               </div>
             ) : (
               <ScrollArea className="h-[400px]">
@@ -562,7 +564,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
                             <div>
                               <p className="font-medium">{participant.userName || `User #${participant.userId}`}</p>
                               <p className="text-sm text-muted-foreground">
-                                Joined {format(new Date(participant.joinedAt), "MMM d, yyyy")}
+                                {t('business.challenges.joined', 'Joined')} {format(new Date(participant.joinedAt), "MMM d, yyyy")}
                               </p>
                             </div>
                           </div>
@@ -613,14 +615,15 @@ function ChallengesList({
   getStatusBadge,
   getTypeIcon
 }: ChallengesListProps) {
+  const { t } = useLanguage();
   if (challenges.length === 0) {
     return (
       <Card>
         <CardContent className="py-12 text-center">
           <Trophy className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-          <h3 className="text-lg font-semibold mb-2">No Challenges Yet</h3>
+          <h3 className="text-lg font-semibold mb-2">{t('business.challenges.noChallengesYet', 'No Challenges Yet')}</h3>
           <p className="text-muted-foreground mb-4">
-            Create your first community challenge to engage customers!
+            {t('business.challenges.createFirstChallenge', 'Create your first community challenge to engage customers!')}
           </p>
         </CardContent>
       </Card>
@@ -656,7 +659,7 @@ function ChallengesList({
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users className="h-4 w-4" />
-                        {challenge.currentParticipants || 0} participants
+                        {challenge.currentParticipants || 0} {t('business.challenges.participants', 'participants')}
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
@@ -664,7 +667,7 @@ function ChallengesList({
                       </span>
                       <span className="flex items-center gap-1">
                         <Eye className="h-4 w-4" />
-                        {challenge.viewCount || 0} views
+                        {challenge.viewCount || 0} {t('business.challenges.views', 'views')}
                       </span>
                     </div>
                   </div>
@@ -721,6 +724,7 @@ interface ChallengeFormProps {
 }
 
 function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLabel, businessId, challengeId }: ChallengeFormProps) {
+  const { t } = useLanguage();
   const addStep = () => {
     if (formData.steps.length >= 8) return;
     const newStepNumber = formData.steps.length + 1;
@@ -760,28 +764,28 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
-          <Label htmlFor="title">Challenge Title *</Label>
+          <Label htmlFor="title">{t('business.challenges.challengeTitle', 'Challenge Title')} *</Label>
           <Input
             id="title"
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-            placeholder="e.g., Island Explorer Challenge"
+            placeholder={t('business.challenges.challengeTitlePlaceholder', 'e.g., Island Explorer Challenge')}
           />
         </div>
 
         <div className="col-span-2">
-          <Label htmlFor="description">Description *</Label>
+          <Label htmlFor="description">{t('business.challenges.description', 'Description')} *</Label>
           <Textarea
             id="description"
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            placeholder="Describe what participants need to do..."
+            placeholder={t('business.challenges.descriptionPlaceholder', 'Describe what participants need to do...')}
             rows={3}
           />
         </div>
 
         <div>
-          <Label htmlFor="type">Challenge Type</Label>
+          <Label htmlFor="type">{t('business.challenges.challengeType', 'Challenge Type')}</Label>
           <Select
             value={formData.type}
             onValueChange={(value) => setFormData({ ...formData, type: value })}
@@ -794,7 +798,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                 <SelectItem key={type.value} value={type.value}>
                   <div className="flex items-center gap-2">
                     <type.icon className="h-4 w-4" />
-                    {type.label}
+                    {t(type.labelKey, type.labelDefault)}
                   </div>
                 </SelectItem>
               ))}
@@ -803,18 +807,18 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         </div>
 
         <div>
-          <Label htmlFor="maxParticipants">Max Participants</Label>
+          <Label htmlFor="maxParticipants">{t('business.challenges.maxParticipants', 'Max Participants')}</Label>
           <Input
             id="maxParticipants"
             type="number"
             value={formData.maxParticipants}
             onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
-            placeholder="Leave empty for unlimited"
+            placeholder={t('business.challenges.unlimitedPlaceholder', 'Leave empty for unlimited')}
           />
         </div>
 
         <div>
-          <Label htmlFor="startDate">Start Date *</Label>
+          <Label htmlFor="startDate">{t('business.challenges.startDate', 'Start Date')} *</Label>
           <Input
             id="startDate"
             type="date"
@@ -824,7 +828,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         </div>
 
         <div>
-          <Label htmlFor="endDate">End Date *</Label>
+          <Label htmlFor="endDate">{t('business.challenges.endDate', 'End Date')} *</Label>
           <Input
             id="endDate"
             type="date"
@@ -834,17 +838,17 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         </div>
 
         <div className="col-span-2">
-          <Label htmlFor="prizeDescription">Prize Description</Label>
+          <Label htmlFor="prizeDescription">{t('business.challenges.prizeDescription', 'Prize Description')}</Label>
           <Input
             id="prizeDescription"
             value={formData.prizeDescription}
             onChange={(e) => setFormData({ ...formData, prizeDescription: e.target.value })}
-            placeholder="e.g., $50 Gift Card + Free Meal"
+            placeholder={t('business.challenges.prizeDescriptionPlaceholder', 'e.g., $50 Gift Card + Free Meal')}
           />
         </div>
 
         <div>
-          <Label htmlFor="prizeValue">Prize Value ($)</Label>
+          <Label htmlFor="prizeValue">{t('business.challenges.prizeValue', 'Prize Value ($)')}</Label>
           <Input
             id="prizeValue"
             type="number"
@@ -861,16 +865,16 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
             checked={formData.isSponsored}
             onCheckedChange={(checked) => setFormData({ ...formData, isSponsored: checked })}
           />
-          <Label htmlFor="isSponsored">Sponsored Challenge</Label>
+          <Label htmlFor="isSponsored">{t('business.challenges.sponsoredChallenge', 'Sponsored Challenge')}</Label>
         </div>
 
         <div className="col-span-2">
-          <Label htmlFor="rules">Rules & Requirements</Label>
+          <Label htmlFor="rules">{t('business.challenges.rulesRequirements', 'Rules & Requirements')}</Label>
           <Textarea
             id="rules"
             value={formData.rules}
             onChange={(e) => setFormData({ ...formData, rules: e.target.value })}
-            placeholder="List the rules and requirements for this challenge..."
+            placeholder={t('business.challenges.rulesPlaceholder', 'List the rules and requirements for this challenge...')}
             rows={3}
           />
         </div>
@@ -881,7 +885,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <QrCode className="h-5 w-5 text-primary" />
-            <span className="font-medium">Challenge Steps (Max 8)</span>
+            <span className="font-medium">{t('business.challenges.challengeSteps', 'Challenge Steps (Max 8)')}</span>
           </div>
           <Button 
             type="button" 
@@ -891,19 +895,19 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
             disabled={formData.steps.length >= 8}
           >
             <Plus className="h-4 w-4 mr-1" />
-            Add Step
+            {t('business.challenges.addStep', 'Add Step')}
           </Button>
         </div>
         
         <p className="text-sm text-muted-foreground">
-          Add steps that participants need to complete. Each step will automatically generate a unique QR code.
+          {t('business.challenges.addStepsDescription', 'Add steps that participants need to complete. Each step will automatically generate a unique QR code.')}
         </p>
 
         {formData.steps.length === 0 ? (
           <div className="text-center py-6 bg-muted/30 rounded-lg border border-dashed">
             <QrCode className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-            <p className="text-sm text-muted-foreground">No steps added yet</p>
-            <p className="text-xs text-muted-foreground">Click "Add Step" to create challenge steps with QR codes</p>
+            <p className="text-sm text-muted-foreground">{t('business.challenges.noStepsYet', 'No steps added yet')}</p>
+            <p className="text-xs text-muted-foreground">{t('business.challenges.clickAddStep', 'Click "Add Step" to create challenge steps with QR codes')}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -917,7 +921,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                   <Textarea
                     value={step.description}
                     onChange={(e) => updateStep(step.stepNumber, e.target.value)}
-                    placeholder={`Describe what participants need to do for step ${step.stepNumber}...`}
+                    placeholder={`${t('business.challenges.stepDescriptionPlaceholder', 'Describe what participants need to do for step')} ${step.stepNumber}...`}
                     rows={2}
                     className="text-sm"
                   />
@@ -946,7 +950,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                     </Button>
                   </div>
                 ) : step.description.trim() ? (
-                  <div className="flex-shrink-0 w-12 h-12 rounded border bg-muted/50 flex items-center justify-center" title="QR code will be generated after saving">
+                  <div className="flex-shrink-0 w-12 h-12 rounded border bg-muted/50 flex items-center justify-center" title={t('business.challenges.qrAfterSaving', 'QR code will be generated after saving')}>
                     <QrCode className="h-5 w-5 text-muted-foreground/50" />
                   </div>
                 ) : null}

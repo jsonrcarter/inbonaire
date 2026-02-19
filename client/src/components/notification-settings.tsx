@@ -6,8 +6,10 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BellOff, BellRing, ShoppingBag, Calendar, MapPin } from 'lucide-react';
+import { useLanguage } from '@/hooks/use-language';
 
 export function NotificationSettings() {
+  const { t } = useLanguage();
   const { 
     isEnabled, 
     isLoading, 
@@ -40,18 +42,18 @@ export function NotificationSettings() {
           ) : (
             <BellOff className="h-5 w-5 text-muted-foreground" />
           )}
-          Notification Settings
+          {t('notifications.title', 'Notification Settings')}
         </CardTitle>
         <CardDescription>
-          Receive updates about new deals, events, and more.
+          {t('notifications.description', 'Receive updates about new deals, events, and more.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium">Push Notifications</p>
+            <p className="font-medium">{t('notifications.pushNotifications', 'Push Notifications')}</p>
             <p className="text-sm text-muted-foreground">
-              {isEnabled ? 'Notifications are enabled' : 'Notifications are disabled'}
+              {isEnabled ? t('notifications.enabled', 'Notifications are enabled') : t('notifications.disabled', 'Notifications are disabled')}
             </p>
           </div>
           <Button 
@@ -60,7 +62,7 @@ export function NotificationSettings() {
             size="sm"
             disabled={isEnabling || isLoading}
           >
-            {isEnabling ? 'Processing...' : isEnabled ? 'Disable' : 'Enable'}
+            {isEnabling ? t('notifications.processing', 'Processing...') : isEnabled ? t('notifications.disable', 'Disable') : t('notifications.enable', 'Enable')}
           </Button>
         </div>
         
@@ -75,7 +77,7 @@ export function NotificationSettings() {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <ShoppingBag className="h-4 w-4 text-muted-foreground" />
-                <Label htmlFor="deals" className="text-sm font-medium">Deals & Offers</Label>
+                <Label htmlFor="deals" className="text-sm font-medium">{t('notifications.dealsOffers', 'Deals & Offers')}</Label>
               </div>
               <Switch 
                 id="deals" 
@@ -87,7 +89,7 @@ export function NotificationSettings() {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
-                <Label htmlFor="events" className="text-sm font-medium">Events & Activities</Label>
+                <Label htmlFor="events" className="text-sm font-medium">{t('notifications.eventsActivities', 'Events & Activities')}</Label>
               </div>
               <Switch 
                 id="events" 
@@ -99,7 +101,7 @@ export function NotificationSettings() {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <MapPin className="h-4 w-4 text-muted-foreground" />
-                <Label htmlFor="nearbyOffers" className="text-sm font-medium">Nearby Offers</Label>
+                <Label htmlFor="nearbyOffers" className="text-sm font-medium">{t('notifications.nearbyOffers', 'Nearby Offers')}</Label>
               </div>
               <Switch 
                 id="nearbyOffers" 
@@ -110,13 +112,13 @@ export function NotificationSettings() {
           </div>
         ) : (
           <p className="text-sm text-muted-foreground pt-2">
-            Enable notifications to manage your preferences.
+            {t('notifications.enableToManage', 'Enable notifications to manage your preferences.')}
           </p>
         )}
       </CardContent>
       <CardFooter className="flex justify-between text-xs text-muted-foreground">
         <p>
-          Notification settings are saved automatically.
+          {t('notifications.autoSave', 'Notification settings are saved automatically.')}
         </p>
       </CardFooter>
     </Card>

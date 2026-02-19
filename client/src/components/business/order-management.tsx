@@ -144,21 +144,21 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         subtotal: subtotal.toFixed(2),
         tax: tax.toFixed(2),
         total: total.toFixed(2),
-        modificationNote: 'Order modified by staff'
+        modificationNote: t('business.orders.modifiedByStaff', 'Order modified by staff')
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', businessId] });
       setIsEditing(false);
       toast({
-        title: 'Order Modified',
-        description: 'The order items have been updated successfully.',
+        title: t('business.orders.orderModified', 'Order Modified'),
+        description: t('business.orders.orderModifiedDesc', 'The order items have been updated successfully.'),
       });
     },
     onError: (error: any) => {
       toast({
-        title: 'Modification Failed',
-        description: error.message || 'Failed to modify order items',
+        title: t('business.orders.modificationFailed', 'Modification Failed'),
+        description: error.message || t('business.orders.failedModifyItems', 'Failed to modify order items'),
         variant: 'destructive',
       });
     }
@@ -208,7 +208,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
       const response = await fetch(`/api/business/orders/${businessId}`, {
         credentials: 'include'
       });
-      if (!response.ok) throw new Error('Failed to fetch orders');
+      if (!response.ok) throw new Error(t('business.orders.failedFetchOrders', 'Failed to fetch orders'));
       return response.json();
     },
     refetchInterval: 30000
@@ -261,14 +261,14 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/bookings/business', businessId] });
       toast({
-        title: "Booking Updated",
-        description: "Booking status has been updated successfully.",
+        title: t('business.orders.bookingUpdated', 'Booking Updated'),
+        description: t('business.orders.bookingUpdatedDesc', 'Booking status has been updated successfully.'),
       });
     },
     onError: (error: any) => {
       toast({
         title: t("common.error"),
-        description: error.message || "Failed to update booking status",
+        description: error.message || t('business.orders.failedUpdateBooking', 'Failed to update booking status'),
         variant: "destructive",
       });
     }
@@ -363,7 +363,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           </TabsTrigger>
           <TabsTrigger value="bookings" className="flex items-center gap-2">
             <CalendarCheck className="h-4 w-4" />
-            Bookings ({upcomingBookings.length})
+            {t('business.orders.bookings', 'Bookings')} ({upcomingBookings.length})
           </TabsTrigger>
           <TabsTrigger value="completed" className="flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
@@ -470,18 +470,18 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
-                <h3 className="font-medium mb-2">No Upcoming Bookings</h3>
+                <h3 className="font-medium mb-2">{t('business.orders.noUpcomingBookings', 'No Upcoming Bookings')}</h3>
                 <p className="text-muted-foreground text-center">
-                  When customers make reservations or appointments, they will appear here.
+                  {t('business.orders.noUpcomingBookingsDesc', 'When customers make reservations or appointments, they will appear here.')}
                 </p>
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Customer Bookings & Reservations</h3>
+                <h3 className="text-lg font-semibold">{t('business.orders.customerBookings', 'Customer Bookings & Reservations')}</h3>
                 <Badge variant="outline" className="text-sm">
-                  {upcomingBookings.length} upcoming
+                  {upcomingBookings.length} {t('business.orders.upcoming', 'upcoming')}
                 </Badge>
               </div>
               
@@ -517,7 +517,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                         <div className="flex-1 space-y-3">
                           <div className="flex items-center gap-3 flex-wrap">
                             <Badge className={`${getStatusColor(booking.status)} text-white`}>
-                              {booking.status}
+                              {t(`business.orders.status.${booking.status.toLowerCase()}`, booking.status)}
                             </Badge>
                             <div className="flex items-center gap-2 text-sm font-medium">
                               <BookingIcon className="h-4 w-4 text-primary" />
@@ -525,12 +525,12 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                             </div>
                             {isToday && (
                               <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                Today
+                                {t('business.orders.today', 'Today')}
                               </Badge>
                             )}
                             {isTomorrow && (
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                                Tomorrow
+                                {t('business.orders.tomorrow', 'Tomorrow')}
                               </Badge>
                             )}
                           </div>
@@ -553,7 +553,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                             {booking.partySize && (
                               <span className="flex items-center gap-1 text-muted-foreground">
                                 <Users className="h-4 w-4" />
-                                {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}
+                                {booking.partySize} {booking.partySize === 1 ? t('business.orders.guest', 'guest') : t('business.orders.guests', 'guests')}
                               </span>
                             )}
                           </div>
@@ -573,10 +573,10 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           {(booking.notes || booking.specialRequests) && (
                             <div className="bg-muted/50 rounded-lg p-3 text-sm space-y-1">
                               {booking.notes && (
-                                <p><span className="font-medium">Notes:</span> {booking.notes}</p>
+                                <p><span className="font-medium">{t('business.orders.notes', 'Notes')}:</span> {booking.notes}</p>
                               )}
                               {booking.specialRequests && (
-                                <p><span className="font-medium">Special Requests:</span> {booking.specialRequests}</p>
+                                <p><span className="font-medium">{t('business.orders.specialRequestsLabel', 'Special Requests')}:</span> {booking.specialRequests}</p>
                               )}
                             </div>
                           )}
@@ -591,7 +591,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               disabled={updateBookingStatusMutation.isPending}
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />
-                              Confirm
+                              {t('business.orders.confirmBooking', 'Confirm')}
                             </Button>
                           )}
                           {booking.status === 'CONFIRMED' && (
@@ -602,7 +602,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               disabled={updateBookingStatusMutation.isPending}
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />
-                              Check In
+                              {t('business.orders.checkIn', 'Check In')}
                             </Button>
                           )}
                           <Button
@@ -612,12 +612,12 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               if (booking.customerPhone) {
                                 window.open(`tel:${booking.customerPhone}`, '_self');
                               } else {
-                                toast({ title: "No Phone Number", description: "This booking has no phone number on file.", variant: "destructive" });
+                                toast({ title: t('business.orders.noPhoneNumber', 'No Phone Number'), description: t('business.orders.noPhoneNumberDesc', 'This booking has no phone number on file.'), variant: "destructive" });
                               }
                             }}
                           >
                             <Phone className="h-4 w-4 mr-1" />
-                            Call
+                            {t('business.orders.call', 'Call')}
                           </Button>
                         </div>
                       </div>
@@ -713,7 +713,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                   {selectedOrder.customerAccountNumber && (
                     <div className="flex items-center gap-2">
                       <Hash className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-medium">Profile ID:</span>
+                      <span className="text-sm font-medium">{t('business.orders.profileId', 'Profile ID')}:</span>
                       <Badge variant="secondary" className="font-mono">
                         {selectedOrder.customerAccountNumber}
                       </Badge>
@@ -745,7 +745,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                   <div className="border-t pt-4">
                     <div className="flex items-center gap-2 mb-3">
                       <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-                      <h4 className="font-medium">Order Items</h4>
+                      <h4 className="font-medium">{t('business.orders.orderItems', 'Order Items')}</h4>
                       {canModifyOrder(selectedOrder.status) && !isEditing && (
                         <Button
                           variant="ghost"
@@ -754,17 +754,17 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           onClick={handleStartEdit}
                         >
                           <Pencil className="h-3 w-3 mr-1" />
-                          Edit Items
+                          {t('business.orders.editItems', 'Edit Items')}
                         </Button>
                       )}
                       {!isEditing && (
                         <Badge variant="outline" className={canModifyOrder(selectedOrder.status) ? "" : "ml-auto"}>
-                          {selectedOrder.items.length} {selectedOrder.items.length === 1 ? 'item' : 'items'}
+                          {selectedOrder.items.length} {selectedOrder.items.length === 1 ? t('business.orders.item', 'item') : t('business.orders.items', 'items')}
                         </Badge>
                       )}
                       {isEditing && (
                         <Badge variant="secondary" className="ml-auto bg-amber-100 text-amber-800">
-                          Editing Mode
+                          {t('business.orders.editingMode', 'Editing Mode')}
                         </Badge>
                       )}
                     </div>
@@ -802,7 +802,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               </div>
                               {item.notes && (
                                 <p className="text-sm text-muted-foreground mt-1 italic">
-                                  Note: {item.notes}
+                                  {t('business.orders.note', 'Note')}: {item.notes}
                                 </p>
                               )}
                               {item.modifiers && item.modifiers.length > 0 && (
@@ -842,7 +842,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           className="flex-1"
                           onClick={handleCancelEdit}
                         >
-                          Cancel
+                          {t('common.cancel', 'Cancel')}
                         </Button>
                         <Button
                           size="sm"
@@ -851,7 +851,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           disabled={modifyOrderMutation.isPending || editedItems.length === 0}
                         >
                           <Save className="h-3 w-3 mr-1" />
-                          {modifyOrderMutation.isPending ? 'Saving...' : 'Save Changes'}
+                          {modifyOrderMutation.isPending ? t('common.saving', 'Saving...') : t('business.orders.saveChanges', 'Save Changes')}
                         </Button>
                       </div>
                     )}

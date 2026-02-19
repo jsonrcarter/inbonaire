@@ -42,7 +42,7 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.message || 'Upload failed');
+      throw new Error(errorData.message || t('business.upload.uploadFailed', 'Upload failed'));
     }
 
     const data = await response.json();

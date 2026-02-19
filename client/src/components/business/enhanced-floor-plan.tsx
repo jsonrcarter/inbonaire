@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { format, addDays, subDays } from "date-fns";
 import {
   ChevronLeft,
@@ -149,6 +150,7 @@ export function EnhancedFloorPlan({
   editMode = false
 }: EnhancedFloorPlanProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const canvasRef = useRef<HTMLDivElement>(null);
   const openTabsStore = useOpenTabsStore();
   const activeTabs = openTabsStore.getActiveTabs();
@@ -206,8 +208,8 @@ export function EnhancedFloorPlan({
     });
     
     toast({
-      title: "Pool Share Tab Opened",
-      description: `Table ${table.number} now has an open Pool Share tab`,
+      title: t('pos.poolShareTabOpened', 'Pool Share Tab Opened'),
+      description: t('floorPlan.poolShareTabDesc', 'Table {{number}} now has an open Pool Share tab').replace('{{number}}', table.number),
     });
     
     return tabId;
@@ -371,7 +373,7 @@ export function EnhancedFloorPlan({
         height: 60
       };
       setLocalTables([...localTables, newTable]);
-      toast({ title: "Table Added", description: `Table ${newTable.number} has been added` });
+      toast({ title: t('pos.tableAdded', 'Table Added'), description: t('floorPlan.tableAddedDesc', 'Table {{number}} has been added').replace('{{number}}', newTable.number) });
     } else if (drawingMode === 'wall') {
       if (!isDrawingWall) {
         setIsDrawingWall(true);
@@ -386,7 +388,7 @@ export function EnhancedFloorPlan({
             endY: y
           };
           setWalls([...walls, newWall]);
-          toast({ title: "Wall Added" });
+          toast({ title: t('pos.wallAdded', 'Wall Added') });
         }
         setIsDrawingWall(false);
         setWallStart(null);
@@ -433,7 +435,7 @@ export function EnhancedFloorPlan({
 
   const handleMergeTables = () => {
     if (selectedTablesForMerge.length < 2) {
-      toast({ title: "Select at least 2 tables", description: "Click tables to select them for merging", variant: "destructive" });
+      toast({ title: t('pos.selectAtLeast2Tables', 'Select at least 2 tables'), description: "Click tables to select them for merging", variant: "destructive" });
       return;
     }
 
@@ -472,14 +474,14 @@ export function EnhancedFloorPlan({
     setMergeMode(false);
     
     toast({ 
-      title: "Tables Merged", 
-      description: `Combined ${tablesToMerge.length} tables into Table ${mergedNumber} (capacity: ${totalCapacity})` 
+      title: t('pos.tablesMerged', 'Tables Merged'), 
+      description: t('floorPlan.tablesMergedDesc', 'Combined {{count}} tables into Table {{number}} (capacity: {{capacity}})').replace('{{count}}', String(tablesToMerge.length)).replace('{{number}}', mergedNumber).replace('{{capacity}}', String(totalCapacity)) 
     });
   };
 
   const handleUnmergeTables = (mergedTable: Table) => {
     if (!mergedTable.isMergedTable || !mergedTable.originalTables) {
-      toast({ title: "Cannot unmerge", description: "This is not a merged table", variant: "destructive" });
+      toast({ title: t('pos.cannotUnmerge', 'Cannot unmerge'), description: t('pos.notMergedTable', 'This is not a merged table'), variant: "destructive" });
       return;
     }
 
@@ -524,7 +526,7 @@ export function EnhancedFloorPlan({
     }
     
     setShowTableDetails(false);
-    toast({ title: "Tables Unmerged", description: `Restored ${originalTableIds.length} individual tables` });
+    toast({ title: t('pos.tablesUnmerged', 'Tables Unmerged'), description: t('floorPlan.tablesUnmergedDesc', 'Restored {{count}} individual tables').replace('{{count}}', String(originalTableIds.length)) });
   };
 
   const handleTableDragStart = (table: Table, e: React.MouseEvent) => {
@@ -565,8 +567,8 @@ export function EnhancedFloorPlan({
     // Enforce table capacity - warn if party exceeds capacity
     if (reservation.guests > table.capacity) {
       toast({
-        title: "Capacity Warning",
-        description: `Party of ${reservation.guests} exceeds table capacity of ${table.capacity}. Consider assigning to a larger table or merging tables.`,
+        title: t('pos.capacityWarning', 'Capacity Warning'),
+        description: t('floorPlan.capacityWarningDesc', 'Party of {{guests}} exceeds table capacity of {{capacity}}. Consider assigning to a larger table or merging tables.').replace('{{guests}}', String(reservation.guests)).replace('{{capacity}}', String(table.capacity)),
         variant: "destructive"
       });
       return;
@@ -591,8 +593,8 @@ export function EnhancedFloorPlan({
     ));
     
     toast({
-      title: "Table Assigned",
-      description: `${reservation.name} (${reservation.guests} guests) assigned to Table ${table.number}`
+      title: t('pos.tableAssigned', 'Table Assigned'),
+      description: t('floorPlan.tableAssignedDesc', '{{name}} ({{guests}} guests) assigned to Table {{number}}').replace('{{name}}', reservation.name).replace('{{guests}}', String(reservation.guests)).replace('{{number}}', table.number)
     });
     setShowAssignDialog(false);
   };
@@ -631,8 +633,8 @@ export function EnhancedFloorPlan({
       }
       
       toast({ 
-        title: "Table Cleared", 
-        description: `Turn time: ${durationMinutes} minutes` 
+        title: t('pos.tableCleared', 'Table Cleared'), 
+        description: t('floorPlan.turnTimeDesc', 'Turn time: {{minutes}} minutes').replace('{{minutes}}', String(durationMinutes)) 
       });
     } else {
       setLocalTables(prev => prev.map(t => 
@@ -650,7 +652,7 @@ export function EnhancedFloorPlan({
     }
     
     setShowTableDetails(false);
-    toast({ title: "Status Updated" });
+    toast({ title: t('pos.statusUpdated', 'Status Updated') });
   };
   
   // Calculate turn metrics
@@ -706,8 +708,8 @@ export function EnhancedFloorPlan({
     setPendingZoneServer("");
     setShowZoneDialog(false);
     toast({ 
-      title: "Zone Added", 
-      description: `Zone "${newZone.name}"${newZone.assignedServer ? ` (Server: ${newZone.assignedServer})` : ''} has been added` 
+      title: t('pos.zoneAdded', 'Zone Added'), 
+      description: t('floorPlan.zoneAddedDesc', 'Zone "{{name}}" has been added').replace('{{name}}', newZone.name) + (newZone.assignedServer ? ` (${t('floorPlan.server', 'Server')}: ${newZone.assignedServer})` : '') 
     });
   };
 
@@ -736,7 +738,7 @@ export function EnhancedFloorPlan({
           <Button variant="outline" size="icon" onClick={() => setCurrentDate(addDays(currentDate, 1))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Today</Button>
+          <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>{t('pos.today', 'Today')}</Button>
           <Select value={selectedTime} onValueChange={setSelectedTime}>
             <SelectTrigger className="w-[100px]">
               <Clock className="h-4 w-4 mr-1" />
@@ -761,13 +763,13 @@ export function EnhancedFloorPlan({
             }}
           >
             <Merge className="h-4 w-4 mr-2" />
-            {mergeMode ? "Cancel Merge" : "Merge Tables"}
+            {mergeMode ? t('pos.cancelMerge', 'Cancel Merge') : t('pos.mergeTables', 'Merge Tables')}
           </Button>
           
           {mergeMode && selectedTablesForMerge.length >= 2 && (
             <Button onClick={handleMergeTables}>
               <Check className="h-4 w-4 mr-2" />
-              Merge {selectedTablesForMerge.length} Tables
+              {t('floorPlan.mergeCount', 'Merge {{count}} Tables').replace('{{count}}', String(selectedTablesForMerge.length))}
             </Button>
           )}
           
@@ -776,7 +778,7 @@ export function EnhancedFloorPlan({
             onClick={() => setShowTurnMetrics(true)}
           >
             <Timer className="h-4 w-4 mr-2" />
-            Turn Metrics
+            {t('floorPlan.turnMetrics', 'Turn Metrics')}
           </Button>
           
           <Button
@@ -784,7 +786,7 @@ export function EnhancedFloorPlan({
             onClick={() => setIsEditMode(!isEditMode)}
           >
             <Edit className="h-4 w-4 mr-2" />
-            {isEditMode ? "Exit Edit" : "Edit Layout"}
+            {isEditMode ? t('pos.exitEdit', 'Exit Edit') : t('pos.editLayout', 'Edit Layout')}
           </Button>
           
           {isEditMode && (
@@ -793,7 +795,7 @@ export function EnhancedFloorPlan({
                 variant={drawingMode === 'table' ? "secondary" : "outline"}
                 size="icon"
                 onClick={() => setDrawingMode(drawingMode === 'table' ? 'none' : 'table')}
-                title="Add Table"
+                title={t('pos.addTable', 'Add Table')}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -801,7 +803,7 @@ export function EnhancedFloorPlan({
                 variant={drawingMode === 'wall' ? "secondary" : "outline"}
                 size="icon"
                 onClick={() => setDrawingMode(drawingMode === 'wall' ? 'none' : 'wall')}
-                title="Draw Wall"
+                title={t('pos.drawWall', 'Draw Wall')}
               >
                 <Minus className="h-4 w-4" />
               </Button>
@@ -809,7 +811,7 @@ export function EnhancedFloorPlan({
                 variant={drawingMode === 'zone' ? "secondary" : "outline"}
                 size="icon"
                 onClick={() => setDrawingMode(drawingMode === 'zone' ? 'none' : 'zone')}
-                title="Draw Zone"
+                title={t('pos.drawZone', 'Draw Zone')}
               >
                 <Square className="h-4 w-4" />
               </Button>
@@ -817,7 +819,7 @@ export function EnhancedFloorPlan({
                 variant="outline"
                 size="icon"
                 onClick={() => setShowColorPicker(true)}
-                title="Colors"
+                title={t('pos.colors', 'Colors')}
               >
                 <Palette className="h-4 w-4" />
               </Button>
@@ -866,7 +868,7 @@ export function EnhancedFloorPlan({
                     <span className="text-xs text-muted-foreground font-medium">{zone.name}</span>
                     {zone.assignedServer && (
                       <span className="text-xs text-blue-600 font-medium mt-0.5">
-                        Server: {zone.assignedServer}
+                        {t('floorPlan.server', 'Server')}: {zone.assignedServer}
                       </span>
                     )}
                   </div>
@@ -931,7 +933,7 @@ export function EnhancedFloorPlan({
                         </Badge>
                       )}
                       <span className="text-sm">{table.number}</span>
-                      <span className="text-xs opacity-80">Cap: {table.capacity}</span>
+                      <span className="text-xs opacity-80">{t('pos.cap', 'Cap')}: {table.capacity}</span>
                       {table.reservation && (
                         <Badge className="absolute -top-2 -right-2 text-xs bg-white text-black">
                           {table.reservation.time}
@@ -939,7 +941,7 @@ export function EnhancedFloorPlan({
                       )}
                       {tableTab && tableTab.isPoolPayment && (
                         <Badge className="absolute -top-2 -left-2 text-xs bg-green-500 text-white border-0">
-                          Pool
+                          {t('floorPlan.pool', 'Pool')}
                         </Badge>
                       )}
                       {table.occupancy !== undefined && table.status === 'active' && (
@@ -961,25 +963,25 @@ export function EnhancedFloorPlan({
                 <div className="absolute bottom-2 left-2 flex gap-3 bg-white/90 dark:bg-gray-800/90 p-2 rounded-lg text-xs">
                   <div className="flex items-center gap-1">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.available }} />
-                    <span>Available</span>
+                    <span>{t('pos.available', 'Available')}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.reserved }} />
-                    <span>Reserved</span>
+                    <span>{t('pos.reserved', 'Reserved')}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.active }} />
-                    <span>Occupied</span>
+                    <span>{t('pos.occupied', 'Occupied')}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.needs_cleaning }} />
-                    <span>Cleaning</span>
+                    <span>{t('pos.cleaning', 'Cleaning')}</span>
                   </div>
                 </div>
 
                 {/* Kitchen indicator */}
                 <div className="absolute right-0 top-0 bottom-0 w-16 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                  <span className="text-xs text-muted-foreground font-medium -rotate-90">KITCHEN</span>
+                  <span className="text-xs text-muted-foreground font-medium -rotate-90">{t('floorPlan.kitchen', 'KITCHEN')}</span>
                 </div>
               </div>
             </CardContent>
@@ -992,7 +994,7 @@ export function EnhancedFloorPlan({
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <CalendarIcon className="h-4 w-4" />
-                Reservations
+                {t('floorPlan.reservations', 'Reservations')}
               </CardTitle>
               <CardDescription>{format(currentDate, "MMM d, yyyy")}</CardDescription>
             </CardHeader>
@@ -1027,10 +1029,10 @@ export function EnhancedFloorPlan({
                         </div>
                         <div className="flex items-center justify-between">
                           <Badge variant={res.status === 'confirmed' ? 'default' : res.status === 'pending' ? 'secondary' : 'destructive'}>
-                            {res.status}
+                            {res.status === 'confirmed' ? t('floorPlan.confirmed', 'Confirmed') : res.status === 'pending' ? t('floorPlan.pending', 'Pending') : t('floorPlan.cancelled', 'Cancelled')}
                           </Badge>
                           {res.tableId ? (
-                            <span className="text-xs">Table {localTables.find(t => t.id === res.tableId)?.number}</span>
+                            <span className="text-xs">{t('pos.table', 'Table')} {localTables.find(t => t.id === res.tableId)?.number}</span>
                           ) : (
                             <Button 
                               size="sm" 
@@ -1038,7 +1040,7 @@ export function EnhancedFloorPlan({
                               className="h-6 text-xs"
                               onClick={() => { setSelectedTable(null); setShowAssignDialog(true); }}
                             >
-                              Assign Table
+                              {t('floorPlan.assignTable', 'Assign Table')}
                             </Button>
                           )}
                         </div>
@@ -1046,7 +1048,7 @@ export function EnhancedFloorPlan({
                     </Card>
                   ))}
                   {localReservations.length === 0 && (
-                    <p className="text-center text-muted-foreground py-8">No reservations for this date</p>
+                    <p className="text-center text-muted-foreground py-8">{t('pos.noReservationsForDate', 'No reservations for this date')}</p>
                   )}
                 </div>
               </ScrollArea>
@@ -1060,31 +1062,31 @@ export function EnhancedFloorPlan({
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              Table {selectedTable?.number}
+              {t('pos.table', 'Table')} {selectedTable?.number}
               <Badge style={{ backgroundColor: getStatusColor(selectedTable?.status || 'available') }}>
-                {selectedTable?.status}
+                {selectedTable?.status === 'available' ? t('pos.available', 'Available') : selectedTable?.status === 'reserved' ? t('pos.reserved', 'Reserved') : selectedTable?.status === 'occupied' ? t('pos.occupied', 'Occupied') : t('floorPlan.active', 'Active')}
               </Badge>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <Label className="text-muted-foreground">Capacity</Label>
-                <p className="font-medium">{selectedTable?.capacity} guests</p>
+                <Label className="text-muted-foreground">{t('pos.capacityLabel', 'Capacity')}</Label>
+                <p className="font-medium">{selectedTable?.capacity} {t('floorPlan.guests', 'guests')}</p>
               </div>
               <div>
-                <Label className="text-muted-foreground">Shape</Label>
-                <p className="font-medium capitalize">{selectedTable?.shape}</p>
+                <Label className="text-muted-foreground">{t('pos.shape', 'Shape')}</Label>
+                <p className="font-medium capitalize">{selectedTable?.shape === 'square' ? t('floorPlan.square', 'Square') : selectedTable?.shape === 'circle' ? t('floorPlan.circle', 'Circle') : selectedTable?.shape === 'rectangle' ? t('floorPlan.rectangle', 'Rectangle') : selectedTable?.shape}</p>
               </div>
               {selectedTable?.occupancy !== undefined && (
                 <div>
-                  <Label className="text-muted-foreground">Current Occupancy</Label>
-                  <p className="font-medium">{selectedTable.occupancy} guests</p>
+                  <Label className="text-muted-foreground">{t('pos.currentOccupancy', 'Current Occupancy')}</Label>
+                  <p className="font-medium">{selectedTable.occupancy} {t('floorPlan.guests', 'guests')}</p>
                 </div>
               )}
               {selectedTable?.section && (
                 <div>
-                  <Label className="text-muted-foreground">Section</Label>
+                  <Label className="text-muted-foreground">{t('pos.section', 'Section')}</Label>
                   <p className="font-medium">{selectedTable.section}</p>
                 </div>
               )}
@@ -1092,9 +1094,9 @@ export function EnhancedFloorPlan({
 
             {selectedTable?.reservation && (
               <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
-                <Label className="text-muted-foreground">Reservation</Label>
+                <Label className="text-muted-foreground">{t('pos.reservation', 'Reservation')}</Label>
                 <p className="font-medium">{selectedTable.reservation.name}</p>
-                <p className="text-sm text-muted-foreground">{selectedTable.reservation.time} • {selectedTable.reservation.guests} guests</p>
+                <p className="text-sm text-muted-foreground">{selectedTable.reservation.time} • {selectedTable.reservation.guests} {t('floorPlan.guests', 'guests')}</p>
               </div>
             )}
 
@@ -1103,30 +1105,30 @@ export function EnhancedFloorPlan({
               return (
                 <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
                   <div className="flex items-center justify-between mb-2">
-                    <Label className="text-green-700 dark:text-green-300 font-medium">Open Tab / Pool Share</Label>
+                    <Label className="text-green-700 dark:text-green-300 font-medium">{t('floorPlan.openTabPoolShare', 'Open Tab / Pool Share')}</Label>
                     <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
-                      {tableTab?.isPoolPayment ? 'Pool Share' : tableTab ? 'Active Tab' : 'Occupied'}
+                      {tableTab?.isPoolPayment ? t('floorPlan.poolShare', 'Pool Share') : tableTab ? t('floorPlan.activeTab', 'Active Tab') : t('pos.occupied', 'Occupied')}
                     </Badge>
                   </div>
                   {tableTab?.poolCode && (
                     <div className="flex items-center justify-between text-sm mb-2 p-2 bg-white dark:bg-gray-800 rounded border">
-                      <span className="text-muted-foreground">Pool Code:</span>
+                      <span className="text-muted-foreground">{t('pos.poolCode', 'Pool Code:')}</span>
                       <span className="font-mono font-bold text-green-600">{tableTab.poolCode}</span>
                     </div>
                   )}
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Table #{selectedTable.number}</span>
-                      <span className="font-medium">{selectedTable.occupancy || 2} guests</span>
+                      <span className="font-medium">{selectedTable.occupancy || 2} {t('floorPlan.guests', 'guests')}</span>
                     </div>
                     {tableTab ? (
                       <>
                         <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Items</span>
-                          <span className="font-medium">{tableTab.items.length} items</span>
+                          <span className="text-muted-foreground">{t('pos.items', 'Items')}</span>
+                          <span className="font-medium">{tableTab.items.length} {t('pos.items', 'items')}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Running Total</span>
+                          <span className="text-muted-foreground">{t('pos.runningTotal', 'Running Total')}</span>
                           <span className="font-bold text-green-600">{formatCurrency(tableTab.total)}</span>
                         </div>
                         {tableTab.items.length > 0 && (
@@ -1138,14 +1140,14 @@ export function EnhancedFloorPlan({
                               </div>
                             ))}
                             {tableTab.items.length > 3 && (
-                              <p className="text-xs text-muted-foreground">+{tableTab.items.length - 3} more items...</p>
+                              <p className="text-xs text-muted-foreground">+{tableTab.items.length - 3} {t('pos.moreItems', 'more items')}...</p>
                             )}
                           </div>
                         )}
                       </>
                     ) : (
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Running Total</span>
+                        <span className="text-muted-foreground">{t('pos.runningTotal', 'Running Total')}</span>
                         <span className="font-bold text-green-600">$0.00</span>
                       </div>
                     )}
@@ -1157,11 +1159,11 @@ export function EnhancedFloorPlan({
                           setShowPoolWindow(true);
                         }}
                       >
-                        View Pool Details
+                        {t('floorPlan.viewPoolDetails', 'View Pool Details')}
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground text-center mt-2">
-                      Click to view full pool window with all order items and payment options
+                      {t('floorPlan.clickToViewPool', 'Click to view full pool window with all order items and payment options')}
                     </p>
                   </div>
                 </div>
@@ -1171,22 +1173,22 @@ export function EnhancedFloorPlan({
             <Separator />
 
             <div className="space-y-2">
-              <Label>Change Status</Label>
+              <Label>{t('pos.changeStatus', 'Change Status')}</Label>
               <Select value={selectedTable?.status} onValueChange={(v) => selectedTable && handleChangeTableStatus(selectedTable.id, v as Table['status'])}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Available</SelectItem>
-                  <SelectItem value="reserved">Reserved</SelectItem>
-                  <SelectItem value="active">Occupied</SelectItem>
-                  <SelectItem value="needs_cleaning">Needs Cleaning</SelectItem>
+                  <SelectItem value="available">{t('pos.available', 'Available')}</SelectItem>
+                  <SelectItem value="reserved">{t('pos.reserved', 'Reserved')}</SelectItem>
+                  <SelectItem value="active">{t('pos.occupied', 'Occupied')}</SelectItem>
+                  <SelectItem value="needs_cleaning">{t('pos.needsCleaning', 'Needs Cleaning')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Server Section (Optional)</Label>
+              <Label>{t('pos.serverSectionOptional', 'Server Section (Optional)')}</Label>
               <Select 
                 value={selectedTable?.section || "none"} 
                 onValueChange={async (v) => {
@@ -1211,23 +1213,23 @@ export function EnhancedFloorPlan({
                       }
                     }
                     
-                    toast({ title: "Section Updated", description: v === "none" ? "Table unassigned from section" : `Table assigned to ${v}` });
+                    toast({ title: t('pos.sectionUpdated', 'Section Updated'), description: v === "none" ? t('pos.tableUnassigned', 'Table unassigned from section') : t('pos.tableAssignedTo', 'Table assigned to {{section}}').replace('{{section}}', v) });
                   }
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Not assigned" />
+                  <SelectValue placeholder={t('pos.notAssigned', 'Not assigned')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Not Assigned</SelectItem>
+                  <SelectItem value="none">{t('pos.notAssigned', 'Not Assigned')}</SelectItem>
                   {zones.map(zone => (
                     <SelectItem key={zone.id} value={zone.name}>{zone.name}</SelectItem>
                   ))}
-                  <SelectItem value="Section A">Section A</SelectItem>
-                  <SelectItem value="Section B">Section B</SelectItem>
-                  <SelectItem value="Section C">Section C</SelectItem>
-                  <SelectItem value="Bar Area">Bar Area</SelectItem>
-                  <SelectItem value="Patio">Patio</SelectItem>
+                  <SelectItem value="Section A">{t('pos.sectionA', 'Section A')}</SelectItem>
+                  <SelectItem value="Section B">{t('pos.sectionB', 'Section B')}</SelectItem>
+                  <SelectItem value="Section C">{t('pos.sectionC', 'Section C')}</SelectItem>
+                  <SelectItem value="Bar Area">{t('pos.barArea', 'Bar Area')}</SelectItem>
+                  <SelectItem value="Patio">{t('pos.patio', 'Patio')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1239,10 +1241,10 @@ export function EnhancedFloorPlan({
                 onClick={() => selectedTable && handleUnmergeTables(selectedTable)}
               >
                 <Unlink className="h-4 w-4 mr-2" />
-                Unmerge Tables
+                {t('pos.unmergeTables', 'Unmerge Tables')}
               </Button>
             )}
-            <Button variant="outline" onClick={() => setShowTableDetails(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setShowTableDetails(false)}>{t('pos.close', 'Close')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1251,8 +1253,8 @@ export function EnhancedFloorPlan({
       <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Assign Table</DialogTitle>
-            <DialogDescription>Select an available table for this reservation</DialogDescription>
+            <DialogTitle>{t('pos.assignTable', 'Assign Table')}</DialogTitle>
+            <DialogDescription>{t('pos.selectAvailableTableForRes', 'Select an available table for this reservation')}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-3">
             {availableTables.map(table => (
@@ -1266,15 +1268,15 @@ export function EnhancedFloorPlan({
                 }}
               >
                 <span className="text-lg font-bold">{table.number}</span>
-                <span className="text-xs text-muted-foreground">Cap: {table.capacity}</span>
+                <span className="text-xs text-muted-foreground">{t('pos.cap', 'Cap')}: {table.capacity}</span>
               </Button>
             ))}
             {availableTables.length === 0 && (
-              <p className="col-span-3 text-center text-muted-foreground py-4">No available tables</p>
+              <p className="col-span-3 text-center text-muted-foreground py-4">{t('pos.noAvailableTables', 'No available tables')}</p>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAssignDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowAssignDialog(false)}>{t('pos.cancel', 'Cancel')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1283,30 +1285,30 @@ export function EnhancedFloorPlan({
       <Dialog open={showZoneDialog} onOpenChange={setShowZoneDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Section/Zone</DialogTitle>
+            <DialogTitle>{t('pos.createSectionZone', 'Create Section/Zone')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Zone Name</Label>
+              <Label>{t('pos.zoneName', 'Zone Name')}</Label>
               <Input
-                placeholder="e.g., Patio, Bar Area, VIP Section"
+                placeholder={t('pos.zoneNamePlaceholder', 'e.g., Patio, Bar Area, VIP Section')}
                 value={pendingZoneName}
                 onChange={(e) => setPendingZoneName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label>Assigned Server (Optional)</Label>
+              <Label>{t('pos.assignedServerOptional', 'Assigned Server (Optional)')}</Label>
               <Input
-                placeholder="e.g., John, Server 1"
+                placeholder={t('pos.serverNamePlaceholder', 'e.g., John, Server 1')}
                 value={pendingZoneServer}
                 onChange={(e) => setPendingZoneServer(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">Assign a server to be responsible for this section</p>
+              <p className="text-xs text-muted-foreground">{t('pos.assignServerDesc', 'Assign a server to be responsible for this section')}</p>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowZoneDialog(false); setPendingZone(null); setPendingZoneServer(""); }}>Cancel</Button>
-            <Button onClick={handleCreateZone} disabled={!pendingZoneName}>Create Zone</Button>
+            <Button variant="outline" onClick={() => { setShowZoneDialog(false); setPendingZone(null); setPendingZoneServer(""); }}>{t('pos.cancel', 'Cancel')}</Button>
+            <Button onClick={handleCreateZone} disabled={!pendingZoneName}>{t('pos.createZone', 'Create Zone')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1315,7 +1317,7 @@ export function EnhancedFloorPlan({
       <Dialog open={showColorPicker} onOpenChange={setShowColorPicker}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Customize Colors</DialogTitle>
+            <DialogTitle>{t('pos.customizeColors', 'Customize Colors')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {Object.entries(colorTheme).map(([key, value]) => (
@@ -1331,8 +1333,8 @@ export function EnhancedFloorPlan({
             ))}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setColorTheme(DEFAULT_COLORS); toast({ title: "Colors Reset" }); }}>Reset</Button>
-            <Button onClick={() => setShowColorPicker(false)}>Done</Button>
+            <Button variant="outline" onClick={() => { setColorTheme(DEFAULT_COLORS); toast({ title: t('pos.colorsReset', 'Colors Reset') }); }}>{t('pos.reset', 'Reset')}</Button>
+            <Button onClick={() => setShowColorPicker(false)}>{t('pos.done', 'Done')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1343,10 +1345,10 @@ export function EnhancedFloorPlan({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5" />
-              Table Turn Metrics
+              {t('pos.tableTurnMetrics', 'Table Turn Metrics')}
             </DialogTitle>
             <DialogDescription>
-              Today's table turnover statistics
+              {t('pos.todaysTableTurnoverStats', "Today's table turnover statistics")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1354,29 +1356,29 @@ export function EnhancedFloorPlan({
               <Card>
                 <CardContent className="p-4">
                   <div className="text-2xl font-bold text-center">{turnMetrics.totalTurns}</div>
-                  <div className="text-xs text-muted-foreground text-center">Total Turns Today</div>
+                  <div className="text-xs text-muted-foreground text-center">{t('pos.totalTurnsToday', 'Total Turns Today')}</div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4">
                   <div className="text-2xl font-bold text-center">
-                    {turnMetrics.avgDuration > 0 ? `${turnMetrics.avgDuration} min` : '-'}
+                    {turnMetrics.avgDuration > 0 ? `${turnMetrics.avgDuration} ${t('pos.min', 'min')}` : '-'}
                   </div>
-                  <div className="text-xs text-muted-foreground text-center">Avg Turn Time</div>
+                  <div className="text-xs text-muted-foreground text-center">{t('pos.avgTurnTime', 'Avg Turn Time')}</div>
                 </CardContent>
               </Card>
             </div>
             
             {Object.keys(turnMetrics.tableStats).length > 0 ? (
               <div className="space-y-2">
-                <Label>Per-Table Statistics</Label>
+                <Label>{t('pos.perTableStats', 'Per-Table Statistics')}</Label>
                 <div className="max-h-48 overflow-y-auto space-y-2">
                   {Object.entries(turnMetrics.tableStats).map(([tableNum, stats]) => (
                     <div key={tableNum} className="flex items-center justify-between p-2 bg-muted rounded-lg">
-                      <span className="font-medium">Table {tableNum}</span>
+                      <span className="font-medium">{t('pos.table', 'Table')} {tableNum}</span>
                       <div className="flex gap-4 text-sm">
-                        <span>{stats.turns} turns</span>
-                        <span className="text-muted-foreground">{stats.avgDuration} min avg</span>
+                        <span>{stats.turns} {t('pos.turns', 'turns')}</span>
+                        <span className="text-muted-foreground">{stats.avgDuration} {t('pos.minAvg', 'min avg')}</span>
                       </div>
                     </div>
                   ))}
@@ -1385,21 +1387,21 @@ export function EnhancedFloorPlan({
             ) : (
               <div className="text-center text-muted-foreground py-4">
                 <Timer className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p>No table turns recorded today</p>
-                <p className="text-xs">Turn tracking starts when tables are seated and cleared</p>
+                <p>{t('pos.noTableTurnsToday', 'No table turns recorded today')}</p>
+                <p className="text-xs">{t('pos.turnTrackingDesc', 'Turn tracking starts when tables are seated and cleared')}</p>
               </div>
             )}
             
             {tableTurns.length > 0 && (
               <div className="space-y-2">
-                <Label>Recent Turns</Label>
+                <Label>{t('pos.recentTurns', 'Recent Turns')}</Label>
                 <ScrollArea className="h-32">
                   <div className="space-y-2">
                     {tableTurns.slice(-5).reverse().map((turn, idx) => (
                       <div key={idx} className="flex items-center justify-between text-sm p-2 border rounded">
-                        <span>Table {turn.tableNumber}</span>
+                        <span>{t('pos.table', 'Table')} {turn.tableNumber}</span>
                         <div className="flex gap-2 text-muted-foreground">
-                          <span>{turn.guests || '?'} guests</span>
+                          <span>{turn.guests || '?'} {t('pos.guestsLabel', 'guests')}</span>
                           <span className="font-medium text-foreground">{turn.durationMinutes} min</span>
                         </div>
                       </div>
@@ -1410,7 +1412,7 @@ export function EnhancedFloorPlan({
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowTurnMetrics(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setShowTurnMetrics(false)}>{t('pos.close', 'Close')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1426,7 +1428,7 @@ export function EnhancedFloorPlan({
           occupancy={selectedTable.occupancy}
           tab={getTableOpenTab(selectedTable.number) || null}
           onAddItems={() => {
-            toast({ title: "Add Items", description: "Navigate to POS to add items to this table's tab" });
+            toast({ title: t('pos.addItems', 'Add Items'), description: t('pos.navigateToPOS', "Navigate to POS to add items to this table's tab") });
           }}
           onCloseTab={() => {
             handleChangeTableStatus(selectedTable.id, 'needs_cleaning');

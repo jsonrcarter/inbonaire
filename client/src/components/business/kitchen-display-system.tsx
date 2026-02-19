@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { formatDistanceToNow, format } from "date-fns";
 import {
   ChefHat,
@@ -130,6 +131,7 @@ interface KitchenDisplaySystemProps {
 
 export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   
   const { data: realOrders = [], isError: ordersError } = useQuery<any[]>({
@@ -198,8 +200,8 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
           // Audio not supported
         }
         toast({ 
-          title: "New Order!", 
-          description: `${newOrders.length} new order(s) received`
+          title: t('pos.newOrder', 'New Order!'), 
+          description: t('pos.newOrdersReceived', '{{count}} new order(s) received').replace('{{count}}', String(newOrders.length))
         });
       }
     }
@@ -215,12 +217,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   const getTimeElapsed = (timestamp: Date): string => {
     const diff = Date.now() - timestamp.getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "Just now";
-    if (mins === 1) return "1 min ago";
-    if (mins < 60) return `${mins} mins ago`;
+    if (mins < 1) return t('pos.justNow', 'Just now');
+    if (mins === 1) return t('pos.oneMinAgo', '1 min ago');
+    if (mins < 60) return t('pos.minsAgo', '{{count}} mins ago').replace('{{count}}', String(mins));
     const hours = Math.floor(mins / 60);
-    if (hours === 1) return "1 hour ago";
-    return `${hours} hours ago`;
+    if (hours === 1) return t('pos.oneHourAgo', '1 hour ago');
+    return t('pos.hoursAgo', '{{count}} hours ago').replace('{{count}}', String(hours));
   };
 
   const getTotalPrepTime = (order: KitchenOrder): number => {
@@ -250,7 +252,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         })
       };
     }));
-    toast({ title: "Step completed", description: "Progress updated for the order" });
+    toast({ title: t('pos.stepCompleted', 'Step completed'), description: t('pos.progressUpdated', 'Progress updated for the order') });
   };
 
   const handleMarkItemComplete = (orderId: string, itemId: string) => {
@@ -280,7 +282,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
       }
     }
     
-    toast({ title: "Item completed", description: "Item marked as ready" });
+    toast({ title: t('pos.itemCompleted', 'Item completed'), description: t('pos.itemMarkedReady', 'Item marked as ready') });
   };
 
   // Map KDS status to API status
@@ -304,8 +306,8 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
     },
     onError: (error: any) => {
       toast({ 
-        title: "Failed to update status", 
-        description: "Changes saved locally only",
+        title: t('pos.failedToUpdateStatus', 'Failed to update status'), 
+        description: t('pos.changesSavedLocally', 'Changes saved locally only'),
         variant: "destructive"
       });
     }
@@ -329,7 +331,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
       });
     }
     
-    toast({ title: "Order status updated", description: `Order is now ${newStatus}` });
+    toast({ title: t('pos.orderStatusUpdated', 'Order status updated'), description: t('pos.orderIsNow', 'Order is now {{status}}').replace('{{status}}', newStatus) });
   };
 
   const filterOrders = (status: KitchenOrder['status']): KitchenOrder[] => {
@@ -363,20 +365,20 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <div>
               <CardTitle className="text-lg">{order.orderNumber}</CardTitle>
               <CardDescription>
-                {order.tableNumber ? `Table ${order.tableNumber}` : 'Pickup'} • {order.serverName}
+                {order.tableNumber ? `${t('pos.table', 'Table')} ${order.tableNumber}` : t('pos.pickup', 'Pickup')} • {order.serverName}
               </CardDescription>
             </div>
             <div className="flex flex-col items-end gap-1">
               {order.priority === 'rush' && (
                 <Badge variant="destructive" className="gap-1">
                   <Flame className="h-3 w-3" />
-                  RUSH
+                  {t('pos.rush', 'RUSH')}
                 </Badge>
               )}
               {order.priority === 'urgent' && (
                 <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300">
                   <AlertTriangle className="h-3 w-3 mr-1" />
-                  URGENT
+                  {t('pos.urgent', 'URGENT')}
                 </Badge>
               )}
             </div>
@@ -407,19 +409,19 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                       <span className={`w-2 h-2 rounded-full ${getStationColor(item.prepStation)}`} title={item.prepStation} />
                     )}
                     {item.modifiers && item.modifiers.length > 0 && (
-                      <Badge variant="outline" className="text-xs">{item.modifiers.length} mod</Badge>
+                      <Badge variant="outline" className="text-xs">{item.modifiers.length} {t('pos.mod', 'mod')}</Badge>
                     )}
                   </div>
                   <span className={`text-xs ${
                     item.status === 'completed' ? 'text-green-600' :
                     item.status === 'in_progress' ? 'text-blue-600' : 'text-gray-600'
                   }`}>
-                    {item.status === 'completed' ? 'Ready' : item.status === 'in_progress' ? 'Cooking' : 'Waiting'}
+                    {item.status === 'completed' ? t('pos.ready', 'Ready') : item.status === 'in_progress' ? t('pos.cooking', 'Cooking') : t('pos.waiting', 'Waiting')}
                   </span>
                 </div>
               ))}
               {order.items.length > 3 && (
-                <p className="text-xs text-muted-foreground">+{order.items.length - 3} more items</p>
+                <p className="text-xs text-muted-foreground">+{order.items.length - 3} {t('pos.moreItems', 'more items')}</p>
               )}
             </div>
           </CardContent>
@@ -429,15 +431,15 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
             <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded">
               <p className="font-bold">{statusCounts.pending}</p>
-              <p className="text-muted-foreground">Not Started</p>
+              <p className="text-muted-foreground">{t('pos.notStarted', 'Not Started')}</p>
             </div>
             <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
               <p className="font-bold text-blue-600">{statusCounts.in_progress}</p>
-              <p className="text-muted-foreground">Cooking</p>
+              <p className="text-muted-foreground">{t('pos.cooking', 'Cooking')}</p>
             </div>
             <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded">
               <p className="font-bold text-green-600">{statusCounts.completed}</p>
-              <p className="text-muted-foreground">Ready</p>
+              <p className="text-muted-foreground">{t('pos.ready', 'Ready')}</p>
             </div>
           </div>
         </CardContent>
@@ -445,16 +447,16 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         <CardFooter className="flex gap-2">
           <Button variant="outline" size="sm" className="flex-1" onClick={() => { setSelectedOrder(order); setShowOrderDetails(true); }}>
             <Eye className="h-4 w-4 mr-1" />
-            Details
+            {t('pos.details', 'Details')}
           </Button>
           <Button size="sm" className="flex-1" onClick={() => {
             if (order.status === 'new') handleChangeOrderStatus(order.id, 'preparing');
             else if (order.status === 'preparing') handleChangeOrderStatus(order.id, 'ready');
             else if (order.status === 'ready') handleChangeOrderStatus(order.id, 'completed');
           }}>
-            {order.status === 'new' && <><Play className="h-4 w-4 mr-1" />Start</>}
-            {order.status === 'preparing' && <><Check className="h-4 w-4 mr-1" />Ready</>}
-            {order.status === 'ready' && <><Check className="h-4 w-4 mr-1" />Done</>}
+            {order.status === 'new' && <><Play className="h-4 w-4 mr-1" />{t('pos.start', 'Start')}</>}
+            {order.status === 'preparing' && <><Check className="h-4 w-4 mr-1" />{t('pos.ready', 'Ready')}</>}
+            {order.status === 'ready' && <><Check className="h-4 w-4 mr-1" />{t('pos.done', 'Done')}</>}
           </Button>
         </CardFooter>
       </Card>
@@ -477,14 +479,14 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <ChefHat className="h-6 w-6" />
-            Kitchen Display System
+            {t('kitchen.title', 'Kitchen Display System')}
           </h2>
-          <p className="text-muted-foreground text-sm">Manage active orders and cooking progress</p>
+          <p className="text-muted-foreground text-sm">{t('pos.manageActiveOrders', 'Manage active orders and cooking progress')}</p>
         </div>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <Switch id="hide-completed" checked={hideCompleted} onCheckedChange={setHideCompleted} />
-            <Label htmlFor="hide-completed" className="text-sm">Hide Completed</Label>
+            <Label htmlFor="hide-completed" className="text-sm">{t('pos.hideCompleted', 'Hide Completed')}</Label>
           </div>
           <div className="flex items-center gap-2">
             <Switch id="compact-view" checked={compactView} onCheckedChange={setCompactView} />
@@ -503,7 +505,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             size="icon"
             onClick={() => {
               queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
-              toast({ title: "Refreshed", description: "Kitchen orders have been refreshed." });
+              toast({ title: t('pos.refreshed', 'Refreshed'), description: t('pos.kitchenOrdersRefreshed', 'Kitchen orders have been refreshed.') });
             }}
           >
             <RefreshCw className="h-4 w-4" />
@@ -519,7 +521,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             return (
               <TabsTrigger key={cat} value={cat} className="gap-1">
                 <Icon className="h-4 w-4" />
-                {cat}
+                {t(`pos.kitchenCat_${cat.toLowerCase()}`, cat)}
               </TabsTrigger>
             );
           })}
@@ -528,7 +530,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
 
       {/* Prep Station Filters */}
       <div className="flex items-center gap-2 flex-wrap">
-        <Label className="text-sm font-medium">Station:</Label>
+        <Label className="text-sm font-medium">{t('pos.station', 'Station:')}</Label>
         {PREP_STATIONS.map(station => (
           <Button
             key={station}
@@ -540,7 +542,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             {station !== 'All Stations' && (
               <span className={`w-2 h-2 rounded-full ${getStationColor(station)}`} />
             )}
-            {station}
+            {t(`pos.kitchenStation_${station.toLowerCase().replace(/\s+/g, '_')}`, station)}
           </Button>
         ))}
       </div>
@@ -553,12 +555,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
               {newOrders.length}
             </Badge>
-            <h3 className="font-semibold">New Orders</h3>
+            <h3 className="font-semibold">{t('pos.newOrders', 'New Orders')}</h3>
           </div>
           <ScrollArea className="h-[calc(100vh-300px)]">
             <div className="space-y-3 pr-2">
               {newOrders.length === 0 ? (
-                <EmptyColumn message="No new orders" />
+                <EmptyColumn message={t('pos.noNewOrders', 'No new orders')} />
               ) : (
                 newOrders.map(order => <OrderCard key={order.id} order={order} />)
               )}
@@ -572,12 +574,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
               {preparingOrders.length}
             </Badge>
-            <h3 className="font-semibold">Preparing</h3>
+            <h3 className="font-semibold">{t('pos.preparing', 'Preparing')}</h3>
           </div>
           <ScrollArea className="h-[calc(100vh-300px)]">
             <div className="space-y-3 pr-2">
               {preparingOrders.length === 0 ? (
-                <EmptyColumn message="No orders in preparation" />
+                <EmptyColumn message={t('pos.noOrdersInPrep', 'No orders in preparation')} />
               ) : (
                 preparingOrders.map(order => <OrderCard key={order.id} order={order} />)
               )}
@@ -591,12 +593,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
               {readyOrders.length}
             </Badge>
-            <h3 className="font-semibold">Ready for Pickup</h3>
+            <h3 className="font-semibold">{t('pos.readyForPickup', 'Ready for Pickup')}</h3>
           </div>
           <ScrollArea className="h-[calc(100vh-300px)]">
             <div className="space-y-3 pr-2">
               {readyOrders.length === 0 ? (
-                <EmptyColumn message="No orders ready" />
+                <EmptyColumn message={t('pos.noOrdersReady', 'No orders ready')} />
               ) : (
                 readyOrders.map(order => <OrderCard key={order.id} order={order} />)
               )}
@@ -614,18 +616,18 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                 <DialogTitle className="flex items-center gap-2">
                   {selectedOrder?.orderNumber}
                   {selectedOrder?.priority === 'rush' && (
-                    <Badge variant="destructive"><Flame className="h-3 w-3 mr-1" />RUSH</Badge>
+                    <Badge variant="destructive"><Flame className="h-3 w-3 mr-1" />{t('pos.rush', 'RUSH')}</Badge>
                   )}
                   {selectedOrder?.priority === 'urgent' && (
-                    <Badge className="bg-orange-100 text-orange-800">URGENT</Badge>
+                    <Badge className="bg-orange-100 text-orange-800">{t('pos.urgent', 'URGENT')}</Badge>
                   )}
                 </DialogTitle>
                 <DialogDescription>
-                  {selectedOrder?.tableNumber ? `Table ${selectedOrder.tableNumber}` : 'Delivery'} • Server: {selectedOrder?.serverName}
+                  {selectedOrder?.tableNumber ? `${t('pos.table', 'Table')} ${selectedOrder.tableNumber}` : t('pos.delivery', 'Delivery')} • {t('kitchen.server', 'Server')}: {selectedOrder?.serverName}
                 </DialogDescription>
               </div>
               <div className="text-right text-sm text-muted-foreground">
-                Placed {selectedOrder && getTimeElapsed(selectedOrder.timestamp)}
+                {t('kitchen.placed', 'Placed')} {selectedOrder && getTimeElapsed(selectedOrder.timestamp)}
                 <br />
                 {selectedOrder && format(selectedOrder.timestamp, "h:mm a")}
               </div>
@@ -633,7 +635,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
           </DialogHeader>
 
           <div className="space-y-4">
-            <h4 className="font-semibold">Items</h4>
+            <h4 className="font-semibold">{t('pos.items', 'Items')}</h4>
             <div className="space-y-4 bg-muted/50 p-4 rounded-lg">
               {selectedOrder?.items.map((item) => (
                 <Card key={item.id}>
@@ -657,12 +659,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs">{item.prepTime} min</Badge>
+                        <Badge variant="outline" className="text-xs">{item.prepTime} {t('pos.min', 'min')}</Badge>
                         <span className={`text-sm font-medium ${
                           item.status === 'completed' ? 'text-green-600' :
                           item.status === 'in_progress' ? 'text-blue-600' : 'text-gray-500'
                         }`}>
-                          {item.status === 'completed' ? 'Ready' : item.status === 'in_progress' ? 'Cooking' : 'Pending'}
+                          {item.status === 'completed' ? t('pos.ready', 'Ready') : item.status === 'in_progress' ? t('pos.cooking', 'Cooking') : t('pos.pending', 'Pending')}
                         </span>
                       </div>
                     </div>
@@ -672,14 +674,14 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                     <CardContent className="pb-2">
                       <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded border border-yellow-200 dark:border-yellow-800 text-sm">
                         <AlertTriangle className="h-4 w-4 inline mr-1 text-yellow-600" />
-                        Note: {item.specialInstructions}
+                        {t('pos.note', 'Note')}: {item.specialInstructions}
                       </div>
                     </CardContent>
                   )}
 
                   {item.cookingSteps && item.cookingSteps.length > 0 && (
                     <CardContent className="pb-2">
-                      <p className="text-sm font-medium mb-2">Cooking Steps</p>
+                      <p className="text-sm font-medium mb-2">{t('pos.cookingSteps', 'Cooking Steps')}</p>
                       <div className="space-y-2">
                         {item.cookingSteps.map((step, idx) => (
                           <div
@@ -701,7 +703,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                     <Badge variant="outline">{item.category}</Badge>
                     {item.status !== 'completed' && (
                       <Button size="sm" onClick={() => handleMarkItemComplete(selectedOrder!.id, item.id)}>
-                        {item.status === 'pending' ? 'Start Cooking' : 'Mark Ready'}
+                        {item.status === 'pending' ? t('pos.startCooking', 'Start Cooking') : t('pos.markReady', 'Mark Ready')}
                       </Button>
                     )}
                   </CardFooter>
@@ -711,14 +713,14 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowOrderDetails(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setShowOrderDetails(false)}>{t('pos.close', 'Close')}</Button>
             {selectedOrder?.status !== 'ready' && selectedOrder?.status !== 'completed' && (
               <Button onClick={() => {
                 if (selectedOrder?.status === 'new') handleChangeOrderStatus(selectedOrder.id, 'preparing');
                 else if (selectedOrder?.status === 'preparing') handleChangeOrderStatus(selectedOrder.id, 'ready');
                 setShowOrderDetails(false);
               }}>
-                {selectedOrder?.status === 'new' ? 'Start Preparing' : 'Mark All Ready'}
+                {selectedOrder?.status === 'new' ? t('pos.startPreparing', 'Start Preparing') : t('pos.markAllReady', 'Mark All Ready')}
               </Button>
             )}
           </DialogFooter>

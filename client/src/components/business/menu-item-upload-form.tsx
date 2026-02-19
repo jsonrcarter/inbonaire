@@ -25,22 +25,23 @@ import { Badge } from "@/components/ui/badge";
 import { Camera, Loader2, Plus, X, Image as ImageIcon, Video, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
-// Form validation schema
-const menuItemSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  description: z.string().min(1, "Description is required"),
-  price: z.coerce.number().min(0, "Price must be a positive number"),
-  category: z.string().min(1, "Category is required"),
+// Form validation schema factory
+const createMenuItemUploadSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(1, t('validation.nameRequired', 'Name is required')),
+  description: z.string().min(1, t('validation.descriptionRequired', 'Description is required')),
+  price: z.coerce.number().min(0, t('validation.priceMustBePositive', 'Price must be a positive number')),
+  category: z.string().min(1, t('validation.categoryRequired', 'Category is required')),
   imageUrl: z.string().optional().or(z.literal("")),
   isAvailable: z.boolean().default(true),
   budgetEligible: z.boolean().default(true),
   itemType: z.enum(["MEAL", "APPETIZER", "DRINK", "DESSERT"]).default("MEAL"),
   dietaryTags: z.array(z.string()).default([]),
-  preparationTime: z.coerce.number().int().min(0, "Preparation time must be positive").optional(),
-  calories: z.coerce.number().int().min(0, "Calories must be positive").optional(),
+  preparationTime: z.coerce.number().int().min(0, t('validation.prepTimeMustBePositive', 'Preparation time must be positive')).optional(),
+  calories: z.coerce.number().int().min(0, t('validation.caloriesMustBePositive', 'Calories must be positive')).optional(),
   spiceLevel: z.enum(["NONE", "MILD", "MEDIUM", "HOT", "VERY_HOT"]).optional(),
   allergens: z.array(z.string()).default([]),
   ingredients: z.string().optional(),
@@ -50,7 +51,7 @@ const menuItemSchema = z.object({
   isSeasonal: z.boolean().default(false),
   isSpecial: z.boolean().default(false),
   hasVideo: z.boolean().default(false),
-  videoUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  videoUrl: z.string().url(t('validation.mustBeValidUrl', 'Must be a valid URL')).optional().or(z.literal("")),
 });
 
 const DIETARY_TAGS = [
@@ -102,11 +103,13 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
   const isEditing = !!editItem;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(editItem?.imageUrl || null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
 
+  const menuItemSchema = createMenuItemUploadSchema(t);
   const form = useForm<z.infer<typeof menuItemSchema>>({
     resolver: zodResolver(menuItemSchema),
     defaultValues: {
@@ -150,10 +153,10 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
     },
     onSuccess: () => {
       toast({
-        title: isEditing ? "Menu Item Updated" : "Menu Item Added",
+        title: isEditing ? t('business.menu.itemUpdated', 'Menu Item Updated') : t('business.menu.itemAdded', 'Menu Item Added'),
         description: isEditing 
-          ? "Your menu item has been successfully updated."
-          : "Your menu item has been successfully added to your restaurant.",
+          ? t('business.menu.itemUpdatedDesc', 'Your menu item has been successfully updated.')
+          : t('business.menu.itemAddedDesc', 'Your menu item has been successfully added to your restaurant.'),
       });
       if (!isEditing) form.reset();
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items', businessId] });
@@ -167,8 +170,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
     },
     onError: (error: any) => {
       toast({
-        title: "Error",
-        description: error.message || `Failed to ${isEditing ? 'update' : 'add'} menu item. Please try again.`,
+        title: t('common.error', 'Error'),
+        description: error.message || t('business.menu.failedSaveItem', 'Failed to save menu item. Please try again.'),
         variant: "destructive",
       });
     },
@@ -202,7 +205,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || 'Upload failed');
+        throw new Error(errorData.message || t('business.menu.uploadFailed', 'Upload failed'));
       }
 
       const data = await response.json();
@@ -223,8 +226,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           setUploadedImageUrl(imageUrl);
         } catch (uploadError: any) {
           toast({
-            title: "Image Upload Failed",
-            description: uploadError.message || "Could not upload the image. Please try again.",
+            title: t('business.menu.imageUploadFailed', 'Image Upload Failed'),
+            description: uploadError.message || t('business.menu.couldNotUploadImage', 'Could not upload the image. Please try again.'),
             variant: "destructive",
           });
           setIsSubmitting(false);
@@ -273,7 +276,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
         {/* Image Upload Section */}
         <div className="space-y-3">
-          <FormLabel>Item Image</FormLabel>
+          <FormLabel>{t('business.menu.itemImage', 'Item Image')}</FormLabel>
           <div className="mt-2 flex items-center gap-4">
             <Input
               id="itemImage"
@@ -286,7 +289,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
               <div className="relative w-24 h-24 rounded-md overflow-hidden">
                 <img
                   src={imagePreview}
-                  alt="Preview"
+                  alt={t('common.preview', 'Preview')}
                   className="w-full h-full object-cover"
                 />
                 {uploadedImageUrl && (
@@ -300,7 +303,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
               <div className="relative w-24 h-24 rounded-md overflow-hidden border">
                 <img
                   src={form.getValues("imageUrl")}
-                  alt="Existing Image"
+                  alt={t('business.menu.existingImage', 'Existing Image')}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -315,9 +318,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Menu Item Name*</FormLabel>
+                <FormLabel>{t('business.menu.menuItemName', 'Menu Item Name')}*</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., Grilled Salmon" {...field} />
+                  <Input placeholder={t('business.menu.menuItemNamePlaceholder', 'e.g., Grilled Salmon')} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -329,17 +332,17 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="category"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Category*</FormLabel>
+                <FormLabel>{t('business.menu.category', 'Category')}*</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
+                      <SelectValue placeholder={t('business.menu.selectCategory', 'Select category')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     {CATEGORIES.map((category) => (
                       <SelectItem key={category} value={category}>
-                        {category}
+                        {t(`business.menu.categories.${category.toLowerCase().replace(/\s+/g, '')}`, category)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -355,10 +358,10 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Description*</FormLabel>
+              <FormLabel>{t('business.menu.description', 'Description')}*</FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder="Describe your menu item, ingredients, and what makes it special..."
+                  placeholder={t('business.menu.descriptionPlaceholder', 'Describe your menu item, ingredients, and what makes it special...')}
                   rows={3}
                   {...field}
                 />
@@ -375,7 +378,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Price ($)*</FormLabel>
+                <FormLabel>{t('business.menu.price', 'Price ($)')}*</FormLabel>
                 <FormControl>
                   <Input type="number" step="0.01" min="0" placeholder="0.00" {...field} />
                 </FormControl>
@@ -389,7 +392,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="preparationTime"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Prep Time (min)</FormLabel>
+                <FormLabel>{t('business.menu.prepTime', 'Prep Time (min)')}</FormLabel>
                 <FormControl>
                   <Input type="number" min="0" placeholder="15" {...field} />
                 </FormControl>
@@ -403,7 +406,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="calories"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Calories</FormLabel>
+                <FormLabel>{t('business.menu.calories', 'Calories')}</FormLabel>
                 <FormControl>
                   <Input type="number" min="0" placeholder="350" {...field} />
                 </FormControl>
@@ -417,19 +420,19 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             name="spiceLevel"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Spice Level</FormLabel>
+                <FormLabel>{t('business.menu.spiceLevel', 'Spice Level')}</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select level" />
+                      <SelectValue placeholder={t('business.menu.selectLevel', 'Select level')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="NONE">None 🟢</SelectItem>
-                    <SelectItem value="MILD">Mild 🟡</SelectItem>
-                    <SelectItem value="MEDIUM">Medium 🟠</SelectItem>
-                    <SelectItem value="HOT">Hot 🔴</SelectItem>
-                    <SelectItem value="VERY_HOT">Very Hot 🌶️</SelectItem>
+                    <SelectItem value="NONE">{t('business.menu.spiceNone', 'None')} 🟢</SelectItem>
+                    <SelectItem value="MILD">{t('business.menu.spiceMild', 'Mild')} 🟡</SelectItem>
+                    <SelectItem value="MEDIUM">{t('business.menu.spiceMedium', 'Medium')} 🟠</SelectItem>
+                    <SelectItem value="HOT">{t('business.menu.spiceHot', 'Hot')} 🔴</SelectItem>
+                    <SelectItem value="VERY_HOT">{t('business.menu.spiceVeryHot', 'Very Hot')} 🌶️</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -444,10 +447,10 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           name="ingredients"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Ingredients</FormLabel>
+              <FormLabel>{t('business.menu.ingredients', 'Ingredients')}</FormLabel>
               <FormControl>
                 <Textarea 
-                  placeholder="List ingredients separated by commas (e.g., chicken, rice, vegetables, spices)"
+                  placeholder={t('business.menu.ingredientsPlaceholder', 'List ingredients separated by commas (e.g., chicken, rice, vegetables, spices)')}
                   className="min-h-[80px]"
                   {...field}
                 />
@@ -459,8 +462,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
         {/* Size Options */}
         <div className="space-y-3">
-          <FormLabel>Size Options</FormLabel>
-          <p className="text-xs text-muted-foreground">Select which sizes to offer. Prices auto-calculate from base price.</p>
+          <FormLabel>{t('business.menu.sizeOptions', 'Size Options')}</FormLabel>
+          <p className="text-xs text-muted-foreground">{t('business.menu.sizeOptionsDesc', 'Select which sizes to offer. Prices auto-calculate from base price.')}</p>
           <div className="grid grid-cols-3 gap-4">
             <FormField
               control={form.control}
@@ -474,8 +477,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                     />
                   </FormControl>
                   <div>
-                    <FormLabel className="text-sm font-medium">Kids</FormLabel>
-                    <p className="text-xs text-muted-foreground">65% of price</p>
+                    <FormLabel className="text-sm font-medium">{t('business.menu.kids', 'Kids')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('business.menu.kidsPrice', '65% of price')}</p>
                   </div>
                 </FormItem>
               )}
@@ -492,8 +495,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                     />
                   </FormControl>
                   <div>
-                    <FormLabel className="text-sm font-medium">Small</FormLabel>
-                    <p className="text-xs text-muted-foreground">75% of price</p>
+                    <FormLabel className="text-sm font-medium">{t('business.menu.small', 'Small')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('business.menu.smallPrice', '75% of price')}</p>
                   </div>
                 </FormItem>
               )}
@@ -510,8 +513,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                     />
                   </FormControl>
                   <div>
-                    <FormLabel className="text-sm font-medium">Large</FormLabel>
-                    <p className="text-xs text-muted-foreground">150% of price</p>
+                    <FormLabel className="text-sm font-medium">{t('business.menu.large', 'Large')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('business.menu.largePrice', '150% of price')}</p>
                   </div>
                 </FormItem>
               )}
@@ -521,8 +524,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
         {/* Seasonal & Special Flags */}
         <div className="space-y-3">
-          <FormLabel>Menu Item Flags</FormLabel>
-          <p className="text-xs text-muted-foreground">Mark items as seasonal or chef's special to highlight them to customers.</p>
+          <FormLabel>{t('business.menu.menuItemFlags', 'Menu Item Flags')}</FormLabel>
+          <p className="text-xs text-muted-foreground">{t('business.menu.menuItemFlagsDesc', 'Mark items as seasonal or chef\'s special to highlight them to customers.')}</p>
           <div className="grid grid-cols-2 gap-4">
             <FormField
               control={form.control}
@@ -536,8 +539,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                     />
                   </FormControl>
                   <div>
-                    <FormLabel className="text-sm font-medium">Seasonal</FormLabel>
-                    <p className="text-xs text-muted-foreground">Limited time item</p>
+                    <FormLabel className="text-sm font-medium">{t('business.menu.seasonal', 'Seasonal')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('business.menu.limitedTimeItem', 'Limited time item')}</p>
                   </div>
                 </FormItem>
               )}
@@ -554,8 +557,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                     />
                   </FormControl>
                   <div>
-                    <FormLabel className="text-sm font-medium">Chef's Special</FormLabel>
-                    <p className="text-xs text-muted-foreground">Featured dish</p>
+                    <FormLabel className="text-sm font-medium">{t('business.menu.chefsSpecial', 'Chef\'s Special')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('business.menu.featuredDish', 'Featured dish')}</p>
                   </div>
                 </FormItem>
               )}
@@ -565,8 +568,8 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
         {/* Video Upload Toggle */}
         <div className="space-y-3">
-          <FormLabel>Video Content</FormLabel>
-          <p className="text-xs text-muted-foreground">Add a video to showcase your menu item preparation or presentation.</p>
+          <FormLabel>{t('business.menu.videoContent', 'Video Content')}</FormLabel>
+          <p className="text-xs text-muted-foreground">{t('business.menu.videoContentDesc', 'Add a video to showcase your menu item preparation or presentation.')}</p>
           <FormField
             control={form.control}
             name="hasVideo"
@@ -581,9 +584,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                 <div className="flex-1">
                   <FormLabel className="text-sm font-medium flex items-center gap-2">
                     <Video className="h-4 w-4 text-purple-600" />
-                    Enable Video
+                    {t('business.menu.enableVideo', 'Enable Video')}
                   </FormLabel>
-                  <p className="text-xs text-muted-foreground">Show a video popup when customers tap on this item</p>
+                  <p className="text-xs text-muted-foreground">{t('business.menu.enableVideoDesc', 'Show a video popup when customers tap on this item')}</p>
                 </div>
               </FormItem>
             )}
@@ -596,11 +599,11 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                 name="videoUrl"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Video URL</FormLabel>
+                    <FormLabel>{t('business.menu.videoUrl', 'Video URL')}</FormLabel>
                     <div className="flex gap-2">
                       <FormControl>
                         <Input
-                          placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
+                          placeholder={t('business.menu.videoUrlPlaceholder', 'https://youtube.com/watch?v=... or https://vimeo.com/...')}
                           {...field}
                         />
                       </FormControl>
@@ -613,7 +616,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                           </DialogTrigger>
                           <DialogContent className="max-w-4xl">
                             <DialogHeader>
-                              <DialogTitle>Video Preview</DialogTitle>
+                              <DialogTitle>{t('business.menu.videoPreview', 'Video Preview')}</DialogTitle>
                             </DialogHeader>
                             <div className="aspect-video w-full">
                               {field.value.includes('youtube.com') || field.value.includes('youtu.be') ? (
@@ -656,7 +659,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           name="imageUrl"
           render={({ field }) => (
             <FormItem className="hidden"> {/* Hidden as it's now handled by file upload */}
-              <FormLabel>Image URL</FormLabel>
+              <FormLabel>{t('business.menu.imageUrl', 'Image URL')}</FormLabel>
               <FormControl>
                 <Input
                   placeholder="https://example.com/dish-image.jpg"
@@ -671,7 +674,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
         {/* Dietary Tags */}
         <div className="space-y-3">
-          <FormLabel>Dietary Tags</FormLabel>
+          <FormLabel>{t('business.menu.dietaryTags', 'Dietary Tags')}</FormLabel>
           <div className="flex flex-wrap gap-2">
             {DIETARY_TAGS.map((tag) => (
               <Button
@@ -708,7 +711,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
         {/* Allergens */}
         <div className="space-y-3">
-          <FormLabel>Allergens</FormLabel>
+          <FormLabel>{t('business.menu.allergens', 'Allergens')}</FormLabel>
           <div className="flex flex-wrap gap-2">
             {ALLERGENS.map((allergen) => (
               <Button
@@ -749,7 +752,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           name="itemType"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Item Type*</FormLabel>
+              <FormLabel>{t('business.menu.itemType', 'Item Type')}*</FormLabel>
               <Select 
                 onValueChange={(value) => {
                   field.onChange(value);
@@ -761,14 +764,14 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
               >
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select item type" />
+                    <SelectValue placeholder={t('business.menu.selectItemType', 'Select item type')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="MEAL">Meal (Main Course)</SelectItem>
-                  <SelectItem value="APPETIZER">Appetizer / Starter</SelectItem>
-                  <SelectItem value="DRINK">Drink / Beverage</SelectItem>
-                  <SelectItem value="DESSERT">Dessert</SelectItem>
+                  <SelectItem value="MEAL">{t('business.menu.meal', 'Meal (Main Course)')}</SelectItem>
+                  <SelectItem value="APPETIZER">{t('business.menu.appetizer', 'Appetizer / Starter')}</SelectItem>
+                  <SelectItem value="DRINK">{t('business.menu.drink', 'Drink / Beverage')}</SelectItem>
+                  <SelectItem value="DESSERT">{t('business.menu.dessert', 'Dessert')}</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />
@@ -783,9 +786,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           render={({ field }) => (
             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
-                <FormLabel className="text-base">Available for Order</FormLabel>
+                <FormLabel className="text-base">{t('business.menu.availableForOrder', 'Available for Order')}</FormLabel>
                 <div className="text-sm text-muted-foreground">
-                  Toggle whether this item is currently available for customers to order
+                  {t('business.menu.availableForOrderDesc', 'Toggle whether this item is currently available for customers to order')}
                 </div>
               </div>
               <FormControl>
@@ -808,11 +811,11 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             return (
               <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
-                  <FormLabel className="text-base">Budget Eligible</FormLabel>
+                  <FormLabel className="text-base">{t('business.menu.budgetEligible', 'Budget Eligible')}</FormLabel>
                   <div className="text-sm text-muted-foreground">
                     {isNotEligible 
-                      ? "Drinks and desserts are not eligible for budget filter"
-                      : "Include this item in \"Budget-Friendly\" filter results (only meals and appetizers under $14 qualify)"}
+                      ? t('business.menu.notBudgetEligible', 'Drinks and desserts are not eligible for budget filter')
+                      : t('business.menu.budgetEligibleDesc', 'Include this item in "Budget-Friendly" filter results (only meals and appetizers under $14 qualify)')}
                   </div>
                 </div>
                 <FormControl>
@@ -835,7 +838,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
             className="flex-1"
           >
             {(isSubmitting || menuItemMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isEditing ? "Update Menu Item" : "Add Menu Item"}
+            {isEditing ? t('business.menu.updateMenuItem', 'Update Menu Item') : t('business.menu.addMenuItem', 'Add Menu Item')}
           </Button>
           {!isEditing && (
             <Button
@@ -863,7 +866,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
               }}
               disabled={isSubmitting || menuItemMutation.isPending}
             >
-              Clear Form
+              {t('business.menu.clearForm', 'Clear Form')}
             </Button>
           )}
         </div>

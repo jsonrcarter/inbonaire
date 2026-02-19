@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/hooks/use-language';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -41,9 +42,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ModifierGroupsManager } from './modifier-groups-manager';
 
 const DIETARY_TAGS = [
-  { value: 'VEGAN', label: 'Vegan' },
-  { value: 'GLUTEN_FREE', label: 'Gluten-Free' },
-  { value: 'HEALTHY_CHOICE', label: 'Healthy Choice' },
+  { value: 'VEGAN', labelKey: 'business.menu.tagVegan', labelDefault: 'Vegan' },
+  { value: 'GLUTEN_FREE', labelKey: 'business.menu.tagGlutenFree', labelDefault: 'Gluten-Free' },
+  { value: 'HEALTHY_CHOICE', labelKey: 'business.menu.tagHealthyChoice', labelDefault: 'Healthy Choice' },
 ];
 
 const mockCategories = [
@@ -66,16 +67,23 @@ const mockMenuItems = [
   { id: 10, name: 'Spicy Wings', description: 'Crispy chicken wings tossed in our signature spicy sauce', price: 13.99, categoryId: 1, category: mockCategories[0], isPopular: true, isAvailable: true, dietaryTags: ['SPICY', 'GLUTEN_FREE'], imageUrl: null },
 ];
 
-const PREP_STATIONS = ['Grill', 'Fry', 'Salad', 'Dessert', 'Drinks', 'Expo'];
+const PREP_STATIONS = [
+  { value: 'Grill', labelKey: 'business.menu.stationGrill', labelDefault: 'Grill' },
+  { value: 'Fry', labelKey: 'business.menu.stationFry', labelDefault: 'Fry' },
+  { value: 'Salad', labelKey: 'business.menu.stationSalad', labelDefault: 'Salad' },
+  { value: 'Dessert', labelKey: 'business.menu.stationDessert', labelDefault: 'Dessert' },
+  { value: 'Drinks', labelKey: 'business.menu.stationDrinks', labelDefault: 'Drinks' },
+  { value: 'Expo', labelKey: 'business.menu.stationExpo', labelDefault: 'Expo' },
+];
 
-const menuItemSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+const createMenuItemSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(2, t('validation.nameMinLength', 'Name must be at least 2 characters')),
   description: z.string().optional(),
   priceKids: z.coerce.number().optional().nullable(),
   priceSmall: z.coerce.number().optional().nullable(),
   priceLarge: z.coerce.number().optional().nullable(),
   displayPriceOption: z.enum(['kids', 'small', 'large']).default('small'),
-  categoryId: z.coerce.number().min(1, "Category is required"),
+  categoryId: z.coerce.number().min(1, t('validation.categoryRequired', 'Category is required')),
   imageUrl: z.string().optional(),
   isPopular: z.boolean().default(false),
   isAvailable: z.boolean().default(true),
@@ -88,15 +96,15 @@ const menuItemSchema = z.object({
   prepTimeMinutes: z.coerce.number().optional().default(10),
 });
 
-type MenuItemFormValues = z.infer<typeof menuItemSchema>;
+type MenuItemFormValues = z.infer<ReturnType<typeof createMenuItemSchema>>;
 
-const categorySchema = z.object({
-  name: z.string().min(2, "Category name must be at least 2 characters"),
+const createCategorySchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(2, t('validation.categoryNameMinLength', 'Category name must be at least 2 characters')),
   description: z.string().optional(),
   displayOrder: z.coerce.number().default(0),
 });
 
-type CategoryFormValues = z.infer<typeof categorySchema>;
+type CategoryFormValues = z.infer<ReturnType<typeof createCategorySchema>>;
 
 interface MenuItemsTabContentProps {
   businessAccount: any;
@@ -104,6 +112,7 @@ interface MenuItemsTabContentProps {
 
 export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -125,6 +134,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
+  const menuItemSchema = createMenuItemSchema(t);
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemSchema),
     defaultValues: {
@@ -164,6 +174,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const categories = rawCategories || [];
   const inventoryItems = Array.isArray(rawInventoryItems) ? rawInventoryItems : [];
 
+  const categorySchema = createCategorySchema(t);
   const categoryForm = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
@@ -181,10 +192,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       setShowAddDialog(false);
       form.reset();
-      toast({ title: "Success", description: "Menu item created successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.itemCreated', 'Menu item created successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to create menu item", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.createFailed', 'Failed to create menu item'), variant: "destructive" });
     },
   });
 
@@ -197,10 +208,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       setShowEditDialog(false);
       setSelectedItem(null);
       form.reset();
-      toast({ title: "Success", description: "Menu item updated successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.itemUpdated', 'Menu item updated successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update menu item", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.updateFailed', 'Failed to update menu item'), variant: "destructive" });
     },
   });
 
@@ -212,10 +223,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       setShowDeleteDialog(false);
       setSelectedItem(null);
-      toast({ title: "Success", description: "Menu item deleted successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.itemDeleted', 'Menu item deleted successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete menu item", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.deleteFailed', 'Failed to delete menu item'), variant: "destructive" });
     },
   });
 
@@ -227,10 +238,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-categories'] });
       setShowAddCategoryDialog(false);
       categoryForm.reset();
-      toast({ title: "Success", description: "Category created successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.categoryCreated', 'Category created successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to create category", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.categoryCreateFailed', 'Failed to create category'), variant: "destructive" });
     },
   });
 
@@ -243,10 +254,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       setShowEditCategoryDialog(false);
       setSelectedCategory(null);
       categoryForm.reset();
-      toast({ title: "Success", description: "Category updated successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.categoryUpdated', 'Category updated successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update category", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.categoryUpdateFailed', 'Failed to update category'), variant: "destructive" });
     },
   });
 
@@ -259,10 +270,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       setShowDeleteCategoryDialog(false);
       setSelectedCategory(null);
-      toast({ title: "Success", description: "Category deleted successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.menu.categoryDeleted', 'Category deleted successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete category", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.categoryDeleteFailed', 'Failed to delete category'), variant: "destructive" });
     },
   });
 
@@ -283,19 +294,19 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       setBulkSelectMode(false);
       
       if (data.failedCount === 0) {
-        toast({ title: "Success", description: `${data.successCount} items deleted successfully` });
+        toast({ title: t('common.success', 'Success'), description: `${data.successCount} ${t('business.menu.itemsDeletedSuccessfully', 'items deleted successfully')}` });
       } else if (data.successCount > 0) {
         toast({ 
-          title: "Partial Success", 
-          description: `${data.successCount} items deleted, ${data.failedCount} failed`,
+          title: t('business.menu.partialSuccess', 'Partial Success'), 
+          description: `${data.successCount} ${t('business.menu.itemsDeleted', 'items deleted')}, ${data.failedCount} ${t('business.menu.failed', 'failed')}`,
           variant: "destructive" 
         });
       } else {
-        toast({ title: "Error", description: "Failed to delete items", variant: "destructive" });
+        toast({ title: t('common.error', 'Error'), description: t('business.menu.bulkDeleteFailed', 'Failed to delete items'), variant: "destructive" });
       }
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete items", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.menu.bulkDeleteFailed', 'Failed to delete items'), variant: "destructive" });
     },
   });
 
@@ -334,7 +345,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       return data.url;
     } catch (error) {
       console.error('Image upload error:', error);
-      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('business.menu.uploadFailed', 'Failed to upload image'), variant: "destructive" });
       return null;
     } finally {
       setIsUploadingImage(false);
@@ -403,7 +414,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     const hasLargePrice = values.priceLarge !== null && values.priceLarge !== undefined && values.priceLarge > 0;
 
     if (!hasKidsPrice && !hasSmallPrice && !hasLargePrice) {
-      toast({ title: "Error", description: "Please enter at least one size price", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('business.menu.enterSizePrice', 'Please enter at least one size price'), variant: "destructive" });
       return;
     }
 
@@ -413,12 +424,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       (values.displayPriceOption === 'large' && hasLargePrice);
 
     if (!selectedOptionHasPrice) {
-      toast({ title: "Error", description: "Please select a display price from one of your entered prices", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('business.menu.selectDisplayPrice', 'Please select a display price from one of your entered prices'), variant: "destructive" });
       return;
     }
 
     if (!imageFile && !values.imageUrl) {
-      toast({ title: "Error", description: "Please upload an image for your menu item", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('business.menu.uploadImage', 'Please upload an image for your menu item'), variant: "destructive" });
       return;
     }
 
@@ -589,9 +600,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Item Name *</FormLabel>
+              <FormLabel>{t('business.menu.itemName', 'Item Name')} *</FormLabel>
               <FormControl>
-                <Input placeholder="e.g., Grilled Fish" {...field} data-testid="input-menu-item-name" />
+                <Input placeholder={t('business.menu.itemNamePlaceholder', 'e.g., Grilled Fish')} {...field} data-testid="input-menu-item-name" />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -604,9 +615,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Description</FormLabel>
+              <FormLabel>{t('business.menu.description', 'Description')}</FormLabel>
               <FormControl>
-                <Textarea placeholder="Describe the dish..." {...field} data-testid="input-menu-item-description" />
+                <Textarea placeholder={t('business.menu.descriptionPlaceholder', 'Describe the dish...')} {...field} data-testid="input-menu-item-description" />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -615,7 +626,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
         {/* Image Upload Only */}
         <div className="space-y-3">
-          <FormLabel>Item Image *</FormLabel>
+          <FormLabel>{t('business.menu.itemImage', 'Item Image')} *</FormLabel>
           <div className="flex items-center gap-4">
             <Input
               type="file"
@@ -628,13 +639,13 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               <div className="relative w-20 h-20 rounded-md overflow-hidden border">
                 <img
                   src={imagePreview || form.getValues('imageUrl')}
-                  alt="Preview"
+                  alt={t('common.preview', 'Preview')}
                   className="w-full h-full object-cover"
                 />
               </div>
             )}
           </div>
-          <FormDescription className="text-xs">Upload an image for your menu item (required)</FormDescription>
+          <FormDescription className="text-xs">{t('business.menu.uploadImageRequired', 'Upload an image for your menu item (required)')}</FormDescription>
         </div>
 
         {/* Category - Dynamic from business custom categories */}
@@ -643,16 +654,16 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           name="categoryId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Category *</FormLabel>
+              <FormLabel>{t('business.menu.category', 'Category')} *</FormLabel>
               <Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}>
                 <FormControl>
                   <SelectTrigger data-testid="select-menu-item-category">
-                    <SelectValue placeholder="Select category" />
+                    <SelectValue placeholder={t('business.menu.selectCategory', 'Select category')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
                   {categories?.length === 0 ? (
-                    <SelectItem value="0" disabled>No categories - create one first</SelectItem>
+                    <SelectItem value="0" disabled>{t('business.menu.noCategoriesCreate', 'No categories - create one first')}</SelectItem>
                   ) : (
                     categories?.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
@@ -660,7 +671,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   )}
                 </SelectContent>
               </Select>
-              <FormDescription className="text-xs">Categories are managed in Menu Categories section above</FormDescription>
+              <FormDescription className="text-xs">{t('business.menu.categoriesManaged', 'Categories are managed in Menu Categories section above')}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -668,8 +679,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
         {/* Dietary Tags - Only 3 options */}
         <div className="space-y-3">
-          <FormLabel>Dietary Tags</FormLabel>
-          <FormDescription className="text-xs">Select applicable dietary options</FormDescription>
+          <FormLabel>{t('business.menu.dietaryTags', 'Dietary Tags')}</FormLabel>
+          <FormDescription className="text-xs">{t('business.menu.selectDietaryOptions', 'Select applicable dietary options')}</FormDescription>
           <div className="flex flex-wrap gap-2">
             {DIETARY_TAGS.map((tag) => (
               <Badge
@@ -679,7 +690,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 onClick={() => toggleDietaryTag(tag.value)}
                 data-testid={`tag-${tag.value.toLowerCase()}`}
               >
-                {tag.label}
+                {t(tag.labelKey, tag.labelDefault)}
               </Badge>
             ))}
           </div>
@@ -692,21 +703,21 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             name="prepStation"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Prep Station</FormLabel>
+                <FormLabel>{t('business.menu.prepStation', 'Prep Station')}</FormLabel>
                 <Select value={field.value || ''} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select station" />
+                      <SelectValue placeholder={t('business.menu.selectStation', 'Select station')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="">{t('common.none', 'None')}</SelectItem>
                     {PREP_STATIONS.map((station) => (
-                      <SelectItem key={station} value={station}>{station}</SelectItem>
+                      <SelectItem key={station.value} value={station.value}>{t(station.labelKey, station.labelDefault)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormDescription className="text-xs">Kitchen station for routing</FormDescription>
+                <FormDescription className="text-xs">{t('business.menu.kitchenStation', 'Kitchen station for routing')}</FormDescription>
               </FormItem>
             )}
           />
@@ -715,11 +726,11 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             name="prepTimeMinutes"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Prep Time (min)</FormLabel>
+                <FormLabel>{t('business.menu.prepTime', 'Prep Time (min)')}</FormLabel>
                 <FormControl>
                   <Input type="number" placeholder="10" {...field} value={field.value ?? ''} data-testid="input-preptime" />
                 </FormControl>
-                <FormDescription className="text-xs">Estimated cooking time</FormDescription>
+                <FormDescription className="text-xs">{t('business.menu.estimatedCookingTime', 'Estimated cooking time')}</FormDescription>
               </FormItem>
             )}
           />
@@ -731,14 +742,14 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             <div className="space-y-0.5">
               <div className="text-sm font-medium flex items-center gap-2">
                 <Star className="h-4 w-4 text-amber-500" />
-                Popular Badge
+                {t('business.menu.popularBadge', 'Popular Badge')}
               </div>
-              <p className="text-xs text-muted-foreground">Automatically assigned to the most ordered item</p>
+              <p className="text-xs text-muted-foreground">{t('business.menu.autoAssigned', 'Automatically assigned to the most ordered item')}</p>
             </div>
             {form.watch("isPopular") ? (
-              <Badge variant="secondary" className="bg-amber-100 text-amber-700">Active</Badge>
+              <Badge variant="secondary" className="bg-amber-100 text-amber-700">{t('common.active', 'Active')}</Badge>
             ) : (
-              <Badge variant="outline" className="text-muted-foreground">Not active</Badge>
+              <Badge variant="outline" className="text-muted-foreground">{t('business.menu.notActive', 'Not active')}</Badge>
             )}
           </div>
           <FormField
@@ -747,8 +758,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             render={({ field }) => (
               <FormItem className="flex items-center justify-between rounded-lg border p-3">
                 <div className="space-y-0.5">
-                  <FormLabel>Available</FormLabel>
-                  <FormDescription className="text-xs">Show on menu</FormDescription>
+                  <FormLabel>{t('business.menu.available', 'Available')}</FormLabel>
+                  <FormDescription className="text-xs">{t('business.menu.showOnMenu', 'Show on menu')}</FormDescription>
                 </div>
                 <FormControl>
                   <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-available" />
@@ -760,8 +771,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
         {/* Size Options & Pricing - Price enables size, must select display price */}
         <div className="space-y-3">
-          <FormLabel>Size & Pricing *</FormLabel>
-          <FormDescription className="text-xs">Enter a price to enable each size option. Select one as the display price (shown on menu cards).</FormDescription>
+          <FormLabel>{t('business.menu.sizePricing', 'Size & Pricing')} *</FormLabel>
+          <FormDescription className="text-xs">{t('business.menu.sizePricingDesc', 'Enter a price to enable each size option. Select one as the display price (shown on menu cards).')}</FormDescription>
           
           <div className="space-y-3">
             {/* Kids Size */}
@@ -775,7 +786,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 disabled={!priceKids}
                 className="h-4 w-4"
               />
-              <span className="text-sm font-medium w-20">Kids</span>
+              <span className="text-sm font-medium w-20">{t('business.menu.kids', 'Kids')}</span>
               <FormField
                 control={form.control}
                 name="priceKids"
@@ -785,7 +796,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Enter price to enable"
+                        placeholder={t('business.menu.enterPriceToEnable', 'Enter price to enable')}
                         {...field} 
                         value={field.value ?? ''} 
                         onChange={(e) => {
@@ -803,7 +814,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 )}
               />
               {displayPriceOption === 'kids' && priceKids && (
-                <Badge variant="default" className="text-xs">Display Price</Badge>
+                <Badge variant="default" className="text-xs">{t('business.menu.displayPrice', 'Display Price')}</Badge>
               )}
             </div>
 
@@ -818,7 +829,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 disabled={!priceSmall}
                 className="h-4 w-4"
               />
-              <span className="text-sm font-medium w-20">Regular</span>
+              <span className="text-sm font-medium w-20">{t('business.menu.regular', 'Regular')}</span>
               <FormField
                 control={form.control}
                 name="priceSmall"
@@ -828,7 +839,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Enter price to enable"
+                        placeholder={t('business.menu.enterPriceToEnable', 'Enter price to enable')}
                         {...field} 
                         value={field.value ?? ''} 
                         onChange={(e) => {
@@ -846,7 +857,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 )}
               />
               {displayPriceOption === 'small' && priceSmall && (
-                <Badge variant="default" className="text-xs">Display Price</Badge>
+                <Badge variant="default" className="text-xs">{t('business.menu.displayPrice', 'Display Price')}</Badge>
               )}
             </div>
 
@@ -861,7 +872,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 disabled={!priceLarge}
                 className="h-4 w-4"
               />
-              <span className="text-sm font-medium w-20">Large</span>
+              <span className="text-sm font-medium w-20">{t('business.menu.large', 'Large')}</span>
               <FormField
                 control={form.control}
                 name="priceLarge"
@@ -871,7 +882,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Enter price to enable"
+                        placeholder={t('business.menu.enterPriceToEnable', 'Enter price to enable')}
                         {...field} 
                         value={field.value ?? ''} 
                         onChange={(e) => {
@@ -889,7 +900,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 )}
               />
               {displayPriceOption === 'large' && priceLarge && (
-                <Badge variant="default" className="text-xs">Display Price</Badge>
+                <Badge variant="default" className="text-xs">{t('business.menu.displayPrice', 'Display Price')}</Badge>
               )}
             </div>
           </div>
@@ -898,12 +909,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           {getDisplayPrice() && (
             <div className={`rounded-lg p-3 ${isBudgetEligible() ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border'}`}>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">Display Price:</span>
+                <span className="text-sm font-medium">{t('business.menu.displayPriceLabel', 'Display Price')}:</span>
                 <span className="font-bold">${getDisplayPrice()?.toFixed(2)}</span>
                 {isBudgetEligible() ? (
-                  <Badge variant="default" className="bg-green-600">Budget Eligible (under $14)</Badge>
+                  <Badge variant="default" className="bg-green-600">{t('business.menu.budgetEligible', 'Budget Eligible (under $14)')}</Badge>
                 ) : (
-                  <Badge variant="outline">Not Budget Eligible</Badge>
+                  <Badge variant="outline">{t('business.menu.notBudgetEligible', 'Not Budget Eligible')}</Badge>
                 )}
               </div>
             </div>
@@ -912,14 +923,14 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
         <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
           <div className="flex items-center justify-between">
-            <FormLabel className="text-base font-semibold">Availability & Quantity</FormLabel>
+            <FormLabel className="text-base font-semibold">{t('business.menu.availabilityQuantity', 'Availability & Quantity')}</FormLabel>
             <FormField
               control={form.control}
               name="isAvailable"
               render={({ field }) => (
                 <FormItem className="flex items-center gap-2">
                   <FormLabel className={`text-sm ${field.value ? 'text-green-600' : 'text-red-500'}`}>
-                    {field.value ? 'Available' : 'Unavailable'}
+                    {field.value ? t('business.menu.available', 'Available') : t('business.menu.unavailable', 'Unavailable')}
                   </FormLabel>
                   <FormControl>
                     <Switch
@@ -935,12 +946,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           
           {!isAvailable && (
             <div className="bg-red-50 border border-red-200 rounded-md p-3">
-              <p className="text-sm text-red-700">This item will not be displayed on your menu or available for ordering.</p>
+              <p className="text-sm text-red-700">{t('business.menu.unavailableWarning', 'This item will not be displayed on your menu or available for ordering.')}</p>
             </div>
           )}
           
           <div className="space-y-3">
-            <FormLabel className="text-sm">Quantity Mode</FormLabel>
+            <FormLabel className="text-sm">{t('business.menu.quantityMode', 'Quantity Mode')}</FormLabel>
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -949,7 +960,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 onClick={() => form.setValue('quantityMode', 'NEUTRAL')}
                 className="flex-1"
               >
-                Neutral
+                {t('business.menu.neutral', 'Neutral')}
               </Button>
               <Button
                 type="button"
@@ -958,7 +969,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 onClick={() => form.setValue('quantityMode', 'MANUAL')}
                 className="flex-1"
               >
-                Manual
+                {t('business.menu.manual', 'Manual')}
               </Button>
               <Button
                 type="button"
@@ -966,15 +977,15 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 size="sm"
                 onClick={() => form.setValue('quantityMode', 'INFINITE')}
                 className="flex-1"
-                title="Unlimited quantity"
+                title={t('business.menu.unlimitedQuantity', 'Unlimited quantity')}
               >
                 <Infinity className="h-4 w-4" />
               </Button>
             </div>
             <FormDescription className="text-xs">
-              {quantityMode === 'NEUTRAL' && 'Item always shows as available'}
-              {quantityMode === 'MANUAL' && 'Track specific quantity - set to 0 to mark unavailable'}
-              {quantityMode === 'INFINITE' && 'Unlimited quantity available'}
+              {quantityMode === 'NEUTRAL' && t('business.menu.neutralDesc', 'Item always shows as available')}
+              {quantityMode === 'MANUAL' && t('business.menu.manualDesc', 'Track specific quantity - set to 0 to mark unavailable')}
+              {quantityMode === 'INFINITE' && t('business.menu.infiniteDesc', 'Unlimited quantity available')}
             </FormDescription>
           </div>
 
@@ -985,11 +996,11 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="availableQuantity"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm">Available Quantity</FormLabel>
+                    <FormLabel className="text-sm">{t('business.menu.availableQuantity', 'Available Quantity')}</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 
-                        placeholder="Enter quantity" 
+                        placeholder={t('business.menu.enterQuantity', 'Enter quantity')} 
                         min={0}
                         {...field} 
                         value={field.value ?? ''} 
@@ -997,35 +1008,35 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                         data-testid="input-quantity"
                       />
                     </FormControl>
-                    <FormDescription className="text-xs">Set to 0 to hide item from menu</FormDescription>
+                    <FormDescription className="text-xs">{t('business.menu.setZeroToHide', 'Set to 0 to hide item from menu')}</FormDescription>
                   </FormItem>
                 )}
               />
               
               <FormItem>
                 <FormLabel className="text-sm flex items-center gap-1">
-                  <Link2 className="h-3 w-3" /> Link to Inventory
+                  <Link2 className="h-3 w-3" /> {t('business.menu.linkToInventory', 'Link to Inventory')}
                 </FormLabel>
                 <Select 
                   onValueChange={(v) => handleInventoryLink(v === 'none' ? null : parseInt(v))} 
                   value={inventoryItemId?.toString() || 'none'}
                 >
                   <SelectTrigger data-testid="select-inventory-link">
-                    <SelectValue placeholder="Select inventory item" />
+                    <SelectValue placeholder={t('business.menu.selectInventoryItem', 'Select inventory item')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No link</SelectItem>
+                    <SelectItem value="none">{t('business.menu.noLink', 'No link')}</SelectItem>
                     {inventoryItems.map((inv: any) => (
                       <SelectItem key={inv.id} value={inv.id.toString()}>
                         <span className="flex items-center gap-2">
                           <Package className="h-3 w-3" />
-                          {inv.name} ({inv.currentStock || 0} in stock)
+                          {inv.name} ({inv.currentStock || 0} {t('business.menu.inStock', 'in stock')})
                         </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormDescription className="text-xs">Auto-sync quantity from inventory</FormDescription>
+                <FormDescription className="text-xs">{t('business.menu.autoSyncInventory', 'Auto-sync quantity from inventory')}</FormDescription>
               </FormItem>
             </div>
           )}
@@ -1036,10 +1047,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             setShowAddDialog(false);
             setShowEditDialog(false);
           }}>
-            Cancel
+            {t('common.cancel', 'Cancel')}
           </Button>
           <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-menu-item">
-            {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save Item'}
+            {createMutation.isPending || updateMutation.isPending ? t('common.saving', 'Saving...') : t('business.menu.saveItem', 'Save Item')}
           </Button>
         </DialogFooter>
       </form>
@@ -1050,14 +1061,14 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Menu Items</h1>
+          <h1 className="text-2xl font-semibold">{t('business.menu.title', 'Menu Items')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage your menu items that appear on your public menu
+            {t('business.menu.subtitle', 'Manage your menu items that appear on your public menu')}
           </p>
         </div>
         <Button onClick={handleAdd} data-testid="button-add-menu-item">
           <Plus className="h-4 w-4 mr-2" />
-          Add Menu Item
+          {t('business.menu.addMenuItem', 'Add Menu Item')}
         </Button>
       </div>
 
@@ -1065,7 +1076,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Total Items</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.menu.totalItems', 'Total Items')}</p>
               <p className="text-2xl font-bold">{menuItems?.length || 0}</p>
             </div>
           </CardContent>
@@ -1073,7 +1084,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Available</p>
+              <p className="text-sm font-medium text-muted-foreground">{t('business.menu.available', 'Available')}</p>
               <p className="text-2xl font-bold text-green-600">
                 {menuItems?.filter(i => i.isAvailable).length || 0}
               </p>
@@ -1085,7 +1096,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             <div className="flex flex-col">
               <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                 <Star className="h-3 w-3 text-amber-500" />
-                Popular (Auto)
+                {t('business.menu.popularAuto', 'Popular (Auto)')}
               </p>
               <p className="text-2xl font-bold text-amber-600">
                 {menuItems?.filter(i => i.isPopular).length || 0}
@@ -1103,12 +1114,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Folder className="h-5 w-5" />
-                    Menu Categories
+                    {t('business.menu.menuCategories', 'Menu Categories')}
                   </CardTitle>
-                  <CardDescription>Organize your menu items into categories</CardDescription>
+                  <CardDescription>{t('business.menu.organizeCategories', 'Organize your menu items into categories')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline">{categories?.length || 0} categories</Badge>
+                  <Badge variant="outline">{categories?.length || 0} {t('business.menu.categoriesCount', 'categories')}</Badge>
                   {categoriesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </div>
               </div>
@@ -1118,17 +1129,17 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             <CardContent className="pt-0">
               <div className="flex justify-between items-center mb-4">
                 <p className="text-sm text-muted-foreground">
-                  Categories help customers find items quickly
+                  {t('business.menu.categoriesHelp', 'Categories help customers find items quickly')}
                 </p>
                 <Button size="sm" onClick={handleAddCategory} data-testid="button-add-category">
                   <FolderPlus className="h-4 w-4 mr-2" />
-                  Add Category
+                  {t('business.menu.addCategory', 'Add Category')}
                 </Button>
               </div>
               <div className="space-y-2">
                 {categories?.length === 0 && (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    No categories yet. Create your first category to organize your menu.
+                    {t('business.menu.noCategoriesYet', 'No categories yet. Create your first category to organize your menu.')}
                   </p>
                 )}
                 {categories?.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((category) => (
@@ -1148,7 +1159,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary" className="text-xs">
-                        {getItemCountForCategory(category.id)} items
+                        {getItemCountForCategory(category.id)} {t('business.menu.items', 'items')}
                       </Badge>
                       <Button 
                         variant="ghost" 
@@ -1182,8 +1193,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Menu Items</CardTitle>
-            <CardDescription>Your items that customers can order</CardDescription>
+            <CardTitle>{t('business.menu.title', 'Menu Items')}</CardTitle>
+            <CardDescription>{t('business.menu.customerItems', 'Your items that customers can order')}</CardDescription>
           </div>
           <Button
             variant={bulkSelectMode ? "default" : "outline"}
@@ -1192,19 +1203,19 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             data-testid="button-toggle-bulk-select"
           >
             {bulkSelectMode ? <CheckSquare className="h-4 w-4 mr-2" /> : <Square className="h-4 w-4 mr-2" />}
-            {bulkSelectMode ? "Exit Selection" : "Select Items"}
+            {bulkSelectMode ? t('business.menu.exitSelection', 'Exit Selection') : t('business.menu.selectItems', 'Select Items')}
           </Button>
         </CardHeader>
         <CardContent>
           {bulkSelectMode && (
             <div className="flex items-center gap-2 mb-4 p-3 bg-muted/50 rounded-lg">
-              <span className="text-sm font-medium">{selectedItems.size} selected</span>
+              <span className="text-sm font-medium">{selectedItems.size} {t('common.selected', 'selected')}</span>
               <div className="flex-1" />
               <Button variant="outline" size="sm" onClick={selectAllItems} data-testid="button-select-all">
-                Select All
+                {t('business.menu.selectAll', 'Select All')}
               </Button>
               <Button variant="outline" size="sm" onClick={deselectAllItems} data-testid="button-deselect-all">
-                Deselect All
+                {t('business.menu.deselectAll', 'Deselect All')}
               </Button>
               <Button 
                 variant="destructive" 
@@ -1214,7 +1225,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 data-testid="button-bulk-delete"
               >
                 <Trash2 className="h-4 w-4 mr-2" />
-                Delete Selected
+                {t('business.menu.deleteSelected', 'Delete Selected')}
               </Button>
             </div>
           )}
@@ -1223,7 +1234,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Search items..."
+                placeholder={t('business.menu.searchItems', 'Search items...')}
                 className="pl-8"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1232,10 +1243,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
               <SelectTrigger className="w-[180px]" data-testid="select-filter-category">
-                <SelectValue placeholder="All Categories" />
+                <SelectValue placeholder={t('business.menu.allCategories', 'All Categories')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">{t('business.menu.allCategories', 'All Categories')}</SelectItem>
                 {categories?.map((cat) => (
                   <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
                 ))}
@@ -1244,14 +1255,14 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           </div>
 
           {isLoading ? (
-            <div className="text-center py-8 text-muted-foreground">Loading menu items...</div>
+            <div className="text-center py-8 text-muted-foreground">{t('business.menu.loading', 'Loading menu items...')}</div>
           ) : filteredItems.length === 0 ? (
             <div className="text-center py-8">
               <UtensilsCrossed className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">No menu items found</p>
+              <p className="text-muted-foreground">{t('business.menu.noItemsFound', 'No menu items found')}</p>
               <Button variant="outline" className="mt-4" onClick={handleAdd}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Your First Item
+                {t('business.menu.addFirstItem', 'Add Your First Item')}
               </Button>
             </div>
           ) : (
@@ -1284,49 +1295,49 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       {item.isPopular && (
                         <Badge variant="secondary" className="bg-amber-100 text-amber-700">
                           <Star className="h-3 w-3 mr-1" />
-                          Popular
+                          {t('business.menu.popular', 'Popular')}
                         </Badge>
                       )}
                       {!item.isAvailable && (
-                        <Badge variant="destructive">Unavailable</Badge>
+                        <Badge variant="destructive">{t('business.menu.unavailable', 'Unavailable')}</Badge>
                       )}
                       {item.isAvailable && item.quantityMode === 'INFINITE' && (
                         <Badge variant="outline" className="text-blue-600 border-blue-300">
                           <Infinity className="h-3 w-3 mr-1" />
-                          Unlimited
+                          {t('business.menu.unlimited', 'Unlimited')}
                         </Badge>
                       )}
                       {item.isAvailable && item.quantityMode === 'MANUAL' && item.availableQuantity === 0 && (
                         <Badge variant="outline" className="text-red-500 border-red-500">
                           <AlertCircle className="h-3 w-3 mr-1" />
-                          Out of Stock
+                          {t('business.menu.outOfStock', 'Out of Stock')}
                         </Badge>
                       )}
                       {item.isAvailable && item.quantityMode === 'MANUAL' && item.availableQuantity > 0 && (
                         <Badge variant="outline" className="text-green-600 border-green-300">
                           <Package className="h-3 w-3 mr-1" />
-                          Qty: {item.availableQuantity}
+                          {t('business.menu.qty', 'Qty')}: {item.availableQuantity}
                         </Badge>
                       )}
                       {item.isAvailable && item.quantityMode === 'MANUAL' && (item.availableQuantity === null || item.availableQuantity === undefined) && (
                         <Badge variant="outline" className="text-yellow-600 border-yellow-300">
                           <Package className="h-3 w-3 mr-1" />
-                          Qty: Not set
+                          {t('business.menu.qtyNotSet', 'Qty: Not set')}
                         </Badge>
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground truncate">{item.description || 'No description'}</p>
+                    <p className="text-sm text-muted-foreground truncate">{item.description || t('business.menu.noDescription', 'No description')}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="font-semibold">${parseFloat(item.price).toFixed(2)}</span>
                       {(item.priceSmall || item.priceLarge || item.priceKids) && (
                         <>
                           <span className="text-muted-foreground">|</span>
                           <span className="text-xs text-muted-foreground">
-                            {item.priceKids && `Kids $${parseFloat(item.priceKids).toFixed(2)}`}
+                            {item.priceKids && `${t('business.menu.kids', 'Kids')} $${parseFloat(item.priceKids).toFixed(2)}`}
                             {item.priceKids && (item.priceSmall || item.priceLarge) && ', '}
-                            {item.priceSmall && `Sm $${parseFloat(item.priceSmall).toFixed(2)}`}
+                            {item.priceSmall && `${t('business.menu.sm', 'Sm')} $${parseFloat(item.priceSmall).toFixed(2)}`}
                             {item.priceSmall && item.priceLarge && ', '}
-                            {item.priceLarge && `Lg $${parseFloat(item.priceLarge).toFixed(2)}`}
+                            {item.priceLarge && `${t('business.menu.lg', 'Lg')} $${parseFloat(item.priceLarge).toFixed(2)}`}
                           </span>
                         </>
                       )}
@@ -1338,7 +1349,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                           <div className="flex gap-1">
                             {item.dietaryTags.slice(0, 3).map((tag: string) => (
                               <Badge key={tag} variant="outline" className="text-xs">
-                                {DIETARY_TAGS.find(t => t.value === tag)?.label || tag}
+                                {(() => { const found = DIETARY_TAGS.find(dt => dt.value === tag); return found ? t(found.labelKey, found.labelDefault) : tag; })()}
                               </Badge>
                             ))}
                             {item.dietaryTags.length > 3 && (
@@ -1369,8 +1380,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Add Menu Item</DialogTitle>
-            <DialogDescription>Create a new item for your menu</DialogDescription>
+            <DialogTitle>{t('business.menu.addMenuItem', 'Add Menu Item')}</DialogTitle>
+            <DialogDescription>{t('business.menu.createNewItem', 'Create a new item for your menu')}</DialogDescription>
           </DialogHeader>
           <MenuItemForm />
         </DialogContent>
@@ -1379,8 +1390,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit Menu Item</DialogTitle>
-            <DialogDescription>Update "{selectedItem?.name}"</DialogDescription>
+            <DialogTitle>{t('business.menu.editMenuItem', 'Edit Menu Item')}</DialogTitle>
+            <DialogDescription>{t('business.menu.update', 'Update')} "{selectedItem?.name}"</DialogDescription>
           </DialogHeader>
           <MenuItemForm />
         </DialogContent>
@@ -1389,20 +1400,20 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Menu Item</DialogTitle>
+            <DialogTitle>{t('business.menu.deleteMenuItem', 'Delete Menu Item')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{selectedItem?.name}"? This action cannot be undone.
+              {t('business.menu.deleteConfirm', 'Are you sure you want to delete this item? This action cannot be undone.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>{t('common.cancel', 'Cancel')}</Button>
             <Button 
               variant="destructive" 
               onClick={() => selectedItem && deleteMutation.mutate(selectedItem.id)}
               disabled={deleteMutation.isPending}
               data-testid="button-confirm-delete"
             >
-              {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+              {deleteMutation.isPending ? t('common.deleting', 'Deleting...') : t('common.delete', 'Delete')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1411,8 +1422,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showAddCategoryDialog} onOpenChange={setShowAddCategoryDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Category</DialogTitle>
-            <DialogDescription>Create a new category for your menu items</DialogDescription>
+            <DialogTitle>{t('business.menu.addCategory', 'Add Category')}</DialogTitle>
+            <DialogDescription>{t('business.menu.createNewCategory', 'Create a new category for your menu items')}</DialogDescription>
           </DialogHeader>
           <Form {...categoryForm}>
             <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} className="space-y-4">
@@ -1421,9 +1432,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category Name *</FormLabel>
+                    <FormLabel>{t('business.menu.categoryName', 'Category Name')} *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., Main Courses, Beverages" {...field} data-testid="input-category-name" />
+                      <Input placeholder={t('business.menu.categoryNamePlaceholder', 'e.g., Main Courses, Beverages')} {...field} data-testid="input-category-name" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1434,9 +1445,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('business.menu.description', 'Description')}</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Optional description for this category" {...field} data-testid="input-category-description" />
+                      <Textarea placeholder={t('business.menu.optionalDescription', 'Optional description for this category')} {...field} data-testid="input-category-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1447,21 +1458,21 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="displayOrder"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Display Order</FormLabel>
+                    <FormLabel>{t('business.menu.displayOrder', 'Display Order')}</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="1" {...field} data-testid="input-category-order" />
                     </FormControl>
-                    <FormDescription className="text-xs">Lower numbers appear first</FormDescription>
+                    <FormDescription className="text-xs">{t('business.menu.lowerFirst', 'Lower numbers appear first')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowAddCategoryDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={createCategoryMutation.isPending} data-testid="button-save-category">
-                  {createCategoryMutation.isPending ? 'Creating...' : 'Create Category'}
+                  {createCategoryMutation.isPending ? t('common.creating', 'Creating...') : t('business.menu.createCategory', 'Create Category')}
                 </Button>
               </DialogFooter>
             </form>
@@ -1472,8 +1483,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showEditCategoryDialog} onOpenChange={setShowEditCategoryDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Category</DialogTitle>
-            <DialogDescription>Update "{selectedCategory?.name}"</DialogDescription>
+            <DialogTitle>{t('business.menu.editCategory', 'Edit Category')}</DialogTitle>
+            <DialogDescription>{t('business.menu.updateCategory', 'Update category')}</DialogDescription>
           </DialogHeader>
           <Form {...categoryForm}>
             <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} className="space-y-4">
@@ -1482,9 +1493,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category Name *</FormLabel>
+                    <FormLabel>{t('business.menu.categoryName', 'Category Name')} *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., Main Courses, Beverages" {...field} data-testid="input-edit-category-name" />
+                      <Input placeholder={t('business.menu.categoryNamePlaceholder', 'e.g., Main Courses, Beverages')} {...field} data-testid="input-edit-category-name" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1495,9 +1506,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('business.menu.description', 'Description')}</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Optional description for this category" {...field} data-testid="input-edit-category-description" />
+                      <Textarea placeholder={t('business.menu.optionalDescription', 'Optional description for this category')} {...field} data-testid="input-edit-category-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1508,21 +1519,21 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                 name="displayOrder"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Display Order</FormLabel>
+                    <FormLabel>{t('business.menu.displayOrder', 'Display Order')}</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="1" {...field} data-testid="input-edit-category-order" />
                     </FormControl>
-                    <FormDescription className="text-xs">Lower numbers appear first</FormDescription>
+                    <FormDescription className="text-xs">{t('business.menu.lowerFirst', 'Lower numbers appear first')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowEditCategoryDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={updateCategoryMutation.isPending} data-testid="button-update-category">
-                  {updateCategoryMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  {updateCategoryMutation.isPending ? t('common.saving', 'Saving...') : t('common.saveChanges', 'Save Changes')}
                 </Button>
               </DialogFooter>
             </form>
@@ -1533,26 +1544,25 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showDeleteCategoryDialog} onOpenChange={setShowDeleteCategoryDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Category</DialogTitle>
+            <DialogTitle>{t('business.menu.deleteCategory', 'Delete Category')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{selectedCategory?.name}"?
+              {t('business.menu.deleteCategoryConfirm', 'Are you sure you want to delete')} "{selectedCategory?.name}"?
               {getItemCountForCategory(selectedCategory?.id) > 0 && (
                 <span className="block mt-2 text-amber-600">
-                  Warning: This category has {getItemCountForCategory(selectedCategory?.id)} item(s). 
-                  These items will need to be reassigned to another category.
+                  {t('business.menu.deleteCategoryWarning', 'Warning: This category has')} {getItemCountForCategory(selectedCategory?.id)} {t('business.menu.deleteCategoryItems', 'item(s). These items will need to be reassigned to another category.')}
                 </span>
               )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeleteCategoryDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowDeleteCategoryDialog(false)}>{t('common.cancel', 'Cancel')}</Button>
             <Button 
               variant="destructive" 
               onClick={() => selectedCategory && deleteCategoryMutation.mutate(selectedCategory.id)}
               disabled={deleteCategoryMutation.isPending}
               data-testid="button-confirm-delete-category"
             >
-              {deleteCategoryMutation.isPending ? 'Deleting...' : 'Delete Category'}
+              {deleteCategoryMutation.isPending ? t('common.deleting', 'Deleting...') : t('business.menu.deleteCategoryButton', 'Delete Category')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1561,20 +1571,20 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       <Dialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Multiple Items</DialogTitle>
+            <DialogTitle>{t('business.menu.deleteMultipleItems', 'Delete Multiple Items')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete {selectedItems.size} selected menu item(s)? This action cannot be undone.
+              {t('business.menu.bulkDeleteConfirm', 'Are you sure you want to delete')} {selectedItems.size} {t('business.menu.selectedMenuItems', 'selected menu item(s)? This action cannot be undone.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>{t('common.cancel', 'Cancel')}</Button>
             <Button 
               variant="destructive" 
               onClick={() => bulkDeleteMutation.mutate(Array.from(selectedItems))}
               disabled={bulkDeleteMutation.isPending}
               data-testid="button-confirm-bulk-delete"
             >
-              {bulkDeleteMutation.isPending ? 'Deleting...' : `Delete ${selectedItems.size} Items`}
+              {bulkDeleteMutation.isPending ? t('common.deleting', 'Deleting...') : `${t('common.delete', 'Delete')} ${selectedItems.size} ${t('business.menu.items', 'Items')}`}
             </Button>
           </DialogFooter>
         </DialogContent>

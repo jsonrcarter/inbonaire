@@ -25,26 +25,27 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Plus, X, Car, Home, Bike, Ship, Wrench, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 const RENTAL_CATEGORIES = [
-  { id: "CAR_RENTALS", label: "Cars", icon: Car },
-  { id: "BIKE_RENTALS", label: "Bikes & Scooters", icon: Bike },
-  { id: "BOAT_RENTALS", label: "Boats & Water", icon: Ship },
-  { id: "HOME_RENTALS", label: "Homes & Apartments", icon: Home },
-  { id: "VACATION_HOMES", label: "Vacation Homes", icon: Home },
-  { id: "ROOM_RENTALS", label: "Rooms", icon: Home },
-  { id: "EQUIPMENT_RENTALS", label: "Equipment", icon: Wrench },
-  { id: "EVENT_GEAR", label: "Event Gear", icon: Package },
-  { id: "OTHER_RENTALS", label: "Other", icon: Package },
+  { id: "CAR_RENTALS", labelKey: "business.rental.categoryCars", labelDefault: "Cars", icon: Car },
+  { id: "BIKE_RENTALS", labelKey: "business.rental.categoryBikes", labelDefault: "Bikes & Scooters", icon: Bike },
+  { id: "BOAT_RENTALS", labelKey: "business.rental.categoryBoats", labelDefault: "Boats & Water", icon: Ship },
+  { id: "HOME_RENTALS", labelKey: "business.rental.categoryHomes", labelDefault: "Homes & Apartments", icon: Home },
+  { id: "VACATION_HOMES", labelKey: "business.rental.categoryVacation", labelDefault: "Vacation Homes", icon: Home },
+  { id: "ROOM_RENTALS", labelKey: "business.rental.categoryRooms", labelDefault: "Rooms", icon: Home },
+  { id: "EQUIPMENT_RENTALS", labelKey: "business.rental.categoryEquipment", labelDefault: "Equipment", icon: Wrench },
+  { id: "EVENT_GEAR", labelKey: "business.rental.categoryEventGear", labelDefault: "Event Gear", icon: Package },
+  { id: "OTHER_RENTALS", labelKey: "business.rental.categoryOther", labelDefault: "Other", icon: Package },
 ];
 
-const rentalSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  description: z.string().min(1, "Description is required"),
-  category: z.string().min(1, "Category is required"),
-  dailyRate: z.coerce.number().min(0.01, "Daily rate is required"),
+const createRentalSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(1, t('validation.nameRequired', 'Name is required')),
+  description: z.string().min(1, t('validation.descriptionRequired', 'Description is required')),
+  category: z.string().min(1, t('validation.categoryRequired', 'Category is required')),
+  dailyRate: z.coerce.number().min(0.01, t('validation.dailyRateRequired', 'Daily rate is required')),
   weeklyRate: z.coerce.number().min(0).optional(),
   monthlyRate: z.coerce.number().min(0).optional(),
   depositAmount: z.coerce.number().min(0).optional(),
@@ -80,8 +81,10 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const [newFeature, setNewFeature] = useState("");
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
 
+  const rentalSchema = createRentalSchema(t);
   const form = useForm<z.infer<typeof rentalSchema>>({
     resolver: zodResolver(rentalSchema),
     defaultValues: {
@@ -113,8 +116,8 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
     },
     onSuccess: () => {
       toast({
-        title: "Rental Listed",
-        description: "Your rental listing has been successfully created.",
+        title: t('business.rental.rentalListed', 'Rental Listed'),
+        description: t('business.rental.rentalCreatedSuccess', 'Your rental listing has been successfully created.'),
       });
       form.reset();
       setSelectedFeatures([]);
@@ -122,8 +125,8 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
     },
     onError: (error: any) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to create rental listing.",
+        title: t('common.error', 'Error'),
+        description: error.message || t('business.rental.failedCreateRental', 'Failed to create rental listing.'),
         variant: "destructive",
       });
     },
@@ -162,9 +165,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Listing Name*</FormLabel>
+                <FormLabel>{t('business.rental.listingName', 'Listing Name')}*</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., Toyota RAV4 2023" {...field} />
+                  <Input placeholder={t('business.rental.listingNamePlaceholder', 'e.g., Toyota RAV4 2023')} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -175,17 +178,17 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="category"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Category*</FormLabel>
+                <FormLabel>{t('business.rental.category', 'Category')}*</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
+                      <SelectValue placeholder={t('business.rental.selectCategory', 'Select category')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     {RENTAL_CATEGORIES.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id}>
-                        {cat.label}
+                        {t(cat.labelKey, cat.labelDefault)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -201,10 +204,10 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Description*</FormLabel>
+              <FormLabel>{t('business.rental.description', 'Description')}*</FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder="Describe your rental item, condition, what's included..."
+                  placeholder={t('business.rental.describeRentalItem', 'Describe your rental item, condition, what\'s included...')}
                   rows={4}
                   {...field}
                 />
@@ -216,7 +219,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pricing</CardTitle>
+            <CardTitle className="text-base">{t('business.rental.pricing', 'Pricing')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -225,7 +228,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
                 name="dailyRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Daily Rate ($)*</FormLabel>
+                    <FormLabel>{t('business.rental.dailyRate', 'Daily Rate ($)')}*</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" min="0" placeholder="50.00" {...field} />
                     </FormControl>
@@ -238,7 +241,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
                 name="weeklyRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Weekly Rate ($)</FormLabel>
+                    <FormLabel>{t('business.rental.weeklyRate', 'Weekly Rate ($)')}</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" min="0" placeholder="300.00" {...field} />
                     </FormControl>
@@ -251,7 +254,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
                 name="monthlyRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Monthly Rate ($)</FormLabel>
+                    <FormLabel>{t('business.rental.monthlyRate', 'Monthly Rate ($)')}</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" min="0" placeholder="1000.00" {...field} />
                     </FormControl>
@@ -269,7 +272,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="quantity"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Quantity Available</FormLabel>
+                <FormLabel>{t('business.rental.quantityAvailable', 'Quantity Available')}</FormLabel>
                 <FormControl>
                   <Input type="number" min="1" placeholder="1" {...field} />
                 </FormControl>
@@ -282,7 +285,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="minRentalDays"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Min Rental Days</FormLabel>
+                <FormLabel>{t('business.rental.minRentalDays', 'Min Rental Days')}</FormLabel>
                 <FormControl>
                   <Input type="number" min="1" placeholder="1" {...field} />
                 </FormControl>
@@ -295,7 +298,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="maxRentalDays"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Max Rental Days</FormLabel>
+                <FormLabel>{t('business.rental.maxRentalDays', 'Max Rental Days')}</FormLabel>
                 <FormControl>
                   <Input type="number" min="1" placeholder="30" {...field} />
                 </FormControl>
@@ -310,9 +313,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           name="location"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Pickup/Location</FormLabel>
+              <FormLabel>{t('business.rental.pickupLocation', 'Pickup/Location')}</FormLabel>
               <FormControl>
-                <Input placeholder="e.g., Kralendijk, Bonaire" {...field} />
+                <Input placeholder={t('business.rental.locationPlaceholder', 'e.g., Kralendijk, Bonaire')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -325,9 +328,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           render={({ field }) => (
             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
-                <FormLabel className="text-base">Security Deposit</FormLabel>
+                <FormLabel className="text-base">{t('business.rental.securityDeposit', 'Security Deposit')}</FormLabel>
                 <div className="text-sm text-muted-foreground">
-                  Require a security deposit from renters
+                  {t('business.rental.requireDeposit', 'Require a security deposit from renters')}
                 </div>
               </div>
               <FormControl>
@@ -343,7 +346,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="depositAmount"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Deposit Amount ($)</FormLabel>
+                <FormLabel>{t('business.rental.depositAmount', 'Deposit Amount ($)')}</FormLabel>
                 <FormControl>
                   <Input type="number" step="0.01" min="0" placeholder="200.00" {...field} />
                 </FormControl>
@@ -359,9 +362,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           render={({ field }) => (
             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
-                <FormLabel className="text-base">Insurance</FormLabel>
+                <FormLabel className="text-base">{t('business.rental.insurance', 'Insurance')}</FormLabel>
                 <div className="text-sm text-muted-foreground">
-                  Insurance is included in the rental price
+                  {t('business.rental.insuranceIncluded', 'Insurance is included in the rental price')}
                 </div>
               </div>
               <FormControl>
@@ -377,7 +380,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             name="insuranceFee"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Optional Insurance Fee ($/day)</FormLabel>
+                <FormLabel>{t('business.rental.optionalInsuranceFee', 'Optional Insurance Fee ($/day)')}</FormLabel>
                 <FormControl>
                   <Input type="number" step="0.01" min="0" placeholder="15.00" {...field} />
                 </FormControl>
@@ -388,7 +391,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
         )}
 
         <div className="space-y-3">
-          <FormLabel>Features & Amenities</FormLabel>
+          <FormLabel>{t('business.rental.featuresAmenities', 'Features & Amenities')}</FormLabel>
           <div className="flex flex-wrap gap-2">
             {availableFeatures.map((feature) => (
               <Button
@@ -405,7 +408,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           </div>
           <div className="flex gap-2">
             <Input
-              placeholder="Add custom feature..."
+              placeholder={t('business.rental.addCustomFeature', 'Add custom feature...')}
               value={newFeature}
               onChange={(e) => setNewFeature(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addCustomFeature())}
@@ -433,10 +436,10 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           name="rules"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Rental Rules & Terms</FormLabel>
+              <FormLabel>{t('business.rental.rentalRules', 'Rental Rules & Terms')}</FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder="e.g., No smoking, must be 21+, valid driver's license required..."
+                  placeholder={t('business.rental.rulesPlaceholder', 'e.g., No smoking, must be 21+, valid driver\'s license required...')}
                   rows={3}
                   {...field}
                 />
@@ -452,9 +455,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
           render={({ field }) => (
             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
-                <FormLabel className="text-base">Available for Rent</FormLabel>
+                <FormLabel className="text-base">{t('business.rental.availableForRent', 'Available for Rent')}</FormLabel>
                 <div className="text-sm text-muted-foreground">
-                  Toggle whether this item is currently available
+                  {t('business.rental.toggleAvailability', 'Toggle whether this item is currently available')}
                 </div>
               </div>
               <FormControl>
@@ -471,7 +474,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             className="flex-1"
           >
             {(isSubmitting || createRentalMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create Rental Listing
+            {t('business.rental.createRentalListing', 'Create Rental Listing')}
           </Button>
           <Button
             type="button"
@@ -479,7 +482,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
             onClick={() => { form.reset(); setSelectedFeatures([]); }}
             disabled={isSubmitting}
           >
-            Clear Form
+            {t('business.rental.clearForm', 'Clear Form')}
           </Button>
         </div>
       </form>

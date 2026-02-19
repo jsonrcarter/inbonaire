@@ -19,18 +19,19 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { format } from "date-fns";
 
 interface BusinessManagementTabsProps {
   business: any;
 }
 
-// Deal form schema
-const dealFormSchema = z.object({
-  title: z.string().min(1, "Title is required").max(100, "Title must be 100 characters or less"),
-  description: z.string().min(1, "Description is required").max(500, "Description must be 500 characters or less"),
-  discount: z.string().min(1, "Discount is required"),
-  validUntil: z.string().min(1, "Valid until date is required"),
+// Deal form schema factory
+const createDealFormSchema = (t: (key: string, fallback: string) => string) => z.object({
+  title: z.string().min(1, t('validation.titleRequired', 'Title is required')).max(100, t('validation.titleMaxLength', 'Title must be 100 characters or less')),
+  description: z.string().min(1, t('validation.descriptionRequired', 'Description is required')).max(500, t('validation.descriptionMaxLength', 'Description must be 500 characters or less')),
+  discount: z.string().min(1, t('validation.discountRequired', 'Discount is required')),
+  validUntil: z.string().min(1, t('validation.validUntilRequired', 'Valid until date is required')),
 });
 
 export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps) => {
@@ -39,6 +40,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   const [isDealDialogOpen, setIsDealDialogOpen] = useState(false);
   const [editingDeal, setEditingDeal] = useState<any>(null);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   // Fetch deals for this business
   const { data: deals = [], isLoading: isDealsLoading } = useQuery<any[]>({
@@ -47,6 +49,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   });
 
   // Deal form
+  const dealFormSchema = createDealFormSchema(t);
   const dealForm = useForm<z.infer<typeof dealFormSchema>>({
     resolver: zodResolver(dealFormSchema),
     defaultValues: {
@@ -64,12 +67,12 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
-      toast({ title: "Deal created successfully!" });
+      toast({ title: t('business.management.dealCreated', 'Deal created successfully!') });
       setIsDealDialogOpen(false);
       dealForm.reset();
     },
     onError: () => {
-      toast({ title: "Failed to create deal", variant: "destructive" });
+      toast({ title: t('business.management.failedCreateDeal', 'Failed to create deal'), variant: "destructive" });
     },
   });
 
@@ -80,13 +83,13 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
-      toast({ title: "Deal updated successfully!" });
+      toast({ title: t('business.management.dealUpdated', 'Deal updated successfully!') });
       setIsDealDialogOpen(false);
       setEditingDeal(null);
       dealForm.reset();
     },
     onError: () => {
-      toast({ title: "Failed to update deal", variant: "destructive" });
+      toast({ title: t('business.management.failedUpdateDeal', 'Failed to update deal'), variant: "destructive" });
     },
   });
 
@@ -97,10 +100,10 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
-      toast({ title: "Deal deleted successfully!" });
+      toast({ title: t('business.management.dealDeleted', 'Deal deleted successfully!') });
     },
     onError: () => {
-      toast({ title: "Failed to delete deal", variant: "destructive" });
+      toast({ title: t('business.management.failedDeleteDeal', 'Failed to delete deal'), variant: "destructive" });
     },
   });
 
@@ -127,7 +130,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   };
 
   const handleDeleteDeal = (id: number) => {
-    if (confirm("Are you sure you want to delete this deal?")) {
+    if (confirm(t('business.management.confirmDeleteDeal', 'Are you sure you want to delete this deal?'))) {
       deleteDealMutation.mutate(id);
     }
   };
@@ -143,15 +146,15 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   return (
     <Tabs defaultValue="details" value={activeTab} onValueChange={setActiveTab} className="w-full">
       <TabsList className="grid grid-cols-3 mb-4">
-        <TabsTrigger value="details">Details</TabsTrigger>
-        <TabsTrigger value="front-page">Front Page</TabsTrigger>
-        <TabsTrigger value="advertising">Advertising</TabsTrigger>
+        <TabsTrigger value="details">{t('business.management.details', 'Details')}</TabsTrigger>
+        <TabsTrigger value="front-page">{t('business.management.frontPage', 'Front Page')}</TabsTrigger>
+        <TabsTrigger value="advertising">{t('business.management.advertising', 'Advertising')}</TabsTrigger>
       </TabsList>
       
       {/* Details Tab */}
       <TabsContent value="details" className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Business Details</h2>
+          <h2 className="text-lg font-medium">{t('business.management.businessDetails', 'Business Details')}</h2>
           <Button 
             size="sm" 
             variant="outline"
@@ -159,30 +162,30 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             onClick={() => navigate("/business-profile-edit")}
           >
             <Pencil className="h-4 w-4" />
-            Edit
+            {t('common.edit', 'Edit')}
           </Button>
         </div>
         
         <Card>
           <CardContent className="p-4 space-y-4">
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-1">Business Information</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('business.management.businessInformation', 'Business Information')}</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Email</p>
-                  <p>{business?.email || "Not set"}</p>
+                  <p className="text-sm text-muted-foreground">{t('business.management.email', 'Email')}</p>
+                  <p>{business?.email || t('business.management.notSet', 'Not set')}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Phone</p>
-                  <p>{business?.phone || "Not set"}</p>
+                  <p className="text-sm text-muted-foreground">{t('business.management.phone', 'Phone')}</p>
+                  <p>{business?.phone || t('business.management.notSet', 'Not set')}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Address</p>
-                  <p>{business?.address || "Not set"}</p>
+                  <p className="text-sm text-muted-foreground">{t('business.management.address', 'Address')}</p>
+                  <p>{business?.address || t('business.management.notSet', 'Not set')}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Website</p>
-                  <p>{business?.website || "Not set"}</p>
+                  <p className="text-sm text-muted-foreground">{t('business.management.website', 'Website')}</p>
+                  <p>{business?.website || t('business.management.notSet', 'Not set')}</p>
                 </div>
               </div>
             </div>
@@ -190,29 +193,29 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Separator />
             
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-1">Display Settings</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('business.management.displaySettings', 'Display Settings')}</h3>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="show-menu" className="flex items-center gap-2">
-                    Menu Items
+                    {t('business.management.menuItems', 'Menu Items')}
                   </Label>
                   <Switch id="show-menu" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="show-prices" className="flex items-center gap-2">
-                    Prices
+                    {t('business.management.prices', 'Prices')}
                   </Label>
                   <Switch id="show-prices" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="show-hours" className="flex items-center gap-2">
-                    Business Hours
+                    {t('business.management.businessHours', 'Business Hours')}
                   </Label>
                   <Switch id="show-hours" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="show-reviews" className="flex items-center gap-2">
-                    Customer Reviews
+                    {t('business.management.customerReviews', 'Customer Reviews')}
                   </Label>
                   <Switch id="show-reviews" defaultChecked />
                 </div>
@@ -222,7 +225,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         </Card>
         
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Business Hours</h2>
+          <h2 className="text-lg font-medium">{t('business.management.businessHours', 'Business Hours')}</h2>
           <Button 
             size="sm" 
             variant="outline"
@@ -230,7 +233,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             onClick={() => navigate("/business-profile-edit")}
           >
             <Pencil className="h-4 w-4" />
-            Edit
+            {t('common.edit', 'Edit')}
           </Button>
         </div>
         
@@ -238,47 +241,47 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
           <CardContent className="p-4">
             <div className="space-y-2">
               <div className="flex justify-between py-1">
-                <p className="font-medium">Monday</p>
+                <p className="font-medium">{t('business.management.monday', 'Monday')}</p>
                 <p>9:00 AM - 5:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Tuesday</p>
+                <p className="font-medium">{t('business.management.tuesday', 'Tuesday')}</p>
                 <p>9:00 AM - 5:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Wednesday</p>
+                <p className="font-medium">{t('business.management.wednesday', 'Wednesday')}</p>
                 <p>9:00 AM - 5:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Thursday</p>
+                <p className="font-medium">{t('business.management.thursday', 'Thursday')}</p>
                 <p>9:00 AM - 5:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Friday</p>
+                <p className="font-medium">{t('business.management.friday', 'Friday')}</p>
                 <p>9:00 AM - 5:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Saturday</p>
+                <p className="font-medium">{t('business.management.saturday', 'Saturday')}</p>
                 <p>10:00 AM - 4:00 PM</p>
               </div>
               <div className="flex justify-between py-1">
-                <p className="font-medium">Sunday</p>
-                <p>Closed</p>
+                <p className="font-medium">{t('business.management.sunday', 'Sunday')}</p>
+                <p>{t('common.closed', 'Closed')}</p>
               </div>
             </div>
           </CardContent>
         </Card>
         
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Photos</h2>
+          <h2 className="text-lg font-medium">{t('business.management.photos', 'Photos')}</h2>
           <Button 
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
+            onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
           >
             <Plus className="h-4 w-4" />
-            Add
+            {t('common.add', 'Add')}
           </Button>
         </div>
         
@@ -286,14 +289,14 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
           <div className="aspect-square bg-gray-200 rounded-md">
             <img 
               src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa" 
-              alt="Gallery"
+              alt={t('business.management.galleryImage', 'Gallery')}
               className="w-full h-full object-cover rounded-md"
             />
           </div>
           <div className="aspect-square bg-gray-200 rounded-md">
             <img 
               src="https://images.unsplash.com/photo-1554306297-0c86e837d24b" 
-              alt="Gallery"
+              alt={t('business.management.galleryImage', 'Gallery')}
               className="w-full h-full object-cover rounded-md"
             />
           </div>
@@ -301,10 +304,10 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Button 
               variant="ghost" 
               className="w-full h-full flex flex-col items-center justify-center"
-              onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
+              onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
             >
               <Plus className="h-8 w-8 mb-2 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">Add Photo</span>
+              <span className="text-xs text-muted-foreground">{t('business.management.addPhoto', 'Add Photo')}</span>
             </Button>
           </div>
         </div>
@@ -313,38 +316,38 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
       {/* Front Page Tab */}
       <TabsContent value="front-page" className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Front Page Customization</h2>
+          <h2 className="text-lg font-medium">{t('business.management.frontPageCustomization', 'Front Page Customization')}</h2>
           <Button 
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => toast({ title: "Changes Saved", description: "Your front page settings have been saved successfully." })}
+            onClick={() => toast({ title: t('business.management.changesSaved', 'Changes Saved'), description: t('business.management.frontPageSaved', 'Your front page settings have been saved successfully.') })}
           >
             <Save className="h-4 w-4" />
-            Save Changes
+            {t('business.management.saveChanges', 'Save Changes')}
           </Button>
         </div>
         
         <Card>
           <CardContent className="p-4 space-y-4">
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-3">Menu Editing</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-3">{t('business.management.menuEditing', 'Menu Editing')}</h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="menu-visibility" className="flex items-center gap-2">
-                    Display Menu on Front Page
+                    {t('business.management.displayMenuOnFrontPage', 'Display Menu on Front Page')}
                   </Label>
                   <Switch id="menu-visibility" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="featured-items" className="flex items-center gap-2">
-                    Highlight Featured Items
+                    {t('business.management.highlightFeaturedItems', 'Highlight Featured Items')}
                   </Label>
                   <Switch id="featured-items" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="prices-visibility" className="flex items-center gap-2">
-                    Display Prices
+                    {t('business.management.displayPrices', 'Display Prices')}
                   </Label>
                   <Switch id="prices-visibility" defaultChecked />
                 </div>
@@ -354,19 +357,19 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Separator />
             
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-3">Photo Gallery</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-3">{t('business.management.photoGallery', 'Photo Gallery')}</h3>
               <div className="grid grid-cols-3 gap-2 mb-3">
                 <div className="aspect-square bg-gray-200 rounded-md">
                   <img 
                     src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa" 
-                    alt="Gallery"
+                    alt={t('business.management.galleryImage', 'Gallery')}
                     className="w-full h-full object-cover rounded-md"
                   />
                 </div>
                 <div className="aspect-square bg-gray-200 rounded-md">
                   <img 
                     src="https://images.unsplash.com/photo-1554306297-0c86e837d24b" 
-                    alt="Gallery"
+                    alt={t('business.management.galleryImage', 'Gallery')}
                     className="w-full h-full object-cover rounded-md"
                   />
                 </div>
@@ -374,16 +377,16 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   <Button
                     variant="ghost"
                     className="h-full w-full flex flex-col gap-1"
-                    onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
+                    onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
                   >
                     <Plus className="h-6 w-6" />
-                    <span className="text-xs">Add Photo</span>
+                    <span className="text-xs">{t('business.management.addPhoto', 'Add Photo')}</span>
                   </Button>
                 </div>
               </div>
               <div className="flex items-center justify-between">
                 <Label htmlFor="gallery-visibility" className="flex items-center gap-2">
-                  Display Gallery on Front Page
+                  {t('business.management.displayGalleryOnFrontPage', 'Display Gallery on Front Page')}
                 </Label>
                 <Switch id="gallery-visibility" defaultChecked />
               </div>
@@ -392,29 +395,29 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Separator />
             
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-3">Section Visibility</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-3">{t('business.management.sectionVisibility', 'Section Visibility')}</h3>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="about-visibility" className="flex items-center gap-2">
-                    About Section
+                    {t('business.management.aboutSection', 'About Section')}
                   </Label>
                   <Switch id="about-visibility" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="hours-visibility" className="flex items-center gap-2">
-                    Business Hours
+                    {t('business.management.businessHours', 'Business Hours')}
                   </Label>
                   <Switch id="hours-visibility" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="location-visibility" className="flex items-center gap-2">
-                    Location Map
+                    {t('business.management.locationMap', 'Location Map')}
                   </Label>
                   <Switch id="location-visibility" defaultChecked />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="reviews-visibility" className="flex items-center gap-2">
-                    Customer Reviews
+                    {t('business.management.customerReviews', 'Customer Reviews')}
                   </Label>
                   <Switch id="reviews-visibility" defaultChecked />
                 </div>
@@ -424,13 +427,13 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         </Card>
         
         <div className="mt-4">
-          <h2 className="text-lg font-medium mb-3">Real-time Preview</h2>
+          <h2 className="text-lg font-medium mb-3">{t('business.management.realtimePreview', 'Real-time Preview')}</h2>
           <Card>
             <CardContent className="p-4">
               <div className="bg-gray-100 rounded-md h-64 flex items-center justify-center">
                 <div className="text-center">
                   <Eye className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                  <p className="text-sm text-gray-500">Preview of your front page will appear here</p>
+                  <p className="text-sm text-gray-500">{t('business.management.previewAppearHere', 'Preview of your front page will appear here')}</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -441,11 +444,11 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                       } else if (business?.id) {
                         window.open(`/business/${business.id}`, '_blank');
                       } else {
-                        toast({ title: "Preview Unavailable", description: "Business page is not yet available for preview.", variant: "destructive" });
+                        toast({ title: t('business.management.previewUnavailable', 'Preview Unavailable'), description: t('business.management.previewUnavailableDesc', 'Business page is not yet available for preview.'), variant: "destructive" });
                       }
                     }}
                   >
-                    View Full Preview
+                    {t('business.management.viewFullPreview', 'View Full Preview')}
                   </Button>
                 </div>
               </div>
@@ -457,7 +460,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
       {/* Advertising Tab */}
       <TabsContent value="advertising" className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Special Deals & Offers</h2>
+          <h2 className="text-lg font-medium">{t('business.management.specialDeals', 'Special Deals & Offers')}</h2>
           <Button 
             size="sm" 
             onClick={handleCreateDeal}
@@ -465,7 +468,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             data-testid="button-create-deal"
           >
             <Plus className="h-4 w-4" />
-            Create New Deal
+            {t('business.management.createNewDeal', 'Create New Deal')}
           </Button>
         </div>
         
@@ -473,11 +476,11 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
           <CardContent className="p-4">
             {isDealsLoading ? (
               <div className="text-center py-8">
-                <p className="text-muted-foreground">Loading deals...</p>
+                <p className="text-muted-foreground">{t('business.management.loadingDeals', 'Loading deals...')}</p>
               </div>
             ) : deals.length === 0 ? (
               <div className="text-center py-8">
-                <p className="text-muted-foreground">No deals yet. Create your first special offer!</p>
+                <p className="text-muted-foreground">{t('business.management.noDealsYet', 'No deals yet. Create your first special offer!')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -492,13 +495,13 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                           </p>
                           <div className="flex items-center gap-4 mt-3">
                             <div>
-                              <span className="text-xs text-muted-foreground">Discount: </span>
+                              <span className="text-xs text-muted-foreground">{t('business.management.discount', 'Discount')}: </span>
                               <span className="text-sm font-medium text-green-600 dark:text-green-500">
                                 {deal.discount}
                               </span>
                             </div>
                             <div>
-                              <span className="text-xs text-muted-foreground">Valid Until: </span>
+                              <span className="text-xs text-muted-foreground">{t('business.management.validUntil', 'Valid Until')}: </span>
                               <span className="text-sm font-medium">
                                 {deal.validUntil ? format(new Date(deal.validUntil), 'MMM d, yyyy') : 'N/A'}
                               </span>
@@ -536,7 +539,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         <Dialog open={isDealDialogOpen} onOpenChange={setIsDealDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{editingDeal ? 'Edit Deal' : 'Create New Deal'}</DialogTitle>
+              <DialogTitle>{editingDeal ? t('business.management.editDeal', 'Edit Deal') : t('business.management.createNewDeal', 'Create New Deal')}</DialogTitle>
             </DialogHeader>
             <Form {...dealForm}>
               <form onSubmit={dealForm.handleSubmit(onSubmitDeal)} className="space-y-4">
@@ -545,9 +548,9 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Deal Title *</FormLabel>
+                      <FormLabel>{t('business.management.dealTitle', 'Deal Title')} *</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Happy Hour Special" {...field} data-testid="input-deal-title" />
+                        <Input placeholder={t('business.management.dealTitlePlaceholder', 'e.g., Happy Hour Special')} {...field} data-testid="input-deal-title" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -558,10 +561,10 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Description *</FormLabel>
+                      <FormLabel>{t('business.management.descriptionLabel', 'Description')} *</FormLabel>
                       <FormControl>
                         <Textarea 
-                          placeholder="Describe your special offer..."
+                          placeholder={t('business.management.describeOffer', 'Describe your special offer...')}
                           className="resize-none"
                           rows={3}
                           {...field}
@@ -577,9 +580,9 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   name="discount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Discount/Offer *</FormLabel>
+                      <FormLabel>{t('business.management.discountOffer', 'Discount/Offer')} *</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., 20% OFF, Buy 1 Get 1 Free" {...field} data-testid="input-deal-discount" />
+                        <Input placeholder={t('business.management.discountPlaceholder', 'e.g., 20% OFF, Buy 1 Get 1 Free')} {...field} data-testid="input-deal-discount" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -590,7 +593,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   name="validUntil"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Valid Until *</FormLabel>
+                      <FormLabel>{t('business.management.validUntil', 'Valid Until')} *</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} data-testid="input-deal-valid-until" />
                       </FormControl>
@@ -605,14 +608,14 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                     onClick={() => setIsDealDialogOpen(false)}
                     data-testid="button-cancel-deal"
                   >
-                    Cancel
+                    {t('common.cancel', 'Cancel')}
                   </Button>
                   <Button 
                     type="submit" 
                     disabled={createDealMutation.isPending || updateDealMutation.isPending}
                     data-testid="button-submit-deal"
                   >
-                    {createDealMutation.isPending || updateDealMutation.isPending ? 'Saving...' : editingDeal ? 'Update Deal' : 'Create Deal'}
+                    {createDealMutation.isPending || updateDealMutation.isPending ? t('common.saving', 'Saving...') : editingDeal ? t('business.management.updateDeal', 'Update Deal') : t('business.management.createDeal', 'Create Deal')}
                   </Button>
                 </DialogFooter>
               </form>

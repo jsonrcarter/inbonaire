@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/hooks/use-language';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -27,8 +28,8 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
-const modifierGroupSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+const createModifierGroupSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(2, t('validation.nameMinLength', 'Name must be at least 2 characters')),
   description: z.string().optional(),
   selectionType: z.enum(['single', 'multiple']).default('single'),
   isRequired: z.boolean().default(false),
@@ -37,17 +38,17 @@ const modifierGroupSchema = z.object({
   displayOrder: z.coerce.number().default(0),
 });
 
-type ModifierGroupFormValues = z.infer<typeof modifierGroupSchema>;
+type ModifierGroupFormValues = z.infer<ReturnType<typeof createModifierGroupSchema>>;
 
-const modifierSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+const createModifierSchema = (t: (key: string, fallback: string) => string) => z.object({
+  name: z.string().min(1, t('validation.nameRequired', 'Name is required')),
   priceAdjustment: z.coerce.number().default(0),
   isDefault: z.boolean().default(false),
   isAvailable: z.boolean().default(true),
   displayOrder: z.coerce.number().default(0),
 });
 
-type ModifierFormValues = z.infer<typeof modifierSchema>;
+type ModifierFormValues = z.infer<ReturnType<typeof createModifierSchema>>;
 
 interface ModifierGroupsManagerProps {
   businessId: number;
@@ -55,6 +56,7 @@ interface ModifierGroupsManagerProps {
 
 export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [modifiersOpen, setModifiersOpen] = useState(false);
   const [showAddGroupDialog, setShowAddGroupDialog] = useState(false);
   const [showEditGroupDialog, setShowEditGroupDialog] = useState(false);
@@ -67,6 +69,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
   const [selectedModifier, setSelectedModifier] = useState<any | null>(null);
   const [selectedGroupForModifier, setSelectedGroupForModifier] = useState<any | null>(null);
 
+  const modifierGroupSchema = createModifierGroupSchema(t);
   const groupForm = useForm<ModifierGroupFormValues>({
     resolver: zodResolver(modifierGroupSchema),
     defaultValues: {
@@ -80,6 +83,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
     },
   });
 
+  const modifierSchema = createModifierSchema(t);
   const modifierForm = useForm<ModifierFormValues>({
     resolver: zodResolver(modifierSchema),
     defaultValues: {
@@ -104,10 +108,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/modifier-groups`] });
       setShowAddGroupDialog(false);
       groupForm.reset();
-      toast({ title: "Success", description: "Modifier group created successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.groupCreated', 'Modifier group created successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to create modifier group", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedCreateGroup', 'Failed to create modifier group'), variant: "destructive" });
     },
   });
 
@@ -120,10 +124,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       setShowEditGroupDialog(false);
       setSelectedGroup(null);
       groupForm.reset();
-      toast({ title: "Success", description: "Modifier group updated successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.groupUpdated', 'Modifier group updated successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update modifier group", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedUpdateGroup', 'Failed to update modifier group'), variant: "destructive" });
     },
   });
 
@@ -135,10 +139,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/modifier-groups`] });
       setShowDeleteGroupDialog(false);
       setSelectedGroup(null);
-      toast({ title: "Success", description: "Modifier group deleted successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.groupDeleted', 'Modifier group deleted successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete modifier group", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedDeleteGroup', 'Failed to delete modifier group'), variant: "destructive" });
     },
   });
 
@@ -151,10 +155,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       setShowAddModifierDialog(false);
       setSelectedGroupForModifier(null);
       modifierForm.reset();
-      toast({ title: "Success", description: "Modifier added successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.modifierAdded', 'Modifier added successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to add modifier", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedAddModifier', 'Failed to add modifier'), variant: "destructive" });
     },
   });
 
@@ -167,10 +171,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       setShowEditModifierDialog(false);
       setSelectedModifier(null);
       modifierForm.reset();
-      toast({ title: "Success", description: "Modifier updated successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.modifierUpdated', 'Modifier updated successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update modifier", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedUpdateModifier', 'Failed to update modifier'), variant: "destructive" });
     },
   });
 
@@ -182,10 +186,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/modifier-groups`] });
       setShowDeleteModifierDialog(false);
       setSelectedModifier(null);
-      toast({ title: "Success", description: "Modifier deleted successfully" });
+      toast({ title: t('common.success', 'Success'), description: t('business.modifiers.modifierDeleted', 'Modifier deleted successfully') });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete modifier", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: error.message || t('business.modifiers.failedDeleteModifier', 'Failed to delete modifier'), variant: "destructive" });
     },
   });
 
@@ -261,12 +265,12 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Settings2 className="h-5 w-5" />
-                    Modifier Groups
+                    {t('business.modifiers.modifierGroups', 'Modifier Groups')}
                   </CardTitle>
-                  <CardDescription>Add-ons and customizations for menu items</CardDescription>
+                  <CardDescription>{t('business.modifiers.addOnsDescription', 'Add-ons and customizations for menu items')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline">{modifierGroups.length} groups</Badge>
+                  <Badge variant="outline">{modifierGroups.length} {t('business.modifiers.groups', 'groups')}</Badge>
                   {modifiersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </div>
               </div>
@@ -276,26 +280,26 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
             <CardContent className="pt-0">
               <div className="flex justify-between items-center mb-4">
                 <p className="text-sm text-muted-foreground">
-                  Create options like sizes, toppings, or sides
+                  {t('business.modifiers.createOptionsDesc', 'Create options like sizes, toppings, or sides')}
                 </p>
                 <Button size="sm" onClick={handleAddGroup}>
                   <Plus className="h-4 w-4 mr-2" />
-                  Add Group
+                  {t('business.modifiers.addGroup', 'Add Group')}
                 </Button>
               </div>
               
               {isLoading ? (
-                <p className="text-sm text-muted-foreground text-center py-4">Loading...</p>
+                <p className="text-sm text-muted-foreground text-center py-4">{t('common.loading', 'Loading...')}</p>
               ) : modifierGroups.length === 0 ? (
                 <div className="text-center py-8 border-2 border-dashed rounded-lg">
                   <Settings2 className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-                  <p className="text-sm text-muted-foreground mb-2">No modifier groups yet</p>
+                  <p className="text-sm text-muted-foreground mb-2">{t('business.modifiers.noGroupsYet', 'No modifier groups yet')}</p>
                   <p className="text-xs text-muted-foreground mb-4">
-                    Create groups like "Size", "Toppings", or "Sides"
+                    {t('business.modifiers.createGroupsExample', 'Create groups like "Size", "Toppings", or "Sides"')}
                   </p>
                   <Button variant="outline" size="sm" onClick={handleAddGroup}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Create First Group
+                    {t('business.modifiers.createFirstGroup', 'Create First Group')}
                   </Button>
                 </div>
               ) : (
@@ -308,14 +312,14 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                           <div className="text-left">
                             <p className="font-medium">{group.name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {group.selectionType === 'single' ? 'Choose one' : 'Choose multiple'}
-                              {group.isRequired && ' • Required'}
+                              {group.selectionType === 'single' ? t('business.modifiers.chooseOne', 'Choose one') : t('business.modifiers.chooseMultiple', 'Choose multiple')}
+                              {group.isRequired && ` • ${t('business.modifiers.required', 'Required')}`}
                             </p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 mr-2">
                           <Badge variant="secondary" className="text-xs">
-                            {group.modifiers?.length || 0} options
+                            {group.modifiers?.length || 0} {t('business.modifiers.options', 'options')}
                           </Badge>
                           <Button 
                             variant="ghost" 
@@ -339,7 +343,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                         <div className="space-y-2 mt-2">
                           {(group.modifiers || []).length === 0 ? (
                             <p className="text-sm text-muted-foreground text-center py-3">
-                              No options yet. Add some!
+                              {t('business.modifiers.noOptionsYet', 'No options yet. Add some!')}
                             </p>
                           ) : (
                             (group.modifiers || []).map((modifier: any) => (
@@ -360,10 +364,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                                     </Badge>
                                   )}
                                   {modifier.isDefault && (
-                                    <Badge className="text-xs">Default</Badge>
+                                    <Badge className="text-xs">{t('business.modifiers.default', 'Default')}</Badge>
                                   )}
                                   {!modifier.isAvailable && (
-                                    <Badge variant="secondary" className="text-xs">Unavailable</Badge>
+                                    <Badge variant="secondary" className="text-xs">{t('business.modifiers.unavailable', 'Unavailable')}</Badge>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1">
@@ -394,7 +398,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                             onClick={() => handleAddModifier(group)}
                           >
                             <CirclePlus className="h-4 w-4 mr-2" />
-                            Add Option
+                            {t('business.modifiers.addOption', 'Add Option')}
                           </Button>
                         </div>
                       </AccordionContent>
@@ -410,9 +414,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showAddGroupDialog} onOpenChange={setShowAddGroupDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Modifier Group</DialogTitle>
+            <DialogTitle>{t('business.modifiers.addModifierGroup', 'Add Modifier Group')}</DialogTitle>
             <DialogDescription>
-              Create a group of options customers can choose from
+              {t('business.modifiers.createGroupDesc', 'Create a group of options customers can choose from')}
             </DialogDescription>
           </DialogHeader>
           <Form {...groupForm}>
@@ -422,9 +426,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Group Name *</FormLabel>
+                    <FormLabel>{t('business.modifiers.groupName', 'Group Name')} *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., Size, Toppings, Sides" {...field} />
+                      <Input placeholder={t('business.modifiers.groupNamePlaceholder', 'e.g., Size, Toppings, Sides')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -435,9 +439,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('business.modifiers.descriptionLabel', 'Description')}</FormLabel>
                     <FormControl>
-                      <Input placeholder="Optional description" {...field} />
+                      <Input placeholder={t('business.modifiers.optionalDescription', 'Optional description')} {...field} />
                     </FormControl>
                   </FormItem>
                 )}
@@ -447,7 +451,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="selectionType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Selection Type</FormLabel>
+                    <FormLabel>{t('business.modifiers.selectionType', 'Selection Type')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -455,12 +459,12 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="single">Single choice (choose one)</SelectItem>
-                        <SelectItem value="multiple">Multiple choices (choose many)</SelectItem>
+                        <SelectItem value="single">{t('business.modifiers.singleChoice', 'Single choice (choose one)')}</SelectItem>
+                        <SelectItem value="multiple">{t('business.modifiers.multipleChoices', 'Multiple choices (choose many)')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormDescription className="text-xs">
-                      Single: customer picks one option. Multiple: customer can pick several.
+                      {t('business.modifiers.selectionTypeDesc', 'Single: customer picks one option. Multiple: customer can pick several.')}
                     </FormDescription>
                   </FormItem>
                 )}
@@ -471,8 +475,8 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 render={({ field }) => (
                   <FormItem className="flex items-center justify-between rounded-lg border p-3">
                     <div className="space-y-0.5">
-                      <FormLabel>Required</FormLabel>
-                      <FormDescription className="text-xs">Customer must make a selection</FormDescription>
+                      <FormLabel>{t('business.modifiers.required', 'Required')}</FormLabel>
+                      <FormDescription className="text-xs">{t('business.modifiers.customerMustSelect', 'Customer must make a selection')}</FormDescription>
                     </div>
                     <FormControl>
                       <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -487,7 +491,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                     name="minSelections"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Min Selections</FormLabel>
+                        <FormLabel>{t('business.modifiers.minSelections', 'Min Selections')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="0" {...field} />
                         </FormControl>
@@ -499,7 +503,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                     name="maxSelections"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Max Selections</FormLabel>
+                        <FormLabel>{t('business.modifiers.maxSelections', 'Max Selections')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="1" {...field} />
                         </FormControl>
@@ -510,10 +514,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
               )}
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowAddGroupDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={createGroupMutation.isPending}>
-                  {createGroupMutation.isPending ? 'Creating...' : 'Create Group'}
+                  {createGroupMutation.isPending ? t('common.creating', 'Creating...') : t('business.modifiers.createGroup', 'Create Group')}
                 </Button>
               </DialogFooter>
             </form>
@@ -524,9 +528,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showEditGroupDialog} onOpenChange={setShowEditGroupDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Modifier Group</DialogTitle>
+            <DialogTitle>{t('business.modifiers.editModifierGroup', 'Edit Modifier Group')}</DialogTitle>
             <DialogDescription>
-              Update the group settings
+              {t('business.modifiers.updateGroupSettings', 'Update the group settings')}
             </DialogDescription>
           </DialogHeader>
           <Form {...groupForm}>
@@ -536,7 +540,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Group Name *</FormLabel>
+                    <FormLabel>{t('business.modifiers.groupName', 'Group Name')} *</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -549,7 +553,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('business.modifiers.descriptionLabel', 'Description')}</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -561,7 +565,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="selectionType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Selection Type</FormLabel>
+                    <FormLabel>{t('business.modifiers.selectionType', 'Selection Type')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -569,8 +573,8 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="single">Single choice</SelectItem>
-                        <SelectItem value="multiple">Multiple choices</SelectItem>
+                        <SelectItem value="single">{t('business.modifiers.singleChoice', 'Single choice (choose one)')}</SelectItem>
+                        <SelectItem value="multiple">{t('business.modifiers.multipleChoices', 'Multiple choices (choose many)')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </FormItem>
@@ -582,8 +586,8 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 render={({ field }) => (
                   <FormItem className="flex items-center justify-between rounded-lg border p-3">
                     <div className="space-y-0.5">
-                      <FormLabel>Required</FormLabel>
-                      <FormDescription className="text-xs">Customer must make a selection</FormDescription>
+                      <FormLabel>{t('business.modifiers.required', 'Required')}</FormLabel>
+                      <FormDescription className="text-xs">{t('business.modifiers.customerMustSelect', 'Customer must make a selection')}</FormDescription>
                     </div>
                     <FormControl>
                       <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -593,10 +597,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowEditGroupDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={updateGroupMutation.isPending}>
-                  {updateGroupMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  {updateGroupMutation.isPending ? t('common.saving', 'Saving...') : t('business.management.saveChanges', 'Save Changes')}
                 </Button>
               </DialogFooter>
             </form>
@@ -607,21 +611,21 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showDeleteGroupDialog} onOpenChange={setShowDeleteGroupDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Modifier Group</DialogTitle>
+            <DialogTitle>{t('business.modifiers.deleteModifierGroup', 'Delete Modifier Group')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{selectedGroup?.name}"? This will also remove all its options.
+              {t('business.modifiers.confirmDeleteGroup', 'Are you sure you want to delete this group? This will also remove all its options.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDeleteGroupDialog(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               variant="destructive" 
               onClick={() => deleteGroupMutation.mutate(selectedGroup?.id)}
               disabled={deleteGroupMutation.isPending}
             >
-              {deleteGroupMutation.isPending ? 'Deleting...' : 'Delete'}
+              {deleteGroupMutation.isPending ? t('common.deleting', 'Deleting...') : t('common.delete', 'Delete')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -630,9 +634,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showAddModifierDialog} onOpenChange={setShowAddModifierDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Option to {selectedGroupForModifier?.name}</DialogTitle>
+            <DialogTitle>{t('business.modifiers.addOptionTo', 'Add Option to')} {selectedGroupForModifier?.name}</DialogTitle>
             <DialogDescription>
-              Add a new choice for customers
+              {t('business.modifiers.addNewChoice', 'Add a new choice for customers')}
             </DialogDescription>
           </DialogHeader>
           <Form {...modifierForm}>
@@ -642,9 +646,9 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Option Name *</FormLabel>
+                    <FormLabel>{t('business.modifiers.optionName', 'Option Name')} *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., Small, Extra Cheese, Fries" {...field} />
+                      <Input placeholder={t('business.modifiers.optionNamePlaceholder', 'e.g., Small, Extra Cheese, Fries')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -655,7 +659,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="priceAdjustment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Price Adjustment ($)</FormLabel>
+                    <FormLabel>{t('business.modifiers.priceAdjustment', 'Price Adjustment ($)')}</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -669,7 +673,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                       </div>
                     </FormControl>
                     <FormDescription className="text-xs">
-                      Use positive for extra cost, negative for discount, 0 for no change
+                      {t('business.modifiers.priceAdjustmentDesc', 'Use positive for extra cost, negative for discount, 0 for no change')}
                     </FormDescription>
                   </FormItem>
                 )}
@@ -681,7 +685,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between rounded-lg border p-3">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-sm">Default</FormLabel>
+                        <FormLabel className="text-sm">{t('business.modifiers.default', 'Default')}</FormLabel>
                       </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -695,7 +699,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between rounded-lg border p-3">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-sm">Available</FormLabel>
+                        <FormLabel className="text-sm">{t('business.modifiers.available', 'Available')}</FormLabel>
                       </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -706,10 +710,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowAddModifierDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={createModifierMutation.isPending}>
-                  {createModifierMutation.isPending ? 'Adding...' : 'Add Option'}
+                  {createModifierMutation.isPending ? t('common.adding', 'Adding...') : t('business.modifiers.addOption', 'Add Option')}
                 </Button>
               </DialogFooter>
             </form>
@@ -720,7 +724,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showEditModifierDialog} onOpenChange={setShowEditModifierDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Option</DialogTitle>
+            <DialogTitle>{t('business.modifiers.editOption', 'Edit Option')}</DialogTitle>
           </DialogHeader>
           <Form {...modifierForm}>
             <form onSubmit={modifierForm.handleSubmit((data) => updateModifierMutation.mutate({ id: selectedModifier?.id, data }))} className="space-y-4">
@@ -729,7 +733,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Option Name *</FormLabel>
+                    <FormLabel>{t('business.modifiers.optionName', 'Option Name')} *</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -742,7 +746,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                 name="priceAdjustment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Price Adjustment ($)</FormLabel>
+                    <FormLabel>{t('business.modifiers.priceAdjustment', 'Price Adjustment ($)')}</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -759,7 +763,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between rounded-lg border p-3">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-sm">Default</FormLabel>
+                        <FormLabel className="text-sm">{t('business.modifiers.default', 'Default')}</FormLabel>
                       </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -773,7 +777,7 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between rounded-lg border p-3">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-sm">Available</FormLabel>
+                        <FormLabel className="text-sm">{t('business.modifiers.available', 'Available')}</FormLabel>
                       </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -784,10 +788,10 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setShowEditModifierDialog(false)}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Button>
                 <Button type="submit" disabled={updateModifierMutation.isPending}>
-                  {updateModifierMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  {updateModifierMutation.isPending ? t('common.saving', 'Saving...') : t('business.management.saveChanges', 'Save Changes')}
                 </Button>
               </DialogFooter>
             </form>
@@ -798,21 +802,21 @@ export function ModifierGroupsManager({ businessId }: ModifierGroupsManagerProps
       <Dialog open={showDeleteModifierDialog} onOpenChange={setShowDeleteModifierDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Option</DialogTitle>
+            <DialogTitle>{t('business.modifiers.deleteOption', 'Delete Option')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{selectedModifier?.name}"?
+              {t('business.modifiers.confirmDeleteOption', 'Are you sure you want to delete this option?')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDeleteModifierDialog(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
               variant="destructive" 
               onClick={() => deleteModifierMutation.mutate(selectedModifier?.id)}
               disabled={deleteModifierMutation.isPending}
             >
-              {deleteModifierMutation.isPending ? 'Deleting...' : 'Delete'}
+              {deleteModifierMutation.isPending ? t('common.deleting', 'Deleting...') : t('common.delete', 'Delete')}
             </Button>
           </DialogFooter>
         </DialogContent>

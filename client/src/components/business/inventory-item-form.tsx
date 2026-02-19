@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -24,18 +24,20 @@ import { Camera, Loader2 } from "lucide-react";
 import { InventoryItem } from "@/types/inventory";
 import { useLanguage } from "@/hooks/use-language";
 
-// Form validation schema
-const formSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  category: z.string().min(1, "Category is required"),
-  currentStock: z.coerce.number().int().min(0, "Stock must be a positive number"),
-  minStockThreshold: z.coerce.number().int().min(0, "Threshold must be a positive number"),
+// Form validation schema factory
+const createFormSchema = (t: (key: string, defaultValue: string) => string) => z.object({
+  name: z.string().min(1, t('business.inventory.validation.nameRequired', 'Name is required')),
+  category: z.string().min(1, t('business.inventory.validation.categoryRequired', 'Category is required')),
+  currentStock: z.coerce.number().int().min(0, t('business.inventory.validation.stockPositive', 'Stock must be a positive number')),
+  minStockThreshold: z.coerce.number().int().min(0, t('business.inventory.validation.thresholdPositive', 'Threshold must be a positive number')),
   supplier: z.string().optional(),
-  price: z.coerce.number().min(0, "Price must be a positive number").optional(),
+  price: z.coerce.number().min(0, t('business.inventory.validation.pricePositive', 'Price must be a positive number')).optional(),
   barcode: z.string().optional(),
   sku: z.string().optional(),
   notes: z.string().optional(),
 });
+
+const formSchema = createFormSchema((key, defaultValue) => defaultValue);
 
 interface InventoryItemFormProps {
   initialData?: InventoryItem | null;
@@ -51,9 +53,10 @@ export const InventoryItemForm = ({
   isSubmitting
 }: InventoryItemFormProps) => {
   const { t } = useLanguage();
+  const localizedSchema = useMemo(() => createFormSchema(t), [t]);
   // Set up form with react-hook-form and zod validation
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(localizedSchema),
     defaultValues: {
       name: initialData?.name || "",
       category: initialData?.category || "OTHER",

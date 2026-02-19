@@ -241,9 +241,9 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                         <Coins className="h-5 w-5 text-yellow-600" />
                       </div>
                       <div>
-                        <p className="font-medium">{pkg.amount} Advertisement Credits</p>
+                        <p className="font-medium">{pkg.amount} {t('business.dashboard.advertisementCredits.credits', 'Advertisement Credits')}</p>
                         {pkg.bonus > 0 && (
-                          <p className="text-sm text-green-600">+{pkg.bonus} bonus!</p>
+                          <p className="text-sm text-green-600">+{pkg.bonus} {t('business.dashboard.advertisementCredits.bonus', 'bonus!')}</p>
                         )}
                       </div>
                     </div>
@@ -251,7 +251,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                       <p className="text-lg font-bold">${pkg.price}</p>
                       {pkg.bonus > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          {(pkg.amount + pkg.bonus)} total
+                          {(pkg.amount + pkg.bonus)} {t('business.dashboard.advertisementCredits.total', 'total')}
                         </p>
                       )}
                     </div>
@@ -461,7 +461,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                         id="campaignName"
                         value={campaignForm.name}
                         onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })}
-                        placeholder="Summer Sale Promotion"
+                        placeholder={t("business.qredit.campaignNamePlaceholder", "Summer Sale Promotion")}
                       />
                     </div>
                     <div className="space-y-2">

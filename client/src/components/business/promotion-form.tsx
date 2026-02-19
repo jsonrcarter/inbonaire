@@ -40,7 +40,7 @@ export const PromotionForm = ({ onSubmit, isLoading }) => {
         <Label htmlFor="title">{t('promotion.title', 'Title')}</Label>
         <Input
           id="title"
-          {...register("title", { required: "Title is required" })}
+          {...register("title", { required: t('business.promotion.titleRequired', 'Title is required') })}
           placeholder={t('promotion.titlePlaceholder', 'Enter promotion title')}
         />
         {errors.title && (
@@ -52,7 +52,7 @@ export const PromotionForm = ({ onSubmit, isLoading }) => {
         <Label htmlFor="description">{t('promotion.description', 'Description')}</Label>
         <Textarea
           id="description"
-          {...register("description", { required: "Description is required" })}
+          {...register("description", { required: t('business.promotion.descriptionRequired', 'Description is required') })}
           placeholder={t('promotion.descriptionPlaceholder', 'Enter promotion details')}
         />
         {errors.description && (
