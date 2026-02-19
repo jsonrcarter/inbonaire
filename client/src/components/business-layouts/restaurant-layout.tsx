@@ -1060,6 +1060,7 @@ export function RestaurantLayout({
       {/* Special Offers Section */}
       <SpecialOfferSection
         businessId={business.id}
+        businessName={business.name}
         businessType="RESTAURANT"
         isOwner={isOwner}
       />

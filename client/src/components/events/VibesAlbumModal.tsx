@@ -673,87 +673,86 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                 )}
               </div>
 
-              {/* Caption and Info - BELOW the photo */}
-              <div className="px-4 sm:px-6 pb-6 pt-2 max-w-2xl mx-auto w-full space-y-3">
-                {selectedPhoto.caption && (
-                  <p className="text-white text-base sm:text-lg font-medium text-center">
-                    {selectedPhoto.caption}
-                  </p>
-                )}
+              {/* Caption and Info - BELOW the photo on a visible panel */}
+              <div className="px-4 sm:px-6 pb-6 pt-3 max-w-2xl mx-auto w-full">
+                <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 space-y-3 border border-white/20">
+                  {selectedPhoto.caption && (
+                    <p className="text-white text-base sm:text-lg font-semibold text-center drop-shadow-sm">
+                      {selectedPhoto.caption}
+                    </p>
+                  )}
 
-                <div className="flex items-center justify-center gap-6 text-white/80 text-sm">
-                  <div className="flex items-center gap-1.5">
-                    <Heart className="h-4 w-4" />
-                    <span>{selectedPhoto.likeCount} likes</span>
+                  <div className="flex items-center justify-center gap-6 text-white text-sm font-medium">
+                    <div className="flex items-center gap-1.5">
+                      <Heart className="h-4 w-4 text-pink-400" />
+                      <span>{selectedPhoto.likeCount} likes</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Eye className="h-4 w-4 text-blue-400" />
+                      <span>{selectedPhoto.viewCount} views</span>
+                    </div>
+                    <div className="text-white/70 text-xs">
+                      {selectedPhotoIndex !== null && album?.photos && 
+                        `${selectedPhotoIndex + 1} of ${album.photos.length}`
+                      }
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Eye className="h-4 w-4" />
-                    <span>{selectedPhoto.viewCount} views</span>
-                  </div>
-                  <div className="text-white/50">
-                    {selectedPhotoIndex !== null && album?.photos && 
-                      `${selectedPhotoIndex + 1} of ${album.photos.length}`
-                    }
-                  </div>
+
+                  {selectedPhoto.id >= 0 && (
+                    <div className="flex items-center justify-center gap-3 pt-1">
+                      <Button
+                        size="sm"
+                        onClick={() => likeMutation.mutate(selectedPhoto.id)}
+                        disabled={likeMutation.isPending}
+                        className="bg-pink-500 hover:bg-pink-600 text-white border-0 shadow-md"
+                        data-testid={`button-like-photo-${selectedPhoto.id}`}
+                      >
+                        <Heart className="h-4 w-4 mr-1.5" />
+                        Like
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => flagMutation.mutate({ photoId: selectedPhoto.id, reason: 'INAPPROPRIATE' })}
+                        disabled={flagMutation.isPending}
+                        className="bg-amber-500 hover:bg-amber-600 text-white border-0 shadow-md"
+                        data-testid={`button-flag-photo-${selectedPhoto.id}`}
+                      >
+                        <Flag className="h-4 w-4 mr-1.5" />
+                        Report
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => deleteMutation.mutate(selectedPhoto.id)}
+                        disabled={deleteMutation.isPending}
+                        className="bg-red-600 hover:bg-red-700 text-white border-0 shadow-md"
+                        data-testid={`button-delete-photo-${selectedPhoto.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1.5" />
+                        Delete
+                      </Button>
+                    </div>
+                  )}
+
+                  {selectedPhoto.uploader ? (
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <Avatar className="h-6 w-6 border-2 border-white/50">
+                        {selectedPhoto.uploader.profilePhotoUrl && (
+                          <AvatarImage src={selectedPhoto.uploader.profilePhotoUrl} alt={selectedPhoto.uploader.username} />
+                        )}
+                        <AvatarFallback className="text-[10px] bg-white/30 text-white font-bold">
+                          {(selectedPhoto.uploader.fullName || selectedPhoto.uploader.username).charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm text-white font-medium">
+                        {selectedPhoto.uploader.fullName || selectedPhoto.uploader.username}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-white/60 text-center font-medium">
+                      {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Event Attendee"}
+                    </p>
+                  )}
                 </div>
-
-                {selectedPhoto.id >= 0 && (
-                  <div className="flex items-center justify-center gap-2 pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => likeMutation.mutate(selectedPhoto.id)}
-                      disabled={likeMutation.isPending}
-                      className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
-                      data-testid={`button-like-photo-${selectedPhoto.id}`}
-                    >
-                      <Heart className="h-4 w-4 mr-1.5" />
-                      Like
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => flagMutation.mutate({ photoId: selectedPhoto.id, reason: 'INAPPROPRIATE' })}
-                      disabled={flagMutation.isPending}
-                      className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
-                      data-testid={`button-flag-photo-${selectedPhoto.id}`}
-                    >
-                      <Flag className="h-4 w-4 mr-1.5" />
-                      Flag
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => deleteMutation.mutate(selectedPhoto.id)}
-                      disabled={deleteMutation.isPending}
-                      className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
-                      data-testid={`button-delete-photo-${selectedPhoto.id}`}
-                    >
-                      <Trash2 className="h-4 w-4 mr-1.5" />
-                      Delete
-                    </Button>
-                  </div>
-                )}
-
-                {selectedPhoto.uploader ? (
-                  <div className="flex items-center justify-center gap-2 pt-1">
-                    <Avatar className="h-6 w-6 border border-white/30">
-                      {selectedPhoto.uploader.profilePhotoUrl && (
-                        <AvatarImage src={selectedPhoto.uploader.profilePhotoUrl} alt={selectedPhoto.uploader.username} />
-                      )}
-                      <AvatarFallback className="text-[10px] bg-white/20 text-white">
-                        {(selectedPhoto.uploader.fullName || selectedPhoto.uploader.username).charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-xs text-white/70">
-                      {selectedPhoto.uploader.fullName || selectedPhoto.uploader.username}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-xs text-white/40 text-center">
-                    {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Event Attendee"}
-                  </p>
-                )}
               </div>
             </div>
           </DialogContent>

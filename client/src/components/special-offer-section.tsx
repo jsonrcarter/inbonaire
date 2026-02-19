@@ -9,9 +9,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Sparkles, Pencil, Clock, Wine } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+import { useCartStore } from "@/lib/cart-store";
 
 interface SpecialOfferSectionProps {
   businessId: number;
+  businessName?: string;
   businessType: string;
   isOwner?: boolean;
   onCheckAvailability?: (deal: Deal) => void;
@@ -120,6 +122,7 @@ function HappyHourCard({ listing, onClick }: { listing: HappyHourListing; onClic
 
 export function SpecialOfferSection({
   businessId,
+  businessName: propBusinessName,
   businessType,
   isOwner = false,
   onCheckAvailability
@@ -127,6 +130,7 @@ export function SpecialOfferSection({
   const { toast } = useToast();
   const { user } = useAuth();
   const { t } = useLanguage();
+  const cartStore = useCartStore();
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -182,6 +186,35 @@ export function SpecialOfferSection({
   };
 
   const handleAddToCart = () => {
+    if (!selectedDeal) return;
+    const dealPrice = selectedDeal.dealPrice ? Number(selectedDeal.dealPrice) : 0;
+    const dealName = selectedDeal.title || 'Special Offer';
+    const bName = selectedDeal.business?.name || propBusinessName || 'Business';
+
+    const { needsWarning, currentBusinessName } = cartStore.needsBusinessSwitchWarning(businessId);
+    if (needsWarning) {
+      const confirmed = window.confirm(
+        `You have items from ${currentBusinessName} in your cart. Adding this offer will clear your current cart. Continue?`
+      );
+      if (!confirmed) return;
+      cartStore.clearCart();
+    }
+
+    cartStore.addItem({
+      menuItemId: -(selectedDeal.id),
+      name: dealName,
+      price: dealPrice,
+      quantity: 1,
+      businessId: businessId,
+      businessName: bName,
+      imageUrl: selectedDeal.imageUrl,
+      notes: `Special Offer: ${dealName}`,
+    });
+
+    toast({
+      title: t('businessProfile.addedToCart', 'Added to Cart'),
+      description: `${dealName} - $${dealPrice.toFixed(2)}`,
+    });
     setIsDetailOpen(false);
   };
 

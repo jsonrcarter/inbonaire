@@ -485,6 +485,7 @@ export function RetailLayout({
         <div className="order-1 sm:order-2">
           <SpecialOfferSection
             businessId={business.id}
+            businessName={business.name}
             businessType="SHOP"
             isOwner={isOwner}
           />

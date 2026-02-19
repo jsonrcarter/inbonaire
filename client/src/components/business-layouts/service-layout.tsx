@@ -677,6 +677,7 @@ export function ServiceLayout({
       <div className="order-1 md:order-5">
       <SpecialOfferSection
         businessId={business.id}
+        businessName={business.name}
         businessType="SERVICE"
         isOwner={isOwner}
         onCheckAvailability={(deal) => {
