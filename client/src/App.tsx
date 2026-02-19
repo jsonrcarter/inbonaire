@@ -63,7 +63,6 @@ import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
 import StartTabPage from '@/pages/start-tab-page';
 import WishlistPage from '@/pages/wishlist-page';
-import PricingReportPage from '@/pages/pricing-report-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -174,7 +173,6 @@ export default function App() {
                               <ProtectedRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <ProtectedRoute path="/support-dashboard" component={SupportDashboardPage} />
                               <Route path="/teams" component={TeamsDashboardPage} />
-                              <Route path="/pricing-report" component={PricingReportPage} />
                               <Route component={NotFound} />
                             </Switch>
                             <BottomNavigation />
