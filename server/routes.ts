@@ -23,7 +23,7 @@ import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampai
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
 import { SubscriptionService } from './subscription-service';
-import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
+import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 import { translateText, detectLanguage, getTranslationCacheStats, clearTranslationCache, SUPPORTED_LANGUAGES } from './translation';
@@ -9287,20 +9287,36 @@ app.post("/api/business/setup", async (req, res) => {
         subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
       }
 
+      // Enforce minimum order amount
+      if (subtotal < PRICING.MINIMUM_ORDER_AMOUNT) {
+        return res.status(400).json({ 
+          error: `Minimum order amount is $${PRICING.MINIMUM_ORDER_AMOUNT.toFixed(2)}`,
+          minimumAmount: PRICING.MINIMUM_ORDER_AMOUNT,
+          currentSubtotal: subtotal
+        });
+      }
+
       const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
       
-      // Calculate transaction fee based on payment method
-      // Cash payments = in-person rate, Card/InWallet/Pool = online rate
+      // Calculate fees using tiered pricing model
       const isInPersonPayment = paymentMethod === 'cash';
-      const orderSubtotalWithFees = subtotal + deliveryFee;
-      const transactionFee = isInPersonPayment
-        ? TRANSACTION_FEES.IN_PERSON.percentageFee * orderSubtotalWithFees + TRANSACTION_FEES.IN_PERSON.fixedFee
-        : (orderSubtotalWithFees < TRANSACTION_FEES.ONLINE_ORDERS.threshold
-            ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
-            : TRANSACTION_FEES.ONLINE_ORDERS.percentageFee * orderSubtotalWithFees + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee);
+      let transactionFee: number;
+      let consumerServiceFee = 0;
+      let platformFeePercent = 0;
+      let platformFeeAmount = 0;
+
+      if (isInPersonPayment) {
+        transactionFee = calculateInPersonFee(subtotal + deliveryFee);
+      } else {
+        const fees = calculateOnlineOrderFees(subtotal);
+        platformFeePercent = fees.platformFeePercent;
+        platformFeeAmount = fees.platformFeeAmount;
+        consumerServiceFee = fees.consumerServiceFee;
+        transactionFee = 0;
+      }
       
-      const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee;
+      const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee;
 
       // Handle wallet payment validation and deduction
       let walletPaymentProcessed = false;
@@ -9352,9 +9368,9 @@ app.post("/api/business/setup", async (req, res) => {
         subtotal: subtotal.toFixed(2),
         taxAmount: taxAmount.toFixed(2),
         deliveryFee: deliveryFee.toFixed(2),
-        transactionFee: transactionFee.toFixed(2),
+        transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
         totalAmount: totalAmount.toFixed(2),
-        paymentMethod: paymentMethod || 'card',
+        paymentMethod: paymentMethod || 'wallet',
         specialInstructions,
         deliveryAddress,
         isGroupOrder: !!isGroupOrder,
@@ -9536,9 +9552,10 @@ app.post("/api/business/setup", async (req, res) => {
           paymentStatus: 'PAID'
         });
 
-        // Create payment record
-        const platformFee = 3.50;
-        const merchantAmount = parseFloat(order.totalAmount) - platformFee;
+        // Create payment record using tiered platform fee
+        const orderSubtotal = parseFloat(order.subtotal || '0');
+        const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
+        const merchantAmount = orderSubtotal - platformFee;
 
         await storage.createPayment({
           orderId: order.id,
@@ -9595,7 +9612,8 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
-      const userTotal = subtotal + taxAmount;
+      const groupServiceFee = calculateConsumerServiceFee(subtotal);
+      const userTotal = subtotal + taxAmount + groupServiceFee;
 
       // Create individual order for this user
       const orderNumber = `GRP-${mainOrder.orderNumber}-${currentMembers.length + 1}`;
@@ -9607,7 +9625,8 @@ app.post("/api/business/setup", async (req, res) => {
         serviceType: mainOrder.serviceType,
         subtotal: subtotal.toFixed(2),
         taxAmount: taxAmount.toFixed(2),
-        deliveryFee: '0.00', // No delivery fee for group members
+        deliveryFee: '0.00',
+        transactionFee: groupServiceFee.toFixed(2),
         totalAmount: userTotal.toFixed(2),
         isGroupOrder: true,
         groupOrderToken,
@@ -12418,12 +12437,11 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ error: 'Sender not found' });
       }
 
-      // Calculate transaction fee using shared pricing logic
-      // Gift payments are treated as online transactions (not in-person)
+      // Calculate fees using tiered pricing model
+      // Gift payments use the consumer service fee only (wallet-only)
       const subtotal = parseFloat(giftValue);
-      const transactionFee = subtotal < TRANSACTION_FEES.ONLINE_ORDERS.threshold
-        ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
-        : (TRANSACTION_FEES.ONLINE_ORDERS.percentageFee / 100) * subtotal + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee;
+      const consumerServiceFee = calculateConsumerServiceFee(subtotal);
+      const transactionFee = consumerServiceFee;
       
       const totalAmount = subtotal + transactionFee;
 
@@ -18053,8 +18071,8 @@ app.post("/api/business/setup", async (req, res) => {
   const payQrPaymentSchema = z.object({
     qrCode: z.string().min(1, 'QR code is required'),
     sessionToken: z.string().min(1, 'Session token is required. Please scan the QR code first.'),
-    paymentMethod: z.enum(['wallet', 'card'], { 
-      errorMap: () => ({ message: 'Payment method must be wallet or card' })
+    paymentMethod: z.enum(['wallet'], { 
+      errorMap: () => ({ message: 'QR payments must use inWallet' })
     })
   });
 
@@ -18426,7 +18444,8 @@ app.post("/api/business/setup", async (req, res) => {
   const payPoolSchema = z.object({
     paymentMethod: z.enum(['wallet', 'card', 'cash'], {
       errorMap: () => ({ message: 'Payment method must be wallet, card, or cash' })
-    })
+    }),
+    isPOS: z.boolean().optional().default(false)
   });
 
   // Create/Open a payment pool (start a tab)

@@ -1,9 +1,12 @@
 /**
  * inBonaire Platform Pricing Configuration
+ * Version: 2026 Wallet-Only App + Flexible POS
  * All monetary values are in USD
  */
 
 export const PRICING = {
+  MINIMUM_ORDER_AMOUNT: 2.50,
+
   /**
    * Tax Rates (Bonaire)
    * Source: Bonaire expenditure tax regulations
@@ -15,20 +18,54 @@ export const PRICING = {
   },
 
   /**
-   * Transaction Fees
+   * Consumer App Payment Rules
+   * Consumer accounts can ONLY pay via inWallet (preloaded funds).
+   * Direct card payments are NOT available for consumer app orders.
+   */
+  PAYMENT_RULES: {
+    CONSUMER_APP: {
+      allowedMethods: ['wallet'] as const,
+      description: "Consumer account users can only purchase and process payments via in-wallet credits (preloaded funds). Direct card payments are not available in the app."
+    },
+    BUSINESS_POS: {
+      allowedMethods: ['cash', 'card', 'qr', 'wallet', 'contactless'] as const,
+      description: "Businesses retain full flexibility for in-person transactions via POS terminal."
+    }
+  },
+
+  /**
+   * App Transaction Fees (Consumer Online Orders — Wallet-Only)
+   * 
+   * Platform Fee (paid by business):
+   *   - Sliding scale: 10% for orders under $15
+   *   - Decreases by 0.1% for every $1 above $15
+   *   - Floors at 6.5% (reached at $50 and stays there)
+   * 
+   * Consumer Service Fee (paid by consumer):
+   *   - Under $15: $0.50
+   *   - $15 – $49.99: $0.75
+   *   - $50+: $1.00
    */
   TRANSACTION_FEES: {
-    IN_PERSON: {
-      percentageFee: 1.9, // 1.9%
-      fixedFee: 0.10, // $0.10
-      description: "Applied to all in-person transactions processed through the Teams POS app"
-    },
     ONLINE_ORDERS: {
-      minimumFee: 0, // No minimum fee
-      percentageFee: 5.0, // 5% flat
-      fixedFee: 0, // No fixed fee
-      threshold: 0, // No threshold
-      description: "Flat 5% fee on all online orders"
+      platformFee: {
+        basePercent: 10.0,
+        reductionPerDollar: 0.1,
+        reductionStartsAt: 15,
+        minimumPercent: 6.5,
+        description: "Sliding scale: 10% under $15, drops 0.1% per $1 above $15, floors at 6.5% at $50+"
+      },
+      consumerServiceFee: [
+        { maxSubtotal: 14.99, fee: 0.50 },
+        { maxSubtotal: 49.99, fee: 0.75 },
+        { maxSubtotal: Infinity, fee: 1.00 }
+      ],
+      description: "Platform fee deducted from business payout. Service fee added to consumer total at checkout."
+    },
+    IN_PERSON: {
+      percentageFee: 2.8,
+      fixedFee: 0.15,
+      description: "Applied to all in-person transactions processed through the Teams POS app"
     }
   },
 
@@ -37,7 +74,7 @@ export const PRICING = {
    */
   SUBSCRIPTIONS: {
     BUSINESS_ACCOUNT: {
-      monthlyCost: 35, // $35/month
+      monthlyCost: 35,
       firstMonthFree: true,
       name: "Business Account",
       description: "Includes business dashboard, analytics, menu management, and profile listing",
@@ -50,7 +87,7 @@ export const PRICING = {
       ]
     },
     INBONAIRE_TEAMS: {
-      monthlyCost: 65, // $65/month
+      monthlyCost: 65,
       firstMonthFree: true,
       name: "inBonaire Teams",
       description: "Includes full POS system, order management, and restaurant tools",
@@ -65,7 +102,7 @@ export const PRICING = {
       ]
     },
     HAPPY_HOUR_CLUB: {
-      monthlyCost: 80, // $80/month
+      monthlyCost: 80,
       firstMonthFree: false,
       name: "Happy Hour Club",
       description: "Premium promotional visibility in Happy Hour Club section",
@@ -84,8 +121,8 @@ export const PRICING = {
    */
   ADVERTISING: {
     WEEKLY_SPECIAL: {
-      cost: 27, // $27
-      duration: 7, // days
+      cost: 27,
+      duration: 7,
       durationLabel: "1 week",
       name: "Weekly Special",
       description: "Promote limited-time offers or menu items in weekly highlight section",
@@ -97,8 +134,8 @@ export const PRICING = {
       ]
     },
     MONTHLY_BANNER: {
-      cost: 95, // $95
-      duration: 30, // days
+      cost: 95,
+      duration: 30,
       durationLabel: "1 month",
       name: "Monthly Banner",
       description: "High-visibility banner promotion across app sections",
@@ -113,26 +150,90 @@ export const PRICING = {
   }
 } as const;
 
-// Export TRANSACTION_FEES separately for convenience
 export const TRANSACTION_FEES = PRICING.TRANSACTION_FEES;
 
 /**
- * Calculate transaction fee for in-person payments
- * Formula: (amount * 1.9%) + $0.10
+ * Calculate the sliding platform fee percentage for a given subtotal.
+ * - 10% for subtotals under $15
+ * - Drops by 0.1% for every $1 above $15
+ * - Floors at 6.5% (reached at $50+)
  */
-export function calculateInPersonFee(amount: number): number {
-  const { percentageFee, fixedFee } = PRICING.TRANSACTION_FEES.IN_PERSON;
-  return (amount * (percentageFee / 100)) + fixedFee;
+export function getPlatformFeePercent(subtotal: number): number {
+  const { basePercent, reductionPerDollar, reductionStartsAt, minimumPercent } = PRICING.TRANSACTION_FEES.ONLINE_ORDERS.platformFee;
+  
+  if (subtotal < reductionStartsAt) {
+    return basePercent;
+  }
+  
+  const dollarsAboveThreshold = subtotal - reductionStartsAt;
+  const reduction = dollarsAboveThreshold * reductionPerDollar;
+  const percent = basePercent - reduction;
+  
+  return Math.max(minimumPercent, parseFloat(percent.toFixed(1)));
 }
 
 /**
- * Calculate transaction fee for online orders
- * - Flat 5% fee on all online orders
+ * Calculate the platform fee amount (paid by business, deducted from payout)
+ */
+export function calculatePlatformFee(subtotal: number): { percent: number; amount: number } {
+  const percent = getPlatformFeePercent(subtotal);
+  const amount = parseFloat((subtotal * (percent / 100)).toFixed(2));
+  return { percent, amount };
+}
+
+/**
+ * Calculate the consumer service fee (paid by consumer, added at checkout)
+ */
+export function calculateConsumerServiceFee(subtotal: number): number {
+  const tiers = PRICING.TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee;
+  for (const tier of tiers) {
+    if (subtotal <= tier.maxSubtotal) {
+      return tier.fee;
+    }
+  }
+  return tiers[tiers.length - 1].fee;
+}
+
+/**
+ * Calculate full online order fee breakdown
+ */
+export function calculateOnlineOrderFees(subtotal: number): {
+  subtotal: number;
+  platformFeePercent: number;
+  platformFeeAmount: number;
+  consumerServiceFee: number;
+  consumerTotal: number;
+  vendorPayout: number;
+  platformRevenue: number;
+} {
+  const { percent: platformFeePercent, amount: platformFeeAmount } = calculatePlatformFee(subtotal);
+  const consumerServiceFee = calculateConsumerServiceFee(subtotal);
+  
+  return {
+    subtotal,
+    platformFeePercent,
+    platformFeeAmount,
+    consumerServiceFee,
+    consumerTotal: parseFloat((subtotal + consumerServiceFee).toFixed(2)),
+    vendorPayout: parseFloat((subtotal - platformFeeAmount).toFixed(2)),
+    platformRevenue: parseFloat((platformFeeAmount + consumerServiceFee).toFixed(2))
+  };
+}
+
+/**
+ * Calculate transaction fee for in-person POS payments
+ * Formula: (amount * 2.8%) + $0.15
+ */
+export function calculateInPersonFee(amount: number): number {
+  const { percentageFee, fixedFee } = PRICING.TRANSACTION_FEES.IN_PERSON;
+  return parseFloat(((amount * (percentageFee / 100)) + fixedFee).toFixed(2));
+}
+
+/**
+ * Legacy compatibility: Calculate online fee (returns platform fee amount)
  */
 export function calculateOnlineFee(amount: number): number {
-  const { percentageFee } = PRICING.TRANSACTION_FEES.ONLINE_ORDERS;
-  
-  return amount * (percentageFee / 100);
+  return calculatePlatformFee(amount).amount;
 }
 
 /**
@@ -143,12 +244,20 @@ export function calculateTotalWithFee(amount: number, isInPerson: boolean): {
   fee: number;
   total: number;
 } {
-  const fee = isInPerson ? calculateInPersonFee(amount) : calculateOnlineFee(amount);
+  if (isInPerson) {
+    const fee = calculateInPersonFee(amount);
+    return {
+      subtotal: amount,
+      fee,
+      total: parseFloat((amount + fee).toFixed(2))
+    };
+  }
   
+  const fees = calculateOnlineOrderFees(amount);
   return {
     subtotal: amount,
-    fee: parseFloat(fee.toFixed(2)),
-    total: parseFloat((amount + fee).toFixed(2))
+    fee: fees.consumerServiceFee,
+    total: fees.consumerTotal
   };
 }
 
@@ -166,10 +275,8 @@ export function calculateNextBillingDate(registrationDate: Date, isNewAccount: b
   const nextBilling = new Date(registrationDate);
   
   if (isNewAccount) {
-    // First month free - billing starts after 30 days
     nextBilling.setDate(nextBilling.getDate() + 30);
   } else {
-    // Regular billing - next month
     nextBilling.setMonth(nextBilling.getMonth() + 1);
   }
   

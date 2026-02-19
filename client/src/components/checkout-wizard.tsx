@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -119,8 +120,10 @@ const generatePoolCode = (): string => {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 };
 
+const MINIMUM_ORDER_AMOUNT = PRICING.MINIMUM_ORDER_AMOUNT;
+
 const calculateTransactionFee = (amount: number): number => {
-  return Math.round((amount * 0.019 + 0.10) * 100) / 100;
+  return calculateConsumerServiceFee(amount);
 };
 
 type OrderType = 'dine-in' | 'takeout' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
@@ -512,7 +515,7 @@ export function CheckoutWizard({
     return types.filter(t => t.available);
   }, [capabilities, isBusinessPOS, user?.role]);
   
-  const canProceedFromSummary = items.length > 0;
+  const canProceedFromSummary = items.length > 0 && (isBusinessPOS || subtotal >= MINIMUM_ORDER_AMOUNT);
   const canProceedFromOrderType = !!orderType && validateOrderType();
   const canProceedFromPayment = validatePayment();
   
@@ -649,10 +652,9 @@ export function CheckoutWizard({
         toast({ title: "Missing Information", description: "Please complete all required fields.", variant: "destructive" });
         return;
       }
-      if (orderType === 'gift') {
+      if (!isBusinessPOS) {
         setPaymentMethod('wallet');
-      }
-      if (orderType === 'open-tab') {
+      } else if (orderType === 'open-tab') {
         setPaymentMethod('tab');
       }
       setCurrentTab('payment');
@@ -1303,7 +1305,7 @@ TOTAL: ${formatCurrency(total)}
                     )}
                     {!isBusinessPOS && transactionFee > 0 && (
                       <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>{t('checkout.transactionFee', 'Transaction Fee')}</span>
+                        <span>Service Fee</span>
                         <span>{formatCurrency(transactionFee)}</span>
                       </div>
                     )}
@@ -1312,6 +1314,11 @@ TOTAL: ${formatCurrency(total)}
                       <span>{t('checkout.total', 'Total')}</span>
                       <span data-testid="text-total">{formatCurrency(total)}</span>
                     </div>
+                    {!isBusinessPOS && subtotal < MINIMUM_ORDER_AMOUNT && subtotal > 0 && (
+                      <div className="p-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-400">
+                        Minimum order amount is ${MINIMUM_ORDER_AMOUNT.toFixed(2)}. Add ${(MINIMUM_ORDER_AMOUNT - subtotal).toFixed(2)} more.
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -2122,77 +2129,103 @@ TOTAL: ${formatCurrency(total)}
                 </div>
               ) : !showPoolMode ? (
                 <>
-                  {orderType === 'gift' && (
+                  {!isBusinessPOS && (
                     <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
-                      <Gift className="h-4 w-4 text-primary" />
-                      <span className="text-sm text-primary font-medium">Gift orders can only be paid with inWallet</span>
+                      <Wallet className="h-4 w-4 text-primary" />
+                      <span className="text-sm text-primary font-medium">All orders are paid via inWallet</span>
                     </div>
                   )}
                   
-                  <RadioGroup value={paymentMethod} onValueChange={(v) => {
-                    if (orderType === 'gift') return;
-                    setPaymentMethod(v as PaymentMethod);
-                  }}>
-                    <Label htmlFor="pay-card"
-                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
-                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                      } ${paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'}`}
-                      data-testid="payment-card">
-                      <div className="flex items-center gap-3">
-                        <CreditCard className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">Credit/Debit Card</p>
-                          <p className="text-xs text-muted-foreground">Visa, Mastercard, Amex</p>
+                  {isBusinessPOS ? (
+                    <RadioGroup value={paymentMethod} onValueChange={(v) => {
+                      setPaymentMethod(v as PaymentMethod);
+                    }}>
+                      <Label htmlFor="pay-card"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-card">
+                        <div className="flex items-center gap-3">
+                          <CreditCard className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Credit/Debit Card</p>
+                            <p className="text-xs text-muted-foreground">Swipe/Tap on POS</p>
+                          </div>
                         </div>
-                      </div>
-                      <RadioGroupItem value="card" id="pay-card" disabled={orderType === 'gift'} />
-                    </Label>
-                    
-                    <Label htmlFor="pay-cash"
-                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
-                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                      } ${paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'}`}
-                      data-testid="payment-cash">
-                      <div className="flex items-center gap-3">
-                        <Banknote className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">Cash</p>
-                          <p className="text-xs text-muted-foreground">Pay with cash</p>
+                        <RadioGroupItem value="card" id="pay-card" />
+                      </Label>
+                      
+                      <Label htmlFor="pay-cash"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-cash">
+                        <div className="flex items-center gap-3">
+                          <Banknote className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Cash</p>
+                            <p className="text-xs text-muted-foreground">Pay with cash</p>
+                          </div>
                         </div>
-                      </div>
-                      <RadioGroupItem value="cash" id="pay-cash" disabled={orderType === 'gift'} />
-                    </Label>
-                    
-                    <Label htmlFor="pay-qr"
-                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
-                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                      } ${paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'}`}
-                      data-testid="payment-qr">
-                      <div className="flex items-center gap-3">
-                        <QrCode className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">QR Code</p>
-                          <p className="text-xs text-muted-foreground">Scan to pay</p>
+                        <RadioGroupItem value="cash" id="pay-cash" />
+                      </Label>
+                      
+                      <Label htmlFor="pay-qr"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-qr">
+                        <div className="flex items-center gap-3">
+                          <QrCode className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">QR Code</p>
+                            <p className="text-xs text-muted-foreground">Scan to pay</p>
+                          </div>
                         </div>
-                      </div>
-                      <RadioGroupItem value="qr" id="pay-qr" disabled={orderType === 'gift'} />
-                    </Label>
-                    
-                    <Label htmlFor="pay-wallet"
-                      className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                        paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
-                      }`}
-                      data-testid="payment-wallet">
-                      <div className="flex items-center gap-3">
-                        <Wallet className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">inWallet</p>
-                          <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
+                        <RadioGroupItem value="qr" id="pay-qr" />
+                      </Label>
+                      
+                      <Label htmlFor="pay-wallet"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-wallet">
+                        <div className="flex items-center gap-3">
+                          <Wallet className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">inWallet</p>
+                            <p className="text-xs text-muted-foreground">Customer wallet</p>
+                          </div>
                         </div>
-                      </div>
-                      <RadioGroupItem value="wallet" id="pay-wallet" />
-                    </Label>
-                  </RadioGroup>
+                        <RadioGroupItem value="wallet" id="pay-wallet" />
+                      </Label>
+                    </RadioGroup>
+                  ) : (
+                    <div className="space-y-3">
+                      <Label htmlFor="pay-wallet"
+                        className="flex items-center justify-between p-4 rounded-lg border-2 border-primary bg-primary/5 cursor-default"
+                        data-testid="payment-wallet">
+                        <div className="flex items-center gap-3">
+                          <Wallet className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">inWallet</p>
+                            <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
+                          </div>
+                        </div>
+                        <div className="w-4 h-4 rounded-full border-4 border-primary" />
+                      </Label>
+                      {userWalletBalance < total && (
+                        <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 space-y-2">
+                          <p className="text-sm text-destructive font-medium">
+                            Insufficient balance. You need {formatCurrency(total - userWalletBalance)} more.
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Top up your inWallet from your profile to continue.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   
                   {orderType !== 'gift' && (
                     <div className="flex gap-2">
