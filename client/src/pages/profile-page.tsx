@@ -65,6 +65,7 @@ import {
   Database,
   Store,
   MessageSquare,
+  MessageSquarePlus,
   Loader2,
   ExternalLink,
   Lock,
