@@ -28,6 +28,7 @@ import { FriendList } from "@/components/friend-list";
 import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
+import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { FeedbackForm } from '@/components/feedback-button';
