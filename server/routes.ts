@@ -6500,17 +6500,18 @@ app.post("/api/business/setup", async (req, res) => {
         // Enrich items with who added them and item images
         const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
           const user = await storage.getUser(item.addedByUserId);
-          // Get menu item image if menuItemId exists
-          let itemImageUrl = null;
-          if (item.menuItemId) {
+          let itemImageUrl = (item as any).itemImageUrl || null;
+          if (!itemImageUrl && item.menuItemId) {
             const menuItem = await storage.getMenuItem(item.menuItemId);
             itemImageUrl = menuItem?.imageUrl || null;
           }
           return {
             ...item,
+            addedAt: item.createdAt,
             addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
             addedByProfilePhoto: user?.profilePicture || null,
             itemImageUrl,
+            size: (item as any).size || null,
             specialInstructions: item.specialInstructions || null
           };
         }));
@@ -6555,17 +6556,18 @@ app.post("/api/business/setup", async (req, res) => {
       // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
         const user = await storage.getUser(item.addedByUserId);
-        // Get menu item image if menuItemId exists
-        let itemImageUrl = null;
-        if (item.menuItemId) {
+        let itemImageUrl = (item as any).itemImageUrl || null;
+        if (!itemImageUrl && item.menuItemId) {
           const menuItem = await storage.getMenuItem(item.menuItemId);
           itemImageUrl = menuItem?.imageUrl || null;
         }
         return {
           ...item,
+          addedAt: item.createdAt,
           addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
           addedByProfilePhoto: user?.profilePicture || null,
           itemImageUrl,
+          size: (item as any).size || null,
           specialInstructions: item.specialInstructions || null
         };
       }));
@@ -6627,17 +6629,18 @@ app.post("/api/business/setup", async (req, res) => {
       // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
         const user = await storage.getUser(item.addedByUserId);
-        // Get menu item image if menuItemId exists
-        let itemImageUrl = null;
-        if (item.menuItemId) {
+        let itemImageUrl = (item as any).itemImageUrl || null;
+        if (!itemImageUrl && item.menuItemId) {
           const menuItem = await storage.getMenuItem(item.menuItemId);
           itemImageUrl = menuItem?.imageUrl || null;
         }
         return {
           ...item,
+          addedAt: item.createdAt,
           addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
           addedByProfilePhoto: user?.profilePicture || null,
           itemImageUrl,
+          size: (item as any).size || null,
           specialInstructions: item.specialInstructions || null
         };
       }));
@@ -7071,7 +7074,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const poolId = parseInt(req.params.id);
-      const { menuItemId, productId, serviceId, itemName, itemPrice, quantity, specialInstructions } = req.body;
+      const { menuItemId, productId, serviceId, itemName, itemPrice, quantity, specialInstructions, size, itemImageUrl } = req.body;
 
       const pool = await storage.getPoolShare(poolId);
       if (!pool) {
@@ -7084,6 +7087,94 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "You must join the pool first" });
       }
 
+      let linkedOrderId: number | null = null;
+
+      // Create or update a linked order in the restaurant system so kitchen sees it
+      if (pool.businessId) {
+        try {
+          let orderId = pool.orderId;
+
+          if (!orderId) {
+            const orderNumber = `POOL-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+            const order = await storage.createOrder({
+              userId: req.user.id,
+              businessId: pool.businessId,
+              orderNumber,
+              serviceType: 'DINE_IN',
+              subtotal: '0.00',
+              taxAmount: '0.00',
+              deliveryFee: '0.00',
+              transactionFee: '0.00',
+              totalAmount: '0.00',
+              paymentMethod: 'wallet',
+              specialInstructions: `Pool Order (Code: ${pool.poolCode})`,
+              status: 'PENDING',
+              paymentStatus: 'PENDING',
+              isGroupOrder: true,
+              groupOrderToken: pool.poolCode,
+            });
+            orderId = order.id;
+            await storage.updatePoolShare(poolId, { orderId: order.id });
+          }
+
+          linkedOrderId = orderId!;
+
+          // Build updated kitchen notes from all pool items
+          const existingPoolItems = await storage.getPoolItems(poolId);
+          const itemTotal = parseFloat(itemPrice) * (quantity || 1);
+          const existingTotal = existingPoolItems.reduce((sum: number, pi: any) => {
+            return sum + (parseFloat(pi.itemPrice?.toString() || '0') * (pi.quantity || 1));
+          }, 0);
+          const newOrderTotal = existingTotal + itemTotal;
+
+          // Build special instructions with all items for kitchen display
+          const allItemsForKitchen = [
+            ...existingPoolItems.map((pi: any) => `${pi.quantity || 1}x ${pi.itemName}${pi.specialInstructions ? ` [${pi.specialInstructions}]` : ''}`),
+            `${quantity || 1}x ${itemName}${specialInstructions ? ` [${specialInstructions}]` : ''}`
+          ];
+          const kitchenNotes = `Pool Order (${pool.poolCode})\n${allItemsForKitchen.join('\n')}`;
+
+          await storage.updateOrder(orderId!, {
+            subtotal: newOrderTotal.toFixed(2),
+            totalAmount: newOrderTotal.toFixed(2),
+            specialInstructions: kitchenNotes,
+          });
+
+          // Increment menu item order count for Popular tag
+          if (menuItemId) {
+            try {
+              await storage.incrementMenuItemOrderCount(menuItemId, quantity || 1);
+            } catch (e) { /* ignore */ }
+          }
+
+          // Broadcast to business via WebSocket for kitchen display
+          if (globalWss) {
+            const kitchenMessage = JSON.stringify({
+              type: 'ORDER_UPDATE',
+              orderId: orderId,
+              businessId: pool.businessId,
+              eventType: 'ITEM_ADDED',
+              data: {
+                orderNumber: `POOL-${pool.poolCode}`,
+                itemName,
+                quantity: quantity || 1,
+                specialInstructions,
+                size,
+                poolCode: pool.poolCode,
+                addedBy: req.user.fullName || req.user.username,
+              }
+            });
+            globalWss.clients.forEach((client) => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(kitchenMessage);
+              }
+            });
+          }
+        } catch (orderErr) {
+          console.error("Error creating linked order for pool item:", orderErr);
+        }
+      }
+
       const item = await storage.addPoolItem({
         poolId,
         participantId: participant.id,
@@ -7094,7 +7185,10 @@ app.post("/api/business/setup", async (req, res) => {
         itemName,
         itemPrice: itemPrice.toString(),
         quantity: quantity || 1,
-        specialInstructions: specialInstructions || null
+        specialInstructions: specialInstructions || null,
+        size: size || null,
+        itemImageUrl: itemImageUrl || null,
+        linkedOrderId,
       });
 
       // Update pool total
@@ -7102,7 +7196,24 @@ app.post("/api/business/setup", async (req, res) => {
       const newTotal = parseFloat(pool.totalAmount?.toString() || '0') + itemTotal;
       await storage.updatePoolShare(poolId, { totalAmount: newTotal.toFixed(2) });
 
-      res.status(201).json(item);
+      // Broadcast pool update to all participants
+      broadcastPoolUpdate(poolId, pool.poolCode, 'ITEM_ADDED', {
+        itemId: item.id,
+        itemName,
+        quantity: quantity || 1,
+        itemPrice,
+        addedByUserId: req.user.id,
+        addedByName: req.user.fullName || req.user.username,
+      });
+
+      // Return item with enriched data for the UI
+      const addingUser = await storage.getUser(req.user.id);
+      res.status(201).json({
+        ...item,
+        addedAt: item.createdAt,
+        addedByDisplayName: addingUser?.fullName || addingUser?.username || 'Unknown',
+        addedByProfilePhoto: addingUser?.profilePicture || null,
+      });
     } catch (error) {
       console.error("Error adding pool item:", error);
       res.status(500).json({ message: "Failed to add item to pool" });
@@ -7145,14 +7256,62 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Not authorized to remove this item" });
       }
       
-      // Enforce 5-minute time window for consumers (non-business users)
+      // Enforce 3-minute cancellation window for consumers (non-business users)
       if (!isBusinessOrEmployee && isItemOwner && !isPoolCreator) {
-        const addedAt = new Date(item.addedAt || item.createdAt);
-        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-        if (addedAt <= fiveMinutesAgo) {
+        const addedAt = new Date(item.createdAt || Date.now());
+        const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000);
+        if (addedAt <= threeMinutesAgo) {
           return res.status(403).json({ 
-            message: "Time window expired. Items can only be removed within 5 minutes of adding them." 
+            message: "Cancellation window expired. Items can only be cancelled within 3 minutes of adding them." 
           });
+        }
+      }
+
+      // Update linked order in the restaurant system when item is removed
+      if (item.linkedOrderId || pool.orderId) {
+        try {
+          const linkedOrderId = item.linkedOrderId || pool.orderId;
+          
+          // Recalculate order total from remaining pool items (excluding the one being removed)
+          const remainingPoolItems = (await storage.getPoolItems(poolId)).filter(pi => pi.id !== itemId);
+          const orderSubtotal = remainingPoolItems.reduce((sum: number, pi: any) => {
+            return sum + (parseFloat(pi.itemPrice?.toString() || '0') * (pi.quantity || 1));
+          }, 0);
+
+          // Rebuild kitchen notes
+          const kitchenNotes = remainingPoolItems.length > 0
+            ? `Pool Order (${pool.poolCode})\n${remainingPoolItems.map((pi: any) => `${pi.quantity || 1}x ${pi.itemName}${pi.specialInstructions ? ` [${pi.specialInstructions}]` : ''}`).join('\n')}`
+            : `Pool Order (${pool.poolCode}) - No items`;
+
+          await storage.updateOrder(linkedOrderId!, {
+            subtotal: orderSubtotal.toFixed(2),
+            totalAmount: orderSubtotal.toFixed(2),
+            specialInstructions: kitchenNotes,
+          });
+
+          // Broadcast cancellation to kitchen
+          if (globalWss) {
+            const kitchenMessage = JSON.stringify({
+              type: 'ORDER_UPDATE',
+              orderId: linkedOrderId,
+              businessId: pool.businessId,
+              eventType: 'ITEM_REMOVED',
+              data: {
+                orderNumber: `POOL-${pool.poolCode}`,
+                itemName: item.itemName,
+                quantity: item.quantity || 1,
+                poolCode: pool.poolCode,
+                removedBy: req.user.fullName || req.user.username,
+              }
+            });
+            globalWss.clients.forEach((client) => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(kitchenMessage);
+              }
+            });
+          }
+        } catch (orderErr) {
+          console.error("Error updating linked order after item removal:", orderErr);
         }
       }
 
@@ -7162,6 +7321,15 @@ app.post("/api/business/setup", async (req, res) => {
       await storage.updatePoolShare(poolId, { totalAmount: newTotal.toFixed(2) });
 
       await storage.removePoolItem(itemId);
+
+      // Broadcast pool update to all participants
+      broadcastPoolUpdate(poolId, pool.poolCode, 'ITEM_REMOVED', {
+        itemId,
+        itemName: item.itemName,
+        removedByUserId: req.user.id,
+        removedByName: req.user.fullName || req.user.username,
+      });
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing pool item:", error);

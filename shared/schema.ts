@@ -3028,6 +3028,10 @@ export const poolItems = pgTable("pool_items", {
   itemPrice: decimal("item_price", { precision: 10, scale: 2 }).notNull(),
   quantity: integer("quantity").default(1),
   specialInstructions: text("special_instructions"),
+  size: text("size"),
+  itemImageUrl: text("item_image_url"),
+  linkedOrderId: integer("linked_order_id"),
+  linkedOrderItemId: integer("linked_order_item_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

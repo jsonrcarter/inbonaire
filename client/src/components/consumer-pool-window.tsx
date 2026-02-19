@@ -42,6 +42,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
+import { PoolMenuPicker } from "./pool-menu-picker";
 
 interface ConsumerPoolWindowProps {
   open: boolean;
@@ -66,6 +67,8 @@ export function ConsumerPoolWindow({
   const [pool, setPool] = useState<any>(initialPool || null);
   const [poolQRCode, setPoolQRCode] = useState<string>("");
   const [payAmount, setPayAmount] = useState("");
+  const [menuPickerOpen, setMenuPickerOpen] = useState(false);
+  const [, setTimerTick] = useState(0);
 
   useEffect(() => {
     if (initialPool) {
@@ -88,12 +91,40 @@ export function ConsumerPoolWindow({
   }, [pool?.poolCode, poolQRCode]);
 
   useEffect(() => {
+    if (!open) return;
+    const interval = setInterval(() => setTimerTick(t => t + 1), 1000);
+    return () => clearInterval(interval);
+  }, [open]);
+
+  useEffect(() => {
     if (!lastMessage || lastMessage.type !== 'POOL_UPDATE' || !pool) return;
     if (lastMessage.poolId !== pool.id) return;
     
     const { eventType, data } = lastMessage;
     
-    if (eventType === 'CONTRIBUTION') {
+    if (eventType === 'ITEM_ADDED') {
+      if (data.addedByUserId !== user?.id) {
+        toast({
+          title: `${data.addedByName || 'Someone'} added an item!`,
+          description: `${data.quantity || 1}x ${data.itemName}`,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    } else if (eventType === 'ITEM_REMOVED') {
+      if (data.removedByUserId !== user?.id) {
+        toast({
+          title: `Item removed`,
+          description: `${data.itemName} was cancelled by ${data.removedByName || 'someone'}`,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    } else if (eventType === 'CONTRIBUTION') {
       toast({
         title: `${data.userName} contributed!`,
         description: `Added ${formatCurrency(data.amount)} to the pool`,
@@ -391,29 +422,20 @@ export function ConsumerPoolWindow({
     }
   };
 
-  // Handle Add to Order - closes popup and redirects to business menu
   const handleAddToOrder = () => {
     if (!pool?.businessId) {
       toast({ title: "Unable to navigate", description: "Business information not available", variant: "destructive" });
       return;
     }
-    
-    const businessId = pool.businessId;
-    const businessName = pool.business?.name || 'this business';
-    
-    // Close the pool window first
-    onClose();
-    
-    // Navigate after a brief delay to ensure dialog closes properly
-    setTimeout(() => {
-      // Navigate to the business page - the menu/items section
-      setLocation(`/business/${businessId}`);
-      
-      toast({ 
-        title: "Add items to your order", 
-        description: `Browse the menu at ${businessName}` 
-      });
-    }, 100);
+    setMenuPickerOpen(true);
+  };
+
+  const handleMenuItemAdded = async () => {
+    if (pool?.poolCode) {
+      const updatedPool = await lookupByCode(pool.poolCode);
+      if (updatedPool) setPool(updatedPool);
+    }
+    queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
   };
 
   // If no pool, show loading state
@@ -464,17 +486,17 @@ export function ConsumerPoolWindow({
     const isItemOwner = item.addedByUserId === user?.id;
     if (!isItemOwner) return false;
     
-    // Check if within 5 minute window
-    const addedAt = new Date(item.addedAt);
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    return addedAt > fiveMinutesAgo;
+    // Check if within 3 minute cancellation window
+    const addedAt = new Date(item.addedAt || item.createdAt);
+    const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000);
+    return addedAt > threeMinutesAgo;
   };
   
   // Get time remaining for item removal (for consumers)
   const getRemovalTimeRemaining = (item: any) => {
     if (isBusinessOrEmployee) return null; // No time limit
-    const addedAt = new Date(item.addedAt);
-    const expiresAt = new Date(addedAt.getTime() + 5 * 60 * 1000);
+    const addedAt = new Date(item.addedAt || item.createdAt);
+    const expiresAt = new Date(addedAt.getTime() + 3 * 60 * 1000);
     const remaining = expiresAt.getTime() - Date.now();
     if (remaining <= 0) return null;
     const minutes = Math.floor(remaining / 60000);
@@ -701,15 +723,26 @@ export function ConsumerPoolWindow({
               </div>
             </div>
 
-            {/* Order Items Section - MOVED UP */}
-            {displayItems && displayItems.length > 0 && (
+            {/* Order Items Section */}
+            <Separator />
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-2 text-base font-semibold">
+                  <ShoppingBag className="h-4 w-4" />
+                  Order Items ({displayItems.length})
+                </Label>
+                <Button
+                  size="sm"
+                  onClick={handleAddToOrder}
+                  className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Item
+                </Button>
+              </div>
+
+            {displayItems && displayItems.length > 0 ? (
               <>
-                <Separator />
-                <div className="space-y-4">
-                  <Label className="flex items-center gap-2 text-base font-semibold">
-                    <ShoppingBag className="h-4 w-4" />
-                    Order Items ({displayItems.length})
-                  </Label>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {displayItems.map((item: any, index: number) => {
@@ -805,17 +838,15 @@ export function ConsumerPoolWindow({
                     })}
                   </div>
                   
-                  {/* Add to Order Button */}
-                  <Button 
-                    onClick={handleAddToOrder}
-                    className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
-                  >
-                    <Plus className="h-5 w-5 mr-2" />
-                    Add to Order
-                  </Button>
-                </div>
               </>
+            ) : (
+              <div className="text-center py-6 text-muted-foreground">
+                <UtensilsCrossed className="h-10 w-10 mx-auto mb-3 opacity-50" />
+                <p className="text-sm font-medium">No items yet</p>
+                <p className="text-xs mt-1">Tap "Add Item" to browse the menu</p>
+              </div>
             )}
+            </div>
 
             <Separator />
 
@@ -1159,6 +1190,18 @@ export function ConsumerPoolWindow({
           </Button>
         </div>
       </DialogContent>
+
+      {pool?.businessId && user && (
+        <PoolMenuPicker
+          open={menuPickerOpen}
+          onClose={() => setMenuPickerOpen(false)}
+          businessId={pool.businessId}
+          businessName={pool.business?.name || 'Restaurant'}
+          poolId={pool.id}
+          userId={user.id}
+          onItemAdded={handleMenuItemAdded}
+        />
+      )}
     </Dialog>
   );
 }
