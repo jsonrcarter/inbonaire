@@ -65,7 +65,6 @@ import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { RestaurantDashboard } from "@/components/business/restaurant-dashboard";
 import { RetailDashboard } from "@/components/business/retail-dashboard";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
-import { FeedbackButton } from "@/components/feedback-button";
 import { format, subDays, startOfDay, isToday } from "date-fns";
 
 interface Reservation {
@@ -1171,37 +1170,6 @@ export default function BusinessDashboardPage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <VacationModeControl businessId={businessAccount?.id} />
-                    </CardContent>
-                  </Card>
-
-                  {/* Feedback Card */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <MessageSquare className="h-5 w-5" />
-                        {t('feedback.sendFeedback', 'Send Feedback')}
-                      </CardTitle>
-                      <CardDescription>
-                        {t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex flex-col gap-4">
-                        <p className="text-sm text-muted-foreground">
-                          {t('feedback.feedbackDesc', 'Your feedback helps us improve inBonaire for everyone.')}
-                        </p>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button variant="outline" className="w-full justify-start">
-                              <MessageSquare className="mr-2 h-4 w-4" />
-                              {t('feedback.openFeedbackForm', 'Open Feedback Form')}
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
-                            <FeedbackButton inline={true} />
-                          </DialogContent>
-                        </Dialog>
-                      </div>
                     </CardContent>
                   </Card>
 
