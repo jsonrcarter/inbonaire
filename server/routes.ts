@@ -2553,37 +2553,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Business routes
-  app.get("/api/user/business", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
-    try {
-      const userId = req.user.id;
-
-      // Get business account
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
-      }
-
-      // Get business information
-      const business = await storage.getBusiness(businessAccount.businessId);
-
-      if (!business) {
-        return res.status(404).json({ message: "Business not found" });
-      }
-
-      res.status(200).json({
-        business,
-        businessAccount
-      });
-    } catch (error) {
-      console.error("Error fetching business account:", error);
-      res.status(500).json({ message: "Error fetching business account" });
-    }
-  });
-
   // User contact info endpoint for auto-filling order information
   app.get("/api/user/contact-info", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);

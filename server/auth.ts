@@ -112,10 +112,14 @@ export function setupAuth(app: Express) {
     }),
   );
 
-  passport.serializeUser((user, done) => done(null, user.id));
-  passport.deserializeUser(async (id: number, done) => {
+  passport.serializeUser((user, done) => done(null, String(user.id)));
+  passport.deserializeUser(async (id: string, done) => {
     try {
-      const user = await storage.getUser(id);
+      const numericId = parseInt(id, 10);
+      if (isNaN(numericId)) {
+        return done(null, false);
+      }
+      const user = await storage.getUser(numericId);
       if (!user) {
         return done(null, false);
       }
