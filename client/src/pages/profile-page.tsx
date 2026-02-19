@@ -30,7 +30,7 @@ import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
-import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
+import { FeedbackButton } from '@/components/feedback-button';
 import { format } from "date-fns";
 import {
   LayoutDashboard,
@@ -2213,6 +2213,34 @@ export default function ProfilePage() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquarePlus className="h-5 w-5" />
+                  {t('feedback.sendFeedback', 'Send Feedback')}
+                </CardTitle>
+                <CardDescription>{t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-4">
+                  <p className="text-sm text-muted-foreground">
+                    {t('feedback.feedbackDesc', 'Your feedback helps us improve inBonaire for everyone.')}
+                  </p>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start">
+                        <MessageSquarePlus className="mr-2 h-4 w-4" />
+                        {t('feedback.openFeedbackForm', 'Open Feedback Form')}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+                      <FeedbackButton inline={true} />
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Session Card - Logout */}
             <Card>

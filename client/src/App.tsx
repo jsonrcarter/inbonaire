@@ -179,7 +179,6 @@ export default function App() {
                             <TeamsWrapper />
                             <OrderNotificationBanner />
                             <PoolFloatingButton />
-                            <FeedbackButton />
                             <Toaster />
                             </div>
                           </Router>

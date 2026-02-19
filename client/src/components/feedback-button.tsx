@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MessageSquarePlus, Bug, Lightbulb, MessageCircle, Star, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -11,7 +11,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
-export function FeedbackButton() {
+export function FeedbackButton({ inline = false }: { inline?: boolean }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -72,6 +72,115 @@ export function FeedbackButton() {
 
   if (!user) return null;
 
+  const content = (
+    <div className="space-y-4 mt-2">
+      <div>
+        <Label className="text-sm font-medium mb-2 block">{t('feedback.feedbackType', 'Feedback Type')}</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {feedbackTypes.map((type) => {
+            const Icon = type.icon;
+            return (
+              <button
+                key={type.value}
+                onClick={() => setFeedbackType(type.value)}
+                className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 transition-all text-center ${
+                  feedbackType === type.value
+                    ? "border-primary bg-primary/5"
+                    : "border-muted hover:border-muted-foreground/30"
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${type.color}`} />
+                <span className="text-xs font-medium leading-tight">{type.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <Label className="text-sm font-medium mb-2 block">{t('feedback.category', 'Category')}</Label>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger>
+            <SelectValue placeholder={t('feedback.selectCategory', 'Select a category')} />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((cat) => (
+              <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <Label className="text-sm font-medium mb-2 block">{t('feedback.yourFeedback', 'Your Feedback')}</Label>
+        <Textarea
+          placeholder={t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          rows={4}
+          maxLength={1000}
+          className="resize-none"
+        />
+        <p className="text-xs text-muted-foreground mt-1 text-right">{message.length}/1000</p>
+      </div>
+
+      <div>
+        <Label className="text-sm font-medium mb-2 block">{t('feedback.rateExperience', 'Rate your experience')}</Label>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button
+              key={star}
+              onMouseEnter={() => setHoveredStar(star)}
+              onMouseLeave={() => setHoveredStar(0)}
+              onClick={() => setRating(star)}
+              className="p-1 transition-transform hover:scale-110"
+            >
+              <Star
+                className={`h-7 w-7 transition-colors ${
+                  star <= (hoveredStar || rating)
+                    ? "fill-yellow-400 text-yellow-400"
+                    : "text-gray-300"
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Button
+        onClick={handleSubmit}
+        disabled={submitMutation.isPending || !message.trim() || rating === 0}
+        className="w-full"
+      >
+        {submitMutation.isPending ? (
+          t('feedback.submitting', 'Submitting...')
+        ) : (
+          <>
+            <Send className="h-4 w-4 mr-2" />
+            {t('feedback.submit', 'Submit Feedback')}
+          </>
+        )}
+      </Button>
+    </div>
+  );
+
+  if (inline) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <MessageSquarePlus className="h-5 w-5 text-primary" />
+            {t('feedback.sendFeedback', 'Send Feedback')}
+          </DialogTitle>
+          <DialogDescription>
+            {t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
+          </DialogDescription>
+        </DialogHeader>
+        {content}
+      </>
+    );
+  }
+
   return (
     <>
       <button
@@ -93,96 +202,7 @@ export function FeedbackButton() {
               {t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
             </DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-4 mt-2">
-            <div>
-              <Label className="text-sm font-medium mb-2 block">{t('feedback.feedbackType', 'Feedback Type')}</Label>
-              <div className="grid grid-cols-3 gap-2">
-                {feedbackTypes.map((type) => {
-                  const Icon = type.icon;
-                  return (
-                    <button
-                      key={type.value}
-                      onClick={() => setFeedbackType(type.value)}
-                      className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 transition-all text-center ${
-                        feedbackType === type.value
-                          ? "border-primary bg-primary/5"
-                          : "border-muted hover:border-muted-foreground/30"
-                      }`}
-                    >
-                      <Icon className={`h-5 w-5 ${type.color}`} />
-                      <span className="text-xs font-medium leading-tight">{type.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <Label className="text-sm font-medium mb-2 block">{t('feedback.category', 'Category')}</Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('feedback.selectCategory', 'Select a category')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label className="text-sm font-medium mb-2 block">{t('feedback.yourFeedback', 'Your Feedback')}</Label>
-              <Textarea
-                placeholder={t('feedback.feedbackPlaceholder', "Tell us what's on your mind...")}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                rows={4}
-                maxLength={1000}
-                className="resize-none"
-              />
-              <p className="text-xs text-muted-foreground mt-1 text-right">{message.length}/1000</p>
-            </div>
-
-            <div>
-              <Label className="text-sm font-medium mb-2 block">{t('feedback.rateExperience', 'Rate your experience')}</Label>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    onMouseEnter={() => setHoveredStar(star)}
-                    onMouseLeave={() => setHoveredStar(0)}
-                    onClick={() => setRating(star)}
-                    className="p-1 transition-transform hover:scale-110"
-                  >
-                    <Star
-                      className={`h-7 w-7 transition-colors ${
-                        star <= (hoveredStar || rating)
-                          ? "fill-yellow-400 text-yellow-400"
-                          : "text-gray-300"
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <Button
-              onClick={handleSubmit}
-              disabled={submitMutation.isPending || !message.trim() || rating === 0}
-              className="w-full"
-            >
-              {submitMutation.isPending ? (
-                t('feedback.submitting', 'Submitting...')
-              ) : (
-                <>
-                  <Send className="h-4 w-4 mr-2" />
-                  {t('feedback.submit', 'Submit Feedback')}
-                </>
-              )}
-            </Button>
-          </div>
+          {content}
         </DialogContent>
       </Dialog>
     </>

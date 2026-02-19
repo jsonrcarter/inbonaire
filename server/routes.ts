@@ -248,6 +248,7 @@ async function seedDatabase() {
       priceRange: "HIGH",
       businessType: "SERVICE",
       isPremium: false,
+      ownerId: 4, // demo_service_owner
       hasBookingCalendar: true,
       mobileServiceAvailable: true,
       giftsEnabled: true
@@ -258,7 +259,12 @@ async function seedDatabase() {
       category: "SPA_WELLNESS"
     });
 
-    // Booking services will be implemented later - focusing on core app functionality first
+    // Create business account for demo service owner
+    await storage.createBusinessAccount({
+      userId: 4,
+      businessId: wellnessSpa.id,
+      acceptsOrders: false
+    });
 
     const islandCafe = await storage.createBusiness({
       name: "Green Island Cafe",
@@ -573,12 +579,21 @@ async function seedDatabase() {
       longitude: "-68.2777",
       priceRange: "MEDIUM",
       businessType: "SHOP",
+      ownerId: 3, // demo_shopping_owner
       isPremium: true
     });
 
     await storage.createBusinessCategory({
       businessId: islandBoutique.id,
       category: "CLOTHING"
+    });
+
+    // Create business account for demo shopping owner
+    await storage.createBusinessAccount({
+      userId: 3,
+      businessId: islandBoutique.id,
+      acceptsOrders: true,
+      minOrderAmount: "5.00"
     });
 
     const bonaireTreasures = await storage.createBusiness({
