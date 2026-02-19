@@ -1,0 +1,114 @@
+{
+  "platform_name": "inBonaire",
+  "version": "Recommended 2026 - Wallet-Only App + Flexible POS",
+  "minimum_purchase_amount": 2.50,
+  "currency": "USD",
+  "payment_rules": {
+    "consumer_app": {
+      "allowed_methods": ["in-wallet only"],
+      "description": "Consumer account users can only purchase and process payments via in-wallet credits (preloaded funds). Direct card payments are not available in the app."
+    },
+    "business_pos": {
+      "allowed_methods": ["cash", "QR code scan", "card swipe", "contactless", "other existing options"],
+      "description": "Businesses retain full flexibility for in-person transactions via POS terminal."
+    }
+  },
+  "app_transaction_fees": {
+    "description": "Applies to all consumer app orders (wallet-only). No platform flat fee. Sliding percentage for fairness and consistency.",
+    "platform_fee_business": {
+      "calculation": "percentage of order subtotal (no flat fee)",
+      "rules": [
+        {
+          "subtotal_range": "any (with min $2.50)",
+          "percent": "10.0% if subtotal < 15; then reduce by 0.1% for every $1 above $15, down to minimum 6.5% (reached at $50 and stays there)"
+        }
+      ],
+      "who_pays": "Business",
+      "when_charged": "Deducted from payout"
+    },
+    "service_fee_consumer": {
+      "rules": [
+        {
+          "subtotal_range": "< $15",
+          "amount": 0.50
+        },
+        {
+          "subtotal_range": "$15 – $49.99",
+          "amount": 0.75
+        },
+        {
+          "subtotal_range": "$50+",
+          "amount": 1.00
+        }
+      ],
+      "who_pays": "Consumer",
+      "when_charged": "Added at checkout (deducted from wallet balance)"
+    },
+    "stripe_costs": {
+      "description": "Only charged on wallet top-ups (when consumer adds funds via card/ACH/etc.)",
+      "who_pays": "Platform (built-in cost)"
+    }
+  },
+  "pos_transaction_fees": {
+    "description": "In-person transactions via business POS terminal (unchanged)",
+    "items": [
+      {
+        "item": "POS Fee",
+        "amount": "2.8% + $0.15",
+        "who_pays": "Business",
+        "when_charged": "Deducted from payout"
+      },
+      {
+        "item": "Stripe Terminal",
+        "amount": "2.7% + $0.05",
+        "who_pays": "Platform (cost absorbed)",
+        "when_charged": "Immediately at payment"
+      }
+    ]
+  },
+  "fee_definitions": {
+    "platform_fee": "The percentage-based fee charged to businesses. Funds technology infrastructure, payment systems, security, marketing, and operational costs.",
+    "service_fee": "The small fixed fee charged to consumers at checkout. Helps cover transaction processing, fraud protection, and system maintenance while remaining low to avoid consumer friction.",
+    "stripe_fees": "Stripe charges processing fees for handling card transactions (top-ups or POS). These are accounted for within the pricing model and absorbed where noted."
+  },
+  "example_calculations": [
+    {
+      "subtotal": 2.50,
+      "platform_percent": 10.0,
+      "platform_fee_business": 0.25,
+      "vendor_keeps": 2.25,
+      "consumer_service_fee": 0.50,
+      "total_platform_revenue": 0.75
+    },
+    {
+      "subtotal": 12.00,
+      "platform_percent": 10.0,
+      "platform_fee_business": 1.20,
+      "vendor_keeps": 10.80,
+      "consumer_service_fee": 0.50,
+      "total_platform_revenue": 1.70
+    },
+    {
+      "subtotal": 20.00,
+      "platform_percent": 9.5,
+      "platform_fee_business": 1.90,
+      "vendor_keeps": 18.10,
+      "consumer_service_fee": 0.75,
+      "total_platform_revenue": 2.65
+    },
+    {
+      "subtotal": 50.00,
+      "platform_percent": 6.5,
+      "platform_fee_business": 3.25,
+      "vendor_keeps": 46.75,
+      "consumer_service_fee": 1.00,
+      "total_platform_revenue": 4.25
+    }
+  ],
+  "notes": [
+    "Minimum $2.50 enforced in app to prevent near-zero revenue transactions.",
+    "Sliding % ensures consistency—no hard tiers, no jumps, fair scaling.",
+    "Encourage vendors to bundle items to reach higher subtotals and lower %.",
+    "Optional future additions: volume discounts (e.g., -0.5% after $5,000 monthly sales) or soft caps on large fees."
+  ]
+}
