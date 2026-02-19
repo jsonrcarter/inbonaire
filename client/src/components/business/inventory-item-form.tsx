@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Camera, Loader2 } from "lucide-react";
 import { InventoryItem } from "@/types/inventory";
+import { useLanguage } from "@/hooks/use-language";
 
 // Form validation schema
 const formSchema = z.object({
@@ -49,6 +50,7 @@ export const InventoryItemForm = ({
   onScanBarcode,
   isSubmitting
 }: InventoryItemFormProps) => {
+  const { t } = useLanguage();
   // Set up form with react-hook-form and zod validation
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -78,9 +80,9 @@ export const InventoryItemForm = ({
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Item Name*</FormLabel>
+              <FormLabel>{t('inventory.itemName', 'Item Name')}*</FormLabel>
               <FormControl>
-                <Input placeholder="Enter item name" {...field} />
+                <Input placeholder={t('inventory.enterItemName', 'Enter item name')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -93,27 +95,27 @@ export const InventoryItemForm = ({
             name="category"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Category*</FormLabel>
+                <FormLabel>{t('inventory.category', 'Category')}*</FormLabel>
                 <Select 
                   onValueChange={field.onChange} 
                   defaultValue={field.value}
                 >
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
+                      <SelectValue placeholder={t('inventory.selectCategory', 'Select category')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="COFFEE">Coffee</SelectItem>
-                    <SelectItem value="BEVERAGES">Beverages</SelectItem>
-                    <SelectItem value="FOOD">Food</SelectItem>
-                    <SelectItem value="MERCHANDISE">Merchandise</SelectItem>
-                    <SelectItem value="CLEANING">Cleaning</SelectItem>
-                    <SelectItem value="OFFICE">Office</SelectItem>
-                    <SelectItem value="INGREDIENTS">Ingredients</SelectItem>
-                    <SelectItem value="EQUIPMENT">Equipment</SelectItem>
-                    <SelectItem value="PACKAGING">Packaging</SelectItem>
-                    <SelectItem value="OTHER">Other</SelectItem>
+                    <SelectItem value="COFFEE">{t('inventory.categories.coffee', 'Coffee')}</SelectItem>
+                    <SelectItem value="BEVERAGES">{t('inventory.categories.beverages', 'Beverages')}</SelectItem>
+                    <SelectItem value="FOOD">{t('inventory.categories.food', 'Food')}</SelectItem>
+                    <SelectItem value="MERCHANDISE">{t('inventory.categories.merchandise', 'Merchandise')}</SelectItem>
+                    <SelectItem value="CLEANING">{t('inventory.categories.cleaning', 'Cleaning')}</SelectItem>
+                    <SelectItem value="OFFICE">{t('inventory.categories.office', 'Office')}</SelectItem>
+                    <SelectItem value="INGREDIENTS">{t('inventory.categories.ingredients', 'Ingredients')}</SelectItem>
+                    <SelectItem value="EQUIPMENT">{t('inventory.categories.equipment', 'Equipment')}</SelectItem>
+                    <SelectItem value="PACKAGING">{t('inventory.categories.packaging', 'Packaging')}</SelectItem>
+                    <SelectItem value="OTHER">{t('inventory.categories.other', 'Other')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -126,9 +128,9 @@ export const InventoryItemForm = ({
             name="supplier"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Supplier</FormLabel>
+                <FormLabel>{t('inventory.supplier', 'Supplier')}</FormLabel>
                 <FormControl>
-                  <Input placeholder="Supplier name" {...field} />
+                  <Input placeholder={t('inventory.supplierName', 'Supplier name')} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -142,7 +144,7 @@ export const InventoryItemForm = ({
             name="currentStock"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Current Stock*</FormLabel>
+                <FormLabel>{t('inventory.currentStock', 'Current Stock')}*</FormLabel>
                 <FormControl>
                   <Input
                     type="number"
@@ -161,7 +163,7 @@ export const InventoryItemForm = ({
             name="minStockThreshold"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Low Stock Threshold*</FormLabel>
+                <FormLabel>{t('inventory.lowStockThreshold', 'Low Stock Threshold')}*</FormLabel>
                 <FormControl>
                   <Input
                     type="number"
@@ -182,7 +184,7 @@ export const InventoryItemForm = ({
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Price</FormLabel>
+                <FormLabel>{t('inventory.price', 'Price')}</FormLabel>
                 <FormControl>
                   <Input
                     type="number"
@@ -203,9 +205,9 @@ export const InventoryItemForm = ({
             name="sku"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>SKU</FormLabel>
+                <FormLabel>{t('inventory.sku', 'SKU')}</FormLabel>
                 <FormControl>
-                  <Input placeholder="SKU" {...field} />
+                  <Input placeholder={t('inventory.sku', 'SKU')} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -218,10 +220,10 @@ export const InventoryItemForm = ({
           name="barcode"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Barcode</FormLabel>
+              <FormLabel>{t('inventory.barcode', 'Barcode')}</FormLabel>
               <div className="flex gap-2">
                 <FormControl>
-                  <Input placeholder="Barcode" {...field} />
+                  <Input placeholder={t('inventory.barcode', 'Barcode')} {...field} />
                 </FormControl>
                 <Button 
                   type="button" 
@@ -241,10 +243,10 @@ export const InventoryItemForm = ({
           name="notes"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Notes</FormLabel>
+              <FormLabel>{t('inventory.notes', 'Notes')}</FormLabel>
               <FormControl>
                 <Textarea 
-                  placeholder="Add any additional notes here..." 
+                  placeholder={t('inventory.notesPlaceholder', 'Add any additional notes here...')} 
                   className="min-h-20"
                   {...field} 
                 />
@@ -256,11 +258,11 @@ export const InventoryItemForm = ({
 
         <div className="flex justify-end space-x-2 pt-4">
           <Button type="button" variant="outline" disabled={isSubmitting}>
-            Cancel
+            {t('common.cancel', 'Cancel')}
           </Button>
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {initialData ? "Update Item" : "Add Item"}
+            {initialData ? t('inventory.updateItem', 'Update Item') : t('inventory.addItem', 'Add Item')}
           </Button>
         </div>
       </form>

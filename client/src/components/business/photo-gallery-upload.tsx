@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, Image as ImageIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
@@ -12,6 +13,7 @@ interface PhotoGalleryUploadProps {
 
 export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [uploading, setUploading] = useState(false);
   const [photos, setPhotos] = useState<Array<{ preview: string; file: File; uploaded?: boolean; url?: string }>>([]);
 
@@ -64,13 +66,13 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
       await Promise.all(uploadPromises);
       
       toast({
-        title: "Photos uploaded successfully!",
-        description: `${uploadPromises.length} photos have been added to your gallery.`,
+        title: t('photoGallery.uploadSuccess', 'Photos uploaded successfully!'),
+        description: t('photoGallery.uploadSuccessDesc', `${uploadPromises.length} photos have been added to your gallery.`),
       });
     } catch (error) {
       toast({
-        title: "Upload failed",
-        description: "Some photos could not be uploaded. Please try again.",
+        title: t('photoGallery.uploadFailed', 'Upload failed'),
+        description: t('photoGallery.uploadFailedDesc', 'Some photos could not be uploaded. Please try again.'),
         variant: "destructive",
       });
     } finally {
@@ -85,8 +87,8 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Upload Photos</CardTitle>
-        <CardDescription>Add photos to your business gallery (max 5MB per image)</CardDescription>
+        <CardTitle>{t('photoGallery.uploadPhotos', 'Upload Photos')}</CardTitle>
+        <CardDescription>{t('photoGallery.uploadDesc', 'Add photos to your business gallery (max 5MB per image)')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
@@ -106,12 +108,12 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
                 <div key={index} className="relative group">
                   <img 
                     src={photo.preview} 
-                    alt={`Upload ${index + 1}`}
+                    alt={`${t('photoGallery.upload', 'Upload')} ${index + 1}`}
                     className="w-full h-32 object-cover rounded-lg"
                   />
                   {photo.uploaded && (
                     <div className="absolute top-2 left-2 bg-green-500 text-white px-2 py-1 rounded text-xs">
-                      ✓ Uploaded
+                      ✓ {t('photoGallery.uploaded', 'Uploaded')}
                     </div>
                   )}
                   <button
@@ -131,14 +133,14 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
                 className="flex-1"
               >
                 <Upload className="h-4 w-4 mr-2" />
-                {uploading ? "Uploading..." : "Upload All Photos"}
+                {uploading ? t('photoGallery.uploading', 'Uploading...') : t('photoGallery.uploadAllPhotos', 'Upload All Photos')}
               </Button>
               <Button 
                 variant="outline"
                 onClick={() => setPhotos([])}
                 disabled={uploading}
               >
-                Clear All
+                {t('photoGallery.clearAll', 'Clear All')}
               </Button>
             </div>
           </>
@@ -147,8 +149,8 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
         {photos.length === 0 && (
           <div className="text-center py-8 text-muted-foreground">
             <ImageIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p>No photos selected</p>
-            <p className="text-sm">Choose photos to upload to your gallery</p>
+            <p>{t('photoGallery.noPhotosSelected', 'No photos selected')}</p>
+            <p className="text-sm">{t('photoGallery.choosePhotos', 'Choose photos to upload to your gallery')}</p>
           </div>
         )}
       </CardContent>
