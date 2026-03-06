@@ -1781,6 +1781,8 @@ export default function ProfilePage() {
                 profilePicture={user?.profilePicture || null}
                 bannerImage={(user as any)?.bannerImage || null}
                 bio={(user as any)?.bio || null}
+                dateOfBirth={(user as any)?.dateOfBirth || null}
+                shareBirthday={(user as any)?.shareBirthday !== false}
                 isOwner={true}
                 onProfileUpdate={() => queryClient.invalidateQueries({ queryKey: ['/api/user'] })}
               />

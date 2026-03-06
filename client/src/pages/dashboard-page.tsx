@@ -306,7 +306,7 @@ export default function DashboardPage() {
 
   // Personalize settings state
   const [showFavorites, setShowFavorites] = useState<"private" | "friends" | "public">("public");
-  const [showBirthday, setShowBirthday] = useState(true);
+  const [showBirthday, setShowBirthday] = useState(() => (user as any)?.shareBirthday !== false);
   const [showReviews, setShowReviews] = useState(true);
   const [showWishlist, setShowWishlist] = useState(true);
   const [showChallenges, setShowChallenges] = useState(true);
@@ -1446,7 +1446,13 @@ export default function DashboardPage() {
                     <Switch
                       id="show-birthday"
                       checked={showBirthday}
-                      onCheckedChange={setShowBirthday}
+                      onCheckedChange={async (val) => {
+                        setShowBirthday(val);
+                        try {
+                          await apiRequest("PATCH", "/api/user/privacy", { shareBirthday: val });
+                          queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+                        } catch {}
+                      }}
                       data-testid="switch-show-birthday"
                     />
                   </div>

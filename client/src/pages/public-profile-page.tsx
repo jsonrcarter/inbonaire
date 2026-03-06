@@ -187,6 +187,8 @@ export default function PublicProfilePage() {
             profilePicture={profile.profilePicture}
             bannerImage={profile.bannerImage}
             bio={profile.bio}
+            dateOfBirth={profile.dateOfBirth || null}
+            shareBirthday={profile.shareBirthday !== false}
             isOwner={profile.isOwner}
             onProfileUpdate={handleProfileUpdate}
           />

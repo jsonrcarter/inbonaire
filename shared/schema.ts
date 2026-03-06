@@ -42,6 +42,7 @@ export const users = pgTable("users", {
   shareChallenges: boolean("share_challenges").default(true),
   shareConfirmedEvents: boolean("share_confirmed_events").default(true),
   allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
+  shareBirthday: boolean("share_birthday").default(true),
   // inWallet balance
   walletBalance: decimal("wallet_balance", { precision: 10, scale: 2 }).default('0.00').notNull(),
   // Auto top-up settings

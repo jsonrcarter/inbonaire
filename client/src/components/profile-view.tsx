@@ -24,7 +24,8 @@ import {
   Check,
   X,
   Loader2,
-  ImagePlus
+  ImagePlus,
+  Cake
 } from "lucide-react";
 
 interface ProfileViewProps {
@@ -35,6 +36,8 @@ interface ProfileViewProps {
   bannerImage: string | null;
   bio: string | null;
   isOwner: boolean;
+  dateOfBirth?: string | null;
+  shareBirthday?: boolean;
   onProfileUpdate?: () => void;
 }
 
@@ -48,6 +51,8 @@ export function ProfileView({
   bannerImage,
   bio,
   isOwner,
+  dateOfBirth,
+  shareBirthday = true,
   onProfileUpdate
 }: ProfileViewProps) {
   const { toast } = useToast();
@@ -255,6 +260,21 @@ export function ProfileView({
             <Hash className="h-3.5 w-3.5" />
             <span data-testid="text-user-id">{userId}</span>
           </div>
+
+          {/* Birthday display */}
+          {dateOfBirth && (isOwner || shareBirthday) && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground mt-1">
+              <Cake className="h-3.5 w-3.5 text-pink-500" />
+              <span>
+                {isOwner
+                  ? new Date(dateOfBirth + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+                  : new Date(dateOfBirth + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
+              </span>
+              {isOwner && !shareBirthday && (
+                <span className="text-xs text-muted-foreground/60">(hidden from others)</span>
+              )}
+            </div>
+          )}
 
           {/* Bio */}
           <div className="mt-3">

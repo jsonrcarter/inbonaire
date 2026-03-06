@@ -497,6 +497,7 @@ interface ConsumerProfileEditorProps {
   currentFullName: string;
   currentBio?: string;
   currentLocation?: string;
+  currentDateOfBirth?: string;
   onSaved?: () => void;
 }
 
@@ -507,27 +508,30 @@ export function ConsumerProfileEditor({
   currentFullName,
   currentBio = "",
   currentLocation = "",
+  currentDateOfBirth = "",
   onSaved
 }: ConsumerProfileEditorProps) {
   const { toast } = useToast();
   const [fullName, setFullName] = useState(currentFullName);
   const [bio, setBio] = useState(currentBio);
   const [location, setLocation] = useState(currentLocation);
+  const [dateOfBirth, setDateOfBirth] = useState(currentDateOfBirth);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setFullName(currentFullName);
     setBio(currentBio);
     setLocation(currentLocation);
-  }, [currentFullName, currentBio, currentLocation, open]);
+    setDateOfBirth(currentDateOfBirth);
+  }, [currentFullName, currentBio, currentLocation, currentDateOfBirth, open]);
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await apiRequest("PATCH", `/api/users/${userId}`, {
-        fullName,
+      await apiRequest("PATCH", `/api/user/profile`, {
+        displayName: fullName,
         bio,
-        location
+        ...(dateOfBirth && { dateOfBirth }),
       });
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({ title: "Profile updated" });
@@ -579,6 +583,19 @@ export function ConsumerProfileEditor({
               className="mt-1.5"
               data-testid="input-profile-location"
             />
+          </div>
+          <div>
+            <Label htmlFor="dateOfBirth">Date of Birth</Label>
+            <Input
+              id="dateOfBirth"
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              max={new Date(new Date().setFullYear(new Date().getFullYear() - 16)).toISOString().split('T')[0]}
+              className="mt-1.5"
+              data-testid="input-profile-dob"
+            />
+            <p className="text-xs text-muted-foreground mt-1">Must be at least 16 years old</p>
           </div>
         </div>
         <DialogFooter>

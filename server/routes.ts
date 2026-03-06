@@ -2588,7 +2588,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const { 
         shareFavorites, shareWishlist, allowGiftsFromFriends,
-        shareChallenges, shareConfirmedEvents, profileVisibility 
+        shareChallenges, shareConfirmedEvents, profileVisibility, shareBirthday
       } = req.body;
 
       // Build update object with only provided fields
@@ -2598,6 +2598,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (typeof allowGiftsFromFriends === 'boolean') updates.allowGiftsFromFriends = allowGiftsFromFriends;
       if (typeof shareChallenges === 'boolean') updates.shareChallenges = shareChallenges;
       if (typeof shareConfirmedEvents === 'boolean') updates.shareConfirmedEvents = shareConfirmedEvents;
+      if (typeof shareBirthday === 'boolean') updates.shareBirthday = shareBirthday;
       if (profileVisibility && ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'].includes(profileVisibility)) {
         updates.profileVisibility = profileVisibility;
       }
@@ -2683,13 +2684,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const userId = req.user.id;
-      const { displayName, bio, bannerImage, profilePicture } = req.body;
+      const { displayName, bio, bannerImage, profilePicture, dateOfBirth } = req.body;
 
       const updates: any = {};
       if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
       if (typeof bio === 'string') updates.bio = bio.slice(0, 200);
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
+      if (typeof dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) updates.dateOfBirth = dateOfBirth;
 
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No valid profile fields provided" });
@@ -3106,6 +3108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getWishlistByUser(userId) 
         : [];
 
+      const shareBirthday = profile.shareBirthday !== false;
       const publicProfile = {
         id: profile.id,
         displayName: profile.displayName || profile.username,
@@ -3120,7 +3123,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         showFavorites: showFavorites,
         showWishlist: showWishlist,
         showChallenges: showChallenges,
-        showEvents: showEvents
+        showEvents: showEvents,
+        shareBirthday,
+        dateOfBirth: (isOwner || shareBirthday) ? (profile as any).dateOfBirth || null : null,
       };
 
       res.json(publicProfile);
