@@ -24,25 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -52,21 +37,15 @@ import {
   Mail, 
   Lock, 
   Phone, 
-  Calendar,
   MapPin,
-  Clock,
   ChevronLeft,
   ChevronRight,
-  Check,
   X,
   CreditCard,
   Globe,
-  Palette,
-  Eye,
   Sparkles,
   Shield,
-  CheckCircle2,
-  ChevronsUpDown
+  CheckCircle2
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -101,10 +80,7 @@ const step1Schema = z.object({
 const step2Schema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   phoneNumber: z.string().min(10, "Please enter a valid phone number"),
-  dateOfBirth: z.string().min(1, "Date of birth is required"),
-  gender: z.enum(["male", "female", "other", "prefer-not-to-say"]),
   preferredLanguage: z.string().min(1, "Please select your preferred language"),
-  themePreference: z.enum(["light", "dark", "system"]),
 });
 
 const step3BusinessSchema = z.object({
@@ -127,9 +103,6 @@ const step4PaymentSchema = z.object({
 });
 
 const step5AgreementsSchema = z.object({
-  marketingEmails: z.boolean().default(false),
-  smsNotifications: z.boolean().default(true),
-  pushNotifications: z.boolean().default(true),
   termsAccepted: z.boolean().refine(val => val === true, "You must accept the terms and conditions"),
   privacyAccepted: z.boolean().refine(val => val === true, "You must accept the privacy policy"),
 });
@@ -161,10 +134,14 @@ export default function EnhancedRegistration({
 
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
+  const [profileNumberAvailable, setProfileNumberAvailable] = useState<boolean | null>(null);
+  const [profileNumberReason, setProfileNumberReason] = useState<string | null>(null);
   const [checkingUsername, setCheckingUsername] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const [checkingProfileNumber, setCheckingProfileNumber] = useState(false);
   const usernameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const profileNumberTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const checkUsernameAvailability = useCallback((username: string) => {
     if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
@@ -208,6 +185,30 @@ export default function EnhancedRegistration({
     }, 500);
   }, []);
 
+  const checkProfileNumberAvailability = useCallback((num: string) => {
+    if (profileNumberTimerRef.current) clearTimeout(profileNumberTimerRef.current);
+    if (!num || !/^\d+$/.test(num)) {
+      setProfileNumberAvailable(null);
+      setProfileNumberReason(null);
+      setCheckingProfileNumber(false);
+      return;
+    }
+    setCheckingProfileNumber(true);
+    profileNumberTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/check-profile-number/${encodeURIComponent(num)}`);
+        const data = await res.json();
+        setProfileNumberAvailable(data.available);
+        setProfileNumberReason(data.reason);
+      } catch {
+        setProfileNumberAvailable(null);
+        setProfileNumberReason(null);
+      } finally {
+        setCheckingProfileNumber(false);
+      }
+    }, 500);
+  }, []);
+
   const totalSteps = 6;
   const displayTotalSteps = accountType === 'business' ? 6 : 5;
   const getDisplayStep = () => {
@@ -234,10 +235,7 @@ export default function EnhancedRegistration({
     defaultValues: {
       fullName: "",
       phoneNumber: "",
-      dateOfBirth: "",
-      gender: "prefer-not-to-say",
       preferredLanguage: "en",
-      themePreference: "light",
     },
   });
 
@@ -269,18 +267,38 @@ export default function EnhancedRegistration({
   const step5Form = useForm<Step5Data>({
     resolver: zodResolver(step5AgreementsSchema),
     defaultValues: {
-      marketingEmails: false,
-      smsNotifications: true,
-      pushNotifications: true,
       termsAccepted: false,
       privacyAccepted: false,
     },
   });
 
-  // Generate unique 6-digit ID
-  const generateMakeId = () => {
-    const id = Math.floor(100000 + Math.random() * 900000).toString();
-    step1Form.setValue("makeId", id);
+  const generateMakeId = async () => {
+    const RESERVED = [
+      ...Array.from({ length: 100 }, (_, i) => String(i + 1)),
+      '666', '777', '1989', '1993', '11324'
+    ];
+    let attempts = 0;
+    while (attempts < 10) {
+      const digits = 4 + Math.floor(Math.random() * 3);
+      const min = Math.pow(10, digits - 1);
+      const max = Math.pow(10, digits) - 1;
+      const id = Math.floor(min + Math.random() * (max - min + 1)).toString();
+      if (RESERVED.includes(id)) { attempts++; continue; }
+      try {
+        const res = await fetch(`/api/check-profile-number/${id}`);
+        const data = await res.json();
+        if (data.available) {
+          step1Form.setValue("makeId", id);
+          setProfileNumberAvailable(true);
+          setProfileNumberReason(null);
+          return;
+        }
+      } catch { /* retry */ }
+      attempts++;
+    }
+    const fallback = Math.floor(1000 + Math.random() * 999000).toString();
+    step1Form.setValue("makeId", fallback);
+    checkProfileNumberAvailability(fallback);
   };
 
   // Configure business features based on type
@@ -420,6 +438,38 @@ export default function EnhancedRegistration({
           if (savedFormData && Object.keys(savedFormData).length > 0 && savedAccountType === accountType) {
             setFormData(savedFormData);
             setCurrentStep(savedStep || 1);
+            if (savedFormData.makeId || savedFormData.username || savedFormData.email) {
+              step1Form.reset({
+                makeId: savedFormData.makeId || "",
+                username: savedFormData.username || "",
+                email: savedFormData.email || "",
+                password: savedFormData.password || "",
+                confirmPassword: savedFormData.confirmPassword || "",
+              });
+            }
+            if (savedFormData.fullName || savedFormData.phoneNumber) {
+              step2Form.reset({
+                fullName: savedFormData.fullName || "",
+                phoneNumber: savedFormData.phoneNumber || "",
+                preferredLanguage: savedFormData.preferredLanguage || "en",
+              });
+            }
+            if (savedFormData.businessName) {
+              step3Form.reset({
+                businessName: savedFormData.businessName || "",
+                businessType: savedFormData.businessType || "RESTAURANT",
+                businessCategory: savedFormData.businessCategory || "",
+                businessDescription: savedFormData.businessDescription || "",
+                businessAddress: savedFormData.businessAddress || "",
+                businessPhone: savedFormData.businessPhone || "",
+                businessWebsite: savedFormData.businessWebsite || "",
+                hasMenuManagement: savedFormData.hasMenuManagement || false,
+                hasTableReservation: savedFormData.hasTableReservation || false,
+                hasInventoryManagement: savedFormData.hasInventoryManagement || false,
+                hasBookingCalendar: savedFormData.hasBookingCalendar || false,
+                hasStaffAssignment: savedFormData.hasStaffAssignment || false,
+              });
+            }
           } else {
             localStorage.removeItem('registrationFormData');
           }
@@ -439,8 +489,11 @@ export default function EnhancedRegistration({
       setFormData({});
       setUsernameAvailable(null);
       setEmailAvailable(null);
+      setProfileNumberAvailable(null);
+      setProfileNumberReason(null);
       if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
       if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
+      if (profileNumberTimerRef.current) clearTimeout(profileNumberTimerRef.current);
       step1Form.reset();
       step2Form.reset();
       step3Form.reset();
@@ -454,7 +507,7 @@ export default function EnhancedRegistration({
     2: "Personal Details",
     3: "Business Information",
     4: "Payment Setup",
-    5: "Preferences & Agreements",
+    5: "Agreements",
     6: "Account Overview"
   };
 
@@ -475,9 +528,22 @@ export default function EnhancedRegistration({
                         Make ID Number
                       </FormLabel>
                       <div className="flex gap-2">
-                        <FormControl>
-                          <Input placeholder="Your ID number" {...field} maxLength={8} className="min-w-0 flex-1" />
-                        </FormControl>
+                        <div className="relative min-w-0 flex-1">
+                          <FormControl>
+                            <Input placeholder="Your ID number" {...field} maxLength={8} className="w-full pr-8" onChange={(e) => { field.onChange(e); checkProfileNumberAvailability(e.target.value); }} />
+                          </FormControl>
+                          {field.value && field.value.length >= 1 && (
+                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                              {checkingProfileNumber ? (
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                              ) : profileNumberAvailable === true ? (
+                                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                              ) : profileNumberAvailable === false ? (
+                                <X className="h-4 w-4 text-red-500" />
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
                         <Button 
                           type="button" 
                           variant="outline" 
@@ -488,6 +554,14 @@ export default function EnhancedRegistration({
                           Generate
                         </Button>
                       </div>
+                      {profileNumberAvailable === false && field.value && (
+                        <p className="text-xs text-red-500">
+                          {profileNumberReason === "reserved" ? "This number is reserved" : profileNumberReason === "taken" ? "This number is already taken" : "Invalid number"}
+                        </p>
+                      )}
+                      {profileNumberAvailable === true && field.value && (
+                        <p className="text-xs text-green-500">Number is available</p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -618,70 +692,17 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={step2Form.control}
-                  name="phoneNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <Phone className="h-4 w-4" />
-                        Phone Number
-                      </FormLabel>
-                      <FormControl>
-                        <Input placeholder="+1234567890" {...field} className="w-full" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={step2Form.control}
-                  name="dateOfBirth"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        Date of Birth
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} className="w-full" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
               <FormField
                 control={step2Form.control}
-                name="gender"
+                name="phoneNumber"
                 render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Gender</FormLabel>
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <Phone className="h-4 w-4" />
+                      Phone Number
+                    </FormLabel>
                     <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-                      >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="male" id="male" />
-                          <Label htmlFor="male">Male</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="female" id="female" />
-                          <Label htmlFor="female">Female</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="other" id="other" />
-                          <Label htmlFor="other">Other</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="prefer-not-to-say" id="prefer-not-to-say" />
-                          <Label htmlFor="prefer-not-to-say">Prefer not to say</Label>
-                        </div>
-                      </RadioGroup>
+                      <Input placeholder="+1234567890" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -702,61 +723,33 @@ export default function EnhancedRegistration({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={step2Form.control}
-                  name="preferredLanguage"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <Globe className="h-4 w-4" />
-                        Preferred Language
-                      </FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select language" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {languages.map((lang) => (
-                            <SelectItem key={lang.code} value={lang.code}>
-                              {lang.native} ({lang.name})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={step2Form.control}
-                  name="themePreference"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <Palette className="h-4 w-4" />
-                        Theme Preference
-                      </FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select theme" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="light">☀️ Light Mode</SelectItem>
-                          <SelectItem value="dark">🌙 Dark Mode</SelectItem>
-                          <SelectItem value="system">🔄 System Default</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={step2Form.control}
+                name="preferredLanguage"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <Globe className="h-4 w-4" />
+                      Preferred Language
+                    </FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select language" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {languages.map((lang) => (
+                          <SelectItem key={lang.code} value={lang.code}>
+                            {lang.native} ({lang.name})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </form>
           </Form>
         );
@@ -951,86 +944,11 @@ export default function EnhancedRegistration({
             <form className="space-y-6">
               <div className="text-center">
                 <Shield className="h-12 w-12 mx-auto mb-4 text-primary" />
-                <h3 className="text-lg font-semibold mb-2">Preferences & Agreements</h3>
+                <h3 className="text-lg font-semibold mb-2">Agreements</h3>
                 <p className="text-sm text-muted-foreground">
-                  Customize your experience and review our policies
+                  Please review and accept our policies to continue
                 </p>
               </div>
-
-              <div className="space-y-4">
-                <h4 className="text-sm font-medium">Notification Preferences</h4>
-                
-                <FormField
-                  control={step5Form.control}
-                  name="marketingEmails"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <div className="space-y-1 leading-none">
-                        <FormLabel>
-                          📧 Marketing emails
-                        </FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Get updates about new features, local events, and special offers
-                        </p>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={step5Form.control}
-                  name="smsNotifications"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <div className="space-y-1 leading-none">
-                        <FormLabel>
-                          📱 SMS notifications
-                        </FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Receive important updates and alerts via SMS
-                        </p>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={step5Form.control}
-                  name="pushNotifications"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <div className="space-y-1 leading-none">
-                        <FormLabel>
-                          🔔 Push notifications
-                        </FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Get instant notifications on your device
-                        </p>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <Separator />
 
               <div className="space-y-4">
                 <h4 className="text-sm font-medium text-red-600">Required Agreements</h4>
@@ -1145,20 +1063,16 @@ export default function EnhancedRegistration({
                     <span>{allData.fullName}</span>
                   </div>
                   <div className="flex justify-between">
+                    <span className="text-muted-foreground">Phone:</span>
+                    <span>{allData.phoneNumber}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span className="text-muted-foreground">Location:</span>
                     <span>🇧🇶 Bonaire, Caribbean Netherlands</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Language:</span>
                     <span>{languages.find(l => l.code === allData.preferredLanguage)?.native}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Theme:</span>
-                    <span>
-                      {allData.themePreference === 'light' && '☀️ Light Mode'}
-                      {allData.themePreference === 'dark' && '🌙 Dark Mode'}
-                      {allData.themePreference === 'system' && '🔄 System Default'}
-                    </span>
                   </div>
                 </CardContent>
               </Card>
@@ -1242,24 +1156,14 @@ export default function EnhancedRegistration({
       <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
         <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
         <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center gap-2">
-              {accountType === 'business' ? (
-                <Building2 className="h-5 w-5" />
-              ) : (
-                <User className="h-5 w-5" />
-              )}
-              {accountType === 'business' ? 'Business Account Registration' : 'User Account Registration'}
-            </DialogTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              className="h-8 w-8 p-0"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+          <DialogTitle className="flex items-center gap-2">
+            {accountType === 'business' ? (
+              <Building2 className="h-5 w-5" />
+            ) : (
+              <User className="h-5 w-5" />
+            )}
+            {accountType === 'business' ? 'Business Account Registration' : 'User Account Registration'}
+          </DialogTitle>
           
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm text-muted-foreground">

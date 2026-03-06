@@ -186,6 +186,8 @@ export function setupAuth(app: Express) {
         emailVerified: req.body.emailVerified || false,
         preferredLanguage: req.body.preferredLanguage || 'en',
         ...(profileNumber && { profileNumber }),
+        ...(req.body.termsAccepted && { termsAcceptedAt: new Date() }),
+        ...(req.body.privacyAccepted && { privacyAcceptedAt: new Date() }),
       };
 
       const user = await storage.createUser(validUserFields);
@@ -204,6 +206,11 @@ export function setupAuth(app: Express) {
             ownerId: user.id,
             isPremium: false,
             isVerified: false,
+            hasMenuManagement: req.body.hasMenuManagement || false,
+            hasTableReservation: req.body.hasTableReservation || false,
+            hasInventoryManagement: req.body.hasInventoryManagement || false,
+            hasBookingCalendar: req.body.hasBookingCalendar || false,
+            hasStaffAssignment: req.body.hasStaffAssignment || false,
           });
 
           // Create business account linking user to business
@@ -630,6 +637,23 @@ export function setupAuth(app: Express) {
     } catch (error) {
       logger.error("Check username error:", error);
       res.status(500).json({ available: false });
+    }
+  });
+
+  app.get("/api/check-profile-number/:number", async (req: Request, res: Response) => {
+    try {
+      const num = req.params.number;
+      if (!num || !/^\d{1,8}$/.test(num)) {
+        return res.json({ available: false, reason: "invalid" });
+      }
+      if (isProfileNumberReserved(num)) {
+        return res.json({ available: false, reason: "reserved" });
+      }
+      const existing = await storage.getUserByProfileNumber(num);
+      res.json({ available: !existing, reason: existing ? "taken" : null });
+    } catch (error) {
+      logger.error("Check profile number error:", error);
+      res.status(500).json({ available: false, reason: "error" });
     }
   });
 

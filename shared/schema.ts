@@ -54,6 +54,8 @@ export const users = pgTable("users", {
   stripeSubscriptionPlan: text("stripe_subscription_plan"),
   stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
   profileNumber: text("profile_number").unique(),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  privacyAcceptedAt: timestamp("privacy_accepted_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -79,6 +81,8 @@ export const insertUserSchema = createInsertSchema(users).pick({
   shareChallenges: true,
   shareConfirmedEvents: true,
   profileNumber: true,
+  termsAcceptedAt: true,
+  privacyAcceptedAt: true,
 });
 
 export const RESERVED_PROFILE_NUMBERS = [
