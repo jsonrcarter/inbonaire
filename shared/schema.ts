@@ -83,7 +83,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export const RESERVED_PROFILE_NUMBERS = [
   ...Array.from({ length: 100 }, (_, i) => String(i + 1)),
-  '666', '1134', '11324', '391993'
+  '666', '777', '1989', '1993', '11324'
 ];
 
 export function isProfileNumberReserved(num: string): boolean {

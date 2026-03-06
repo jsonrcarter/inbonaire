@@ -177,6 +177,7 @@ export function setupAuth(app: Express) {
         email: req.body.email,
         password: await hashPassword(req.body.password),
         fullName: req.body.fullName || null,
+        phoneNumber: req.body.phoneNumber || null,
         profilePicture: req.body.profilePicture || null,
         profilePictureType: req.body.profilePictureType || null,
         authProvider: req.body.authProvider || 'LOCAL',
@@ -615,6 +616,34 @@ export function setupAuth(app: Express) {
     } catch (error) {
       logger.error("Reset password error:", error);
       res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  app.get("/api/check-username/:username", async (req: Request, res: Response) => {
+    try {
+      const { username } = req.params;
+      if (!username || username.length < 3) {
+        return res.json({ available: false });
+      }
+      const existing = await storage.getUserByUsername(username);
+      res.json({ available: !existing });
+    } catch (error) {
+      logger.error("Check username error:", error);
+      res.status(500).json({ available: false });
+    }
+  });
+
+  app.get("/api/check-email/:email", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.params;
+      if (!email || !email.includes("@")) {
+        return res.json({ available: false });
+      }
+      const existing = await storage.getUserByEmail(email);
+      res.json({ available: !existing });
+    } catch (error) {
+      logger.error("Check email error:", error);
+      res.status(500).json({ available: false });
     }
   });
 

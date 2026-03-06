@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import {
-  users, User, InsertUser,
+  users, User, InsertUser, isProfileNumberReserved,
   businesses, Business, InsertBusiness,
   businessCategories, BusinessCategory, InsertBusinessCategory,
   businessHours, BusinessHours, InsertBusinessHours,
@@ -1415,12 +1415,32 @@ export class MemStorage implements IStorage {
     this.users.set(userId, user);
   }
 
+  private generateUniqueProfileNumber(): string {
+    for (let i = 0; i < 100; i++) {
+      const num = Math.floor(1000 + Math.random() * 99999000).toString();
+      if (!isProfileNumberReserved(num)) {
+        const taken = Array.from(this.users.values()).some(u => u.profileNumber === num);
+        if (!taken) return num;
+      }
+    }
+    return Date.now().toString().slice(-8);
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userCurrentId++;
     const now = new Date();
     
     // If no profile number provided, auto-assign to match account ID
-    const profileNumber = insertUser.profileNumber || id.toString();
+    // But check if the auto-assigned number is reserved; if so, generate a random unique one
+    let profileNumber = insertUser.profileNumber;
+    if (!profileNumber) {
+      const candidateNumber = id.toString();
+      if (isProfileNumberReserved(candidateNumber)) {
+        profileNumber = this.generateUniqueProfileNumber();
+      } else {
+        profileNumber = candidateNumber;
+      }
+    }
     
     const user: User = {
       ...insertUser,
@@ -5575,9 +5595,31 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db.insert(users).values(insertUser).returning();
     
     // If no profile number was provided, set it to match the account ID
+    // But check if the auto-assigned number is reserved; if so, generate a random unique one
     if (!insertUser.profileNumber) {
+      const candidateNumber = user.id.toString();
+      let profileNumber: string;
+      
+      if (isProfileNumberReserved(candidateNumber)) {
+        const maxAttempts = 100;
+        let generated: string | null = null;
+        for (let i = 0; i < maxAttempts; i++) {
+          const num = Math.floor(1000 + Math.random() * 99999000).toString();
+          if (!isProfileNumberReserved(num)) {
+            const existing = await db.select().from(users).where(eq(users.profileNumber, num));
+            if (existing.length === 0) {
+              generated = num;
+              break;
+            }
+          }
+        }
+        profileNumber = generated || Date.now().toString().slice(-8);
+      } else {
+        profileNumber = candidateNumber;
+      }
+      
       const [updatedUser] = await db.update(users)
-        .set({ profileNumber: user.id.toString() })
+        .set({ profileNumber })
         .where(eq(users.id, user.id))
         .returning();
       return updatedUser;

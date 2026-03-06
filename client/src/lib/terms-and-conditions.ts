@@ -122,6 +122,111 @@ Kralendijk, Bonaire – Caribbean Netherlands
   ]
 };
 
+export const PRIVACY_POLICY = {
+  title: "inBonaire – Privacy Policy",
+  effectiveDate: "January 1, 2025",
+  jurisdiction: "The Caribbean Netherlands (Bonaire), under Dutch and international law",
+
+  sections: [
+    {
+      number: "1",
+      title: "Introduction",
+      content: `This Privacy Policy explains how inBonaire B.V. ("we", "us", or "our") collects, uses, stores, and protects your personal data when you use our platform and services.
+
+We are committed to protecting your privacy and complying with applicable data protection laws, including the General Data Protection Regulation (GDPR) and Dutch Data Protection Act (AVG).`
+    },
+    {
+      number: "2",
+      title: "Data We Collect",
+      content: `We collect the following types of personal data:
+
+• Account information: name, email address, phone number, profile number, preferred language
+• Business information (for business accounts): business name, type, address, registration details
+• Usage data: app interactions, preferences, search history within the platform
+• Device data: device type, operating system, app version
+• Location data: only when explicitly enabled by you for location-based features
+• Transaction data: order history, payment references (we do not store full payment card details)`
+    },
+    {
+      number: "3",
+      title: "How We Use Your Data",
+      content: `We use your personal data to:
+
+• Provide and improve our services
+• Process transactions and orders
+• Communicate with you about your account and orders
+• Personalize your experience and recommendations
+• Ensure platform security and prevent fraud
+• Comply with legal obligations
+• Send marketing communications (only with your consent)`
+    },
+    {
+      number: "4",
+      title: "Data Sharing",
+      content: `We may share your data with:
+
+• Business partners on our platform (only order-related data necessary to fulfill your requests)
+• Payment processors (Stripe or other approved providers) for transaction processing
+• Cloud service providers for data storage and processing
+• Law enforcement or regulatory authorities when required by law
+
+We never sell your personal data to third parties.`
+    },
+    {
+      number: "5",
+      title: "Data Storage and Security",
+      content: `Your data is stored securely using industry-standard encryption and security measures. We use Firebase and other cloud services with data centers that comply with EU data protection standards.
+
+We retain your personal data only for as long as necessary to provide our services or as required by law.`
+    },
+    {
+      number: "6",
+      title: "Your Rights",
+      content: `Under GDPR and applicable Dutch law, you have the right to:
+
+• Access your personal data
+• Correct inaccurate data
+• Delete your data ("right to be forgotten")
+• Restrict or object to data processing
+• Data portability (receive your data in a structured format)
+• Withdraw consent at any time
+
+To exercise these rights, contact us at support@inbonaire.com.`
+    },
+    {
+      number: "7",
+      title: "Cookies and Tracking",
+      content: `We use cookies and similar technologies to:
+
+• Maintain your session and preferences
+• Analyze platform usage and performance
+• Improve user experience
+
+You can manage cookie preferences through your browser settings.`
+    },
+    {
+      number: "8",
+      title: "Children's Privacy",
+      content: `Our services are not intended for children under 16 years of age. We do not knowingly collect personal data from children under 16. If we become aware that we have collected data from a child under 16, we will take steps to delete it promptly.`
+    },
+    {
+      number: "9",
+      title: "Changes to This Policy",
+      content: `We may update this Privacy Policy from time to time. We will notify you of significant changes through the app or by email. Your continued use of the platform after changes constitutes acceptance of the updated policy.`
+    },
+    {
+      number: "10",
+      title: "Contact Information",
+      content: `For privacy-related inquiries or to exercise your data rights, please contact:
+
+inBonaire B.V.
+Kralendijk, Bonaire – Caribbean Netherlands
+Email: support@inbonaire.com
+Website: www.inbonaire.com`
+    }
+  ]
+};
+
 export const getFullTermsText = (): string => {
   return `${TERMS_AND_CONDITIONS.title}
 

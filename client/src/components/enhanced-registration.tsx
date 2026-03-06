@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -74,6 +74,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
 import { TermsDialog } from "@/components/terms-dialog";
+import { PrivacyDialog } from "@/components/privacy-dialog";
 
 // App is now focused only on Bonaire - location is fixed
 
@@ -82,12 +83,12 @@ const languages = [
   { code: "en", name: "English", native: "English" },
   { code: "es", name: "Spanish", native: "Español" },
   { code: "nl", name: "Dutch", native: "Nederlands" },
-  { code: "pt", name: "Portuguese", native: "Português" },
+  { code: "pap", name: "Papiamento", native: "Papiamentu" },
 ];
 
 // Step schemas
 const step1Schema = z.object({
-  makeId: z.string().length(6, "ID must be exactly 6 digits").regex(/^\d{6}$/, "ID must contain only numbers"),
+  makeId: z.string().min(1, "Please enter an ID number").max(8, "ID must be 8 digits or less").regex(/^\d+$/, "ID must contain only numbers"),
   username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be less than 20 characters"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -122,14 +123,7 @@ const step3BusinessSchema = z.object({
 });
 
 const step4PaymentSchema = z.object({
-  paymentMethod: z.enum(["card", "bank", "skip"]),
-  cardNumber: z.string().optional(),
-  expiryDate: z.string().optional(),
-  cvv: z.string().optional(),
-  cardholderName: z.string().optional(),
-  billingAddress: z.string().optional(),
-  bankAccount: z.string().optional(),
-  routingNumber: z.string().optional(),
+  paymentMethod: z.enum(["skip"]).default("skip"),
 });
 
 const step5AgreementsSchema = z.object({
@@ -165,8 +159,63 @@ export default function EnhancedRegistration({
   const { registerMutation } = useAuth();
   const { toast } = useToast();
 
-  const totalSteps = accountType === 'business' ? 6 : 5; // Business: Basic + Personal + Business + Payment + Agreements + Overview, User: Basic + Personal + Payment + Agreements + Overview
-  const progress = (currentStep / totalSteps) * 100;
+  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+  const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
+  const [checkingUsername, setCheckingUsername] = useState(false);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const usernameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const checkUsernameAvailability = useCallback((username: string) => {
+    if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
+    if (!username || username.length < 3) {
+      setUsernameAvailable(null);
+      setCheckingUsername(false);
+      return;
+    }
+    setCheckingUsername(true);
+    usernameTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/check-username/${encodeURIComponent(username)}`);
+        const data = await res.json();
+        setUsernameAvailable(data.available);
+      } catch {
+        setUsernameAvailable(null);
+      } finally {
+        setCheckingUsername(false);
+      }
+    }, 500);
+  }, []);
+
+  const checkEmailAvailability = useCallback((email: string) => {
+    if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
+    if (!email || !email.includes("@")) {
+      setEmailAvailable(null);
+      setCheckingEmail(false);
+      return;
+    }
+    setCheckingEmail(true);
+    emailTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/check-email/${encodeURIComponent(email)}`);
+        const data = await res.json();
+        setEmailAvailable(data.available);
+      } catch {
+        setEmailAvailable(null);
+      } finally {
+        setCheckingEmail(false);
+      }
+    }, 500);
+  }, []);
+
+  const totalSteps = 6;
+  const displayTotalSteps = accountType === 'business' ? 6 : 5;
+  const getDisplayStep = () => {
+    if (accountType === 'user' && currentStep >= 4) return currentStep - 1;
+    return currentStep;
+  };
+  const displayStep = getDisplayStep();
+  const progress = (displayStep / displayTotalSteps) * 100;
 
   // Form instances for each step
   const step1Form = useForm<Step1Data>({
@@ -214,13 +263,6 @@ export default function EnhancedRegistration({
     resolver: zodResolver(step4PaymentSchema),
     defaultValues: {
       paymentMethod: "skip",
-      cardNumber: "",
-      expiryDate: "",
-      cvv: "",
-      cardholderName: "",
-      billingAddress: "",
-      bankAccount: "",
-      routingNumber: "",
     },
   });
 
@@ -292,6 +334,11 @@ export default function EnhancedRegistration({
         isValid = await step2Form.trigger();
         if (isValid) {
           stepData = step2Form.getValues();
+          if (accountType === 'user') {
+            setFormData((prev: any) => ({ ...prev, ...stepData }));
+            setCurrentStep(4);
+            return;
+          }
         }
         break;
       case 3:
@@ -300,17 +347,11 @@ export default function EnhancedRegistration({
           if (isValid) {
             stepData = step3Form.getValues();
           }
-        } else {
-          // Skip business step for user accounts
-          setCurrentStep(4);
-          return;
         }
         break;
       case 4:
-        isValid = await step4Form.trigger();
-        if (isValid) {
-          stepData = step4Form.getValues();
-        }
+        isValid = true;
+        stepData = { paymentMethod: "skip" };
         break;
       case 5:
         isValid = await step5Form.trigger();
@@ -341,34 +382,20 @@ export default function EnhancedRegistration({
 
   // Handle final submission
   const handleSubmit = async () => {
-    const completeData = {
-      ...formData,
-      country: "bq", // Fixed to Bonaire
+    const { makeId, confirmPassword, ...rest } = formData;
+    const registrationData = {
+      ...rest,
+      profileNumber: makeId,
+      country: "bq",
       role: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
     };
 
     try {
-      // Remove confirmPassword before submission
-      const { confirmPassword, ...registrationData } = completeData;
       await registerMutation.mutateAsync(registrationData);
-      
-      // Clear localStorage backup on successful registration
       localStorage.removeItem('registrationFormData');
-      
-      toast({
-        title: "Registration Successful!",
-        description: "Welcome to inBonaire! Your account has been created successfully.",
-        duration: 5000,
-      });
-      
       onClose();
     } catch (error) {
       console.error("Registration error:", error);
-      toast({
-        title: "Registration Failed",
-        description: "Please check your information and try again.",
-        variant: "destructive",
-      });
     }
   };
 
@@ -390,17 +417,18 @@ export default function EnhancedRegistration({
         const savedData = localStorage.getItem('registrationFormData');
         if (savedData) {
           const { formData: savedFormData, currentStep: savedStep, accountType: savedAccountType } = JSON.parse(savedData);
-          if (savedFormData && Object.keys(savedFormData).length > 0) {
+          if (savedFormData && Object.keys(savedFormData).length > 0 && savedAccountType === accountType) {
             setFormData(savedFormData);
             setCurrentStep(savedStep || 1);
-            // Note: accountType is passed as prop, not state
+          } else {
+            localStorage.removeItem('registrationFormData');
           }
         }
       } catch (error) {
         console.error("Error restoring form data:", error);
       }
     }
-  }, [isOpen]);
+  }, [isOpen, accountType]);
 
   // Reset form when modal closes
   useEffect(() => {
@@ -409,6 +437,10 @@ export default function EnhancedRegistration({
       localStorage.removeItem('registrationFormData');
       setCurrentStep(1);
       setFormData({});
+      setUsernameAvailable(null);
+      setEmailAvailable(null);
+      if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
+      if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
       step1Form.reset();
       step2Form.reset();
       step3Form.reset();
@@ -421,7 +453,7 @@ export default function EnhancedRegistration({
     1: "Basic Information",
     2: "Personal Details",
     3: "Business Information",
-    4: "Payment Information",
+    4: "Payment Setup",
     5: "Preferences & Agreements",
     6: "Account Overview"
   };
@@ -444,7 +476,7 @@ export default function EnhancedRegistration({
                       </FormLabel>
                       <div className="flex gap-2">
                         <FormControl>
-                          <Input placeholder="123456" {...field} maxLength={6} className="min-w-0 flex-1" />
+                          <Input placeholder="Your ID number" {...field} maxLength={8} className="min-w-0 flex-1" />
                         </FormControl>
                         <Button 
                           type="button" 
@@ -466,9 +498,28 @@ export default function EnhancedRegistration({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Username</FormLabel>
-                      <FormControl>
-                        <Input placeholder="johndoe" {...field} className="w-full" />
-                      </FormControl>
+                      <div className="relative">
+                        <FormControl>
+                          <Input placeholder="johndoe" {...field} className="w-full pr-8" onChange={(e) => { field.onChange(e); checkUsernameAvailability(e.target.value); }} />
+                        </FormControl>
+                        {field.value && field.value.length >= 3 && (
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                            {checkingUsername ? (
+                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                            ) : usernameAvailable === true ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            ) : usernameAvailable === false ? (
+                              <X className="h-4 w-4 text-red-500" />
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                      {usernameAvailable === false && field.value && field.value.length >= 3 && (
+                        <p className="text-xs text-red-500">Username is already taken</p>
+                      )}
+                      {usernameAvailable === true && field.value && field.value.length >= 3 && (
+                        <p className="text-xs text-green-500">Username is available</p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -484,9 +535,28 @@ export default function EnhancedRegistration({
                       <Mail className="h-4 w-4" />
                       Email Address
                     </FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="john@example.com" {...field} />
-                    </FormControl>
+                    <div className="relative">
+                      <FormControl>
+                        <Input type="email" placeholder="john@example.com" {...field} className="pr-8" onChange={(e) => { field.onChange(e); checkEmailAvailability(e.target.value); }} />
+                      </FormControl>
+                      {field.value && field.value.includes("@") && (
+                        <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                          {checkingEmail ? (
+                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                          ) : emailAvailable === true ? (
+                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                          ) : emailAvailable === false ? (
+                            <X className="h-4 w-4 text-red-500" />
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                    {emailAvailable === false && field.value && field.value.includes("@") && (
+                      <p className="text-xs text-red-500">Email is already registered</p>
+                    )}
+                    {emailAvailable === true && field.value && field.value.includes("@") && (
+                      <p className="text-xs text-green-500">Email is available</p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -833,130 +903,46 @@ export default function EnhancedRegistration({
 
       case 4:
         return (
-          <Form {...step4Form}>
-            <form className="space-y-6">
-              <div className="text-center">
-                <CreditCard className="h-12 w-12 mx-auto mb-4 text-primary" />
-                <h3 className="text-lg font-semibold mb-2">Payment Information</h3>
-                <p className="text-sm text-muted-foreground">
-                  Add payment methods for seamless transactions (optional)
-                </p>
-              </div>
+          <div className="space-y-6">
+            <div className="text-center">
+              <CreditCard className="h-12 w-12 mx-auto mb-4 text-primary" />
+              <h3 className="text-lg font-semibold mb-2">Payment Setup</h3>
+              <p className="text-sm text-muted-foreground">
+                inBonaire uses a secure wallet system for payments
+              </p>
+            </div>
 
-              <FormField
-                control={step4Form.control}
-                name="paymentMethod"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Payment Method</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="space-y-3"
-                      >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="card" id="card" />
-                          <Label htmlFor="card" className="flex items-center gap-2">
-                            <CreditCard className="h-4 w-4" />
-                            Credit/Debit Card
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="skip" id="skip" />
-                          <Label htmlFor="skip" className="flex items-center gap-2">
-                            <X className="h-4 w-4" />
-                            Skip for now
-                          </Label>
-                        </div>
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {step4Form.watch("paymentMethod") === "card" && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="space-y-4"
-                >
-                  <FormField
-                    control={step4Form.control}
-                    name="cardholderName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Cardholder Name</FormLabel>
-                        <FormControl>
-                          <Input placeholder="John Doe" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField
-                      control={step4Form.control}
-                      name="cardNumber"
-                      render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
-                          <FormLabel>Card Number</FormLabel>
-                          <FormControl>
-                            <Input placeholder="1234 5678 9012 3456" {...field} className="w-full" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={step4Form.control}
-                      name="expiryDate"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Expiry</FormLabel>
-                          <FormControl>
-                            <Input placeholder="MM/YY" {...field} className="w-full" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+            <Card className="border-primary/20 bg-primary/5">
+              <CardContent className="pt-6 space-y-4">
+                <div className="flex items-start gap-3">
+                  <Shield className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium text-sm">inWallet — Your Digital Wallet</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      After registration, you can top up your wallet securely via Stripe. 
+                      All consumer purchases are made through your wallet balance — simple, fast, and secure.
+                    </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField
-                      control={step4Form.control}
-                      name="cvv"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>CVV</FormLabel>
-                          <FormControl>
-                            <Input placeholder="123" {...field} className="w-full" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                </div>
+                <Separator />
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium text-sm">Set up payment methods later</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      You can add credit/debit cards and configure auto top-up in your Wallet settings after creating your account.
+                    </p>
                   </div>
-                  <FormField
-                    control={step4Form.control}
-                    name="billingAddress"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Billing Address</FormLabel>
-                        <FormControl>
-                          <Textarea placeholder="Billing address" {...field} rows={2} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </motion.div>
-              )}
+                </div>
+              </CardContent>
+            </Card>
 
-            </form>
-          </Form>
+            <div className="bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
+              <p className="text-xs text-amber-700 dark:text-amber-300 text-center">
+                No payment information is required to create your account. You can start exploring right away!
+              </p>
+            </div>
+          </div>
         );
 
       case 5:
@@ -1095,7 +1081,7 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button variant="link" className="p-0 h-auto text-primary underline" onClick={(e) => { e.preventDefault(); window.open('/privacy', '_blank'); }}>
+                          <Button variant="link" className="p-0 h-auto text-primary underline" onClick={(e) => { e.preventDefault(); setPrivacyDialogOpen(true); }}>
                             Privacy Policy
                           </Button>
                         </FormLabel>
@@ -1251,6 +1237,7 @@ export default function EnhancedRegistration({
   return (
     <>
       <TermsDialog open={termsDialogOpen} onOpenChange={setTermsDialogOpen} />
+      <PrivacyDialog open={privacyDialogOpen} onOpenChange={setPrivacyDialogOpen} />
       
       <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
         <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
@@ -1276,7 +1263,7 @@ export default function EnhancedRegistration({
           
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>Step {currentStep} of {totalSteps}</span>
+              <span>Step {displayStep} of {displayTotalSteps}</span>
               <span>{Math.round(progress)}% Complete</span>
             </div>
             <Progress value={progress} className="h-2" />
