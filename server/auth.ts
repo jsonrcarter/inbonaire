@@ -178,6 +178,7 @@ export function setupAuth(app: Express) {
         password: await hashPassword(req.body.password),
         fullName: req.body.fullName || null,
         phoneNumber: req.body.phoneNumber || null,
+        dateOfBirth: req.body.dateOfBirth || null,
         profilePicture: req.body.profilePicture || null,
         profilePictureType: req.body.profilePictureType || null,
         authProvider: req.body.authProvider || 'LOCAL',

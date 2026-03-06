@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex, varchar, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -30,6 +30,7 @@ export const users = pgTable("users", {
   lockedUntil: timestamp("locked_until"),
   preferredLanguage: text("preferred_language").default('en'),
   phoneNumber: text("phone_number"), // User phone number for contact
+  dateOfBirth: date("date_of_birth"), // User date of birth
   // Profile display settings
   displayName: text("display_name"), // Public name shown to other users
   bio: text("bio"), // Max 200 characters

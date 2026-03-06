@@ -80,6 +80,13 @@ const step1Schema = z.object({
 const step2Schema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   phoneNumber: z.string().min(10, "Please enter a valid phone number"),
+  dateOfBirth: z.string().min(1, "Please enter your date of birth").refine((val) => {
+    const date = new Date(val);
+    const now = new Date();
+    const minAge = new Date(now.getFullYear() - 16, now.getMonth(), now.getDate());
+    const maxAge = new Date(now.getFullYear() - 120, now.getMonth(), now.getDate());
+    return date <= minAge && date >= maxAge;
+  }, "You must be at least 16 years old"),
   preferredLanguage: z.string().min(1, "Please select your preferred language"),
 });
 
@@ -235,6 +242,7 @@ export default function EnhancedRegistration({
     defaultValues: {
       fullName: "",
       phoneNumber: "",
+      dateOfBirth: "",
       preferredLanguage: "en",
     },
   });
@@ -451,6 +459,7 @@ export default function EnhancedRegistration({
               step2Form.reset({
                 fullName: savedFormData.fullName || "",
                 phoneNumber: savedFormData.phoneNumber || "",
+                dateOfBirth: savedFormData.dateOfBirth || "",
                 preferredLanguage: savedFormData.preferredLanguage || "en",
               });
             }
@@ -703,6 +712,23 @@ export default function EnhancedRegistration({
                     </FormLabel>
                     <FormControl>
                       <Input placeholder="+1234567890" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={step2Form.control}
+                name="dateOfBirth"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <User className="h-4 w-4" />
+                      Date of Birth
+                    </FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} max={new Date(new Date().setFullYear(new Date().getFullYear() - 16)).toISOString().split('T')[0]} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1066,6 +1092,12 @@ export default function EnhancedRegistration({
                     <span className="text-muted-foreground">Phone:</span>
                     <span>{allData.phoneNumber}</span>
                   </div>
+                  {allData.dateOfBirth && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Date of Birth:</span>
+                      <span>{new Date(allData.dateOfBirth + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Location:</span>
                     <span>🇧🇶 Bonaire, Caribbean Netherlands</span>
