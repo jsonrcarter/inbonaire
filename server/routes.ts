@@ -7830,34 +7830,17 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Rentals API Routes
+  // Rentals API Routes — returns real data from rental_listings/rental_bookings tables
   app.get('/api/rentals/listings', authMiddleware, async (req, res) => {
     try {
-      // Mock rental data for now - would connect to real rental system
-      const mockRentals = {
-        listings: [
-          {
-            id: 1,
-            title: "Beach Apartment",
-            pricePerNight: 120,
-            status: "AVAILABLE",
-            currentTenant: "John Doe",
-            bookingStatus: "PAID"
-          }
-        ],
-        active: [],
-        requests: [
-          {
-            id: 1,
-            title: "Downtown Studio Request",
-            requesterName: "John Doe",
-            pricePerNight: 80,
-            status: "PENDING"
-          }
-        ]
-      };
-      
-      res.json(mockRentals);
+      const allListings = await db.select().from(rentalListings);
+      const userId = req.user.id;
+      const userBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId));
+      res.json({
+        listings: allListings,
+        active: userBookings.filter((b: any) => b.status === 'ACTIVE' || b.status === 'CONFIRMED'),
+        requests: userBookings.filter((b: any) => b.status === 'PENDING')
+      });
     } catch (error) {
       logger.error('Error fetching rental listings:', error);
       res.status(500).json({ error: 'Failed to fetch rental listings' });
