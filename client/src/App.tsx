@@ -80,16 +80,13 @@ import NotFound from '@/pages/not-found';
 // Import additional pages
 import ChallengesRedesigned from '@/pages/challenges-redesigned';
 import ChallengeBoardPage from '@/pages/challenge-board-page';
-import DemoLoginPage from '@/pages/demo-login-page';
 import ForgotPasswordPage from '@/pages/forgot-password-page';
 import ResetPasswordPage from '@/pages/reset-password-page';
-import SyncDemoPage from '@/pages/sync-demo-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
-import LoadingScreenTest from '@/pages/LoadingScreenTest';
 import OrdersPage from "@/pages/orders-page";
 import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import ChatPage from "@/pages/chat-page";
-import FeatureGapsReportPage from "@/pages/feature-gaps-report";
+
 import AdminMigrationPage from "@/pages/admin-migration-page";
 import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
@@ -200,11 +197,7 @@ export default function App() {
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
                               <Route path="/challenges" component={ChallengesRedesigned} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
-                              <Route path="/demo-login" component={DemoLoginPage} />
-                              <Route path="/sync-demo" component={SyncDemoPage} />
                               <Route path="/subscription-success" component={SubscriptionSuccessPage} />
-                              <Route path="/loading-test" component={LoadingScreenTest} />
-                              <Route path="/feature-gaps-report" component={FeatureGapsReportPage} />
                               <Route path="/admin/migration" component={AdminMigrationPage} />
                               <ProtectedRoute path="/admin/credits" component={AdminCreditsPage} />
                               <ProtectedRoute path="/admin-dashboard" component={AdminDashboardPage} />

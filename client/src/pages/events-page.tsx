@@ -156,82 +156,11 @@ export default function EventsPage() {
     };
   };
 
-  // Fallback friends with birthdays (used when no real data available)
-  const mockFriendsWithBirthdaysData = [
-    {
-      id: 1,
-      name: "Sarah Chen",
-      profilePicture: "/api/placeholder/40/40",
-      birthday: new Date(),
-      wishlist: [
-        { id: 1, name: "Spa Day Package", category: "Wellness", price: 120, imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=200" },
-        { id: 2, name: "Seafood Dinner", category: "Restaurant", price: 85, imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=200" },
-      ]
-    },
-    {
-      id: 2,
-      name: "Alex Martinez",
-      profilePicture: "/api/placeholder/40/40",
-      birthday: new Date(),
-      wishlist: [
-        { id: 4, name: "Diving Experience", category: "Service", price: 150, imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200" },
-      ]
-    },
-  ];
+  const mockFriendsWithBirthdaysData: any[] = [];
 
-  // Fallback events data (used when no real data available)
-  const mockEventsData = [
-    {
-      id: 1,
-      title: "Caribbean Music Festival",
-      description: "Experience the vibrant sounds of Caribbean music with local and international artists.",
-      date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      time: "7:00 PM",
-      location: "Sorobon Beach",
-      lat: 12.1052,
-      lng: -68.2479,
-      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop",
-      category: "Music",
-      price: 35,
-      ticketsAvailable: true,
-      businessName: "Caribbean Events Co.",
-      isFavorite: false
-    },
-    {
-      id: 2,
-      title: "Sunset Yoga Session",
-      description: "Join us for a peaceful yoga session as the sun sets over Bonaire.",
-      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-      time: "6:30 PM",
-      location: "Pink Beach",
-      lat: 12.1389,
-      lng: -68.2833,
-      imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
-      category: "Wellness",
-      price: 0,
-      ticketsAvailable: true,
-      businessName: "Bonaire Wellness Center",
-      isFavorite: true
-    },
-  ];
+  const mockEventsData: any[] = [];
 
-  // Fallback challenges data
-  const demoChallengesData = [
-    {
-      id: 1,
-      title: "Sunset Beach Photo Contest",
-      description: "Capture the most stunning sunset from any beach in Bonaire.",
-      businessName: "Tropical Paradise Resort",
-      type: "PHOTO_CONTEST",
-      status: "ACTIVE",
-      startDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-      endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-      participants: 127,
-      maxParticipants: 200,
-      prize: "$200 resort credit + dinner for two",
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop",
-    },
-  ];
+  const demoChallengesData: any[] = [];
 
   // Fetch real events from API
   const { data: apiEvents = [], isLoading: loadingEvents } = useQuery<any[]>({
@@ -499,95 +428,22 @@ export default function EventsPage() {
     return R * c;
   };
 
-  const fallbackHappyHourEvents = [
-    {
-      id: -1,
-      title: "Sunset Happy Hour",
-      description: "Enjoy discounted cocktails and appetizers while watching the beautiful Bonaire sunset.",
-      startTime: "5:00 PM",
-      endTime: "7:00 PM",
-      daysOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-      location: "Ocean View Bar",
-      imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c447b1b?w=400&h=250&fit=crop",
-      drinkSpecials: "2-for-1 cocktails, $3 local beers",
-      foodSpecials: "50% off appetizer menu",
-      discountPercentage: 50,
-      businessName: "Ocean View Restaurant",
-      businessId: 1,
-      status: "active" as const,
-    },
-    {
-      id: -2,
-      title: "Taco Tuesday Special",
-      description: "Half-price tacos and $3 margaritas every Tuesday at our beachfront location.",
-      startTime: "4:00 PM",
-      endTime: "8:00 PM",
-      daysOfWeek: ["Tuesday"],
-      location: "Beach Cantina",
-      imageUrl: "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=400&h=250&fit=crop",
-      drinkSpecials: "$3 margaritas, $2 draft beers",
-      foodSpecials: "Half-price tacos, free chips & salsa",
-      discountPercentage: 50,
-      businessName: "Beach Cantina",
-      businessId: 2,
-      status: "active" as const,
-    }
-  ];
+  const fallbackHappyHourEvents: any[] = [];
 
   const happyHourEvents = happyHourListings.length > 0 ? happyHourListings : fallbackHappyHourEvents;
 
-  // Mock friends list
-  const friendsList = [
-    { id: 1, name: "Maria Santos", profilePicture: "/api/placeholder/40/40" },
-    { id: 2, name: "Carlos Rodriguez", profilePicture: "/api/placeholder/40/40" },
-    { id: 3, name: "Isabella Martinez", profilePicture: "/api/placeholder/40/40" },
-    { id: 4, name: "Diego Lopez", profilePicture: "/api/placeholder/40/40" },
-    { id: 5, name: "Sofia Garcia", profilePicture: "/api/placeholder/40/40" }
-  ];
+  const friendsList = (apiFriends || []).map((f: any) => ({
+    id: f.id,
+    name: f.fullName || f.username || 'Friend',
+    profilePicture: f.profilePicture || '',
+  }));
 
   // Filter friends based on search query
   const filteredFriendsList = friendsList.filter(friend =>
     friend.name.toLowerCase().includes(friendSearchQuery.toLowerCase())
   );
 
-  // Event-specific sponsored content
-  const eventPromotions = [
-    {
-      id: 1,
-      title: "Exclusive VIP Event Access",
-      description: "Get priority booking for premium events and concerts",
-      imageUrl: "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=350&h=150&fit=crop",
-      businessName: "Caribbean Events Co."
-    },
-    {
-      id: 2,
-      title: "Festival Weekend Package",
-      description: "Complete weekend experience with accommodation and event tickets",
-      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=350&h=150&fit=crop",
-      businessName: "Bonaire Festival Organizers"
-    },
-    {
-      id: 3,
-      title: "Adventure Tour Special",
-      description: "Join guided adventure tours with equipment included",
-      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=350&h=150&fit=crop",
-      businessName: "Island Adventures"
-    },
-    {
-      id: 4,
-      title: "Sunset Dining Experience",
-      description: "Romantic waterfront dining with live music every Friday",
-      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=350&h=150&fit=crop",
-      businessName: "Oceanview Restaurant"
-    },
-    {
-      id: 5,
-      title: "Diving Equipment Rental",
-      description: "Professional diving gear and guided underwater tours",
-      imageUrl: "https://images.unsplash.com/photo-1583212292454-1fe6229603b7?w=350&h=150&fit=crop",
-      businessName: "Deep Blue Diving"
-    }
-  ];
+  const eventPromotions: any[] = [];
 
   const handleStartChat = (friendId: number) => {
     // Navigate to chat page with the friend's user ID
@@ -1564,9 +1420,19 @@ export default function EventsPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                {challenges.map((challenge: any) => (
-                  <ChallengeCard key={challenge.id} challenge={challenge} />
-                ))}
+                {challenges.length > 0 ? (
+                  challenges.map((challenge: any) => (
+                    <ChallengeCard key={challenge.id} challenge={challenge} />
+                  ))
+                ) : (
+                  <div className="col-span-full text-center py-8">
+                    <div className="text-muted-foreground">
+                      <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <h3 className="text-lg font-medium mb-2">{t('events.noChallenges', 'No Active Challenges')}</h3>
+                      <p className="text-sm">{t('events.checkBackSoon', 'Check back soon for new challenges!')}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </TabsContent>
           </Tabs>

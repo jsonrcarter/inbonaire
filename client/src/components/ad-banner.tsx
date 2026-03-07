@@ -16,137 +16,6 @@ interface Advertisement {
   businessName?: string;
 }
 
-// Fallback mock data when no database ads are available
-const fallbackAdsByCategory = {
-  FOOD: [
-    {
-      id: 1,
-      businessId: 27493,
-      title: "Weekend Brunch Special",
-      description: "Complimentary mimosa with any brunch entree",
-      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
-      businessName: "Green Island Cafe",
-      link: "/business/27493",
-      category: "FOOD"
-    },
-    {
-      id: 2,
-      businessId: 27494,
-      title: "Flamingo Special Menu",
-      description: "Try our signature Caribbean dishes",
-      imageUrl: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1",
-      businessName: "Flamingo Bistro",
-      link: "/business/27494",
-      category: "FOOD"
-    },
-    {
-      id: 3,
-      businessId: 27495,
-      title: "Sunset Cocktails",
-      description: "Buy one, get one free from 5-7pm daily",
-      imageUrl: "https://images.unsplash.com/photo-1536935338788-846bb9981813",
-      businessName: "Beach Bar",
-      link: "/business/27495",
-      category: "FOOD"
-    }
-  ],
-  SHOPPING: [
-    {
-      id: 4,
-      businessId: 27500,
-      title: "Exclusive Souvenirs",
-      description: "Handcrafted gifts from local artisans. 15% off your first purchase!",
-      imageUrl: "https://images.unsplash.com/photo-1583940447650-4ad94e4a6b83",
-      businessName: "Bonaire Treasures",
-      link: "/business/27500",
-      category: "SHOPPING"
-    },
-    {
-      id: 5,
-      businessId: 27501,
-      title: "Weekly Grocery Deals",
-      description: "Fresh produce and local favorites",
-      imageUrl: "https://images.unsplash.com/photo-1542838132-92c53300491e",
-      businessName: "Van den Tweel Supermarket",
-      link: "/business/27501",
-      category: "SHOPPING"
-    },
-    {
-      id: 6,
-      businessId: 27502,
-      title: "Art Gallery Exhibition",
-      description: "Discover unique Caribbean artwork",
-      imageUrl: "https://images.unsplash.com/photo-1513519245088-0e12902e35a6",
-      businessName: "Elements Art Gallery",
-      link: "/business/27502",
-      category: "SHOPPING"
-    }
-  ],
-  EVENTS: [
-    {
-      id: 7,
-      businessId: 27503,
-      title: "Bonaire Sailing Regatta",
-      description: "Get your tickets for the island's biggest racing event",
-      imageUrl: "https://images.unsplash.com/photo-1528155124528-06c125d81e89",
-      businessName: "Bonaire Events Committee",
-      link: "/events",
-      category: "EVENTS"
-    },
-    {
-      id: 8,
-      businessId: 27503,
-      title: "Taste of Bonaire Festival",
-      description: "Experience local cuisine and entertainment",
-      imageUrl: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1",
-      businessName: "Tourism Corporation Bonaire",
-      link: "/events",
-      category: "EVENTS"
-    },
-    {
-      id: 9,
-      businessId: 27503,
-      title: "Dive Into Bonaire",
-      description: "Annual underwater photography competition",
-      imageUrl: "https://images.unsplash.com/photo-1604715892639-22e08a0f0b1f",
-      businessName: "Bonaire Marine Park",
-      link: "/events",
-      category: "EVENTS"
-    }
-  ],
-  SERVICES: [
-    {
-      id: 10,
-      businessId: 27492,
-      title: "Wellness Spa Retreat",
-      description: "Book a package and get a free upgrade",
-      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
-      businessName: "Island Wellness Spa",
-      link: "/business/27492",
-      category: "SERVICES"
-    },
-    {
-      id: 11,
-      businessId: 27504,
-      title: "Premium Car Rental",
-      description: "Explore Bonaire at your own pace. 10% off with code INBONAIRE",
-      imageUrl: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf",
-      businessName: "AB Car Rental",
-      link: "/business/27504",
-      category: "SERVICES"
-    },
-    {
-      id: 12,
-      businessId: 27505,
-      title: "Island Adventures",
-      description: "Discover Bonaire's hidden gems with our guided tours",
-      imageUrl: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800",
-      businessName: "Bonaire Tours & Adventures",
-      link: "/business/27505",
-      category: "SERVICES"
-    }
-  ]
-};
 
 export function AdBanner() {
   const [location] = useLocation();
@@ -171,13 +40,12 @@ export function AdBanner() {
     staleTime: 60000, // Cache for 1 minute
   });
 
-  // Use database ads if available, otherwise fallback to mock data
   const currentAds = useMemo(() => {
     if (dbAds && dbAds.length > 0) {
       return dbAds;
     }
-    return fallbackAdsByCategory[category as keyof typeof fallbackAdsByCategory] || [];
-  }, [dbAds, category]);
+    return [];
+  }, [dbAds]);
 
   // Auto-scroll every 4 seconds
   useEffect(() => {
