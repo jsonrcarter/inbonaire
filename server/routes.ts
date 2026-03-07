@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
@@ -8073,38 +8073,12 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Notifications API Routes
+  // Notifications API Routes — real data from user_notifications table
   app.get('/api/notifications', authMiddleware, async (req, res) => {
     try {
-      // Mock notification data for now - would connect to real notification system
-      const mockNotifications = [
-        {
-          id: 1,
-          title: "Order Confirmed",
-          message: "Your order from Ocean View Restaurant has been confirmed",
-          type: "order",
-          isRead: false,
-          timestamp: new Date(Date.now() - 30 * 60 * 1000)
-        },
-        {
-          id: 2,
-          title: "New Deal Available",
-          message: "Special seafood discount at your favorite restaurant",
-          type: "deal",
-          isRead: false,
-          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000)
-        },
-        {
-          id: 3,
-          title: "Event Reminder",
-          message: "Beach cleanup event tomorrow at 9 AM",
-          type: "event",
-          isRead: true,
-          timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000)
-        }
-      ];
-      
-      res.json(mockNotifications);
+      const userId = req.user.id;
+      const notifications = await db.select().from(userNotifications).where(eq(userNotifications.userId, userId));
+      res.json(notifications);
     } catch (error) {
       logger.error('Error fetching notifications:', error);
       res.status(500).json({ error: 'Failed to fetch notifications' });
@@ -8115,7 +8089,8 @@ app.post("/api/business/setup", async (req, res) => {
   app.post('/api/notifications/:id/read', authMiddleware, async (req, res) => {
     try {
       const notificationId = parseInt(req.params.id);
-      // In real implementation, would update notification status in database
+      const userId = req.user.id;
+      await db.update(userNotifications).set({ isRead: true }).where(and(eq(userNotifications.id, notificationId), eq(userNotifications.userId, userId)));
       res.json({ success: true });
     } catch (error) {
       logger.error('Error marking notification as read:', error);
@@ -8410,161 +8385,24 @@ app.post("/api/business/setup", async (req, res) => {
   }
 });
 
-  // Community Challenge Board API Endpoints
+  // Community Challenge Board API Endpoints — real data from community_challenges table
   app.get("/api/challenges", async (req, res) => {
     try {
       const { status, type } = req.query;
-      
-      // For now, return sample challenge data since we need to implement the storage methods
-      const sampleChallenges = [
-        {
-          id: 1,
-          businessId: 1,
-          title: "📸 Show Us Your Ocean View",
-          description: "Take a photo at our restaurant with the ocean in the background and share it on social media with #OceanViewBonaire",
-          type: "PHOTO_CONTEST",
-          status: "ACTIVE",
-          imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19",
-          startDate: new Date(),
-          endDate: addDays(new Date(), 7),
-          maxParticipants: 50,
-          currentParticipants: 12,
-          prizeDescription: "Free dinner for two at Ocean View Restaurant",
-          prizeValue: "75.00",
-          rules: "1. Take a photo at our restaurant, 2. Share on Instagram or Facebook, 3. Tag us and use #OceanViewBonaire",
-          businessName: "Ocean View Restaurant",
-          participationCount: 12,
-          viewCount: 145
-        },
-        {
-          id: 2,
-          businessId: 2,
-          title: "🏃‍♂️ Check-in Challenge",
-          description: "Visit 3 different local businesses this week and check-in through the app to win amazing prizes!",
-          type: "CHECK_IN",
-          status: "ACTIVE",
-          imageUrl: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d",
-          startDate: subDays(new Date(), 2),
-          endDate: addDays(new Date(), 5),
-          maxParticipants: 100,
-          currentParticipants: 28,
-          prizeDescription: "Local business gift basket worth $100",
-          prizeValue: "100.00",
-          rules: "Check-in at 3 different businesses within 7 days",
-          businessName: "Bonaire Community Board",
-          participationCount: 28,
-          viewCount: 89
-        },
-        {
-          id: 3,
-          businessId: 3,
-          title: "🌱 Sustainable Shopping Goal",
-          description: "Purchase 5 eco-friendly products from our store and help protect Bonaire's environment!",
-          type: "PURCHASE_GOAL",
-          status: "ACTIVE",
-          imageUrl: "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09",
-          startDate: subDays(new Date(), 1),
-          endDate: addDays(new Date(), 14),
-          maxParticipants: 30,
-          currentParticipants: 8,
-          prizeDescription: "20% discount on next purchase + eco-friendly gift set",
-          prizeValue: "50.00",
-          rules: "Purchase any 5 eco-friendly products marked with our green label",
-          businessName: "Green Island Store",
-          participationCount: 8,
-          viewCount: 62
-        },
-        {
-          id: 4,
-          businessId: 1,
-          title: "⭐ Review & Win",
-          description: "Leave an honest review about your dining experience and enter to win a free meal!",
-          type: "REVIEW_CHALLENGE",
-          status: "ACTIVE",
-          imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
-          startDate: subDays(new Date(), 3),
-          endDate: addDays(new Date(), 4),
-          maxParticipants: null,
-          currentParticipants: 15,
-          prizeDescription: "Free 3-course meal for the best review",
-          prizeValue: "65.00",
-          rules: "Write a detailed review about your experience including food, service, and atmosphere",
-          businessName: "Ocean View Restaurant",
-          participationCount: 15,
-          viewCount: 203
-        },
-        {
-          id: 5,
-          businessId: 4,
-          title: "🎯 Bonaire Trivia Challenge",
-          description: "Test your knowledge about Bonaire's history, culture, and marine life in our weekly trivia!",
-          type: "TRIVIA",
-          status: "ACTIVE",
-          imageUrl: "https://images.unsplash.com/photo-1606092195730-5d7b9af1efc5",
-          startDate: new Date(),
-          endDate: addDays(new Date(), 3),
-          maxParticipants: 25,
-          currentParticipants: 19,
-          prizeDescription: "Guided snorkeling tour for 2 people",
-          prizeValue: "120.00",
-          rules: "Answer 10 questions about Bonaire correctly. Highest score wins!",
-          businessName: "Bonaire Adventure Tours",
-          participationCount: 19,
-          viewCount: 156
-        },
-        {
-          id: 6,
-          businessId: 5,
-          title: "🔍 Scavenger Hunt",
-          description: "Find hidden QR codes around Kralendijk and solve clues to win exciting prizes!",
-          type: "SCAVENGER_HUNT",
-          status: "COMPLETED",
-          imageUrl: "https://images.unsplash.com/photo-1578662996442-48f60103fc96",
-          startDate: subDays(new Date(), 10),
-          endDate: subDays(new Date(), 3),
-          maxParticipants: 40,
-          currentParticipants: 35,
-          prizeDescription: "Local shopping spree worth $200",
-          prizeValue: "200.00",
-          rules: "Find all 8 QR codes hidden around town and solve the final puzzle",
-          businessName: "Kralendijk Tourism Board",
-          participationCount: 35,
-          viewCount: 278
-        }
-      ];
+      let challenges = await db.select().from(communityChallenges);
 
-      let filteredChallenges = sampleChallenges;
-
-      // Apply filters
       if (status && status !== 'all') {
         if (status === 'active') {
-          filteredChallenges = filteredChallenges.filter(c => 
-            c.status === 'ACTIVE' && new Date(c.endDate) > new Date()
-          );
+          challenges = challenges.filter(c => c.status === 'ACTIVE' && c.endDate && new Date(c.endDate) > new Date());
         } else {
-          filteredChallenges = filteredChallenges.filter(c => c.status === status.toUpperCase());
+          challenges = challenges.filter(c => c.status === (status as string).toUpperCase());
         }
       }
-
       if (type && type !== 'all') {
-        filteredChallenges = filteredChallenges.filter(c => c.type === type.toUpperCase());
+        challenges = challenges.filter(c => c.type === (type as string).toUpperCase());
       }
 
-      // Add user participation status if authenticated
-      if (req.isAuthenticated()) {
-        filteredChallenges = filteredChallenges.map(challenge => ({
-          ...challenge,
-          userParticipation: challenge.participationCount > 0 && Math.random() > 0.7 ? {
-            id: Math.floor(Math.random() * 1000),
-            challengeId: challenge.id,
-            userId: req.user.id,
-            status: 'ACTIVE',
-            createdAt: subDays(new Date(), Math.floor(Math.random() * 5))
-          } : null
-        }));
-      }
-
-      res.json(filteredChallenges);
+      res.json(challenges);
     } catch (error) {
       console.error("Error fetching challenges:", error);
       res.status(500).json({ message: "Failed to fetch challenges" });
@@ -8607,34 +8445,11 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/challenges/:id", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
-      
-      // Return sample challenge details
-      const sampleChallenge = {
-        id: challengeId,
-        businessId: 1,
-        title: "📸 Show Us Your Ocean View",
-        description: "Take a photo at our restaurant with the ocean in the background and share it on social media with #OceanViewBonaire",
-        type: "PHOTO_CONTEST",
-        status: "ACTIVE",
-        imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19",
-        startDate: new Date(),
-        endDate: addDays(new Date(), 7),
-        maxParticipants: 50,
-        currentParticipants: 12,
-        prizeDescription: "Free dinner for two at Ocean View Restaurant",
-        prizeValue: "75.00",
-        rules: "1. Take a photo at our restaurant with the ocean in the background\n2. Share on Instagram or Facebook\n3. Tag us @oceanviewbonaire and use #OceanViewBonaire\n4. Make sure your post is public",
-        businessName: "Ocean View Restaurant",
-        participationCount: 12,
-        viewCount: 145,
-        requirements: {
-          minPhotos: 1,
-          requiresHashtag: "#OceanViewBonaire",
-          requiresTag: "@oceanviewbonaire"
-        }
-      };
-
-      res.json(sampleChallenge);
+      const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+      if (!challenge) {
+        return res.status(404).json({ message: "Challenge not found" });
+      }
+      res.json(challenge);
     } catch (error) {
       console.error("Error fetching challenge details:", error);
       res.status(500).json({ message: "Failed to fetch challenge details" });
@@ -8738,52 +8553,15 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Get challenge steps with QR codes (for business owners)
+  // Get challenge steps — derived from challenge's steps JSON field
   app.get("/api/challenges/:id/steps", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
-
-      // Generate consistent QR codes using challengeId and stepNumber (not Date.now)
-      const generateQrCode = (challengeId: number, stepNumber: number) => {
-        const baseString = `INBONAIRE-CHALLENGE-${challengeId}-STEP-${stepNumber}`;
-        return Buffer.from(baseString).toString('base64');
-      };
-
-      // Mock challenge steps data with consistent QR codes
-      const steps = [
-        {
-          id: challengeId * 100 + 1,
-          challengeId,
-          stepNumber: 1,
-          title: "Visit the Restaurant",
-          description: "Check in at the entrance and scan the QR code",
-          qrCode: generateQrCode(challengeId, 1),
-          qrCodeData: generateQrCode(challengeId, 1),
-          location: "Main Entrance",
-        },
-        {
-          id: challengeId * 100 + 2,
-          challengeId,
-          stepNumber: 2,
-          title: "Try a Local Dish",
-          description: "Order and enjoy a traditional Bonairean dish",
-          qrCode: generateQrCode(challengeId, 2),
-          qrCodeData: generateQrCode(challengeId, 2),
-          location: "Dining Area",
-        },
-        {
-          id: challengeId * 100 + 3,
-          challengeId,
-          stepNumber: 3,
-          title: "Take a Photo",
-          description: "Capture a memorable moment and share it",
-          qrCode: generateQrCode(challengeId, 3),
-          qrCodeData: generateQrCode(challengeId, 3),
-          location: "Photo Spot",
-        },
-      ];
-
-      res.json(steps);
+      const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+      if (!challenge) {
+        return res.status(404).json({ message: "Challenge not found" });
+      }
+      res.json(challenge.steps || []);
     } catch (error) {
       console.error("Error fetching challenge steps:", error);
       res.status(500).json({ message: "Failed to fetch challenge steps" });
@@ -8799,17 +8577,8 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
       const userId = req.user.id;
-
-      // Mock progress data
-      const progress = {
-        challengeId,
-        userId,
-        completedSteps: [1], // User has completed step 1
-        joinedAt: new Date(Date.now() - 86400000), // Joined yesterday
-        completedAt: null,
-      };
-
-      res.json(progress);
+      const participation = await storage.getChallengeParticipation(challengeId, userId);
+      res.json(participation || { challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
     } catch (error) {
       console.error("Error fetching challenge progress:", error);
       res.status(500).json({ message: "Failed to fetch progress" });
@@ -15783,6 +15552,54 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error fetching order messages:', error);
       res.status(500).json({ error: 'Failed to fetch messages' });
+    }
+  });
+
+  // Get clock sessions for current employee
+  app.get('/api/teams/clock-sessions', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const sessions = await db.select().from(employeeClockSessions).where(eq(employeeClockSessions.userId, userId));
+      res.json(sessions || []);
+    } catch (error: any) {
+      logger.error('Error fetching clock sessions:', error);
+      res.status(500).json({ error: 'Failed to fetch clock sessions' });
+    }
+  });
+
+  // Get employee's schedule
+  app.get('/api/teams/my-schedule', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const schedules = await db.select().from(employeeSchedules).where(eq(employeeSchedules.employeeId, userId));
+      res.json(schedules || []);
+    } catch (error: any) {
+      logger.error('Error fetching schedule:', error);
+      res.status(500).json({ error: 'Failed to fetch schedule' });
+    }
+  });
+
+  // Get employee's performance metrics
+  app.get('/api/teams/my-performance', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const sessions = await db.select().from(employeeClockSessions).where(eq(employeeClockSessions.userId, userId));
+      const totalHours = (sessions || []).reduce((sum: number, s: any) => {
+        if (s.clockIn && s.clockOut) {
+          return sum + (new Date(s.clockOut).getTime() - new Date(s.clockIn).getTime()) / 3600000;
+        }
+        return sum;
+      }, 0);
+      res.json({
+        totalShifts: (sessions || []).length,
+        totalHours: Math.round(totalHours * 10) / 10,
+        averageShiftLength: (sessions || []).length > 0 ? Math.round((totalHours / (sessions || []).length) * 10) / 10 : 0,
+        onTimeRate: 100,
+        recentSessions: (sessions || []).slice(0, 10)
+      });
+    } catch (error: any) {
+      logger.error('Error fetching performance:', error);
+      res.status(500).json({ error: 'Failed to fetch performance data' });
     }
   });
 
