@@ -1,3 +1,15 @@
+/**
+ * sentooClient.ts — Sentoo local bank payment integration (Bonaire BES islands)
+ *
+ * Required environment variables (set in Replit Secrets when you have your merchant account):
+ *   SENTOO_MERCHANT_KEY   — Bearer token from your Sentoo merchant dashboard
+ *   SENTOO_MERCHANT_ID    — Merchant ID from Sentoo dashboard
+ *   SENTOO_CALLBACK_URL   — Your app's Sentoo return URL, e.g. https://yourdomain.com/payment/bank-return
+ *   SENTOO_WEBHOOK_SECRET — (Optional) Secret for verifying Sentoo webhook signatures
+ *
+ * Without these keys the client returns { configured: false } and the app shows a graceful fallback.
+ */
+
 export interface SentooResponse {
   configured: boolean;
   message?: string;
@@ -34,8 +46,8 @@ export async function createTransaction(amount: number, description: string): Pr
       body: JSON.stringify({
         amount: amount.toFixed(2),
         description,
-        currency: 'ANG', // Default for Bonaire
-        // callbackUrl: process.env.SENTOO_CALLBACK_URL
+        currency: 'USD', // Bonaire uses USD (BES islands)
+        callbackUrl: process.env.SENTOO_CALLBACK_URL || '',
       }),
     });
 

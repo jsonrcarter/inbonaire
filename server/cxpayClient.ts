@@ -1,3 +1,14 @@
+/**
+ * cxpayClient.ts — CXPay card payment integration (cards, vault storage, POS)
+ *
+ * Required environment variables (set in Replit Secrets when you have your merchant account):
+ *   CXPAY_API_KEY             — Security key from your CXPay merchant dashboard (cxpay.global)
+ *   CXPAY_TOKENIZATION_KEY    — Tokenization key for Collect.js card form in the browser
+ *
+ * Without these keys the client returns { configured: false } and the app shows a graceful fallback.
+ * The frontend card form (card-payment-form.tsx) also checks for the tokenization key via /api/config.
+ */
+
 export interface CXPayResponse {
   configured: boolean;
   message?: string;

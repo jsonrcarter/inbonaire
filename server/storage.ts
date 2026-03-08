@@ -722,6 +722,9 @@ export interface IStorage {
   createWalletTransaction(transaction: any): Promise<any>;
   getWalletTransactionsByUser(userId: number): Promise<any[]>;
   getUserAvailableBalance(userId: number): Promise<number>;
+  getWalletTransactionByDescription(userId: number, searchText: string): Promise<any | null>;
+  updateWalletTransactionBalance(id: number, balanceBefore: string, balanceAfter: string): Promise<any>;
+  getUsersWithAutoTopUpDue(dayOfMonth: number): Promise<any[]>;
   
   // Gift Notification methods
   createGiftNotification(notification: any): Promise<any>;
@@ -5555,6 +5558,18 @@ export class MemStorage implements IStorage {
   async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
     throw new Error("Delivery tracking not implemented in MemStorage");
   }
+
+  async getWalletTransactionByDescription(_userId: number, _searchText: string): Promise<any | null> {
+    return null;
+  }
+
+  async updateWalletTransactionBalance(_id: number, _balanceBefore: string, _balanceAfter: string): Promise<any> {
+    throw new Error("updateWalletTransactionBalance not implemented in MemStorage");
+  }
+
+  async getUsersWithAutoTopUpDue(_dayOfMonth: number): Promise<any[]> {
+    return [];
+  }
 }
 
 import { db } from "./db";
@@ -7884,6 +7899,34 @@ export class DatabaseStorage implements IStorage {
     const heldAmount = activeHolds.reduce((sum, hold) => sum + parseFloat(hold.amount), 0);
     
     return Math.max(0, totalBalance - heldAmount);
+  }
+
+  async getWalletTransactionByDescription(userId: number, searchText: string): Promise<any | null> {
+    const results = await db.select()
+      .from(walletTransactions)
+      .where(eq(walletTransactions.userId, userId))
+      .orderBy(desc(walletTransactions.createdAt))
+      .limit(50);
+    return results.find(tx => tx.description && tx.description.includes(searchText)) || null;
+  }
+
+  async updateWalletTransactionBalance(id: number, balanceBefore: string, balanceAfter: string): Promise<any> {
+    const [updated] = await db.update(walletTransactions)
+      .set({ balanceBefore, balanceAfter })
+      .where(eq(walletTransactions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getUsersWithAutoTopUpDue(dayOfMonth: number): Promise<any[]> {
+    return await db.select()
+      .from(users)
+      .where(
+        and(
+          eq(users.autoTopUpEnabled, true),
+          eq(users.autoTopUpDay, dayOfMonth)
+        )
+      );
   }
 
   // Gift Notification methods

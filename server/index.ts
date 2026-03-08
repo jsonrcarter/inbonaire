@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import fileUpload from 'express-fileupload';
 import firestoreRoutes from './firestore/routes';
 import uploadRoutes from './routes/upload';
+import { startBillingJobs } from './billing-jobs';
 
 const app = express();
 app.use(express.json());
@@ -48,6 +49,9 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(app);
+
+  // Start background billing jobs (auto top-up via CXPay vault)
+  startBillingJobs();
 
   // Firestore routes
   app.use('/api/firestore', firestoreRoutes);

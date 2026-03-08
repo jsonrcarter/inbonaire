@@ -168,28 +168,34 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
 
   const handlePayment = async () => {
     if (!pendingDeal) return;
-    
+
     setIsProcessingPayment(true);
     try {
-      const res = await apiRequest("POST", "/api/special-offers/create-payment-intent", {
+      // Step 1: Check wallet balance
+      const checkRes = await apiRequest("POST", "/api/special-offers/create-payment-intent", {
         dealId: pendingDeal.id
       });
-      const { clientSecret, paymentIntentId, amount, durationDays } = await res.json();
+      const { paymentIntentId, amount, durationDays, walletBalance, sufficient } = await checkRes.json();
 
-      toast({
-        title: "Payment Required",
-        description: `Total: $${amount.toFixed(2)} for ${durationDays} day${durationDays > 1 ? 's' : ''}. CXPay payment integration needed.`
-      });
+      if (!sufficient) {
+        toast({
+          title: "Insufficient wallet balance",
+          description: `You need $${amount.toFixed(2)} but your wallet has $${walletBalance.toFixed(2)}. Please top up your wallet first.`,
+          variant: "destructive"
+        });
+        return;
+      }
 
+      // Step 2: Deduct from wallet and activate deal
       const confirmRes = await apiRequest("POST", "/api/special-offers/confirm-payment", {
         dealId: pendingDeal.id,
         paymentIntentId
       });
-      
+
       const result = await confirmRes.json();
       if (result.success) {
         toast({
-          title: "Payment Successful!",
+          title: "Offer activated!",
           description: result.message || "Your special offer is now live!",
         });
         setIsPaymentDialogOpen(false);
@@ -200,7 +206,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
       }
     } catch (error: any) {
       toast({
-        title: "Payment Error",
+        title: "Payment failed",
         description: error.message || "Failed to process payment. Please try again.",
         variant: "destructive"
       });
@@ -612,8 +618,8 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                     </>
                   ) : (
                     <>
-                      <CreditCard className="h-4 w-4" />
-                      Pay ${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
+                      <DollarSign className="h-4 w-4" />
+                      Pay from Wallet — ${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
                     </>
                   )}
                 </Button>

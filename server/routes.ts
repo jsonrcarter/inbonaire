@@ -16,8 +16,8 @@ import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
-import Stripe from 'stripe';
-import { getStripeClient, getStripePublishableKey } from './stripeClient';
+// NOTE: Stripe fully removed — payment processing via CXPay (cards) + Sentoo (local bank)
+// stripeClient.ts is kept on disk for historical reference only
 import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
@@ -84,8 +84,6 @@ function isBusinessOpen(hours: any[]): boolean {
   
   return currentTime >= openTime && currentTime < closeTime;
 }
-
-let stripe: Stripe | null = null;
 
 // Seed the database with superadmin and demo data (idempotent - preserves existing users)
 // NOTE: Only runs in development OR when database is empty (new deployment)
@@ -174,8 +172,6 @@ async function seedDatabase() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  stripe = await getStripeClient();
-
   initializeAdCampaigns();
   
   // Setup authentication routes
@@ -2307,10 +2303,11 @@ app.post("/api/business/setup", async (req, res) => {
 
   // ============================================
   // SPECIAL OFFER PAYMENT ROUTES ($3/day)
+  // Payment is deducted from the business owner's inWallet balance
   // ============================================
   const SPECIAL_OFFER_PRICE_PER_DAY = 3.00;
 
-  // Create payment intent for a special offer
+  // Get cost breakdown for a special offer (no charge yet)
   app.post("/api/special-offers/create-payment-intent", authMiddleware, async (req, res) => {
     try {
       const { dealId } = req.body;
@@ -2338,65 +2335,35 @@ app.post("/api/business/setup", async (req, res) => {
       const durationDays = deal.durationDays || 1;
       const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
 
-      // Get or create Stripe customer
+      // Check business owner's wallet balance
       const user = await storage.getUser(req.user.id);
-      let customerId = user?.stripeCustomerId;
+      const walletBalance = parseFloat(user?.walletBalance || '0');
 
-      if (!customerId && stripe) {
-        const customer = await stripe.customers.create({
-          email: user?.email || '',
-          name: user?.fullName || user?.username || '',
-          metadata: {
-            userId: req.user.id.toString()
-          }
-        });
-        customerId = customer.id;
-        await storage.updateUser(req.user.id, { stripeCustomerId: customerId });
-      }
-
-      if (!stripe) {
-        return res.status(500).json({ error: "Payment system not configured" });
-      }
-
-      // Create payment intent
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: Math.round(totalCost * 100), // Convert to cents
-        currency: 'usd',
-        customer: customerId || undefined,
-        metadata: {
-          dealId: deal.id.toString(),
-          businessId: business.id.toString(),
-          durationDays: durationDays.toString(),
-          type: 'special_offer'
-        }
-      });
-
-      // Update deal with payment intent ID
       await storage.updateDeal(deal.id, {
-        stripePaymentIntentId: paymentIntent.id,
         totalCost: totalCost.toString(),
         paymentStatus: 'PENDING'
       });
 
       res.json({
-        clientSecret: paymentIntent.client_secret,
-        paymentIntentId: paymentIntent.id,
+        paymentIntentId: `wallet_preview_${deal.id}`,
         amount: totalCost,
-        durationDays
+        durationDays,
+        walletBalance,
+        sufficient: walletBalance >= totalCost
       });
     } catch (error) {
-      console.error("Error creating special offer payment intent:", error);
-      res.status(500).json({ error: "Failed to create payment intent" });
+      console.error("Error creating special offer payment preview:", error);
+      res.status(500).json({ error: "Failed to prepare payment" });
     }
   });
 
-  // Confirm payment for special offer
+  // Confirm payment for special offer — deducts from business owner's inWallet
   app.post("/api/special-offers/confirm-payment", authMiddleware, async (req, res) => {
     try {
       const { dealId, paymentIntentId } = req.body;
 
-      if (!dealId || !paymentIntentId) {
-        return res.status(400).json({ error: "Deal ID and payment intent ID are required" });
+      if (!dealId) {
+        return res.status(400).json({ error: "Deal ID is required" });
       }
 
       const deal = await storage.getDeal(dealId);
@@ -2410,63 +2377,52 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ error: "Access denied" });
       }
 
-      // Verify the payment intent ID matches what we stored on the deal
-      if (deal.stripePaymentIntentId !== paymentIntentId) {
-        return res.status(400).json({ error: "Payment intent mismatch" });
-      }
-
-      if (!stripe) {
-        return res.status(500).json({ error: "Payment system not configured. Please contact support." });
-      }
-
-      // Verify payment with Stripe - server-side verification is required
-      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-
-      // Verify the amount matches expected cost
       const durationDays = deal.durationDays || 1;
-      const expectedAmountCents = Math.round(durationDays * SPECIAL_OFFER_PRICE_PER_DAY * 100);
-      
-      if (paymentIntent.amount !== expectedAmountCents) {
-        logger.warn(`Special offer payment amount mismatch: expected ${expectedAmountCents}, got ${paymentIntent.amount}`);
-        return res.status(400).json({ error: "Payment amount mismatch" });
-      }
+      const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
 
-      // Verify metadata matches
-      if (paymentIntent.metadata?.dealId !== deal.id.toString() || 
-          paymentIntent.metadata?.type !== 'special_offer') {
-        logger.warn(`Special offer payment metadata mismatch for deal ${deal.id}`);
-        return res.status(400).json({ error: "Payment metadata mismatch" });
-      }
-
-      if (paymentIntent.status === 'succeeded') {
-        // Calculate valid until date
-        const validUntil = new Date();
-        validUntil.setDate(validUntil.getDate() + durationDays);
-
-        // Update deal to active and paid
-        await storage.updateDeal(deal.id, {
-          paymentStatus: 'PAID',
-          paidAt: new Date(),
-          isActive: true,
-          validUntil
+      // Check wallet balance
+      const user = await storage.getUser(req.user.id);
+      const walletBalance = parseFloat(user?.walletBalance || '0');
+      if (walletBalance < totalCost) {
+        return res.status(400).json({ 
+          error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${walletBalance.toFixed(2)}.`
         });
-
-        const updatedDeal = await storage.getDeal(deal.id);
-        
-        logger.info(`Special offer ${deal.id} activated via payment ${paymentIntentId}`);
-        
-        res.json({
-          success: true,
-          deal: updatedDeal,
-          message: `Special offer activated for ${durationDays} day${durationDays > 1 ? 's' : ''}`
-        });
-      } else {
-        await storage.updateDeal(deal.id, { paymentStatus: 'FAILED' });
-        res.status(400).json({ error: "Payment not successful", status: paymentIntent.status });
       }
+
+      // Deduct from wallet
+      const newBalance = walletBalance - totalCost;
+      await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
+      await storage.createWalletTransaction({
+        userId: req.user.id,
+        type: 'DEBIT',
+        amount: totalCost.toFixed(2),
+        description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
+        status: 'COMPLETED',
+        referenceId: `deal_${deal.id}`
+      });
+
+      // Calculate valid until date and activate the deal
+      const validUntil = new Date();
+      validUntil.setDate(validUntil.getDate() + durationDays);
+
+      await storage.updateDeal(deal.id, {
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+        isActive: true,
+        validUntil
+      });
+
+      const updatedDeal = await storage.getDeal(deal.id);
+      logger.info(`Special offer ${deal.id} activated via wallet deduction by user ${req.user.id}`);
+
+      res.json({
+        success: true,
+        deal: updatedDeal,
+        message: `Special offer activated for ${durationDays} day${durationDays > 1 ? 's' : ''}`
+      });
     } catch (error) {
       console.error("Error confirming special offer payment:", error);
-      res.status(500).json({ error: "Failed to confirm payment" });
+      res.status(500).json({ error: "Failed to process payment" });
     }
   });
 
@@ -6926,108 +6882,8 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Stripe payment intent creation endpoint
-  app.post('/api/create-payment-intent', async (req, res) => {
-    try {
-      const { amount, currency = 'usd', description } = req.body;
-
-      if (!amount || amount <= 0) {
-        return res.status(400).json({ error: 'Invalid amount specified' });
-      }
-
-      // Amount should be in cents
-      const amountInCents = Math.round(parseFloat(amount) * 100);
-
-      // Create a PaymentIntent with the specified amount
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: amountInCents,
-        currency: currency,
-        description: description || 'inBonaire payment',
-        // Optional: capture method, customer ID, etc.
-        metadata: {
-          integration_check: 'inbonaire_payment'
-        }
-      });
-
-      // Send the client secret to the client
-      res.json({ 
-        clientSecret: paymentIntent.client_secret,
-        id: paymentIntent.id
-      });
-    } catch (error) {
-      logger.error('Error creating payment intent:', error);
-      res.status(500).json({ 
-        error: 'Failed to create payment intent',
-        message: error.message 
-      });
-    }
-  });
-
-  // Stripe business subscription creation endpoint
-  app.post('/api/create-subscription', async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-
-    try {
-      const { planId, businessId } = req.body;
-
-      if (!planId) {
-        return res.status(400).json({ error: 'Plan ID is required' });
-      }
-
-      if (!businessId) {
-        return res.status(400).json({ error: 'Business ID is required' });
-      }
-
-      // Get the user
-      const user = await storage.getUser(req.user.id);
-
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-
-      // Create or get a customer
-      let customerId = user.stripeCustomerId;
-
-      if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: user.email,
-          name: user.fullName || user.username,
-          metadata: {
-            userId: user.id.toString(),
-            businessId: businessId.toString()
-          }
-        });
-
-        customerId = customer.id;
-
-        // Update user with customer ID
-        await storage.updateUser(user.id, { stripeCustomerId: customerId });
-      }
-
-      // Create the subscription
-      const subscription = await stripe.subscriptions.create({
-        customer: customerId,
-        items: [{ price: planId }],
-        payment_behavior: 'default_incomplete',
-        expand: ['latest_invoice.payment_intent'],
-      });
-
-      // Return the subscription and client secret
-      res.json({ 
-        subscriptionId: subscription.id,
-        clientSecret: subscription.latest_invoice.payment_intent.client_secret,
-        status: subscription.status
-      });
-    } catch (error) {
-      logger.error('Error creating subscription:', error);
-      res.status(500).json({ 
-        error: 'Failed to create subscription',
-        message: error.message 
-      });
-    }
-  });
+  // NOTE: Generic /api/create-payment-intent (Stripe) removed — superseded by CXPay endpoints
+  // NOTE: /api/create-subscription (Stripe) removed — use /api/subscriptions/create instead (CXPay vault-based)
 
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
@@ -7252,11 +7108,11 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Create payment intent for order
+  // Check wallet balance before paying for an order (consumer orders are wallet-only)
   app.post('/api/orders/:orderId/payment-intent', authMiddleware, async (req, res) => {
     try {
       const { orderId } = req.params;
-      
+
       const order = await storage.getOrder(parseInt(orderId));
       if (!order) {
         return res.status(404).json({ error: 'Order not found' });
@@ -7266,53 +7122,26 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      // Get or create Stripe customer
       const user = await storage.getUser(req.user.id);
-      let customerId = user.stripeCustomerId;
+      const walletBalance = parseFloat(user?.walletBalance || '0');
+      const orderTotal = parseFloat(order.totalAmount || '0');
 
-      if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: user.email,
-          name: user.fullName || user.username,
-          metadata: {
-            userId: user.id.toString()
-          }
-        });
-        customerId = customer.id;
-        await storage.updateUser(user.id, { stripeCustomerId: customerId });
-      }
-
-      // Create payment intent
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: Math.round(parseFloat(order.totalAmount) * 100), // Convert to cents
-        currency: 'usd',
-        customer: customerId,
-        metadata: {
-          orderId: order.id.toString(),
-          orderNumber: order.orderNumber
-        }
-      });
-
-      // Update order with payment intent
-      await storage.updateOrder(order.id, {
-        paymentMethodId: paymentIntent.id
-      });
-
-      res.json({ 
-        clientSecret: paymentIntent.client_secret,
-        paymentIntentId: paymentIntent.id
+      res.json({
+        walletBalance,
+        orderTotal,
+        sufficient: walletBalance >= orderTotal,
+        paymentMethod: 'wallet'
       });
     } catch (error) {
-      logger.error('Error creating payment intent:', error);
-      res.status(500).json({ error: 'Failed to create payment intent' });
+      logger.error('Error checking wallet balance for order:', error);
+      res.status(500).json({ error: 'Failed to check wallet balance' });
     }
   });
 
-  // Confirm payment and complete order
+  // Pay for order — deducts from consumer's inWallet balance (wallet-only for consumers)
   app.post('/api/orders/:orderId/confirm-payment', authMiddleware, async (req, res) => {
     try {
       const { orderId } = req.params;
-      const { paymentIntentId } = req.body;
 
       const order = await storage.getOrder(parseInt(orderId));
       if (!order) {
@@ -7323,41 +7152,63 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      // Verify payment with Stripe
-      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-      
-      if (paymentIntent.status === 'succeeded') {
-        // Update order status
-        await storage.updateOrder(order.id, {
-          status: 'CONFIRMED',
-          paymentStatus: 'PAID'
-        });
-
-        // Create payment record using tiered platform fee
-        const orderSubtotal = parseFloat(order.subtotal || '0');
-        const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
-        const merchantAmount = orderSubtotal - platformFee;
-
-        await storage.createPayment({
-          orderId: order.id,
-          amount: order.totalAmount,
-          platformFee: platformFee.toFixed(2),
-          merchantAmount: merchantAmount.toFixed(2),
-          paymentMethod: 'stripe',
-          transactionId: paymentIntent.id,
-          status: 'PAID'
-        });
-
-        res.json({ 
-          success: true,
-          order: await storage.getOrder(order.id)
-        });
-      } else {
-        res.status(400).json({ error: 'Payment not successful' });
+      if (order.paymentStatus === 'PAID') {
+        return res.json({ success: true, order });
       }
+
+      // Check wallet balance
+      const user = await storage.getUser(req.user.id);
+      const walletBalance = parseFloat(user?.walletBalance || '0');
+      const orderTotal = parseFloat(order.totalAmount || '0');
+
+      if (walletBalance < orderTotal) {
+        return res.status(400).json({
+          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${walletBalance.toFixed(2)}. Please top up your wallet.`
+        });
+      }
+
+      // Deduct from wallet
+      const newBalance = walletBalance - orderTotal;
+      await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
+      await storage.createWalletTransaction({
+        userId: req.user.id,
+        type: 'DEBIT',
+        amount: orderTotal.toFixed(2),
+        description: `Order payment #${order.orderNumber}`,
+        status: 'COMPLETED',
+        referenceId: `order_${order.id}`
+      });
+
+      // Update order status
+      await storage.updateOrder(order.id, {
+        status: 'CONFIRMED',
+        paymentStatus: 'PAID'
+      });
+
+      // Create payment record using tiered platform fee
+      const orderSubtotal = parseFloat(order.subtotal || '0');
+      const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
+      const merchantAmount = orderSubtotal - platformFee;
+
+      await storage.createPayment({
+        orderId: order.id,
+        amount: order.totalAmount,
+        platformFee: platformFee.toFixed(2),
+        merchantAmount: merchantAmount.toFixed(2),
+        paymentMethod: 'wallet',
+        transactionId: `wallet_${order.id}_${Date.now()}`,
+        status: 'PAID'
+      });
+
+      logger.info(`Order ${order.id} paid via wallet by user ${req.user.id}`);
+
+      res.json({
+        success: true,
+        order: await storage.getOrder(order.id)
+      });
     } catch (error) {
-      logger.error('Error confirming payment:', error);
-      res.status(500).json({ error: 'Failed to confirm payment' });
+      logger.error('Error confirming order payment:', error);
+      res.status(500).json({ error: 'Failed to process payment' });
     }
   });
 
@@ -9944,13 +9795,15 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: sentooResponse.error });
       }
 
-      // Create a PENDING transaction record
+      // Record as PENDING — balance updated upon webhook/confirm
+      const currentBalance = parseFloat(user.walletBalance || '0');
       await storage.createWalletTransaction({
         userId,
         type: 'TOP_UP',
         amount: amount.toFixed(2),
-        description: `Wallet top-up via Local Bank (Transaction: ${sentooResponse.transactionId})`,
-        // We'll update balance when webhook hits
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: currentBalance.toFixed(2), // Same until confirmed
+        description: `Wallet top-up via Local Bank (Sentoo: ${sentooResponse.transactionId})`
       });
 
       res.json({
@@ -9964,31 +9817,105 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Sentoo Webhook
+  // Sentoo Webhook — called by Sentoo after a bank payment is completed
   app.post('/api/webhooks/sentoo', async (req, res) => {
     try {
-      // In a real implementation, verify signature here
-      const { transactionId, status } = req.body;
-
-      if (status === 'Success') {
-        // Find the pending transaction
-        // Since we don't have a transactionId column in wallet_transactions, we might search in description
-        // OR we should have added it. For now, let's assume we can find it.
-        // A better way is to check Sentoo status API for the transaction.
-        
-        const sentooStatus = await getSentooTransactionStatus(transactionId);
-        if (sentooStatus.status === 'Success') {
-          // Process the success
-          // We need to know which user this belongs to. 
-          // In a real flow, metadata or looking up transaction record is used.
-          // This is a simplified implementation.
-          res.json({ received: true });
+      // Optional: Verify Sentoo webhook signature
+      const webhookSecret = process.env.SENTOO_WEBHOOK_SECRET;
+      if (webhookSecret) {
+        const signature = req.headers['x-sentoo-signature'];
+        if (!signature || signature !== webhookSecret) {
+          logger.warn('Sentoo webhook: invalid signature');
+          return res.status(401).json({ error: 'Invalid signature' });
         }
       }
+
+      const { transactionId, status, amount } = req.body;
+
+      if (!transactionId) {
+        return res.status(400).json({ error: 'Missing transactionId' });
+      }
+
+      logger.info(`Sentoo webhook: transactionId=${transactionId} status=${status}`);
+
+      if (status === 'Success') {
+        // The userId in the webhook payload (if Sentoo provides it) is used to find the user
+        // Otherwise we can't credit the wallet from the webhook alone — the bank-confirm endpoint handles this
+        // for authenticated users returning from the bank app.
+        // This webhook serves as a backup for users who don't return to the app.
+        const webhookUserId = req.body.userId ? parseInt(req.body.userId) : null;
+        if (webhookUserId) {
+          const pendingTx = await storage.getWalletTransactionByDescription(
+            webhookUserId,
+            `Sentoo: ${transactionId}`
+          );
+          if (pendingTx && pendingTx.balanceBefore === pendingTx.balanceAfter) {
+            // Still pending (before == after)
+            const user = await storage.getUser(webhookUserId);
+            if (user) {
+              const currentBalance = parseFloat(user.walletBalance || '0');
+              const topUpAmount = parseFloat(pendingTx.amount || '0');
+              const newBalance = currentBalance + topUpAmount;
+              await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
+              await storage.updateWalletTransactionBalance(pendingTx.id, pendingTx.balanceBefore, newBalance.toFixed(2));
+              logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${user.id} (new balance: $${newBalance})`);
+            }
+          }
+        }
+      }
+
       res.sendStatus(200);
     } catch (error) {
       console.error('Sentoo webhook error:', error);
       res.sendStatus(500);
+    }
+  });
+
+  // Check Sentoo bank payment status (for polling on return page)
+  app.get('/api/payment/bank-status', authMiddleware, async (req, res) => {
+    try {
+      const { transactionId } = req.query as { transactionId?: string };
+
+      if (!transactionId) {
+        return res.status(400).json({ error: 'Missing transactionId' });
+      }
+
+      // Check locally: if the wallet transaction already has balanceAfter > balanceBefore, it was credited
+      const localTx = await storage.getWalletTransactionByDescription(
+        req.user.id,
+        `Sentoo: ${transactionId}`
+      );
+      if (localTx) {
+        const before = parseFloat(localTx.balanceBefore || '0');
+        const after = parseFloat(localTx.balanceAfter || '0');
+        if (after > before) {
+          return res.json({ status: 'Success', configured: true });
+        }
+      }
+
+      // Fall back to Sentoo API status check
+      const sentooStatus = await getSentooTransactionStatus(transactionId);
+      if (!sentooStatus.configured) {
+        return res.json({ status: 'Pending', configured: false });
+      }
+
+      // If Sentoo reports success, credit the wallet now (polling confirm path)
+      if (sentooStatus.status === 'Success' && localTx) {
+        const user = await storage.getUser(req.user.id);
+        if (user) {
+          const currentBalance = parseFloat(user.walletBalance || '0');
+          const topUpAmount = parseFloat(localTx.amount || '0');
+          const newBalance = currentBalance + topUpAmount;
+          await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
+          await storage.updateWalletTransactionBalance(localTx.id, localTx.balanceBefore, newBalance.toFixed(2));
+          logger.info(`Bank status poll: credited $${topUpAmount} to user ${user.id}`);
+        }
+      }
+
+      res.json({ status: sentooStatus.status || 'Pending', configured: true });
+    } catch (error) {
+      logger.error('Error checking bank payment status:', error);
+      res.status(500).json({ error: 'Failed to check payment status' });
     }
   });
 
