@@ -105,17 +105,6 @@ const assetCategories = [
   { id: "equipment", name: "Equipment", icon: "🔧" }
 ];
 
-const mockAssets: RentalAsset[] = [
-  { id: "asset-001", name: "Mountain Bike", category: "outdoor", description: "High-quality mountain bike suitable for all terrains", pricePerDay: 25.00, pricePerHour: 5.00, available: true, features: ["Helmet included", "21-speed", "GPS tracker"] },
-  { id: "asset-002", name: "Kayak - Single", category: "water", description: "Single-person kayak with paddle and life jacket", pricePerDay: 35.00, pricePerHour: 8.00, available: true, features: ["Paddle included", "Life jacket", "Waterproof bag"] },
-  { id: "asset-003", name: "Camping Tent (4-person)", category: "camping", description: "Spacious 4-person tent for camping adventures", pricePerDay: 20.00, pricePerHour: 0, available: true, features: ["Stakes included", "Rainfly", "Setup guide"] },
-  { id: "asset-004", name: "Surfboard", category: "water", description: "Professional surfboard for experienced surfers", pricePerDay: 30.00, pricePerHour: 7.00, available: false, features: ["Wax included", "Leash", "Fins"] },
-  { id: "asset-005", name: "Beach Umbrella Set", category: "beach", description: "Large beach umbrella with chairs", pricePerDay: 15.00, pricePerHour: 3.00, available: true, features: ["Sand anchor", "UV protection", "2 chairs included"] },
-  { id: "asset-006", name: "Snorkeling Set", category: "water", description: "Complete snorkeling gear set", pricePerDay: 18.00, pricePerHour: 4.00, available: true, features: ["Mask", "Snorkel", "Fins", "Bag"] },
-  { id: "asset-007", name: "Electric Scooter", category: "vehicles", description: "Electric scooter for easy transportation", pricePerDay: 40.00, pricePerHour: 10.00, available: true, features: ["Helmet included", "40km range", "Phone mount"] },
-  { id: "asset-008", name: "Paddleboard", category: "water", description: "Stand-up paddleboard with paddle", pricePerDay: 28.00, pricePerHour: 6.00, available: true, features: ["Paddle included", "Ankle leash", "Pump"] },
-];
-
 export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -142,15 +131,13 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerID, setCustomerID] = useState("");
 
-  const { data: assets = mockAssets } = useQuery<RentalAsset[]>({
+  const { data: assets = [] } = useQuery<RentalAsset[]>({
     queryKey: ['/api/rentals/listings', business?.id],
     queryFn: async () => {
       const res = await fetch(`/api/rentals/listings`, { credentials: 'include' });
-      if (!res.ok) {
-        return mockAssets;
-      }
+      if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data) ? data : mockAssets;
+      return Array.isArray(data) ? data : [];
     },
     enabled: !!business?.id
   });
@@ -403,7 +390,12 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
             </CardHeader>
             <CardContent className="flex-1 overflow-hidden">
               <ScrollArea className="h-full">
-                {filteredAssets.length === 0 ? (
+                {assets.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-40 text-center px-4">
+                    <p className="text-muted-foreground font-medium">{t('pos.noRentalItemsYet', 'No rental items added yet')}</p>
+                    <p className="text-sm text-muted-foreground/70 mt-1">{t('pos.addRentalItemsFromDashboard', 'Add rental listings from your business dashboard to get started.')}</p>
+                  </div>
+                ) : filteredAssets.length === 0 ? (
                   <div className="flex items-center justify-center h-40">
                     <p className="text-muted-foreground">{t('pos.noAssetsFound', 'No assets found')}</p>
                   </div>

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
@@ -3491,13 +3491,37 @@ app.post("/api/business/setup", async (req, res) => {
     }
     try {
       const photoId = parseInt(req.params.photoId);
+      const reason: string = req.body.reason || 'INAPPROPRIATE';
+      const reasonText: string | undefined = req.body.reasonText;
+
       const flagData = insertPhotoFlagSchema.parse({
         photoId,
         userId: req.user.id,
-        reason: req.body.reason,
-        reasonText: req.body.reasonText
+        reason,
+        reasonText
       });
       const flag = await storage.createPhotoFlag(flagData);
+
+      // Auto-create a support ticket for every photo report
+      try {
+        const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
+        const photoRef = photo ? `Photo ID: ${photoId}, Album ID: ${photo.albumId}` : `Photo ID: ${photoId}`;
+        const details = reasonText ? reasonText.slice(0, 200) : 'None provided';
+        const ticketMessage = `${photoRef}\n\nReason: ${reason}\n\nDetails: ${details}`.slice(0, 490);
+
+        const ticketData = insertSupportTicketSchema.parse({
+          userId: req.user.id,
+          userName: req.user.fullName || req.user.username,
+          userEmail: req.user.email || '',
+          subject: `Photo Report: ${reason}`,
+          category: 'GENERAL',
+          message: ticketMessage,
+        });
+        await storage.createSupportTicket(ticketData);
+      } catch (ticketErr) {
+        console.error("Failed to create support ticket for photo report:", ticketErr);
+      }
+
       res.status(201).json(flag);
     } catch (error) {
       console.error("Error flagging photo:", error);

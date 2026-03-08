@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   X, 
   Heart, 
@@ -28,26 +37,11 @@ import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-import demoBeachFestival from "@assets/images/demo-beach-festival.jpg";
-import demoCarnival from "@assets/images/demo-carnival.jpg";
-import demoSunsetYoga from "@assets/images/demo-sunset-yoga.jpg";
-import demoBeachPhoto1 from "@assets/images/demo-beach-photo_1.jpg";
-import demoBeachPhoto2 from "@assets/images/demo-beach-photo_2.jpg";
-import demoBeachPhoto3 from "@assets/images/demo-beach-photo_3.jpg";
-import demoCarnivalPhoto1 from "@assets/images/demo-carnival-photo_1.jpg";
-import demoCarnivalPhoto2 from "@assets/images/demo-carnival-photo_2.jpg";
-import demoCarnivalPhoto3 from "@assets/images/demo-carnival-photo_3.jpg";
-import demoYogaPhoto1 from "@assets/images/demo-yoga-photo_1.jpg";
-import demoYogaPhoto2 from "@assets/images/demo-yoga-photo_2.jpg";
-import demoYogaPhoto3 from "@assets/images/demo-yoga-photo_3.jpg";
-
-
 interface VibesAlbumModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   albumId: number;
   eventTitle: string;
-  isDemo?: boolean;
 }
 
 interface Photo {
@@ -63,7 +57,6 @@ interface Photo {
   viewCount: number;
   flagCount: number;
   createdAt: string;
-  demoImageUrl?: string;
   uploader?: {
     id: number;
     username: string;
@@ -94,88 +87,7 @@ interface AlbumDetails {
   photos: Photo[];
 }
 
-const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
-  [-1]: {
-    id: -1,
-    eventId: -1,
-    coverPhotoUrl: demoBeachFestival,
-    photoCount: 5,
-    status: "ACTIVE",
-    averageRating: 4.7,
-    ratingCount: 32,
-    bannerGradient: "from-orange-400 via-rose-400 to-pink-500",
-    organizerImageUrl: "",
-    event: {
-      id: -1,
-      title: "Bonaire Beach Festival",
-      startDate: "2025-12-15T18:00:00Z",
-      location: "Te Amo Beach, Kralendijk",
-      category: "FESTIVAL",
-      organizer: "Island Events Bonaire",
-    },
-    photos: [
-      { id: -101, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Beach stage at sunset", isHidden: false, likeCount: 24, viewCount: 130, flagCount: 0, createdAt: "2025-12-15T19:00:00Z", demoImageUrl: demoBeachPhoto1 },
-      { id: -102, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Live band performing", isHidden: false, likeCount: 18, viewCount: 95, flagCount: 0, createdAt: "2025-12-15T20:00:00Z", demoImageUrl: demoBeachPhoto2 },
-      { id: -103, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Crowd dancing on the sand", isHidden: false, likeCount: 31, viewCount: 150, flagCount: 0, createdAt: "2025-12-15T21:00:00Z", demoImageUrl: demoBeachPhoto3 },
-      { id: -104, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Food vendors by the shore", isHidden: false, likeCount: 12, viewCount: 78, flagCount: 0, createdAt: "2025-12-15T19:30:00Z" },
-      { id: -105, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Fireworks over the water", isHidden: false, likeCount: 42, viewCount: 210, flagCount: 0, createdAt: "2025-12-15T23:00:00Z" },
-    ],
-  },
-  [-2]: {
-    id: -2,
-    eventId: -2,
-    coverPhotoUrl: demoCarnival,
-    photoCount: 5,
-    status: "ACTIVE",
-    averageRating: 4.9,
-    ratingCount: 56,
-    bannerGradient: "from-violet-500 via-purple-500 to-indigo-600",
-    organizerImageUrl: "",
-    event: {
-      id: -2,
-      title: "Carnival Parade Bonaire",
-      startDate: "2026-01-20T10:00:00Z",
-      location: "Kaya Grandi, Kralendijk",
-      category: "CULTURAL",
-      organizer: "Bonaire Carnival Foundation",
-    },
-    photos: [
-      { id: -201, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Colorful parade floats", isHidden: false, likeCount: 55, viewCount: 280, flagCount: 0, createdAt: "2026-01-20T11:00:00Z", demoImageUrl: demoCarnivalPhoto1 },
-      { id: -202, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Traditional costumes", isHidden: false, likeCount: 48, viewCount: 245, flagCount: 0, createdAt: "2026-01-20T12:00:00Z", demoImageUrl: demoCarnivalPhoto2 },
-      { id: -203, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Steel drum musicians", isHidden: false, likeCount: 33, viewCount: 190, flagCount: 0, createdAt: "2026-01-20T13:00:00Z", demoImageUrl: demoCarnivalPhoto3 },
-      { id: -204, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Kids dance group", isHidden: false, likeCount: 61, viewCount: 320, flagCount: 0, createdAt: "2026-01-20T14:00:00Z" },
-      { id: -205, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Street celebration at dusk", isHidden: false, likeCount: 39, viewCount: 200, flagCount: 0, createdAt: "2026-01-20T18:00:00Z" },
-    ],
-  },
-  [-3]: {
-    id: -3,
-    eventId: -3,
-    coverPhotoUrl: demoSunsetYoga,
-    photoCount: 5,
-    status: "ACTIVE",
-    averageRating: 4.5,
-    ratingCount: 18,
-    bannerGradient: "from-emerald-400 via-teal-400 to-cyan-500",
-    organizerImageUrl: "",
-    event: {
-      id: -3,
-      title: "Sunset Yoga Gathering",
-      startDate: "2026-02-08T17:00:00Z",
-      location: "Donkey Beach, Bonaire",
-      category: "WELLNESS",
-      organizer: "Bonaire Wellness Co.",
-    },
-    photos: [
-      { id: -301, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Group yoga at golden hour", isHidden: false, likeCount: 15, viewCount: 82, flagCount: 0, createdAt: "2026-02-08T17:30:00Z", demoImageUrl: demoYogaPhoto1 },
-      { id: -302, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Meditation by the waves", isHidden: false, likeCount: 20, viewCount: 105, flagCount: 0, createdAt: "2026-02-08T18:00:00Z", demoImageUrl: demoYogaPhoto2 },
-      { id: -303, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Sunset stretch session", isHidden: false, likeCount: 11, viewCount: 68, flagCount: 0, createdAt: "2026-02-08T18:15:00Z", demoImageUrl: demoYogaPhoto3 },
-      { id: -304, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Healthy smoothie bar", isHidden: false, likeCount: 8, viewCount: 52, flagCount: 0, createdAt: "2026-02-08T18:30:00Z" },
-      { id: -305, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Bonaire sunset from the beach", isHidden: false, likeCount: 27, viewCount: 140, flagCount: 0, createdAt: "2026-02-08T18:45:00Z" },
-    ],
-  },
-};
-
-const DEMO_GRADIENTS = [
+const PHOTO_GRADIENTS = [
   "from-orange-300 to-rose-300 dark:from-orange-800 dark:to-rose-800",
   "from-blue-300 to-purple-300 dark:from-blue-800 dark:to-purple-800",
   "from-emerald-300 to-teal-300 dark:from-emerald-800 dark:to-teal-800",
@@ -183,7 +95,16 @@ const DEMO_GRADIENTS = [
   "from-pink-300 to-fuchsia-300 dark:from-pink-800 dark:to-fuchsia-800",
 ];
 
-export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDemo }: VibesAlbumModalProps) {
+const REPORT_REASONS = [
+  { value: "INAPPROPRIATE_CONTENT", label: "Inappropriate Content" },
+  { value: "NUDITY_SEXUAL", label: "Nudity or Sexual Content" },
+  { value: "SPAM_ADVERTISING", label: "Spam or Advertising" },
+  { value: "OFFENSIVE_HATEFUL", label: "Offensive or Hateful" },
+  { value: "VIOLENCE", label: "Violence" },
+  { value: "OTHER", label: "Other" },
+];
+
+export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: VibesAlbumModalProps) {
   const [, navigate] = useLocation();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
   const [showUploadForm, setShowUploadForm] = useState(false);
@@ -192,17 +113,20 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const { data: apiAlbum, isLoading } = useQuery<AlbumDetails>({
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportPhotoId, setReportPhotoId] = useState<number | null>(null);
+  const [reportReason, setReportReason] = useState('');
+  const [reportMessage, setReportMessage] = useState('');
+
+  const { data: album, isLoading } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
-    enabled: open && !isDemo
+    enabled: open,
   });
 
   const { data: photoCountData } = useQuery<{ count: number; max: number }>({
     queryKey: ['/api/vibes', albumId, 'my-photo-count'],
-    enabled: open && !isDemo
+    enabled: open,
   });
-
-  const album = isDemo ? DEMO_ALBUM_DATA[albumId] || null : apiAlbum;
 
   const uploadMutation = useMutation({
     mutationFn: async ({ file, caption }: { file: File; caption: string }) => {
@@ -251,7 +175,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
   };
 
   const remainingUploads = photoCountData ? photoCountData.max - photoCountData.count : 3;
-  const canUpload = !isDemo && remainingUploads > 0;
+  const canUpload = remainingUploads > 0;
 
   const likeMutation = useMutation({
     mutationFn: async (photoId: number) => {
@@ -263,15 +187,19 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
   });
 
   const flagMutation = useMutation({
-    mutationFn: async ({ photoId, reason }: { photoId: number; reason: string }) => {
-      return await apiRequest('POST', `/api/vibes/photos/${photoId}/flag`, { 
-        reason, 
-        reasonText: 'User flagged content' 
-      });
+    mutationFn: async ({ photoId, reason, reasonText }: { photoId: number; reason: string; reasonText?: string }) => {
+      return await apiRequest('POST', `/api/vibes/photos/${photoId}/flag`, { reason, reasonText });
     },
     onSuccess: () => {
-      toast({ title: "Photo flagged", description: "Thank you for helping keep our community safe" });
+      toast({ title: "Report submitted", description: "Our team will review it shortly." });
+      setReportDialogOpen(false);
+      setReportPhotoId(null);
+      setReportReason('');
+      setReportMessage('');
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
+    },
+    onError: () => {
+      toast({ title: "Report failed", description: "Please try again.", variant: "destructive" });
     }
   });
 
@@ -306,13 +234,25 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
     }
   };
 
+  const openReportDialog = (photoId: number) => {
+    setReportPhotoId(photoId);
+    setReportReason('');
+    setReportMessage('');
+    setReportDialogOpen(true);
+  };
+
+  const handleSubmitReport = () => {
+    if (!reportPhotoId || !reportReason) return;
+    if (reportReason === 'OTHER' && !reportMessage.trim()) return;
+    flagMutation.mutate({ photoId: reportPhotoId, reason: reportReason, reasonText: reportMessage || undefined });
+  };
+
   const selectedPhoto = selectedPhotoIndex !== null && album?.photos ? album.photos[selectedPhotoIndex] : null;
 
   const totalLikes = album?.photos.reduce((sum, p) => sum + p.likeCount, 0) || 0;
   const totalViews = album?.photos.reduce((sum, p) => sum + p.viewCount, 0) || 0;
 
   const getPhotoSrc = (photo: Photo) => {
-    if (photo.demoImageUrl) return photo.demoImageUrl;
     if (photo.thumbnailKey) {
       return photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`;
     }
@@ -320,7 +260,6 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
   };
 
   const getFullPhotoSrc = (photo: Photo) => {
-    if (photo.demoImageUrl) return photo.demoImageUrl;
     if (photo.storageKey) {
       return photo.storageKey.startsWith('http') ? photo.storageKey : `/uploads/${photo.storageKey}`;
     }
@@ -332,7 +271,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
       <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0" data-testid="dialog-vibes-album">
           <DialogTitle className="sr-only">{eventTitle}</DialogTitle>
-          {!isDemo && isLoading ? (
+          {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
@@ -341,7 +280,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
             </div>
           ) : album && album.event ? (
             <div>
-              {/* EVENT BANNER - clean image/gradient only, no overlays */}
+              {/* EVENT BANNER */}
               <div className={`relative w-full aspect-[21/9] md:aspect-[3/1] bg-gradient-to-br ${album.bannerGradient || 'from-orange-400 via-rose-400 to-pink-500'} overflow-hidden`}>
                 {album.coverPhotoUrl ? (
                   <>
@@ -375,7 +314,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                 )}
               </div>
 
-              {/* ORGANIZER + EVENT DETAILS - responsive 2-column on md+ */}
+              {/* ORGANIZER + EVENT DETAILS */}
               <div className="p-4 md:p-6">
                 <div className="flex flex-col md:flex-row gap-6">
                   {/* LEFT: Event Info */}
@@ -414,7 +353,6 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       </span>
                     </div>
 
-                    {/* Stats moved here from banner */}
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
                       <div className="flex items-center gap-1.5">
                         <ImageIcon className="h-4 w-4 text-blue-500" />
@@ -545,14 +483,15 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                   )}
 
                   {album.photos.length === 0 ? (
-                    <div className="text-center py-12 text-muted-foreground">
+                    <div className="text-center py-12 text-muted-foreground border border-dashed rounded-lg">
+                      <ImageIcon className="h-10 w-10 mx-auto mb-2 opacity-40" />
                       <p>No photos uploaded yet</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                       {album.photos.map((photo, index) => {
                         const photoSrc = getPhotoSrc(photo);
-                        const gradient = DEMO_GRADIENTS[index % DEMO_GRADIENTS.length];
+                        const gradient = PHOTO_GRADIENTS[index % PHOTO_GRADIENTS.length];
                         return (
                           <div
                             key={photo.id}
@@ -569,7 +508,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                             ) : (
                               <div className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
                                 <span className="text-white/80 text-xs text-center px-2 font-medium drop-shadow">
-                                  {photo.caption || "Demo photo"}
+                                  {photo.caption || "Photo"}
                                 </span>
                               </div>
                             )}
@@ -609,7 +548,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
         </DialogContent>
       </Dialog>
 
-      {/* FULL SCREEN PHOTO VIEWER - caption and info below the photo */}
+      {/* FULL SCREEN PHOTO VIEWER */}
       {selectedPhoto && (
         <Dialog open={true} onOpenChange={handleClosePhotoViewer}>
           <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 bg-black/95 overflow-y-auto" data-testid="dialog-photo-viewer">
@@ -638,11 +577,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       />
                     );
                   }
-                  const gradient = DEMO_GRADIENTS[(selectedPhotoIndex ?? 0) % DEMO_GRADIENTS.length];
+                  const gradient = PHOTO_GRADIENTS[(selectedPhotoIndex ?? 0) % PHOTO_GRADIENTS.length];
                   return (
                     <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center`}>
                       <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
-                        {selectedPhoto.caption || "Demo photo"}
+                        {selectedPhoto.caption || "Photo"}
                       </span>
                     </div>
                   );
@@ -673,7 +612,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                 )}
               </div>
 
-              {/* Caption and Info - BELOW the photo on a visible panel */}
+              {/* Caption and Info */}
               <div className="px-4 sm:px-6 pb-6 pt-3 max-w-2xl mx-auto w-full">
                 <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 space-y-3 border border-white/20">
                   {selectedPhoto.caption && (
@@ -712,8 +651,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       </Button>
                       <Button
                         size="sm"
-                        onClick={() => flagMutation.mutate({ photoId: selectedPhoto.id, reason: 'INAPPROPRIATE' })}
-                        disabled={flagMutation.isPending}
+                        onClick={() => openReportDialog(selectedPhoto.id)}
                         className="bg-amber-500 hover:bg-amber-600 text-white border-0 shadow-md"
                         data-testid={`button-flag-photo-${selectedPhoto.id}`}
                       >
@@ -749,7 +687,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                     </div>
                   ) : (
                     <p className="text-xs text-white/60 text-center font-medium">
-                      {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Event Attendee"}
+                      Event Attendee
                     </p>
                   )}
                 </div>
@@ -758,6 +696,73 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
           </DialogContent>
         </Dialog>
       )}
+
+      {/* REPORT DIALOG */}
+      <Dialog open={reportDialogOpen} onOpenChange={(open) => { if (!open) { setReportDialogOpen(false); setReportReason(''); setReportMessage(''); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Flag className="h-5 w-5 text-amber-500" />
+              Report Photo
+            </DialogTitle>
+            <DialogDescription>
+              Help us keep inBonaire safe. Tell us why this photo should be reviewed.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="report-reason">Reason</Label>
+              <Select value={reportReason} onValueChange={setReportReason}>
+                <SelectTrigger id="report-reason">
+                  <SelectValue placeholder="Select a reason…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {REPORT_REASONS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="report-message">
+                Additional details
+                {reportReason === 'OTHER' && <span className="text-destructive ml-1">*</span>}
+              </Label>
+              <Textarea
+                id="report-message"
+                placeholder="Describe the issue…"
+                value={reportMessage}
+                onChange={(e) => setReportMessage(e.target.value)}
+                rows={3}
+                maxLength={300}
+              />
+              <p className="text-xs text-muted-foreground text-right">{reportMessage.length}/300</p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => { setReportDialogOpen(false); setReportReason(''); setReportMessage(''); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmitReport}
+              disabled={
+                !reportReason ||
+                (reportReason === 'OTHER' && !reportMessage.trim()) ||
+                flagMutation.isPending
+              }
+              className="bg-amber-500 hover:bg-amber-600 text-white"
+            >
+              {flagMutation.isPending ? 'Submitting…' : 'Submit Report'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
