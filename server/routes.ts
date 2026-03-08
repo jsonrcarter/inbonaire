@@ -165,31 +165,7 @@ async function seedDatabase() {
     // Reset user ID sequence to 102 (first available after demo_user)
     await storage.resetUserIdSequence(102);
 
-    // Create 3 empty demo businesses (name + type only — no fake data)
-    await storage.createBusiness({
-      name: "Ocean View Restaurant",
-      businessType: "RESTAURANT",
-      ownerId: demoRestaurantOwner.id,
-      acceptsOrders: true,
-      giftsEnabled: true
-    });
-
-    await storage.createBusiness({
-      name: "Island Treasures Boutique",
-      businessType: "SHOP",
-      ownerId: demoShoppingOwner.id,
-      acceptsOrders: true,
-      giftsEnabled: true
-    });
-
-    await storage.createBusiness({
-      name: "Bonaire Dive & Wellness Spa",
-      businessType: "SERVICE",
-      ownerId: demoServiceOwner.id,
-      giftsEnabled: true
-    });
-
-    console.log("Core accounts and demo businesses created successfully.");
+    console.log("Demo accounts created successfully. Businesses will be created by users through the app.");
   } catch (error) {
     console.error("Error seeding database:", error);
   }
