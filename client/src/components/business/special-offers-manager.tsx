@@ -178,7 +178,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
 
       toast({
         title: "Payment Required",
-        description: `Total: $${amount.toFixed(2)} for ${durationDays} day${durationDays > 1 ? 's' : ''}. Stripe payment integration needed.`
+        description: `Total: $${amount.toFixed(2)} for ${durationDays} day${durationDays > 1 ? 's' : ''}. CXPay payment integration needed.`
       });
 
       const confirmRes = await apiRequest("POST", "/api/special-offers/confirm-payment", {

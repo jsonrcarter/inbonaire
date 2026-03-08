@@ -938,7 +938,7 @@ export default function EnhancedRegistration({
                   <div>
                     <p className="font-medium text-sm">inWallet — Your Digital Wallet</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      After registration, you can top up your wallet securely via Stripe. 
+                      After registration, you can top up your wallet securely by card or local bank. 
                       All consumer purchases are made through your wallet balance — simple, fast, and secure.
                     </p>
                   </div>

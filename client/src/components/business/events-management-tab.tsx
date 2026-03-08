@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { loadStripe } from "@stripe/stripe-js";
-import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import {
   Card,
   CardContent,
@@ -56,11 +54,7 @@ import {
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-
-const stripePromise = fetch('/api/stripe/config')
-  .then(r => r.json())
-  .then(data => data.publishableKey ? loadStripe(data.publishableKey) : null)
-  .catch(() => null);
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 interface EventsManagementTabProps {
   business: any;
@@ -108,87 +102,6 @@ const defaultFormValues = {
   ticketLink: "",
   status: "active",
 };
-
-function EventPaymentForm({
-  onPaymentSuccess,
-  onCancel,
-  amount,
-}: {
-  onPaymentSuccess: (paymentIntentId: string) => void;
-  onCancel: () => void;
-  amount: number;
-}) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [processing, setProcessing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-
-    setProcessing(true);
-    setErrorMessage("");
-
-    try {
-      const { error, paymentIntent } = await stripe.confirmPayment({
-        elements,
-        redirect: "if_required",
-      });
-
-      if (error) {
-        setErrorMessage(error.message || "Payment failed. Please try again.");
-      } else if (paymentIntent && paymentIntent.status === "succeeded") {
-        onPaymentSuccess(paymentIntent.id);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "An unexpected error occurred.");
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-800">
-        <div className="flex items-center gap-2 mb-2">
-          <DollarSign className="h-5 w-5 text-amber-600" />
-          <h4 className="font-semibold text-amber-800 dark:text-amber-200">Event Posting Fee</h4>
-        </div>
-        <p className="text-sm text-amber-700 dark:text-amber-300">
-          Each event post costs <strong>${amount}</strong>. Complete payment below to publish your event.
-        </p>
-      </div>
-
-      <PaymentElement />
-
-      {errorMessage && (
-        <div className="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 p-3 rounded-md text-sm">
-          {errorMessage}
-        </div>
-      )}
-
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} className="flex-1">
-          Back
-        </Button>
-        <Button type="submit" disabled={!stripe || processing} className="flex-1">
-          {processing ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Processing...
-            </>
-          ) : (
-            <>
-              <CreditCard className="mr-2 h-4 w-4" />
-              Pay ${amount} & Post Event
-            </>
-          )}
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 export function EventsManagementTab({ business, businessAccount }: EventsManagementTabProps) {
   const { toast } = useToast();
@@ -324,9 +237,12 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
 
     try {
       setPaymentStep("creating");
-      const res = await fetch("/api/events/create-payment-intent", {
+      const res = await fetch("/api/events/create-charge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          checkOnly: true
+        }),
         credentials: "include",
       });
 
@@ -343,7 +259,6 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
         return;
       }
 
-      setClientSecret(data.clientSecret);
       setPostingFee(data.amount || 20);
       setPaymentStep("payment");
     } catch (error: any) {
@@ -352,11 +267,30 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     }
   };
 
-  const handlePaymentSuccess = (piId: string) => {
-    setPaymentIntentId(piId);
+  const handleToken = async (token: string, saveCard: boolean) => {
     setPaymentStep("creating");
-    const payload = { ...buildPayload(), paymentIntentId: piId };
-    createMutation.mutate(payload);
+    const payload = { 
+      eventData: buildPayload(),
+      paymentToken: token,
+      saveCard
+    };
+    
+    try {
+      const res = await apiRequest("POST", "/api/events/create-charge", payload);
+      const data = await res.json();
+      
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/events/business", business?.id] });
+        queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+        toast({ title: "Event created successfully" });
+        closeForm();
+      } else {
+        throw new Error(data.message || "Failed to create event");
+      }
+    } catch (error: any) {
+      toast({ title: error.message || "Failed to create event", variant: "destructive" });
+      setPaymentStep("payment");
+    }
   };
 
   const updateField = (field: string, value: string) => {
@@ -540,25 +474,33 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
             </div>
           )}
 
-          {paymentStep === "payment" && clientSecret && (
-            stripePromise ? (
-              <Elements stripe={stripePromise} options={{ clientSecret }}>
-                <EventPaymentForm
-                  onPaymentSuccess={handlePaymentSuccess}
-                  onCancel={() => setPaymentStep("form")}
-                  amount={postingFee}
-                />
-              </Elements>
-            ) : (
-              <div className="py-6 space-y-4">
-                <div className="p-4 bg-red-50 dark:bg-red-950/30 rounded-lg border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
-                  Payment system is not available at the moment. Please try again later or contact support.
+          {paymentStep === "payment" && (
+            <div className="py-4">
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-800 mb-6">
+                <div className="flex items-center gap-2 mb-2">
+                  <DollarSign className="h-5 w-5 text-amber-600" />
+                  <h4 className="font-semibold text-amber-800 dark:text-amber-200">Event Posting Fee</h4>
                 </div>
-                <Button variant="outline" onClick={() => setPaymentStep("form")} className="w-full">
-                  Back to Form
-                </Button>
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  Each event post costs <strong>${postingFee}</strong>. Pay by card below to publish your event.
+                </p>
               </div>
-            )
+
+              <CardPaymentForm 
+                onToken={handleToken}
+                buttonLabel={`Pay $${postingFee} & Post Event`}
+                isPending={paymentStep === "creating"}
+              />
+              
+              <Button 
+                variant="outline" 
+                onClick={() => setPaymentStep("form")} 
+                className="w-full mt-4"
+                disabled={paymentStep === "creating"}
+              >
+                Back to Form
+              </Button>
+            </div>
           )}
 
           {paymentStep === "form" && (

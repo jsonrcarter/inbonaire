@@ -292,7 +292,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showCheckout, setShowCheckout] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
@@ -2085,7 +2085,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           </div>
           
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
                 {t('pos.cash', 'Cash')}
@@ -2097,6 +2097,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
                 {t('pos.wallet', 'Wallet')}
+              </TabsTrigger>
+              <TabsTrigger value="bank" className="flex items-center gap-2">
+                <QrCode className="h-4 w-4" />
+                {t('pos.localBank', 'Local Bank')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
@@ -2151,13 +2155,38 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
-                {t('pos.cardPaymentProcessedThroughTerminal', 'Card payment will be processed through terminal')}
+                {t('pos.cardPaymentViaCardTerminal', 'Card payment via card terminal')}
               </p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">
                 {t('pos.customerWalletPayment', 'Customer wallet payment')}
               </p>
+            </TabsContent>
+            <TabsContent value="bank" className="mt-4">
+              <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
+                <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                  <svg viewBox="0 0 100 100" className="w-full h-full">
+                    <rect x="0" y="0" width="100" height="100" fill="white"/>
+                    <rect x="5" y="5" width="25" height="25" fill="black"/>
+                    <rect x="10" y="10" width="15" height="15" fill="white"/>
+                    <rect x="13" y="13" width="9" height="9" fill="black"/>
+                    <rect x="70" y="5" width="25" height="25" fill="black"/>
+                    <rect x="75" y="10" width="15" height="15" fill="white"/>
+                    <rect x="78" y="13" width="9" height="9" fill="black"/>
+                    <rect x="5" y="70" width="25" height="25" fill="black"/>
+                    <rect x="10" y="75" width="15" height="15" fill="white"/>
+                    <rect x="13" y="78" width="9" height="9" fill="black"/>
+                    <rect x="35" y="35" width="30" height="30" fill="black"/>
+                    <rect x="40" y="40" width="20" height="20" fill="white"/>
+                    <rect x="45" y="45" width="10" height="10" fill="black"/>
+                  </svg>
+                </div>
+                <p className="mt-3 text-sm text-muted-foreground text-center">
+                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
+                </p>
+                <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
+              </div>
             </TabsContent>
           </Tabs>
 

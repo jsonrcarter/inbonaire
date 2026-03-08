@@ -5,10 +5,7 @@
 
 import { type IStorage } from './storage';
 import { PRICING, calculateNextBillingDate, isInFreeTrial } from '../shared/pricing';
-import Stripe from 'stripe';
-import { getStripeClient } from './stripeClient';
-
-let stripe: Stripe | null = null;
+import { createCustomerVault, chargeVault } from './cxpayClient';
 
 export interface SubscriptionDetails {
   subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB';
@@ -22,21 +19,14 @@ export interface SubscriptionDetails {
 export class SubscriptionService {
   constructor(private storage: IStorage) {}
 
-  private async ensureStripe(): Promise<void> {
-    if (!stripe) {
-      stripe = await getStripeClient();
-    }
-  }
-
   /**
    * Create a new subscription for a business (with first month free for eligible plans)
    */
   async createSubscription(
     businessId: number,
-    subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB'
+    subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB',
+    paymentToken?: string
   ): Promise<SubscriptionDetails> {
-    await this.ensureStripe();
-
     const business = await this.storage.getBusiness(businessId);
     if (!business) {
       throw new Error('Business not found');
@@ -50,31 +40,65 @@ export class SubscriptionService {
     const trialEndsAt = isEligibleForTrial ? calculateNextBillingDate(now, true) : null;
     const nextBillingDate = isEligibleForTrial ? trialEndsAt : calculateNextBillingDate(now, false);
 
-    // Create Stripe customer if not exists
-    let stripeCustomerId = business.stripeCustomerId;
-    if (!stripeCustomerId && stripe) {
-      const customer = await stripe.customers.create({
-        email: business.email || undefined,
-        name: business.name,
-        metadata: {
-          businessId: businessId.toString(),
-        },
-      });
-      stripeCustomerId = customer.id;
+    // Get the business account to find the owner/user
+    const businessAccount = await this.storage.getBusinessAccountByBusinessId(businessId);
+    if (!businessAccount) {
+      throw new Error('Business account not found');
     }
 
-    const subscriptionId = `sub_pending_${Date.now()}_${businessId}`;
+    const user = await this.storage.getUser(businessAccount.userId);
+    if (!user) {
+      throw new Error('Business owner not found');
+    }
+
+    let cxpayVaultId = user.cxpayVaultId;
+
+    // If payment token provided, create/update vault
+    if (paymentToken) {
+      const vaultResponse = await createCustomerVault(paymentToken);
+      if (!vaultResponse.configured) {
+        throw new Error(vaultResponse.message || 'Card payments are not configured');
+      }
+      if (!vaultResponse.success || !vaultResponse.vaultId) {
+        throw new Error(vaultResponse.error || 'Failed to save card details');
+      }
+      cxpayVaultId = vaultResponse.vaultId;
+      // Save vault to user and set preferred method
+      await this.storage.updateUser(user.id, {
+        cxpayVaultId: cxpayVaultId,
+        preferredPaymentMethod: 'card'
+      });
+    }
+
+    if (!isEligibleForTrial) {
+      if (!cxpayVaultId) {
+        throw new Error('No saved card found. Please provide a payment method.');
+      }
+
+      // Charge the vault for the first month if not a trial
+      const chargeResponse = await chargeVault(cxpayVaultId, plan.monthlyCost, `Subscription: ${subscriptionType}`);
+      if (!chargeResponse.configured) {
+        throw new Error(chargeResponse.message || 'Card payments are not configured');
+      }
+      if (!chargeResponse.success) {
+        throw new Error(chargeResponse.error || 'Failed to charge saved card');
+      }
+    }
+
+    const subscriptionId = `sub_cxpay_${Date.now()}_${businessId}`;
     const subscriptionStatus = 'active';
     const periodEnd = nextBillingDate || now;
 
     // Update business in database
     await this.storage.updateBusiness(businessId, {
       subscriptionType,
+      subscriptionStatus,
+      subscriptionPlan: subscriptionType,
       subscriptionStartDate: now,
       nextBillingDate: nextBillingDate!,
       isInFreeTrial: isEligibleForTrial,
       trialEndsAt,
-      stripeCustomerId,
+      // Stripe fields kept for compatibility but stopped being used for logic
       stripeSubscriptionId: subscriptionId,
       stripeSubscriptionStatus: subscriptionStatus,
       stripeSubscriptionPlan: subscriptionType,
@@ -100,13 +124,9 @@ export class SubscriptionService {
       throw new Error('Business not found');
     }
 
-    // TODO: Enable Stripe cancellation when using real subscription IDs
-    // if (business.stripeSubscriptionId && business.stripeSubscriptionId.startsWith('sub_')) {
-    //   await stripe.subscriptions.cancel(business.stripeSubscriptionId);
-    // }
-
     await this.storage.updateBusiness(businessId, {
       subscriptionType: 'NONE',
+      subscriptionStatus: 'inactive',
       stripeSubscriptionStatus: 'canceled',
       isInFreeTrial: false,
       trialEndsAt: null,
@@ -178,34 +198,10 @@ export class SubscriptionService {
   /**
    * Sync subscription status from Stripe webhook
    * Note: Call this from webhook endpoint with the businessId from metadata
+   * @deprecated Webhooks are no longer used with CXPay recurring vault flow
    */
   async syncSubscriptionFromWebhook(businessId: number, stripeSubscriptionId: string): Promise<void> {
-    if (!stripe) {
-      console.warn('Stripe not initialized - API key missing');
-      return;
-    }
-    const subscriptionResponse = await stripe.subscriptions.retrieve(stripeSubscriptionId);
-    const subscription = subscriptionResponse as Stripe.Subscription; // Type assertion
-    const business = await this.storage.getBusiness(businessId);
-    
-    if (!business) {
-      console.warn(`No business found with ID ${businessId}`);
-      return;
-    }
-
-    // Update business subscription status
-    const periodEnd = (subscription as any).current_period_end || 0;
-    await this.storage.updateBusiness(business.id, {
-      stripeSubscriptionStatus: subscription.status,
-      stripeSubscriptionPeriodEnd: new Date(periodEnd * 1000),
-      nextBillingDate: new Date(periodEnd * 1000),
-    });
-
-    // If trial ended, update trial flags
-    if (subscription.status === 'active' && business.isInFreeTrial) {
-      await this.storage.updateBusiness(business.id, {
-        isInFreeTrial: false,
-      });
-    }
+    // This is now a no-op as we use CXPay vault charging directly
+    console.log(`Stripe webhook received for business ${businessId}, but Stripe is being deprecated.`);
   }
 }

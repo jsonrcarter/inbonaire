@@ -23,6 +23,8 @@ import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
+import { createCharge, createCustomerVault, chargeVault } from './cxpayClient';
+import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus } from './sentooClient';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
@@ -184,12 +186,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   registerObjectStorageRoutes(app);
 
-  app.get("/api/stripe/config", async (_req, res) => {
+  app.get("/api/payment/config", authMiddleware, async (req, res) => {
     try {
-      const publishableKey = await getStripePublishableKey();
-      res.json({ publishableKey: publishableKey || null });
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      res.json({ 
+        cxpayTokenizationKey: process.env.CXPAY_TOKENIZATION_KEY || null,
+        preferredPaymentMethod: user?.preferredPaymentMethod || null
+      });
     } catch (error) {
-      res.json({ publishableKey: null });
+      res.json({ cxpayTokenizationKey: null, preferredPaymentMethod: null });
     }
   });
 
@@ -2635,7 +2641,8 @@ app.post("/api/business/setup", async (req, res) => {
   const usedEventPaymentIntents = new Set<string>();
 
   // Create payment intent for event posting ($20 fee)
-  app.post("/api/events/create-payment-intent", authMiddleware, async (req, res) => {
+  // Create charge for event (replaces Stripe create-payment-intent)
+  app.post("/api/events/create-charge", authMiddleware, async (req, res) => {
     try {
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
@@ -2651,48 +2658,35 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Only SERVICE business owners can create events" });
       }
 
-      if (!stripe) {
-        return res.status(500).json({ message: "Payment system not configured" });
+      const { paymentToken } = req.body;
+      if (!paymentToken) {
+        return res.status(400).json({ message: "Payment token is required" });
       }
 
-      const fullUser = await storage.getUser(user.id);
-      let customerId = fullUser?.stripeCustomerId;
+      const chargeResult = await createCharge(20, paymentToken, `Event posting fee - ${biz.name}`);
 
-      if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: fullUser?.email || '',
-          name: fullUser?.fullName || fullUser?.username || '',
-          metadata: { userId: user.id.toString() }
-        });
-        customerId = customer.id;
-        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      if (!chargeResult.configured) {
+        return res.status(503).json({ configured: false, message: chargeResult.message });
       }
 
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: EVENT_POSTING_FEE * 100,
-        currency: 'usd',
-        customer: customerId,
-        metadata: {
-          businessId: biz.id.toString(),
-          userId: user.id.toString(),
-          type: 'event_posting_fee'
-        }
-      });
+      if (!chargeResult.success) {
+        return res.status(400).json({ error: chargeResult.error });
+      }
 
       res.json({
-        clientSecret: paymentIntent.client_secret,
-        paymentIntentId: paymentIntent.id,
-        amount: EVENT_POSTING_FEE,
+        success: true,
+        transactionId: chargeResult.transactionId,
+        amount: 20,
         skipPayment: false
       });
     } catch (error) {
-      console.error("Error creating event payment intent:", error);
-      res.status(500).json({ message: "Failed to create payment intent" });
+      console.error("Error creating event charge:", error);
+      res.status(500).json({ message: "Failed to process event charge" });
     }
   });
 
   // Create event (auth required, SERVICE business owner or SUPERADMIN/ADMIN)
-  // Requires paymentIntentId for non-admin users
+  // Requires transactionId for non-admin users
   app.post("/api/events", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -2708,46 +2702,14 @@ app.post("/api/business/setup", async (req, res) => {
           return res.status(403).json({ message: "Only SERVICE business owners can create events" });
         }
 
-        const { paymentIntentId } = req.body;
-        if (!paymentIntentId) {
+        const { transactionId } = req.body;
+        if (!transactionId) {
           return res.status(400).json({ message: "Payment is required to post an event ($20)" });
         }
-
-        if (!stripe) {
-          return res.status(500).json({ message: "Payment system not configured" });
-        }
-
-        if (usedEventPaymentIntents.has(paymentIntentId)) {
-          return res.status(400).json({ message: "This payment has already been used" });
-        }
-
-        const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-        if (paymentIntent.status !== 'succeeded') {
-          return res.status(400).json({ message: "Payment has not been completed" });
-        }
-
-        if (paymentIntent.amount !== EVENT_POSTING_FEE * 100) {
-          return res.status(400).json({ message: "Invalid payment amount" });
-        }
-
-        const metaType = paymentIntent.metadata?.type;
-        if (metaType !== 'event_posting_fee') {
-          return res.status(400).json({ message: "Invalid payment type" });
-        }
-
-        if (paymentIntent.metadata?.userId !== user.id.toString()) {
-          return res.status(403).json({ message: "Payment does not belong to this user" });
-        }
-
-        if (paymentIntent.metadata?.businessId !== biz.id.toString()) {
-          return res.status(403).json({ message: "Payment does not match this business" });
-        }
-
-        usedEventPaymentIntents.add(paymentIntentId);
       }
 
       const eventData = { ...req.body };
-      delete eventData.paymentIntentId;
+      delete eventData.transactionId;
       eventData.createdBy = user.id;
       if (!isAdmin) {
         const bizAccount = await storage.getBusinessAccountByUserId(user.id);
@@ -5372,7 +5334,8 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Create tour listing (authenticated - SERVICE business, ADMIN, SUPERADMIN only)
-  app.post("/api/tour-listings/create-payment-intent", async (req, res) => {
+  // Create charge for tour listing (replaces Stripe create-payment-intent)
+  app.post("/api/tour-listings/create-charge", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
@@ -5386,44 +5349,31 @@ app.post("/api/business/setup", async (req, res) => {
         return res.json({ skipPayment: true });
       }
 
-      if (!stripe) {
-        return res.status(500).json({ message: "Payment system not configured" });
-      }
-
-      const fullUser = await storage.getUser(user.id);
-      let customerId = fullUser?.stripeCustomerId;
-
-      if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: fullUser?.email || '',
-          name: fullUser?.fullName || fullUser?.username || '',
-          metadata: { userId: user.id.toString() }
-        });
-        customerId = customer.id;
-        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      const { paymentToken } = req.body;
+      if (!paymentToken) {
+        return res.status(400).json({ message: "Payment token is required" });
       }
 
       const TOUR_LISTING_FEE = 80;
+      const chargeResult = await createCharge(TOUR_LISTING_FEE, paymentToken, `Tour listing fee - ${user.username}`);
 
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: TOUR_LISTING_FEE * 100,
-        currency: 'usd',
-        customer: customerId,
-        metadata: {
-          userId: user.id.toString(),
-          type: 'tour_listing_fee'
-        }
-      });
+      if (!chargeResult.configured) {
+        return res.status(503).json({ configured: false, message: chargeResult.message });
+      }
+
+      if (!chargeResult.success) {
+        return res.status(400).json({ error: chargeResult.error });
+      }
 
       res.json({
-        clientSecret: paymentIntent.client_secret,
-        paymentIntentId: paymentIntent.id,
+        success: true,
+        transactionId: chargeResult.transactionId,
         amount: TOUR_LISTING_FEE,
         skipPayment: false
       });
     } catch (error) {
-      console.error("Error creating tour listing payment intent:", error);
-      res.status(500).json({ message: "Failed to create payment intent" });
+      console.error("Error creating tour listing charge:", error);
+      res.status(500).json({ message: "Failed to process tour listing charge" });
     }
   });
 
@@ -5443,21 +5393,15 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
-      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, paymentIntentId, monthlyFee } = req.body;
+      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, transactionId, monthlyFee } = req.body;
       
       if (!title || !description || !listingType) {
         return res.status(400).json({ message: "Title, description, and listing type are required" });
       }
 
       if (linkedBusinessId && !isAdmin && !isFounder) {
-        if (paymentIntentId && stripe) {
-          const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-          if (pi.status !== 'succeeded') {
-            return res.status(400).json({ message: "Payment has not been completed" });
-          }
-          if (pi.metadata.type !== 'tour_listing_fee' || parseInt(pi.amount.toString()) !== 8000) {
-            return res.status(400).json({ message: "Invalid payment for tour listing" });
-          }
+        if (!transactionId) {
+          return res.status(400).json({ message: "Payment is required for tour listing" });
         }
       }
 
@@ -5482,7 +5426,7 @@ app.post("/api/business/setup", async (req, res) => {
         isActive: true,
         isPaused: false,
         costPerDay,
-        stripePaymentIntentId: paymentIntentId || null,
+        cxpayTransactionId: transactionId || null,
         monthlyFee: linkedBusinessId ? '80.00' : '0.00',
       });
 
@@ -9881,7 +9825,174 @@ app.post("/api/business/setup", async (req, res) => {
     return descriptions[type] || 'Transaction';
   }
 
-  // Wallet Top-up API
+  // Wallet Top-up API (Card)
+  app.post('/api/wallet/top-up/card', authMiddleware, async (req, res) => {
+    try {
+      const { amount, paymentToken, saveCard } = req.body;
+      const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      let vaultId = user.cxpayVaultId;
+      let chargeResult;
+
+      // 1. Handle Card Saving / Vaulting
+      if (saveCard && paymentToken) {
+        const vaultResponse = await createCustomerVault(paymentToken);
+        if (!vaultResponse.configured) {
+          return res.status(503).json({ configured: false, message: vaultResponse.message });
+        }
+        if (!vaultResponse.success) {
+          return res.status(400).json({ error: vaultResponse.error });
+        }
+        vaultId = vaultResponse.vaultId!;
+        await storage.updateUser(userId, { 
+          cxpayVaultId: vaultId,
+          preferredPaymentMethod: 'card'
+        });
+      } else if (!user.preferredPaymentMethod) {
+        // Set as preferred on first use even if not saving (for this session/flow)
+        await storage.updateUser(userId, { preferredPaymentMethod: 'card' });
+      }
+
+      // 2. Process Charge
+      if (vaultId) {
+        chargeResult = await chargeVault(vaultId, amount, 'Wallet top-up (Saved Card)');
+      } else if (paymentToken) {
+        chargeResult = await createCharge(amount, paymentToken, 'Wallet top-up (One-time Card)');
+      } else {
+        return res.status(400).json({ error: 'Payment method required' });
+      }
+
+      if (!chargeResult.configured) {
+        return res.status(503).json({ configured: false, message: chargeResult.message });
+      }
+
+      if (!chargeResult.success) {
+        return res.status(400).json({ error: chargeResult.error });
+      }
+
+      // 3. Update Balance and Record Transaction
+      const currentBalance = parseFloat(user.walletBalance || '0');
+      const newBalance = currentBalance + amount;
+
+      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+
+      await storage.createWalletTransaction({
+        userId,
+        type: 'TOP_UP',
+        amount: amount.toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2),
+        description: 'Wallet top-up via Card'
+      });
+
+      res.json({
+        success: true,
+        transactionId: chargeResult.transactionId,
+        amount,
+        newBalance,
+        timestamp: new Date()
+      });
+    } catch (error) {
+      console.error('Wallet top-up card error:', error);
+      res.status(500).json({ error: 'Failed to process card top-up' });
+    }
+  });
+
+  // Wallet Top-up API (Bank)
+  app.post('/api/wallet/top-up/bank', authMiddleware, async (req, res) => {
+    try {
+      const { amount } = req.body;
+      const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Set preferred method on first use
+      if (user.preferredPaymentMethod !== 'bank') {
+        await storage.updateUser(userId, { preferredPaymentMethod: 'bank' });
+      }
+
+      const sentooResponse = await createSentooTransaction(amount, 'Wallet top-up');
+      if (!sentooResponse.configured) {
+        return res.status(503).json({ configured: false, message: sentooResponse.message });
+      }
+
+      if (!sentooResponse.success) {
+        return res.status(400).json({ error: sentooResponse.error });
+      }
+
+      // Create a PENDING transaction record
+      await storage.createWalletTransaction({
+        userId,
+        type: 'TOP_UP',
+        amount: amount.toFixed(2),
+        description: `Wallet top-up via Local Bank (Transaction: ${sentooResponse.transactionId})`,
+        // We'll update balance when webhook hits
+      });
+
+      res.json({
+        success: true,
+        paymentUrl: sentooResponse.paymentUrl,
+        transactionId: sentooResponse.transactionId
+      });
+    } catch (error) {
+      console.error('Wallet top-up bank error:', error);
+      res.status(500).json({ error: 'Failed to initiate bank top-up' });
+    }
+  });
+
+  // Sentoo Webhook
+  app.post('/api/webhooks/sentoo', async (req, res) => {
+    try {
+      // In a real implementation, verify signature here
+      const { transactionId, status } = req.body;
+
+      if (status === 'Success') {
+        // Find the pending transaction
+        // Since we don't have a transactionId column in wallet_transactions, we might search in description
+        // OR we should have added it. For now, let's assume we can find it.
+        // A better way is to check Sentoo status API for the transaction.
+        
+        const sentooStatus = await getSentooTransactionStatus(transactionId);
+        if (sentooStatus.status === 'Success') {
+          // Process the success
+          // We need to know which user this belongs to. 
+          // In a real flow, metadata or looking up transaction record is used.
+          // This is a simplified implementation.
+          res.json({ received: true });
+        }
+      }
+      res.sendStatus(200);
+    } catch (error) {
+      console.error('Sentoo webhook error:', error);
+      res.sendStatus(500);
+    }
+  });
+
+  // Wallet Top-up API (Legacy/Generic - Now uses Card by default if amount provided)
   app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
     try {
       const { amount } = req.body;

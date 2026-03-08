@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { 
   Wallet, 
   CreditCard, 
@@ -25,7 +26,9 @@ import {
   Shield,
   Fingerprint,
   Clock,
-  CheckCircle
+  CheckCircle,
+  Landmark,
+  Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -66,6 +69,9 @@ export function WalletIntegration({
   const [transferRecipient, setTransferRecipient] = useState('');
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
+  const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
+  const [isWaitingForBank, setIsWaitingForBank] = useState(false);
   
   // Quick top-up amounts
   const quickAmounts = [25, 50, 100, 200];
@@ -83,10 +89,10 @@ export function WalletIntegration({
     enabled: open && !!user?.id,
   });
 
-  // Top up wallet mutation
-  const topUpMutation = useMutation({
-    mutationFn: async (amount: number) => {
-      const response = await apiRequest('POST', '/api/wallet/top-up', { amount });
+  // Card top-up mutation
+  const cardTopUpMutation = useMutation({
+    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean }) => {
+      const response = await apiRequest('POST', '/api/wallet/top-up/card', data);
       return response.json();
     },
     onSuccess: (data) => {
@@ -94,17 +100,41 @@ export function WalletIntegration({
       onBalanceUpdate?.(data.newBalance);
       setTopUpAmount('');
       setSelectedTopUpAmount(null);
+      setTopUpStep('amount');
+      setSelectedMethod(null);
       queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({
         title: "Wallet Top-Up Successful",
         description: `$${data.amount} has been added to your wallet`,
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Top-Up Failed",
-        description: "Unable to add funds to your wallet. Please try again.",
+        description: error.message || "Unable to add funds to your wallet. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Bank top-up mutation
+  const bankTopUpMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const response = await apiRequest('POST', '/api/wallet/top-up/bank', { amount });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.paymentUrl) {
+        setIsWaitingForBank(true);
+        window.location.href = data.paymentUrl;
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Bank Top-Up Failed",
+        description: error.message || "Unable to initiate bank top-up",
         variant: "destructive"
       });
     }
@@ -180,7 +210,20 @@ export function WalletIntegration({
       return;
     }
 
-    topUpMutation.mutate(amount);
+    if (user?.preferredPaymentMethod) {
+      if (user.preferredPaymentMethod === 'card') {
+        cardTopUpMutation.mutate({ amount, paymentToken: 'saved', saveCard: false });
+      } else {
+        bankTopUpMutation.mutate(amount);
+      }
+    } else {
+      setTopUpStep('method');
+    }
+  };
+
+  const handleCardToken = (token: string, saveCard: boolean) => {
+    const amount = selectedTopUpAmount || parseFloat(topUpAmount);
+    cardTopUpMutation.mutate({ amount, paymentToken: token, saveCard });
   };
 
   // Handle transfer
@@ -386,60 +429,136 @@ export function WalletIntegration({
               <CardHeader>
                 <CardTitle>Add Funds to Wallet</CardTitle>
                 <CardDescription>
-                  Top up your wallet with funds from your linked payment methods
+                  {topUpStep === 'amount' 
+                    ? "Add funds to your wallet with funds from your linked payment methods"
+                    : "How would you like to pay securely?"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Quick Amount Selection */}
-                <div>
-                  <Label className="text-base mb-3 block">Quick Amounts</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {quickAmounts.map(amount => (
-                      <Button
-                        key={amount}
-                        variant={selectedTopUpAmount === amount ? "default" : "outline"}
-                        onClick={() => {
-                          setSelectedTopUpAmount(amount);
-                          setTopUpAmount('');
+                {isWaitingForBank ? (
+                  <div className="flex flex-col items-center justify-center py-8 space-y-4">
+                    <Loader2 className="w-12 h-12 animate-spin text-primary" />
+                    <div className="text-center">
+                      <h3 className="font-semibold text-lg">Waiting for bank confirmation...</h3>
+                      <p className="text-sm text-muted-foreground">Please complete the payment in your banking app.</p>
+                    </div>
+                  </div>
+                ) : topUpStep === 'amount' ? (
+                  <>
+                    {/* Quick Amount Selection */}
+                    <div>
+                      <Label className="text-base mb-3 block">Quick Amounts</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {quickAmounts.map(amount => (
+                          <Button
+                            key={amount}
+                            variant={selectedTopUpAmount === amount ? "default" : "outline"}
+                            onClick={() => {
+                              setSelectedTopUpAmount(amount);
+                              setTopUpAmount('');
+                            }}
+                          >
+                            {formatCurrency(amount)}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-background px-2 text-muted-foreground">Or enter custom amount</span>
+                      </div>
+                    </div>
+
+                    {/* Custom Amount Input */}
+                    <div className="space-y-2">
+                      <Label htmlFor="top-up-amount">Custom Amount</Label>
+                      <Input
+                        id="top-up-amount"
+                        type="number"
+                        placeholder="0.00"
+                        value={topUpAmount}
+                        onChange={(e) => {
+                          setTopUpAmount(e.target.value);
+                          setSelectedTopUpAmount(null);
                         }}
-                      >
-                        {formatCurrency(amount)}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                      />
+                    </div>
 
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">Or enter custom amount</span>
-                  </div>
-                </div>
+                    {user?.preferredPaymentMethod && (
+                      <div className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          {user.preferredPaymentMethod === 'card' ? <CreditCard className="w-4 h-4" /> : <Landmark className="w-4 h-4" />}
+                          <span className="text-sm font-medium">
+                            {user.preferredPaymentMethod === 'card' ? 'Saved Card' : 'Local Bank'}
+                          </span>
+                          <CheckCircle className="w-3 h-3 text-primary" />
+                        </div>
+                        <Button variant="link" size="sm" onClick={() => setTopUpStep('method')} className="h-auto p-0 text-xs">
+                          Change
+                        </Button>
+                      </div>
+                    )}
 
-                {/* Custom Amount Input */}
-                <div className="space-y-2">
-                  <Label htmlFor="top-up-amount">Custom Amount</Label>
-                  <Input
-                    id="top-up-amount"
-                    type="number"
-                    placeholder="0.00"
-                    value={topUpAmount}
-                    onChange={(e) => {
-                      setTopUpAmount(e.target.value);
-                      setSelectedTopUpAmount(null);
-                    }}
-                  />
-                </div>
+                    <Button 
+                      className="w-full" 
+                      onClick={handleTopUp}
+                      disabled={cardTopUpMutation.isPending || bankTopUpMutation.isPending || (!selectedTopUpAmount && !topUpAmount)}
+                    >
+                      {cardTopUpMutation.isPending || bankTopUpMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : null}
+                      {user?.preferredPaymentMethod 
+                        ? `Top Up ${formatCurrency(selectedTopUpAmount || parseFloat(topUpAmount) || 0)} by ${user.preferredPaymentMethod === 'card' ? 'Card' : 'Local Bank'}`
+                        : "Next"}
+                    </Button>
+                  </>
+                ) : (
+                  <div className="space-y-4">
+                    {!selectedMethod ? (
+                      <div className="grid grid-cols-1 gap-3">
+                        <Button
+                          variant="outline"
+                          className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                          onClick={() => setSelectedMethod('card')}
+                        >
+                          <CreditCard className="w-6 h-6" />
+                          <span className="font-semibold">Pay by Card</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                          onClick={() => {
+                            setSelectedMethod('bank');
+                            bankTopUpMutation.mutate(selectedTopUpAmount || parseFloat(topUpAmount));
+                          }}
+                        >
+                          <Landmark className="w-6 h-6" />
+                          <span className="font-semibold">Pay by Local Bank</span>
+                        </Button>
+                        <p className="text-[10px] text-center text-muted-foreground mt-2">
+                          Your choice is saved for future top-ups. You can change it anytime.
+                        </p>
+                      </div>
+                    ) : selectedMethod === 'card' ? (
+                      <CardPaymentForm 
+                        onToken={handleCardToken} 
+                        buttonLabel={`Top Up ${formatCurrency(selectedTopUpAmount || parseFloat(topUpAmount) || 0)} Securely`}
+                        isPending={cardTopUpMutation.isPending}
+                      />
+                    ) : null}
 
-                <Button 
-                  className="w-full" 
-                  onClick={handleTopUp}
-                  disabled={topUpMutation.isPending || (!selectedTopUpAmount && !topUpAmount)}
-                >
-                  {topUpMutation.isPending ? "Processing..." : "Add Funds"}
-                </Button>
+                    <Button variant="ghost" className="w-full mt-2" onClick={() => {
+                      setTopUpStep('amount');
+                      setSelectedMethod(null);
+                    }}>
+                      Back
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

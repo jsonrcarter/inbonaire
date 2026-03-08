@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 interface PricingData {
   TRANSACTION_FEES: {
@@ -59,6 +61,7 @@ interface PricingTableProps {
 
 export function PricingTable({ businessId, showSubscriptionActions = false }: PricingTableProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
   // Fetch pricing data
@@ -75,10 +78,10 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
 
   // Subscribe mutation
   const subscribeMutation = useMutation({
-    mutationFn: async (subscriptionType: string) => {
+    mutationFn: async ({ subscriptionType, paymentToken }: { subscriptionType: string, paymentToken?: string }) => {
       const response = await fetch(`/api/subscriptions/create/${businessId}`, {
         method: 'POST',
-        body: JSON.stringify({ subscriptionType }),
+        body: JSON.stringify({ subscriptionType, paymentToken }),
         headers: { 'Content-Type': 'application/json' },
       });
       if (!response.ok) throw new Error(await response.text());
@@ -86,10 +89,12 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subscriptions', businessId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({
         title: "Subscription created",
         description: "Your subscription has been activated successfully!",
       });
+      setSelectedPlan(null);
     },
     onError: (error: any) => {
       toast({
@@ -111,6 +116,7 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subscriptions', businessId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({
         title: "Subscription canceled",
         description: "Your subscription has been canceled.",
@@ -191,11 +197,11 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
       {/* Subscription Plans Section */}
       <div>
         <h2 className="text-2xl font-bold mb-4">Subscription Plans</h2>
-        {currentSubscription && (
+        {currentSubscription && currentSubscription.subscriptionType !== 'NONE' && (
           <div className="mb-4 p-4 border rounded-lg bg-muted">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold">Current Plan: {pricingData.SUBSCRIPTIONS[currentSubscription.subscriptionType || 'BUSINESS_ACCOUNT']?.name}</p>
+                <p className="font-semibold">Current Plan: {pricingData.SUBSCRIPTIONS[currentSubscription.subscriptionType]?.name}</p>
                 {currentSubscription.isFreeTrial && (
                   <Badge variant="secondary" className="mt-1">Free Trial</Badge>
                 )}
@@ -217,6 +223,7 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
         <div className="grid md:grid-cols-3 gap-4">
           {Object.entries(pricingData.SUBSCRIPTIONS).map(([key, plan]) => {
             const isCurrentPlan = currentSubscription?.subscriptionType === key;
+            const isSelected = selectedPlan === key;
             
             return (
               <Card key={key} className={isCurrentPlan ? 'border-primary' : ''}>
@@ -245,13 +252,56 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
                   </ul>
 
                   {showSubscriptionActions && !isCurrentPlan && (
-                    <Button 
-                      className="w-full" 
-                      onClick={() => subscribeMutation.mutate(key)}
-                      disabled={subscribeMutation.isPending}
-                    >
-                      {currentSubscription ? 'Upgrade' : 'Subscribe'}
-                    </Button>
+                    <div className="space-y-4">
+                      {isSelected ? (
+                        <div className="space-y-4 pt-4 border-t">
+                          {user?.cxpayVaultId ? (
+                            <div className="space-y-3">
+                              <p className="text-sm text-muted-foreground italic">
+                                This will be charged to your saved card on file.
+                              </p>
+                              <Button 
+                                className="w-full"
+                                onClick={() => subscribeMutation.mutate({ subscriptionType: key })}
+                                disabled={subscribeMutation.isPending}
+                              >
+                                {subscribeMutation.isPending ? "Subscribing..." : "Subscribe — charged to your saved card"}
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                className="w-full text-xs"
+                                onClick={() => setSelectedPlan(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              <h4 className="text-sm font-semibold">Set up monthly billing</h4>
+                              <CardPaymentForm 
+                                buttonLabel="Save card and subscribe"
+                                onToken={(token) => subscribeMutation.mutate({ subscriptionType: key, paymentToken: token })}
+                                isPending={subscribeMutation.isPending}
+                              />
+                              <Button 
+                                variant="ghost" 
+                                className="w-full text-xs"
+                                onClick={() => setSelectedPlan(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <Button 
+                          className="w-full" 
+                          onClick={() => setSelectedPlan(key)}
+                        >
+                          {currentSubscription ? 'Upgrade' : 'Subscribe'}
+                        </Button>
+                      )}
+                    </div>
                   )}
                   
                   {isCurrentPlan && (

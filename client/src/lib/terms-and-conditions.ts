@@ -57,7 +57,7 @@ Violation of this section may result in immediate suspension, legal action, and 
 • Comply with local tax, consumer protection, and data laws
 • Handle customer orders and data responsibly and fairly
 
-Payments are processed securely through Stripe or another approved third-party payment processor. inBonaire B.V. does not store or have access to full credit card details.`
+Payments are processed securely through approved third-party payment processors. inBonaire B.V. does not store or have access to full credit card details.`
     },
     {
       number: "6",
@@ -166,7 +166,7 @@ We are committed to protecting your privacy and complying with applicable data p
       content: `We may share your data with:
 
 • Business partners on our platform (only order-related data necessary to fulfill your requests)
-• Payment processors (Stripe or other approved providers) for transaction processing
+• Payment processors (approved third-party providers) for transaction processing
 • Cloud service providers for data storage and processing
 • Law enforcement or regulatory authorities when required by law
 

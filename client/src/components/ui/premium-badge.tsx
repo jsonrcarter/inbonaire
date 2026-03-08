@@ -5,15 +5,19 @@ interface PremiumBadgeProps {
   className?: string;
   size?: 'sm' | 'md';
   business?: {
+    subscriptionStatus?: string;
+    subscriptionPlan?: string;
     stripeSubscriptionStatus?: string;
     stripeSubscriptionPlan?: string;
   };
 }
 
 export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeProps) {
-  if (business && (!business.stripeSubscriptionStatus || 
-      business.stripeSubscriptionStatus !== 'active' || 
-      business.stripeSubscriptionPlan !== 'premium')) {
+  const status = business?.subscriptionStatus || business?.stripeSubscriptionStatus;
+  const plan = business?.subscriptionPlan || business?.stripeSubscriptionPlan;
+
+  if (business && (!status || status !== 'active' || 
+      (plan !== 'premium' && plan !== 'BUSINESS_ACCOUNT' && plan !== 'INBONAIRE_TEAMS' && plan !== 'HAPPY_HOUR_CLUB'))) {
     return null;
   }
   return (

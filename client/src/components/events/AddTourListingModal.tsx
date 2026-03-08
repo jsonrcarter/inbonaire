@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { loadStripe } from '@stripe/stripe-js';
-import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -14,11 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload } from 'lucide-react';
-
-const stripePromise = fetch('/api/stripe/config')
-  .then(r => r.json())
-  .then(data => data.publishableKey ? loadStripe(data.publishableKey) : null)
-  .catch(() => null);
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 const LISTING_TYPES = [
   { value: 'TOURS', label: 'Tours' },
@@ -68,87 +62,6 @@ interface AddTourListingModalProps {
   isAdmin: boolean;
   isFounder: boolean;
   editListing?: TourListing | null;
-}
-
-function TourListingPaymentForm({
-  onPaymentSuccess,
-  onCancel,
-  amount,
-}: {
-  onPaymentSuccess: (paymentIntentId: string) => void;
-  onCancel: () => void;
-  amount: number;
-}) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [processing, setProcessing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-
-    setProcessing(true);
-    setErrorMessage("");
-
-    try {
-      const { error, paymentIntent } = await stripe.confirmPayment({
-        elements,
-        redirect: "if_required",
-      });
-
-      if (error) {
-        setErrorMessage(error.message || "Payment failed. Please try again.");
-      } else if (paymentIntent && paymentIntent.status === "succeeded") {
-        onPaymentSuccess(paymentIntent.id);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "An unexpected error occurred.");
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
-        <div className="flex items-center gap-2 mb-2">
-          <DollarSign className="h-5 w-5 text-blue-600" />
-          <h4 className="font-semibold text-blue-800 dark:text-blue-200">Tour Listing Fee</h4>
-        </div>
-        <p className="text-sm text-blue-700 dark:text-blue-300">
-          Linking your business to a tour listing costs <strong>${amount}/month</strong>. Complete payment below to activate the listing.
-        </p>
-      </div>
-
-      <PaymentElement />
-
-      {errorMessage && (
-        <div className="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 p-3 rounded-md text-sm">
-          {errorMessage}
-        </div>
-      )}
-
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} className="flex-1">
-          Back
-        </Button>
-        <Button type="submit" disabled={!stripe || processing} className="flex-1">
-          {processing ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Processing...
-            </>
-          ) : (
-            <>
-              <CreditCard className="mr-2 h-4 w-4" />
-              Pay ${amount} & Create Listing
-            </>
-          )}
-        </Button>
-      </div>
-    </form>
-  );
 }
 
 function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
@@ -280,14 +193,15 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
 
   const createPaymentMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/tour-listings/create-payment-intent');
+      const res = await apiRequest('POST', '/api/tour-listings/create-charge', {
+        checkOnly: true
+      });
       return res.json();
     },
     onSuccess: (data) => {
       if (data.skipPayment) {
         submitListing(null);
       } else {
-        setPaymentClientSecret(data.clientSecret);
         setShowPaymentStep(true);
       }
     },
@@ -295,6 +209,40 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     },
   });
+
+  const handleToken = async (token: string, saveCard: boolean) => {
+    const payload: any = {
+      title: title.trim(),
+      description: description.trim(),
+      thumbnail: photos.length > 0 ? photos[0] : null,
+      photos: photos.length > 0 ? photos : null,
+      listingType,
+      location: location.trim() || null,
+      linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
+      paymentToken: token,
+      saveCard,
+      monthlyFee: hasLinkedBusiness ? '80.00' : '0.00',
+    };
+
+    try {
+      const res = await apiRequest('POST', '/api/tour-listings/create-charge', payload);
+      const data = await res.json();
+      
+      if (data.success) {
+        toast({ title: 'Success', description: 'Tour listing created successfully' });
+        queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
+        resetForm();
+        if (!isEditing) setActiveTab('manage');
+        setShowPaymentStep(false);
+      } else {
+        throw new Error(data.message || 'Failed to create listing');
+      }
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -553,17 +501,33 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
           <DialogTitle>Tours & Attractions Listings</DialogTitle>
         </DialogHeader>
 
-        {showPaymentStep && paymentClientSecret && stripePromise ? (
-          <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
-            <TourListingPaymentForm
-              onPaymentSuccess={handlePaymentSuccess}
-              onCancel={() => {
-                setShowPaymentStep(false);
-                setPaymentClientSecret(null);
-              }}
-              amount={TOUR_LISTING_FEE}
+        {showPaymentStep ? (
+          <div className="space-y-4">
+            <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
+              <div className="flex items-center gap-2 mb-2">
+                <DollarSign className="h-5 w-5 text-blue-600" />
+                <h4 className="font-semibold text-blue-800 dark:text-blue-200">Tour Listing Fee</h4>
+              </div>
+              <p className="text-sm text-blue-700 dark:text-blue-300">
+                Linking your business to a tour listing costs <strong>${TOUR_LISTING_FEE}/month</strong>. Pay by card below to activate the listing.
+              </p>
+            </div>
+
+            <CardPaymentForm 
+              onToken={handleToken}
+              buttonLabel={`Pay $${TOUR_LISTING_FEE} & Create Listing`}
+              isPending={createMutation.isPending}
             />
-          </Elements>
+
+            <Button 
+              variant="outline" 
+              onClick={() => setShowPaymentStep(false)} 
+              className="w-full mt-2"
+              disabled={createMutation.isPending}
+            >
+              Back
+            </Button>
+          </div>
         ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-3">

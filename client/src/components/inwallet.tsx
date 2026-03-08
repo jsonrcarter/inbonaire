@@ -15,6 +15,7 @@ import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/hooks/use-auth';
+import { CardPaymentForm } from '@/components/ui/card-payment-form';
 import { 
   CreditCard, 
   Wallet, 
@@ -26,7 +27,9 @@ import {
   CheckCircle,
   AlertCircle,
   Landmark,
-  Calendar
+  Calendar,
+  ChevronRight,
+  Loader2
 } from 'lucide-react';
 
 // Interface for cart items
@@ -112,6 +115,9 @@ export default function InWallet() {
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
   const [showAddPaymentMethodDialog, setShowAddPaymentMethodDialog] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
+  const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
+  const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
+  const [isWaitingForBank, setIsWaitingForBank] = useState(false);
   
   // Payment method form state
   const [cardNumber, setCardNumber] = useState('');
@@ -166,34 +172,58 @@ export default function InWallet() {
     reserved: 0
   };
 
-  // Mutation for wallet top-up
-  const topUpMutation = useMutation({
-    mutationFn: async (amount: number) => {
-      const res = await apiRequest('POST', '/api/wallet/top-up', { amount });
+  // Mutation for wallet top-up by card
+  const cardTopUpMutation = useMutation({
+    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean }) => {
+      const res = await apiRequest('POST', '/api/wallet/top-up/card', data);
       return res.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] }); // To update preferredPaymentMethod
       toast({
         title: "Top-up Successful",
-        description: `$${data.amount.toFixed(2)} has been added to your wallet. New balance: $${data.newBalance.toFixed(2)}`,
-        variant: "default"
+        description: `$${data.amount.toFixed(2)} has been added to your wallet.`,
       });
       setShowTopUpDialog(false);
       setTopUpAmount('');
+      setTopUpStep('amount');
+      setSelectedMethod(null);
     },
     onError: (error: Error) => {
       toast({
         title: "Top-up Failed",
-        description: error.message || "Failed to process top-up",
+        description: error.message || "Failed to process card top-up",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Mutation for wallet top-up by bank
+  const bankTopUpMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const res = await apiRequest('POST', '/api/wallet/top-up/bank', { amount });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.paymentUrl) {
+        setIsWaitingForBank(true);
+        // Redirect to bank URL
+        window.location.href = data.paymentUrl;
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Bank Top-up Failed",
+        description: error.message || "Failed to initiate bank top-up",
         variant: "destructive"
       });
     }
   });
 
   // Handle wallet top-up
-  const handleTopUp = () => {
+  const handleTopUpClick = () => {
     const amount = parseFloat(topUpAmount);
     if (isNaN(amount) || amount <= 0) {
       toast({
@@ -204,7 +234,22 @@ export default function InWallet() {
       return;
     }
 
-    topUpMutation.mutate(amount);
+    if (user?.preferredPaymentMethod) {
+      if (user.preferredPaymentMethod === 'card') {
+        // One-click top-up with saved card
+        cardTopUpMutation.mutate({ amount, paymentToken: 'saved', saveCard: false });
+      } else {
+        // One-click top-up with bank
+        bankTopUpMutation.mutate(amount);
+      }
+    } else {
+      setTopUpStep('method');
+    }
+  };
+
+  const handleCardToken = (token: string, saveCard: boolean) => {
+    const amount = parseFloat(topUpAmount);
+    cardTopUpMutation.mutate({ amount, paymentToken: token, saveCard });
   };
 
   // Fetch payment methods
@@ -694,48 +739,133 @@ export default function InWallet() {
       </Tabs>
 
       {/* Top-up Dialog */}
-      <Dialog open={showTopUpDialog} onOpenChange={setShowTopUpDialog}>
+      <Dialog open={showTopUpDialog} onOpenChange={(open) => {
+        setShowTopUpDialog(open);
+        if (!open) {
+          setTopUpStep('amount');
+          setSelectedMethod(null);
+          setIsWaitingForBank(false);
+        }
+      }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Top Up Wallet</DialogTitle>
             <DialogDescription>
-              Add funds to your inWallet
+              {topUpStep === 'amount' 
+                ? "Enter the amount you'd like to add to your wallet." 
+                : "How would you like to pay securely?"}
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="amount">Amount</Label>
-              <Input
-                id="amount"
-                placeholder="Enter amount"
-                value={topUpAmount}
-                onChange={(e) => setTopUpAmount(e.target.value)}
-                type="number"
-                min="0"
-                step="0.01"
-              />
+
+          {isWaitingForBank ? (
+            <div className="flex flex-col items-center justify-center py-8 space-y-4">
+              <Loader2 className="w-12 h-12 animate-spin text-primary" />
+              <div className="text-center">
+                <h3 className="font-semibold text-lg">Waiting for bank confirmation...</h3>
+                <p className="text-sm text-muted-foreground">Please complete the payment in your banking app.</p>
+              </div>
             </div>
-            <div className="flex gap-2">
-              {[25, 50, 100].map((amount) => (
-                <Button
-                  key={amount}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setTopUpAmount(amount.toString())}
-                >
-                  ${amount}
-                </Button>
-              ))}
+          ) : topUpStep === 'amount' ? (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="topup-amount">Amount ($)</Label>
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <Input
+                    id="topup-amount"
+                    type="number"
+                    placeholder="0.00"
+                    className="pl-10"
+                    value={topUpAmount}
+                    onChange={(e) => setTopUpAmount(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                {[25, 50, 100].map((amount) => (
+                  <Button
+                    key={amount}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setTopUpAmount(amount.toString())}
+                  >
+                    ${amount}
+                  </Button>
+                ))}
+              </div>
+
+              {user?.preferredPaymentMethod && (
+                <div className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    {user.preferredPaymentMethod === 'card' ? <CreditCard className="w-4 h-4" /> : <Landmark className="w-4 h-4" />}
+                    <span className="text-sm font-medium">
+                      {user.preferredPaymentMethod === 'card' ? 'Saved Card' : 'Local Bank'}
+                    </span>
+                    <CheckCircle className="w-3 h-3 text-primary" />
+                  </div>
+                  <Button variant="link" size="sm" onClick={() => setTopUpStep('method')} className="h-auto p-0 text-xs">
+                    Change
+                  </Button>
+                </div>
+              )}
+
+              <Button 
+                className="w-full" 
+                onClick={handleTopUpClick}
+                disabled={cardTopUpMutation.isPending || bankTopUpMutation.isPending}
+              >
+                {cardTopUpMutation.isPending || bankTopUpMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : null}
+                {user?.preferredPaymentMethod 
+                  ? `Top Up $${topUpAmount || '0'} by ${user.preferredPaymentMethod === 'card' ? 'Card' : 'Local Bank'}`
+                  : "Next"}
+              </Button>
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowTopUpDialog(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleTopUp}>
-              Top Up ${topUpAmount || '0.00'}
-            </Button>
-          </DialogFooter>
+          ) : (
+            <div className="space-y-4 py-4">
+              {!selectedMethod ? (
+                <div className="grid grid-cols-1 gap-3">
+                  <Button
+                    variant="outline"
+                    className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                    onClick={() => setSelectedMethod('card')}
+                  >
+                    <CreditCard className="w-6 h-6" />
+                    <span className="font-semibold">Pay by Card</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                    onClick={() => {
+                      setSelectedMethod('bank');
+                      bankTopUpMutation.mutate(parseFloat(topUpAmount));
+                    }}
+                  >
+                    <Landmark className="w-6 h-6" />
+                    <span className="font-semibold">Pay by Local Bank</span>
+                  </Button>
+                  <p className="text-[10px] text-center text-muted-foreground mt-2">
+                    Your choice is saved for future top-ups. You can change it anytime.
+                  </p>
+                </div>
+              ) : selectedMethod === 'card' ? (
+                <CardPaymentForm 
+                  onToken={handleCardToken} 
+                  buttonLabel={`Top Up $${topUpAmount} Securely`}
+                  isPending={cardTopUpMutation.isPending}
+                />
+              ) : null}
+
+              <Button variant="ghost" className="w-full mt-2" onClick={() => {
+                setTopUpStep('amount');
+                setSelectedMethod(null);
+              }}>
+                Back
+              </Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

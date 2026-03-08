@@ -49,6 +49,9 @@ export const users = pgTable("users", {
   autoTopUpEnabled: boolean("auto_topup_enabled").default(false),
   autoTopUpAmount: decimal("auto_topup_amount", { precision: 10, scale: 2 }).default('50.00'),
   autoTopUpDay: integer("auto_topup_day").default(1),
+  // CXPay and Sentoo Integration
+  preferredPaymentMethod: text("preferred_payment_method"), // 'card' | 'bank' | null
+  cxpayVaultId: text("cxpay_vault_id"),
   // Stripe integration fields
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
@@ -242,6 +245,8 @@ export const businesses = pgTable("businesses", {
 
   // Subscription & Billing
   subscriptionType: subscriptionTypeEnum("subscription_type").default('NONE'),
+  subscriptionStatus: text("subscription_status").default('inactive'), // 'active', 'inactive', 'canceled', 'past_due'
+  subscriptionPlan: text("subscription_plan"), // 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'
   subscriptionStartDate: timestamp("subscription_start_date"),
   nextBillingDate: timestamp("next_billing_date"),
   isInFreeTrial: boolean("is_in_free_trial").default(false),

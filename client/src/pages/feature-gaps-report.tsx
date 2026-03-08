@@ -49,7 +49,7 @@ export default function FeatureGapsReportPage() {
               <li className="line-through text-green-600"><strong>Bookings/Reservations</strong> - ✓ Completed (Jan 2026) - Full CRUD with database</li>
               <li className="line-through text-green-600"><strong>Trading/Marketplace</strong> - ✓ Completed (Jan 2026) - Full CRUD with database storage</li>
               <li className="line-through text-green-600"><strong>User Phone Numbers</strong> - ✓ Completed (Jan 2026) - Added to user schema</li>
-              <li><strong>Real-time Stripe Subscriptions</strong> - Placeholder, needs real Stripe integration</li>
+              <li><strong>Real-time Business Subscriptions</strong> - Placeholder, needs real CXPay integration</li>
             </ol>
           </div>
 
