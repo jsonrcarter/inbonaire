@@ -12,9 +12,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(fileUpload({
   limits: { fileSize: 50 * 1024 * 1024 }, // limit file size to 50MB
-  createParentPath: true,
-  useTempFiles: true,
-  tempFileDir: '/tmp/'
+  createParentPath: true
 }));
 
 app.use((req, res, next) => {

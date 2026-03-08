@@ -62,9 +62,8 @@ export const uploadFile = async (filePath: string, buffer: Buffer) => {
       const file = bucket.file(filePath);
       
       await file.save(buffer, {
-        metadata: {
-          contentType: 'auto'
-        }
+        resumable: false,
+        validation: false
       });
       
       // Make file publicly accessible (optional)
