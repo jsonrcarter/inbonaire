@@ -165,7 +165,150 @@ async function seedDatabase() {
     // Reset user ID sequence to 102 (first available after demo_user)
     await storage.resetUserIdSequence(102);
 
-    console.log("Demo accounts created successfully. Businesses will be created by users through the app.");
+    // Create demo restaurant
+    const restaurant = await storage.createBusiness({
+      name: "Ocean Grill Demo",
+      description: "Fresh seafood and Caribbean cuisine",
+      businessType: "RESTAURANT",
+      address: "Kaya Grandi 15, Kralendijk",
+      phone: "+599-717-5000",
+      email: "info@oceangrill.demo",
+      acceptsOrders: true,
+      onlineOrdersEnabled: true,
+      pickupEnabled: true,
+      hasMenuManagement: true,
+      hasTableReservation: true,
+      ownerUserId: demoRestaurantOwner.id
+    });
+
+    // Add menu items for restaurant
+    const menuCategory = await storage.createMenuCategory({
+      businessId: restaurant.id,
+      name: "Main Course",
+      displayOrder: 1
+    });
+
+    await storage.createMenuItem({
+      businessId: restaurant.id,
+      categoryId: menuCategory.id,
+      name: "Keshi Yena",
+      description: "Traditional stuffed cheese with chicken",
+      price: "32.00",
+      imageUrl: "https://images.unsplash.com/photo-1574484284002-952d92456975?w=800&h=600&fit=crop&auto=format&q=85",
+      isPopular: true,
+      isAvailable: true
+    });
+
+    await storage.createMenuItem({
+      businessId: restaurant.id,
+      categoryId: menuCategory.id,
+      name: "Fresh Catch Ceviche",
+      description: "Daily fish marinated in citrus",
+      price: "24.00",
+      imageUrl: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=800&h=600&fit=crop&auto=format&q=85",
+      isPopular: true,
+      isAvailable: true
+    });
+
+    await storage.createMenuItem({
+      businessId: restaurant.id,
+      categoryId: menuCategory.id,
+      name: "Coconut Curry Grouper",
+      description: "Local grouper in coconut curry",
+      price: "38.00",
+      imageUrl: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=800&h=600&fit=crop&auto=format&q=85",
+      isAvailable: true
+    });
+
+    // Create demo retail shop
+    const shop = await storage.createBusiness({
+      name: "Island Crafts Demo",
+      description: "Local artisan products and souvenirs",
+      businessType: "SHOP",
+      address: "Kaya Nikiboko Noord 50, Bonaire",
+      phone: "+599-717-5001",
+      email: "info@islandcrafts.demo",
+      acceptsOrders: true,
+      onlineOrdersEnabled: true,
+      pickupEnabled: true,
+      hasInventoryManagement: true,
+      ownerUserId: demoShoppingOwner.id
+    });
+
+    // Add inventory items for shop
+    await storage.createInventoryItem({
+      businessId: shop.id,
+      name: "Bonaire Salt Crystals",
+      category: "PRODUCTS",
+      currentStock: 50,
+      price: "12.00",
+      imageUrl: "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=800&h=600&fit=crop&auto=format&q=85"
+    });
+
+    await storage.createInventoryItem({
+      businessId: shop.id,
+      name: "Handwoven Caribbean Bag",
+      category: "PRODUCTS",
+      currentStock: 25,
+      price: "45.00",
+      imageUrl: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&h=600&fit=crop&auto=format&q=85"
+    });
+
+    await storage.createInventoryItem({
+      businessId: shop.id,
+      name: "Coral Reef Print Shirt",
+      category: "CLOTHING",
+      currentStock: 40,
+      price: "38.00",
+      imageUrl: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&h=600&fit=crop&auto=format&q=85"
+    });
+
+    // Create demo service business
+    const serviceBusiness = await storage.createBusiness({
+      name: "Relaxation Spa Demo",
+      description: "Wellness and spa services",
+      businessType: "SERVICE",
+      address: "Damira Boulevard 20, Bonaire",
+      phone: "+599-717-5002",
+      email: "info@relaxationspa.demo",
+      hasBookingCalendar: true,
+      hasStaffAssignment: true,
+      bookingsEnabled: true,
+      ownerUserId: demoServiceOwner.id
+    });
+
+    // Add services
+    await storage.createBusinessService({
+      businessId: serviceBusiness.id,
+      name: "Deep Tissue Massage",
+      description: "Therapeutic massage with local coconut oils",
+      duration: 75,
+      price: "85.00",
+      isActive: true,
+      requiresPayment: true
+    });
+
+    await storage.createBusinessService({
+      businessId: serviceBusiness.id,
+      name: "Tropical Facial Treatment",
+      description: "Rejuvenating facial with natural extracts",
+      duration: 60,
+      price: "65.00",
+      isActive: true,
+      requiresPayment: true
+    });
+
+    await storage.createBusinessService({
+      businessId: serviceBusiness.id,
+      name: "Hot Stone Therapy",
+      description: "Relaxing hot stone therapy",
+      duration: 90,
+      price: "95.00",
+      isActive: true,
+      requiresPayment: true
+    });
+
+    console.log("Demo accounts and businesses created successfully.");
   } catch (error) {
     console.error("Error seeding database:", error);
   }
