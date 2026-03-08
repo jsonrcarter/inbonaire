@@ -40,7 +40,9 @@ import {
   TrendingUp,
   Wallet,
   ShoppingCart,
-  Loader2
+  Loader2,
+  Megaphone,
+  Plus
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag } from "lucide-react";
@@ -270,7 +272,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="users" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
               <span className="hidden sm:inline">{t('admin.users', 'Users')}</span>
@@ -278,6 +280,10 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="businesses" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
+            </TabsTrigger>
+            <TabsTrigger value="ads" className="flex items-center gap-2">
+              <Megaphone className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('admin.adsAndCredits', 'Ads & Credits')}</span>
             </TabsTrigger>
             <TabsTrigger value="financial" className="flex items-center gap-2">
               <DollarSign className="h-4 w-4" />
@@ -303,6 +309,10 @@ export default function AdminDashboardPage() {
 
           <TabsContent value="businesses">
             <BusinessManagementTab />
+          </TabsContent>
+
+          <TabsContent value="ads">
+            <AdsManagementTab />
           </TabsContent>
 
           <TabsContent value="financial">
@@ -728,6 +738,231 @@ function BusinessManagementTab() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function AdsManagementTab() {
+  const { t } = useLanguage();
+  const { toast } = useToast();
+  const [selectedBusinessId, setSelectedBusinessId] = useState("");
+  const [creditAmount, setCreditAmount] = useState("");
+  const [creditReason, setCreditReason] = useState("");
+
+  const { data: stats, isLoading: statsLoading } = useQuery<{
+    activeAds: number;
+    activeDeals: number;
+    totalCreditsDistributed: string;
+    premiumBusinessCount: number;
+  }>({
+    queryKey: ['/api/admin/ads/stats'],
+  });
+
+  const { data: activeAds = [], isLoading: adsLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/ads'],
+  });
+
+  const { data: businesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses'],
+  });
+
+  const sendCreditsMutation = useMutation({
+    mutationFn: async (data: { businessId: number; amount: number; message: string }) => {
+      return await apiRequest('POST', '/api/admin/credits/send', data);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.creditsSent', 'Credits sent successfully') });
+      setSelectedBusinessId("");
+      setCreditAmount("");
+      setCreditReason("");
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads/stats'] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: t('admin.failedSendCredits', 'Failed to send credits'), 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const broadcastCreditsMutation = useMutation({
+    mutationFn: async (data: { amount: number; message: string }) => {
+      return await apiRequest('POST', '/api/admin/credits/broadcast', data);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.creditsBroadcasted', 'Credits broadcasted to all businesses') });
+      setCreditAmount("");
+      setCreditReason("");
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads/stats'] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: t('admin.failedBroadcastCredits', 'Failed to broadcast credits'), 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Banner Ads</CardTitle>
+            <Megaphone className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold">{stats?.activeAds || 0}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Special Offers</CardTitle>
+            <Zap className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold">{stats?.activeDeals || 0}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Credits Distributed</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold">${parseFloat(stats?.totalCreditsDistributed || '0').toFixed(2)}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Premium Businesses</CardTitle>
+            <Shield className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold">{stats?.premiumBusinessCount || 0}</div>}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <CardTitle>Manage Credits</CardTitle>
+            <CardDescription>Grant Qredits to businesses for ads and promotions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Select Business</Label>
+              <Select value={selectedBusinessId} onValueChange={setSelectedBusinessId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a business" />
+                </SelectTrigger>
+                <SelectContent>
+                  {businesses.map((b: any) => (
+                    <SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Amount</Label>
+              <Input 
+                type="number" 
+                placeholder="0.00" 
+                value={creditAmount} 
+                onChange={(e) => setCreditAmount(e.target.value)} 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Reason / Message</Label>
+              <Textarea 
+                placeholder="Why are these credits being granted?" 
+                value={creditReason} 
+                onChange={(e) => setCreditReason(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2 pt-2">
+              <Button 
+                disabled={!selectedBusinessId || !creditAmount || sendCreditsMutation.isPending}
+                onClick={() => sendCreditsMutation.mutate({
+                  businessId: parseInt(selectedBusinessId),
+                  amount: parseFloat(creditAmount),
+                  message: creditReason
+                })}
+              >
+                {sendCreditsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Send Credits
+              </Button>
+              <Button 
+                variant="outline"
+                disabled={!creditAmount || broadcastCreditsMutation.isPending}
+                onClick={() => broadcastCreditsMutation.mutate({
+                  amount: parseFloat(creditAmount),
+                  message: creditReason
+                })}
+              >
+                {broadcastCreditsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Broadcast to All
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Active Advertisements</CardTitle>
+            <CardDescription>Platform-wide active banner ads and special offers.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {adsLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+              </div>
+            ) : (
+              <ScrollArea className="h-[400px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Business</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Ends</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {activeAds.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          No active advertisements found.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      activeAds.map((ad: any) => (
+                        <TableRow key={`${ad.type}-${ad.id}`}>
+                          <TableCell className="font-medium">{ad.businessName}</TableCell>
+                          <TableCell>
+                            <Badge variant={ad.type === 'Banner Ad' ? 'default' : 'secondary'}>
+                              {ad.type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="max-w-[200px] truncate">{ad.title}</TableCell>
+                          <TableCell><Badge variant="outline">{ad.category}</Badge></TableCell>
+                          <TableCell>
+                            {ad.endDate ? format(new Date(ad.endDate), 'MMM dd, yyyy') : 'N/A'}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
 

@@ -55,11 +55,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { EventsManagementTab } from "@/components/business/events-management-tab";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { AdsTab } from "./ads-tab";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -418,6 +418,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Calendar className="h-4 w-4" />
               Events
             </TabsTrigger>
+            <TabsTrigger value="ads" className="flex items-center gap-2">
+              <Megaphone className="h-4 w-4" />
+              Ads & Promos
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -670,6 +674,14 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           <InventoryTabContent businessAccount={businessAccount} />
         </TabsContent>
 
+        <TabsContent value="ads">
+          <AdsTab 
+            businessId={business?.id} 
+            businessAccount={businessAccount} 
+            businessType="SERVICE" 
+          />
+        </TabsContent>
+
         <TabsContent value="settings">
           {!isSettingsUnlocked ? (
             <Card>
@@ -684,19 +696,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
             </Card>
           ) : (
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Coins className="h-5 w-5 text-primary" />
-                  <CardTitle>{t("business.dashboard.tabs.qredits")}</CardTitle>
-                </div>
-                <CardDescription>Manage your business credits and ad campaigns</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <QreditManagement businessId={business.id} businessAccount={businessAccount} />
-              </CardContent>
-            </Card>
-
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">

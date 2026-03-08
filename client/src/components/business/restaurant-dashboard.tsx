@@ -61,13 +61,13 @@ import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
 import { HappyHourManagementTab } from "@/components/business/happy-hour-management-tab";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
+import { AdsTab } from "./ads-tab";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -368,6 +368,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Calendar className="h-4 w-4" />
               Floor Plan
             </TabsTrigger>
+            <TabsTrigger value="ads" className="flex items-center gap-2">
+              <Megaphone className="h-4 w-4" />
+              Ads & Promos
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -547,6 +551,14 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </Card>
         </TabsContent>
 
+        <TabsContent value="ads">
+          <AdsTab 
+            businessId={business?.id} 
+            businessAccount={businessAccount} 
+            businessType="RESTAURANT" 
+          />
+        </TabsContent>
+
         <TabsContent value="settings">
           {!isSettingsUnlocked ? (
             <Card>
@@ -561,19 +573,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             </Card>
           ) : (
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Coins className="h-5 w-5 text-primary" />
-                  <CardTitle>{t("business.dashboard.tabs.qredits")}</CardTitle>
-                </div>
-                <CardDescription>Manage your business credits and ad campaigns</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <QreditManagement businessId={business.id} businessAccount={businessAccount} />
-              </CardContent>
-            </Card>
-
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">

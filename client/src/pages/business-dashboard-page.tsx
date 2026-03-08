@@ -75,6 +75,7 @@ interface Reservation {
   notes: string | null;
   status: string;
 }
+import { AdsTab } from "@/components/business/ads-tab";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -684,8 +685,8 @@ export default function BusinessDashboardPage() {
   const businessType = business?.businessType;
 
   const quickActions = [
-    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => setActiveTab("marketing") },
-    { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("marketing") },
+    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => setActiveTab("settings") },
+    { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("ads") },
   ];
 
   return (
@@ -735,9 +736,9 @@ export default function BusinessDashboardPage() {
                       <Store className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.overview', 'Overview')}</span>
                     </TabsTrigger>
-                    <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
+                    <TabsTrigger value="ads" className="flex items-center gap-2 px-4" data-testid="tab-ads">
                       <Megaphone className="h-4 w-4" />
-                      <span>{t('business.dashboard.tabs.marketing', 'Marketing')}</span>
+                      <span>{t('business.dashboard.tabs.ads', 'Ads & Promos')}</span>
                     </TabsTrigger>
                     <TabsTrigger value="engagement" className="flex items-center gap-2 px-4" data-testid="tab-engagement">
                       <Heart className="h-4 w-4" />
@@ -928,76 +929,13 @@ export default function BusinessDashboardPage() {
                 </Card>
               </TabsContent>
 
-              {/* MARKETING TAB */}
-              <TabsContent value="marketing" className="space-y-6 mt-6">
-                <Tabs defaultValue="campaigns" className="w-full">
+              <TabsContent value="media" className="space-y-6 mt-6">
+                <Tabs defaultValue="gallery" className="w-full">
                   <TabsList className="mb-4">
-                    <TabsTrigger value="campaigns">{t('business.dashboard.tabs.promotions', 'Promotions')}</TabsTrigger>
                     <TabsTrigger value="gallery">{t('business.dashboard.tabs.photoGallery', 'Photo Gallery')}</TabsTrigger>
                     <TabsTrigger value="upload">{t('business.dashboard.tabs.uploadCenter', 'Upload Center')}</TabsTrigger>
                     <TabsTrigger value="profile-media">{t('business.dashboard.tabs.profileMedia', 'Profile Media')}</TabsTrigger>
                   </TabsList>
-
-                  <TabsContent value="campaigns" className="space-y-6">
-                    {/* Special Offers Manager - $3/day paid to inBonaire */}
-                    <SpecialOffersManager businessId={business?.id || 0} />
-
-                    <div className="grid md:grid-cols-3 gap-6 mt-8">
-                      <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/20">
-                        <CardContent className="p-6">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/50 flex items-center justify-center">
-                              <Star className="h-5 w-5 text-green-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-semibold">{t('business.dashboard.dealOfWeek', 'Deal of the Week')}</h4>
-                              <p className="text-sm text-muted-foreground">$15/{t('common.week', 'week')}</p>
-                            </div>
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-4">
-                            {t('business.dashboard.featuredWeeklyPromotion', 'Featured weekly promotion in deals section')}
-                          </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.createDeal', 'Create Deal')}</Button>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-purple-200 bg-purple-50/50 dark:bg-purple-950/20">
-                        <CardContent className="p-6">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center">
-                              <Clock className="h-5 w-5 text-purple-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-semibold">{t('business.dashboard.happyHour', 'Happy Hour')}</h4>
-                              <p className="text-sm text-muted-foreground">{t('business.dashboard.customPricing', 'Custom pricing')}</p>
-                            </div>
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-4">
-                            {t('business.dashboard.timeBasedOffers', 'Time-based special offers and discounts')}
-                          </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.setHappyHour', 'Set Happy Hour')}</Button>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
-                        <CardContent className="p-6">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
-                              <FileText className="h-5 w-5 text-blue-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-semibold">{t('business.dashboard.featuredPosts', 'Featured Posts')}</h4>
-                              <p className="text-sm text-muted-foreground">{t('business.dashboard.featuredPostsPricing', 'Daily $5.50 / Weekly $17.50 / Monthly $40')}</p>
-                            </div>
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-4">
-                            {t('business.dashboard.highlightBusiness', 'Highlight your business in the feed')}
-                          </p>
-                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>{t('business.dashboard.createPost', 'Create Post')}</Button>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </TabsContent>
 
                   <TabsContent value="gallery">
                     <Card>
@@ -1066,6 +1004,15 @@ export default function BusinessDashboardPage() {
                     </Card>
                   </TabsContent>
                 </Tabs>
+              </TabsContent>
+
+              {/* ADS TAB */}
+              <TabsContent value="ads" className="mt-0">
+                <AdsTab 
+                  businessId={business?.id || 0} 
+                  businessAccount={businessAccount} 
+                  businessType={businessAccount?.businessType as any} 
+                />
               </TabsContent>
 
               {/* CUSTOMER ENGAGEMENT TAB */}

@@ -351,6 +351,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin: Get all active advertisements and special offers
+  app.get("/api/admin/ads", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      // Get active banner ads
+      const activeBannerAds = await db
+        .select({
+          id: advertisements.id,
+          businessId: advertisements.businessId,
+          businessName: businesses.name,
+          title: advertisements.title,
+          type: text("'Banner Ad'"),
+          status: advertisements.isActive,
+          startDate: advertisements.startDate,
+          endDate: advertisements.endDate,
+          category: advertisements.category,
+        })
+        .from(advertisements)
+        .innerJoin(businesses, eq(advertisements.businessId, businesses.id))
+        .where(eq(advertisements.isActive, true));
+
+      // Get active special offers (deals)
+      const activeDeals = await db
+        .select({
+          id: deals.id,
+          businessId: deals.businessId,
+          businessName: businesses.name,
+          title: deals.title,
+          type: text("'Special Offer'"),
+          status: deals.isActive,
+          startDate: deals.createdAt,
+          endDate: deals.validUntil,
+          category: text("'DEAL'"),
+        })
+        .from(deals)
+        .innerJoin(businesses, eq(deals.businessId, businesses.id))
+        .where(eq(deals.isActive, true));
+
+      // Combine and return
+      res.json([...activeBannerAds, ...activeDeals]);
+    } catch (error) {
+      console.error("Error fetching admin ads:", error);
+      res.status(500).json({ message: "Error fetching advertisements" });
+    }
+  });
+
+  // Admin: Get advertisement statistics
+  app.get("/api/admin/ads/stats", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const activeAdsCount = await db
+        .select({ count: count() })
+        .from(advertisements)
+        .where(eq(advertisements.isActive, true));
+
+      const activeDealsCount = await db
+        .select({ count: count() })
+        .from(deals)
+        .where(eq(deals.isActive, true));
+
+      const totalCreditsResult = await db
+        .select({ total: db.fn.sum(businessCreditTransactions.amount) })
+        .from(businessCreditTransactions)
+        .where(eq(businessCreditTransactions.transactionType, 'CREDIT'));
+
+      const premiumCount = await db
+        .select({ count: count() })
+        .from(businesses)
+        .where(eq(businesses.isPremium, true));
+
+      res.json({
+        activeAds: activeAdsCount[0].count,
+        activeDeals: activeDealsCount[0].count,
+        totalCreditsDistributed: totalCreditsResult[0].total || "0",
+        premiumBusinessCount: premiumCount[0].count,
+      });
+    } catch (error) {
+      console.error("Error fetching admin ads stats:", error);
+      res.status(500).json({ message: "Error fetching advertisement statistics" });
+    }
+  });
+
   // User profile update endpoint (displayName, bio, banner image)
   app.patch("/api/user/profile", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -1907,6 +1987,69 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Create advertisement (requires business owner or admin)
+  app.post("/api/ads/generate-poster", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const { 
+        adType, title, promoText, concept, visualStyle, 
+        brandColors, businessName, referenceNote 
+      } = req.body;
+
+      // Validate required fields
+      if (!adType || !title || !promoText || !businessName) {
+        return res.status(400).json({ message: "Missing required fields: adType, title, promoText, businessName" });
+      }
+
+      // Replit AI Integrations uses a simplified model "gpt-image-1"
+      // We check if OpenAI is configured (though Replit usually handles this)
+      if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
+        return res.json({ configured: false, message: "OpenAI not configured" });
+      }
+
+      const { openai } = await import('./replit_integrations/image/client');
+
+      // DALL-E 3 size mapping
+      const sizeMap: Record<string, "1792x1024" | "1024x1792" | "1024x1024"> = {
+        'Ad Banner': "1792x1024",
+        'Sale Announcement': "1792x1024",
+        'Event Poster': "1024x1792",
+        'Happy Hours Club Poster': "1024x1792",
+      };
+
+      const mappedSize = sizeMap[adType] || "1024x1024";
+
+      // Prompt construction
+      const prompt = `Create a high-quality professional ${adType} poster for ${businessName}.
+Headline: "${title}". Promotional text: "${promoText}".
+${concept ? "Concept and theme: " + concept : ""}
+${brandColors?.length ? "Brand colors to use: " + (Array.isArray(brandColors) ? brandColors.join(", ") : brandColors) : ""}
+${visualStyle ? "Visual style: " + visualStyle : ""}
+${referenceNote ? "Visual reference description: " + referenceNote : ""}
+The poster must be print-ready and commercially polished. Do not include any spelling errors. Text should be clearly readable.`;
+
+      const response = await openai.images.generate({
+        model: "dall-e-3",
+        prompt,
+        n: 1,
+        size: mappedSize,
+        quality: "standard",
+        response_format: "url"
+      });
+
+      const imageUrl = response.data[0]?.url;
+      const revisedPrompt = response.data[0]?.revised_prompt;
+
+      res.json({ imageUrl, revisedPrompt });
+    } catch (error: any) {
+      console.error("Error generating poster:", error);
+      res.status(500).json({ 
+        message: "Failed to generate poster", 
+        error: error.message 
+      });
+    }
+  });
+
   app.post("/api/advertisements", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {

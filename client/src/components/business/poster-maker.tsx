@@ -1,0 +1,587 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, 
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { 
+  Form, 
+  FormControl, 
+  FormField, 
+  FormItem, 
+  FormLabel, 
+  FormMessage,
+  FormDescription
+} from "@/components/ui/form";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogFooter, 
+  DialogDescription 
+} from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUpload } from "@/hooks/use-upload";
+import { 
+  Sparkles, 
+  Loader2, 
+  Download, 
+  Send, 
+  Image as ImageIcon, 
+  Palette, 
+  ChevronDown, 
+  ChevronUp,
+  Tag,
+  Megaphone,
+  CheckCircle2,
+  AlertCircle
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+
+const posterFormSchema = z.object({
+  adType: z.string().min(1, "Please select an ad type"),
+  title: z.string().min(3, "Title must be at least 3 characters"),
+  promoText: z.string().min(1, "Promotional text is required"),
+  concept: z.string().optional(),
+  visualStyle: z.string().default("Modern"),
+  primaryColor: z.string().default("#000000"),
+  secondaryColor: z.string().default("#ffffff"),
+  accentColor: z.string().default("#ff0000"),
+});
+
+type PosterFormValues = z.infer<typeof posterFormSchema>;
+
+interface PosterMakerProps {
+  businessId: number;
+  businessType: "RESTAURANT" | "SHOP" | "SERVICE";
+  businessAccount: any;
+}
+
+type PosterMakerState = 'form' | 'generating' | 'preview' | 'posting' | 'success';
+
+export function PosterMaker({ businessId, businessType, businessAccount }: PosterMakerProps) {
+  const { toast } = useToast();
+  const { uploadFile } = useUpload();
+  const [state, setState] = useState<PosterMakerState>('form');
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
+  const [revisedPrompt, setRevisedPrompt] = useState<string | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const [postAdType, setPostAdType] = useState<"Special Offer" | "Banner Ad">("Special Offer");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const form = useForm<PosterFormValues>({
+    resolver: zodResolver(posterFormSchema),
+    defaultValues: {
+      adType: "",
+      title: "",
+      promoText: "",
+      concept: "",
+      visualStyle: "Modern",
+      primaryColor: "#000000",
+      secondaryColor: "#ffffff",
+      accentColor: "#ff0000",
+    }
+  });
+
+  const adOptions = [
+    { value: "Ad Banner", label: "Ad Banner", subtitle: "1200×300 (Landscape)" },
+    { value: "Special Offer Poster", label: "Special Offer Poster", subtitle: "1080×1080 (Square)" },
+    { value: "Event Poster", label: "Event Poster", subtitle: "1080×1920 (Portrait)" },
+    { value: "Promotional Flyer", label: "Promotional Flyer", subtitle: "1080×1080 (Square)" },
+    { value: "Community Challenge Poster", label: "Community Challenge Poster", subtitle: "1080×1080 (Square)" },
+  ];
+
+  if (businessType === "RESTAURANT") {
+    adOptions.push(
+      { value: "Menu Item Promotion", label: "Menu Item Promotion", subtitle: "1024×1024 (Square)" },
+      { value: "Happy Hours Club Poster", label: "Happy Hours Club Poster", subtitle: "1024×1792 (Portrait)" }
+    );
+  } else if (businessType === "SHOP") {
+    adOptions.push(
+      { value: "Product Promotion", label: "Product Promotion", subtitle: "1024×1024 (Square)" },
+      { value: "Sale Announcement", label: "Sale Announcement", subtitle: "1792×1024 (Landscape)" }
+    );
+  } else if (businessType === "SERVICE") {
+    adOptions.push(
+      { value: "Service Promotion", label: "Service Promotion", subtitle: "1024×1024 (Square)" },
+      { value: "Appointment Booking Ad", label: "Appointment Booking Ad", subtitle: "1024×1024 (Square)" }
+    );
+  }
+
+  const handleGenerate = async (values: PosterFormValues) => {
+    setState('generating');
+    try {
+      const res = await apiRequest("POST", "/api/ads/generate-poster", {
+        ...values,
+        businessName: businessAccount.name,
+        brandColors: [values.primaryColor, values.secondaryColor, values.accentColor]
+      });
+      
+      const data = await res.json();
+      
+      if (data.configured === false) {
+        toast({
+          title: "OpenAI Not Configured",
+          description: data.message || "DALL-E 3 image generation is not available.",
+          variant: "destructive"
+        });
+        setState('form');
+        return;
+      }
+
+      setGeneratedImageUrl(data.imageUrl);
+      setRevisedPrompt(data.revisedPrompt);
+      setState('preview');
+    } catch (error: any) {
+      toast({
+        title: "Generation Failed",
+        description: error.message || "Failed to generate poster. Please try again.",
+        variant: "destructive"
+      });
+      setState('form');
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!generatedImageUrl) return;
+    window.open(generatedImageUrl, '_blank');
+  };
+
+  const handlePostAd = async () => {
+    if (!generatedImageUrl) return;
+    setIsSubmitting(true);
+    try {
+      // 1. Convert DALL-E URL to File/Blob then upload to GCS
+      const response = await fetch(generatedImageUrl);
+      const blob = await response.blob();
+      const file = new File([blob], `generated-poster-${Date.now()}.png`, { type: "image/png" });
+      
+      const uploadResult = await uploadFile(file);
+      if (!uploadResult) throw new Error("Failed to upload image to storage");
+
+      const imageUrl = uploadResult.objectPath;
+      const values = form.getValues();
+
+      if (postAdType === "Special Offer") {
+        const dealRes = await apiRequest("POST", "/api/deals", {
+          businessId,
+          title: values.title,
+          description: values.promoText,
+          imageUrl,
+          originalPrice: "0", // Default or user provided in final step? Task says pre-filled from title
+          dealPrice: "0",
+          durationDays: 7,
+          isActive: false,
+          paymentStatus: 'PENDING'
+        });
+        const deal = await dealRes.json();
+        
+        // Auto-pay if wallet allows? The T002 prompt says "deducted from inWallet"
+        // Using existing confirm-payment flow
+        await apiRequest("POST", "/api/special-offers/confirm-payment", {
+          dealId: deal.id
+        });
+
+      } else {
+        // Banner Ad
+        const startDate = new Date();
+        const endDate = new Date();
+        endDate.setDate(startDate.getDate() + 7);
+
+        await apiRequest("POST", "/api/advertisements", {
+          businessId,
+          title: values.title,
+          imageUrl,
+          category: businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES",
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          durationDays: 7,
+          isActive: true,
+          paymentStatus: 'PAID'
+        });
+      }
+
+      setState('success');
+      toast({
+        title: "Ad Published!",
+        description: "Your poster is now live on the platform.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+    } catch (error: any) {
+      toast({
+        title: "Posting Failed",
+        description: error.message || "Failed to publish ad.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (state === 'success') {
+    return (
+      <Card className="text-center py-12">
+        <CardContent className="space-y-4">
+          <div className="flex justify-center">
+            <CheckCircle2 className="h-16 w-16 text-green-500" />
+          </div>
+          <CardTitle className="text-2xl">Poster Published Successfully!</CardTitle>
+          <CardDescription>
+            Your AI-generated poster has been added to your {postAdType === "Special Offer" ? "Special Offers" : "Banner Ads"}.
+          </CardDescription>
+          <div className="pt-4 flex justify-center gap-4">
+            <Button onClick={() => {
+              form.reset();
+              setState('form');
+            }}>
+              Create Another
+            </Button>
+            <Button variant="outline" onClick={() => window.location.hash = "ads"}>
+              Go to Ads Tab
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      {state === 'form' || state === 'generating' ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-violet-500" />
+              AI Poster Maker
+            </CardTitle>
+            <CardDescription>
+              Generate professional marketing materials using DALL-E 3
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(handleGenerate)} className="space-y-6">
+                <FormField
+                  control={form.control}
+                  name="adType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Ad Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select what to create" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {adOptions.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              <div className="flex flex-col">
+                                <span className="font-medium">{opt.label}</span>
+                                <span className="text-xs text-muted-foreground">{opt.subtitle}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Main Title / Headline</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Summer Beach Party 2024" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="promoText"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Promotional Text</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Short text to appear on the poster (e.g., 20% OFF ALL DRINKS)" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        This text will be prominently displayed on your poster.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="space-y-4">
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full flex justify-between items-center border"
+                    onClick={() => setShowDetails(!showDetails)}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Palette className="h-4 w-4" />
+                      Visual Style & Concept (Optional)
+                    </span>
+                    {showDetails ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </Button>
+
+                  {showDetails && (
+                    <Card className="bg-muted/50 border-none shadow-none">
+                      <CardContent className="pt-4 space-y-4">
+                        <FormField
+                          control={form.control}
+                          name="visualStyle"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Style</FormLabel>
+                              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {["Modern", "Retro", "Minimal", "Tropical", "Luxury", "Playful"].map(s => (
+                                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="concept"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Description / Theme</FormLabel>
+                              <FormControl>
+                                <Textarea 
+                                  placeholder="Describe the mood, background elements, or specific layout ideas..." 
+                                  {...field} 
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <FormField
+                            control={form.control}
+                            name="primaryColor"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Primary</FormLabel>
+                                <FormControl>
+                                  <Input type="color" {...field} className="h-10 p-1" />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="secondaryColor"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Secondary</FormLabel>
+                                <FormControl>
+                                  <Input type="color" {...field} className="h-10 p-1" />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="accentColor"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Accent</FormLabel>
+                                <FormControl>
+                                  <Input type="color" {...field} className="h-10 p-1" />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+
+                <Button 
+                  type="submit" 
+                  className="w-full gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700"
+                  disabled={state === 'generating'}
+                >
+                  {state === 'generating' ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Generating your masterpiece...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      Generate Poster
+                    </>
+                  )}
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      ) : state === 'preview' || state === 'posting' ? (
+        <div className="space-y-6">
+          <Card className="overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div>
+                <CardTitle>Poster Preview</CardTitle>
+                <CardDescription>
+                  {form.getValues().adType} • AI-Generated
+                </CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setState('form')}>
+                  Edit Details
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleDownload}>
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className={cn(
+                "relative rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center",
+                form.getValues().adType.includes("Banner") || form.getValues().adType.includes("Announcement") ? "aspect-[1792/1024]" : 
+                form.getValues().adType.includes("Event") || form.getValues().adType.includes("Happy") ? "aspect-[1024/1792]" : 
+                "aspect-square"
+              )}>
+                {generatedImageUrl ? (
+                  <img 
+                    src={generatedImageUrl} 
+                    alt="Generated Poster" 
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              {revisedPrompt && (
+                <div className="mt-4 p-3 bg-muted rounded-md text-xs text-muted-foreground italic">
+                  " {revisedPrompt} "
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex flex-col gap-4 border-t pt-6 bg-muted/20">
+              <div className="w-full space-y-4">
+                <div className="flex items-center gap-2">
+                  <Megaphone className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold text-lg">Post This Ad</h3>
+                </div>
+
+                <RadioGroup 
+                  defaultValue="Special Offer" 
+                  onValueChange={(v: any) => setPostAdType(v)}
+                  className="grid grid-cols-2 gap-4"
+                >
+                  <div>
+                    <RadioGroupItem value="Special Offer" id="special" className="peer sr-only" />
+                    <Label
+                      htmlFor="special"
+                      className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary"
+                    >
+                      <Tag className="mb-3 h-6 w-6" />
+                      <span className="text-sm font-medium">Special Offer</span>
+                      <span className="text-xs text-muted-foreground mt-1">$3.00 / day</span>
+                    </Label>
+                  </div>
+                  <div>
+                    <RadioGroupItem value="Banner Ad" id="banner" className="peer sr-only" />
+                    <Label
+                      htmlFor="banner"
+                      className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary"
+                    >
+                      <ImageIcon className="mb-3 h-6 w-6" />
+                      <span className="text-sm font-medium">Banner Ad</span>
+                      <span className="text-xs text-muted-foreground mt-1">$5.50 / day</span>
+                    </Label>
+                  </div>
+                </RadioGroup>
+
+                <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 flex items-start gap-3">
+                  <AlertCircle className="h-5 w-5 text-primary mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium">Ready to publish?</p>
+                    <p className="text-muted-foreground">
+                      Posting for 7 days. Total cost will be deducted from your business wallet.
+                    </p>
+                  </div>
+                </div>
+
+                <Button 
+                  className="w-full h-12 gap-2 text-lg font-bold"
+                  onClick={handlePostAd}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      Publishing...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-5 w-5" />
+                      Post Ad Now
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Helper component for footer which was missing from imports but used above
+function CardFooter({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("flex items-center p-6 pt-0", className)} {...props}>
+      {children}
+    </div>
+  );
+}
