@@ -57,11 +57,11 @@ export function setupAuth(app: Express) {
     rolling: true, // Reset maxAge on every response
     store: storage.sessionStore,
     cookie: {
-      secure: false, // Disabled for development - enable in production
-      httpOnly: true, // Prevent XSS attacks
-      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 year for demo testing
-      sameSite: 'lax', // CSRF protection
-      path: '/', // Ensure cookie is available on all paths
+      secure: process.env.NODE_ENV === 'production',
+      httpOnly: true,
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      sameSite: 'lax',
+      path: '/',
     },
     name: 'inbonaire.sid' // Custom session name
   };
