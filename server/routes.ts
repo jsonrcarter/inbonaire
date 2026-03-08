@@ -17,6 +17,7 @@ import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
+import { getStripeClient, getStripePublishableKey } from './stripeClient';
 import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
@@ -82,10 +83,7 @@ function isBusinessOpen(hours: any[]): boolean {
   return currentTime >= openTime && currentTime < closeTime;
 }
 
-// Initialize Stripe with the secret key (optional - features will be limited without it)
-const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY)
-  : null;
+let stripe: Stripe | null = null;
 
 // Seed the database with superadmin and demo data (idempotent - preserves existing users)
 // NOTE: Only runs in development OR when database is empty (new deployment)
@@ -198,7 +196,8 @@ async function seedDatabase() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Initialize ad campaigns for premium tag sync
+  stripe = await getStripeClient();
+
   initializeAdCampaigns();
   
   // Setup authentication routes
@@ -207,8 +206,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register Firestore API routes
   app.use('/api/firestore', firestoreRoutes);
 
-  // Register Object Storage routes for file uploads
   registerObjectStorageRoutes(app);
+
+  app.get("/api/stripe/config", async (_req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey: publishableKey || null });
+    } catch (error) {
+      res.json({ publishableKey: null });
+    }
+  });
 
   app.post("/api/translation/translate", async (req, res) => {
     try {

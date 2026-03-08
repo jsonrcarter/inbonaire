@@ -57,9 +57,10 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY
-  ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
-  : null;
+const stripePromise = fetch('/api/stripe/config')
+  .then(r => r.json())
+  .then(data => data.publishableKey ? loadStripe(data.publishableKey) : null)
+  .catch(() => null);
 
 interface EventsManagementTabProps {
   business: any;

@@ -15,9 +15,10 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload } from 'lucide-react';
 
-const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY
-  ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
-  : null;
+const stripePromise = fetch('/api/stripe/config')
+  .then(r => r.json())
+  .then(data => data.publishableKey ? loadStripe(data.publishableKey) : null)
+  .catch(() => null);
 
 const LISTING_TYPES = [
   { value: 'TOURS', label: 'Tours' },

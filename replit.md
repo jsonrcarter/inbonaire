@@ -62,7 +62,7 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Security Hardening (March 2026)**: Registration endpoint now forces CUSTOMER role (prevents privilege escalation). Business role is only assigned server-side when business registration data is provided via `accountType` field. All admin pages use AdminRoute protection, business pages use BusinessRoute. Business ownership verification middleware added to server/rbac.ts. Dead code files removed (App-minimal, App-simple, SimpleApp, MinimalApp, EmergencyFallback, food-page-working, backup files). Support dashboard enhanced with KB article edit/delete, order detail views, canned response insertion, and admin feedback notes. Business dashboards now have inline Edit/Delete buttons for services, products, reservations, and inventory. CSS theme fixes for dark mode readability. Profile editing uses consistent `fullName` field naming.
 
 ## External Dependencies
--   **Stripe**: Payment processing, subscriptions, and contactless payments.
+-   **Stripe**: Payment processing, subscriptions, and contactless payments. Connected via Replit Stripe connector (credentials fetched from connector API, not env vars). `server/stripeClient.ts` handles credential fetching with retry logic. Frontend gets publishable key from `/api/stripe/config` endpoint.
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services.
 -   **Google Maps**: Location-based services.

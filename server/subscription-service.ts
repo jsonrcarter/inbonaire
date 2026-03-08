@@ -6,12 +6,9 @@
 import { type IStorage } from './storage';
 import { PRICING, calculateNextBillingDate, isInFreeTrial } from '../shared/pricing';
 import Stripe from 'stripe';
+import { getStripeClient } from './stripeClient';
 
-// Use default/GA API version - update to latest supported version as needed
-// Only initialize Stripe if API key is available
-const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY)
-  : null;
+let stripe: Stripe | null = null;
 
 export interface SubscriptionDetails {
   subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB';
@@ -25,6 +22,12 @@ export interface SubscriptionDetails {
 export class SubscriptionService {
   constructor(private storage: IStorage) {}
 
+  private async ensureStripe(): Promise<void> {
+    if (!stripe) {
+      stripe = await getStripeClient();
+    }
+  }
+
   /**
    * Create a new subscription for a business (with first month free for eligible plans)
    */
@@ -32,6 +35,8 @@ export class SubscriptionService {
     businessId: number,
     subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB'
   ): Promise<SubscriptionDetails> {
+    await this.ensureStripe();
+
     const business = await this.storage.getBusiness(businessId);
     if (!business) {
       throw new Error('Business not found');
