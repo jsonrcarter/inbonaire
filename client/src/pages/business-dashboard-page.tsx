@@ -81,9 +81,6 @@ import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
-import BusinessChallengeManager from "@/components/business-challenge-manager";
-import { BusinessManagementTabs } from "@/components/business/management-tabs";
-import { SpecialOffersManager } from "@/components/business/special-offers-manager";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
 import { Separator } from "@/components/ui/separator";
@@ -100,22 +97,6 @@ interface BusinessCreditInfo {
   expiresAt: string | null;
   hasCredit: boolean;
   isExpired?: boolean;
-}
-
-interface Challenge {
-  id: number;
-  title: string;
-  description: string;
-  type: string;
-  status: 'ACTIVE' | 'COMPLETED' | 'UPCOMING' | 'DRAFT';
-  startDate: Date;
-  endDate: Date;
-  participants: number;
-  maxParticipants?: number;
-  prize: string;
-  imageUrl?: string;
-  requirements?: string;
-  createdAt: Date;
 }
 
 function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
@@ -415,8 +396,6 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
   const { t } = useLanguage();
-  const [challenges, setChallenges] = React.useState<Challenge[]>([]);
-
   const { data: businessOrders = [] } = useQuery<any[]>({
     queryKey: ['/api/business/orders', business?.id],
     queryFn: async () => {
@@ -571,49 +550,6 @@ export default function BusinessDashboardPage() {
     queryKey: ['/api/business/credits', business?.id],
     enabled: !!business?.id
   });
-
-  const handleChallengeCreate = React.useCallback((data: any) => {
-    const newChallenge: Challenge = {
-      id: Date.now(),
-      title: data.title,
-      description: data.description,
-      type: data.type,
-      status: 'DRAFT',
-      startDate: new Date(data.startDate),
-      endDate: new Date(data.endDate),
-      participants: 0,
-      maxParticipants: data.maxParticipants,
-      prize: data.prize,
-      imageUrl: data.imageUrl,
-      requirements: data.requirements,
-      createdAt: new Date(),
-    };
-    setChallenges(prev => [...prev, newChallenge]);
-    toast({ title: t('business.dashboard.challengeCreated', 'Challenge created successfully!') });
-  }, [toast]);
-
-  const handleChallengeUpdate = React.useCallback((id: number, data: any) => {
-    setChallenges(prev => prev.map(c => 
-      c.id === id ? {
-        ...c,
-        title: data.title,
-        description: data.description,
-        type: data.type,
-        startDate: new Date(data.startDate),
-        endDate: new Date(data.endDate),
-        prize: data.prize,
-        imageUrl: data.imageUrl,
-        requirements: data.requirements,
-        maxParticipants: data.maxParticipants,
-      } : c
-    ));
-    toast({ title: t('business.dashboard.challengeUpdated', 'Challenge updated successfully!') });
-  }, [toast]);
-
-  const handleChallengeDelete = React.useCallback((id: number) => {
-    setChallenges(prev => prev.filter(c => c.id !== id));
-    toast({ title: t('business.dashboard.challengeDeleted', 'Challenge deleted successfully!') });
-  }, [toast]);
 
   if (isLoading) {
     return (
@@ -1023,7 +959,6 @@ export default function BusinessDashboardPage() {
                     <TabsTrigger value="reviews">{t('business.dashboard.tabs.reviews', 'Reviews')}</TabsTrigger>
                     <TabsTrigger value="bookings">{t('business.dashboard.tabs.bookings', 'Bookings')}</TabsTrigger>
                     <TabsTrigger value="insights">{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</TabsTrigger>
-                    <TabsTrigger value="challenges">{t('business.dashboard.tabs.myChallenges', 'My Challenges')}</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="crp">
@@ -1066,17 +1001,6 @@ export default function BusinessDashboardPage() {
                     </Card>
                   </TabsContent>
 
-                  <TabsContent value="challenges">
-                    {business?.id && (
-                      <BusinessChallengeManager 
-                        businessId={business.id}
-                        challenges={challenges}
-                        onChallengeCreate={handleChallengeCreate}
-                        onChallengeUpdate={handleChallengeUpdate}
-                        onChallengeDelete={handleChallengeDelete}
-                      />
-                    )}
-                  </TabsContent>
                 </Tabs>
               </TabsContent>
 

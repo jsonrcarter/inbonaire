@@ -55,7 +55,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { EventsManagementTab } from "@/components/business/events-management-tab";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -406,10 +405,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="challenges" className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4" />
-              My Challenges
-            </TabsTrigger>
             <TabsTrigger value="rentals" className="flex items-center gap-2">
               <Key className="h-4 w-4" />
               Rentals
@@ -429,13 +424,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="challenges">
-          <BusinessChallengesTab 
-            businessId={business?.id} 
-            businessName={business?.name || ""}
-          />
-        </TabsContent>
 
         <TabsContent value="rentals">
           <RentalManagementPanel businessId={business?.id} />

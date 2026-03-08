@@ -61,11 +61,9 @@ import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
-import { HappyHourManagementTab } from "@/components/business/happy-hour-management-tab";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { AdsTab } from "./ads-tab";
 import { 
@@ -352,14 +350,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="challenges" className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              My Challenges
-            </TabsTrigger>
-            <TabsTrigger value="happyhour" className="flex items-center gap-2">
-              <Beer className="h-4 w-4" />
-              Happy Hour
-            </TabsTrigger>
             <TabsTrigger value="kitchen" className="flex items-center gap-2">
               <ChefHat className="h-4 w-4" />
               Kitchen Display
@@ -379,17 +369,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="challenges">
-          <BusinessChallengesTab 
-            businessId={business?.id} 
-            businessName={business?.name || ""}
-          />
-        </TabsContent>
-
-        <TabsContent value="happyhour">
-          <HappyHourManagementTab business={business} businessAccount={businessAccount} />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

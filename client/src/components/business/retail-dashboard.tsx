@@ -53,7 +53,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
@@ -354,10 +353,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="challenges" className="flex items-center gap-2">
-              <Tags className="h-4 w-4" />
-              My Challenges
-            </TabsTrigger>
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos
@@ -369,13 +364,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="challenges">
-          <BusinessChallengesTab 
-            businessId={business?.id} 
-            businessName={business?.name || ""}
-          />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

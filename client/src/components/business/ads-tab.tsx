@@ -13,11 +13,13 @@ import {
   Sparkles,
   Coins,
   TrendingUp,
-  Plus
+  Plus,
+  Trophy
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
 import { PosterMaker } from "./poster-maker";
+import { BusinessChallengesTab } from "./business-challenges-tab";
 import { useLanguage } from "@/hooks/use-language";
 
 interface AdsTabProps {
@@ -96,6 +98,10 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           <TabsTrigger value="banner-ads" className="flex items-center gap-2 py-2">
             <Megaphone className="h-4 w-4" />
             <span className="hidden md:inline">Banner Ads</span>
+          </TabsTrigger>
+          <TabsTrigger value="challenges" className="flex items-center gap-2 py-2">
+            <Trophy className="h-4 w-4" />
+            <span className="hidden md:inline">Challenges</span>
           </TabsTrigger>
           <TabsTrigger value="poster-maker" className="flex items-center gap-2 py-2 text-violet-600">
             <Sparkles className="h-4 w-4" />
@@ -255,6 +261,13 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               ))}
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="challenges" className="mt-6">
+          <BusinessChallengesTab
+            businessId={businessId}
+            businessName={businessAccount?.name || ""}
+          />
         </TabsContent>
 
         <TabsContent value="poster-maker" className="mt-6">
