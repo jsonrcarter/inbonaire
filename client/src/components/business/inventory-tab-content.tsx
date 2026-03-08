@@ -5,6 +5,7 @@ import { PasscodeDialog } from '@/components/passcode-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
@@ -50,7 +51,9 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   AlertCircle,
-  Loader2
+  Loader2,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
@@ -92,6 +95,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   const [pendingAction, setPendingAction] = useState<'manual' | 'scan' | null>(null);
   const [addItemMethod, setAddItemMethod] = useState<'manual' | 'scan'>('manual');
   const [activeTab, setActiveTab] = useState('overview');
+  const [itemToDelete, setItemToDelete] = useState<any | null>(null);
+  const [editingItem, setEditingItem] = useState<any | null>(null);
+  const [showEditDialog, setShowEditDialog] = useState(false);
   const [showBulkUploadDialog, setShowBulkUploadDialog] = useState(false);
   const [parsedInventoryItems, setParsedInventoryItems] = useState<Array<{
     name: string;
@@ -686,7 +692,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           )}
                         </div>
                         <div>{item.supplier || "—"}</div>
-                        <div>
+                        <div className="flex items-center gap-1">
                           <Button 
                             variant="outline" 
                             size="sm" 
@@ -696,6 +702,35 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                             }}
                           >
                             {t('business.inventory.details', 'Details')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => {
+                              setEditingItem(item);
+                              addItemForm.reset({
+                                name: item.name,
+                                category: item.category,
+                                quantity: item.quantity,
+                                unit: item.unit,
+                                supplier: item.supplier || '',
+                                barcode: item.barcode || '',
+                                reorderPoint: item.reorderPoint || 0,
+                                price: item.price || 0,
+                              });
+                              setShowEditDialog(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setItemToDelete(item)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </div>
                       </div>
@@ -1343,6 +1378,201 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         title={t('business.inventory.enterAdminPasscode', 'Enter Admin Passcode')}
         description={t('business.inventory.passcodeDescription', 'Please enter the passcode to add or modify inventory items')}
       />
+
+      <AlertDialog open={!!itemToDelete} onOpenChange={(open) => !open && setItemToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('business.inventory.deleteItem', 'Delete Inventory Item')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('business.inventory.deleteConfirm', 'Are you sure you want to delete')} <span className="font-semibold">{itemToDelete?.name}</span>? {t('business.inventory.deleteWarning', 'This action cannot be undone.')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (itemToDelete) {
+                  try {
+                    await apiRequest('DELETE', `/api/business/inventory/${itemToDelete.id}`);
+                    queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                    toast({
+                      title: t('business.inventory.itemDeleted', 'Item Deleted'),
+                      description: `${itemToDelete.name} ${t('business.inventory.hasBeenRemoved', 'has been removed from inventory')}`,
+                    });
+                  } catch {
+                    toast({
+                      title: t('business.inventory.deleteFailed', 'Delete Failed'),
+                      description: t('business.inventory.couldNotDelete', 'Could not delete the inventory item'),
+                      variant: "destructive",
+                    });
+                  }
+                  setItemToDelete(null);
+                }
+              }}
+            >
+              {t('common.delete', 'Delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="sm:max-w-lg bg-background">
+          <DialogHeader>
+            <DialogTitle>{t('business.inventory.editItem', 'Edit Inventory Item')}</DialogTitle>
+            <DialogDescription>
+              {t('business.inventory.editItemDesc', 'Update the details for this inventory item')}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...addItemForm}>
+            <form onSubmit={addItemForm.handleSubmit(async (values) => {
+              if (editingItem) {
+                try {
+                  await apiRequest('PATCH', `/api/business/inventory/${editingItem.id}`, {
+                    name: values.name,
+                    category: values.category,
+                    currentStock: values.quantity,
+                    supplier: values.supplier,
+                    barcode: values.barcode,
+                    minStockThreshold: values.reorderPoint,
+                    price: values.price?.toString(),
+                  });
+                  queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                  toast({
+                    title: t('business.inventory.itemUpdated', 'Item Updated'),
+                    description: `${values.name} ${t('business.inventory.hasBeenUpdated', 'has been updated')}`,
+                  });
+                  setShowEditDialog(false);
+                  setEditingItem(null);
+                  addItemForm.reset();
+                } catch {
+                  toast({
+                    title: t('business.inventory.updateFailed', 'Update Failed'),
+                    description: t('business.inventory.couldNotUpdate', 'Could not update the inventory item'),
+                    variant: "destructive",
+                  });
+                }
+              }
+            })} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={addItemForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.itemName', 'Item Name')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="category"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.category', 'Category')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="quantity"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.quantity', 'Quantity')}</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="unit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.unit', 'Unit')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="supplier"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.supplier', 'Supplier')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="barcode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.barcode', 'Barcode')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="reorderPoint"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.reorderPoint', 'Reorder Point')}</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addItemForm.control}
+                  name="price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('business.inventory.price', 'Price')}</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setShowEditDialog(false); setEditingItem(null); }}>
+                  {t('common.cancel', 'Cancel')}
+                </Button>
+                <Button type="submit">
+                  {t('business.inventory.saveChanges', 'Save Changes')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
 
       {/* Bulk Upload Dialog */}
       <Dialog open={showBulkUploadDialog} onOpenChange={setShowBulkUploadDialog}>

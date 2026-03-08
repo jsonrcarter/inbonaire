@@ -183,7 +183,7 @@ export function setupAuth(app: Express) {
         profilePictureType: req.body.profilePictureType || null,
         authProvider: req.body.authProvider || 'LOCAL',
         authProviderId: req.body.authProviderId || null,
-        role: req.body.role || 'CUSTOMER',
+        role: 'CUSTOMER',
         emailVerified: req.body.emailVerified || false,
         preferredLanguage: req.body.preferredLanguage || 'en',
         ...(profileNumber && { profileNumber }),
@@ -193,8 +193,10 @@ export function setupAuth(app: Express) {
 
       const user = await storage.createUser(validUserFields);
 
-      // If this is a business registration, create the business record
-      if (req.body.role === 'BUSINESS' && req.body.businessName) {
+      // If this is a business registration, upgrade role and create the business record
+      if (req.body.accountType === 'BUSINESS' && req.body.businessName) {
+        await storage.updateUser(user.id, { role: 'BUSINESS' });
+        user = { ...user, role: 'BUSINESS' };
         try {
           const business = await storage.createBusiness({
             name: req.body.businessName,

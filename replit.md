@@ -59,6 +59,8 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Inventory Suppliers**: Real supplier management backed by the `inventorySuppliers` table with contact info, linked business references, and active/inactive status.
 -   **Inventory Barcodes**: Barcode/SKU tracking for inventory items via the `inventoryBarcodes` table, supporting multiple barcode types (EAN13 default).
 
+-   **Security Hardening (March 2026)**: Registration endpoint now forces CUSTOMER role (prevents privilege escalation). Business role is only assigned server-side when business registration data is provided via `accountType` field. All admin pages use AdminRoute protection, business pages use BusinessRoute. Business ownership verification middleware added to server/rbac.ts. Dead code files removed (App-minimal, App-simple, SimpleApp, MinimalApp, EmergencyFallback, food-page-working, backup files). Support dashboard enhanced with KB article edit/delete, order detail views, canned response insertion, and admin feedback notes. Business dashboards now have inline Edit/Delete buttons for services, products, reservations, and inventory. CSS theme fixes for dark mode readability. Profile editing uses consistent `fullName` field naming.
+
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
 -   **Firebase**: User authentication and push notifications.

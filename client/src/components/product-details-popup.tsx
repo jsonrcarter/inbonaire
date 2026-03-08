@@ -127,7 +127,7 @@ export function ProductDetailsPopup({
     ? selectedSizeData?.inStock || false
     : product.inStock;
 
-  const currentStockQuantity = selectedSizeData?.stockQuantity ?? product.stockQuantity ?? 0;
+  const currentStockQuantity = selectedSizeData?.stockQuantity ?? product.stockQuantity ?? 999;
 
   const totalPrice = (currentPrice || 0) * quantity;
 
@@ -438,7 +438,7 @@ export function ProductDetailsPopup({
                     variant="ghost"
                     size="sm"
                     onClick={() => setQuantity(quantity + 1)}
-                    disabled={quantity >= currentStockQuantity}
+                    disabled={currentStockQuantity > 0 && quantity >= currentStockQuantity}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>

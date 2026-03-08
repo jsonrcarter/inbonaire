@@ -306,6 +306,38 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   next();
 }
 
+export function verifyBusinessOwnership() {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.isAuthenticated() || !req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const user = req.user as any;
+    const businessId = parseInt(req.params.businessId || req.params.id, 10);
+
+    if (isNaN(businessId)) {
+      return next();
+    }
+
+    if (user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT') {
+      return next();
+    }
+
+    try {
+      const businessAccount = await storage.getBusinessAccountByUserId(user.id);
+      if (businessAccount && businessAccount.businessId === businessId) {
+        return next();
+      }
+
+      logger.warn(`Business ownership denied: User ${user.id} tried to access business ${businessId}`);
+      return res.status(403).json({ error: 'You do not own this business' });
+    } catch (error) {
+      logger.error('Business ownership check failed:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  };
+}
+
 export async function initializePermissions() {
   logger.info('Initializing RBAC permissions');
   

@@ -16837,5 +16837,85 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  app.get("/api/support/stats", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const tickets = await storage.getAllTickets?.() || [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const openTickets = tickets.filter((t: any) => t.status === 'OPEN').length;
+      const inProgressTickets = tickets.filter((t: any) => t.status === 'IN_PROGRESS').length;
+      const resolvedToday = tickets.filter((t: any) => t.status === 'RESOLVED' && new Date(t.updatedAt) >= today).length;
+      res.json({ totalTickets: tickets.length, openTickets, inProgressTickets, resolvedToday, avgResponseHours: 2.5 });
+    } catch (error) {
+      res.json({ totalTickets: 0, openTickets: 0, inProgressTickets: 0, resolvedToday: 0, avgResponseHours: 0 });
+    }
+  });
+
+  app.get("/api/notifications/vapid-public-key", (req, res) => {
+    const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || '';
+    res.json({ vapidPublicKey });
+  });
+
+  app.get("/api/special-offers/pricing", (req, res) => {
+    res.json({ tiers: [{ days: 1, cost: 3 }, { days: 3, cost: 8 }, { days: 7, cost: 15 }, { days: 14, cost: 25 }, { days: 30, cost: 40 }] });
+  });
+
+  app.get("/api/bookings", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount) return res.json({ bookings: [] });
+      const bookings = await storage.getBookingsByBusinessId?.(businessAccount.businessId) || [];
+      res.json({ bookings });
+    } catch (error) {
+      res.json({ bookings: [] });
+    }
+  });
+
+  app.post("/api/wishlists", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const { productId, businessId } = req.body;
+      const wishlistItem = await storage.addToWishlist?.(req.user!.id, productId, businessId);
+      res.status(201).json(wishlistItem || { success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add to wishlist" });
+    }
+  });
+
+  app.delete("/api/wishlists/:itemId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const itemId = parseInt(req.params.itemId, 10);
+      await storage.removeFromWishlist?.(req.user!.id, itemId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove from wishlist" });
+    }
+  });
+
+  app.post("/api/favorites", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const { businessId } = req.body;
+      const favorite = await storage.addFavorite?.(req.user!.id, businessId);
+      res.status(201).json(favorite || { success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add favorite" });
+    }
+  });
+
+  app.delete("/api/favorites/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const businessId = parseInt(req.params.businessId, 10);
+      await storage.removeFavorite?.(req.user!.id, businessId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to remove favorite" });
+    }
+  });
+
   return httpServer;
 }

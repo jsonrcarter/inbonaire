@@ -457,10 +457,25 @@ export default function EventsPage() {
     });
   };
 
-  const handleInviteFriends = (event: any) => {
-    setSelectedEventTitle(event.title);
-    setInviteLink(`https://app.inbonaire.com/events/${event.id}`);
-    setShowInviteDialog(true);
+  const handleInviteFriends = async (event: any) => {
+    const shareUrl = `https://app.inbonaire.com/events/${event.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: event.title,
+          text: `Check out this event: ${event.title}`,
+          url: shareUrl,
+        });
+      } catch (err) {
+        setSelectedEventTitle(event.title);
+        setInviteLink(shareUrl);
+        setShowInviteDialog(true);
+      }
+    } else {
+      setSelectedEventTitle(event.title);
+      setInviteLink(shareUrl);
+      setShowInviteDialog(true);
+    }
   };
 
   const handleBuyTickets = (event: any) => {
@@ -997,15 +1012,15 @@ export default function EventsPage() {
                 className={cn(
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
-                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  "data-[state=active]:bg-primary data-[state=active]:border-primary data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-primary/50",
                   activeEventTab !== "events" && "animate-border-glow-orange"
                 )}
                 data-testid="button-category-events"
               >
                 <Calendar className={cn(
                   "h-6 w-6 mb-1",
-                  activeEventTab === "events" ? "text-white" : "text-[#FFA600]"
+                  activeEventTab === "events" ? "text-white" : "text-primary"
                 )} />
                 <span className="text-xs font-medium text-center leading-tight">
                   {t('navigation.events')}
@@ -1017,15 +1032,15 @@ export default function EventsPage() {
                 className={cn(
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
-                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  "data-[state=active]:bg-primary data-[state=active]:border-primary data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-primary/50",
                   activeEventTab !== "happyhour" && "animate-border-glow-green"
                 )}
                 data-testid="button-category-happyhour"
               >
                 <Beer className={cn(
                   "h-6 w-6 mb-1",
-                  activeEventTab === "happyhour" ? "text-white" : "text-[#FFA600]"
+                  activeEventTab === "happyhour" ? "text-white" : "text-primary"
                 )} />
                 <span className="text-xs font-medium text-center leading-tight">
                   {t('events.happyHour', 'Happy Hour')}
@@ -1037,15 +1052,15 @@ export default function EventsPage() {
                 className={cn(
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
-                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  "data-[state=active]:bg-primary data-[state=active]:border-primary data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-primary/50",
                   activeEventTab !== "challenges" && "animate-border-glow-blue"
                 )}
                 data-testid="button-category-challenges"
               >
                 <Target className={cn(
                   "h-6 w-6 mb-1",
-                  activeEventTab === "challenges" ? "text-white" : "text-[#FFA600]"
+                  activeEventTab === "challenges" ? "text-white" : "text-primary"
                 )} />
                 <span className="text-xs font-medium text-center leading-tight">
                   {t('events.challenges', 'Challenges')}

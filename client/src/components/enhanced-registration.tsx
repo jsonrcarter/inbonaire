@@ -413,7 +413,7 @@ export default function EnhancedRegistration({
       ...rest,
       profileNumber: makeId,
       country: "bq",
-      role: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
+      accountType: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
     };
 
     try {

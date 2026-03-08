@@ -82,7 +82,17 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { ShoppingCart, Store, UtensilsCrossed, Beer } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle } from "lucide-react";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -226,6 +236,22 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     },
     onError: () => {
       toast({ title: "Failed to remove staff member", variant: "destructive" });
+    }
+  });
+
+  const [cancelReservationId, setCancelReservationId] = useState<number | null>(null);
+
+  const cancelReservationMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("PATCH", `/api/business/reservations/${id}/cancel`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/bookings/business/${business?.id}`] });
+      toast({ title: "Reservation cancelled successfully" });
+      setCancelReservationId(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to cancel reservation", variant: "destructive" });
     }
   });
 
@@ -497,10 +523,21 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                           <p className="text-sm text-muted-foreground mt-1">{reservation.notes}</p>
                         )}
                       </div>
-                      <div className="text-right">
+                      <div className="flex items-center gap-2">
                         <Badge variant={reservation.status === "CONFIRMED" ? "default" : reservation.status === "CANCELLED" ? "destructive" : "secondary"}>
                           {reservation.status}
                         </Badge>
+                        {reservation.status !== "CANCELLED" && reservation.status !== "COMPLETED" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600"
+                            onClick={() => setCancelReservationId(reservation.id)}
+                          >
+                            <XCircle className="h-4 w-4 mr-1" />
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1002,6 +1039,25 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         />
       )}
 
+      <AlertDialog open={cancelReservationId !== null} onOpenChange={(open) => !open && setCancelReservationId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel Reservation</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to cancel this reservation? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Reservation</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => cancelReservationId && cancelReservationMutation.mutate(cancelReservationId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {cancelReservationMutation.isPending ? "Cancelling..." : "Cancel Reservation"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

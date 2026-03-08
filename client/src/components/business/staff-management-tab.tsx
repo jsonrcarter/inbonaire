@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
@@ -92,6 +93,7 @@ export function StaffManagementTab() {
   const [scheduleStartTime, setScheduleStartTime] = React.useState("09:00");
   const [scheduleEndTime, setScheduleEndTime] = React.useState("17:00");
   const [isOff, setIsOff] = React.useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null);
   const [newEmployeeData, setNewEmployeeData] = React.useState({
     profileNumber: "",
     position: "",
@@ -597,11 +599,7 @@ export function StaffManagementTab() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => {
-                          if (window.confirm(`Remove ${emp.user?.fullName || emp.user?.username || 'this employee'} from staff?`)) {
-                            deleteEmployeeMutation.mutate(emp.id);
-                          }
-                        }}
+                        onClick={() => setEmployeeToDelete(emp)}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
@@ -699,6 +697,31 @@ export function StaffManagementTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Employee</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove <span className="font-semibold">{employeeToDelete?.user?.fullName || employeeToDelete?.user?.username || 'this employee'}</span> from your staff? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (employeeToDelete) {
+                  deleteEmployeeMutation.mutate(employeeToDelete.id);
+                  setEmployeeToDelete(null);
+                }
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={showSetPasswordDialog} onOpenChange={setShowSetPasswordDialog}>
         <DialogContent>

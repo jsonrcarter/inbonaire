@@ -252,7 +252,7 @@ export default function MultiStepRegistration({
     const completeData = {
       ...formData,
       ...step4Data,
-      role: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
+      accountType: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
     };
 
     try {

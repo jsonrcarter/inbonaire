@@ -529,7 +529,7 @@ export function ConsumerProfileEditor({
     setIsSaving(true);
     try {
       await apiRequest("PATCH", `/api/user/profile`, {
-        displayName: fullName,
+        fullName,
         bio,
         ...(dateOfBirth && { dateOfBirth }),
       });
@@ -570,6 +570,7 @@ export function ConsumerProfileEditor({
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell others about yourself..."
               className="min-h-[80px] mt-1.5"
+              maxLength={200}
               data-testid="textarea-profile-bio"
             />
           </div>

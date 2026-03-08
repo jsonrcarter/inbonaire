@@ -71,6 +71,17 @@ import {
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Pencil } from "lucide-react";
 import { ShoppingCart, Car, Ticket, Key } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
@@ -149,6 +160,11 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
+
+  const [editingService, setEditingService] = useState<BusinessService | null>(null);
+  const [isEditServiceOpen, setIsEditServiceOpen] = useState(false);
+  const [serviceEditForm, setServiceEditForm] = useState({ name: "", description: "", price: "", duration: "" });
+  const [deleteServiceId, setDeleteServiceId] = useState<number | null>(null);
 
   const { data: services = [] } = useQuery<BusinessService[]>({
     queryKey: [`/api/business/${business?.id}/services`],
@@ -236,6 +252,35 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     }
   });
 
+  const updateServiceMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return apiRequest("PATCH", `/api/business/services/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/services`] });
+      toast({ title: "Service updated successfully" });
+      setIsEditServiceOpen(false);
+      setEditingService(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to update service", variant: "destructive" });
+    }
+  });
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/business/services/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/services`] });
+      toast({ title: "Service deleted successfully" });
+      setDeleteServiceId(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to delete service", variant: "destructive" });
+    }
+  });
+
   const verifyPasswordMutation = useMutation({
     mutationFn: async (password: string) => {
       return apiRequest("POST", "/api/verify-password", { password });
@@ -281,6 +326,30 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     setEditingStaff(null);
     setStaffForm({ name: "", email: "", phone: "" });
     setIsStaffDialogOpen(true);
+  };
+
+  const openEditService = (service: BusinessService) => {
+    setEditingService(service);
+    setServiceEditForm({
+      name: service.name,
+      description: service.description || "",
+      price: service.price || "0",
+      duration: String(service.duration),
+    });
+    setIsEditServiceOpen(true);
+  };
+
+  const handleServiceEditSubmit = () => {
+    if (!editingService) return;
+    updateServiceMutation.mutate({
+      id: editingService.id,
+      data: {
+        name: serviceEditForm.name,
+        description: serviceEditForm.description,
+        price: serviceEditForm.price,
+        duration: parseInt(serviceEditForm.duration),
+      }
+    });
   };
 
   const getStatusColor = (status: string) => {
@@ -535,6 +604,25 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                               Prepay
                             </Badge>
                           )}
+                        </div>
+                        <div className="flex gap-2 mt-3 pt-3 border-t">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => openEditService(service)}
+                          >
+                            <Pencil className="h-4 w-4 mr-1" />
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600"
+                            onClick={() => setDeleteServiceId(service.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
@@ -887,6 +975,87 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={isEditServiceOpen} onOpenChange={setIsEditServiceOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Service</DialogTitle>
+            <DialogDescription>Update service details</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="service-name">Name</Label>
+              <Input
+                id="service-name"
+                value={serviceEditForm.name}
+                onChange={(e) => setServiceEditForm({ ...serviceEditForm, name: e.target.value })}
+                placeholder="Service name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="service-description">Description</Label>
+              <Input
+                id="service-description"
+                value={serviceEditForm.description}
+                onChange={(e) => setServiceEditForm({ ...serviceEditForm, description: e.target.value })}
+                placeholder="Service description"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="service-price">Price ($)</Label>
+                <Input
+                  id="service-price"
+                  value={serviceEditForm.price}
+                  onChange={(e) => setServiceEditForm({ ...serviceEditForm, price: e.target.value })}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="service-duration">Duration (min)</Label>
+                <Input
+                  id="service-duration"
+                  type="number"
+                  value={serviceEditForm.duration}
+                  onChange={(e) => setServiceEditForm({ ...serviceEditForm, duration: e.target.value })}
+                  placeholder="30"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditServiceOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleServiceEditSubmit}
+              disabled={!serviceEditForm.name || updateServiceMutation.isPending}
+            >
+              {updateServiceMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteServiceId !== null} onOpenChange={(open) => !open && setDeleteServiceId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Service</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this service? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteServiceId && deleteServiceMutation.mutate(deleteServiceId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteServiceMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

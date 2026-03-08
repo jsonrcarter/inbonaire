@@ -59,7 +59,6 @@ import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 
 // Import pages
 import HomePage from '@/pages/home-page';
-import FoodPageWorking from '@/pages/food-page-working';
 import FoodPage from '@/pages/food-page';
 import ShoppingPage from '@/pages/shopping-page';
 import ServicesPage from '@/pages/services-page';
@@ -105,6 +104,8 @@ import { PoolFloatingButton } from '@/components/business/pool-floating-button';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
+import { AdminRoute } from "@/lib/admin-route";
+import { BusinessRoute } from "@/lib/business-route";
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -173,7 +174,7 @@ export default function App() {
                               <Route path="/food" component={FoodPage} />
                               <Route path="/shopping" component={ShoppingPage} />
                               <Route path="/services" component={ServicesPage} />
-                              <Route path="/orders" component={OrdersPage} />
+                              <ProtectedRoute path="/orders" component={OrdersPage} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/wishlist" component={WishlistPage} />
@@ -184,8 +185,8 @@ export default function App() {
                               <Route path="/user/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />
                               <ProtectedRoute path="/dashboard" component={DashboardRedirect} />
-                              <Route path="/business-setup" component={BusinessSetupPage} />
-                              <Route path="/business-dashboard" component={BusinessDashboardPage} />
+                              <ProtectedRoute path="/business-setup" component={BusinessSetupPage} />
+                              <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
                               <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
                               <ProtectedRoute path="/my-people" component={MyPeoplePage} />
                               <ProtectedRoute path="/business-profile" component={BusinessProfilePage} />
@@ -197,12 +198,12 @@ export default function App() {
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
                               <Route path="/challenges" component={ChallengesRedesigned} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
-                              <Route path="/subscription-success" component={SubscriptionSuccessPage} />
-                              <Route path="/admin/migration" component={AdminMigrationPage} />
-                              <ProtectedRoute path="/admin/credits" component={AdminCreditsPage} />
-                              <ProtectedRoute path="/admin-dashboard" component={AdminDashboardPage} />
-                              <ProtectedRoute path="/support-dashboard" component={SupportDashboardPage} />
-                              <Route path="/teams" component={TeamsDashboardPage} />
+                              <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
+                              <AdminRoute path="/admin/migration" component={AdminMigrationPage} />
+                              <AdminRoute path="/admin/credits" component={AdminCreditsPage} />
+                              <AdminRoute path="/admin-dashboard" component={AdminDashboardPage} />
+                              <AdminRoute path="/support-dashboard" component={SupportDashboardPage} />
+                              <ProtectedRoute path="/teams" component={TeamsDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
                             <BottomNavigation />

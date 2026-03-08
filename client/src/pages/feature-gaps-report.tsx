@@ -10,8 +10,8 @@ export default function FeatureGapsReportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="print:hidden fixed top-4 left-4 right-4 z-50 flex justify-between items-center bg-white/90 backdrop-blur p-4 rounded-lg shadow-lg">
+    <div className="min-h-screen bg-background">
+      <div className="print:hidden fixed top-4 left-4 right-4 z-50 flex justify-between items-center bg-background/90 backdrop-blur p-4 rounded-lg shadow-lg">
         <Button variant="outline" onClick={() => navigate("/")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to App
@@ -31,7 +31,7 @@ export default function FeatureGapsReportPage() {
         `}</style>
 
         <header className="text-center mb-12 border-b pb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">inBonaire Platform</h1>
+          <h1 className="text-4xl font-bold text-foreground mb-2">inBonaire Platform</h1>
           <h2 className="text-2xl text-gray-600 mb-4">Feature Gap Analysis Report</h2>
           <p className="text-gray-500">Generated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
         </header>
@@ -39,7 +39,7 @@ export default function FeatureGapsReportPage() {
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-4 h-4 rounded-full bg-red-500"></span>
-            <h3 className="text-2xl font-bold text-gray-900">Critical / Not Connected</h3>
+            <h3 className="text-2xl font-bold text-foreground">Critical / Not Connected</h3>
           </div>
           
           <div className="mb-6">
@@ -67,7 +67,7 @@ export default function FeatureGapsReportPage() {
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-4 h-4 rounded-full bg-orange-500"></span>
-            <h3 className="text-2xl font-bold text-gray-900">Partially Implemented</h3>
+            <h3 className="text-2xl font-bold text-foreground">Partially Implemented</h3>
           </div>
 
           <div className="mb-6">
@@ -101,7 +101,7 @@ export default function FeatureGapsReportPage() {
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-4 h-4 rounded-full bg-yellow-500"></span>
-            <h3 className="text-2xl font-bold text-gray-900">Planned but Not Built</h3>
+            <h3 className="text-2xl font-bold text-foreground">Planned but Not Built</h3>
           </div>
 
           <div className="mb-6">
@@ -132,7 +132,7 @@ export default function FeatureGapsReportPage() {
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-4 h-4 rounded-full bg-green-500"></span>
-            <h3 className="text-2xl font-bold text-gray-900">Implemented but Need Enhancement</h3>
+            <h3 className="text-2xl font-bold text-foreground">Implemented but Need Enhancement</h3>
           </div>
 
           <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={31}>
@@ -145,7 +145,7 @@ export default function FeatureGapsReportPage() {
         </section>
 
         <section className="mb-10 page-break-before">
-          <h3 className="text-2xl font-bold text-gray-900 mb-4 border-b pb-2">Summary Statistics</h3>
+          <h3 className="text-2xl font-bold text-foreground mb-4 border-b pb-2">Summary Statistics</h3>
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-red-50 p-4 rounded-lg border border-red-200">
               <div className="text-3xl font-bold text-red-600">1</div>
@@ -172,7 +172,7 @@ export default function FeatureGapsReportPage() {
         </section>
 
         <section className="mb-10">
-          <h3 className="text-2xl font-bold text-gray-900 mb-4 border-b pb-2">Recommended Priority Order</h3>
+          <h3 className="text-2xl font-bold text-foreground mb-4 border-b pb-2">Recommended Priority Order</h3>
           <div className="space-y-3">
             <div className="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
               <span className="bg-green-500 text-white text-xs font-bold px-2 py-1 rounded">P1</span>

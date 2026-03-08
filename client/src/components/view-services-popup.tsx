@@ -6,6 +6,7 @@ import { MapPin, Clock, DollarSign, Calendar, Gift, Award, Shield, Phone, Mail }
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 
 interface ViewServicesPopupProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export function ViewServicesPopup({
   business,
   onVisitProfile
 }: ViewServicesPopupProps) {
+  const [, navigate] = useLocation();
   const { data: services = [] } = useQuery({
     queryKey: ['/api/business', business?.id, 'services'],
     queryFn: async () => {
@@ -182,11 +184,24 @@ export function ViewServicesPopup({
                           <p className="text-xs text-muted-foreground line-clamp-1">{service.description}</p>
                         )}
                       </div>
-                      {service.price && (
-                        <span className="font-semibold text-green-600 text-sm ml-2">
-                          ${parseFloat(service.price).toFixed(2)}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 ml-2">
+                        {service.price && (
+                          <span className="font-semibold text-green-600 text-sm">
+                            ${parseFloat(service.price).toFixed(2)}
+                          </span>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="text-xs h-7 px-2"
+                          onClick={() => {
+                            onClose();
+                            navigate(`/business/${business.id}`);
+                          }}
+                        >
+                          Book Now
+                        </Button>
+                      </div>
                     </div>
                   ))}
                   {services.length > 5 && (

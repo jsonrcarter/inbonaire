@@ -69,7 +69,7 @@ export function ProfileView({
 
   // Update profile mutation
   const updateProfileMutation = useMutation({
-    mutationFn: async (data: { displayName?: string; bio?: string; bannerImage?: string; profilePicture?: string }) => {
+    mutationFn: async (data: { fullName?: string; bio?: string; bannerImage?: string; profilePicture?: string }) => {
       const res = await apiRequest("PATCH", "/api/user/profile", data);
       return res.json();
     },
@@ -115,7 +115,7 @@ export function ProfileView({
 
   const handleSaveName = () => {
     if (editName.trim()) {
-      updateProfileMutation.mutate({ displayName: editName.trim() });
+      updateProfileMutation.mutate({ fullName: editName.trim() });
       setIsEditingName(false);
     }
   };

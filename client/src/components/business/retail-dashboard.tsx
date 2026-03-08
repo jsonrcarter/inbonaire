@@ -69,6 +69,17 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Pencil } from "lucide-react";
 import { ShoppingCart, Receipt, ClipboardList, Store } from "lucide-react";
 
 interface RetailDashboardProps {
@@ -128,6 +139,11 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
+
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [isEditProductOpen, setIsEditProductOpen] = useState(false);
+  const [productEditForm, setProductEditForm] = useState({ name: "", price: "", category: "", description: "" });
+  const [deleteProductId, setDeleteProductId] = useState<number | null>(null);
 
   const { data: products = [] } = useQuery<Product[]>({
     queryKey: [`/api/business/${business?.id}/products`],
@@ -214,6 +230,35 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     }
   });
 
+  const updateProductMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return apiRequest("PATCH", `/api/business/products/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/products`] });
+      toast({ title: "Product updated successfully" });
+      setIsEditProductOpen(false);
+      setEditingProduct(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to update product", variant: "destructive" });
+    }
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/business/products/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/products`] });
+      toast({ title: "Product deleted successfully" });
+      setDeleteProductId(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to delete product", variant: "destructive" });
+    }
+  });
+
   const verifyPasswordMutation = useMutation({
     mutationFn: async (password: string) => {
       return apiRequest("POST", "/api/verify-password", { password });
@@ -259,6 +304,30 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     setEditingStaff(null);
     setStaffForm({ name: "", email: "", phone: "" });
     setIsStaffDialogOpen(true);
+  };
+
+  const openEditProduct = (product: Product) => {
+    setEditingProduct(product);
+    setProductEditForm({
+      name: product.name,
+      price: product.price,
+      category: product.category || "",
+      description: product.description || "",
+    });
+    setIsEditProductOpen(true);
+  };
+
+  const handleProductEditSubmit = () => {
+    if (!editingProduct) return;
+    updateProductMutation.mutate({
+      id: editingProduct.id,
+      data: {
+        name: productEditForm.name,
+        price: productEditForm.price,
+        category: productEditForm.category,
+        description: productEditForm.description,
+      }
+    });
   };
 
   return (
@@ -373,11 +442,27 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
                             <p className="font-medium">{product.name}</p>
                             <p className="text-sm text-muted-foreground">{product.category || "Uncategorized"}</p>
                           </div>
-                          <div className="text-right">
-                            <p className="font-medium">${product.price}</p>
-                            <Badge variant={product.inStock ? "default" : "destructive"}>
-                              {product.inStock ? t("business.inventory.status.inStock") : t("business.inventory.status.outOfStock")}
-                            </Badge>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right mr-2">
+                              <p className="font-medium">${product.price}</p>
+                              <Badge variant={product.inStock ? "default" : "destructive"}>
+                                {product.inStock ? t("business.inventory.status.inStock") : t("business.inventory.status.outOfStock")}
+                              </Badge>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => openEditProduct(product)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setDeleteProductId(product.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
                           </div>
                         </div>
                       ))}
@@ -735,6 +820,86 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={isEditProductOpen} onOpenChange={setIsEditProductOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Product</DialogTitle>
+            <DialogDescription>Update product details</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="product-name">Name</Label>
+              <Input
+                id="product-name"
+                value={productEditForm.name}
+                onChange={(e) => setProductEditForm({ ...productEditForm, name: e.target.value })}
+                placeholder="Product name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="product-description">Description</Label>
+              <Input
+                id="product-description"
+                value={productEditForm.description}
+                onChange={(e) => setProductEditForm({ ...productEditForm, description: e.target.value })}
+                placeholder="Product description"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="product-price">Price ($)</Label>
+                <Input
+                  id="product-price"
+                  value={productEditForm.price}
+                  onChange={(e) => setProductEditForm({ ...productEditForm, price: e.target.value })}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="product-category">Category</Label>
+                <Input
+                  id="product-category"
+                  value={productEditForm.category}
+                  onChange={(e) => setProductEditForm({ ...productEditForm, category: e.target.value })}
+                  placeholder="Category"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditProductOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleProductEditSubmit}
+              disabled={!productEditForm.name || updateProductMutation.isPending}
+            >
+              {updateProductMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteProductId !== null} onOpenChange={(open) => !open && setDeleteProductId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this product? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteProductId && deleteProductMutation.mutate(deleteProductId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteProductMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

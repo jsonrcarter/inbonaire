@@ -231,7 +231,7 @@
 
   /* Custom card border color */
   .card {
-    border-color: rgba(227, 227, 227, 0.7) !important;
+    border-color: hsl(var(--border)) !important;
   }
 
   /* Light mode overrides */
@@ -255,22 +255,15 @@
     @apply bg-background border-border text-foreground;
   }
 
-  /* Ensure text is always readable */
-  .dark * {
-    color: hsl(var(--foreground));
-  }
-
-  .light * {
-    color: hsl(var(--foreground));
-  }
-
-  /* Override any conflicting colors */
+  /* Ensure text is always readable - targeted overrides */
   .dark .text-gray-900 {
-    @apply text-foreground;
+    color: hsl(var(--foreground));
   }
-
-  .light .text-white {
-    @apply text-foreground;
+  .dark .text-gray-800 {
+    color: hsl(var(--foreground));
+  }
+  .dark .text-black {
+    color: hsl(var(--foreground));
   }
 
   .dark .text-gray-500 {

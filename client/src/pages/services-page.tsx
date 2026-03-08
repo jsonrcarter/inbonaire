@@ -331,8 +331,13 @@ export default function ServicesPage() {
           } else if (!matchesCategory) return false;
         }
       }
-      // RENTAL tab doesn't show services, it shows mock rentals
-      if (activeTab === 'RENTAL') return false;
+      if (activeTab === 'RENTAL') {
+        const rentalCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT', 'RENTAL', 'VEHICLES', 'HOUSING', 'EQUIPMENT'];
+        const isRental = service.mainCategory === 'RENTAL' ||
+          rentalCategories.includes(service.subCategory) ||
+          service.categories?.some((cat: string) => rentalCategories.includes(cat));
+        if (!isRental) return false;
+      }
       
       return true;
     });

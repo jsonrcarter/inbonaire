@@ -44,8 +44,14 @@ import {
   MessageSquarePlus,
   Bug,
   Lightbulb,
-  MessageCircle
+  MessageCircle,
+  Pencil,
+  ChevronDown,
+  FileText,
+  Package
 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { format } from "date-fns";
 
 interface SupportTicket {
@@ -162,6 +168,9 @@ export default function SupportDashboardPage() {
   const [newArticle, setNewArticle] = useState({ title: "", content: "", category: "GENERAL", isPublished: true });
   const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
   const [newCannedResponse, setNewCannedResponse] = useState({ title: "", content: "", category: "general" });
+  const [editingArticle, setEditingArticle] = useState<KnowledgeBaseArticle | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [isOrderDetailOpen, setIsOrderDetailOpen] = useState(false);
 
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const [debouncedUserSearch, setDebouncedUserSearch] = useState("");
@@ -303,6 +312,35 @@ export default function SupportDashboardPage() {
     },
     onError: () => {
       toast({ title: "Failed to create article", variant: "destructive" });
+    }
+  });
+
+  const updateArticleMutation = useMutation({
+    mutationFn: async ({ id, ...article }: { id: number; title: string; content: string; category: string; isPublished: boolean }) => {
+      return await apiRequest('PATCH', `/api/knowledge-base/articles/${id}`, article);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/admin/articles'] });
+      setEditingArticle(null);
+      setIsArticleDialogOpen(false);
+      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true });
+      toast({ title: "Article updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update article", variant: "destructive" });
+    }
+  });
+
+  const deleteArticleMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return await apiRequest('DELETE', `/api/knowledge-base/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/admin/articles'] });
+      toast({ title: "Article deleted" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete article", variant: "destructive" });
     }
   });
 
@@ -518,14 +556,41 @@ export default function SupportDashboardPage() {
               </ScrollArea>
 
               <div className="p-4 border-t bg-card">
-                <div className="flex gap-2">
-                  <Textarea
-                    placeholder={t('support.typeResponse', 'Type your response...')}
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    className="flex-1 min-h-[60px]"
-                    data-testid="textarea-message"
-                  />
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 space-y-2">
+                    <Textarea
+                      placeholder={t('support.typeResponse', 'Type your response...')}
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      className="min-h-[60px]"
+                      data-testid="textarea-message"
+                    />
+                    {cannedResponses.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="sm" data-testid="button-insert-template">
+                            <FileText className="w-4 h-4 mr-2" />
+                            Insert Template
+                            <ChevronDown className="w-3 h-3 ml-1" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-64 max-h-64 overflow-y-auto">
+                          {cannedResponses.map((cr: any) => (
+                            <DropdownMenuItem
+                              key={cr.id}
+                              onClick={() => setNewMessage(prev => prev ? prev + "\n" + cr.content : cr.content)}
+                              data-testid={`insert-canned-${cr.id}`}
+                            >
+                              <div className="flex flex-col">
+                                <span className="font-medium text-sm">{cr.title}</span>
+                                <span className="text-xs text-muted-foreground truncate max-w-[200px]">{cr.content}</span>
+                              </div>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
                   <Button 
                     onClick={() => sendMessageMutation.mutate(newMessage)}
                     disabled={!newMessage.trim() || sendMessageMutation.isPending}
@@ -884,11 +949,12 @@ export default function SupportDashboardPage() {
                           <th className="text-right p-3 text-sm font-medium">Total</th>
                           <th className="text-left p-3 text-sm font-medium">Status</th>
                           <th className="text-left p-3 text-sm font-medium">Date</th>
+                          <th className="text-left p-3 text-sm font-medium">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {orders.map((order: any) => (
-                          <tr key={order.id} className="border-t">
+                          <tr key={order.id} className="border-t hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
                             <td className="p-3 text-sm font-medium">#{order.id}</td>
                             <td className="p-3 text-sm">{order.customerName || order.userName || '-'}</td>
                             <td className="p-3 text-sm">{order.businessName || '-'}</td>
@@ -896,6 +962,11 @@ export default function SupportDashboardPage() {
                             <td className="p-3 text-sm text-right">${parseFloat(order.total || '0').toFixed(2)}</td>
                             <td className="p-3"><Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge></td>
                             <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
+                            <td className="p-3">
+                              <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedOrder(order); setIsOrderDetailOpen(true); }} data-testid={`button-view-order-${order.id}`}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -970,7 +1041,13 @@ export default function SupportDashboardPage() {
               <TabsContent value="knowledge-base" className="flex-1 p-6">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-semibold">{t('support.knowledgeBaseArticles', 'Knowledge Base Articles')}</h2>
-                  <Dialog open={isArticleDialogOpen} onOpenChange={setIsArticleDialogOpen}>
+                  <Dialog open={isArticleDialogOpen} onOpenChange={(open) => {
+                    setIsArticleDialogOpen(open);
+                    if (!open) {
+                      setEditingArticle(null);
+                      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true });
+                    }
+                  }}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-create-article">
                         <Plus className="w-4 h-4 mr-2" />
@@ -979,7 +1056,7 @@ export default function SupportDashboardPage() {
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl">
                       <DialogHeader>
-                        <DialogTitle>{t('support.createKBArticle', 'Create Knowledge Base Article')}</DialogTitle>
+                        <DialogTitle>{editingArticle ? t('support.editKBArticle', 'Edit Knowledge Base Article') : t('support.createKBArticle', 'Create Knowledge Base Article')}</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div>
@@ -1020,12 +1097,18 @@ export default function SupportDashboardPage() {
                           />
                         </div>
                         <Button
-                          onClick={() => createArticleMutation.mutate(newArticle)}
-                          disabled={!newArticle.title || !newArticle.content || createArticleMutation.isPending}
+                          onClick={() => {
+                            if (editingArticle) {
+                              updateArticleMutation.mutate({ id: editingArticle.id, ...newArticle });
+                            } else {
+                              createArticleMutation.mutate(newArticle);
+                            }
+                          }}
+                          disabled={!newArticle.title || !newArticle.content || createArticleMutation.isPending || updateArticleMutation.isPending}
                           className="w-full"
                           data-testid="button-save-article"
                         >
-                          {t('support.createArticle', 'Create Article')}
+                          {editingArticle ? t('support.updateArticle', 'Update Article') : t('support.createArticle', 'Create Article')}
                         </Button>
                       </div>
                     </DialogContent>
@@ -1046,17 +1129,65 @@ export default function SupportDashboardPage() {
                         <CardHeader>
                           <div className="flex items-center justify-between">
                             <Badge variant="outline">{article.category}</Badge>
-                            <Badge variant={article.isPublished ? "default" : "secondary"}>
-                              {article.isPublished ? t('support.published', 'Published') : t('support.draft', 'Draft')}
-                            </Badge>
+                            <div className="flex items-center gap-1">
+                              <Badge variant={article.isPublished ? "default" : "secondary"}>
+                                {article.isPublished ? t('support.published', 'Published') : t('support.draft', 'Draft')}
+                              </Badge>
+                            </div>
                           </div>
                           <CardTitle className="text-lg">{article.title}</CardTitle>
                         </CardHeader>
                         <CardContent>
                           <p className="text-sm text-muted-foreground line-clamp-3">{article.content}</p>
-                          <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">
-                            <span>{article.viewCount} views</span>
-                            <span>{article.helpfulCount} helpful</span>
+                          <div className="flex items-center justify-between mt-4">
+                            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                              <span>{article.viewCount} views</span>
+                              <span>{article.helpfulCount} helpful</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => {
+                                  setEditingArticle(article);
+                                  setNewArticle({ title: article.title, content: article.content, category: article.category, isPublished: article.isPublished });
+                                  setIsArticleDialogOpen(true);
+                                }}
+                                data-testid={`button-edit-article-${article.id}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive hover:text-destructive"
+                                    data-testid={`button-delete-article-${article.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete Article</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Are you sure you want to delete "{article.title}"? This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => deleteArticleMutation.mutate(article.id)}
+                                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    >
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -1180,6 +1311,83 @@ export default function SupportDashboardPage() {
           )}
         </div>
       </div>
+
+      <Dialog open={isOrderDetailOpen} onOpenChange={setIsOrderDetailOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Order #{selectedOrder?.id}</DialogTitle>
+          </DialogHeader>
+          {selectedOrder && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Customer</p>
+                  <p className="text-sm font-medium">{selectedOrder.customerName || selectedOrder.userName || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Business</p>
+                  <p className="text-sm font-medium">{selectedOrder.businessName || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Status</p>
+                  <Badge className={orderStatusColors[selectedOrder.status] || ''}>{selectedOrder.status}</Badge>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                  <p className="text-sm font-medium">${parseFloat(selectedOrder.total || '0').toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Date</p>
+                  <p className="text-sm">{selectedOrder.createdAt ? format(new Date(selectedOrder.createdAt), 'MMM d, yyyy h:mm a') : '-'}</p>
+                </div>
+                {selectedOrder.orderType && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Order Type</p>
+                    <p className="text-sm">{selectedOrder.orderType}</p>
+                  </div>
+                )}
+              </div>
+
+              {selectedOrder.customerEmail && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Customer Email</p>
+                  <p className="text-sm">{selectedOrder.customerEmail}</p>
+                </div>
+              )}
+              {selectedOrder.customerPhone && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Customer Phone</p>
+                  <p className="text-sm">{selectedOrder.customerPhone}</p>
+                </div>
+              )}
+
+              {Array.isArray(selectedOrder.items) && selectedOrder.items.length > 0 && (
+                <div>
+                  <p className="text-sm font-medium mb-2 flex items-center gap-2"><Package className="w-4 h-4" /> Line Items</p>
+                  <div className="border rounded-lg divide-y">
+                    {selectedOrder.items.map((item: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between p-3 text-sm">
+                        <div>
+                          <p className="font-medium">{item.name || item.title || `Item ${idx + 1}`}</p>
+                          {item.quantity && <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>}
+                        </div>
+                        {item.price && <span className="text-sm">${parseFloat(item.price).toFixed(2)}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedOrder.notes && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Notes</p>
+                  <p className="text-sm">{selectedOrder.notes}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1189,6 +1397,7 @@ function FeedbackManagementTab() {
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [adminNotesMap, setAdminNotesMap] = useState<Record<number, string>>({});
 
   const { data: feedbackList = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/feedback'],
@@ -1329,10 +1538,10 @@ function FeedbackManagementTab() {
                       {feedback.createdAt ? format(new Date(feedback.createdAt), "MMM d, yyyy 'at' h:mm a") : "Unknown date"}
                     </p>
                   </div>
-                  <div className="flex-shrink-0">
+                  <div className="flex-shrink-0 space-y-2">
                     <Select
                       value={feedback.status}
-                      onValueChange={(newStatus) => updateStatusMutation.mutate({ id: feedback.id, status: newStatus })}
+                      onValueChange={(newStatus) => updateStatusMutation.mutate({ id: feedback.id, status: newStatus, adminNotes: adminNotesMap[feedback.id] })}
                     >
                       <SelectTrigger className="w-32 h-8 text-xs">
                         <SelectValue />
@@ -1346,6 +1555,26 @@ function FeedbackManagementTab() {
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+                <div className="mt-3">
+                  <label className="text-xs font-medium text-muted-foreground">Admin Notes</label>
+                  <Textarea
+                    placeholder="Add internal notes about this feedback..."
+                    value={adminNotesMap[feedback.id] ?? feedback.adminNotes ?? ''}
+                    onChange={(e) => setAdminNotesMap(prev => ({ ...prev, [feedback.id]: e.target.value }))}
+                    className="mt-1 min-h-[50px] text-sm"
+                    data-testid={`textarea-admin-notes-${feedback.id}`}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-1"
+                    disabled={updateStatusMutation.isPending}
+                    onClick={() => updateStatusMutation.mutate({ id: feedback.id, status: feedback.status, adminNotes: adminNotesMap[feedback.id] ?? feedback.adminNotes })}
+                    data-testid={`button-save-admin-notes-${feedback.id}`}
+                  >
+                    Save Notes
+                  </Button>
                 </div>
               </CardContent>
             </Card>

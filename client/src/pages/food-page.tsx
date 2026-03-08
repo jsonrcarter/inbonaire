@@ -142,12 +142,17 @@ export default function FoodPage() {
     });
   };
   
-  // Add item to wishlist
-  const handleAddToWishlist = (item: any) => {
-    toast({
-      title: t('events.wishlist'),
-      description: item.name,
-    });
+  const handleAddToWishlist = async (restaurant: any) => {
+    if (!user) {
+      toast({ title: "Please log in to save favorites", variant: "destructive" });
+      return;
+    }
+    try {
+      await fetch('/api/favorites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessId: restaurant.id }) });
+      toast({ title: "Added to favorites!" });
+    } catch (error) {
+      toast({ title: "Failed to save favorite", variant: "destructive" });
+    }
   };
 
   // Quick add to cart from listing
