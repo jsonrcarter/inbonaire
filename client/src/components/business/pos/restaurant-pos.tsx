@@ -170,25 +170,6 @@ interface FloorPlanTable extends Table {
   height: number;
 }
 
-// Fallback mock tables - only used if API returns no data
-const fallbackMockTables: Table[] = [
-  { id: 1, tableNumber: "1", capacity: 2, status: "available" },
-  { id: 2, tableNumber: "2", capacity: 4, status: "occupied" },
-  { id: 3, tableNumber: "3", capacity: 6, status: "reserved" },
-  { id: 4, tableNumber: "4", capacity: 4, status: "available" },
-  { id: 5, tableNumber: "5", capacity: 2, status: "available" },
-  { id: 6, tableNumber: "6", capacity: 8, status: "available" },
-];
-
-// Fallback floor plan tables - only used if API returns no data
-const fallbackFloorPlanTables: FloorPlanTable[] = [
-  { id: 1, tableNumber: "1", capacity: 2, status: "available", x: 10, y: 10, shape: "round", width: 60, height: 60 },
-  { id: 2, tableNumber: "2", capacity: 4, status: "occupied", x: 90, y: 10, shape: "square", width: 70, height: 70 },
-  { id: 3, tableNumber: "3", capacity: 6, status: "reserved", x: 180, y: 10, shape: "rectangle", width: 100, height: 60 },
-  { id: 4, tableNumber: "4", capacity: 4, status: "available", x: 10, y: 100, shape: "square", width: 70, height: 70 },
-  { id: 5, tableNumber: "5", capacity: 2, status: "available", x: 100, y: 110, shape: "round", width: 50, height: 50 },
-  { id: 6, tableNumber: "6", capacity: 8, status: "available", x: 170, y: 100, shape: "rectangle", width: 120, height: 70 },
-];
 
 function generateInviteCodeFormatted(): string {
   const numbers = Math.floor(1000 + Math.random() * 9000).toString();
@@ -480,7 +461,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     refetchInterval: 15000 // Refresh every 15 seconds
   });
 
-  // Convert API tables to component format, fallback to mock if empty
   const tables: Table[] = useMemo(() => {
     if (apiFloorPlanTables.length > 0) {
       return apiFloorPlanTables.map((t: any) => ({
@@ -490,7 +470,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         status: t.status as 'available' | 'occupied' | 'reserved'
       }));
     }
-    return fallbackMockTables;
+    return [];
   }, [apiFloorPlanTables]);
 
   const floorPlanTablesData: FloorPlanTable[] = useMemo(() => {
@@ -500,14 +480,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         tableNumber: t.tableNumber,
         capacity: t.capacity,
         status: t.status as 'available' | 'occupied' | 'reserved',
-        x: Math.floor(t.x / 5), // Scale coordinates for floor plan view
+        x: Math.floor(t.x / 5),
         y: Math.floor(t.y / 2),
         width: Math.floor(t.width / 1.2),
         height: Math.floor(t.height / 1.2),
         shape: t.shape === 'circle' ? 'round' as const : t.shape as 'square' | 'rectangle'
       }));
     }
-    return fallbackFloorPlanTables;
+    return [];
   }, [apiFloorPlanTables]);
 
   // Fetch held orders

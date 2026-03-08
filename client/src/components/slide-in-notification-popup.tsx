@@ -273,7 +273,7 @@ export function NotificationProvider({
   );
 }
 
-const MOCK_TESTING_ENABLED = true;
+const MOCK_TESTING_ENABLED = false;
 const MOCK_INITIAL_DELAY_MS = 10000;
 const MOCK_REPEAT_INTERVAL_MS = 60000;
 

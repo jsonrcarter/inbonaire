@@ -291,14 +291,14 @@ export function WalletIntegration({
               <CardContent>
                 <div className="text-3xl font-bold">
                   {isLoadingWallet ? (
-                    <div className="h-8 w-24 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="h-8 w-24 bg-muted rounded animate-pulse"></div>
                   ) : isBalanceVisible ? (
                     formatCurrency(balance)
                   ) : (
                     "••••••"
                   )}
                 </div>
-                <p className="text-sm text-gray-600 mt-1">Available for spending</p>
+                <p className="text-sm text-muted-foreground mt-1">Available for spending</p>
               </CardContent>
             </Card>
 
@@ -331,29 +331,29 @@ export function WalletIntegration({
                     {[1, 2, 3].map(i => (
                       <div key={i} className="flex items-center justify-between animate-pulse">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
+                          <div className="w-8 h-8 bg-muted rounded-full"></div>
                           <div>
-                            <div className="h-4 w-24 bg-gray-200 rounded mb-1"></div>
-                            <div className="h-3 w-16 bg-gray-200 rounded"></div>
+                            <div className="h-4 w-24 bg-muted rounded mb-1"></div>
+                            <div className="h-3 w-16 bg-muted rounded"></div>
                           </div>
                         </div>
-                        <div className="h-4 w-16 bg-gray-200 rounded"></div>
+                        <div className="h-4 w-16 bg-muted rounded"></div>
                       </div>
                     ))}
                   </div>
                 ) : transactions.length === 0 ? (
-                  <p className="text-center text-gray-500 py-8">No transactions yet</p>
+                  <p className="text-center text-muted-foreground py-8">No transactions yet</p>
                 ) : (
                   <div className="space-y-3">
                     {transactions.slice(0, 5).map(transaction => (
                       <div key={transaction.id} className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                          <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center">
                             {getTransactionIcon(transaction.type)}
                           </div>
                           <div>
                             <p className="font-medium text-sm">{transaction.description}</p>
-                            <p className="text-xs text-gray-500">{formatDate(transaction.timestamp)}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(transaction.timestamp)}</p>
                           </div>
                         </div>
                         <div className="text-right">
@@ -473,7 +473,7 @@ export function WalletIntegration({
                     value={transferAmount}
                     onChange={(e) => setTransferAmount(e.target.value)}
                   />
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-muted-foreground">
                     Available balance: {formatCurrency(balance)}
                   </p>
                 </div>
@@ -508,7 +508,7 @@ export function WalletIntegration({
                     <Fingerprint className="w-5 h-5 text-blue-600" />
                     <div>
                       <p className="font-medium">Biometric Authentication</p>
-                      <p className="text-sm text-gray-600">Use fingerprint or face ID for payments</p>
+                      <p className="text-sm text-muted-foreground">Use fingerprint or face ID for payments</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -527,7 +527,7 @@ export function WalletIntegration({
                       <span className="text-sm font-medium">{formatCurrency(500)}</span>
                     </div>
                     <Progress value={20} className="h-2" />
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       {formatCurrency(100)} of {formatCurrency(500)} used today
                     </p>
                   </div>

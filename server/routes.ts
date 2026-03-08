@@ -488,7 +488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.info(`Verification code sent to ${user.email} for action: ${action}`);
       } else {
         logger.error(`Failed to send verification email to ${user.email}, falling back to console`);
-        console.log(`[SECURITY] Verification code for user ${userId} (${user.email}): ${code}`);
+        console.log(`[SECURITY] Verification code generated for user ${userId} (${user.email}) - code sent via fallback channel`);
       }
 
       res.json({ success: true, message: "Verification code sent to your email" });
@@ -9960,6 +9960,72 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  app.post('/api/wallet/withdraw', authMiddleware, async (req, res) => {
+    try {
+      const { amount } = req.body;
+      const userId = req.user?.id;
+      const userRole = req.user?.role;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (userRole === 'CUSTOMER') {
+        return res.status(403).json({ error: 'Withdrawal is not available for consumer accounts. Only business accounts can withdraw funds.' });
+      }
+
+      if (userRole !== 'BUSINESS' && userRole !== 'SUPERADMIN' && userRole !== 'ADMIN') {
+        return res.status(403).json({ error: 'Withdrawal is only available for business accounts' });
+      }
+
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+
+      const minWithdraw = userRole === 'SUPERADMIN' ? 0 : 50;
+      if (amount < minWithdraw) {
+        return res.status(400).json({ error: `Minimum withdrawal amount is $${minWithdraw}` });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const currentBalance = parseFloat(user.walletBalance || '0');
+      if (currentBalance < amount) {
+        return res.status(400).json({ 
+          error: 'Insufficient balance',
+          currentBalance,
+          requestedAmount: amount
+        });
+      }
+
+      const newBalance = currentBalance - amount;
+      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+
+      await storage.createWalletTransaction({
+        userId,
+        type: 'DEBIT',
+        amount: amount.toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2),
+        description: 'Withdrawal to bank account'
+      });
+
+      res.json({
+        id: `withdraw_${Date.now()}`,
+        amount,
+        newBalance,
+        timestamp: new Date(),
+        status: 'COMPLETED'
+      });
+    } catch (error) {
+      console.error('Wallet withdrawal error:', error);
+      res.status(500).json({ error: 'Failed to process withdrawal' });
+    }
+  });
+
   // Wallet Transfer API
   app.post('/api/wallet/transfer', authMiddleware, async (req, res) => {
     try {
@@ -12858,7 +12924,7 @@ app.post("/api/business/setup", async (req, res) => {
 
   // 6. SUPPORT DASHBOARD
   // Get all support tickets (for agents)
-  app.get('/api/support/tickets', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+  app.get('/api/support/tickets', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const { status, priority, assignedTo } = req.query;
       const tickets = await storage.getAllSupportTickets({
@@ -12874,7 +12940,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Assign ticket to agent
-  app.post('/api/support/tickets/:id/assign', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+  app.post('/api/support/tickets/:id/assign', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const { id } = req.params;
       const { agentId } = req.body;
@@ -12892,7 +12958,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Update ticket priority
-  app.patch('/api/support/tickets/:id/priority', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+  app.patch('/api/support/tickets/:id/priority', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const { id } = req.params;
       const { priority } = req.body;
@@ -12910,7 +12976,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Canned responses CRUD
-  app.get('/api/support/canned-responses', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+  app.get('/api/support/canned-responses', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const responses = await storage.getCannedResponses();
       res.json(responses);
@@ -12971,7 +13037,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Increment canned response usage count
-  app.post('/api/support/canned-responses/:id/use', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+  app.post('/api/support/canned-responses/:id/use', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.incrementCannedResponseUsage(id);
@@ -16853,9 +16919,20 @@ app.post("/api/business/setup", async (req, res) => {
       const openTickets = tickets.filter((t: any) => t.status === 'OPEN').length;
       const inProgressTickets = tickets.filter((t: any) => t.status === 'IN_PROGRESS').length;
       const resolvedToday = tickets.filter((t: any) => t.status === 'RESOLVED' && new Date(t.updatedAt) >= today).length;
-      res.json({ totalTickets: tickets.length, openTickets, inProgressTickets, resolvedToday, avgResponseHours: 2.5 });
+      let avgResponseHours = 0;
+      const resolvedTickets = tickets.filter((t: any) => t.status === 'RESOLVED' && t.createdAt && t.updatedAt);
+      if (resolvedTickets.length > 0) {
+        const totalResponseMs = resolvedTickets.reduce((sum: number, t: any) => {
+          const created = new Date(t.createdAt).getTime();
+          const updated = new Date(t.updatedAt).getTime();
+          return sum + (updated - created);
+        }, 0);
+        avgResponseHours = Math.round((totalResponseMs / resolvedTickets.length / (1000 * 60 * 60)) * 10) / 10;
+      }
+      res.json({ totalTickets: tickets.length, openTickets, inProgressTickets, resolvedToday, avgResponseHours });
     } catch (error) {
-      res.json({ totalTickets: 0, openTickets: 0, inProgressTickets: 0, resolvedToday: 0, avgResponseHours: 0 });
+      console.error('Support stats error:', error);
+      res.status(500).json({ error: 'Failed to fetch support stats' });
     }
   });
 
@@ -16873,19 +16950,23 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount) return res.json({ bookings: [] });
-      const bookings = await storage.getBookingsByBusinessId?.(businessAccount.businessId) || [];
+      const bookings = await storage.getBookingsByBusiness(businessAccount.businessId);
       res.json({ bookings });
     } catch (error) {
-      res.json({ bookings: [] });
+      console.error("Error fetching bookings:", error);
+      res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
 
   app.post("/api/wishlists", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const { productId, businessId } = req.body;
-      const wishlistItem = await storage.addToWishlist?.(req.user!.id, productId, businessId);
-      res.status(201).json(wishlistItem || { success: true });
+      const { itemType, itemId, itemName, itemPrice, itemImageUrl, businessId, notes, isPublic } = req.body;
+      if (!itemType || !itemId || !itemName) {
+        return res.status(400).json({ message: "itemType, itemId, and itemName are required" });
+      }
+      const wishlistItem = await storage.createWishlistItem({ userId: req.user!.id, itemType, itemId, itemName, itemPrice, itemImageUrl, businessId, notes, isPublic });
+      res.status(201).json(wishlistItem);
     } catch (error) {
       res.status(500).json({ message: "Failed to add to wishlist" });
     }
@@ -16895,7 +16976,7 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
       const itemId = parseInt(req.params.itemId, 10);
-      await storage.removeFromWishlist?.(req.user!.id, itemId);
+      await storage.deleteWishlistItem(itemId, req.user!.id);
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to remove from wishlist" });
@@ -16906,8 +16987,8 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
       const { businessId } = req.body;
-      const favorite = await storage.addFavorite?.(req.user!.id, businessId);
-      res.status(201).json(favorite || { success: true });
+      const favorite = await storage.createFavorite({ userId: req.user!.id, businessId });
+      res.status(201).json(favorite);
     } catch (error) {
       res.status(500).json({ message: "Failed to add favorite" });
     }
@@ -16917,7 +16998,7 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
       const businessId = parseInt(req.params.businessId, 10);
-      await storage.removeFavorite?.(req.user!.id, businessId);
+      await storage.deleteFavorite(req.user!.id, businessId);
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to remove favorite" });

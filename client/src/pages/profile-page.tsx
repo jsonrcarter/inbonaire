@@ -3369,7 +3369,7 @@ export default function ProfilePage() {
                 {/* QR Code Section */}
                 <div className="text-center p-4 border rounded-lg">
                   <p className="text-sm font-medium mb-2">{t('profile.sharePoolQR', 'Share Pool QR Code')}</p>
-                  <div className="inline-block p-4 bg-white rounded-lg">
+                  <div className="inline-block p-4 bg-background rounded-lg">
                     <div className="h-32 w-32 bg-muted flex items-center justify-center rounded">
                       <span className="text-xs text-muted-foreground text-center px-2">
                         {selectedPool.qrCode}
@@ -3482,7 +3482,7 @@ export default function ProfilePage() {
             <>
               {ticketQrExpanded ? (
                 <div className="flex flex-col items-center py-8">
-                  <div className="p-6 bg-white rounded-xl shadow-lg">
+                  <div className="p-6 bg-background rounded-xl shadow-lg">
                     <div className="h-64 w-64 bg-muted flex items-center justify-center rounded">
                       <div className="text-center">
                         <Ticket className="h-16 w-16 mx-auto mb-2 text-purple-500" />
@@ -3568,7 +3568,7 @@ export default function ProfilePage() {
                       onClick={() => setTicketQrExpanded(true)}
                     >
                       <p className="text-sm font-medium mb-2">{t('profile.tapToExpandQR', 'Tap to expand QR code')}</p>
-                      <div className="inline-block p-3 bg-white rounded-lg shadow">
+                      <div className="inline-block p-3 bg-background rounded-lg shadow">
                         <div className="h-24 w-24 bg-muted flex items-center justify-center rounded">
                           <Ticket className="h-8 w-8 text-purple-500" />
                         </div>

@@ -34,7 +34,6 @@ import {
   Volume2
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import { demoKitchenOrders } from "@/lib/demo-data";
 
 interface CookingStep {
   step: string;
@@ -114,16 +113,6 @@ const getCategoryIcon = (category: string) => {
   }
 };
 
-// Use shared demo data from demo-data.ts
-const mockOrders: KitchenOrder[] = demoKitchenOrders.map(order => ({
-  ...order,
-  status: order.status as 'new' | 'preparing' | 'ready' | 'completed',
-  priority: order.priority as 'normal' | 'urgent' | 'rush',
-  items: order.items.map(item => ({
-    ...item,
-    status: item.status as 'pending' | 'in_progress' | 'completed'
-  }))
-}));
 
 interface KitchenDisplaySystemProps {
   businessId?: number;
@@ -173,10 +162,8 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
       });
   };
 
-  // Use API data if available and no errors, otherwise use demo data
   const mappedRealOrders = mapOrdersToKitchen(realOrders);
-  const kitchenOrders = (businessId && !ordersError && mappedRealOrders.length > 0) ? mappedRealOrders : mockOrders;
-  const [orders, setOrders] = useState<KitchenOrder[]>(kitchenOrders);
+  const [orders, setOrders] = useState<KitchenOrder[]>(mappedRealOrders);
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeStation, setActiveStation] = useState("All Stations");
   const [hideCompleted, setHideCompleted] = useState(true);

@@ -115,13 +115,6 @@ interface ScannedTicket {
   checkedInAt?: string;
 }
 
-const mockEvents: Event[] = [
-  { id: 1, name: "Beach Sunset Party", description: "Live DJ, food and drinks at the beach", date: "2026-01-20", startTime: "18:00", endTime: "23:00", location: "Klein Bonaire Beach", capacity: 150, ticketsSold: 89, ticketPrice: 25, vipPrice: 50, status: 'published', category: 'party' },
-  { id: 2, name: "Yoga Retreat Morning", description: "Sunrise yoga session with breakfast", date: "2026-01-18", startTime: "06:00", endTime: "09:00", location: "Te Amo Beach", capacity: 30, ticketsSold: 28, ticketPrice: 35, status: 'published', category: 'wellness' },
-  { id: 3, name: "Food & Wine Festival", description: "Local cuisine and wine tasting", date: "2026-01-25", startTime: "12:00", endTime: "22:00", location: "Kralendijk Center", capacity: 200, ticketsSold: 200, ticketPrice: 45, vipPrice: 85, status: 'sold_out', category: 'food' },
-  { id: 4, name: "Live Jazz Night", description: "Live jazz performances", date: "2026-02-01", startTime: "20:00", endTime: "01:00", location: "Plaza Resort", capacity: 100, ticketsSold: 45, ticketPrice: 30, status: 'published', category: 'music' },
-  { id: 5, name: "Kids Summer Camp", description: "Weekly summer activities for kids", date: "2026-02-15", startTime: "09:00", endTime: "16:00", location: "Community Center", capacity: 40, ticketsSold: 0, ticketPrice: 75, status: 'draft', category: 'kids' },
-];
 
 const eventCategories = [
   { id: "all", name: "All Events", icon: "🎉" },
@@ -175,7 +168,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const [showScanResult, setShowScanResult] = useState(false);
   const [lastScannedTicket, setLastScannedTicket] = useState<ScannedTicket | null>(null);
 
-  const { data: events = mockEvents } = useQuery<Event[]>({
+  const { data: events = [] } = useQuery<Event[]>({
     queryKey: [`/api/business/${business?.id}/events`],
     enabled: !!business?.id
   });

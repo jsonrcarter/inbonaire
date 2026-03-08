@@ -5,6 +5,16 @@ import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
 import { SpecialOfferEditorModal } from "./special-offer-editor-modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Sparkles, Pencil, Clock, Wine } from "lucide-react";
@@ -135,6 +145,8 @@ export function SpecialOfferSection({
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
+  const [showCartSwitchDialog, setShowCartSwitchDialog] = useState(false);
+  const [cartSwitchBusinessName, setCartSwitchBusinessName] = useState("");
 
   const { data: deals = [], isLoading, refetch } = useQuery<Deal[]>({
     queryKey: [`/api/businesses/${businessId}/deals`],
@@ -185,20 +197,30 @@ export function SpecialOfferSection({
     }
   };
 
+  const handleConfirmCartSwitch = () => {
+    cartStore.clearCart();
+    setShowCartSwitchDialog(false);
+    addDealToCart();
+  };
+
   const handleAddToCart = () => {
+    if (!selectedDeal) return;
+
+    const { needsWarning, currentBusinessName } = cartStore.needsBusinessSwitchWarning(businessId);
+    if (needsWarning) {
+      setCartSwitchBusinessName(currentBusinessName || 'another business');
+      setShowCartSwitchDialog(true);
+      return;
+    }
+
+    addDealToCart();
+  };
+
+  const addDealToCart = () => {
     if (!selectedDeal) return;
     const dealPrice = selectedDeal.dealPrice ? Number(selectedDeal.dealPrice) : 0;
     const dealName = selectedDeal.title || 'Special Offer';
     const bName = selectedDeal.business?.name || propBusinessName || 'Business';
-
-    const { needsWarning, currentBusinessName } = cartStore.needsBusinessSwitchWarning(businessId);
-    if (needsWarning) {
-      const confirmed = window.confirm(
-        `You have items from ${currentBusinessName} in your cart. Adding this offer will clear your current cart. Continue?`
-      );
-      if (!confirmed) return;
-      cartStore.clearCart();
-    }
 
     cartStore.addItem({
       menuItemId: -(selectedDeal.id),
@@ -370,6 +392,23 @@ export function SpecialOfferSection({
         userAdCredit={userAdCredit}
         onSuccess={() => refetch()}
       />
+
+      <AlertDialog open={showCartSwitchDialog} onOpenChange={setShowCartSwitchDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('common.warning', 'Switch Cart?')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('cart.switchWarning', `You have items from ${cartSwitchBusinessName} in your cart. Adding this offer will clear your current cart. Do you want to continue?`)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmCartSwitch}>
+              {t('common.continue', 'Continue')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

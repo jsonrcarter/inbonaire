@@ -321,7 +321,26 @@ export default function DashboardPage() {
   const [favoritesExpanded, setFavoritesExpanded] = useState(false);
   const [friendsExpanded, setFriendsExpanded] = useState(false);
 
-  // Payment method state
+  const [showWithdrawDialog, setShowWithdrawDialog] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+
+  const withdrawMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const res = await apiRequest("POST", "/api/wallet/withdraw", { amount });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/wallet/${user?.id}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/wallet/transactions/${user?.id}`] });
+      setShowWithdrawDialog(false);
+      setWithdrawAmount("");
+      toast({ title: t('wallet.withdrawSuccess', 'Withdrawal successful'), description: `$${data.amount.toFixed(2)} will be transferred to your bank account.` });
+    },
+    onError: (error: any) => {
+      toast({ title: t('wallet.withdrawFailed', 'Withdrawal failed'), description: error.message || 'Please try again', variant: "destructive" });
+    }
+  });
+
   const [showAddPaymentMethod, setShowAddPaymentMethod] = useState(false);
   const [pmCardType, setPmCardType] = useState("visa");
   const [pmLast4, setPmLast4] = useState("");
@@ -1577,9 +1596,11 @@ export default function DashboardPage() {
                     <Button className="flex-1" data-testid="button-add-funds" onClick={() => { navigate('/profile?tab=wallet'); toast({ title: t('wallet.addFunds', 'Add Funds'), description: t('wallet.navigateToWallet', 'Navigate to your wallet to add funds.') }); }}>
                       {t('wallet.addFunds', 'Add Funds')}
                     </Button>
-                    <Button variant="outline" className="flex-1" data-testid="button-withdraw" onClick={() => toast({ title: t('wallet.withdraw', 'Withdraw'), description: t('wallet.withdrawComingSoon', 'Withdrawal feature coming soon. Please contact support for assistance.') })}>
-                      {t('wallet.withdraw', 'Withdraw')}
-                    </Button>
+                    {(user?.role === 'BUSINESS' || user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
+                      <Button variant="outline" className="flex-1" data-testid="button-withdraw" onClick={() => setShowWithdrawDialog(true)}>
+                        {t('wallet.withdraw', 'Withdraw')}
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -2055,6 +2076,57 @@ export default function DashboardPage() {
               }}
             >
               {addPaymentMethodMutation.isPending ? t('common.adding', 'Adding...') : t('wallet.addCard', 'Add Card')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showWithdrawDialog} onOpenChange={setShowWithdrawDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('wallet.withdrawFunds', 'Withdraw Funds')}</DialogTitle>
+            <DialogDescription>
+              {t('wallet.withdrawDescription', 'Transfer funds from your inWallet to your bank account.')}
+              {user?.role !== 'SUPERADMIN' && (
+                <span className="block mt-1 text-xs">{t('wallet.minimumWithdraw', 'Minimum withdrawal: $50.00')}</span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>{t('wallet.amount', 'Amount')}</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <Input
+                  type="number"
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  placeholder={user?.role === 'SUPERADMIN' ? '0.00' : '50.00'}
+                  className="pl-7"
+                  min={user?.role === 'SUPERADMIN' ? 0.01 : 50}
+                  step="0.01"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t('wallet.currentBalance', 'Current balance')}: ${(walletData?.balance ?? 0).toFixed(2)}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowWithdrawDialog(false); setWithdrawAmount(""); }}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              disabled={
+                !withdrawAmount ||
+                parseFloat(withdrawAmount) <= 0 ||
+                (user?.role !== 'SUPERADMIN' && parseFloat(withdrawAmount) < 50) ||
+                parseFloat(withdrawAmount) > (walletData?.balance ?? 0) ||
+                withdrawMutation.isPending
+              }
+              onClick={() => withdrawMutation.mutate(parseFloat(withdrawAmount))}
+            >
+              {withdrawMutation.isPending ? t('common.processing', 'Processing...') : t('wallet.confirmWithdraw', 'Confirm Withdrawal')}
             </Button>
           </DialogFooter>
         </DialogContent>

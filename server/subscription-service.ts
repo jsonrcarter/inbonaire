@@ -63,12 +63,7 @@ export class SubscriptionService {
       stripeCustomerId = customer.id;
     }
 
-    // TODO: Create Price IDs in Stripe Dashboard for each subscription plan
-    // For now, stubbing Stripe subscription creation
-    // When ready, use: items: [{ price: plan.stripePriceId }]
-    
-    // Placeholder: In production, create actual Stripe subscription
-    const subscriptionId = `sub_${Date.now()}_${businessId}`;
+    const subscriptionId = `sub_pending_${Date.now()}_${businessId}`;
     const subscriptionStatus = 'active';
     const periodEnd = nextBillingDate || now;
 

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Smartphone, Wifi, WifiOff, QrCode } from 'lucide-react';
 import { useTeamsSync } from './teams-sync-provider';
+import { useToast } from '@/hooks/use-toast';
 
 interface TeamsConnectionDialogProps {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ export function TeamsConnectionDialog({ children }: TeamsConnectionDialogProps) 
   const [teamCode, setTeamCode] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const { isTeamsConnected, connectToTeams, disconnectFromTeams } = useTeamsSync();
+  const { toast } = useToast();
 
   const handleConnect = () => {
     if (teamCode.trim()) {
@@ -89,7 +91,10 @@ export function TeamsConnectionDialog({ children }: TeamsConnectionDialogProps) 
                   Connect to Teams
                 </Button>
                 <Button variant="outline" size="icon" onClick={() => {
-                  alert('QR Scanner coming soon. Please enter the code manually.');
+                  toast({
+                    title: 'QR Scanner',
+                    description: 'QR Scanner coming soon. Please enter the code manually.',
+                  });
                 }}>
                   <QrCode className="h-4 w-4" />
                 </Button>

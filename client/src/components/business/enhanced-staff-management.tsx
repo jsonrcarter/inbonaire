@@ -52,7 +52,6 @@ import {
   Split
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { demoEmployees, demoShifts, demoTimeRecords } from "@/lib/demo-data";
 
 interface Employee {
   id: number;
@@ -297,48 +296,6 @@ export function EnhancedStaffManagement() {
     notes: ""
   });
 
-  // Transform demo data to match Employee interface
-  const mockEmployees: Employee[] = demoEmployees.map(e => ({
-    id: e.id,
-    businessId: 1,
-    userId: e.id,
-    position: e.position,
-    hourlyRate: e.hourlyRate.toString(),
-    status: e.status === 'active' ? 'active' : e.status === 'on_break' ? 'break' : 'inactive',
-    notes: null,
-    hireDate: e.hireDate,
-    createdAt: e.hireDate,
-    user: {
-      id: e.id,
-      username: e.name.toLowerCase().replace(' ', '.'),
-      fullName: e.name,
-      profileNumber: `ACC${1000 + e.id}`,
-      profilePicture: null,
-      email: e.email,
-      phone: e.phone
-    },
-    performance: {
-      ordersProcessed: e.performance.ordersCompleted,
-      avgOrderTime: e.performance.avgServiceTime,
-      customerRating: e.performance.customerRating,
-      attendance: e.performance.punctualityScore
-    },
-    permissions: e.permissions
-  }));
-
-  const mockTimeRecords: TimeRecord[] = demoTimeRecords.map(r => ({
-    id: r.id,
-    employeeId: r.employeeId,
-    businessId: 1,
-    recordType: r.status === 'clocked_in' ? 'CLOCK_IN' : r.status === 'on_break' ? 'BREAK_START' : 'CLOCK_OUT',
-    timestamp: r.clockIn,
-    notes: null,
-    employee: {
-      id: r.employeeId,
-      position: demoEmployees.find(e => e.id === r.employeeId)?.position || 'Staff',
-      userName: r.employeeName
-    }
-  }));
 
   // Queries
   const { data: apiEmployees = [], isLoading: employeesLoading, isError: employeesError } = useQuery<Employee[]>({
@@ -365,9 +322,8 @@ export function EnhancedStaffManagement() {
   const [workHoursInput, setWorkHoursInput] = useState(40);
   const [overtimeMultiplierInput, setOvertimeMultiplierInput] = useState("1.50");
 
-  // Use API data if available and no errors, otherwise use demo data
-  const employees = (!employeesError && apiEmployees.length > 0) ? apiEmployees : mockEmployees;
-  const timeRecords = (!recordsError && apiTimeRecords.length > 0) ? apiTimeRecords : mockTimeRecords;
+  const employees = apiEmployees;
+  const timeRecords = apiTimeRecords;
   const schedules = apiSchedules;
 
   const { data: passwordStatus } = useQuery<{ hasPassword: boolean }>({

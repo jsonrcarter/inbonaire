@@ -10,7 +10,7 @@ export function TabNavigation() {
   const [isServicesActive] = useRoute("/services");
   
   return (
-    <nav className="sticky top-[106px] z-40 bg-white shadow-sm">
+    <nav className="sticky top-[106px] z-40 bg-background shadow-sm">
       <div className="flex justify-between items-center border-b">
         <Link href="/food">
           <a className={cn(

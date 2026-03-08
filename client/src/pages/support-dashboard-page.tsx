@@ -178,6 +178,7 @@ export default function SupportDashboardPage() {
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [businessSearchQuery, setBusinessSearchQuery] = useState("");
+  const [selectedBusiness, setSelectedBusiness] = useState<any | null>(null);
 
   const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role);
 
@@ -997,9 +998,10 @@ export default function SupportDashboardPage() {
                     <p className="text-muted-foreground">{t('support.noResults', 'No results found')}</p>
                   </div>
                 ) : (
+                  <>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {businesses.map((biz) => (
-                      <Card key={biz.id}>
+                      <Card key={biz.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setSelectedBusiness(biz)}>
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between">
                             <CardTitle className="text-lg">{biz.name}</CardTitle>
@@ -1025,7 +1027,7 @@ export default function SupportDashboardPage() {
                               {[1, 2, 3, 4, 5].map((s) => (
                                 <Star
                                   key={s}
-                                  className={`w-4 h-4 ${s <= Math.round(biz.rating || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`}
+                                  className={`w-4 h-4 ${s <= Math.round(biz.rating || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground/30'}`}
                                 />
                               ))}
                               <span className="text-xs text-muted-foreground ml-1">({biz.reviewCount || 0})</span>
@@ -1035,6 +1037,64 @@ export default function SupportDashboardPage() {
                       </Card>
                     ))}
                   </div>
+                  <Dialog open={!!selectedBusiness} onOpenChange={(open) => { if (!open) setSelectedBusiness(null); }}>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>{selectedBusiness?.name}</DialogTitle>
+                      </DialogHeader>
+                      {selectedBusiness && (
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary">{selectedBusiness.type}</Badge>
+                            <Badge variant="outline">{selectedBusiness.status || 'active'}</Badge>
+                          </div>
+                          {selectedBusiness.description && (
+                            <p className="text-sm text-muted-foreground">{selectedBusiness.description}</p>
+                          )}
+                          <Separator />
+                          <div className="space-y-2">
+                            {selectedBusiness.address && (
+                              <div className="flex items-center gap-2 text-sm">
+                                <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                                <span>{selectedBusiness.address}</span>
+                              </div>
+                            )}
+                            {selectedBusiness.phone && (
+                              <div className="flex items-center gap-2 text-sm">
+                                <Phone className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                                <span>{selectedBusiness.phone}</span>
+                              </div>
+                            )}
+                            {selectedBusiness.email && (
+                              <div className="flex items-center gap-2 text-sm">
+                                <Mail className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                                <span>{selectedBusiness.email}</span>
+                              </div>
+                            )}
+                          </div>
+                          <Separator />
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-4 h-4 ${s <= Math.round(selectedBusiness.rating || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground/30'}`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-sm text-muted-foreground">({selectedBusiness.reviewCount || 0} reviews)</span>
+                          </div>
+                          {selectedBusiness.ownerId && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <User className="w-4 h-4 text-muted-foreground" />
+                              <span>Owner ID: {selectedBusiness.ownerId}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </DialogContent>
+                  </Dialog>
+                  </>
                 )}
               </TabsContent>
 
