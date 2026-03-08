@@ -1,0 +1,20 @@
+I want to create a new tab specifically for Businesses, Super Admin, and Tech Support that is dedicated entirely to managing advertising and promotions on the platform. This tab will contain everything related to promotions and advertisements in one centralized location.
+This new tab should manage all promotional tools such as advertisements, promos, deals of the week, Happy Hours Club, featured listings, and any other promotional or advertising features available on the platform.
+All advertisement related settings that currently exist in different parts of the system should be relocated and consolidated into this single tab. This includes advertisement management, uploads, editing, scheduling, credit usage, and any other promotional configuration tools. The goal is for a logged in business user to manage all promotional activity from one place without needing to navigate to multiple areas of the platform.
+The advertisements that appear inside this tab should be relevant to the type of business that is logged in. For example, features such as Happy Hours Club should only be visible for restaurant or bar businesses, while retail businesses would instead see promotional options relevant to retail products and sales. Each business type should only see advertising tools that make sense for their category.
+Advertisement credits should also be clearly visible inside this tab. These credits should apply specifically to advertising and promotion tools only. Businesses should be able to see their available credits, how they are used, and what promotions require credits directly within this section.
+Please create a full plan for this new Ads Tab and clearly show what features and options will be visible for each business type.
+Inside this new Ads Tab, I also want to create a sub tab called Poster Maker.
+The Poster Maker will allow businesses to generate promotional posters using OpenAI. These posters should automatically follow the correct sizes and formats used by the inBonaire platform.
+The workflow must be extremely simple and intuitive so that new users can use it without any learning curve.
+The workflow should work as follows:
+First, the user selects what type of advertisement they want to create from a dropdown menu. Examples include ad banner, menu item promotion, product promotion, service promotion, Happy Hours Club poster, event poster, special offer poster, and similar promotional formats. Once the user selects the type, the system automatically sets the correct resolution, size, and ratio. The available options in the dropdown should also adapt depending on the business type.
+Next, the user enters the title of the promotion.
+After that, the user can optionally enter additional details such as the concept, theme colors, and visual style.
+Then the user enters the short promotional text that will appear on the poster.
+There should also be a Branding button which automatically applies the business branding. This branding should pull the business logo from the profile image and allow the user to select up to three brand colors to apply to the design.
+The user should also have the option to upload a reference image if they want the AI to follow a particular visual style.
+After entering the information, the user presses a Generate Poster button which uses OpenAI to generate the poster.
+The system then shows a preview window where the user can see the generated poster. Inside the preview window there should be an Edit button which allows the user to adjust text or regenerate variations.
+Finally, there should be a Download button that allows the user to download the finished poster in the correct format for use on the platform or externally.
+The overall goal is to make the advertisement and promotion system centralized, simple to manage, and powerful enough for businesses to quickly create and launch promotional content without needing design experience.
