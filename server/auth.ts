@@ -191,7 +191,7 @@ export function setupAuth(app: Express) {
         ...(req.body.privacyAccepted && { privacyAcceptedAt: new Date() }),
       };
 
-      const user = await storage.createUser(validUserFields);
+      let user = await storage.createUser(validUserFields);
 
       // If this is a business registration, upgrade role and create the business record
       if (req.body.accountType === 'BUSINESS' && req.body.businessName) {
