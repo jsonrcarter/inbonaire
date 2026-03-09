@@ -99,6 +99,7 @@ import StartTabPage from '@/pages/start-tab-page';
 import WishlistPage from '@/pages/wishlist-page';
 import PoolJoinPage from '@/pages/pool-join-page';
 import InWallet from '@/components/inwallet';
+import SearchPage from '@/pages/search-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -186,6 +187,7 @@ export default function App() {
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events/:id" component={({ params }) => <Redirect to={`/events?highlight=${params.id}`} />} />
                               <Route path="/events" component={EventsPage} />
+                              <Route path="/search" component={SearchPage} />
                               <Route path="/wishlist" component={WishlistPage} />
                               <Route path="/favorites" component={() => <Redirect to="/wishlist" />} />
                               <Route path="/auth" component={AuthPage} />

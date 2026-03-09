@@ -73,6 +73,9 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Admin Dashboard Fix**: Fixed `disputesOverview.filter is not a function` crash (API returns paginated object; added Array.isArray guard with fallback to `.disputes` or `.data`).
 -   **Events Page Fix**: Fixed `happyHourEvents.map is not a function` crash — corrected query key from `/api/happy-hours` (plural, wrong) to `/api/happy-hour` (singular, correct); added Array.isArray guard as extra protection.
 -   **DB Tables Created**: Added missing `ad_campaigns` and `challenges` tables to the PostgreSQL database (schema existed but tables were not pushed); reduced Firestore sync errors from 5 to 4.
+-   **Search Page Route**: `/search` route added to App.tsx; SearchPage (All/Restaurants/Events/Shopping/Services tabs) is now fully accessible.
+-   **Search Icon in Header**: Magnifying glass button added to AppHeader right section (before messages button), always visible, navigates to `/search`.
+-   **POS Ingredients Fix**: Restaurant POS no longer shows fake "Fresh ingredients, Locally sourced, Chef's selection" fallback text; shows "No ingredients listed" in italic when the menu item has no ingredients defined.
 
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.

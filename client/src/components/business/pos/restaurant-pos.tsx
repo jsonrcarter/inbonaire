@@ -1737,20 +1737,24 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 );
               })()}
 
-              {/* Ingredients Section - Displayed prominently with demo fallback */}
+              {/* Ingredients Section */}
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
                   <Label className="text-sm font-semibold">{t('pos.ingredients', 'Ingredients')}</Label>
                 </div>
                 <div className="p-3 bg-muted/50 rounded-lg border">
-                  <div className="flex flex-wrap gap-2">
-                    {(selectedMenuItem.ingredients || "Fresh ingredients, Locally sourced, Chef's selection").split(',').map((ingredient, index) => (
-                      <Badge key={index} variant="secondary" className="text-xs py-1 px-2">
-                        {ingredient.trim()}
-                      </Badge>
-                    ))}
-                  </div>
+                  {selectedMenuItem.ingredients ? (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedMenuItem.ingredients.split(',').map((ingredient: string, index: number) => (
+                        <Badge key={index} variant="secondary" className="text-xs py-1 px-2">
+                          {ingredient.trim()}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">{t('pos.noIngredients', 'No ingredients listed')}</p>
+                  )}
                 </div>
               </div>
 

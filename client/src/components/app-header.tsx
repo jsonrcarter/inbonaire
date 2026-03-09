@@ -176,8 +176,19 @@ export function AppHeader({
           </button>
         </div>
 
-        {/* Right Section - Messages + Menu button + Theme toggle + Profile thumbnail */}
+        {/* Right Section - Search + Messages + Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
+          {/* Search button - always visible */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/search')}
+            className="text-foreground hover:bg-accent h-8 w-8 p-0"
+            data-testid="button-search"
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+
           {/* Messages button - only show if authenticated AND not a business user */}
           {user && user.role !== 'BUSINESS' && (
             <Button 
