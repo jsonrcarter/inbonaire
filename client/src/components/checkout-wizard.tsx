@@ -305,7 +305,9 @@ export function CheckoutWizard({
     items.reduce((sum, item) => sum + (item.price * item.quantity), 0),
     [items]
   );
-  
+
+  const isCartEmpty = items.length === 0;
+
   const tipAmount = useMemo(() => {
     if (customTip) return Number(customTip) || 0;
     if (tipPercentage) return subtotal * (tipPercentage / 100);
@@ -484,11 +486,11 @@ export function CheckoutWizard({
       return [];
     }
     
-    const types: { value: OrderType; label: string; icon: any; available: boolean }[] = [];
+    const types: { value: OrderType; label: string; icon: any; available: boolean; disabled?: boolean; tooltip?: string }[] = [];
     
-    // Managers cannot send gifts (staff are managed separately through the staff system)
-    const isManager = user?.role === 'MANAGER';
-    const giftAvailable = !!capabilities.enableGifts && !isManager && !isBusinessPOS;
+    // Managers and Staff cannot send gifts
+    const isRestrictedRole = user?.role === 'MANAGER' || user?.role === 'STAFF';
+    const giftAvailable = !!capabilities.enableGifts && !isBusinessPOS;
     
     if (capabilities.businessType === 'RESTAURANT') {
       types.push(
@@ -496,19 +498,40 @@ export function CheckoutWizard({
         { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
+        { 
+          value: 'gift', 
+          label: 'Send Gift', 
+          icon: Gift, 
+          available: giftAvailable,
+          disabled: isRestrictedRole,
+          tooltip: isRestrictedRole ? "Staff/Managers cannot send gifts" : undefined
+        }
       );
     } else if (capabilities.businessType === 'SERVICE') {
       types.push(
         { value: 'online-booking', label: 'Online Booking', icon: CalendarIcon, available: !!capabilities.enableOnlineBooking },
         { value: 'mobile-service', label: 'Mobile Service', icon: Wrench, available: !!capabilities.enableMobileService },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
+        { 
+          value: 'gift', 
+          label: 'Send Gift', 
+          icon: Gift, 
+          available: giftAvailable,
+          disabled: isRestrictedRole,
+          tooltip: isRestrictedRole ? "Staff/Managers cannot send gifts" : undefined
+        }
       );
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
+        { 
+          value: 'gift', 
+          label: 'Send Gift', 
+          icon: Gift, 
+          available: giftAvailable,
+          disabled: isRestrictedRole,
+          tooltip: isRestrictedRole ? "Staff/Managers cannot send gifts" : undefined
+        }
       );
     }
     
@@ -1094,9 +1117,23 @@ TOTAL: ${formatCurrency(total)}
           <ScrollArea className="flex-1 px-6 min-h-0 overflow-y-auto">
             <TabsContent value="summary" className="mt-4 space-y-4 pb-4">
               {items.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <ShoppingBag className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>{t('cart.emptyCart', 'Your cart is empty')}</p>
+                <div className="text-center py-12 space-y-4">
+                  <div className="relative inline-block">
+                    <ShoppingBag className="h-16 w-16 mx-auto mb-2 opacity-10" />
+                    <X className="h-6 w-6 absolute top-0 right-0 text-destructive opacity-40" />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-xl font-bold">{t('cart.emptyCart', 'Your cart is empty')}</p>
+                    <p className="text-sm text-muted-foreground max-w-[240px] mx-auto">
+                      Looks like you haven't added anything to your cart yet.
+                    </p>
+                  </div>
+                  <Button 
+                    onClick={onClose}
+                    className="mt-4 rounded-full px-8"
+                  >
+                    Browse Menu
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -1336,14 +1373,23 @@ TOTAL: ${formatCurrency(total)}
                   <Label className="text-sm font-medium">{t('checkout.selectOrderType', 'Select Order Type')}</Label>
                   <RadioGroup value={orderType || ''} onValueChange={(v) => setOrderType(v as OrderType)}>
                     <div className="grid grid-cols-2 gap-3">
-                      {availableOrderTypes.map(({ value, label, icon: Icon }) => (
+                      {availableOrderTypes.map(({ value, label, icon: Icon, disabled, tooltip }) => (
                         <Label key={value} htmlFor={`type-${value}`}
-                          className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                            orderType === value ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
-                          }`} data-testid={`order-type-${value}`}>
+                          className={cn(
+                            "flex flex-col items-center justify-center p-4 rounded-lg border-2 cursor-pointer transition-colors relative",
+                            orderType === value ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50',
+                            disabled && "opacity-50 cursor-not-allowed grayscale pointer-events-none"
+                          )} data-testid={`order-type-${value}`}
+                          title={tooltip}
+                        >
                           <Icon className="h-6 w-6 mb-2" />
                           <span className="text-sm font-medium">{label}</span>
-                          <RadioGroupItem value={value} id={`type-${value}`} className="sr-only" />
+                          <RadioGroupItem value={value} id={`type-${value}`} className="sr-only" disabled={disabled} />
+                          {disabled && tooltip && (
+                            <span className="absolute -bottom-5 left-0 right-0 text-[10px] text-destructive font-medium text-center">
+                              {tooltip}
+                            </span>
+                          )}
                         </Label>
                       ))}
                     </div>

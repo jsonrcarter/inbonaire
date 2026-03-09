@@ -31,8 +31,9 @@ router.post('/upload', upload.single('file'), async (req: Request, res: Response
     }
 
     const businessId = req.body.businessId || 'general';
+    const type = req.body.type || 'general';
     const timestamp = Date.now();
-    const fileName = `${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileName = `${type}/${businessId}/${timestamp}-${req.file.originalname}`;
 
     // Upload to cloud storage
     const fileUrl = await uploadFile(fileName, req.file.buffer);
@@ -47,6 +48,71 @@ router.post('/upload', upload.single('file'), async (req: Request, res: Response
   } catch (error) {
     logger.error('File upload error:', error);
     res.status(500).json({ error: 'Failed to upload file' });
+  }
+});
+
+// Specific upload endpoints for backward compatibility or clarity if needed
+router.post('/upload/menu-item', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `menu-items/${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload menu item image' });
+  }
+});
+
+router.post('/upload/product', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `products/${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload product image' });
+  }
+});
+
+router.post('/upload/service', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `services/${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload service image' });
+  }
+});
+
+router.post('/upload/rental', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `rentals/${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload rental image' });
   }
 });
 

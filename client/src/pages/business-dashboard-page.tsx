@@ -551,6 +551,64 @@ export default function BusinessDashboardPage() {
     enabled: !!business?.id
   });
 
+  const [isResetPinDialogOpen, setIsResetPinDialogOpen] = React.useState(false);
+  const [resetPinStep, setResetPinStep] = React.useState<'send' | 'verify' | 'new'>('send');
+  const [resetPinCode, setResetPinCode] = React.useState("");
+  const [newPin, setNewPin] = React.useState("");
+  const [confirmNewPin, setConfirmNewPin] = React.useState("");
+  const [isResetingPin, setIsResetingPin] = React.useState(false);
+
+  const handleSendResetCode = async () => {
+    setIsResetingPin(true);
+    try {
+      await apiRequest("POST", "/api/user/send-verification-code", { action: 'change_password' }); // Reusing password change action for PIN
+      setResetPinStep('verify');
+      toast({ title: t('business.dashboard.codeSent', 'Verification code sent to your email') });
+    } catch (error) {
+      toast({ title: t('business.dashboard.failedSendCode', 'Failed to send verification code'), variant: "destructive" });
+    } finally {
+      setIsResetingPin(false);
+    }
+  };
+
+  const handleVerifyResetCode = async () => {
+    setIsResetingPin(true);
+    try {
+      await apiRequest("POST", "/api/user/verify-code", { code: resetPinCode, action: 'change_password' });
+      setResetPinStep('new');
+    } catch (error) {
+      toast({ title: t('common.invalidCode', 'Invalid verification code'), variant: "destructive" });
+    } finally {
+      setIsResetingPin(false);
+    }
+  };
+
+  const handleSaveNewPin = async () => {
+    if (newPin !== confirmNewPin) {
+      toast({ title: t('auth.passwordsDoNotMatch', 'Passwords do not match'), variant: "destructive" });
+      return;
+    }
+    if (newPin.length < 4) {
+      toast({ title: t('business.dashboard.pinTooShort', 'PIN must be at least 4 digits'), variant: "destructive" });
+      return;
+    }
+    
+    setIsResetingPin(true);
+    try {
+      await apiRequest("PATCH", `/api/business-accounts/${businessAccount?.id}`, { settingsPin: newPin });
+      toast({ title: t('business.dashboard.pinResetSuccess', 'Business PIN reset successfully!') });
+      setIsResetPinDialogOpen(false);
+      setResetPinStep('send');
+      setResetPinCode("");
+      setNewPin("");
+      setConfirmNewPin("");
+    } catch (error) {
+      toast({ title: t('business.dashboard.failedResetPin', 'Failed to reset PIN'), variant: "destructive" });
+    } finally {
+      setIsResetingPin(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -1075,6 +1133,104 @@ export default function BusinessDashboardPage() {
                               : 'N/A'
                             }
                           </p>
+                        </div>
+                        <Separator />
+                        <div className="pt-2">
+                          <Dialog open={isResetPinDialogOpen} onOpenChange={setIsResetPinDialogOpen}>
+                            <DialogTrigger asChild>
+                              <Button variant="link" className="p-0 h-auto text-xs text-muted-foreground">
+                                {t('business.dashboard.forgotPin', 'Forgot business settings PIN?')}
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                              <DialogHeader>
+                                <DialogTitle>{t('business.dashboard.resetPin', 'Reset Business PIN')}</DialogTitle>
+                              </DialogHeader>
+                              <div className="py-4 space-y-4">
+                                {resetPinStep === 'send' && (
+                                  <div className="space-y-4">
+                                    <p className="text-sm text-muted-foreground">
+                                      {t('business.dashboard.resetPinIntro', 'We will send a verification code to your registered email to reset your business PIN.')}
+                                    </p>
+                                    <Button 
+                                      onClick={handleSendResetCode} 
+                                      className="w-full" 
+                                      disabled={isResetingPin}
+                                    >
+                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                                      {t('business.dashboard.sendCode', 'Send Verification Code')}
+                                    </Button>
+                                  </div>
+                                )}
+
+                                {resetPinStep === 'verify' && (
+                                  <div className="space-y-4">
+                                    <p className="text-sm text-muted-foreground">
+                                      {t('business.dashboard.enterCode', 'Enter the 6-digit code sent to your email.')}
+                                    </p>
+                                    <Input
+                                      value={resetPinCode}
+                                      onChange={(e) => setResetPinCode(e.target.value)}
+                                      placeholder="000000"
+                                      className="text-center text-2xl tracking-[1em]"
+                                      maxLength={6}
+                                    />
+                                    <Button 
+                                      onClick={handleVerifyResetCode} 
+                                      className="w-full" 
+                                      disabled={isResetingPin || resetPinCode.length !== 6}
+                                    >
+                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                                      {t('common.verify', 'Verify Code')}
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      className="w-full text-xs" 
+                                      onClick={() => setResetPinStep('send')}
+                                      disabled={isResetingPin}
+                                    >
+                                      {t('auth.resendCode', 'Resend Code')}
+                                    </Button>
+                                  </div>
+                                )}
+
+                                {resetPinStep === 'new' && (
+                                  <div className="space-y-4">
+                                    <div className="space-y-2">
+                                      <Label>{t('business.dashboard.newPin', 'New 4-Digit PIN')}</Label>
+                                      <Input
+                                        type="password"
+                                        value={newPin}
+                                        onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                        placeholder="****"
+                                        className="text-center text-2xl"
+                                        maxLength={4}
+                                      />
+                                    </div>
+                                    <div className="space-y-2">
+                                      <Label>{t('business.dashboard.confirmPin', 'Confirm New PIN')}</Label>
+                                      <Input
+                                        type="password"
+                                        value={confirmNewPin}
+                                        onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                        placeholder="****"
+                                        className="text-center text-2xl"
+                                        maxLength={4}
+                                      />
+                                    </div>
+                                    <Button 
+                                      onClick={handleSaveNewPin} 
+                                      className="w-full" 
+                                      disabled={isResetingPin || newPin.length < 4 || newPin !== confirmNewPin}
+                                    >
+                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                                      {t('common.save', 'Save PIN')}
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            </DialogContent>
+                          </Dialog>
                         </div>
                       </div>
                     </CardContent>

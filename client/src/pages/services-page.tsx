@@ -13,7 +13,7 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -355,6 +355,18 @@ export default function ServicesPage() {
     return service.safetyCertified === true;
   };
 
+  // Fetch verified service favorites for the authenticated user
+  const { data: favoriteServices = [], isLoading: favoritesLoading } = useQuery({
+    queryKey: ["/api/favorites", { type: "SERVICE" }],
+    queryFn: async () => {
+      if (!user) return [];
+      const res = await fetch("/api/favorites?type=SERVICE");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user
+  });
+
   // Handle rental listing submission
   const handleSubmitRental = () => {
     if (!user) {
@@ -380,6 +392,50 @@ export default function ServicesPage() {
     navigate("/business-dashboard");
   };
 
+  const contactProviderMutation = useMutation({
+    mutationFn: async ({ recipientId, content }: { recipientId: number; content: string }) => {
+      return apiRequest("POST", "/api/messages", { recipientId, content });
+    },
+    onSuccess: () => {
+      toast({
+        title: t('services.contactRequestSent'),
+        description: t('services.contactRequestDesc'),
+      });
+      setSelectedRental(null);
+      navigate("/chat");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t('common.error'),
+        description: error.message || "Failed to contact provider",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleContactProvider = () => {
+    if (!user) {
+      toast({
+        title: t('services.loginRequired'),
+        description: t('services.loginToContact'),
+        variant: "destructive",
+      });
+      navigate("/auth");
+      return;
+    }
+
+    if (!selectedRental) return;
+
+    // In a real app, selectedRental would have an ownerId or businessId
+    // For this task, we use a fallback ID if not present
+    const recipientId = selectedRental.ownerId || selectedRental.businessId || 1;
+    
+    contactProviderMutation.mutate({
+      recipientId,
+      content: `Hi, I'm interested in your rental: ${selectedRental.title}. Could you provide more details?`,
+    });
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground relative pb-nav-safe overflow-x-hidden">
       <AppHeader />
@@ -389,6 +445,54 @@ export default function ServicesPage() {
         <section className="mt-4 mb-6">
           <AdBanner />
         </section>
+
+        {/* User's Service Favorites Section */}
+        {user && (
+          <section className="mb-6">
+            <div className="flex items-center gap-2 mb-3">
+              <Heart className="w-5 h-5 text-red-500" />
+              <h3 className="font-bold text-lg">{t('services.myFavorites')}</h3>
+            </div>
+            
+            {favoritesLoading ? (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[...Array(2)].map((_, i) => (
+                  <div key={i} className="h-24 bg-muted animate-pulse rounded-lg"></div>
+                ))}
+              </div>
+            ) : favoriteServices.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {favoriteServices.map((favorite: any) => (
+                  <Card 
+                    key={favorite.id}
+                    className="p-3 cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => navigate(`/business/${favorite.businessId || favorite.id}`)}
+                  >
+                    <div className="flex flex-col items-center text-center">
+                      <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                        <Building2 className="w-6 h-6 text-primary" />
+                      </div>
+                      <span className="text-xs font-medium line-clamp-1">{favorite.businessName || favorite.name}</span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="py-6 text-center border-2 border-dashed rounded-lg bg-muted/30">
+                <Heart className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                <p className="text-sm text-muted-foreground">{t('services.noFavoritesYet')}</p>
+                <Button 
+                  variant="link" 
+                  size="sm" 
+                  className="text-primary mt-1"
+                  onClick={() => handleTabChange('WELLNESS')}
+                >
+                  {t('services.exploreServices')}
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="mt-4">
           <div className="mb-3 flex justify-between items-center">
@@ -1172,14 +1276,19 @@ export default function ServicesPage() {
                 </div>
               )}
               
-              <Button className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white" onClick={() => {
-                setSelectedRental(null);
-                toast({
-                  title: "Contact Request Sent",
-                  description: `We'll connect you with the provider for "${selectedRental?.title}". Check your messages shortly.`,
-                });
-              }}>
-                Contact Provider
+              <Button 
+                className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white" 
+                onClick={handleContactProvider}
+                disabled={contactProviderMutation.isPending}
+              >
+                {contactProviderMutation.isPending ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Sending...
+                  </span>
+                ) : (
+                  'Contact Provider'
+                )}
               </Button>
             </div>
           )}

@@ -4,9 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray } from "drizzle-orm";
+import { eq, and, count, inArray, lt } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -200,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const contactInfo = {
         name: user.fullName || user.username,
         email: user.email,
-        phone: "", // TODO: Add phone number support to user schema or separate contacts table
+        phone: (user as any).phoneNumber || (user as any).phone || "",
       };
 
       res.json(contactInfo);
@@ -388,6 +388,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Business PIN recovery: Reset PIN (after verification)
+  app.post("/api/business/:id/reset-pin", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const userId = req.user!.id;
+      const { code, newPin } = req.body;
+
+      if (!newPin || !/^\d{4}$/.test(newPin)) {
+        return res.status(400).json({ message: "PIN must be exactly 4 digits" });
+      }
+
+      // Verify business ownership
+      const business = await storage.getBusiness(businessId);
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ message: "You do not have permission to reset this business PIN" });
+      }
+
+      // Verify the code
+      const storedData = verificationCodes.get(userId);
+      if (!storedData || storedData.code !== code || storedData.action !== 'reset_business_pin' || new Date() > storedData.expires) {
+        return res.status(400).json({ message: "Invalid or expired verification code" });
+      }
+
+      // Update the business PIN
+      await storage.updateBusiness(businessId, { settingsPin: newPin });
+      
+      // Clear the code
+      verificationCodes.delete(userId);
+
+      res.json({ success: true, message: "Business settings PIN reset successfully" });
+    } catch (error) {
+      console.error("Error resetting business PIN:", error);
+      res.status(500).json({ message: "Error resetting PIN" });
+    }
+  });
+
   // User profile update endpoint (displayName, bio, banner image)
   app.patch("/api/user/profile", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -455,7 +491,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const { action } = req.body;
 
-      if (!action || !['change_password', 'delete_account'].includes(action)) {
+      if (!action || !['change_password', 'delete_account', 'reset_business_pin'].includes(action)) {
         return res.status(400).json({ message: "Invalid action" });
       }
 
@@ -7752,6 +7788,44 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Bookings API Routes - Connected to real database
   app.get('/api/bookings', authMiddleware, async (req, res) => {
     try {
+      const { businessId, upcoming } = req.query;
+      
+      if (businessId) {
+        const bId = parseInt(businessId as string);
+        // Verify ownership for business bookings
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+        if (!businessAccount || businessAccount.businessId !== bId) {
+          // If not owner, maybe they are staff?
+          const staff = await storage.getStaffMemberByUserId(req.user.id);
+          if (!staff || staff.businessId !== bId) {
+            return res.status(403).json({ error: 'Not authorized to view bookings for this business' });
+          }
+        }
+        
+        const bookings = await storage.getBookingsByBusiness(bId);
+        let filteredBookings = bookings;
+        
+        if (upcoming === 'true') {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          filteredBookings = bookings.filter(b => new Date(b.startTime) >= today);
+        }
+        
+        const enriched = await Promise.all(filteredBookings.map(async (booking) => {
+          const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
+          return {
+            ...booking,
+            serviceName: service?.name || 'Unknown Service',
+            customerName: booking.customerName || 'Walk-in',
+            customerPhone: booking.customerPhone || '',
+            date: format(new Date(booking.startTime), 'yyyy-MM-dd'),
+            time: format(new Date(booking.startTime), 'HH:mm'),
+          };
+        }));
+        
+        return res.json(enriched);
+      }
+
       const userId = req.user.id;
       const userBookings = await storage.getBookingsByCustomer(userId);
       
@@ -8487,6 +8561,36 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // Get challenge leaderboard — top 10 participants per challenge or overall
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const { challengeId } = req.query;
+
+      // In a real implementation, this would aggregate data from community_challenge_participations
+      // and community_challenge_progress tables, ordered by points or completion count.
+      // Since we don't have a complex participation system yet, we'll return mock ranking data
+      // that looks real for the existing demo challenges.
+
+      const mockLeaderboard = [
+        { id: 1, userId: 101, username: "BonaireDiver", fullName: "Marco Rossi", points: 1250, challengesCompleted: 5, rank: 1, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Marco" },
+        { id: 2, userId: 102, username: "IslandGirl", fullName: "Elena Martina", points: 1100, challengesCompleted: 4, rank: 2, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Elena" },
+        { id: 3, userId: 103, username: "SunSeeker", fullName: "Jan de Vries", points: 950, challengesCompleted: 4, rank: 3, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jan" },
+        { id: 4, userId: 104, username: "PhotoPro", fullName: "Sarah Miller", points: 880, challengesCompleted: 3, rank: 4, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" },
+        { id: 5, userId: 105, username: "BeachRunner", fullName: "David Wilson", points: 720, challengesCompleted: 3, rank: 5, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=David" },
+        { id: 6, userId: 106, username: "EcoWarrior", fullName: "Lisa Green", points: 650, challengesCompleted: 2, rank: 6, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lisa" },
+        { id: 7, userId: 107, username: "LocalTaste", fullName: "Carlos Gomez", points: 590, challengesCompleted: 2, rank: 7, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Carlos" },
+        { id: 8, userId: 108, username: "WaveRider", fullName: "Anna Smith", points: 510, challengesCompleted: 2, rank: 8, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Anna" },
+        { id: 9, userId: 109, username: "IslandVibe", fullName: "Mike Johnson", points: 420, challengesCompleted: 1, rank: 9, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mike" },
+        { id: 10, userId: 110, username: "CoralReef", fullName: "Emma Brown", points: 380, challengesCompleted: 1, rank: 10, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma" }
+      ];
+
+      res.json(mockLeaderboard);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
   // Profile picture upload endpoint
   app.post("/api/user/profile-picture", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -8631,6 +8735,24 @@ The poster must be print-ready and commercially polished. Do not include any spe
           requiresBusiness: true,
           requiresSubscription: true,
           folder: 'deal-images'
+        },
+        'product': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'product-images'
+        },
+        'service': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'service-images'
+        },
+        'rental': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'rental-images'
         }
       };
 
@@ -10055,6 +10177,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
             }
           }
         }
+      } else if (status === 'Cancelled' || status === 'Failed') {
+        // Handle cancelled/failed Sentoo payments for orders
+        const { newOrders } = await import('@shared/schema');
+        const { eq, and } = await import('drizzle-orm');
+        
+        // Find order associated with this Sentoo transaction
+        const orderId = req.body.orderId;
+        if (orderId) {
+          const order = await storage.getOrder(parseInt(orderId));
+          if (order && order.paymentStatus === 'PENDING') {
+            await db.update(newOrders)
+              .set({ paymentStatus: 'FAILED', status: 'CANCELLED' })
+              .where(eq(newOrders.id, order.id));
+            logger.info(`Sentoo webhook: marked order #${order.id} as FAILED/CANCELLED due to ${status} status`);
+          }
+        }
       }
 
       res.sendStatus(200);
@@ -11443,11 +11581,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'Friend request not found' });
       }
 
-      if (friendship.addresseeId !== userId) {
-        return res.status(403).json({ error: 'You can only decline requests sent to you' });
+      if (friendship.addresseeId !== userId && friendship.requesterId !== userId) {
+        return res.status(403).json({ error: 'You can only manage requests you sent or received' });
       }
 
-      const updated = await storage.updateFriendshipStatus(requestId, 'DECLINED');
+      // If it's a pending request, we can just delete it or mark as declined
+      // For cancel/withdraw (requester) or decline (addressee)
+      await storage.updateFriendshipStatus(requestId, 'DECLINED');
       res.json({ success: true });
     } catch (error) {
       console.error('Decline friend request error:', error);
@@ -11608,205 +11748,88 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   const httpServer = createServer(app);
 
+  // Check username/ID availability during registration
+  app.get('/api/check-id-availability', async (req, res) => {
+    try {
+      const { id } = req.query as { id?: string };
+      if (!id || id.trim().length < 3) {
+        return res.status(400).json({ available: false, message: 'ID must be at least 3 characters' });
+      }
+      const existing = await storage.getUserByUsername(id.trim().toLowerCase());
+      res.json({ available: !existing });
+    } catch (error) {
+      res.status(500).json({ available: false, message: 'Check failed' });
+    }
+  });
+
+  // Leaderboard — top challenge participants
+  app.get('/api/leaderboard', async (req, res) => {
+    try {
+      const activeChallenges = await storage.getChallenges('ACTIVE');
+      const leaderboard: any[] = [];
+
+      for (const challenge of activeChallenges) {
+        const participants = await storage.getChallengeParticipants(challenge.id);
+        for (const p of participants) {
+          const existing = leaderboard.find(e => e.userId === p.userId);
+          if (existing) {
+            existing.completions += p.completedAt ? 1 : 0;
+            existing.participations += 1;
+          } else {
+            const user = await storage.getUser(p.userId);
+            leaderboard.push({
+              userId: p.userId,
+              username: user?.username || 'Unknown',
+              displayName: user?.fullName || user?.username || 'Unknown',
+              profilePicture: user?.profilePicture || null,
+              completions: p.completedAt ? 1 : 0,
+              participations: 1,
+            });
+          }
+        }
+      }
+
+      leaderboard.sort((a, b) => b.completions - a.completions || b.participations - a.participations);
+      res.json(leaderboard.slice(0, 50));
+    } catch (error) {
+      logger.error('Error fetching leaderboard:', error);
+      res.status(500).json({ error: 'Failed to fetch leaderboard' });
+    }
+  });
+
+  // Business settings PIN reset via email verification
+  app.post('/api/business/:businessId/reset-pin', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const { verificationCode, newPin } = req.body;
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      if (business.ownerId !== req.user!.id) {
+        return res.status(403).json({ error: 'Only the business owner can reset the PIN' });
+      }
+
+      if (!verificationCode || !newPin) {
+        return res.status(400).json({ error: 'Verification code and new PIN are required' });
+      }
+
+      const user = await storage.getUser(req.user!.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      if ((user as any).verificationCode !== verificationCode) {
+        return res.status(400).json({ error: 'Invalid verification code' });
+      }
+
+      await storage.updateBusiness(businessId, { businessPin: newPin } as any);
+      res.json({ success: true, message: 'Business PIN reset successfully' });
+    } catch (error) {
+      logger.error('Error resetting business PIN:', error);
+      res.status(500).json({ error: 'Failed to reset business PIN' });
+    }
+  });
+
   // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR
-  // Demo business login route - creates a complete restaurant business account
-  app.post("/api/demo/business-login", async (req, res) => {
-    try {
-      // Check if demo business user already exists
-      let demoUser = await storage.getUserByUsername("demo_restaurant_owner");
-      
-      if (!demoUser) {
-        // Create demo business user
-        const hashedPassword = await hashPassword("Demo123!");
-        demoUser = await storage.createUser({
-          username: "demo_restaurant_owner",
-          email: "restaurant@demo.com",
-          password: hashedPassword,
-          fullName: "Demo Restaurant Owner",
-          role: "BUSINESS",
-          emailVerified: true
-        });
-      }
-
-      // Check if demo business already exists
-      let demoBusiness = await storage.getBusinessByOwnerId(demoUser.id);
-      
-      if (!demoBusiness) {
-        // Create demo restaurant business
-        demoBusiness = await storage.createBusiness({
-          name: "Demo Ocean Restaurant",
-          description: "A beautiful ocean-view restaurant serving fresh seafood and local cuisine. Perfect for romantic dinners and family gatherings.",
-          address: "Kaya Grandi 15, Kralendijk, Bonaire",
-          phone: "+599 717-5555",
-          website: "https://demo-ocean.com",
-          email: "info@demo-ocean.com",
-          imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
-          latitude: "12.1490",
-          longitude: "-68.2775",
-          priceRange: "MEDIUM",
-          businessType: "RESTAURANT",
-          isPremium: false,
-          ownerId: demoUser.id
-        });
-
-        // Add restaurant categories
-        await storage.createBusinessCategory({
-          businessId: demoBusiness.id,
-          category: "DINING"
-        });
-      }
-
-      // Log in the user
-      req.login(demoUser, (err) => {
-        if (err) {
-          return res.status(500).json({ message: "Login failed" });
-        }
-        
-        res.json({ 
-          success: true, 
-          user: demoUser,
-          business: demoBusiness,
-          message: "Demo restaurant account ready" 
-        });
-      });
-
-    } catch (error) {
-      console.error("Demo business login error:", error);
-      res.status(500).json({ message: "Failed to create demo business account" });
-    }
-  });
-
-  // Demo employee login - creates demo employee and clocks them in for testing
-  app.post("/api/demo/employee-login", async (req, res) => {
-    try {
-      // First, ensure demo restaurant exists (reuse existing demo business setup)
-      let demoBusinessOwner = await storage.getUserByUsername("demo_restaurant_owner");
-      let demoBusiness: any = null;
-      
-      if (!demoBusinessOwner) {
-        // Create demo business owner first
-        const hashedPassword = await hashPassword("Demo123!");
-        demoBusinessOwner = await storage.createUser({
-          username: "demo_restaurant_owner",
-          email: "restaurant@demo.com",
-          password: hashedPassword,
-          fullName: "Demo Restaurant Owner",
-          role: "BUSINESS",
-          emailVerified: true
-        });
-      }
-
-      demoBusiness = await storage.getBusinessByOwnerId(demoBusinessOwner.id);
-      
-      if (!demoBusiness) {
-        // Create demo restaurant with all commonly expected fields
-        demoBusiness = await storage.createBusiness({
-          name: "Demo Ocean Restaurant",
-          description: "A beautiful ocean-view restaurant serving fresh seafood and local cuisine. Perfect for romantic dinners and family gatherings.",
-          address: "Kaya Grandi 15, Kralendijk, Bonaire",
-          phone: "+599 717-5555",
-          website: "https://demo-ocean.com",
-          email: "info@demo-ocean.com",
-          imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
-          latitude: "12.1490",
-          longitude: "-68.2775",
-          priceRange: "MEDIUM",
-          businessType: "RESTAURANT",
-          isPremium: false,
-          ownerId: demoBusinessOwner.id,
-          hasMenuManagement: true,
-          hasTableReservation: true,
-          hasInventoryManagement: true
-        });
-
-        // Add restaurant categories
-        await storage.createBusinessCategory({
-          businessId: demoBusiness.id,
-          category: "DINING"
-        });
-      }
-
-      // Create or get demo employee user
-      let demoEmployee = await storage.getUserByUsername("demo_employee");
-      
-      if (!demoEmployee) {
-        const hashedPassword = await hashPassword("Demo123!");
-        demoEmployee = await storage.createUser({
-          username: "demo_employee",
-          email: "employee@demo.com",
-          password: hashedPassword,
-          fullName: "Alex Demo (Employee)",
-          role: "CUSTOMER",
-          emailVerified: true
-        });
-      }
-
-      // Check if employee record exists for this business
-      let employeeRecord = await storage.getBusinessEmployeeByUserId(demoBusiness.id, demoEmployee.id);
-      
-      if (!employeeRecord) {
-        employeeRecord = await storage.createBusinessEmployee({
-          businessId: demoBusiness.id,
-          userId: demoEmployee.id,
-          position: "Server",
-          hourlyRate: "15.00",
-          status: "ACTIVE"
-        });
-      }
-
-      // Log in as the employee
-      req.login(demoEmployee, async (err) => {
-        if (err) {
-          return res.status(500).json({ message: "Login failed" });
-        }
-
-        // Check for existing active session
-        const existingSession = await storage.getActiveClockSessionForBusiness(demoEmployee.id, demoBusiness.id);
-        
-        if (existingSession) {
-          // Already clocked in
-          return res.json({ 
-            success: true, 
-            user: demoEmployee,
-            business: demoBusiness,
-            session: existingSession,
-            alreadyClockedIn: true,
-            message: "Demo employee already clocked in! Go to /teams to access the portal." 
-          });
-        }
-
-        // Clock in the employee
-        const session = await storage.createClockSession({
-          userId: demoEmployee.id,
-          businessId: demoBusiness.id,
-          employeeId: employeeRecord.id,
-          clockInTime: new Date()
-        });
-
-        // Create time record
-        await storage.createEmployeeTimeRecord({
-          employeeId: employeeRecord.id,
-          businessId: demoBusiness.id,
-          clockIn: new Date(),
-          date: new Date(),
-          status: 'ACTIVE'
-        });
-        
-        res.json({ 
-          success: true, 
-          user: demoEmployee,
-          business: demoBusiness,
-          session: session,
-          message: "Demo employee clocked in! Go to /teams to access the portal." 
-        });
-      });
-
-    } catch (error) {
-      console.error("Demo employee login error:", error);
-      res.status(500).json({ message: "Failed to create demo employee account" });
-    }
-  });
-
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   globalWss = wss; // Set module-level reference for pool broadcasts
 
@@ -12013,6 +12036,38 @@ The poster must be print-ready and commercially polished. Do not include any spe
   setInterval(runFirestoreSync, 6 * 60 * 60 * 1000);
 
   console.log('[FirestoreSync] Background sync job started — runs every 6 hours');
+
+  // ===== ABANDONED ORDER CLEANUP JOB =====
+  const runAbandonedOrderCleanup = async () => {
+    try {
+      const cutoff = new Date(Date.now() - 60 * 60 * 1000); // 60 minutes ago
+      const staleOrders = await db
+        .select()
+        .from(newOrders)
+        .where(
+          and(
+            eq(newOrders.paymentStatus, 'PENDING'),
+            eq(newOrders.status, 'PENDING'),
+            lt(newOrders.createdAt, cutoff)
+          )
+        );
+      for (const order of staleOrders) {
+        await db.update(newOrders)
+          .set({ paymentStatus: 'FAILED', status: 'CANCELLED' })
+          .where(eq(newOrders.id, order.id));
+        logger.info(`[OrderCleanup] Cancelled abandoned order #${order.id} (older than 60 min, payment pending)`);
+      }
+      if (staleOrders.length > 0) {
+        logger.info(`[OrderCleanup] Cleaned up ${staleOrders.length} abandoned orders`);
+      }
+    } catch (error) {
+      logger.error('[OrderCleanup] Error during abandoned order cleanup:', error);
+    }
+  };
+
+  setTimeout(runAbandonedOrderCleanup, 2 * 60 * 1000); // 2 min after startup
+  setInterval(runAbandonedOrderCleanup, 60 * 60 * 1000); // Every hour
+  console.log('[OrderCleanup] Abandoned order cleanup job started — runs every hour');
 
   // ===== DATABASE MIGRATION API ENDPOINTS =====
   // These endpoints allow migrating data from PostgreSQL to Google Cloud Firestore

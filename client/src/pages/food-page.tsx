@@ -43,12 +43,36 @@ export default function FoodPage() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const cartStore = useCartStore();
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [veganFilterActive, setVeganFilterActive] = useState(false);
-  const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
-  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
-  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(() => localStorage.getItem("inbonaire_food_category") || "ALL");
+  const [searchQuery, setSearchQuery] = useState(() => localStorage.getItem("inbonaire_food_search") || "");
+  const [veganFilterActive, setVeganFilterActive] = useState(() => localStorage.getItem("inbonaire_food_vegan") === "true");
+  const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(() => localStorage.getItem("inbonaire_food_gluten_free") === "true");
+  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(() => localStorage.getItem("inbonaire_food_healthy") === "true");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_food_budget") === "true");
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_category", selectedCategory);
+  }, [selectedCategory]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_search", searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_vegan", veganFilterActive.toString());
+  }, [veganFilterActive]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_gluten_free", glutenFreeFilterActive.toString());
+  }, [glutenFreeFilterActive]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_healthy", healthyChoiceFilterActive.toString());
+  }, [healthyChoiceFilterActive]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_budget", budgetFilterActive.toString());
+  }, [budgetFilterActive]);
   const BUDGET_LIMIT = 14.00;
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
@@ -60,6 +84,7 @@ export default function FoodPage() {
   const [menuItemQuantity, setMenuItemQuantity] = useState(1);
   const [menuItemSize, setMenuItemSize] = useState<'small' | 'medium' | 'large'>('medium');
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showMapView, setShowMapView] = useState(false);
 
   const sizeMultipliers = { small: 0.8, medium: 1, large: 1.3 };
   const sizeLabels = { small: 'Small (-20%)', medium: 'Medium', large: 'Large (+30%)' };
@@ -278,23 +303,15 @@ export default function FoodPage() {
     return true;
   });
 
-  // Promotional content
-  const promotionalContent = [
-    {
-      id: 1,
-      title: "Weekend Seafood Special",
-      description: "Fresh lobster and fish specials all weekend long",
-      imageUrl: "/api/placeholder/400/200",
-      businessName: "Ocean View Restaurant"
-    },
-    {
-      id: 2,
-      title: "Happy Hour Daily",
-      description: "50% off cocktails and appetizers 4-6 PM",
-      imageUrl: "/api/placeholder/400/200",
-      businessName: "Sunset Bar & Grill"
+  // Fetch promotional advertisements
+  const { data: promotionalAds = [], isLoading: adsLoading } = useQuery({
+    queryKey: ["/api/advertisements", { type: "BANNER", businessType: "RESTAURANT" }],
+    queryFn: async () => {
+      const res = await fetch("/api/advertisements?type=BANNER&businessType=RESTAURANT");
+      if (!res.ok) return [];
+      return res.json();
     }
-  ];
+  });
 
   return (
     <div className="overflow-x-hidden">
@@ -302,10 +319,59 @@ export default function FoodPage() {
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="w-full max-w-[100vw] mx-auto px-4">
-          {/* Advertisement Banner */}
-          <section className="mt-4">
-            <AdBanner />
-          </section>
+          <div className="flex justify-end mt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMapView(!showMapView)}
+              className="gap-2"
+            >
+              {showMapView ? (
+                <>
+                  <LayoutGrid className="h-4 w-4" />
+                  List View
+                </>
+              ) : (
+                <>
+                  <MapPin className="h-4 w-4" />
+                  Map View
+                </>
+              )}
+            </Button>
+          </div>
+
+          {showMapView ? (
+            <div className="mt-4 h-[600px] rounded-xl overflow-hidden border shadow-sm">
+              <RestaurantMap restaurants={filteredRestaurants} />
+            </div>
+          ) : (
+            <>
+              {/* Advertisement Banner */}
+              <section className="mt-4">
+                <AdBanner />
+              </section>
+
+          {promotionalAds.length > 0 && (
+            <section className="mt-4 mb-6">
+              <div className="relative overflow-hidden rounded-xl bg-muted aspect-[2/1]">
+                <div className="flex transition-transform duration-500 ease-in-out">
+                  {promotionalAds.map((ad: any) => (
+                    <div key={ad.id} className="min-w-full relative">
+                      <img
+                        src={ad.imageUrl}
+                        alt={ad.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/40 flex flex-col justify-end p-6">
+                        <h3 className="text-white text-xl font-bold">{ad.title}</h3>
+                        <p className="text-white/80 text-sm">{ad.description}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
           <div className="mb-2">
             <CustomBreadcrumbs 
@@ -572,6 +638,8 @@ export default function FoodPage() {
                 {t('food.noFavorites', 'You haven\'t added any favorite restaurants yet. Save your favorites by clicking the heart icon on any restaurant.')}
               </div>
             </section>
+          )}
+            </>
           )}
 
         </main>

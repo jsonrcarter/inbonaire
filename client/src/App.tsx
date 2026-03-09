@@ -91,6 +91,7 @@ import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
 import AdminDashboardPage from "@/pages/admin-dashboard-page";
 import TeamsDashboardPage from "@/pages/teams-dashboard-page";
+import LeaderboardPage from "@/pages/leaderboard-page";
 
 import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
@@ -198,6 +199,7 @@ export default function App() {
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
                               <Route path="/challenges" component={ChallengesRedesigned} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
+                              <Route path="/leaderboard" component={LeaderboardPage} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
                               <AdminRoute path="/admin/credits" component={AdminCreditsPage} />

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -1154,6 +1155,19 @@ export default function SupportDashboardPage() {
                             placeholder="Article content..."
                             className="min-h-[200px]"
                             data-testid="textarea-article-content"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-t border-b">
+                          <div className="space-y-0.5">
+                            <label className="text-sm font-medium">Published</label>
+                            <p className="text-xs text-muted-foreground">
+                              Make this article visible to users
+                            </p>
+                          </div>
+                          <Switch
+                            checked={newArticle.isPublished}
+                            onCheckedChange={(checked) => setNewArticle(prev => ({ ...prev, isPublished: checked }))}
+                            data-testid="switch-article-published"
                           />
                         </div>
                         <Button

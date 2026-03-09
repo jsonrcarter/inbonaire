@@ -277,6 +277,7 @@ export function useFriends() {
     sendFriendRequest: sendFriendRequestMutation.mutate,
     acceptFriendRequest: acceptFriendRequestMutation.mutate,
     declineFriendRequest: declineFriendRequestMutation.mutate,
+    cancelFriendRequest: declineFriendRequestMutation.mutate,
     removeFriend: removeFriendMutation.mutate,
     blockUser: blockUserMutation.mutate,
     sendGift: sendGiftMutation.mutate,

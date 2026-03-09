@@ -131,16 +131,41 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
     }
   };
 
-  const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const watchImages = form.watch("images");
+
+  const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', businessId.toString());
+
+      try {
+        const response = await fetch('/api/upload/product', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error('Upload failed');
+        }
+
+        const data = await response.json();
         const currentImages = form.getValues("images");
-        form.setValue("images", [...currentImages, reader.result as string]);
+        form.setValue("images", [...currentImages, data.url]);
         setImageUploadKey(prev => prev + 1);
-      };
-      reader.readAsDataURL(file);
+        toast({
+          title: "Image Uploaded",
+          description: "Product image uploaded successfully.",
+        });
+      } catch (error) {
+        toast({
+          title: "Upload Failed",
+          description: "Could not upload product image.",
+          variant: "destructive",
+        });
+      }
     }
   };
 
@@ -325,15 +350,20 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
             onChange={handleImageFileUpload}
             className="cursor-pointer"
           />
-          {form.watch("images").length > 0 && (
-            <div className="space-y-2">
-              {form.watch("images").map((image, index) => (
-                <div key={index} className="flex items-center justify-between p-3 border rounded">
-                  <span className="text-sm truncate flex-1">{image}</span>
+          {watchImages.length > 0 && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
+              {watchImages.map((imageUrl, index) => (
+                <div key={index} className="relative aspect-square rounded-md overflow-hidden border group">
+                  <img
+                    src={imageUrl}
+                    alt={`Product ${index + 1}`}
+                    className="w-full h-full object-cover"
+                  />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive"
                     size="sm"
+                    className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
                     onClick={() => removeImage(index)}
                   >
                     <X className="h-4 w-4" />

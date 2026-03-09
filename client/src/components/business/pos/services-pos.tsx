@@ -177,13 +177,13 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [appointmentDate, setAppointmentDate] = useState("");
   const [appointmentTime, setAppointmentTime] = useState("");
 
-  const { data: services = mockServices } = useQuery<ServiceItem[]>({
+  const { data: services = [] } = useQuery<ServiceItem[]>({
     queryKey: [`/api/business/${business?.id}/services`],
     enabled: !!business?.id
   });
 
-  const { data: upcomingBookings = mockUpcomingBookings } = useQuery<Booking[]>({
-    queryKey: [`/api/business/${business?.id}/bookings`],
+  const { data: upcomingBookings = [] } = useQuery<Booking[]>({
+    queryKey: [`/api/bookings`, { businessId: business?.id, upcoming: 'true' }],
     enabled: !!business?.id
   });
 

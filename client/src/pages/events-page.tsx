@@ -108,6 +108,7 @@ export default function EventsPage() {
   const [activeEventTab, setActiveEventTab] = useState('events');
   const [activeEventsSubTab, setActiveEventsSubTab] = useState('upcoming');
   const [showTicketPurchaseModal, setShowTicketPurchaseModal] = useState(false);
+  const [showMapView, setShowMapView] = useState(false);
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
   const [showAddHappyHour, setShowAddHappyHour] = useState(false);
   const [editingEvent, setEditingEvent] = useState(false);
@@ -156,40 +157,14 @@ export default function EventsPage() {
     };
   };
 
-  const mockFriendsWithBirthdaysData: any[] = [];
+  // Replace Unsplash hardcoded fallback image with a local placeholder asset
+  const getEventImageUrl = (event: any) => {
+    if (event.imageUrl) return event.imageUrl;
+    if (event.image) return event.image;
+    return '/assets/inbonaire-logo.png';
+  };
 
-  const mockEventsData: any[] = [];
-
-  const demoChallengesData: any[] = [];
-
-  // Fetch real events from API
-  const { data: apiEvents = [], isLoading: loadingEvents } = useQuery<any[]>({
-    queryKey: ["/api/events"],
-  });
-
-  // Fetch real challenges from API
-  const { data: apiChallenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
-    queryKey: ["/api/challenges/active"],
-  });
-
-  // Fetch friends with upcoming birthdays
-  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({
-    queryKey: ["/api/happy-hour"],
-  });
-
-  const { data: userBusinessData } = useQuery<{ business: any; businessAccount: any }>({
-    queryKey: ['/api/user/business'],
-    enabled: !!user,
-  });
-  const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
-  const isRestaurantOwner = userBusinessData?.business?.businessType === 'RESTAURANT';
-
-  const { data: apiFriends = [] } = useQuery<any[]>({
-    queryKey: ["/api/friends"],
-    enabled: !!user,
-  });
-
-  // Transform API events to match expected format (with fallback mock data)
+  // Transform API events to match expected format
   const events = React.useMemo(() => {
     if (apiEvents && apiEvents.length > 0) {
       return apiEvents.map((event: any) => {
@@ -207,7 +182,7 @@ export default function EventsPage() {
           location: event.location || event.venue || 'Bonaire',
           lat: event.lat || event.latitude || 12.1696,
           lng: event.lng || event.longitude || -68.2900,
-          imageUrl: event.imageUrl || event.image || 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop',
+          imageUrl: getEventImageUrl(event),
           category: event.category || 'Event',
           price: event.price || 0,
           ticketsAvailable: event.ticketsAvailable !== false,
@@ -221,16 +196,15 @@ export default function EventsPage() {
         };
       });
     }
-    // Fallback to demo events for empty database
-    return mockEventsData;
+    return [];
   }, [apiEvents]);
 
-  // Transform API challenges to match expected format (with fallback demo data)
+  // Transform API challenges to match expected format
   const challenges = React.useMemo(() => {
     if (apiChallenges && apiChallenges.length > 0) {
       return apiChallenges;
     }
-    return demoChallengesData;
+    return [];
   }, [apiChallenges]);
 
   // Filter friends with upcoming birthdays (within next 30 days)
@@ -251,8 +225,7 @@ export default function EventsPage() {
         wishlist: friend.wishlist || [],
       }));
     }
-    // Fallback to demo friends for empty database
-    return mockFriendsWithBirthdaysData;
+    return [];
   }, [apiFriends]);
 
   // Join challenge mutation
@@ -428,9 +401,7 @@ export default function EventsPage() {
     return R * c;
   };
 
-  const fallbackHappyHourEvents: any[] = [];
-
-  const happyHourEvents = happyHourListings.length > 0 ? happyHourListings : fallbackHappyHourEvents;
+  const happyHourEvents = happyHourListings;
 
   const friendsList = (apiFriends || []).map((f: any) => ({
     id: f.id,
@@ -755,15 +726,10 @@ export default function EventsPage() {
                   className="h-6 w-6 p-0 flex-shrink-0"
                   onClick={(e) => {
                     e.stopPropagation();
-                    toast({
-                      title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
-                      description: event.isFavorite ? 
-                        `${event.title} removed from your favorites` : 
-                        `${event.title} added to your favorites`
-                    });
+                    handleToggleFavorite(event.businessId);
                   }}
                 >
-                  <Heart className={cn("h-4 w-4", event.isFavorite && "fill-red-500 text-red-500")} />
+                  <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === event.businessId) && "fill-red-500 text-red-500")} />
                 </Button>
               </div>
 
@@ -922,10 +888,10 @@ export default function EventsPage() {
                 className="h-6 w-6 p-0 flex-shrink-0"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleToggleFavorite(challenge.id);
+                  handleToggleFavorite(challenge.businessId);
                 }}
               >
-                <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
+                <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === challenge.businessId) && "fill-red-500 text-red-500")} />
               </Button>
             </div>
 
@@ -996,10 +962,48 @@ export default function EventsPage() {
       <AppHeader />
 
       <div className="w-full max-w-[100vw] mx-auto px-4">
-        {/* Advertisement Banner */}
-        <section className="mt-4">
-          <AdBanner />
-        </section>
+        <div className="flex justify-between items-center mt-4">
+          <h1 className="text-2xl font-bold">{t('events.title', 'Events & Vibes')}</h1>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowMapView(!showMapView)}
+            className="gap-2"
+          >
+            {showMapView ? (
+              <>
+                <LayoutGrid className="h-4 w-4" />
+                List View
+              </>
+            ) : (
+              <>
+                <MapPin className="h-4 w-4" />
+                Map View
+              </>
+            )}
+          </Button>
+        </div>
+
+        {showMapView ? (
+          <div className="mt-4 h-[600px] rounded-xl overflow-hidden border shadow-sm">
+            <RestaurantMap 
+              restaurants={filteredEvents.map(e => ({
+                id: e.id,
+                name: e.title,
+                latitude: e.lat,
+                longitude: e.lng,
+                address: e.location,
+                imageUrl: e.imageUrl,
+                type: 'EVENT'
+              }))} 
+            />
+          </div>
+        ) : (
+          <>
+            {/* Advertisement Banner */}
+            <section className="mt-4">
+              <AdBanner />
+            </section>
 
         <div 
           style={getAnimationStyle()}
@@ -1452,6 +1456,8 @@ export default function EventsPage() {
             </TabsContent>
           </Tabs>
         </div>
+          </>
+        )}
       </div>
 
       {/* Back to Top Button */}

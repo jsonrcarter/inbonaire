@@ -27,10 +27,16 @@ const MAX_PRICE = 100;
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
-  const [, navigate] = useLocation();
-  const [showBackToTop, setShowBackToTop] = useState(false);
-  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_shop_category", selectedShopCategory);
+  }, [selectedShopCategory]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_shop_budget", budgetFilterActive.toString());
+  }, [budgetFilterActive]);
   const BUDGET_LIMIT = 25.00;
   
   const [productFilters, setProductFilters] = useState<ProductFilters>(() => 

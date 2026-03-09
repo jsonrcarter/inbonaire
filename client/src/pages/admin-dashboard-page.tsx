@@ -361,6 +361,7 @@ function UserManagementTab() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [userDetailsDialogOpen, setUserDetailsDialogOpen] = useState(false);
   const [newRole, setNewRole] = useState("");
 
   const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
@@ -476,7 +477,7 @@ function UserManagementTab() {
                   <TableHead>{t('admin.status', 'Status')}</TableHead>
                   <TableHead>{t('admin.wallet', 'Wallet')}</TableHead>
                   <TableHead>{t('admin.created', 'Created')}</TableHead>
-                  <TableHead>{t('admin.actions', 'Actions')}</TableHead>
+                  <TableHead className="text-right">{t('admin.actions', 'Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -501,8 +502,19 @@ function UserManagementTab() {
                       <TableCell>
                         {user.createdAt ? format(new Date(user.createdAt), 'MMM dd, yyyy') : 'N/A'}
                       </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
+                      <TableCell className="text-right">
+                        <div className="flex gap-2 justify-end">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedUser(user);
+                              setUserDetailsDialogOpen(true);
+                            }}
+                            title="View Details"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
                           {user.status === 'ACTIVE' ? (
                             <Button
                               variant="outline"
@@ -581,8 +593,134 @@ function UserManagementTab() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <UserDetailsDialog
+          open={userDetailsDialogOpen}
+          onOpenChange={setUserDetailsDialogOpen}
+          user={selectedUser}
+        />
       </CardContent>
     </Card>
+  );
+}
+
+function UserDetailsDialog({ open, onOpenChange, user }: { open: boolean, onOpenChange: (open: boolean) => void, user: AdminUser | null }) {
+  const { t } = useLanguage();
+  
+  const { data: userActivity } = useQuery<any>({
+    queryKey: [`/api/admin/users/${user?.id}/activity`],
+    enabled: !!user && open,
+  });
+
+  const { data: userOrders = [] } = useQuery<any[]>({
+    queryKey: [`/api/admin/users/${user?.id}/orders`],
+    enabled: !!user && open,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col p-0">
+        <DialogHeader className="p-6 pb-2 border-b">
+          <div className="flex items-center gap-4">
+            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+              <Users className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-bold">{user?.username}</DialogTitle>
+              <DialogDescription>{user?.email}</DialogDescription>
+            </div>
+            <div className="ml-auto flex gap-2">
+              <Badge className={roleColors[user?.role || ""]}>{user?.role}</Badge>
+              <Badge className={statusColors[user?.status || ""]}>{user?.status}</Badge>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-hidden p-6">
+          <ScrollArea className="h-full pr-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <Card className="p-4 bg-muted/30">
+                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <Wallet className="h-4 w-4" />
+                  Wallet & Financials
+                </h4>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Balance:</span>
+                    <span className="font-bold">${parseFloat(user?.walletBalance || '0').toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Joined:</span>
+                    <span>{user?.createdAt ? format(new Date(user.createdAt), 'PPP') : 'N/A'}</span>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-4 bg-muted/30">
+                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  Account Summary
+                </h4>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Total Orders:</span>
+                    <span className="font-bold">{userOrders.length}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Recent Activity:</span>
+                    <span>{userActivity?.lastActive ? formatDistanceToNow(new Date(userActivity.lastActive), { addSuffix: true }) : 'Never'}</span>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Recent Orders</h4>
+                {userOrders.length === 0 ? (
+                  <div className="text-center py-8 border rounded-lg bg-muted/10 text-muted-foreground">
+                    <ShoppingBag className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                    <p>No orders found for this user</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {userOrders.slice(0, 5).map((order) => (
+                      <div key={order.id} className="p-3 border rounded-lg flex items-center justify-between hover:bg-muted/30 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded bg-background border">
+                            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{order.businessName || 'Business'}</p>
+                            <p className="text-xs text-muted-foreground">{format(new Date(order.createdAt), 'MMM dd, yyyy')}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-bold">${parseFloat(order.totalAmount).toFixed(2)}</p>
+                          <Badge variant="outline" className="text-[10px] py-0">{order.status}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {user?.role === 'BUSINESS' && (
+                <div>
+                  <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Business Details</h4>
+                  {/* Business specific summary could go here if available */}
+                  <p className="text-sm text-muted-foreground italic">Business profile details are managed in the Businesses tab.</p>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        <DialogFooter className="p-6 border-t bg-muted/10">
+          <Button onClick={() => onOpenChange(false)}>{t('common.close', 'Close')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

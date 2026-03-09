@@ -144,6 +144,11 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
+  const [isResetPinDialogOpen, setIsResetPinDialogOpen] = useState(false);
+  const [resetPinStep, setResetPinStep] = useState<'request' | 'verify'>('request');
+  const [verificationCode, setVerificationCode] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [isResetingPin, setIsResetingPin] = useState(false);
 
   const { data: menuItems = [] } = useQuery<any[]>({
     queryKey: [`/api/menu-items/${business?.id}`],
@@ -288,6 +293,36 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
   const handleVideoUrlSave = () => {
     updateVideoSettingsMutation.mutate({ videoEnabled, videoUrl });
+  };
+
+  const handleRequestResetPin = async () => {
+    try {
+      await apiRequest("POST", "/api/user/send-verification-code", { action: 'reset_business_pin' });
+      setResetPinStep('verify');
+      toast({ title: "Verification code sent to your email" });
+    } catch (error) {
+      toast({ title: "Failed to send verification code", variant: "destructive" });
+    }
+  };
+
+  const handleResetPin = async () => {
+    if (!/^\d{4}$/.test(newPin)) {
+      toast({ title: "PIN must be 4 digits", variant: "destructive" });
+      return;
+    }
+    setIsResetingPin(true);
+    try {
+      await apiRequest("POST", `/api/business/${business.id}/reset-pin`, { code: verificationCode, newPin });
+      setIsResetPinDialogOpen(false);
+      setResetPinStep('request');
+      setVerificationCode("");
+      setNewPin("");
+      toast({ title: "Business PIN reset successfully" });
+    } catch (error) {
+      toast({ title: "Failed to reset PIN", description: (error as Error).message, variant: "destructive" });
+    } finally {
+      setIsResetingPin(false);
+    }
   };
 
   const handleTabChange = (value: string) => {
@@ -545,9 +580,14 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                 <Lock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Password Required</h3>
                 <p className="text-muted-foreground mb-4">Please verify your password to access My Business settings</p>
-                <Button onClick={() => setIsPasswordDialogOpen(true)}>
-                  Unlock Settings
-                </Button>
+                <div className="flex flex-col items-center gap-2">
+                  <Button onClick={() => setIsPasswordDialogOpen(true)}>
+                    Unlock Settings
+                  </Button>
+                  <Button variant="link" size="sm" onClick={() => setIsResetPinDialogOpen(true)}>
+                    Forgot Business PIN?
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ) : (
@@ -899,6 +939,14 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                 }}
               />
             </div>
+            <div className="mt-2 text-right">
+              <Button variant="link" size="sm" className="px-0" onClick={() => {
+                setIsPasswordDialogOpen(false);
+                setIsResetPinDialogOpen(true);
+              }}>
+                Forgot Business PIN?
+              </Button>
+            </div>
           </div>
           <DialogFooter>
             <Button 
@@ -916,6 +964,63 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             >
               {verifyPasswordMutation.isPending ? "Verifying..." : "Verify"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isResetPinDialogOpen} onOpenChange={setIsResetPinDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Business PIN</DialogTitle>
+            <DialogDescription>
+              {resetPinStep === 'request' 
+                ? "We'll send a verification code to your email to reset your business PIN."
+                : "Enter the verification code sent to your email and your new 4-digit PIN."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            {resetPinStep === 'verify' && (
+              <>
+                <div className="space-y-2">
+                  <Label>Verification Code</Label>
+                  <Input
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value)}
+                    placeholder="6-digit code"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>New 4-Digit PIN</Label>
+                  <Input
+                    type="password"
+                    maxLength={4}
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
+                    placeholder="XXXX"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setIsResetPinDialogOpen(false);
+                setResetPinStep('request');
+              }}
+            >
+              Cancel
+            </Button>
+            {resetPinStep === 'request' ? (
+              <Button onClick={handleRequestResetPin}>
+                Send Verification Code
+              </Button>
+            ) : (
+              <Button onClick={handleResetPin} disabled={isResetingPin || !verificationCode || newPin.length !== 4}>
+                {isResetingPin ? "Resetting..." : "Reset PIN"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

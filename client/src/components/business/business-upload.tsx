@@ -250,6 +250,33 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
   const businessInfo = getBusinessTypeInfo();
   const IconComponent = businessInfo.icon;
 
+  const [editingItemId, setEditingItemId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState<ParsedItem | null>(null);
+
+  const handleEditCell = (idx: number, field: keyof ParsedItem, value: any) => {
+    setParsedItems(prev => {
+      const newItems = [...prev];
+      const item = { ...newItems[idx], [field]: value };
+      
+      // Re-validate
+      item.valid = true;
+      item.error = undefined;
+      if (field === 'name' && !value) {
+        item.valid = false;
+        item.error = t('business.upload.missingName', 'Missing name');
+      } else if (field === 'price' && (isNaN(parseFloat(value)) || parseFloat(value) <= 0)) {
+        item.valid = false;
+        item.error = t('business.upload.invalidPrice', 'Invalid price');
+      } else if (field === 'category' && !value) {
+        item.valid = false;
+        item.error = t('business.upload.missingCategory', 'Missing category');
+      }
+      
+      newItems[idx] = item;
+      return newItems;
+    });
+  };
+
   const renderUploadForm = () => {
     switch (business.businessType) {
       case "RESTAURANT":
@@ -426,10 +453,29 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
                                   <AlertCircle className="h-4 w-4 text-destructive" />
                                 )}
                               </TableCell>
-                              <TableCell className="font-medium">{item.name || '-'}</TableCell>
-                              <TableCell>${item.price?.toFixed(2) || '0.00'}</TableCell>
-                              <TableCell>{item.category || '-'}</TableCell>
-                              <TableCell className="text-destructive text-sm">{item.error || ''}</TableCell>
+                              <TableCell className="font-medium">
+                                <Input
+                                  value={item.name}
+                                  onChange={(e) => handleEditCell(idx, 'name', e.target.value)}
+                                  className="h-8 py-1"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  value={item.price}
+                                  onChange={(e) => handleEditCell(idx, 'price', parseFloat(e.target.value))}
+                                  className="h-8 py-1"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  value={item.category}
+                                  onChange={(e) => handleEditCell(idx, 'category', e.target.value)}
+                                  className="h-8 py-1"
+                                />
+                              </TableCell>
+                              <TableCell className="text-destructive text-sm whitespace-nowrap">{item.error || ''}</TableCell>
                             </TableRow>
                           ))}
                         </TableBody>

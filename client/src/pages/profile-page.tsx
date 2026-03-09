@@ -93,7 +93,10 @@ export default function ProfilePage() {
     isFriend,
     sendFriendRequest,
     isSendingRequest,
-    pendingRequests
+    pendingRequests,
+    sentRequests,
+    cancelFriendRequest,
+    isDeclining: isCancelling
   } = useFriends();
 
   // Get tab from URL query params
@@ -188,6 +191,30 @@ export default function ProfilePage() {
   const [showTicketsPopup, setShowTicketsPopup] = React.useState(false);
   const [showTicketDetailPopup, setShowTicketDetailPopup] = React.useState(false);
   const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
+  const [showTicketConversationDialog, setShowTicketConversationDialog] = React.useState(false);
+  const [ticketReply, setTicketReply] = React.useState('');
+  
+  const { data: ticketMessages = [], refetch: refetchTicketMessages, isLoading: loadingTicketMessages } = useQuery<any[]>({
+    queryKey: ["/api/support/tickets", selectedTicket?.id, "messages"],
+    enabled: !!selectedTicket?.id && showTicketConversationDialog
+  });
+
+  const sendTicketReplyMutation = useMutation({
+    mutationFn: async (message: string) => {
+      if (!selectedTicket) return;
+      const res = await apiRequest('POST', `/api/support/tickets/${selectedTicket.id}/messages`, { message });
+      return res.json();
+    },
+    onSuccess: () => {
+      setTicketReply('');
+      refetchTicketMessages();
+      toast({ title: t('support.replySent', 'Reply Sent'), description: t('support.replySentDesc', 'Your reply has been sent to our support team.') });
+    },
+    onError: () => {
+      toast({ title: t('common.error', 'Error'), description: t('support.replyError', 'Failed to send reply. Please try again.'), variant: "destructive" });
+    }
+  });
+
   const [ticketQrExpanded, setTicketQrExpanded] = React.useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
   const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
@@ -733,6 +760,22 @@ export default function ProfilePage() {
     }
   };
 
+  // Update wishlist item mutation
+  const updateWishlistMutation = useMutation({
+    mutationFn: async ({ itemId, updates }: { itemId: number; updates: any }) => {
+      const res = await apiRequest('PATCH', `/api/wishlists/${itemId}`, updates);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+      toast({ title: "Wishlist item updated" });
+      setShowWishlistDialog(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update wishlist item.", variant: "destructive" });
+    }
+  });
+
   // Remove wishlist item mutation
   const removeWishlistMutation = useMutation({
     mutationFn: async (itemId: number) => {
@@ -1235,6 +1278,59 @@ export default function ProfilePage() {
                       ))
                     ) : (
                       <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingFriendRequests', 'No pending friend requests')}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Sent Friend Requests */}
+              <Card data-testid="sent-friend-requests-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <Send className="h-6 w-6 text-blue-500" />
+                      {sentRequests.length > 0 && (
+                        <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
+                          {sentRequests.length}
+                        </Badge>
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{t('profile.sentFriendRequests', 'Sent Friend Requests')}</CardTitle>
+                      <CardDescription>{sentRequests.length} {t('orders.pending', 'pending')}</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {sentRequests.length > 0 ? (
+                      sentRequests.slice(0, 2).map((req: any) => (
+                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8">
+                              {req.addresseeProfilePicture ? (
+                                <img src={req.addresseeProfilePicture} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <AvatarFallback className="text-xs">
+                                  {(req.addresseeFullName || req.addresseeUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
+                                </AvatarFallback>
+                              )}
+                            </Avatar>
+                            <span className="text-sm font-medium">{req.addresseeFullName || req.addresseeUsername}</span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => cancelFriendRequest(req.id)}
+                            disabled={isCancelling}
+                          >
+                            {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : t('common.cancel', 'Cancel')}
+                          </Button>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noSentFriendRequests', 'No sent friend requests')}</p>
                     )}
                   </div>
                 </CardContent>
@@ -2123,7 +2219,14 @@ export default function ProfilePage() {
                   <div className="space-y-2">
                     <h4 className="text-sm font-medium text-muted-foreground">{t('profile.tickets', 'My Tickets')}</h4>
                     {supportTickets.map((ticket: any) => (
-                      <div key={ticket.id} className="flex items-center justify-between p-3 rounded-lg border">
+                      <div 
+                        key={ticket.id} 
+                        className="flex items-center justify-between p-3 rounded-lg border cursor-pointer hover:bg-accent transition-colors"
+                        onClick={() => {
+                          setSelectedTicket(ticket);
+                          setShowTicketConversationDialog(true);
+                        }}
+                      >
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{ticket.subject || ticket.message?.substring(0, 50)}</p>
                           <p className="text-xs text-muted-foreground">
@@ -2215,6 +2318,89 @@ export default function ProfilePage() {
                     {t('common.submit', 'Submit Ticket')}
                   </Button>
                 </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            {/* Ticket Conversation Dialog */}
+            <Dialog open={showTicketConversationDialog} onOpenChange={setShowTicketConversationDialog}>
+              <DialogContent className="max-w-md flex flex-col h-[80vh]">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5" />
+                    {selectedTicket?.subject || t('support.ticketDetails', 'Ticket Details')}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {t('support.ticketId', 'Ticket #')}{selectedTicket?.id} • {selectedTicket?.status}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="flex-1 overflow-hidden flex flex-col">
+                  <ScrollArea className="flex-1 p-2 border rounded-md bg-muted/30">
+                    <div className="space-y-4 p-2">
+                      {/* Original Message */}
+                      <div className="flex justify-start">
+                        <div className="max-w-[85%] rounded-lg p-3 bg-muted">
+                          <p className="text-xs font-semibold text-muted-foreground mb-1">{user?.fullName || user?.username}</p>
+                          <p className="text-sm">{selectedTicket?.message}</p>
+                          {selectedTicket?.createdAt && (
+                            <p className="text-[10px] opacity-70 mt-1 text-right">
+                              {format(new Date(selectedTicket.createdAt), 'MMM d, h:mm a')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Messages List */}
+                      {loadingTicketMessages ? (
+                        <div className="flex justify-center py-4">
+                          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        </div>
+                      ) : ticketMessages.length > 0 ? (
+                        ticketMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={`flex ${msg.senderRole === 'AGENT' || msg.senderRole === 'SUPPORT' ? 'justify-start' : 'justify-end'}`}
+                          >
+                            <div className={`max-w-[85%] rounded-lg p-3 ${
+                              msg.senderRole === 'AGENT' || msg.senderRole === 'SUPPORT'
+                                ? 'bg-primary text-primary-foreground' 
+                                : 'bg-muted'
+                            }`}>
+                              <p className="text-[10px] font-semibold mb-1 opacity-70">
+                                {msg.senderRole === 'AGENT' || msg.senderRole === 'SUPPORT' ? t('support.agent', 'Support Agent') : (user?.fullName || user?.username)}
+                              </p>
+                              <p className="text-sm">{msg.message}</p>
+                              <p className="text-[10px] opacity-70 mt-1 text-right">
+                                {format(new Date(msg.createdAt), 'h:mm a')}
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      ) : null}
+                    </div>
+                  </ScrollArea>
+
+                  {selectedTicket?.status !== 'CLOSED' && selectedTicket?.status !== 'RESOLVED' && (
+                    <div className="mt-4 space-y-2">
+                      <Textarea
+                        placeholder={t('support.typeReply', 'Type your reply...')}
+                        value={ticketReply}
+                        onChange={(e) => setTicketReply(e.target.value)}
+                        className="min-h-[80px] resize-none"
+                      />
+                      <div className="flex justify-end">
+                        <Button 
+                          onClick={() => sendTicketReplyMutation.mutate(ticketReply)}
+                          disabled={!ticketReply.trim() || sendTicketReplyMutation.isPending}
+                          size="sm"
+                        >
+                          {sendTicketReplyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Send className="h-4 w-4 mr-2" />}
+                          {t('support.sendReply', 'Send Reply')}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </DialogContent>
             </Dialog>
 
@@ -2548,15 +2734,29 @@ export default function ProfilePage() {
               <div className="flex gap-2 pt-2">
                 <Button 
                   className="flex-1"
-                  onClick={() => { toast({ title: "Wishlist item updated" }); setShowWishlistDialog(false); }}
+                  onClick={() => {
+                    if (selectedWishlistItem) {
+                      updateWishlistMutation.mutate({
+                        itemId: selectedWishlistItem.id,
+                        updates: { notes: wishlistNote, priority: wishlistPriority }
+                      });
+                    }
+                  }}
+                  disabled={updateWishlistMutation.isPending}
                 >
-                  {t('profile.saveChanges', 'Save Changes')}
+                  {updateWishlistMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('profile.saveChanges', 'Save Changes')}
                 </Button>
                 <Button 
                   variant="destructive"
-                  onClick={() => { toast({ title: t('profile.wishlistItemRemoved', 'Wishlist item removed') }); setShowWishlistDialog(false); }}
+                  onClick={() => {
+                    if (selectedWishlistItem) {
+                      removeWishlistMutation.mutate(selectedWishlistItem.id);
+                      setShowWishlistDialog(false);
+                    }
+                  }}
+                  disabled={removeWishlistMutation.isPending}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  {removeWishlistMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 </Button>
               </div>
             </div>

@@ -38,6 +38,7 @@ const serviceSchema = z.object({
   staffMembers: z.array(z.string()).default([]),
   requirements: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
+  imageUrl: z.string().optional(),
   maxParticipants: z.coerce.number().int().min(1, "Must allow at least 1 participant").optional(),
   equipment: z.array(z.string()).default([]),
   location: z.enum(["IN_STORE", "ON_SITE", "VIRTUAL"]).default("IN_STORE"),
@@ -67,6 +68,7 @@ interface ServiceUploadFormProps {
 
 export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newRequirement, setNewRequirement] = useState("");
   const [newEquipment, setNewEquipment] = useState("");
   const { toast } = useToast();
@@ -84,6 +86,7 @@ export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
       staffMembers: [],
       requirements: [],
       tags: [],
+      imageUrl: "",
       equipment: [],
       location: "IN_STORE",
       depositRequired: false,
@@ -126,6 +129,45 @@ export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', businessId.toString());
+
+      try {
+        const response = await fetch('/api/upload/service', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error('Upload failed');
+        }
+
+        const data = await response.json();
+        form.setValue("imageUrl", data.url);
+        setImageUploadKey(prev => prev + 1);
+        toast({
+          title: "Image Uploaded",
+          description: "Service image uploaded successfully.",
+        });
+      } catch (error) {
+        toast({
+          title: "Upload Failed",
+          description: "Could not upload service image.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const removeImage = () => {
+    form.setValue("imageUrl", "");
   };
 
   const addTag = (tag: string) => {
@@ -181,6 +223,36 @@ export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Service Image */}
+        <div className="space-y-3">
+          <FormLabel>Service Image</FormLabel>
+          <Input
+            key={imageUploadKey}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileUpload}
+            className="cursor-pointer"
+          />
+          {form.watch("imageUrl") && (
+            <div className="relative w-32 aspect-square rounded-md overflow-hidden border group">
+              <img
+                src={form.watch("imageUrl")}
+                alt="Service"
+                className="w-full h-full object-cover"
+              />
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                onClick={removeImage}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+
         {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField

@@ -138,7 +138,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     });
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
@@ -149,16 +149,43 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     }
 
     const filesToProcess = Array.from(files).slice(0, remaining);
-    filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
+    
+    for (const file of filesToProcess) {
+      const uploadFormData = new FormData();
+      uploadFormData.append('file', file);
+      uploadFormData.append('businessId', businessId.toString());
+      
+      let type = 'general';
+      if (businessType === 'RESTAURANT') type = 'menu-item';
+      else if (businessType === 'SHOP') type = 'product';
+      else if (businessType === 'SERVICE') type = 'service';
+      
+      uploadFormData.append('type', type);
+
+      try {
+        const response = await fetch(`/api/upload/${type}`, {
+          method: 'POST',
+          body: uploadFormData,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error('Upload failed');
+        }
+
+        const data = await response.json();
         setFormData((prev) => ({
           ...prev,
-          imageUrls: [...prev.imageUrls, reader.result as string]
+          imageUrls: [...prev.imageUrls, data.url]
         }));
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (error) {
+        toast({ 
+          title: "Upload failed", 
+          description: "Could not upload image", 
+          variant: "destructive" 
+        });
+      }
+    }
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";

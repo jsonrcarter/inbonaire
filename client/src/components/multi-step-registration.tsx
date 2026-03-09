@@ -190,12 +190,12 @@ export default function MultiStepRegistration({
     step1Form.setValue("makeId", id);
   };
 
-  // Check if ID is available (mock function - would be real API call)
+  // Check if ID is available via real API call
   const checkIdAvailability = async (id: string) => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 500));
-    // For demo, return true if ID doesn't start with '1'
-    return !id.startsWith('1');
+    const res = await fetch(`/api/check-id-availability?id=${encodeURIComponent(id)}`);
+    if (!res.ok) return true; // allow on error to avoid blocking registration
+    const data = await res.json();
+    return data.available === true;
   };
 
   // Handle next step

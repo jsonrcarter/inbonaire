@@ -456,50 +456,81 @@ export function PaymentDialog({
     if (!validatePayment()) return;
     
     setIsProcessing(true);
-    await new Promise(resolve => setTimeout(resolve, 1500));
     
-    const finalPaymentMethod = poolPaymentMode ? 'pool' : paymentMethod;
-    
-    const paymentData: PaymentData = {
-      paymentMethod: finalPaymentMethod,
-      orderId: orderId || orderInfo?.orderId,
-      tableNumber: tableInfo?.tableNumber,
-      amount: subtotal,
-      tip: tipAmount,
-      total,
-      transactionFee,
-      transactionFeeRate,
-      transactionFeePaidBy: isOnlineOrder ? 'consumer' : 'business',
-      change: paymentMethod === 'cash' ? change : undefined,
-      cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
-      receiptType: emitReceipt ? receiptType : 'none',
-      receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
-      timestamp: new Date(),
-      transactionId: paymentMethod === 'wallet' ? walletTransactionId : generateTransactionId(),
-      inviteCode: poolPaymentMode ? inviteCode : undefined,
-      poolMembers: poolPaymentMode ? poolMembers : undefined,
-    };
-    
-    setIsProcessing(false);
-    
-    if (poolPaymentMode) {
+    try {
+      const finalPaymentMethod = poolPaymentMode ? 'pool' : paymentMethod;
+      let transactionId = generateTransactionId();
+
+      if (finalPaymentMethod === 'wallet') {
+        if (!consumerWalletInfo) {
+          throw new Error("No consumer selected for wallet payment");
+        }
+
+        const response = await apiRequest('POST', '/api/wallet/charge', {
+          consumerId: consumerWalletInfo.userId,
+          amount: total,
+          description: `Payment to ${businessName}`
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Wallet payment failed');
+        }
+
+        const result = await response.json();
+        transactionId = result.transactionId;
+      } else {
+        // Keep the fake timer for non-digital payments (cash, card in POS)
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+
+      const paymentData: PaymentData = {
+        paymentMethod: finalPaymentMethod,
+        orderId: orderId || orderInfo?.orderId,
+        tableNumber: tableInfo?.tableNumber,
+        amount: subtotal,
+        tip: tipAmount,
+        total,
+        transactionFee,
+        transactionFeeRate,
+        transactionFeePaidBy: isOnlineOrder ? 'consumer' : 'business',
+        change: paymentMethod === 'cash' ? change : undefined,
+        cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
+        receiptType: emitReceipt ? receiptType : 'none',
+        receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+        timestamp: new Date(),
+        transactionId,
+        inviteCode: poolPaymentMode ? inviteCode : undefined,
+        poolMembers: poolPaymentMode ? poolMembers : undefined,
+      };
+      
+      if (poolPaymentMode) {
+        toast({
+          title: "Pool Share Successful",
+          description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}`,
+        });
+      } else if (paymentMethod === 'wallet') {
+        toast({
+          title: "Payment Successful",
+          description: `${formatCurrency(total)} charged to ${consumerWalletInfo?.displayName}'s inWallet`,
+        });
+      } else {
+        toast({
+          title: "Payment Successful",
+          description: `${formatCurrency(total)} paid via ${paymentMethod}`,
+        });
+      }
+      
+      onPaymentComplete(paymentData);
+    } catch (error: any) {
       toast({
-        title: "Pool Share Successful",
-        description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}`,
+        title: "Payment Failed",
+        description: error.message || "An error occurred while processing the payment",
+        variant: "destructive"
       });
-    } else if (paymentMethod === 'wallet') {
-      toast({
-        title: "Payment Successful",
-        description: `${formatCurrency(total)} charged to ${consumerWalletInfo?.displayName}'s inWallet`,
-      });
-    } else {
-      toast({
-        title: "Payment Successful",
-        description: `${formatCurrency(total)} paid via ${paymentMethod}`,
-      });
+    } finally {
+      setIsProcessing(false);
     }
-    
-    onPaymentComplete(paymentData);
   };
 
   const handleBiometricVerify = () => {

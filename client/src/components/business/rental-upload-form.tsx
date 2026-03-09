@@ -56,6 +56,7 @@ const createRentalSchema = (t: (key: string, fallback: string) => string) => z.o
   minRentalDays: z.coerce.number().int().min(1).default(1),
   maxRentalDays: z.coerce.number().int().min(1).optional(),
   quantity: z.coerce.number().int().min(1).default(1),
+  imageUrl: z.string().optional(),
   rules: z.string().optional(),
   isAvailable: z.boolean().default(true),
 });
@@ -96,12 +97,14 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
       insuranceIncluded: false,
       minRentalDays: 1,
       quantity: 1,
+      imageUrl: "",
       isAvailable: true,
       rules: "",
       location: "",
     },
   });
 
+  const [imageUploadKey, setImageUploadKey] = useState(0);
   const watchCategory = form.watch("category");
 
   const createRentalMutation = useMutation({
@@ -141,6 +144,45 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
     }
   };
 
+  const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', businessId.toString());
+
+      try {
+        const response = await fetch('/api/upload/rental', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error('Upload failed');
+        }
+
+        const data = await response.json();
+        form.setValue("imageUrl", data.url);
+        setImageUploadKey(prev => prev + 1);
+        toast({
+          title: t('common.success', 'Success'),
+          description: t('business.rental.imageUploaded', 'Rental image uploaded successfully.'),
+        });
+      } catch (error) {
+        toast({
+          title: t('common.error', 'Error'),
+          description: t('business.rental.uploadFailed', 'Could not upload rental image.'),
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const removeImage = () => {
+    form.setValue("imageUrl", "");
+  };
+
   const toggleFeature = (feature: string) => {
     setSelectedFeatures(prev => 
       prev.includes(feature) ? prev.filter(f => f !== feature) : [...prev, feature]
@@ -159,6 +201,36 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Rental Image */}
+        <div className="space-y-3">
+          <FormLabel>{t('business.rental.rentalImage', 'Rental Image')}</FormLabel>
+          <Input
+            key={imageUploadKey}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileUpload}
+            className="cursor-pointer"
+          />
+          {form.watch("imageUrl") && (
+            <div className="relative w-32 aspect-square rounded-md overflow-hidden border group">
+              <img
+                src={form.watch("imageUrl")}
+                alt="Rental"
+                className="w-full h-full object-cover"
+              />
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                onClick={removeImage}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
