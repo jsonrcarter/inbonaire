@@ -277,14 +277,38 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   };
 
   // For adding a new item
-  const onAddItem = (values: ItemFormValues) => {
-    console.log("Adding new item:", values);
-    toast({
-      title: t('business.inventory.itemAdded', 'Item Added'),
-      description: `${values.name} ${t('business.inventory.addedToInventory', 'has been added to inventory')}`,
-    });
-    setShowAddItemDialog(false);
-    addItemForm.reset();
+  const onAddItem = async (values: ItemFormValues) => {
+    try {
+      await apiRequest('/api/business/inventory', {
+        method: 'POST',
+        body: JSON.stringify({
+          businessId: businessId,
+          name: values.name,
+          category: values.category,
+          currentStock: values.quantity,
+          minStockThreshold: values.reorderPoint || 0,
+          unit: values.unit,
+          supplier: values.supplier,
+          barcode: values.barcode,
+          price: (values.price || 0).toString()
+        })
+      });
+
+      toast({
+        title: t('business.inventory.itemAdded', 'Item Added'),
+        description: `${values.name} ${t('business.inventory.addedToInventory', 'has been added to inventory')}`,
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+      setShowAddItemDialog(false);
+      addItemForm.reset();
+    } catch (error) {
+      toast({
+        title: t('business.inventory.addFailed', 'Failed to add item'),
+        description: error instanceof Error ? error.message : t('common.errorOccurred', 'An error occurred'),
+        variant: 'destructive'
+      });
+    }
   };
 
   // Handle showing passcode dialog before add item dialog

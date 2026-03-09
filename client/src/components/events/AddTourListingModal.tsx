@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useUpload } from '@/hooks/use-upload';
 import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload } from 'lucide-react';
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
@@ -69,26 +70,41 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
   onPhotosChange: (photos: string[]) => void;
   maxPhotos?: number;
 }) {
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const { uploadFile, isUploading } = useUpload();
+  const { toast } = useToast();
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
     const remainingSlots = maxPhotos - photos.length;
     const filesToProcess = Array.from(files).slice(0, remainingSlots);
     const newPhotos: string[] = [];
-    let processed = 0;
 
-    filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        newPhotos.push(reader.result as string);
-        processed++;
-        if (processed === filesToProcess.length) {
-          onPhotosChange([...photos, ...newPhotos].slice(0, maxPhotos));
+    for (const file of filesToProcess) {
+      try {
+        const result = await uploadFile(file);
+        if (result?.objectPath) {
+          // The useUpload hook returns the full URL in some implementations, 
+          // but we usually want the publicly accessible URL.
+          // In this project, uploadURL is the PUT URL, and objectPath is the key.
+          // Looking at use-upload.ts, it returns { uploadURL, objectPath, metadata }
+          // We need to construct the public URL or the hook might provide it.
+          // Most of the time in this project, we use the storage URL.
+          newPhotos.push(result.uploadURL.split('?')[0]); // Fallback if no public URL
         }
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (error: any) {
+        toast({
+          title: "Upload failed",
+          description: error.message,
+          variant: "destructive"
+        });
+      }
+    }
+
+    if (newPhotos.length > 0) {
+      onPhotosChange([...photos, ...newPhotos].slice(0, maxPhotos));
+    }
     e.target.value = '';
   };
 
@@ -129,15 +145,22 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
         ))}
         
         {photos.length < maxPhotos && (
-          <label className="h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors">
-            <Upload className="h-5 w-5 text-muted-foreground mb-1" />
-            <span className="text-xs text-muted-foreground">Add Photo</span>
+          <label className="h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors relative">
+            {isUploading ? (
+              <Loader2 className="h-5 w-5 text-primary animate-spin" />
+            ) : (
+              <>
+                <Upload className="h-5 w-5 text-muted-foreground mb-1" />
+                <span className="text-xs text-muted-foreground">Add Photo</span>
+              </>
+            )}
             <input
               type="file"
               accept="image/*"
               multiple
               onChange={handleFileUpload}
               className="hidden"
+              disabled={isUploading}
             />
           </label>
         )}

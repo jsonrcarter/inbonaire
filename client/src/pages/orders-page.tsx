@@ -666,20 +666,11 @@ export default function OrdersPage() {
         <Badge variant="secondary">{allTabs.length} {t('orders.open', 'Open')}</Badge>
       </div>
       
-      {!hasRealTabs && (
-        <div className="text-xs text-muted-foreground mb-2 p-2 bg-muted/50 rounded-lg">
-          <div className="flex items-center gap-1 mb-1">
-            <Badge variant="outline" className="text-xs">{t('orders.previewMode', 'Preview Mode')}</Badge>
-          </div>
-          <span>{t('orders.demoTabsDesc', 'Demo tabs shown for preview. Create a real tab via checkout to see it here.')}</span>
-        </div>
-      )}
-      
       {allTabs.length === 0 ? (
         <Card>
           <CardContent className="text-center py-8">
             <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-20" />
-            <p className="text-muted-foreground">{t('orders.noActiveTabs', 'No active tabs')}</p>
+            <p className="text-muted-foreground">{t('orders.noSavedTabs', 'No saved tabs yet')}</p>
             <p className="text-sm text-muted-foreground mt-1">
               {t('orders.startTabDesc', 'Start a tab at any participating restaurant or bar')}
             </p>
@@ -688,7 +679,7 @@ export default function OrdersPage() {
       ) : (
         <div className="space-y-3">
           {allTabs.map((tab) => (
-            <Card key={tab.id} className={`border-blue-200 dark:border-blue-800 ${!hasRealTabs ? 'opacity-75' : ''}`}>
+            <Card key={tab.id} className="border-blue-200 dark:border-blue-800">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-3">
                   <div>
@@ -698,7 +689,6 @@ export default function OrdersPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {!hasRealTabs && <Badge variant="outline" className="text-xs">{t('orders.demo', 'Demo')}</Badge>}
                     <Badge className="bg-blue-500">{t('orders.active', 'Active')}</Badge>
                   </div>
                 </div>

@@ -408,9 +408,10 @@ export default function EnhancedRegistration({
 
   // Handle final submission
   const handleSubmit = async () => {
-    const { makeId, confirmPassword, ...rest } = formData;
+    const { makeId, confirmPassword, password, ...rest } = formData;
     const registrationData = {
       ...rest,
+      password: password || step1Form.getValues().password,
       profileNumber: makeId,
       country: "bq",
       accountType: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
@@ -428,8 +429,9 @@ export default function EnhancedRegistration({
   // Save form data to localStorage for persistence
   useEffect(() => {
     if (isOpen && Object.keys(formData).length > 0) {
+      const { password, confirmPassword, ...safeFormData } = formData;
       localStorage.setItem('registrationFormData', JSON.stringify({
-        formData,
+        formData: safeFormData,
         currentStep,
         accountType
       }));

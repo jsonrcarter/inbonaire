@@ -99,24 +99,18 @@ const formatCurrency = (amount: number): string => {
 };
 
 const generateTransactionId = (): string => {
-  return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+  // This is a temporary fallback, real ID should come from server
+  return `TXN-PENDING-${Date.now()}`;
 };
 
 const generateWalletTransactionId = (): string => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let result = 'WB-';
-  for (let i = 0; i < 5; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
+  // This is a temporary fallback, real ID should come from server
+  return `WB-PENDING-${Date.now()}`;
 };
 
 const generateInviteCode = (): string => {
-  const digits = Math.floor(1000 + Math.random() * 9000).toString();
-  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));
-  const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));
-  return `${digits}${letter1}${letter2}`;
+  // This is a temporary fallback, real code should come from server
+  return 'PENDING';
 };
 
 const calculateTransactionFee = (amount: number, isOnline: boolean): { fee: number; rate: string } => {

@@ -153,13 +153,6 @@ interface PaymentDialogProps {
   toast: ReturnType<typeof useToast>['toast'];
 }
 
-const menuCategories = [
-  { id: 'starters', name: 'Starters', icon: '🥗' },
-  { id: 'mains', name: 'Main Course', icon: '🍽️' },
-  { id: 'seafood', name: 'Seafood', icon: '🦞' },
-  { id: 'desserts', name: 'Desserts', icon: '🍰' },
-  { id: 'drinks', name: 'Drinks', icon: '🍹' },
-];
 
 // ============================================================================
 // UTILITY FUNCTIONS
@@ -994,74 +987,128 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     return newInviteData;
   };
 
+  const createReservationMutation = useMutation({
+    mutationFn: async (reservationData: any) => {
+      const res = await apiRequest("POST", "/api/reservations", reservationData);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to create reservation");
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      const reservationId = data.id;
+      const newReservation: Reservation = {
+        id: reservationId,
+        name: reservationName,
+        phone: reservationPhone,
+        email: reservationEmail || undefined,
+        date: reservationDate,
+        time: reservationTime,
+        partySize: reservationPartySize,
+        table: reservationTable as Table | undefined,
+        notes: reservationNotes || undefined,
+        status: 'confirmed',
+        createdAt: new Date()
+      };
+
+      setReservations([...reservations, newReservation]);
+      generateInviteCodes('', reservationId);
+      setShowInviteDialog(true);
+      setShowReservationDialog(false);
+      toast({ 
+        title: t('pos.reservationCreated', 'Reservation Created'), 
+        description: `${t('pos.reservation', 'Reservation')} ${reservationId} ${t('pos.hasBeenCreatedFor', 'has been created for')} ${reservationName}` 
+      });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: t('pos.reservationError', 'Reservation Error'), 
+        description: error.message, 
+        variant: "destructive" 
+      });
+    }
+  });
+
   const handleCreateReservation = () => {
     if (!reservationName || !reservationPhone || !reservationDate || !reservationTime) {
       toast({ title: t('pos.missingInformation', 'Missing Information'), description: t('pos.fillRequiredFields', 'Please fill in all required fields for the reservation.'), variant: "destructive" });
       return;
     }
 
-    const reservationId = `RES-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newReservation: Reservation = {
-      id: reservationId,
-      name: reservationName,
-      phone: reservationPhone,
-      email: reservationEmail || undefined,
-      date: reservationDate,
-      time: reservationTime,
+    createReservationMutation.mutate({
+      businessId: business.id,
+      customerName: reservationName,
+      customerPhone: reservationPhone,
+      customerEmail: reservationEmail,
+      reservationDate: reservationDate,
+      reservationTime: reservationTime,
       partySize: reservationPartySize,
-      table: reservationTable as Table | undefined,
-      notes: reservationNotes || undefined,
-      status: 'confirmed',
-      createdAt: new Date()
-    };
-
-    setReservations([...reservations, newReservation]);
-    generateInviteCodes('', reservationId);
-    setShowInviteDialog(true);
-    setShowReservationDialog(false);
-    toast({ title: t('pos.reservationCreated', 'Reservation Created'), description: `${t('pos.reservation', 'Reservation')} ${reservationId} ${t('pos.hasBeenCreatedFor', 'has been created for')} ${reservationName}` });
+      tableId: reservationTable?.id,
+      notes: reservationNotes,
+      status: 'CONFIRMED'
+    });
   };
 
-  const handleCheckout = () => {
-    if (cart.length === 0) {
-      toast({ title: t('pos.emptyOrder', 'Empty Order'), description: t('pos.addItemsBeforeCheckout', 'Please add items to the order before proceeding to checkout.'), variant: "destructive" });
-      return;
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      const res = await apiRequest("POST", "/api/orders", orderData);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to create order");
+      }
+      return res.json();
+    },
+    onSuccess: (data, variables) => {
+      const orderId = data.id;
+      if (orderType === 'dine-in' && selectedTable) {
+        generateInviteCodes(orderId);
+        setShowInviteDialog(true);
+      }
+
+      toast({ 
+        title: t('pos.orderCompleted', 'Order Completed'), 
+        description: `${t('pos.order', 'Order')} ${orderId} ${t('pos.processedSuccessfully', 'has been processed successfully.')}` 
+      });
+      
+      if (orderType !== 'dine-in' || !selectedTable) {
+        resetOrder();
+      }
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: t('pos.orderError', 'Order Error'), 
+        description: error.message, 
+        variant: "destructive" 
+      });
     }
-    if (orderType === 'dine-in' && !selectedTable) {
-      toast({ title: t('pos.tableRequired', 'Table Required'), description: t('pos.selectTableForDineIn', 'Please select a table for dine-in orders.'), variant: "destructive" });
-      return;
-    }
-    if (orderType === 'pickup' && (!customerName || !customerPhone)) {
-      toast({ title: t('pos.customerInfoRequired', 'Customer Information Required'), description: t('pos.provideNameAndPhone', 'Please provide customer name and phone for pickup.'), variant: "destructive" });
-      return;
-    }
-    setShowPaymentDialog(true);
-  };
+  });
 
   const handlePaymentComplete = (paymentData: PaymentData) => {
     setLastPaymentData(paymentData);
-    const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
-    if (orderType === 'dine-in' && selectedTable) {
-      generateInviteCodes(orderId);
-      setShowInviteDialog(true);
-    }
-
-    console.log("Order completed:", {
-      orderId,
-      orderType,
-      tableNumber: selectedTable?.tableNumber,
-      customerName,
-      customerPhone,
-      items: cart,
-      subtotal: calculateSubtotal(),
-      payment: paymentData
-    });
-
-    toast({ title: t('pos.orderCompleted', 'Order Completed'), description: `${t('pos.order', 'Order')} ${orderId} ${t('pos.processedSuccessfully', 'has been processed successfully.')}` });
     
-    if (orderType !== 'dine-in' || !selectedTable) {
-      resetOrder();
-    }
+    const orderData = {
+      businessId: business.id,
+      customerId: null,
+      items: cart.map(item => ({
+        itemId: item.id,
+        name: item.name,
+        price: item.price.toString(),
+        quantity: item.quantity,
+        notes: item.notes
+      })),
+      subtotal: calculateSubtotal().toFixed(2),
+      tax: (calculateSubtotal() * (business?.taxRate ? parseFloat(business.taxRate) : 0.06)).toFixed(2),
+      totalAmount: (calculateSubtotal() * (1 + (business?.taxRate ? parseFloat(business.taxRate) : 0.06))).toFixed(2),
+      paymentMethod: paymentData.paymentMethod,
+      orderType: 'RESTAURANT_POS',
+      customerName: customerName || null,
+      customerPhone: customerPhone || null,
+      tableNumber: selectedTable?.tableNumber || null,
+      status: 'COMPLETED'
+    };
+
+    createOrderMutation.mutate(orderData);
   };
 
   const resetOrder = () => {

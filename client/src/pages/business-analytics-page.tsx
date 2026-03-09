@@ -174,19 +174,48 @@ export default function BusinessAnalyticsPage() {
   };
   
   const exportToCSV = () => {
-    const headers = ['Date', 'Order ID', 'Total Amount', 'Items'];
-    const rows = orders.map(order => [
-      escapeCSV(new Date(order.createdAt).toLocaleDateString()),
-      escapeCSV(order.id),
-      escapeCSV(order.totalAmount || 0),
-      escapeCSV(order.items?.map((i: any) => i.name).join('; ') || '')
-    ]);
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const sections = [];
+
+    // Orders Section
+    sections.push(['ORDERS']);
+    sections.push(['Date', 'Order ID', 'Total Amount', 'Items']);
+    orders.forEach(order => {
+      sections.push([
+        escapeCSV(new Date(order.createdAt).toLocaleDateString()),
+        escapeCSV(order.id),
+        escapeCSV(order.totalAmount || 0),
+        escapeCSV(order.items?.map((i: any) => i.name).join('; ') || '')
+      ]);
+    });
+    sections.push([]); // Empty line
+
+    // Bookings Section
+    sections.push(['BOOKINGS']);
+    sections.push(['Date', 'Booking ID', 'Customer', 'Service', 'Status']);
+    bookings.forEach(booking => {
+      sections.push([
+        escapeCSV(new Date(booking.startTime).toLocaleDateString()),
+        escapeCSV(booking.id),
+        escapeCSV(booking.customerName || 'N/A'),
+        escapeCSV(booking.serviceName || 'N/A'),
+        escapeCSV(booking.status)
+      ]);
+    });
+    sections.push([]);
+
+    // Revenue Summary
+    sections.push(['REVENUE SUMMARY']);
+    sections.push(['Metric', 'Value']);
+    sections.push(['Total Revenue', totalRevenue.toFixed(2)]);
+    sections.push(['This Week Revenue', thisWeekTotal.toFixed(2)]);
+    sections.push(['This Month Revenue', thisMonthTotal.toFixed(2)]);
+
+    const csvContent = sections.map(row => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `analytics-${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `analytics-full-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

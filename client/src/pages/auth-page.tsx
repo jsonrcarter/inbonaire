@@ -312,66 +312,6 @@ export default function AuthPage() {
               </Link>
             </div>
             
-            {/* Legacy Password reset dialog (for Firebase users) */}
-            <Dialog open={resetPasswordOpen} onOpenChange={setResetPasswordOpen}>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Reset your password</DialogTitle>
-                  <DialogDescription>
-                    Enter your email address and we'll send you a link to reset your password.
-                  </DialogDescription>
-                </DialogHeader>
-                {resetPasswordSuccess ? (
-                  <div className="flex flex-col items-center py-6 text-center">
-                    <div className="rounded-full bg-green-100 p-3 mb-4">
-                      <Mail className="h-6 w-6 text-green-600" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-2">Check your inbox</h3>
-                    <p className="text-muted-foreground text-sm mb-4">
-                      We've sent a password reset link to {resetPasswordEmail}
-                    </p>
-                    <Button onClick={() => setResetPasswordOpen(false)} className="mt-2">
-                      Done
-                    </Button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center space-x-4 py-2">
-                      <div className="grid flex-1 gap-2">
-                        <Label htmlFor="reset-email" className="text-gray-800 dark:text-gray-100 font-medium">Email</Label>
-                        <Input
-                          id="reset-email"
-                          type="email"
-                          placeholder="Enter your email address"
-                          value={resetPasswordEmail}
-                          onChange={(e) => setResetPasswordEmail(e.target.value)}
-                          className="text-gray-900 dark:text-gray-100 placeholder:text-gray-600 dark:placeholder:text-gray-400 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter className="sm:justify-start">
-                      <Button
-                        type="button"
-                        onClick={handleResetPassword}
-                        disabled={isResettingPassword}
-                        className="w-full sm:w-auto relative overflow-hidden group transition-all hover:shadow-md"
-                      >
-                        <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white to-transparent opacity-0 group-hover:opacity-20 group-hover:animate-shimmer"></span>
-                        {isResettingPassword ? (
-                          <div className="flex items-center">
-                            <span className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
-                            <span>Sending...</span>
-                          </div>
-                        ) : (
-                          "Send reset link"
-                        )}
-                      </Button>
-                    </DialogFooter>
-                  </>
-                )}
-              </DialogContent>
-            </Dialog>
-
             {/* Social login buttons */}
             <div className="mt-6">
               <div className="relative">

@@ -113,13 +113,15 @@ const formatCurrency = (amount: number): string => {
   }).format(amount);
 };
 
-const generateTransactionId = (): string => {
-  return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-};
+  const generateTransactionId = (): string => {
+    // This is a temporary fallback, real ID should come from server
+    return `TXN-PENDING-${Date.now()}`;
+  };
 
-const generatePoolCode = (): string => {
-  return Math.random().toString(36).substring(2, 8).toUpperCase();
-};
+  const generatePoolCode = (): string => {
+    // This is a temporary fallback, real code should come from server
+    return 'PENDING';
+  };
 
 const MINIMUM_ORDER_AMOUNT = PRICING.MINIMUM_ORDER_AMOUNT;
 
@@ -150,6 +152,7 @@ export function CheckoutWizard({
   const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderData, setOrderData] = useState<any>(null);
+  const [transactionId, setTransactionId] = useState<string | null>(null);
   
   const [tipPercentage, setTipPercentage] = useState<number | null>(null);
   const [customTip, setCustomTip] = useState('');
@@ -470,6 +473,7 @@ export function CheckoutWizard({
       setBiometricVerified(false);
       setIsProcessing(false);
       setReceiptEmail(user?.email || '');
+      setTransactionId(null);
     }
   }, [open, user]);
   
@@ -896,6 +900,7 @@ export function CheckoutWizard({
       };
       
       setOrderData(order);
+      setTransactionId(transactionId);
       setOrderPlaced(true);
       setCurrentTab('receipt');
     } catch (error: any) {

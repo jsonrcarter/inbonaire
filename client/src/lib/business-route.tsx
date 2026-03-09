@@ -26,7 +26,7 @@ export function BusinessRoute({ component: Component, ...rest }: BusinessRoutePr
           return null;
         }
         
-        if (user.role !== "BUSINESS" && user.role !== "MANAGER") {
+        if (user.role !== "BUSINESS" && user.role !== "MANAGER" && user.role !== "STAFF") {
           navigate("/");
           return null;
         }

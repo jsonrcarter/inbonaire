@@ -111,18 +111,16 @@ export function BottomNavigation() {
             <span className={dotClass('/', 'browse')} />
           </Link>
 
-          {/* 6. Analytics - ONLY for SERVICE business type */}
-          {isServiceBusiness && (
-            <Link
-              href="/business-analytics"
-              className={linkClass('/business-analytics')}
-              data-testid="nav-analytics"
-            >
-              <BarChart3 className={iconClass('/business-analytics')} />
-              <span className="font-medium">{t('navigation.analytics', 'Analytics')}</span>
-              <span className={dotClass('/business-analytics')} />
-            </Link>
-          )}
+          {/* 6. Analytics - AVAILABLE for all business types */}
+          <Link
+            href="/business-analytics"
+            className={linkClass('/business-analytics')}
+            data-testid="nav-analytics"
+          >
+            <BarChart3 className={iconClass('/business-analytics')} />
+            <span className="font-medium">{t('navigation.analytics', 'Analytics')}</span>
+            <span className={dotClass('/business-analytics')} />
+          </Link>
         </div>
       </nav>
     );

@@ -45,7 +45,29 @@ export function AppHeader({
   const { user, logoutMutation } = useAuth();
   const { theme } = useTheme();
   const { t, language, setLanguage } = useLanguage();
-  const [hasNewMessages, setHasNewMessages] = useState(true);
+  const [hasNewMessages, setHasNewMessages] = useState(false);
+
+  // Fetch unread messages count
+  useEffect(() => {
+    if (user && user.role !== 'BUSINESS') {
+      const fetchUnreadCount = async () => {
+        try {
+          const res = await fetch('/api/messages/unread-count');
+          if (res.ok) {
+            const data = await res.json();
+            setHasNewMessages(data.count > 0);
+          }
+        } catch (error) {
+          console.warn('Error fetching unread count:', error);
+        }
+      };
+      
+      fetchUnreadCount();
+      const interval = setInterval(fetchUnreadCount, 30000); // Check every 30 seconds
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
@@ -134,7 +156,7 @@ export function AppHeader({
             <Button 
               variant="ghost" 
               size="sm"
-              onClick={() => navigate('/dashboard?tab=messages')}
+              onClick={() => navigate('/chat')}
               className={cn(
                 "text-foreground hover:bg-accent h-8 w-8 p-0 relative",
                 isVibrating && "animate-shake"

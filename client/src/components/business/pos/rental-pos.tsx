@@ -95,15 +95,6 @@ interface RentalCartItem {
   features: string[];
 }
 
-const assetCategories = [
-  { id: "all", name: "All Assets", icon: "📦" },
-  { id: "outdoor", name: "Outdoor Sports", icon: "🚴" },
-  { id: "water", name: "Water Sports", icon: "🏄" },
-  { id: "camping", name: "Camping", icon: "⛺" },
-  { id: "beach", name: "Beach", icon: "🏖️" },
-  { id: "vehicles", name: "Vehicles", icon: "🚗" },
-  { id: "equipment", name: "Equipment", icon: "🔧" }
-];
 
 export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const { toast } = useToast();
@@ -168,6 +159,37 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
     },
     enabled: !!business?.id
   });
+
+  const assetCategories = useMemo(() => {
+    const categories = new Set<string>();
+    categories.add("all");
+    assets.forEach(asset => {
+      if (asset.category) {
+        categories.add(asset.category);
+      }
+    });
+
+    return Array.from(categories).map(catId => {
+      if (catId === "all") return { id: "all", name: "All Assets", icon: "📦" };
+
+      const predefined = [
+        { id: "outdoor", name: "Outdoor Sports", icon: "🚴" },
+        { id: "water", name: "Water Sports", icon: "🏄" },
+        { id: "camping", name: "Camping", icon: "⛺" },
+        { id: "beach", name: "Beach", icon: "🏖️" },
+        { id: "vehicles", name: "Vehicles", icon: "🚗" },
+        { id: "equipment", name: "Equipment", icon: "🔧" }
+      ].find(p => p.id === catId);
+
+      if (predefined) return predefined;
+
+      return {
+        id: catId,
+        name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
+        icon: "📋"
+      };
+    });
+  }, [assets]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {

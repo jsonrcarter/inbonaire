@@ -46,6 +46,7 @@ try {
     
     console.log("Firebase initialized successfully");
   } else {
+    console.error("VITE_FIREBASE_API_KEY is not set. Firebase configuration missing. Social login features will be disabled.");
     console.warn("Firebase configuration missing. Social login features will be disabled.");
   }
 } catch (error) {

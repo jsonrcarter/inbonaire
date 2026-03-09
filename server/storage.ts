@@ -433,6 +433,12 @@ export interface IStorage {
   createMessage(message: InsertMessage): Promise<Message>;
   markMessageAsRead(id: number): Promise<Message>;
 
+  // Financial Analytics methods (Admin)
+  getWalletBalances(limit?: number, offset?: number): Promise<any[]>;
+  getRecentTransactions(limit?: number): Promise<any[]>;
+  getActivityLog(limit?: number, offset?: number): Promise<any[]>;
+  getSupportStats(): Promise<any>;
+
   // Business Analytics methods (inBonairePro)
   getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]>;
   getBusinessAnalyticsSummary(businessId: number): Promise<BusinessAnalytic | undefined>;
@@ -3495,11 +3501,115 @@ export class MemStorage implements IStorage {
   }
 
   async getBusinessAnalyticsByCategory(businessId: number): Promise<any> {
-    const analytics = Array.from(this.businessAnalytics.values())
-      .filter(a => a.businessId === businessId)
-      .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+    const ordersList = await db.select({
+      items: orders.items
+    })
+    .from(orders)
+    .where(and(eq(orders.businessId, businessId), eq(orders.status, 'COMPLETED')));
+    
+    const categoryPerformance: Record<string, { count: number, revenue: number }> = {};
+    
+    for (const order of ordersList) {
+      const items = order.items as any[];
+      if (!Array.isArray(items)) continue;
+      
+      for (const item of items) {
+        // Try to find the item in menuItems to get its category
+        const [menuItem] = await db.select({
+          categoryId: menuItems.categoryId
+        })
+        .from(menuItems)
+        .where(eq(menuItems.id, item.id));
 
-    return analytics?.categoryPerformance || {};
+        if (menuItem) {
+          const [category] = await db.select({
+            name: menuCategories.name
+          })
+          .from(menuCategories)
+          .where(eq(menuCategories.id, menuItem.categoryId));
+
+          const categoryName = category?.name || 'Uncategorized';
+          
+          if (!categoryPerformance[categoryName]) {
+            categoryPerformance[categoryName] = { count: 0, revenue: 0 };
+          }
+          
+          const quantity = item.quantity || 1;
+          const price = parseFloat(item.price?.toString() || '0');
+          
+          categoryPerformance[categoryName].count += quantity;
+          categoryPerformance[categoryName].revenue += quantity * price;
+        }
+      }
+    }
+    
+    return categoryPerformance;
+  }
+
+  // Financial Analytics methods (Admin)
+  async getWalletBalances(limit?: number, offset?: number): Promise<any[]> {
+    let query = db.select({
+      userId: users.id,
+      username: users.username,
+      walletBalance: users.walletBalance
+    })
+    .from(users)
+    .where(sql`CAST(${users.walletBalance} AS DECIMAL) > 0`)
+    .orderBy(desc(users.walletBalance));
+
+    if (limit) query = query.limit(limit) as any;
+    if (offset) query = query.offset(offset) as any;
+
+    return query;
+  }
+
+  async getRecentTransactions(limit: number = 50): Promise<any[]> {
+    return await db.select({
+      id: walletTransactions.id,
+      userId: walletTransactions.userId,
+      amount: walletTransactions.amount,
+      type: walletTransactions.type,
+      status: walletTransactions.status,
+      description: walletTransactions.description,
+      createdAt: walletTransactions.createdAt,
+      username: users.username
+    })
+    .from(walletTransactions)
+    .leftJoin(users, eq(walletTransactions.userId, users.id))
+    .orderBy(desc(walletTransactions.createdAt))
+    .limit(limit);
+  }
+
+  async getActivityLog(limit: number = 100, offset: number = 0): Promise<any[]> {
+    // If adminActivityLog table exists, use it
+    return await db.select().from(adminActivityLog)
+      .orderBy(desc(adminActivityLog.createdAt))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getSupportStats(): Promise<any> {
+    const allTickets = await db.select().from(supportTickets);
+    
+    const open = allTickets.filter(t => t.status === 'OPEN').length;
+    const resolved = allTickets.filter(t => t.status === 'RESOLVED' || t.status === 'CLOSED').length;
+    const pending = allTickets.filter(t => t.status === 'IN_PROGRESS' || t.status === 'PENDING').length;
+
+    const resolvedTickets = allTickets.filter(t => (t.status === 'RESOLVED' || t.status === 'CLOSED') && t.updatedAt);
+    const avgResponseTime = resolvedTickets.length > 0
+      ? resolvedTickets.reduce((acc, t) => {
+          const diff = new Date(t.updatedAt!).getTime() - new Date(t.createdAt).getTime();
+          return acc + diff;
+        }, 0) / resolvedTickets.length
+      : 0;
+
+    return {
+      open,
+      resolved,
+      pending,
+      avgResponseTimeMs: avgResponseTime,
+      total: allTickets.length
+    };
   }
 
   // RBAC Permission methods

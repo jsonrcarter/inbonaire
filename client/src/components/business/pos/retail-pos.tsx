@@ -93,22 +93,6 @@ interface CartItem {
   unit?: 'lb' | 'kg';
 }
 
-const scannableCategories = [
-  { id: "all", name: "All Products", icon: "📦" },
-  { id: "beverages", name: "Beverages", icon: "🥤" },
-  { id: "snacks", name: "Snacks", icon: "🍿" },
-  { id: "bakery", name: "Bakery", icon: "🍞" },
-  { id: "dairy", name: "Dairy", icon: "🥛" },
-  { id: "household", name: "Household", icon: "🧽" },
-  { id: "electronics", name: "Electronics", icon: "📱" },
-  { id: "pharmacy", name: "Pharmacy", icon: "💊" }
-];
-
-const weighableCategories = [
-  { id: "fruits", name: "Fruits", icon: "🍎" },
-  { id: "vegetables", name: "Vegetables", icon: "🥕" },
-  { id: "bulk", name: "Bulk Items", icon: "⚖️" }
-];
 
 
 export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
@@ -201,7 +185,40 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     }
   });
 
-  const allCategories = [...scannableCategories, ...weighableCategories];
+  const allCategories = useMemo(() => {
+    const categories = new Set<string>();
+    categories.add("all");
+    products.forEach(product => {
+      if (product.category) {
+        categories.add(product.category);
+      }
+    });
+
+    return Array.from(categories).map(catId => {
+      if (catId === "all") return { id: "all", name: "All Products", icon: "📦" };
+
+      const predefined = [
+        { id: "beverages", name: "Beverages", icon: "🥤" },
+        { id: "snacks", name: "Snacks", icon: "🍿" },
+        { id: "bakery", name: "Bakery", icon: "🍞" },
+        { id: "dairy", name: "Dairy", icon: "🥛" },
+        { id: "household", name: "Household", icon: "🧽" },
+        { id: "electronics", name: "Electronics", icon: "📱" },
+        { id: "pharmacy", name: "Pharmacy", icon: "💊" },
+        { id: "fruits", name: "Fruits", icon: "🍎" },
+        { id: "vegetables", name: "Vegetables", icon: "🥕" },
+        { id: "bulk", name: "Bulk Items", icon: "⚖️" }
+      ].find(p => p.id === catId);
+
+      if (predefined) return predefined;
+
+      return {
+        id: catId,
+        name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
+        icon: "🏷️"
+      };
+    });
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     return products.filter(product => {

@@ -140,12 +140,20 @@ export default function InWallet() {
     staleTime: 10000
   });
 
-  // Fetch real wallet transactions from API
-  const { data: apiTransactions = [], isLoading: isLoadingTransactions } = useQuery<APITransaction[]>({
-    queryKey: ['/api/wallet/transactions', user?.id],
+  // Wallet transaction pagination state
+  const [txnOffset, setTxnOffset] = useState(0);
+  const TXN_LIMIT = 20;
+
+  // Fetch real wallet transactions from API with pagination
+  const { data: transactionResponse, isLoading: isLoadingTransactions, isFetching: isFetchingTransactions } = useQuery<{
+    transactions: APITransaction[];
+    hasMore: boolean;
+    total: number;
+  }>({
+    queryKey: ['/api/wallet/transactions', user?.id, txnOffset],
     queryFn: async () => {
-      if (!user?.id) return [];
-      const res = await fetch(`/api/wallet/transactions/${user.id}`, { credentials: 'include' });
+      if (!user?.id) return { transactions: [], hasMore: false, total: 0 };
+      const res = await fetch(`/api/wallet/transactions/${user.id}?limit=${TXN_LIMIT}&offset=${txnOffset}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch transactions');
       return res.json();
     },
@@ -153,17 +161,36 @@ export default function InWallet() {
     staleTime: 10000
   });
 
-  // Convert API transactions to component format
-  const transactions: Transaction[] = apiTransactions.map((tx) => ({
-    id: tx.id,
-    type: tx.type === 'TOPUP' ? 'topup' : 
-          tx.type === 'REFUND' ? 'refund' : 
-          tx.type === 'PAYMENT' || tx.type === 'PURCHASE' ? 'payment' : 'split_payment',
-    amount: tx.amount,
-    description: tx.description || 'Transaction',
-    date: new Date(tx.timestamp),
-    status: tx.status?.toLowerCase() as 'completed' | 'pending' | 'failed' || 'completed'
-  }));
+  const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
+
+  useEffect(() => {
+    if (transactionResponse?.transactions) {
+      const newTransactions: Transaction[] = transactionResponse.transactions.map((tx) => ({
+        id: tx.id,
+        type: tx.type === 'TOPUP' ? 'topup' : 
+              tx.type === 'REFUND' ? 'refund' : 
+              tx.type === 'PAYMENT' || tx.type === 'PURCHASE' ? 'payment' : 'split_payment',
+        amount: tx.amount,
+        description: tx.description || 'Transaction',
+        date: new Date(tx.timestamp),
+        status: tx.status?.toLowerCase() as 'completed' | 'pending' | 'failed' || 'completed'
+      }));
+
+      if (txnOffset === 0) {
+        setAllTransactions(newTransactions);
+      } else {
+        setAllTransactions(prev => {
+          const existingIds = new Set(prev.map(t => t.id));
+          const uniqueNew = newTransactions.filter(t => !existingIds.has(t.id));
+          return [...prev, ...uniqueNew];
+        });
+      }
+    }
+  }, [transactionResponse, txnOffset]);
+
+  const handleLoadMore = () => {
+    setTxnOffset(prev => prev + TXN_LIMIT);
+  };
 
   const walletBalance: WalletBalance = {
     available: walletBalanceData?.availableBalance ?? 0,
@@ -503,7 +530,7 @@ export default function InWallet() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {transactions.slice(0, 3).map((transaction) => (
+                {allTransactions.slice(0, 3).map((transaction) => (
                   <div key={transaction.id} className="flex items-center justify-between p-3 border rounded-lg">
                     <div className="flex items-center space-x-3">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
@@ -538,7 +565,7 @@ export default function InWallet() {
           <h2 className="text-lg font-semibold">Transaction History</h2>
           
           <div className="space-y-3">
-            {transactions.map((transaction) => (
+            {allTransactions.map((transaction) => (
               <Card key={transaction.id}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
@@ -579,6 +606,31 @@ export default function InWallet() {
                 </CardContent>
               </Card>
             ))}
+
+            {transactionResponse?.hasMore && (
+              <div className="flex justify-center py-4">
+                <Button 
+                  variant="outline" 
+                  onClick={handleLoadMore} 
+                  disabled={isFetchingTransactions}
+                >
+                  {isFetchingTransactions ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Load More'
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {!isLoadingTransactions && allTransactions.length === 0 && (
+              <div className="text-center py-8 text-gray-500">
+                No transactions found.
+              </div>
+            )}
           </div>
         </TabsContent>
 

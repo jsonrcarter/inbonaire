@@ -114,15 +114,6 @@ interface Booking {
   serviceName: string;
 }
 
-const serviceCategories = [
-  { id: "all", name: "All Services", icon: "📋" },
-  { id: "beauty", name: "Beauty & Wellness", icon: "💆" },
-  { id: "repair", name: "Repairs", icon: "🔧" },
-  { id: "cleaning", name: "Cleaning", icon: "🧹" },
-  { id: "consulting", name: "Consulting", icon: "💼" },
-  { id: "health", name: "Health", icon: "❤️" },
-  { id: "tech", name: "Tech Support", icon: "💻" }
-];
 
 
 
@@ -193,10 +184,38 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     enabled: !!business?.id
   });
 
-  const { data: upcomingBookings = [] } = useQuery<Booking[]>({
-    queryKey: [`/api/bookings`, { businessId: business?.id, upcoming: 'true' }],
-    enabled: !!business?.id
-  });
+  const serviceCategories = useMemo(() => {
+    const categories = new Set<string>();
+    categories.add("all");
+    services.forEach(service => {
+      if (service.category) {
+        categories.add(service.category);
+      }
+    });
+    
+    return Array.from(categories).map(catId => {
+      if (catId === "all") return { id: "all", name: "All Services", icon: "📋" };
+      
+      // Try to find if there's a predefined icon for this category
+      const predefined = [
+        { id: "beauty", name: "Beauty & Wellness", icon: "💆" },
+        { id: "repair", name: "Repairs", icon: "🔧" },
+        { id: "cleaning", name: "Cleaning", icon: "🧹" },
+        { id: "consulting", name: "Consulting", icon: "💼" },
+        { id: "health", name: "Health", icon: "❤️" },
+        { id: "tech", name: "Tech Support", icon: "💻" }
+      ].find(p => p.id === catId);
+      
+      if (predefined) return predefined;
+      
+      // Default for unknown categories
+      return { 
+        id: catId, 
+        name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '), 
+        icon: "✨" 
+      };
+    });
+  }, [services]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
@@ -265,11 +284,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     selectedAddOns.forEach(addonId => {
       const addon = commonAddOns.find(a => a.id === addonId);
       if (addon) {
-        if (addon.id === "addon-1") {
-          total += parseFloat(selectedService.price) * 0.5;
-        } else {
-          total += addon.price;
-        }
+        total += addon.price;
       }
     });
     return total;
@@ -283,7 +298,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       if (!addon) return null;
       return {
         ...addon,
-        price: addon.id === "addon-1" ? parseFloat(selectedService.price) * 0.5 : addon.price
+        price: addon.price
       };
     }).filter(Boolean) as AddOn[];
 

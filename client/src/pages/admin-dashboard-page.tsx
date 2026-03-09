@@ -473,7 +473,7 @@ function UserManagementTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('admin.allRoles', 'All Roles')}</SelectItem>
-              <SelectItem value="USER">{t('admin.roleUser', 'User')}</SelectItem>
+              <SelectItem value="CUSTOMER">{t('admin.roleUser', 'User')}</SelectItem>
               <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
               <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
               <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
@@ -601,10 +601,9 @@ function UserManagementTab() {
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">{t('admin.roleUser', 'User')}</SelectItem>
+                    <SelectItem value="CUSTOMER">{t('admin.roleUser', 'User')}</SelectItem>
                     <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
                     <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
-                    <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
