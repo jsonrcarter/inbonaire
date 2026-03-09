@@ -161,6 +161,17 @@ export default function ProfilePage() {
   const [isSendingCode, setIsSendingCode] = React.useState(false);
   const [isVerifyingCode, setIsVerifyingCode] = React.useState(false);
   const [isChangingPassword, setIsChangingPassword] = React.useState(false);
+  const [resendCooldown, setResendCooldown] = React.useState(0);
+
+  React.useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (resendCooldown > 0) {
+      timer = setInterval(() => {
+        setResendCooldown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   // State for detail dialogs
   const [selectedFavorite, setSelectedFavorite] = React.useState<any>(null);
@@ -293,7 +304,8 @@ export default function ProfilePage() {
   const { data: challenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
     queryKey: ["/api/challenges/my"],
     enabled: !!user,
-    retry: 1
+    retry: false,
+    staleTime: 60000
   });
 
   // Fetch events
@@ -493,38 +505,8 @@ export default function ProfilePage() {
 
   // Handle account deletion
   const handleDeleteAccount = async () => {
-    setIsDeletingAccount(true);
-    try {
-      const response = await fetch('/api/user/delete', {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to delete account');
-      }
-      
-      await response.json();
-      
-      toast({
-        title: "Account Deleted",
-        description: "Your account has been permanently deleted.",
-        variant: "default",
-      });
-      
-      queryClient.clear();
-      setTimeout(() => {
-        window.location.href = '/auth';
-      }, 500);
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete account. Please try again.",
-        variant: "destructive",
-      });
-      setIsDeletingAccount(false);
-    }
+    setDeleteStep('password');
+    setShowDeleteAccountDialog(true);
   };
 
   // Security: Verify current password
@@ -563,6 +545,7 @@ export default function ProfilePage() {
       }
       
       toast({ title: "Code Sent", description: "A verification code has been sent to your email." });
+      setResendCooldown(60);
       
       if (forAction === 'change_password') {
         setSecurityStep('email_code');
@@ -760,8 +743,9 @@ export default function ProfilePage() {
       if (!uploadRes.ok) throw new Error('Upload failed');
       const { url } = await uploadRes.json();
 
-      const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
-      if (!res.ok) throw new Error('Failed to save banner');
+    const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
+    if (res.status === 401) throw new Error('Unauthorized');
+    if (!res.ok) throw new Error('Failed to save banner');
 
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({ title: "Banner updated" });
@@ -2883,20 +2867,38 @@ export default function ProfilePage() {
             )}
             
             {securityStep === 'email_code' && (
-              <div className="space-y-2">
-                <Label htmlFor="email-code">{t('profile.verificationCode', 'Verification Code')}</Label>
-                <Input
-                  id="email-code"
-                  type="text"
-                  maxLength={6}
-                  value={emailCode}
-                  onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder={t('profile.enter6DigitCode', 'Enter 6-digit code')}
-                  className="text-center text-lg tracking-widest"
-                />
-                <p className="text-sm text-muted-foreground">
-                  Check your email ({user?.email}) for the verification code.
-                </p>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email-code">{t('profile.verificationCode', 'Verification Code')}</Label>
+                  <Input
+                    id="email-code"
+                    type="text"
+                    maxLength={6}
+                    value={emailCode}
+                    onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder={t('profile.enter6DigitCode', 'Enter 6-digit code')}
+                    className="text-center text-lg tracking-widest"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Check your email ({user?.email}) for the verification code.
+                  </p>
+                </div>
+                <div className="flex justify-between items-center">
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="p-0 h-auto"
+                    onClick={() => handleVerifyPassword('change_password')}
+                    disabled={isSendingCode || resendCooldown > 0}
+                  >
+                    {isSendingCode ? (
+                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    ) : null}
+                    {resendCooldown > 0 
+                      ? `${t('profile.resendCode', 'Resend Code')} (${resendCooldown}s)` 
+                      : t('profile.resendCode', 'Resend Code')}
+                  </Button>
+                </div>
               </div>
             )}
             
@@ -2925,6 +2927,15 @@ export default function ProfilePage() {
           </div>
           
           <DialogFooter>
+            {securityStep === 'email_code' && (
+              <Button 
+                variant="outline"
+                onClick={() => setSecurityStep('password')}
+                disabled={isVerifyingCode}
+              >
+                {t('common.back', 'Back')}
+              </Button>
+            )}
             <Button variant="outline" onClick={resetSecurityDialogs}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -3021,11 +3032,36 @@ export default function ProfilePage() {
                     Check your email ({user?.email}) for the verification code.
                   </p>
                 </div>
+                <div className="flex justify-between items-center">
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="p-0 h-auto text-destructive"
+                    onClick={() => handleVerifyPassword('delete_account')}
+                    disabled={isSendingCode || resendCooldown > 0}
+                  >
+                    {isSendingCode ? (
+                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    ) : null}
+                    {resendCooldown > 0 
+                      ? `${t('profile.resendCode', 'Resend Code')} (${resendCooldown}s)` 
+                      : t('profile.resendCode', 'Resend Code')}
+                  </Button>
+                </div>
               </div>
             )}
           </div>
           
           <DialogFooter>
+            {deleteStep === 'email_code' && (
+              <Button 
+                variant="outline"
+                onClick={() => setDeleteStep('password')}
+                disabled={isVerifyingCode || isDeletingAccount}
+              >
+                {t('common.back', 'Back')}
+              </Button>
+            )}
             <Button variant="outline" onClick={resetSecurityDialogs}>
               {t('common.cancel', 'Cancel')}
             </Button>

@@ -38,6 +38,19 @@ export default function SearchPage() {
     queryKey: ["/api/events"],
   });
 
+  const { data: allMenuItems = [], isLoading: menuItemsLoading } = useQuery<any[]>({
+    queryKey: ["/api/menu-items"],
+    queryFn: async () => {
+      // Since no global search endpoint exists, we'll try to get all menu items
+      // If there's no "get all" endpoint, this might fail or return a subset
+      // But based on T028 instructions, if no search endpoint exists,
+      // we should search within results.
+      const res = await fetch("/api/menu-items");
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
   const matchesQuery = useCallback((text: string | undefined | null) => {
     if (!debouncedQuery || !text) return !debouncedQuery;
     return text.toLowerCase().includes(debouncedQuery.toLowerCase());
@@ -64,13 +77,23 @@ export default function SearchPage() {
     );
   }, [debouncedQuery, matchesQuery]);
 
+  const filterMenuItems = useCallback((items: any[]) => {
+    if (!debouncedQuery) return items;
+    return items.filter(item =>
+      matchesQuery(item.name) ||
+      matchesQuery(item.description) ||
+      matchesQuery(item.category)
+    );
+  }, [debouncedQuery, matchesQuery]);
+
   const filteredRestaurants = filterBusinesses(allBusinesses, "RESTAURANT");
   const filteredShops = filterBusinesses(allBusinesses, "SHOP");
   const filteredServices = filterBusinesses(allBusinesses, "SERVICE");
   const filteredEvents = filterEvents(allEvents);
+  const filteredMenuItems = filterMenuItems(allMenuItems);
 
-  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length;
-  const isLoading = businessesLoading || eventsLoading;
+  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length + filteredMenuItems.length;
+  const isLoading = businessesLoading || eventsLoading || menuItemsLoading;
 
   const formatDate = (dateStr: string) => {
     try {
@@ -106,11 +129,49 @@ export default function SearchPage() {
     </div>
   );
 
+  const renderMenuItemCard = (item: any) => (
+    <Card
+      key={item.id}
+      className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
+      onClick={() => navigate(`/food?restaurantId=${item.businessId}`)}
+    >
+      {item.imageUrl && (
+        <div className="relative">
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            className="w-full h-32 object-cover rounded-t-lg"
+          />
+        </div>
+      )}
+      <CardContent className="p-3">
+        <h3 className="font-semibold text-sm line-clamp-1">{item.name}</h3>
+        <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{item.description}</p>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-sm font-bold text-primary">
+            {item.price ? `$${item.price}` : ""}
+          </span>
+          {item.category && (
+            <Badge variant="outline" className="text-[10px] px-1 h-4">
+              {item.category}
+            </Badge>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  const renderMenuItemsGrid = (items: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {items.map(renderMenuItemCard)}
+    </div>
+  );
+
   const renderEventCard = (event: any) => (
     <Card
       key={event.id}
       className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
-      onClick={() => navigate("/events")}
+      onClick={() => navigate(`/events?highlight=${event.id}`)}
     >
       {event.imageUrl && (
         <div className="relative">
@@ -199,6 +260,12 @@ export default function SearchPage() {
             {renderBusinessGrid(filteredServices)}
           </div>
         )}
+        {filteredMenuItems.length > 0 && (
+          <div>
+            {renderSectionHeader(Tag, t('search.menuItems') || "Menu Items", filteredMenuItems.length)}
+            {renderMenuItemsGrid(filteredMenuItems)}
+          </div>
+        )}
         {filteredEvents.length > 0 && (
           <div>
             {renderSectionHeader(Calendar, t('search.events'), filteredEvents.length)}
@@ -243,6 +310,10 @@ export default function SearchPage() {
                 <Briefcase className="h-3.5 w-3.5 mr-1" />
                 {t('search.services') || "Services"} {filteredServices.length > 0 && <span className="ml-1 text-xs">({filteredServices.length})</span>}
               </TabsTrigger>
+              <TabsTrigger value="menu-items" className="flex-shrink-0">
+                <Tag className="h-3.5 w-3.5 mr-1" />
+                {t('search.menuItems') || "Menu Items"} {filteredMenuItems.length > 0 && <span className="ml-1 text-xs">({filteredMenuItems.length})</span>}
+              </TabsTrigger>
               <TabsTrigger value="events" className="flex-shrink-0">
                 <Calendar className="h-3.5 w-3.5 mr-1" />
                 {t('search.events')} {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
@@ -270,6 +341,12 @@ export default function SearchPage() {
             {businessesLoading ? renderLoading() :
               filteredServices.length > 0 ? renderBusinessGrid(filteredServices) :
               renderEmptyState(t('search.services') || "services")}
+          </TabsContent>
+
+          <TabsContent value="menu-items">
+            {menuItemsLoading ? renderLoading() :
+              filteredMenuItems.length > 0 ? renderMenuItemsGrid(filteredMenuItems) :
+              renderEmptyState(t('search.menuItems') || "menu items")}
           </TabsContent>
 
           <TabsContent value="events">

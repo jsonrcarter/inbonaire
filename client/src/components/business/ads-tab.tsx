@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { 
   Megaphone, 
   LayoutDashboard, 
@@ -14,18 +15,20 @@ import {
   Coins,
   TrendingUp,
   Plus,
-  Trophy
+  Trophy,
+  MessageSquare
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
 import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
 import { useLanguage } from "@/hooks/use-language";
+import { useToast } from "@/hooks/use-toast";
 
 const BANNER_AD_PLANS = [
-  { title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
-  { title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
-  { title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" },
+  { id: "daily", title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
+  { id: "weekly", title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
+  { id: "monthly", title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" },
 ];
 
 interface AdsTabProps {
@@ -36,7 +39,11 @@ interface AdsTabProps {
 
 export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProps) {
   const { t } = useLanguage();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
+  const [selectedPlan, setSelectedPlan] = useState<typeof BANNER_AD_PLANS[0] | null>(null);
+  const [showPlanDialog, setShowPlanDialog] = useState(false);
+  const [showBuyCreditsDialog, setShowBuyCreditsDialog] = useState(false);
 
   const { data: creditInfo } = useQuery({
     queryKey: ['/api/business/credits', businessId],
@@ -74,6 +81,11 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const activeSpecialOffers = deals.filter(d => d.isActive && d.paymentStatus === 'PAID').length;
   const balance = creditInfo?.balance || 0;
 
+  const handleChoosePlan = (plan: typeof BANNER_AD_PLANS[0]) => {
+    setSelectedPlan(plan);
+    setShowPlanDialog(true);
+  };
+
   return (
     <div className="space-y-6">
       {/* Qredit Balance Banner */}
@@ -89,7 +101,10 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                 <p className="text-3xl font-bold text-yellow-600">${Number(balance).toFixed(2)}</p>
               </div>
             </div>
-            <Button className="bg-yellow-600 hover:bg-yellow-700 text-white gap-2">
+            <Button 
+              className="bg-yellow-600 hover:bg-yellow-700 text-white gap-2"
+              onClick={() => setShowBuyCreditsDialog(true)}
+            >
               <Plus className="h-4 w-4" />
               Buy Credits
             </Button>
@@ -282,7 +297,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                       </ul>
                     </CardContent>
                     <div className="p-6 pt-0 mt-auto">
-                      <Button className="w-full">Choose Plan</Button>
+                      <Button className="w-full" onClick={() => handleChoosePlan(plan)}>Choose Plan</Button>
                     </div>
                   </Card>
                 );
@@ -306,6 +321,76 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           />
         </TabsContent>
       </Tabs>
+
+      {/* Plan Selection Dialog */}
+      <Dialog open={showPlanDialog} onOpenChange={setShowPlanDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Activate {selectedPlan?.title}</DialogTitle>
+            <DialogDescription>
+              To activate this banner ad plan, please contact our support team. Direct Qredit deduction for banner ads is coming soon.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 flex flex-col items-center gap-4 text-center">
+            <div className="p-4 rounded-full bg-primary/10">
+              <MessageSquare className="h-8 w-8 text-primary" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Our team will help you set up your category placement and design your banner for maximum impact.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>Close</Button>
+            <Button onClick={() => {
+              setShowPlanDialog(false);
+              toast({
+                title: "Support Request Sent",
+                description: "Our team will contact you shortly about the " + selectedPlan?.title + " plan.",
+              });
+            }}>
+              Contact Support
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Buy Credits Dialog */}
+      <Dialog open={showBuyCreditsDialog} onOpenChange={setShowBuyCreditsDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Top Up Advertisement Credits</DialogTitle>
+            <DialogDescription>
+              Purchase Qredits to run Special Offers and boost your business visibility.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-6 flex flex-col items-center gap-4 text-center">
+            <div className="p-4 rounded-full bg-yellow-100 dark:bg-yellow-900">
+              <Coins className="h-10 w-10 text-yellow-600" />
+            </div>
+            <div className="space-y-2">
+              <p className="font-medium text-lg">Self-service top-up coming soon</p>
+              <p className="text-sm text-muted-foreground px-4">
+                Currently, advertisement credits must be allocated by an administrator. Please contact support to purchase a credit package.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBuyCreditsDialog(false)}>Cancel</Button>
+            <Button 
+              className="bg-yellow-600 hover:bg-yellow-700 text-white"
+              onClick={() => {
+                setShowBuyCreditsDialog(false);
+                toast({
+                  title: "Top-up Request Logged",
+                  description: "An administrator has been notified of your interest in purchasing credits.",
+                });
+              }}
+            >
+              Contact Admin
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

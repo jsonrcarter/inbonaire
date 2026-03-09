@@ -20,15 +20,21 @@ import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
+
+import { BusinessCard } from "@/components/business-card";
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
 const BUDGET_PRESETS = [10, 15, 25, 50, 75];
 
+import { queryClient } from "@/lib/queryClient";
+
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const { toast } = useToast();
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
@@ -56,15 +62,37 @@ export default function ShoppingPage() {
 
   useCartVisibility({ isBusinessPage: false });
 
-  // Fetch user's favorite shops
   const { data: favoriteShops = [] } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user,
-    select: (data) => {
-      // Filter to only SHOP type businesses (businessType field from API)
-      return (data || []).filter((fav: any) => fav.businessType === 'SHOP');
-    }
   });
+
+  const handleToggleFavorite = async (e: React.MouseEvent, business: any) => {
+    e.stopPropagation();
+    if (!user) {
+      toast({ title: "Please log in to save favorites", variant: "destructive" });
+      return;
+    }
+
+    const isFavorite = favoriteShops.some((fav: any) => fav.id === business.id);
+
+    try {
+      if (isFavorite) {
+        await fetch(`/api/favorites/${business.id}`, { method: 'DELETE' });
+        toast({ title: "Removed from favorites" });
+      } else {
+        await fetch('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ businessId: business.id })
+        });
+        toast({ title: "Added to favorites!" });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+    } catch (error) {
+      toast({ title: isFavorite ? "Failed to remove favorite" : "Failed to save favorite", variant: "destructive" });
+    }
+  };
 
   useSwipeRegistration({
     type: 'page',
@@ -315,82 +343,15 @@ export default function ShoppingPage() {
             <PaginatedGrid
               items={filteredShops}
               renderItem={(shop: any) => (
-                <div 
-                  key={shop.id} 
-                  className="bg-card text-card-foreground border border-border rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full hover:shadow-lg transition-all"
-                  onClick={() => navigate(`/business/${shop.id}`)}
-                >
-                  <div className="h-40 relative">
-                    <img 
-                      src={shop.imageUrl} 
-                      alt={shop.name}
-                      className="w-full h-full object-cover"
-                    />
-                    {shop.isPremium && (
-                      <div className="absolute top-2 right-2">
-                        <PremiumBadge size="sm" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3 flex-grow flex flex-col">
-                    <h3 className="font-medium text-sm line-clamp-1 text-card-foreground">{shop.name}</h3>
-                    <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
-                      {shop.categories.map((category: any) => (
-                        category.replace(/_/g, ' ').toLowerCase()
-                          .split(' ')
-                          .map((word: any) => word.charAt(0).toUpperCase() + word.slice(1))
-                          .join(' ')
-                      )).join(', ')}
-                    </p>
-                    <div className="mb-2">
-                      <InbonaireRating 
-                        rating={Math.round(shop.avgRating)} 
-                        showCount={true} 
-                        count={shop.reviewCount}
-                        size="sm"
-                      />
-                    </div>
-                    {/* Price Range Display */}
-                    {((shop.priceRangeMin !== null && shop.priceRangeMax !== null) || shop.priceRange) && (
-                      <div className="mb-2">
-                        <div
-                          className="inline-block font-bold text-sm text-green-600 dark:text-green-400"
-                        >
-                          {shop.priceRangeMin !== null && shop.priceRangeMax !== null
-                            ? (shop.priceRangeMin === shop.priceRangeMax 
-                                ? `$${shop.priceRangeMin}` 
-                                : `$${shop.priceRangeMin} - $${shop.priceRangeMax}`)
-                            : shop.priceRange === 'LOW' ? '$5 - $15'
-                            : shop.priceRange === 'MEDIUM' ? '$15 - $35'
-                            : shop.priceRange === 'HIGH' ? '$35 - $75'
-                            : null
-                          }
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* Open/Closed Status Badge */}
-                    {shop.isOpen !== undefined && (
-                      <div className="mb-2 flex items-center gap-2">
-                        <Badge 
-                          className={cn(
-                            "text-xs font-semibold",
-                            shop.isOpen 
-                              ? "bg-green-500 text-white" 
-                              : "bg-orange-500 text-white"
-                          )}
-                        >
-                          {shop.isOpen ? t('common.open') : t('common.closed')}
-                        </Badge>
-                      </div>
-                    )}
-                    
-                    <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                      <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                      <p className="line-clamp-1">{shop.address}</p>
-                    </div>
-                  </div>
-                </div>
+                <BusinessCard
+                  key={shop.id}
+                  business={{
+                    ...shop,
+                    businessType: 'SHOP'
+                  }}
+                  isFavorite={favoriteShops.some((fav: any) => fav.id === shop.id)}
+                  onToggleFavorite={handleToggleFavorite}
+                />
               )}
               isLoading={isLoading}
               itemsPerPage={20}

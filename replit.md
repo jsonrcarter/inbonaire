@@ -77,6 +77,34 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Search Icon in Header**: Magnifying glass button added to AppHeader right section (before messages button), always visible, navigates to `/search`.
 -   **POS Ingredients Fix**: Restaurant POS no longer shows fake "Fresh ingredients, Locally sourced, Chef's selection" fallback text; shows "No ingredients listed" in italic when the menu item has no ingredients defined.
 
+### Deep Audit Fixes (Full App — All Account Types)
+-   **Ads Tab Buttons Fixed**: "Choose Plan" and "Buy Credits" buttons now open informative dialogs with clear next steps instead of doing nothing (silent clicks).
+-   **Wishlist Smart Routing**: "Start Shopping" button detects most common item type (food/service/event/shop) and routes to the correct marketplace page. Missing `businessId` on cart add now shows a clear error toast.
+-   **Search Improvements**: Event cards now link to specific events (`/events?highlight=ID`). Search extended to include menu items alongside businesses and events — results grouped by type.
+-   **Delete Account Flow Fixed**: Multi-step delete account flow now correctly: verifies password → sends email code → verifies code → calls correct `/api/user/delete-confirmed` endpoint. Previous version called non-existent `/api/user/delete`.
+-   **Reviews Unblocked for All Business Types**: Backend was blocking reviews for SHOP/RETAIL/CAFE/RENTAL/TOUR businesses (only allowed RESTAURANT and SERVICE). Restriction removed — all business types now support reviews.
+-   **My People Page**: Replaced 100% hardcoded mock data with real friends/connections data using the `useFriends` hook. Shows proper empty state when no connections exist.
+-   **Admin Dashboard**: Business type edit dropdown now includes all 6 types (RESTAURANT, SHOP, SERVICE, CAFE, RENTAL, TOUR). Role filter standardized to CUSTOMER. Reset password now shows a secure modal with copy-to-clipboard instead of a 15-second visible toast. System broadcast form shows a clear disabled state with helpful alternative.
+-   **Support Dashboard**: Stats section (total/open/in-progress/resolved tickets) now visible at top of dashboard. Empty states for Orders and Businesses tabs now show clean messages instead of empty table rows.
+-   **Demo Data Removed from Business Detail Page**: Business detail page no longer imports or falls back to fake menu items, products, services, employees, shifts, kitchen orders, or floor plan data. Shows real data or clean empty states.
+-   **Inventory Analytics Real Data**: Inventory health charts now compute from real inventory items (optimal/low/critical stock counts). Shows empty state if no inventory exists.
+-   **Rating Distribution Fixed**: Star rating breakdown in business reviews now calculated from actual review data (count per star from real reviews array) instead of mocked values.
+-   **Recent Orders Action Buttons**: Analytics tab "Recent Orders" table now has a "View" button per order row that navigates to the Orders management tab.
+-   **Banner Image Upload Fixed**: Profile page banner upload now correctly POSTs to `/api/upload` with FormData and updates user profile with returned URL.
+-   **Change Password UX**: Added "Resend Code" button (60-second cooldown) and "Back" button on the email verification step to prevent users getting stuck.
+-   **Profile Query Spam Fixed**: `/api/challenges/my` and `/api/user/open-tabs` queries now have `retry: false` and `staleTime: 60000` to prevent error log spam on profile load.
+-   **Teams Quick Messages**: No longer defaults to hardcoded fake response templates. New businesses see empty state with "Add Quick Response" prompt. Saved messages load correctly.
+-   **Fake Default Features Removed**: Business profile editor no longer pre-fills "Quality Products / Excellent Service" boilerplate. New businesses start with an empty features list.
+-   **Staff Edit/Delete in Overview**: Each staff member in the business overview panel now has Edit and Remove action buttons, not just "Add Staff".
+-   **Delete Category Button Visible**: Menu items tab category delete (trash) button is now always-visible on each category header with `text-destructive` styling, no longer buried in collapsed state.
+-   **Favorites Toggle**: Food page items now show filled/unfilled heart toggle (remove from favorites works). Shopping page business cards now have a favorite heart button.
+-   **InWallet Pagination Fixed**: "Load More" button now appears correctly even when transaction count is an exact multiple of 20 (off-by-one fixed). Auto Top-Up verified to sync with nightly scheduler.
+-   **Chat Mobile Layout**: Selecting a chat on mobile now auto-hides the conversation list. Back button returns to the list. Desktop shows both panels side-by-side.
+-   **CRP Tab Updated**: Removed stale "Target Release Q3 2025" date. Now shows helpful message pointing to Ads and Challenges tabs as functional alternatives.
+-   **Pool Window Cleanup**: "Coming Soon" tooltip replaced with clear inline "(Coming Soon)" label on the disabled "By Item" split button.
+-   **Bulk Inventory Import**: Now tracks success/failure per item, shows a summary after completion, lists failed items with error reasons, and provides "Retry" and "Retry All Failed" buttons.
+-   **Rental Routes Refactored**: Rental listing and booking routes now use proper storage abstraction, try/catch error handling, and return informative 404/400 errors instead of silent empty arrays.
+
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services and poster generation.

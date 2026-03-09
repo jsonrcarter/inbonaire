@@ -502,9 +502,29 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                           <p className="font-medium">{member.name}</p>
                           <p className="text-sm text-muted-foreground">{member.email || t("business.dashboard.staff.email")}</p>
                         </div>
-                        <Badge variant={member.isActive ? "default" : "secondary"}>
-                          {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={member.isActive ? "default" : "secondary"}>
+                            {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
+                          </Badge>
+                          <div className="flex gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => openEditStaff(member)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => deleteStaffMutation.mutate(member.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>

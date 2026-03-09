@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Users,
   Building2,
@@ -370,6 +371,8 @@ function UserManagementTab() {
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [userDetailsDialogOpen, setUserDetailsDialogOpen] = useState(false);
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [tempPassword, setTempPassword] = useState("");
   const [newRole, setNewRole] = useState("");
 
   const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
@@ -428,7 +431,8 @@ function UserManagementTab() {
     },
     onSuccess: (data: any) => {
       const tempPass = data?.temporaryPassword;
-      toast({ title: `Password reset. Temporary password: ${tempPass}`, duration: 15000 });
+      setTempPassword(tempPass);
+      setPasswordDialogOpen(true);
     },
     onError: () => {
       toast({ title: t('admin.failedPasswordReset', 'Failed to reset password'), variant: "destructive" });
@@ -474,7 +478,7 @@ function UserManagementTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('admin.allRoles', 'All Roles')}</SelectItem>
-              <SelectItem value="CUSTOMER">{t('admin.roleUser', 'User')}</SelectItem>
+              <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
               <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
               <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
               <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
@@ -602,7 +606,7 @@ function UserManagementTab() {
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="CUSTOMER">{t('admin.roleUser', 'User')}</SelectItem>
+                    <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
                     <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
                     <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
                   </SelectContent>
@@ -619,6 +623,43 @@ function UserManagementTab() {
               >
                 {changeRoleMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {t('admin.updateRole', 'Update Role')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t('admin.passwordReset', 'Password Reset')}</DialogTitle>
+              <DialogDescription>
+                {t('admin.tempPassSecure', 'Temporary password (copy and share securely):')}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex items-center space-x-2 py-4">
+              <div className="grid flex-1 gap-2">
+                <Label htmlFor="temp-password" className="sr-only">
+                  Password
+                </Label>
+                <div className="bg-muted p-3 rounded-md font-mono text-center text-lg select-all">
+                  {tempPassword}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                className="px-3"
+                onClick={() => {
+                  navigator.clipboard.writeText(tempPassword);
+                  toast({ title: t('common.copied', 'Copied to clipboard') });
+                }}
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                {t('common.copy', 'Copy')}
+              </Button>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setPasswordDialogOpen(false)}>
+                {t('common.close', 'Close')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1025,6 +1066,9 @@ function BusinessManagementTab() {
                     <SelectItem value="RESTAURANT">Restaurant</SelectItem>
                     <SelectItem value="SHOP">Shop</SelectItem>
                     <SelectItem value="SERVICE">Service</SelectItem>
+                    <SelectItem value="CAFE">Cafe</SelectItem>
+                    <SelectItem value="RENTAL">Rental</SelectItem>
+                    <SelectItem value="TOUR">Tour</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1604,6 +1648,33 @@ function SystemMonitoringTab() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('admin.systemBroadcast', 'System Broadcast')}</CardTitle>
+            <CardDescription>{t('admin.systemBroadcastDesc', 'Send a real-time broadcast to all connected users')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Notice</AlertTitle>
+              <AlertDescription>
+                System-wide real-time broadcasts require WebSocket infrastructure not yet available. To reach all users, use Ads &rarr; Broadcast Credits.
+              </AlertDescription>
+            </Alert>
+            <div className="space-y-2">
+              <Label>{t('admin.broadcastMessage', 'Message')}</Label>
+              <Textarea 
+                placeholder={t('admin.enterBroadcastMessage', 'Enter message to broadcast...')}
+                disabled
+              />
+            </div>
+            <Button disabled className="w-full">
+              <Send className="h-4 w-4 mr-2" />
+              {t('admin.sendBroadcast', 'Send Broadcast')}
+            </Button>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>{t('admin.activityMetrics', 'Activity Metrics')}</CardTitle>

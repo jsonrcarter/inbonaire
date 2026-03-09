@@ -112,6 +112,11 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   }>>([]);
   const [isProcessingBulk, setIsProcessingBulk] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [bulkImportResults, setBulkImportResults] = useState<{
+    successCount: number;
+    failCount: number;
+    failedItems: Array<{ name: string; error: string; data: any }>;
+  } | null>(null);
   
   // Supplier search state
   const [supplierSearchQuery, setSupplierSearchQuery] = useState('');
@@ -427,38 +432,69 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     reader.readAsText(file);
   };
 
-  const submitBulkInventory = async () => {
-    const validItems = parsedInventoryItems.filter(item => item.valid);
-    if (validItems.length === 0) {
+  const submitBulkInventory = async (itemsToRetry?: typeof parsedInventoryItems) => {
+    const itemsToProcess = itemsToRetry || parsedInventoryItems.filter(item => item.valid);
+    if (itemsToProcess.length === 0) {
       toast({ title: t('business.inventory.noValidItems', 'No valid items'), description: t('business.inventory.fixErrorsBeforeUpload', 'Please fix errors before uploading'), variant: "destructive" });
       return;
     }
 
     setIsProcessingBulk(true);
     setUploadProgress(0);
+    setBulkImportResults(null);
+
+    let successCount = 0;
+    let failCount = 0;
+    const failedItems: Array<{ name: string; error: string; data: any }> = [];
 
     try {
-      for (let i = 0; i < validItems.length; i++) {
-        const item = validItems[i];
-        await apiRequest('POST', '/api/business/inventory', {
-          businessId: businessId,
-          name: item.name,
-          category: item.category,
-          currentStock: item.currentStock,
-          minStockThreshold: item.minStockThreshold,
-          supplier: item.supplier,
-          sku: item.sku,
-          price: item.price.toString()
-        });
-        setUploadProgress(Math.round(((i + 1) / validItems.length) * 100));
+      for (let i = 0; i < itemsToProcess.length; i++) {
+        const item = itemsToProcess[i];
+        try {
+          await apiRequest('POST', '/api/business/inventory', {
+            businessId: businessId,
+            name: item.name,
+            category: item.category,
+            currentStock: item.currentStock,
+            minStockThreshold: item.minStockThreshold,
+            supplier: item.supplier,
+            sku: item.sku,
+            price: item.price.toString()
+          });
+          successCount++;
+        } catch (error) {
+          failCount++;
+          failedItems.push({
+            name: item.name,
+            error: error instanceof Error ? error.message : String(error),
+            data: item
+          });
+        }
+        setUploadProgress(Math.round(((i + 1) / itemsToProcess.length) * 100));
       }
 
-      toast({ title: t('common.success', 'Success'), description: `${t('business.inventory.uploaded', 'Uploaded')} ${validItems.length} ${t('business.inventory.inventoryItems', 'inventory items')}` });
-      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
-      setShowBulkUploadDialog(false);
-      setParsedInventoryItems([]);
+      setBulkImportResults({ successCount, failCount, failedItems });
+      
+      if (successCount > 0) {
+        queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+      }
+
+      if (failCount === 0) {
+        toast({ 
+          title: t('common.success', 'Success'), 
+          description: `${t('business.inventory.uploaded', 'Uploaded')} ${successCount} ${t('business.inventory.inventoryItems', 'inventory items')}` 
+        });
+        setShowBulkUploadDialog(false);
+        setParsedInventoryItems([]);
+      } else {
+        toast({ 
+          title: t('business.inventory.importPartial', 'Import Partial'), 
+          description: `${successCount} ${t('business.inventory.success', 'success')}, ${failCount} ${t('business.inventory.failed', 'failed')}`,
+          variant: "destructive" 
+        });
+      }
     } catch (error) {
-      toast({ title: t('business.inventory.uploadFailed', 'Upload failed'), description: t('business.inventory.failedToUpload', 'Failed to upload some items'), variant: "destructive" });
+      toast({ title: t('business.inventory.uploadFailed', 'Upload failed'), description: t('business.inventory.failedToUpload', 'Failed to upload items'), variant: "destructive" });
     } finally {
       setIsProcessingBulk(false);
       setUploadProgress(0);
@@ -1668,6 +1704,60 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     </TableBody>
                   </Table>
                 </div>
+
+                {bulkImportResults && (
+                  <div className={`p-4 rounded-lg border ${bulkImportResults.failCount > 0 ? 'bg-amber-50 border-amber-200' : 'bg-green-50 border-green-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2 font-medium">
+                        {bulkImportResults.failCount > 0 ? (
+                          <AlertTriangle className="h-5 w-5 text-amber-600" />
+                        ) : (
+                          <CheckCircle2 className="h-5 w-5 text-green-600" />
+                        )}
+                        {t('business.inventory.importResults', 'Import Results')}
+                      </div>
+                      <div className="text-sm">
+                        <span className="text-green-700 font-semibold">{bulkImportResults.successCount} {t('business.inventory.success', 'success')}</span>
+                        {bulkImportResults.failCount > 0 && (
+                          <span className="ml-2 text-red-700 font-semibold">{bulkImportResults.failCount} {t('business.inventory.failed', 'failed')}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {bulkImportResults.failCount > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-sm text-amber-800 font-medium">{t('business.inventory.failedItemsList', 'Failed items:')}</p>
+                        <div className="max-h-32 overflow-y-auto border rounded bg-white p-2">
+                          {bulkImportResults.failedItems.map((fail, idx) => (
+                            <div key={idx} className="text-xs py-1 border-b last:border-0 flex justify-between items-start gap-2">
+                              <div>
+                                <span className="font-semibold">{fail.name}:</span> {fail.error}
+                              </div>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-5 px-1 text-[10px]"
+                                onClick={() => submitBulkInventory([fail.data])}
+                                disabled={isProcessingBulk}
+                              >
+                                {t('common.retry', 'Retry')}
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="w-full mt-2 border-amber-300 hover:bg-amber-100"
+                          onClick={() => submitBulkInventory(bulkImportResults.failedItems.map(f => f.data))}
+                          disabled={isProcessingBulk}
+                        >
+                          {t('business.inventory.retryAllFailed', 'Retry All Failed')}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {isProcessingBulk && (
                   <div className="space-y-2">

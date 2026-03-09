@@ -470,6 +470,8 @@ export default function InWallet() {
     });
   };
 
+  const hasMore = allTransactions.length < (transactionResponse?.total ?? 0);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -639,7 +641,7 @@ export default function InWallet() {
               </Card>
             ))}
 
-            {transactionResponse?.hasMore && (
+            {hasMore && (
               <div className="flex justify-center py-4">
                 <Button 
                   variant="outline" 

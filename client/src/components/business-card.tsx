@@ -40,9 +40,11 @@ interface BusinessCardProps {
   compact?: boolean;
   onViewMenu?: (business: any) => void;
   showOrderButton?: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (e: React.MouseEvent, business: any) => void;
 }
 
-export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
+export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false, isFavorite = false, onToggleFavorite }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
   const { t } = useLanguage();
@@ -66,6 +68,13 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
     e.stopPropagation();
     if (onViewMenu) {
       onViewMenu(business);
+    }
+  };
+
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onToggleFavorite) {
+      onToggleFavorite(e, business);
     }
   };
 
@@ -155,6 +164,23 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           alt={business.name}
           className="w-full h-48 object-cover"
         />
+
+        {/* Favorite Button */}
+        {onToggleFavorite && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleFavoriteClick}
+            className="absolute top-2 left-2 h-8 w-8 p-0 bg-white/20 backdrop-blur-sm hover:bg-white/40 rounded-full border border-white/30 transition-all z-10"
+          >
+            <Heart 
+              className={cn(
+                "h-5 w-5 transition-colors",
+                isFavorite ? "fill-red-500 text-red-500" : "text-white"
+              )} 
+            />
+          </Button>
+        )}
 
         {/* Premium Badge - Upper Right Corner of Thumbnail */}
         {business.isPremium && (

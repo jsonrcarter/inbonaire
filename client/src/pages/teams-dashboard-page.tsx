@@ -236,12 +236,21 @@ export default function TeamsDashboardPage() {
     }
   };
 
-  const renderPOS = () => {
-    const { data: quickMessages = QUICK_MESSAGES } = useQuery<any[]>({
-      queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
-      enabled: !!portalData?.business.id,
-    });
+  const { data: quickMessages = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
+    enabled: !!portalData?.business.id,
+  });
 
+  const handleSendQuickMessage = (orderId: number, message: string) => {
+    sendMessageMutation.mutate({ orderId, message, messageType: 'quick' });
+  };
+
+  const handleSendCustomMessage = (orderId: number) => {
+    if (!customMessage.trim()) return;
+    sendMessageMutation.mutate({ orderId, message: customMessage, messageType: 'text' });
+  };
+
+  const renderPOS = () => {
     const businessType = portalData.business.businessType?.toUpperCase();
     const posProps = {
       businessAccount: portalData.businessAccount || { id: portalData.session.businessId },
@@ -271,20 +280,6 @@ export default function TeamsDashboardPage() {
       default:
         return <ServicesPOS {...posProps} />;
     }
-  };
-
-  const { data: quickMessages = QUICK_MESSAGES } = useQuery<any[]>({
-    queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
-    enabled: !!portalData?.business.id,
-  });
-
-  const handleSendQuickMessage = (orderId: number, message: string) => {
-    sendMessageMutation.mutate({ orderId, message, messageType: 'quick' });
-  };
-
-  const handleSendCustomMessage = (orderId: number) => {
-    if (!customMessage.trim()) return;
-    sendMessageMutation.mutate({ orderId, message: customMessage, messageType: 'text' });
   };
 
   return (
@@ -473,6 +468,13 @@ export default function TeamsDashboardPage() {
                         {qm.label}
                       </Button>
                     ))}
+                    <Button
+                      variant="outline"
+                      className="border-dashed flex items-center gap-2"
+                      onClick={() => navigate("/business/dashboard?tab=settings")}
+                    >
+                      + Add Quick Response
+                    </Button>
                   </div>
                   <div className="flex gap-2">
                     <Textarea
@@ -514,6 +516,16 @@ export default function TeamsDashboardPage() {
                         <p className="text-xs text-muted-foreground">{qm.message}</p>
                       </div>
                     ))}
+                    <div className="text-center p-4 border border-dashed rounded-lg flex items-center justify-center">
+                      <Button 
+                        variant="ghost" 
+                        className="w-full h-full flex flex-col gap-1"
+                        onClick={() => navigate("/business/dashboard?tab=settings")}
+                      >
+                        <span className="font-semibold text-primary">+ Add</span>
+                        <span className="text-xs text-muted-foreground text-center">Quick Response</span>
+                      </Button>
+                    </div>
                   </div>
                 </div>
 

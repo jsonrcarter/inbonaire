@@ -1152,10 +1152,14 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => handleDeleteCategory(category)}
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCategory(category);
+                        }}
                         data-testid={`button-delete-category-${category.id}`}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>

@@ -860,13 +860,13 @@ export function KeyFeaturesEditor({
   onSaved
 }: KeyFeaturesEditorProps) {
   const { toast } = useToast();
-  const defaultFeatures = ["Quality Products", "Excellent Service", "Competitive Prices"];
+  const defaultFeatures: string[] = [];
   const [features, setFeatures] = useState<string[]>(currentFeatures || defaultFeatures);
   const [newFeature, setNewFeature] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setFeatures((currentFeatures && currentFeatures.length > 0) ? currentFeatures : defaultFeatures);
+    setFeatures((currentFeatures && currentFeatures.length > 0) ? currentFeatures : []);
   }, [currentFeatures, open]);
 
   const addFeature = () => {

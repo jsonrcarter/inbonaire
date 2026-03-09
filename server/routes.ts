@@ -3855,11 +3855,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      // Only allow reviews for RESTAURANT and SERVICE businesses
-      if (business.businessType !== 'RESTAURANT' && business.businessType !== 'SERVICE') {
-        return res.json([]);
-      }
-
       const reviews = await storage.getReviewsByBusiness(businessId);
       
       // Enhance reviews with user info and media
@@ -17365,84 +17360,113 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/rental-listings", async (req, res) => {
     try {
       const { businessId, category } = req.query;
-      const allListings = await db.select().from(rentalListings);
-      let filtered = allListings;
-      if (businessId) {
-        filtered = filtered.filter(l => l.businessId === parseInt(businessId as string));
-      }
-      if (category) {
-        filtered = filtered.filter(l => l.category === category);
-      }
+      const filtered = await storage.getRentalListings(
+        businessId ? parseInt(businessId as string) : undefined,
+        category as string | undefined
+      );
       res.json(filtered);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch rental listings" });
+      logger.error('Error fetching rental listings:', error);
+      res.status(500).json({ error: "Failed to fetch rental listings" });
     }
   });
 
   app.get("/api/rental-listings/:id", async (req, res) => {
     try {
-      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, parseInt(req.params.id)));
-      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
+      const listing = await storage.getRentalListing(id);
+      if (!listing) return res.status(404).json({ error: "Rental listing not found" });
       res.json(listing);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch rental listing" });
+      logger.error('Error fetching rental listing:', error);
+      res.status(500).json({ error: "Failed to fetch rental listing" });
     }
   });
 
-  app.post("/api/rental-listings", async (req, res) => {
+  app.post("/api/rental-listings", authMiddleware, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
       const parsed = insertRentalListingSchema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
-      const [listing] = await db.insert(rentalListings).values(parsed.data).returning();
+      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
+      
+      // Verify ownership
+      const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+      if (!userBusiness || userBusiness.id !== parsed.data.businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: "Not authorized to create listings for this business" });
+        }
+      }
+
+      const listing = await storage.createRentalListing(parsed.data);
       res.status(201).json(listing);
     } catch (error) {
-      res.status(500).json({ message: "Failed to create rental listing" });
+      logger.error('Error creating rental listing:', error);
+      res.status(500).json({ error: "Failed to create rental listing" });
     }
   });
 
-  app.patch("/api/rental-listings/:id", async (req, res) => {
+  app.patch("/api/rental-listings/:id", authMiddleware, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-      const [listing] = await db.update(rentalListings)
-        .set({ ...req.body, updatedAt: new Date() })
-        .where(eq(rentalListings.id, parseInt(req.params.id)))
-        .returning();
-      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
+      
+      const existing = await storage.getRentalListing(id);
+      if (!existing) return res.status(404).json({ error: "Rental listing not found" });
+
+      // Verify ownership
+      const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+      if (!userBusiness || userBusiness.id !== existing.businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: "Not authorized to update this listing" });
+        }
+      }
+
+      const listing = await storage.updateRentalListing(id, req.body);
       res.json(listing);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update rental listing" });
+      logger.error('Error updating rental listing:', error);
+      res.status(500).json({ error: "Failed to update rental listing" });
     }
   });
 
-  app.delete("/api/rental-listings/:id", async (req, res) => {
+  app.delete("/api/rental-listings/:id", authMiddleware, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-      await db.delete(rentalListings).where(eq(rentalListings.id, parseInt(req.params.id)));
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
+      
+      const existing = await storage.getRentalListing(id);
+      if (!existing) return res.status(404).json({ error: "Rental listing not found" });
+
+      // Verify ownership
+      const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+      if (!userBusiness || userBusiness.id !== existing.businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: "Not authorized to delete this listing" });
+        }
+      }
+
+      await storage.deleteRentalListing(id);
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ message: "Failed to delete rental listing" });
+      logger.error('Error deleting rental listing:', error);
+      res.status(500).json({ error: "Failed to delete rental listing" });
     }
   });
 
   // ============ RENTAL BOOKINGS ============
 
-  app.get("/api/rental-bookings/my", async (req, res) => {
+  app.get("/api/rental-bookings/my", authMiddleware, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-      const userId = (req.user as any).id;
-      const bookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId));
-      const listingIds = [...new Set(bookings.map(b => b.rentalListingId))];
-      const listings = listingIds.length > 0 
-        ? await db.select().from(rentalListings).where(inArray(rentalListings.id, listingIds))
-        : [];
-      const enriched = bookings.map(b => ({
-        ...b,
-        listing: listings.find(l => l.id === b.rentalListingId),
+      const userId = req.user!.id;
+      const bookings = await storage.getRentalBookingsByUser(userId);
+      const enriched = await Promise.all(bookings.map(async b => {
+        const listing = await storage.getRentalListing(b.rentalListingId);
+        return { ...b, listing };
       }));
       res.json(enriched);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch rental bookings" });
+      logger.error('Error fetching my rental bookings:', error);
+      res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
 
@@ -17452,69 +17476,68 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // If user is a regular customer, only show their own bookings
       if (req.user!.role === 'CUSTOMER') {
-        const userBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, req.user!.id));
+        const userBookings = await storage.getRentalBookingsByUser(req.user!.id);
         return res.json(userBookings);
       }
       
       // If business owner, they should only see bookings for their business
       if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
         const userBusiness = await storage.getBusinessByOwner(req.user!.id);
-        if (!userBusiness) return res.json([]);
+        if (!userBusiness) return res.status(404).json({ error: 'Business not found for this user' });
         
-        const businessBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.businessId, userBusiness.id));
+        const businessBookings = await storage.getRentalBookingsByBusiness(userBusiness.id);
         return res.json(businessBookings);
       }
 
-      let allBookings = await db.select().from(rentalBookings);
-      if (businessId) {
-        allBookings = allBookings.filter(b => b.businessId === parseInt(businessId as string));
-      }
-      if (userId) {
-        allBookings = allBookings.filter(b => b.userId === parseInt(userId as string));
-      }
-      if (status) {
-        allBookings = allBookings.filter(b => b.status === status);
-      }
+      // Admin/Support see filtered results
+      const allBookings = await storage.getRentalBookings(
+        businessId ? parseInt(businessId as string) : undefined,
+        userId ? parseInt(userId as string) : undefined,
+        status as string | undefined
+      );
       res.json(allBookings);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch rental bookings" });
+      logger.error('Error fetching rental bookings:', error);
+      res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
 
-  app.post("/api/rental-bookings", async (req, res) => {
+  app.post("/api/rental-bookings", authMiddleware, async (req, res) => {
     try {
-      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-      const userId = (req.user as any).id;
+      const userId = req.user!.id;
       const bookingData = { ...req.body, userId };
-      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, bookingData.rentalListingId));
-      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      const listing = await storage.getRentalListing(bookingData.rentalListingId);
+      
+      if (!listing) return res.status(404).json({ error: "Rental listing not found" });
       if (!listing.isAvailable || !listing.availableQuantity || listing.availableQuantity <= 0) {
-        return res.status(400).json({ message: "This rental is currently unavailable" });
+        return res.status(400).json({ error: "This rental is currently unavailable" });
       }
-      const [booking] = await db.insert(rentalBookings).values(bookingData).returning();
-      await db.update(rentalListings)
-        .set({ availableQuantity: listing.availableQuantity - 1 })
-        .where(eq(rentalListings.id, bookingData.rentalListingId));
+
+      const booking = await storage.createRentalBooking(bookingData);
+      await storage.updateRentalListing(listing.id, { 
+        availableQuantity: listing.availableQuantity - 1 
+      });
+      
       res.status(201).json(booking);
     } catch (error) {
-      res.status(500).json({ message: "Failed to create rental booking" });
+      logger.error('Error creating rental booking:', error);
+      res.status(500).json({ error: "Failed to create rental booking" });
     }
   });
 
   app.patch("/api/rental-bookings/:id", authMiddleware, async (req, res) => {
     try {
       const bookingId = parseInt(req.params.id);
-      const [existingBooking] = await db.select().from(rentalBookings).where(eq(rentalBookings.id, bookingId));
+      const existingBooking = await storage.getRentalBooking(bookingId);
       
       if (!existingBooking) {
-        return res.status(404).json({ message: "Rental booking not found" });
+        return res.status(404).json({ error: "Rental booking not found" });
       }
 
       // Permissions check
       const isOwner = existingBooking.userId === req.user!.id;
       const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
       
-      // For business owners, we need to check if they own the business the booking is for
       let isBusinessManager = false;
       if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
         const userBusiness = await storage.getBusinessByOwner(req.user!.id);
@@ -17522,27 +17545,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       if (!isOwner && !isBusinessManager && !isAdmin) {
-        return res.status(403).json({ message: "Unauthorized to modify this booking" });
+        return res.status(403).json({ error: "Unauthorized to modify this booking" });
       }
 
-      const [booking] = await db.update(rentalBookings)
-        .set({ ...req.body, updatedAt: new Date() })
-        .where(eq(rentalBookings.id, bookingId))
-        .returning();
+      const booking = await storage.updateRentalBooking(bookingId, req.body);
+      
+      // Update inventory if cancelled or completed
       if (req.body.status === 'COMPLETED' || req.body.status === 'CANCELLED') {
-        if (booking) {
-          const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, booking.rentalListingId));
-          if (listing) {
-            await db.update(rentalListings)
-              .set({ availableQuantity: (listing.availableQuantity || 0) + 1 })
-              .where(eq(rentalListings.id, booking.rentalListingId));
-          }
+        const listing = await storage.getRentalListing(booking.rentalListingId);
+        if (listing) {
+          await storage.updateRentalListing(listing.id, { 
+            availableQuantity: (listing.availableQuantity || 0) + 1 
+          });
         }
       }
-      if (!booking) return res.status(404).json({ message: "Rental booking not found" });
+      
       res.json(booking);
     } catch (error) {
-      res.status(500).json({ message: "Failed to update rental booking" });
+      logger.error('Error updating rental booking:', error);
+      res.status(500).json({ error: "Failed to update rental booking" });
     }
   });
 

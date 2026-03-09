@@ -259,6 +259,7 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
                     <th className="text-left p-3 font-medium">{t('business.dashboard.orders.total', 'Total')}</th>
                     <th className="text-left p-3 font-medium">{t('common.status', 'Status')}</th>
                     <th className="text-left p-3 font-medium">{t('common.date', 'Date')}</th>
+                    <th className="text-right p-3 font-medium">{t('common.actions', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -277,6 +278,23 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
                         {order.createdAt || order.orderDate
                           ? format(new Date(order.createdAt || order.orderDate), "MMM dd, yyyy")
                           : "—"}
+                      </td>
+                      <td className="p-3 text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-8 w-8 p-0"
+                          onClick={() => {
+                            const tabsElement = document.querySelector('[role="tablist"]');
+                            const ordersTrigger = tabsElement?.querySelector('[value="orders"]') as HTMLButtonElement;
+                            if (ordersTrigger) {
+                              ordersTrigger.click();
+                            }
+                          }}
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span className="sr-only">View</span>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -1243,7 +1261,8 @@ function BusinessReviewsPanel({ businessId }: { businessId?: number }) {
 
   const ratingDistribution = [5, 4, 3, 2, 1].map(star => ({
     star,
-    count: reviews.filter((r: any) => Math.round(Number(r.rating)) === star).length,
+    count: reviews.filter((r: any) => Number(r.rating) === star).length,
+    percentage: reviews.length > 0 ? Math.round((reviews.filter((r: any) => Number(r.rating) === star).length / reviews.length) * 100) : 0
   }));
 
   const respondMutation = useMutation({

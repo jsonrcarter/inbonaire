@@ -30,19 +30,14 @@ export function CRPTabContent({ businessAccount }: CRPTabContentProps) {
               </Badge>
             </CardTitle>
             <CardDescription>
-              Manage your loyalty programs, promotions, and customer engagement tools
+              Manage your loyalty programs, promotions, and customer engagement tools. 
+              This feature is currently in development and will be available soon. In the meantime, use the Ads tab to promote your business and the Challenges tab to engage customers.
             </CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-primary/20 p-8 bg-muted/30">
-          <div className="absolute top-0 right-0 p-4">
-            <Badge variant="outline" className="bg-background/50 backdrop-blur-sm border-primary/20">
-              Target Release: Q3 2025
-            </Badge>
-          </div>
-          
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="p-4 rounded-full bg-primary/10">
               <Rocket className="h-10 w-10 text-primary animate-pulse" />

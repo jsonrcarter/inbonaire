@@ -35,6 +35,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
+import { queryClient } from "@/lib/queryClient";
+
 export default function FoodPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
@@ -167,16 +169,35 @@ export default function FoodPage() {
     });
   };
   
+  // Fetch user's favorites
+  const { data: favoriteBusinesses = [] } = useQuery<any[]>({
+    queryKey: ["/api/favorites"],
+    enabled: !!user,
+  });
+
   const handleAddToWishlist = async (restaurant: any) => {
     if (!user) {
       toast({ title: "Please log in to save favorites", variant: "destructive" });
       return;
     }
+    
+    const isFavorite = favoriteBusinesses.some((fav: any) => fav.id === restaurant.id);
+    
     try {
-      await fetch('/api/favorites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessId: restaurant.id }) });
-      toast({ title: "Added to favorites!" });
+      if (isFavorite) {
+        await fetch(`/api/favorites/${restaurant.id}`, { method: 'DELETE' });
+        toast({ title: "Removed from favorites" });
+      } else {
+        await fetch('/api/favorites', { 
+          method: 'POST', 
+          headers: { 'Content-Type': 'application/json' }, 
+          body: JSON.stringify({ businessId: restaurant.id }) 
+        });
+        toast({ title: "Added to favorites!" });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
     } catch (error) {
-      toast({ title: "Failed to save favorite", variant: "destructive" });
+      toast({ title: isFavorite ? "Failed to remove favorite" : "Failed to save favorite", variant: "destructive" });
     }
   };
 
@@ -634,6 +655,11 @@ export default function FoodPage() {
                     }}
                     onViewMenu={handleViewMenu}
                     showOrderButton={true}
+                    isFavorite={favoriteBusinesses.some((fav: any) => fav.id === restaurant.id)}
+                    onToggleFavorite={(e) => {
+                      e.stopPropagation();
+                      handleAddToWishlist(restaurant);
+                    }}
                   />
                 )}
                 isLoading={restaurantsLoading}
@@ -667,7 +693,32 @@ export default function FoodPage() {
           )}
 
           {/* Favorites Section - Visible only to logged-in users */}
-          {user && (
+          {user && favoriteBusinesses.length > 0 && (
+            <section className="mb-8">
+              <h2 className="text-lg font-bold mb-3">{t('food.favorites', 'Your Favorite Restaurants')}</h2>
+              <div className="overflow-x-auto pb-2 -mx-4 px-4">
+                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                  {favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').map((fav: any) => (
+                    <div
+                      key={fav.id}
+                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => navigate(`/business/${fav.id}`)}
+                    >
+                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted">
+                        <img
+                          src={fav.imageUrl || "/api/placeholder/128/128"}
+                          alt={fav.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+          {user && favoriteBusinesses.length === 0 && (
             <section className="mb-8">
               <h2 className="text-lg font-bold mb-3">{t('food.favorites', 'Your Favorite Restaurants')}</h2>
               <div className="text-center py-4 text-muted-foreground text-sm">

@@ -182,6 +182,53 @@ export default function WishlistPage() {
     </Card>
   );
 
+  const handleStartShopping = () => {
+    if (wishlistItems.length === 0) {
+      navigate("/food");
+      return;
+    }
+
+    // Count item types
+    const typeCounts: Record<string, number> = {};
+    wishlistItems.forEach(item => {
+      const type = item.itemType?.toLowerCase();
+      if (type) {
+        typeCounts[type] = (typeCounts[type] || 0) + 1;
+      }
+    });
+
+    // Find most common type
+    let mostCommonType = "";
+    let maxCount = 0;
+    for (const [type, count] of Object.entries(typeCounts)) {
+      if (count > maxCount) {
+        maxCount = count;
+        mostCommonType = type;
+      }
+    }
+
+    // Route based on type
+    switch (mostCommonType) {
+      case 'food':
+      case 'restaurant':
+        navigate("/food");
+        break;
+      case 'service':
+        navigate("/services");
+        break;
+      case 'event':
+        navigate("/events");
+        break;
+      case 'shopping':
+      case 'shop':
+      case 'retail':
+        navigate("/shopping");
+        break;
+      default:
+        navigate("/food");
+    }
+  };
+
   const emptyState = (
     <div className="text-center py-12">
       <Heart className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
@@ -189,7 +236,7 @@ export default function WishlistPage() {
       <p className="text-muted-foreground mb-6">
         {t("wishlist.emptyDesc") || "Save items you love by tapping the heart icon"}
       </p>
-      <Button onClick={() => navigate("/shopping")}>
+      <Button onClick={handleStartShopping}>
         {t("wishlist.startShopping") || "Start Shopping"}
       </Button>
     </div>

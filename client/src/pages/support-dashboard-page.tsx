@@ -1001,36 +1001,47 @@ export default function SupportDashboardPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {orders.map((order: any) => (
-                          <tr key={order.id} className="border-t hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
-                            <td className="p-3 text-sm font-medium">#{order.id}</td>
-                            <td className="p-3 text-sm">{order.customerName || order.userName || '-'}</td>
-                            <td className="p-3 text-sm">{order.businessName || '-'}</td>
-                            <td className="p-3 text-sm">{Array.isArray(order.items) ? order.items.length : order.itemCount || '-'}</td>
-                            <td className="p-3 text-sm text-right">${parseFloat(order.total || '0').toFixed(2)}</td>
-                            <td className="p-3"><Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge></td>
-                            <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
-                            <td className="p-3">
-                              <div className="flex gap-1">
-                                <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedOrder(order); setIsOrderDetailOpen(true); }} data-testid={`button-view-order-${order.id}`}>
-                                  <Eye className="w-4 h-4" />
-                                </Button>
-                                {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive hover:text-destructive"
-                                    onClick={(e) => { e.stopPropagation(); cancelOrderMutation.mutate(order.id); }}
-                                    disabled={cancelOrderMutation.isPending}
-                                    data-testid={`button-cancel-order-${order.id}`}
-                                  >
-                                    <XCircle className="w-4 h-4" />
-                                  </Button>
-                                )}
+                        {orders.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                              <div className="flex flex-col items-center gap-2">
+                                <ShoppingCart className="w-8 h-8 opacity-20" />
+                                <p>{t('support.noOrdersFound', 'No orders found matching your criteria')}</p>
                               </div>
                             </td>
                           </tr>
-                        ))}
+                        ) : (
+                          orders.map((order: any) => (
+                            <tr key={order.id} className="border-t hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
+                              <td className="p-3 text-sm font-medium">#{order.id}</td>
+                              <td className="p-3 text-sm">{order.customerName || order.userName || '-'}</td>
+                              <td className="p-3 text-sm">{order.businessName || '-'}</td>
+                              <td className="p-3 text-sm">{Array.isArray(order.items) ? order.items.length : order.itemCount || '-'}</td>
+                              <td className="p-3 text-sm text-right">${parseFloat(order.total || '0').toFixed(2)}</td>
+                              <td className="p-3"><Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge></td>
+                              <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
+                              <td className="p-3">
+                                <div className="flex gap-1">
+                                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedOrder(order); setIsOrderDetailOpen(true); }} data-testid={`button-view-order-${order.id}`}>
+                                    <Eye className="w-4 h-4" />
+                                  </Button>
+                                  {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-destructive hover:text-destructive"
+                                      onClick={(e) => { e.stopPropagation(); cancelOrderMutation.mutate(order.id); }}
+                                      disabled={cancelOrderMutation.isPending}
+                                      data-testid={`button-cancel-order-${order.id}`}
+                                    >
+                                      <XCircle className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1054,9 +1065,10 @@ export default function SupportDashboardPage() {
                 {businessesLoading ? (
                   <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
                 ) : businesses.length === 0 ? (
-                  <div className="text-center py-12">
-                    <Building2 className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                    <p className="text-muted-foreground">{t('support.noResults', 'No results found')}</p>
+                  <div className="flex flex-col items-center justify-center py-12 bg-muted/30 rounded-lg border-2 border-dashed">
+                    <Building2 className="w-12 h-12 mb-4 text-muted-foreground opacity-20" />
+                    <p className="text-muted-foreground font-medium">{t('support.noBusinessesFound', 'No businesses found')}</p>
+                    <p className="text-sm text-muted-foreground">{t('support.tryDifferentSearch', 'Try a different search query')}</p>
                   </div>
                 ) : (
                   <>

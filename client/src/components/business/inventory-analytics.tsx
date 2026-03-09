@@ -251,26 +251,36 @@ export const InventoryAnalytics = ({
   }, [comparisonMode, transactions, hasComparisonData]);
   
   // Create data for pie chart (inventory health)
-  const inventoryHealthData = [
-    { 
-      status: 'optimal',
-      name: t('business.inventory.analytics.optimal', 'Optimal'),
-      value: inventoryItems.filter(item => item.currentStock >= item.minStockThreshold * 1.5).length
-    },
-    {
-      status: 'low',
-      name: t('business.inventory.analytics.low', 'Low'),
-      value: inventoryItems.filter(item => 
-        item.currentStock < item.minStockThreshold * 1.5 && 
-        item.currentStock >= item.minStockThreshold
-      ).length
-    },
-    {
-      status: 'critical',
-      name: t('business.inventory.analytics.critical', 'Critical'),
-      value: inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length
+  const inventoryHealthData = useMemo(() => {
+    if (!inventoryItems || inventoryItems.length === 0) {
+      return [
+        { status: 'optimal', name: t('business.inventory.analytics.optimal', 'Optimal'), value: 0 },
+        { status: 'low', name: t('business.inventory.analytics.low', 'Low'), value: 0 },
+        { status: 'critical', name: t('business.inventory.analytics.critical', 'Critical'), value: 0 }
+      ];
     }
-  ];
+
+    return [
+      { 
+        status: 'optimal',
+        name: t('business.inventory.analytics.optimal', 'Optimal'),
+        value: inventoryItems.filter(item => item.currentStock >= item.minStockThreshold * 1.5).length
+      },
+      {
+        status: 'low',
+        name: t('business.inventory.analytics.low', 'Low'),
+        value: inventoryItems.filter(item => 
+          item.currentStock < item.minStockThreshold * 1.5 && 
+          item.currentStock >= item.minStockThreshold
+        ).length
+      },
+      {
+        status: 'critical',
+        name: t('business.inventory.analytics.critical', 'Critical'),
+        value: inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length
+      }
+    ];
+  }, [inventoryItems, t]);
   
   // Check if consumption transaction data exists
   const hasConsumptionTransactions = transactions && transactions.length > 0 && 
@@ -463,6 +473,8 @@ export const InventoryAnalytics = ({
           </TabsContent>
           
           <TabsContent value="health" className="space-y-6">
+            {inventoryItems && inventoryItems.length > 0 ? (
+              <>
             {/* Inventory Health Distribution */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div>
@@ -534,6 +546,16 @@ export const InventoryAnalytics = ({
                 </div>
               </div>
             </div>
+              </>
+            ) : (
+              <div className="w-full py-12 flex flex-col items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed">
+                <BarChart3 className="h-16 w-16 text-muted-foreground/50 mb-4" />
+                <h4 className="text-lg font-medium text-muted-foreground">{t('business.analytics.noInventoryData', 'No Inventory Data Available')}</h4>
+                <p className="text-sm text-muted-foreground mt-2 max-w-md text-center">
+                  {t('business.analytics.addInventoryItems', 'Add items to your inventory to see stock health distribution and category analytics.')}
+                </p>
+              </div>
+            )}
           </TabsContent>
           
           <TabsContent value="alerts" className="space-y-4">

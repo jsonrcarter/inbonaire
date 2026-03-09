@@ -407,6 +407,19 @@ export interface IStorage {
   revokeQrToken(token: string): Promise<void>;
   generateSecureToken(prefix?: string): string;
 
+  // Rental methods
+  getRentalListing(id: number): Promise<RentalListing | undefined>;
+  getRentalListings(businessId?: number, category?: string): Promise<RentalListing[]>;
+  createRentalListing(listing: InsertRentalListing): Promise<RentalListing>;
+  updateRentalListing(id: number, data: Partial<InsertRentalListing>): Promise<RentalListing>;
+  deleteRentalListing(id: number): Promise<void>;
+  getRentalBookingsByUser(userId: number): Promise<RentalBooking[]>;
+  getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]>;
+  getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]>;
+  getRentalBooking(id: number): Promise<RentalBooking | undefined>;
+  createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking>;
+  updateRentalBooking(id: number, data: Partial<InsertRentalBooking>): Promise<RentalBooking>;
+
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
   getOrdersByBusiness(businessId: number, status?: string, limit?: number): Promise<Order[]>;
@@ -1024,6 +1037,8 @@ export class MemStorage implements IStorage {
 
   // Happy Hour Listings
   private happyHourListingsMap: Map<number, HappyHourListing>;
+  private rentalListings: Map<number, RentalListing>;
+  private rentalBookings: Map<number, RentalBooking>;
 
   sessionStore: any; // MemoryStore instance
 
@@ -1097,6 +1112,8 @@ export class MemStorage implements IStorage {
 
   // Happy Hour Listings ID
   private happyHourListingCurrentId: number;
+  private rentalListingCurrentId: number;
+  private rentalBookingCurrentId: number;
 
   constructor() {
     // Use PostgreSQL for persistent session storage
@@ -1180,6 +1197,8 @@ export class MemStorage implements IStorage {
 
     // Happy Hour Listings
     this.happyHourListingsMap = new Map();
+    this.rentalListings = new Map();
+    this.rentalBookings = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -1256,6 +1275,8 @@ export class MemStorage implements IStorage {
 
     // Happy Hour Listings ID
     this.happyHourListingCurrentId = 1;
+    this.rentalListingCurrentId = 1;
+    this.rentalBookingCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -5569,6 +5590,86 @@ export class MemStorage implements IStorage {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
   }
 
+  // Rental methods (MemStorage stubs)
+  async getRentalListing(id: number): Promise<RentalListing | undefined> {
+    return this.rentalListings.get(id);
+  }
+
+  async getRentalListings(businessId?: number, category?: string): Promise<RentalListing[]> {
+    let listings = Array.from(this.rentalListings.values());
+    if (businessId) listings = listings.filter(l => l.businessId === businessId);
+    if (category) listings = listings.filter(l => l.category === category);
+    return listings;
+  }
+
+  async createRentalListing(listing: InsertRentalListing): Promise<RentalListing> {
+    const id = this.rentalListingCurrentId++;
+    const newListing: RentalListing = {
+      ...listing,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as any;
+    this.rentalListings.set(id, newListing);
+    return newListing;
+  }
+
+  async updateRentalListing(id: number, data: Partial<InsertRentalListing>): Promise<RentalListing> {
+    const existing = this.rentalListings.get(id);
+    if (!existing) throw new Error("Rental listing not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.rentalListings.set(id, updated);
+    return updated;
+  }
+
+  async deleteRentalListing(id: number): Promise<void> {
+    this.rentalListings.delete(id);
+  }
+
+  async getRentalBookingsByUser(userId: number): Promise<RentalBooking[]> {
+    return Array.from(this.rentalBookings.values())
+      .filter(b => b.userId === userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]> {
+    return Array.from(this.rentalBookings.values())
+      .filter(b => b.businessId === businessId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]> {
+    let bookings = Array.from(this.rentalBookings.values());
+    if (businessId) bookings = bookings.filter(b => b.businessId === businessId);
+    if (userId) bookings = bookings.filter(b => b.userId === userId);
+    if (status) bookings = bookings.filter(b => b.status === status);
+    return bookings.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getRentalBooking(id: number): Promise<RentalBooking | undefined> {
+    return this.rentalBookings.get(id);
+  }
+
+  async createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking> {
+    const id = this.rentalBookingCurrentId++;
+    const newBooking: RentalBooking = {
+      ...booking,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as any;
+    this.rentalBookings.set(id, newBooking);
+    return newBooking;
+  }
+
+  async updateRentalBooking(id: number, data: Partial<InsertRentalBooking>): Promise<RentalBooking> {
+    const existing = this.rentalBookings.get(id);
+    if (!existing) throw new Error("Rental booking not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.rentalBookings.set(id, updated);
+    return updated;
+  }
+
   // Tour Listings - stub implementations for MemStorage
   async getTourListing(id: number): Promise<TourListing | undefined> {
     return undefined;
@@ -7326,6 +7427,90 @@ export class DatabaseStorage implements IStorage {
 
   generateSecureToken(prefix: string = 'qr'): string {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
+  }
+
+  // Rental methods (DatabaseStorage)
+  async getRentalListing(id: number): Promise<RentalListing | undefined> {
+    const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, id)).limit(1);
+    return listing;
+  }
+
+  async getRentalListings(businessId?: number, category?: string): Promise<RentalListing[]> {
+    let query = db.select().from(rentalListings);
+    const conditions = [];
+    if (businessId) conditions.push(eq(rentalListings.businessId, businessId));
+    if (category) conditions.push(eq(rentalListings.category, category));
+    
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions));
+    }
+    return await query;
+  }
+
+  async createRentalListing(listing: InsertRentalListing): Promise<RentalListing> {
+    const [newListing] = await db.insert(rentalListings).values({
+      ...listing,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newListing;
+  }
+
+  async updateRentalListing(id: number, data: Partial<InsertRentalListing>): Promise<RentalListing> {
+    const [updated] = await db.update(rentalListings)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(rentalListings.id, id))
+      .returning();
+    if (!updated) throw new Error("Rental listing not found");
+    return updated;
+  }
+
+  async deleteRentalListing(id: number): Promise<void> {
+    await db.delete(rentalListings).where(eq(rentalListings.id, id));
+  }
+
+  async getRentalBookingsByUser(userId: number): Promise<RentalBooking[]> {
+    return await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId)).orderBy(desc(rentalBookings.createdAt));
+  }
+
+  async getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]> {
+    return await db.select().from(rentalBookings).where(eq(rentalBookings.businessId, businessId)).orderBy(desc(rentalBookings.createdAt));
+  }
+
+  async getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]> {
+    let query = db.select().from(rentalBookings);
+    const conditions = [];
+    if (businessId) conditions.push(eq(rentalBookings.businessId, businessId));
+    if (userId) conditions.push(eq(rentalBookings.userId, userId));
+    if (status) conditions.push(eq(rentalBookings.status, status as any));
+    
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions)).orderBy(desc(rentalBookings.createdAt));
+    }
+    return await query.orderBy(desc(rentalBookings.createdAt));
+  }
+
+  async getRentalBooking(id: number): Promise<RentalBooking | undefined> {
+    const [booking] = await db.select().from(rentalBookings).where(eq(rentalBookings.id, id)).limit(1);
+    return booking;
+  }
+
+  async createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking> {
+    const [newBooking] = await db.insert(rentalBookings).values({
+      ...booking,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newBooking;
+  }
+
+  async updateRentalBooking(id: number, data: Partial<InsertRentalBooking>): Promise<RentalBooking> {
+    const [updated] = await db.update(rentalBookings)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(rentalBookings.id, id))
+      .returning();
+    if (!updated) throw new Error("Rental booking not found");
+    return updated;
   }
 
   // Vibes Feature methods (Event Photo Albums)

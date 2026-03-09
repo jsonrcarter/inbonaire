@@ -185,6 +185,8 @@ export default function ChatPage() {
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }, [messagesData, selectedChat, user]);
 
+  const [showList, setShowList] = useState(true);
+
   // Auto-select chat from URL params
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -196,11 +198,19 @@ export default function ChatPage() {
       
       if (matchingChat) {
         setSelectedChat(matchingChat.recipientId);
+        setShowList(false);
       } else {
         setSelectedChat(userIdNum);
+        setShowList(false);
       }
     }
   }, [location, chats]);
+
+  // Handle selecting a chat from the list
+  const handleChatSelect = (chatId: number) => {
+    setSelectedChat(chatId);
+    setShowList(false);
+  };
 
   // Mark messages as read when viewing conversation (with deduplication)
   React.useEffect(() => {
@@ -308,7 +318,7 @@ export default function ChatPage() {
                   "cursor-pointer transition-colors hover:bg-accent",
                   selectedChat === chat.recipientId && "bg-accent"
                 )}
-                onClick={() => setSelectedChat(chat.recipientId)}
+                onClick={() => handleChatSelect(chat.recipientId)}
               >
                 <CardContent className="p-3">
                   <div className="flex items-center gap-3">
@@ -383,7 +393,10 @@ export default function ChatPage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setSelectedChat(null)}
+              onClick={() => {
+                setSelectedChat(null);
+                setShowList(true);
+              }}
               className="md:hidden"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -553,14 +566,14 @@ export default function ChatPage() {
           {/* Chat List - Hidden on mobile when chat is selected */}
           <div className={cn(
             "border-r dark:border-gray-700",
-            selectedChat ? "hidden md:block" : "block"
+            !showList ? "hidden md:block" : "block"
           )}>
             <ChatList />
           </div>
           
           {/* Chat View */}
           <div className={cn(
-            selectedChat ? "block" : "hidden md:flex md:items-center md:justify-center"
+            selectedChat && !showList ? "block" : "hidden md:flex md:items-center md:justify-center"
           )}>
             {selectedChat ? (
               <ChatView />

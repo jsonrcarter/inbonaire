@@ -31,9 +31,6 @@ import {
   LocationEditor,
   TakeoutEditor
 } from "@/components/profile-editors";
-import { 
-  businessHeroImages
-} from "@/lib/demo-data";
 import { SocialShare } from "@/components/social-share";
 import { ReviewCard } from "@/components/review-card";
 import PostReviewModal from "@/components/post-review-modal";
@@ -355,6 +352,15 @@ export default function BusinessDetailPage() {
 
   // Render business type-specific layout
   const renderBusinessLayout = () => {
+    const defaultHeroImage = (() => {
+      switch (business.businessType) {
+        case 'RESTAURANT': return "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=85";
+        case 'SHOP': return "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&h=600&fit=crop&auto=format&q=85";
+        case 'SERVICE': return "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1200&h=600&fit=crop&auto=format&q=85";
+        default: return "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=85";
+      }
+    })();
+
     const businessData = {
       id: business.id,
       name: business.name,
@@ -363,14 +369,7 @@ export default function BusinessDetailPage() {
       phone: business.phone || '',
       email: business.email || '',
       website: business.website || '',
-      imageUrl: business.imageUrl || (() => {
-        switch (business.businessType) {
-          case 'RESTAURANT': return businessHeroImages.RESTAURANT;
-          case 'SHOP': return businessHeroImages.SHOP;
-          case 'SERVICE': return businessHeroImages.SERVICE;
-          default: return businessHeroImages.RESTAURANT;
-        }
-      })(),
+      imageUrl: business.imageUrl || defaultHeroImage,
       profileImageUrl: business.logoUrl || business.profileImageUrl,
       logoUrl: business.logoUrl,
       rating: business.avgRating,
