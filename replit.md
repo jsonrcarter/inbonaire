@@ -179,3 +179,9 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Google Cloud Storage**: For media file storage.
 -   **CXPay**: Card payments, wallet top-ups, subscriptions, and POS card terminals.
 -   **Sentoo**: Local bank-to-bank payments and POS SoftPOS.
+
+## Recent Fixes (Booking/Payment/Authorization)
+-   **Order status authorization**: PATCH `/api/orders/:orderId/status` now verifies the requester is the order owner, the business owner, or an admin/superadmin/support role. Unauthorized users receive 403.
+-   **Wallet transaction types fixed**: Changed invalid enum values (`ORDER_PAYMENT`, `DEBIT`, `MONEY_REQUEST`) to valid `wallet_transaction_type` enum values (`PAYMENT`, `HOLD`).
+-   **Booking date validation**: `startTime`/`endTime` properly converted from string to Date objects with validation.
+-   **operatingHours format handling**: Available-slots endpoint handles all three formats (array, string-object, nested-object).

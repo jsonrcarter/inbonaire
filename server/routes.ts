@@ -4,9 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray, lt, or, ilike, desc } from "drizzle-orm";
+import { eq, and, count, inArray, lt, gt, gte, or, ilike, desc } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -313,17 +313,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
 
-      // Get operating hours for this day
       const date = new Date(dateStr);
-      const dayOfWeek = date.getDay();
-      const hours = (business.operatingHours as any[])?.find(h => h.dayOfWeek === dayOfWeek);
+      const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+      const dayName = dayNames[date.getDay()];
 
-      if (!hours || hours.isClosed) {
-        return res.json([]);
+      let openHour = 9, openMin = 0, closeHour = 22, closeMin = 0;
+
+      const opHours = business.operatingHours as any;
+      if (opHours) {
+        let openStr: string | undefined;
+        let closeStr: string | undefined;
+
+        if (Array.isArray(opHours)) {
+          const found = opHours.find((h: any) => h.dayOfWeek === date.getDay());
+          if (!found || found.isClosed) return res.json([]);
+          openStr = found.openTime;
+          closeStr = found.closeTime;
+        } else if (typeof opHours === 'object') {
+          const dayEntry = opHours[dayName];
+          if (!dayEntry) return res.json([]);
+          if (typeof dayEntry === 'string') {
+            if (dayEntry.toUpperCase() === 'CLOSED') return res.json([]);
+            const parts = dayEntry.split('-');
+            openStr = parts[0]?.trim();
+            closeStr = parts[1]?.trim();
+          } else if (typeof dayEntry === 'object') {
+            if (dayEntry.closed || dayEntry.isClosed) return res.json([]);
+            openStr = dayEntry.open || dayEntry.openTime;
+            closeStr = dayEntry.close || dayEntry.closeTime;
+          }
+        }
+
+        if (!openStr || !closeStr) return res.json([]);
+        const parsedOpen = openStr.split(':').map(Number);
+        const parsedClose = closeStr.split(':').map(Number);
+        if (parsedOpen.length >= 2 && parsedClose.length >= 2) {
+          [openHour, openMin] = parsedOpen;
+          [closeHour, closeMin] = parsedClose;
+        }
       }
-
-      const [openHour, openMin] = hours.openTime.split(":").map(Number);
-      const [closeHour, closeMin] = hours.closeTime.split(":").map(Number);
       const slotDuration = 30; // Default 30 mins
 
       // Fetch existing bookings for this business on this date
@@ -335,9 +363,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingBookings = await db.select().from(bookings).where(
         and(
           eq(bookings.businessId, businessId),
-          or(
-            and(lt(bookings.startTime, endOfDay.toISOString()), lt(startOfDay.toISOString(), bookings.endTime))
-          )
+          lt(bookings.startTime, endOfDay),
+          gt(bookings.endTime, startOfDay)
         )
       );
 
@@ -2880,7 +2907,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
         userId: req.user.id,
-        type: 'DEBIT',
+        type: 'PAYMENT',
         amount: totalCost.toFixed(2),
         description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
         status: 'COMPLETED',
@@ -6311,9 +6338,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
+      const startTime = new Date(req.body.startTime);
+      const endTime = new Date(req.body.endTime);
+      if (isNaN(startTime.getTime()) || isNaN(endTime.getTime())) {
+        return res.status(400).json({ message: "Invalid start or end time" });
+      }
+      if (startTime >= endTime) {
+        return res.status(400).json({ message: "Start time must be before end time" });
+      }
       const bookingData = {
         ...req.body,
-        userId: req.user.id
+        userId: req.user.id,
+        startTime,
+        endTime,
       };
       
       const booking = await storage.createBooking(bookingData);
@@ -7437,10 +7474,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         // Log wallet transaction
         await storage.createWalletTransaction({
           userId: req.user.id,
-          type: 'ORDER_PAYMENT',
+          type: 'PAYMENT',
           amount: (-totalAmount).toFixed(2),
           description: `Order payment - ${businessId}`,
-          status: 'completed'
+          balanceBefore: walletBalance.toFixed(2),
+          balanceAfter: newBalance.toFixed(2)
         });
         
         walletPaymentProcessed = true;
@@ -7627,11 +7665,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
         userId: req.user.id,
-        type: 'DEBIT',
+        type: 'PAYMENT',
         amount: orderTotal.toFixed(2),
         description: `Order payment #${order.orderNumber}`,
-        status: 'COMPLETED',
-        referenceId: `order_${order.id}`
+        balanceBefore: walletBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2)
       });
 
       // Update order status
@@ -10723,7 +10761,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       await storage.createWalletTransaction({
         userId,
-        type: 'DEBIT',
+        type: 'PAYMENT',
         amount: amount.toFixed(2),
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: newBalance.toFixed(2),
@@ -11065,12 +11103,36 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid status value' });
       }
 
-      // Get current order status to detect transitions
+      // Get current order and verify authorization
       const currentOrder = await storage.getOrder(orderId);
-      const previousStatus = currentOrder?.status;
+      if (!currentOrder) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      const isOrderOwner = currentOrder.userId === userId;
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole);
+
+      let isBusinessOwner = false;
+      if (currentOrder.businessId) {
+        const business = await storage.getBusiness(currentOrder.businessId);
+        if (business && (business as any).ownerId === userId) {
+          isBusinessOwner = true;
+        } else {
+          const businessAccount = await storage.getBusinessAccountByUserId(userId);
+          isBusinessOwner = !!businessAccount && businessAccount.businessId === currentOrder.businessId;
+        }
+      }
+
+      if (!isOrderOwner && !isBusinessOwner && !isAdmin) {
+        return res.status(403).json({ error: 'Not authorized to update this order' });
+      }
+
+      const previousStatus = currentOrder.status;
 
       // Update order status in storage
-      const updatedOrder = await storage.updateOrderStatus(orderId, status);
+      const updatedOrder = await storage.updateOrder(orderId, { status });
 
       // Broadcast status update via WebSocket to connected clients
       wss.clients.forEach(client => {
@@ -13488,7 +13550,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const request = await storage.createWalletTransaction({
         userId: parseInt(recipientId),
         amount: requestAmount.toString(),
-        type: 'MONEY_REQUEST',
+        type: 'HOLD',
         status: 'PENDING',
         description: reason || `Money request from user ${userId}`,
         reference: `REQ-${userId}-${Date.now()}`
@@ -17034,7 +17096,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           const business = await storage.getBusiness(intent.businessId);
           await storage.createWalletTransaction({
             userId: req.user!.id,
-            type: 'DEBIT',
+            type: 'PAYMENT',
             amount: intent.total,
             description: `QR Payment to ${business?.name || 'business'}`,
             status: 'COMPLETED',
@@ -17175,7 +17237,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Create wallet transaction record
       const transaction = await storage.createWalletTransaction({
         userId: consumerId,
-        type: 'DEBIT',
+        type: 'PAYMENT',
         amount: chargeAmount.toFixed(2),
         description: description || `Payment to ${business.name}`,
         status: 'COMPLETED',
@@ -17485,7 +17547,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const business = await storage.getBusiness(pool.businessId);
         await storage.createWalletTransaction({
           userId: req.user!.id,
-          type: 'DEBIT',
+          type: 'PAYMENT',
           amount: grandTotal.toFixed(2),
           description: `Tab payment at ${business?.name || 'business'}`,
           status: 'COMPLETED',
