@@ -1058,16 +1058,6 @@ export default function ProfilePage() {
                 <CreditCard className="h-4 w-4" />
                 Credits
               </Button>
-              <Button
-                onClick={() => navigate('/admin/migration')}
-                variant="outline"
-                size="sm"
-                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
-                data-testid="button-admin-migration"
-              >
-                <Shield className="h-4 w-4" />
-                <Database className="h-4 w-4" />
-              </Button>
             </div>
           )}
         </div>

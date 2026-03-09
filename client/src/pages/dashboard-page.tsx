@@ -47,8 +47,6 @@ import {
   CheckCircle2,
   XCircle,
   Loader2,
-  Database,
-  Shield,
   ExternalLink,
   X,
   CreditCard,
@@ -594,18 +592,6 @@ export default function DashboardPage() {
                 {t('profile.manageProfile', 'Manage your profile, preferences, and account settings')}
               </p>
             </div>
-            {!isLoading && user?.role === 'SUPERADMIN' && (
-              <Button
-                onClick={() => navigate('/admin/migration')}
-                variant="outline"
-                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
-                data-testid="button-admin-migration"
-              >
-                <Shield className="h-4 w-4" />
-                <Database className="h-4 w-4" />
-                <span className="hidden sm:inline">{t('admin.dataMigration', 'Data Migration')}</span>
-              </Button>
-            )}
           </div>
         </div>
 

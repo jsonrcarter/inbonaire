@@ -87,7 +87,6 @@ import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import ChatPage from "@/pages/chat-page";
 
 import BankPaymentReturnPage from "@/pages/bank-payment-return-page";
-import AdminMigrationPage from "@/pages/admin-migration-page";
 import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
 import AdminDashboardPage from "@/pages/admin-dashboard-page";
@@ -201,7 +200,6 @@ export default function App() {
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
-                              <AdminRoute path="/admin/migration" component={AdminMigrationPage} />
                               <AdminRoute path="/admin/credits" component={AdminCreditsPage} />
                               <AdminRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <AdminRoute path="/support-dashboard" component={SupportDashboardPage} />

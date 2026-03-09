@@ -11996,6 +11996,24 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   console.log('[Gift Expiration Job] Background scheduler started');
 
+  // ===== AUTOMATIC FIRESTORE SYNC JOB =====
+  const runFirestoreSync = async () => {
+    try {
+      logger.info('[FirestoreSync] Starting background sync of PostgreSQL → Firestore...');
+      const { runFullMigration } = await import('./migration-service');
+      const report = await runFullMigration();
+      logger.info(`[FirestoreSync] Sync complete — ${report.totalMigrated} records synced, ${report.totalErrors} errors, status: ${report.status}`);
+    } catch (error) {
+      logger.error('[FirestoreSync] Background sync error:', error);
+    }
+  };
+
+  // Run 30 seconds after startup (allow DB + Firestore to fully init), then every 6 hours
+  setTimeout(runFirestoreSync, 30 * 1000);
+  setInterval(runFirestoreSync, 6 * 60 * 60 * 1000);
+
+  console.log('[FirestoreSync] Background sync job started — runs every 6 hours');
+
   // ===== DATABASE MIGRATION API ENDPOINTS =====
   // These endpoints allow migrating data from PostgreSQL to Google Cloud Firestore
   
