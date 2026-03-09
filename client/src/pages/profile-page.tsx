@@ -1002,9 +1002,14 @@ export default function ProfilePage() {
 
   // Unfriend mutation
   const { removeFriend } = useFriends();
+  const [unfriendTarget, setUnfriendTarget] = React.useState<any>(null);
   const handleUnfriend = (friend: any) => {
-    if (confirm(`Are you sure you want to remove ${friend.fullName || friend.username} from your friends?`)) {
-      removeFriend(friend.friendshipId);
+    setUnfriendTarget(friend);
+  };
+  const confirmUnfriend = () => {
+    if (unfriendTarget) {
+      removeFriend(unfriendTarget.friendshipId);
+      setUnfriendTarget(null);
     }
   };
 
@@ -1144,57 +1149,7 @@ export default function ProfilePage() {
               </Avatar>
             </div>
             <div>
-              {isEditingDisplayName ? (
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={editedDisplayName}
-                    onChange={(e) => setEditedDisplayName(e.target.value)}
-                    className="h-8 w-40 text-lg font-bold"
-                    maxLength={50}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        saveDisplayNameMutation.mutate(editedDisplayName);
-                      } else if (e.key === 'Escape') {
-                        setIsEditingDisplayName(false);
-                        setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
-                      }
-                    }}
-                  />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => saveDisplayNameMutation.mutate(editedDisplayName)}
-                    disabled={saveDisplayNameMutation.isPending}
-                  >
-                    {saveDisplayNameMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('common.save', 'Save')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setIsEditingDisplayName(false);
-                      setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
-                    }}
-                  >
-                    {t('common.cancel', 'Cancel')}
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0"
-                    onClick={() => {
-                      setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
-                      setIsEditingDisplayName(true);
-                    }}
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </Button>
-                </div>
-              )}
+              <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
               <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
             </div>
@@ -1354,7 +1309,19 @@ export default function ProfilePage() {
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingGifts', 'No pending gift requests')}</p>
+                      <div className="text-center py-2">
+                        <p className="text-sm text-muted-foreground mb-2">{t('profile.noPendingGifts', 'No pending gift requests')}</p>
+                        <div className="flex justify-center gap-2">
+                          <Button size="sm" variant="outline" onClick={() => navigate('/food')}>
+                            <ShoppingBag className="h-3 w-3 mr-1" />
+                            {t('profile.browseFood', 'Browse Food')}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate('/shopping')}>
+                            <Gift className="h-3 w-3 mr-1" />
+                            {t('profile.browseShopping', 'Browse Shopping')}
+                          </Button>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </CardContent>
@@ -3178,7 +3145,7 @@ export default function ProfilePage() {
               <Label htmlFor="nickname">Nickname (e.g., Home, Work)</Label>
               <Input
                 id="nickname"
-                defaultValue={selectedAddress?.nickname || ''}
+                value={selectedAddress?.nickname || ''}
                 placeholder="Home"
                 onChange={(e) => {
                   if (!selectedAddress) setSelectedAddress({ nickname: e.target.value });
@@ -3190,7 +3157,7 @@ export default function ProfilePage() {
               <Label htmlFor="addressLine1">Address Line 1</Label>
               <Input
                 id="addressLine1"
-                defaultValue={selectedAddress?.addressLine1 || ''}
+                value={selectedAddress?.addressLine1 || ''}
                 placeholder="123 Kaya Grandi"
                 onChange={(e) => {
                   if (!selectedAddress) setSelectedAddress({ addressLine1: e.target.value });
@@ -3202,7 +3169,7 @@ export default function ProfilePage() {
               <Label htmlFor="addressLine2">Address Line 2 (Optional)</Label>
               <Input
                 id="addressLine2"
-                defaultValue={selectedAddress?.addressLine2 || ''}
+                value={selectedAddress?.addressLine2 || ''}
                 placeholder="Apt 4"
                 onChange={(e) => {
                   if (!selectedAddress) setSelectedAddress({ addressLine2: e.target.value });
@@ -3215,7 +3182,7 @@ export default function ProfilePage() {
                 <Label htmlFor="city">City</Label>
                 <Input
                   id="city"
-                  defaultValue={selectedAddress?.city || 'Kralendijk'}
+                  value={selectedAddress?.city || 'Kralendijk'}
                   placeholder="Kralendijk"
                   onChange={(e) => {
                     if (!selectedAddress) setSelectedAddress({ city: e.target.value });
@@ -3227,7 +3194,7 @@ export default function ProfilePage() {
                 <Label htmlFor="postalCode">Postal Code</Label>
                 <Input
                   id="postalCode"
-                  defaultValue={selectedAddress?.postalCode || ''}
+                  value={selectedAddress?.postalCode || ''}
                   placeholder="00000"
                   onChange={(e) => {
                     if (!selectedAddress) setSelectedAddress({ postalCode: e.target.value });
@@ -3240,7 +3207,7 @@ export default function ProfilePage() {
               <Label htmlFor="instructions">Delivery Instructions</Label>
               <Textarea
                 id="instructions"
-                defaultValue={selectedAddress?.instructions || ''}
+                value={selectedAddress?.instructions || ''}
                 placeholder="Gate code, drop off point, etc."
                 onChange={(e) => {
                   if (!selectedAddress) setSelectedAddress({ instructions: e.target.value });
@@ -3251,7 +3218,7 @@ export default function ProfilePage() {
             <div className="flex items-center space-x-2">
               <Switch
                 id="isDefault"
-                defaultChecked={selectedAddress?.isDefault || false}
+                checked={selectedAddress?.isDefault || false}
                 onCheckedChange={(checked) => {
                   if (!selectedAddress) setSelectedAddress({ isDefault: checked });
                   else setSelectedAddress({ ...selectedAddress, isDefault: checked });
@@ -4362,6 +4329,22 @@ export default function ProfilePage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Unfriend Confirmation Dialog */}
+      <AlertDialog open={!!unfriendTarget} onOpenChange={(open) => { if (!open) setUnfriendTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('profile.removeFriend', 'Remove Friend?')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('profile.removeFriendConfirm', `Are you sure you want to remove ${unfriendTarget?.fullName || unfriendTarget?.username || ''} from your friends?`)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmUnfriend}>{t('common.remove', 'Remove')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Consumer Pool Window for Join by Code */}
       <ConsumerPoolWindow

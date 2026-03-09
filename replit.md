@@ -140,6 +140,34 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Staff Delete Confirmation**: Both trash icon buttons on staff members in the business overview panel now open a "Remove Staff Member" confirmation AlertDialog before firing the delete mutation. No more accidental one-click staff deletions.
 -   **Chat Voice/Video Buttons**: Phone and video icons in the chat header are now visually disabled (`opacity-40 cursor-not-allowed`) with tooltip text "Voice/Video calls coming soon". Previously looked like active functional buttons.
 
+### Third Full Audit — 29 Issues Fixed (Wave 4)
+-   **Missing schema imports fixed**: `menuItemDietaryTags` and `businessCreditTransactions` added to routes.ts imports — dietary tags and admin ad stats endpoints no longer crash with ReferenceError.
+-   **Ticket gift assignment index bug fixed**: Backend now maps gift assignments by `ticketIndex` instead of positional array index. Gifts assigned from the end of the ticket list when no index specified — correct person gets the right ticket.
+-   **Split bill empty array bypass fixed**: `restaurant-pos.tsx` now checks `splitPayments.length > 0` AND `splitPayments.length === splitCount` before allowing order completion. Empty array `.every()` returning true no longer bypasses validation.
+-   **Fake biometric verification removed**: `payment-dialog.tsx` no longer shows a fake Face ID/Fingerprint dialog that auto-succeeds. Removed all biometric state, modal, and handler. Standard payment flow used.
+-   **Address edit form fixed**: Profile page address form inputs changed from `defaultValue` (uncontrolled) to `value` (controlled). Switching between addresses to edit now shows correct data instead of stale first-address data.
+-   **Unfriend AlertDialog**: Replaced native `window.confirm()` with shadcn AlertDialog for unfriend action — consistent with rest of app's confirmation patterns.
+-   **Wishlist mutation toasts**: `updateWishlistMutation` and `removeWishlistMutation` now show success toasts (already had them, verified working).
+-   **Gift inbox empty state CTA**: Gift inbox "no pending gifts" state now shows "Browse Food" and "Browse Shopping" buttons instead of a dead end.
+-   **Duplicate profile editors removed**: Inline display name editor removed from profile header — ProfileView component handles all profile field editing.
+-   **Restaurant bookings Confirm/Complete**: Restaurant dashboard booking list now has "Confirm" and "Mark Complete" action buttons per reservation (mirrors service dashboard).
+-   **View button DOM fix**: BusinessAnalyticsTab "View" button no longer uses fragile `document.querySelector` DOM query. Uses `onNavigateTab` callback prop for React state-driven tab switching.
+-   **InWallet stale default card fixed**: Deleting a payment card now also invalidates `/api/user` query — preferred payment method no longer stale after deletion.
+-   **InWallet Load More loading state**: "Load More" button already has `disabled={isFetchingTransactions}` and shows spinner while loading.
+-   **InWallet balance retry**: Balance fetch failure now shows "Failed to load balance" with a "Retry" button instead of indefinite "..." spinner.
+-   **Business registration plan saved**: `server/auth.ts` `createBusinessAccount` now uses `req.body.selectedPlan || 'NONE'` instead of hardcoded `'NONE'`. Plan chosen during registration is persisted.
+-   **Tax rates use business config**: `orders-page.tsx` order modification now uses `order.taxRate` or `order.business.taxRate` (fallback 6%). `retail-pos.tsx` and `services-pos.tsx` already use `business.taxRate || 0.06`.
+-   **Notification settings duplicate header removed**: Duplicate "Privacy Settings" section removed from `notification-settings-page.tsx`.
+-   **Happy Hour empty state CTA**: "No happy hour listings yet" now has "Browse Events" and "Browse Restaurants" buttons.
+-   **Referral challenges label**: Changed from "Soon" to "(Coming Soon)" for consistency with app-wide pattern.
+-   **Search menuItemId param**: Menu item search results now pass `menuItemId` in URL when navigating to food page.
+-   **Payment dialog fees from config**: Hardcoded 2.8% + $0.15 replaced with `PRICING.TRANSACTION_FEES.IN_PERSON` from `@shared/pricing`.
+-   **Admin activity feed deep-links**: Activity feed entries now have clickable "View" buttons that navigate to the relevant admin tab (Users, Businesses, Financial, Disputes, Ads, System).
+-   **Sentoo webhook fallback**: If `userId` missing from webhook body, looks up pending transaction by `transactionId` in `walletTransactions` table. Logs warning if no match found for manual reconciliation.
+-   **Business setup redirect fixed**: `business-setup-page.tsx` no longer redirects all BUSINESS users to dashboard — only redirects unauthenticated users to auth. Prevents infinite loop for new businesses without an account record.
+-   **Service image upload**: Service edit form now includes an `imageUrl` field with text input and live image preview.
+-   **Booking status authorization**: Both `PATCH /api/bookings/:id/status` and `PUT /api/bookings/:id/status` now verify the authenticated user owns the business associated with the booking (or is admin/superadmin).
+
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services and poster generation.

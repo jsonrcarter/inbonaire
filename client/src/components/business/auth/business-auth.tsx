@@ -122,7 +122,7 @@ export function BusinessAuthForm() {
         title: t('success'),
         description: t('business.auth.signUpSuccess'),
       });
-      setLocation('/business-setup');
+      setLocation('/business-dashboard');
     } catch (error) {
       console.error(error);
       toast({
@@ -168,7 +168,7 @@ export function BusinessAuthForm() {
       if (userData.user.role === 'BUSINESS') {
         setLocation('/business-dashboard');
       } else {
-        setLocation('/business-setup');
+        setLocation('/business-dashboard');
       }
     } catch (error) {
       console.error(error);

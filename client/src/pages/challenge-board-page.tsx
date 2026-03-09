@@ -407,7 +407,7 @@ export default function ChallengeBoardPage() {
                 <SelectItem value="REFERRAL">
                   <div className="flex items-center justify-between w-full gap-2">
                     <span>Referral</span>
-                    <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-primary/10 text-primary">Soon</Badge>
+                    <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-primary/10 text-primary">(Coming Soon)</Badge>
                   </div>
                 </SelectItem>
               </SelectContent>

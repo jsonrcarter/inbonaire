@@ -112,14 +112,6 @@ export default function NotificationSettingsPage() {
             </Card>
           </section>
           
-          <Separator className="my-6" />
-          
-          <section>
-            <h2 className="text-lg font-semibold mb-4">{t('settings.privacySettings')}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t('settings.allowGiftsDesc')}
-            </p>
-          </section>
         </div>
       </main>
     </div>

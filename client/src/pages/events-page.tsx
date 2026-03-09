@@ -29,7 +29,8 @@ import {
   Compass,
   Pencil,
   Loader2,
-  LayoutGrid
+  LayoutGrid,
+  Utensils
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1483,6 +1484,16 @@ export default function EventsPage() {
                       <Beer className="h-12 w-12 mx-auto mb-3 opacity-40" />
                       <p>{t('events.noHappyHourListings')}</p>
                       <p className="text-sm mt-1">{t('events.checkBackSoon')}</p>
+                      <div className="flex gap-2 justify-center mt-4">
+                        <Button variant="outline" size="sm" onClick={() => setActiveEventTab('events')}>
+                          <Calendar className="h-4 w-4 mr-1" />
+                          Browse Events
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => navigate('/food')}>
+                          <Utensils className="h-4 w-4 mr-1" />
+                          Browse Restaurants
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </div>

@@ -133,7 +133,7 @@ export default function InWallet() {
   const [autoTopUpDay, setAutoTopUpDay] = useState('1');
 
   // Fetch real wallet balance from API
-  const { data: walletBalanceData, isLoading: isLoadingBalance } = useQuery<{
+  const { data: walletBalanceData, isLoading: isLoadingBalance, isError: isBalanceError, refetch: refetchBalance } = useQuery<{
     totalBalance: number;
     availableBalance: number;
     heldAmount: number;
@@ -389,6 +389,7 @@ export default function InWallet() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/payment-methods'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({
         title: "Payment Method Removed",
         description: "Your card has been removed successfully.",
@@ -526,20 +527,30 @@ export default function InWallet() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-green-600">
-                    {isLoadingBalance ? '...' : `$${walletBalance.available.toFixed(2)}`}
-                  </div>
-                  <div className="text-sm text-gray-500">Available</div>
+              {isBalanceError ? (
+                <div className="text-center py-4">
+                  <AlertCircle className="w-8 h-8 mx-auto mb-2 text-red-500" />
+                  <p className="text-sm text-red-600 mb-3">Failed to load balance</p>
+                  <Button variant="outline" size="sm" onClick={() => refetchBalance()}>
+                    Retry
+                  </Button>
                 </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-orange-600">
-                    {isLoadingBalance ? '...' : `$${walletBalance.pending.toFixed(2)}`}
+              ) : (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">
+                      {isLoadingBalance ? '...' : `$${walletBalance.available.toFixed(2)}`}
+                    </div>
+                    <div className="text-sm text-gray-500">Available</div>
                   </div>
-                  <div className="text-sm text-gray-500">Pending</div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-orange-600">
+                      {isLoadingBalance ? '...' : `$${walletBalance.pending.toFixed(2)}`}
+                    </div>
+                    <div className="text-sm text-gray-500">Pending</div>
+                  </div>
                 </div>
-              </div>
+              )}
             </CardContent>
             <CardFooter>
               <Button 

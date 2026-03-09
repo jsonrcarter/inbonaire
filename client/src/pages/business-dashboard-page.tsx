@@ -100,7 +100,7 @@ interface BusinessCreditInfo {
   isExpired?: boolean;
 }
 
-function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
+function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
   const { t } = useLanguage();
   const { data: orders = [] } = useQuery<any[]>({
     queryKey: ['/api/business/orders', businessId],
@@ -285,10 +285,8 @@ function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
                           size="sm" 
                           className="h-8 w-8 p-0"
                           onClick={() => {
-                            const tabsElement = document.querySelector('[role="tablist"]');
-                            const ordersTrigger = tabsElement?.querySelector('[value="orders"]') as HTMLButtonElement;
-                            if (ordersTrigger) {
-                              ordersTrigger.click();
+                            if (onNavigateTab) {
+                              onNavigateTab('engagement');
                             }
                           }}
                         >
@@ -1069,7 +1067,7 @@ export default function BusinessDashboardPage() {
 
               <TabsContent value="analytics" className="space-y-6 mt-6">
                 {business?.id ? (
-                  <BusinessAnalyticsTab businessId={business.id} />
+                  <BusinessAnalyticsTab businessId={business.id} onNavigateTab={setActiveTab} />
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">
                     <BarChart3 className="h-12 w-12 mx-auto mb-2 opacity-20" />

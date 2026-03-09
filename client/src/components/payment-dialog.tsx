@@ -19,9 +19,10 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine, Clock } from "lucide-react";
+import { CreditCard, Banknote, QrCode, Wallet, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine, Clock } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { PRICING } from "@shared/pricing";
 
 export interface PaymentItem {
   id: string;
@@ -155,8 +156,6 @@ export function PaymentDialog({
   const [receiptType, setReceiptType] = useState<'email' | 'print' | 'none'>('print');
   const [receiptEmail, setReceiptEmail] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showBiometricModal, setShowBiometricModal] = useState(false);
-  const [biometricVerified, setBiometricVerified] = useState(false);
   
   const [splitBill, setSplitBill] = useState(false);
   const [splitParts, setSplitParts] = useState(2);
@@ -212,7 +211,7 @@ export function PaymentDialog({
       return { fee, rate: `Fixed $${fee.toFixed(2)}` };
     }
     
-    const offlineRate = paymentConfig?.offlineFeeRate || { percentage: 2.8, fixed: 0.15 };
+    const offlineRate = paymentConfig?.offlineFeeRate || { percentage: PRICING.TRANSACTION_FEES.IN_PERSON.percentageFee, fixed: PRICING.TRANSACTION_FEES.IN_PERSON.fixedFee };
     const fee = Math.round((amount * (offlineRate.percentage / 100) + offlineRate.fixed) * 100) / 100;
     return { fee, rate: `${offlineRate.percentage}% + $${offlineRate.fixed.toFixed(2)}` };
   };
@@ -264,7 +263,6 @@ export function PaymentDialog({
       setReceiptType('print');
       setReceiptEmail('');
       setIsProcessing(false);
-      setBiometricVerified(false);
       setSplitBill(false);
       setSplitParts(2);
       setPoolPaymentMode(false);
@@ -553,15 +551,6 @@ export function PaymentDialog({
     }
   };
 
-  const handleBiometricVerify = () => {
-    setShowBiometricModal(false);
-    setBiometricVerified(true);
-    toast({
-      title: "Verified",
-      description: "Biometric authentication successful. Click Pay to continue.",
-    });
-  };
-
   const handleTopUp = (amount: number) => {
     toast({
       title: "Wallet Updated",
@@ -827,8 +816,6 @@ export function PaymentDialog({
                   const newMethod = v as typeof paymentMethod;
                   setPaymentMethod(newMethod);
                   if (newMethod !== 'wallet') {
-                    setBiometricVerified(false);
-                    setShowBiometricModal(false);
                     setShowTopUpPrompt(false);
                   }
                 }}>
@@ -1529,25 +1516,6 @@ export function PaymentDialog({
         </DialogContent>
       </Dialog>
 
-      {/* Biometric Verification Modal */}
-      <Dialog open={showBiometricModal} onOpenChange={setShowBiometricModal}>
-        <DialogContent className="max-w-sm" data-testid="biometric-modal">
-          <DialogHeader>
-            <DialogTitle className="text-center">Verify Your Identity</DialogTitle>
-            <DialogDescription className="text-center">
-              Verifying with FaceID
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col items-center py-8">
-            <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-              <Fingerprint className="h-12 w-12 text-primary animate-pulse" />
-            </div>
-            <Button onClick={handleBiometricVerify} data-testid="button-verify-biometric">
-              Simulate Verification
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

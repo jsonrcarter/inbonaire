@@ -172,8 +172,12 @@ export default function OrdersPage() {
       const qty = item.quantity || 1;
       return sum + (price * qty);
     }, 0);
-    const taxRate = 0.06;
-    const tax = subtotal * taxRate;
+    const orderTaxRate = modifyingItemsOrder?.taxRate
+      ? parseFloat(modifyingItemsOrder.taxRate)
+      : modifyingItemsOrder?.business?.taxRate
+        ? parseFloat(modifyingItemsOrder.business.taxRate)
+        : 0.06;
+    const tax = subtotal * orderTaxRate;
     const total = subtotal + tax;
     return { subtotal, tax, total };
   };

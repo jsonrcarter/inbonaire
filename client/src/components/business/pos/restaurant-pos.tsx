@@ -922,6 +922,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const processPayment = () => {
     if (splitBillEnabled) {
+      if (splitPayments.length === 0) {
+        toast({ 
+          title: t('pos.splitPaymentsNotInitialized', 'Split payments not initialized'), 
+          description: t('pos.pleaseInitializeSplitPayments', 'Please initialize split payments before completing the order.'),
+          variant: "destructive" 
+        });
+        return;
+      }
+      if (splitPayments.length !== splitCount) {
+        toast({ 
+          title: t('pos.splitPaymentsIncomplete', 'Split payments incomplete'), 
+          description: t('pos.splitCountMismatch', 'The number of split payments does not match the expected split count.'),
+          variant: "destructive" 
+        });
+        return;
+      }
       const allPaid = splitPayments.every(p => p.paid);
       if (!allPaid) {
         toast({ 

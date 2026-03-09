@@ -60,13 +60,10 @@ export default function BusinessSetupPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Redirect if user is not authenticated (wait for loading to complete first)
   useEffect(() => {
     if (!isLoading && !user) {
-      navigate("/auth");
+      navigate("/auth", { replace: true });
     }
-    // Allow both CUSTOMER and BUSINESS users to access business setup
-    // CUSTOMER users will be elevated to BUSINESS role upon successful setup
   }, [user, isLoading, navigate]);
 
   const form = useForm<BusinessSetupValues>({

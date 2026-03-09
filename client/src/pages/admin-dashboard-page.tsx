@@ -355,7 +355,7 @@ export default function AdminDashboardPage() {
           </TabsContent>
 
           <TabsContent value="activity">
-            <ActivityFeedTab />
+            <ActivityFeedTab onNavigateToTab={setActiveTab} />
           </TabsContent>
         </Tabs>
       </div>
@@ -2062,7 +2062,7 @@ function getActivityIcon(entityType: string, action: string) {
   return <Zap className="h-4 w-4 text-gray-500" />;
 }
 
-function ActivityFeedTab() {
+function ActivityFeedTab({ onNavigateToTab }: { onNavigateToTab: (tab: string) => void }) {
   const { t } = useLanguage();
   const PAGE_SIZE = 50;
   const [page, setPage] = useState(0);
@@ -2080,6 +2080,30 @@ function ActivityFeedTab() {
   });
 
   const hasMore = activities.length > 0 && activities.length % PAGE_SIZE === 0;
+
+  const getViewTarget = (activity: ActivityLogEntry): { tab: string; label: string } | null => {
+    const et = activity.entityType?.toUpperCase();
+    const action = activity.action?.toLowerCase() || '';
+    if (et === 'USER' || action.includes('register') || action.includes('signup') || action.includes('user')) {
+      return { tab: 'users', label: 'View User' };
+    }
+    if (et === 'BUSINESS' || action.includes('business')) {
+      return { tab: 'businesses', label: 'View Business' };
+    }
+    if (et === 'ORDER' || action.includes('order')) {
+      return { tab: 'financial', label: 'View Financial' };
+    }
+    if (et === 'DISPUTE' || action.includes('dispute')) {
+      return { tab: 'disputes', label: 'View Dispute' };
+    }
+    if (action.includes('ad') || action.includes('credit') || action.includes('premium')) {
+      return { tab: 'ads', label: 'View Ads' };
+    }
+    if (action.includes('system') || action.includes('health')) {
+      return { tab: 'system', label: 'View System' };
+    }
+    return null;
+  };
 
   return (
     <Card>
@@ -2120,38 +2144,52 @@ function ActivityFeedTab() {
             <ScrollArea className="h-[500px]">
               <div className="relative pl-8">
                 <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
-                {activities.map((activity) => (
-                  <div key={`${activity.id}-${activity.createdAt}`} className="relative mb-6 last:mb-0">
-                    <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
-                      {getActivityIcon(activity.entityType, activity.action)}
-                    </div>
-                    <div className="ml-4">
-                      <p className="text-sm font-medium">
-                        {activity.action}
-                        {activity.details && (
-                          <span className="text-muted-foreground font-normal"> — {activity.details}</span>
-                        )}
-                      </p>
-                      <div className="flex items-center gap-2 mt-1">
-                        {activity.adminName && (
-                          <Badge variant="outline" className="text-xs">
-                            {activity.adminName}
-                          </Badge>
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          {activity.createdAt
-                            ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })
-                            : 'Unknown time'}
-                        </span>
-                        {activity.entityType && (
-                          <Badge variant="secondary" className="text-xs">
-                            {activity.entityType}
-                          </Badge>
-                        )}
+                {activities.map((activity) => {
+                  const viewTarget = getViewTarget(activity);
+                  return (
+                    <div key={`${activity.id}-${activity.createdAt}`} className="relative mb-6 last:mb-0">
+                      <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
+                        {getActivityIcon(activity.entityType, activity.action)}
+                      </div>
+                      <div className="ml-4">
+                        <p className="text-sm font-medium">
+                          {activity.action}
+                          {activity.details && (
+                            <span className="text-muted-foreground font-normal"> — {activity.details}</span>
+                          )}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          {activity.adminName && (
+                            <Badge variant="outline" className="text-xs">
+                              {activity.adminName}
+                            </Badge>
+                          )}
+                          <span className="text-xs text-muted-foreground">
+                            {activity.createdAt
+                              ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })
+                              : 'Unknown time'}
+                          </span>
+                          {activity.entityType && (
+                            <Badge variant="secondary" className="text-xs">
+                              {activity.entityType}
+                            </Badge>
+                          )}
+                          {viewTarget && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-5 px-2 text-xs text-primary hover:underline"
+                              onClick={() => onNavigateToTab(viewTarget.tab)}
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              {viewTarget.label}
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </ScrollArea>
             <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t">

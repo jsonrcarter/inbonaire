@@ -4,9 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray, lt, or, ilike } from "drizzle-orm";
+import { eq, and, count, inArray, lt, or, ilike, desc } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -3308,12 +3308,30 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: `Maximum ${ticketType.maxPerUser} tickets per user` });
       }
 
-      // Create tickets
+      const validGifts: Array<{ ticketIndex?: number; recipientUserId: number }> = Array.isArray(giftAssignments)
+        ? giftAssignments.filter((g: any) => g && g.recipientUserId)
+        : [];
+
+      const giftByIndex = new Map<number, number>();
+      const unindexedGifts: number[] = [];
+      for (const g of validGifts) {
+        if (typeof g.ticketIndex === 'number' && g.ticketIndex >= 0 && g.ticketIndex < quantity) {
+          giftByIndex.set(g.ticketIndex, g.recipientUserId);
+        } else {
+          unindexedGifts.push(g.recipientUserId);
+        }
+      }
+
+      let unindexedPointer = 0;
+      for (let i = quantity - 1; i >= 0 && unindexedPointer < unindexedGifts.length; i--) {
+        if (!giftByIndex.has(i)) {
+          giftByIndex.set(i, unindexedGifts[unindexedPointer++]);
+        }
+      }
+
       const createdTickets = [];
       for (let i = 0; i < quantity; i++) {
-        // Check if this ticket is assigned as a gift
-        const giftAssignment = giftAssignments?.[i];
-        const recipientUserId = giftAssignment?.recipientUserId;
+        const recipientUserId = giftByIndex.get(i) || null;
 
         const ticket = await storage.createTicket({
           eventId,
@@ -3330,7 +3348,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
         createdTickets.push(ticket);
 
-        // If it's a gift, notify the recipient
         if (recipientUserId) {
           try {
             await sendNotificationToUser(recipientUserId, {
@@ -6136,6 +6153,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const booking = await storage.getBooking(id);
       if (!booking) {
         return res.status(404).json({ message: "Booking not found" });
+      }
+
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
+        const userBusinesses = await storage.getBusinessesByOwner(userId);
+        const ownsBookingBusiness = userBusinesses.some((b: any) => b.id === booking.businessId);
+        if (!ownsBookingBusiness) {
+          return res.status(403).json({ message: "Not authorized to update this booking" });
+        }
       }
 
       const updated = await storage.updateBookingStatus(id, status);
@@ -9344,6 +9371,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid or missing status' });
       }
 
+      const existingBooking = await storage.getBooking(id);
+      if (!existingBooking) {
+        return res.status(404).json({ error: 'Booking not found' });
+      }
+
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
+        const userBusinesses = await storage.getBusinessesByOwner(userId);
+        const ownsBookingBusiness = userBusinesses.some((b: any) => b.id === existingBooking.businessId);
+        if (!ownsBookingBusiness) {
+          return res.status(403).json({ error: 'Not authorized to update this booking' });
+        }
+      }
+
       const booking = await storage.updateBookingStatus(id, status);
       res.json(booking);
     } catch (error) {
@@ -10256,27 +10298,39 @@ The poster must be print-ready and commercially polished. Do not include any spe
       logger.info(`Sentoo webhook: transactionId=${transactionId} status=${status}`);
 
       if (status === 'Success') {
-        // The userId in the webhook payload (if Sentoo provides it) is used to find the user
-        // Otherwise we can't credit the wallet from the webhook alone — the bank-confirm endpoint handles this
-        // for authenticated users returning from the bank app.
-        // This webhook serves as a backup for users who don't return to the app.
         const webhookUserId = req.body.userId ? parseInt(req.body.userId) : null;
+        let pendingTx: any = null;
+
         if (webhookUserId) {
-          const pendingTx = await storage.getWalletTransactionByDescription(
+          pendingTx = await storage.getWalletTransactionByDescription(
             webhookUserId,
             `Sentoo: ${transactionId}`
           );
-          if (pendingTx && pendingTx.balanceBefore === pendingTx.balanceAfter) {
-            // Still pending (before == after)
-            const user = await storage.getUser(webhookUserId);
-            if (user) {
-              const currentBalance = parseFloat(user.walletBalance || '0');
-              const topUpAmount = parseFloat(pendingTx.amount || '0');
-              const newBalance = currentBalance + topUpAmount;
-              await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
-              await storage.updateWalletTransactionBalance(pendingTx.id, pendingTx.balanceBefore, newBalance.toFixed(2));
-              logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${user.id} (new balance: $${newBalance})`);
-            }
+        }
+
+        if (!pendingTx) {
+          const { walletTransactions } = await import('@shared/schema');
+          const allPending = await db.select()
+            .from(walletTransactions)
+            .orderBy(desc(walletTransactions.createdAt))
+            .limit(200);
+          pendingTx = allPending.find(
+            (tx: any) => tx.description && tx.description.includes(`Sentoo: ${transactionId}`) && tx.balanceBefore === tx.balanceAfter
+          ) || null;
+          if (!pendingTx) {
+            logger.warn(`Sentoo webhook: no matching pending transaction found for transactionId=${transactionId}. userId from webhook: ${webhookUserId}. Full body: ${JSON.stringify(req.body)}`);
+          }
+        }
+
+        if (pendingTx && pendingTx.balanceBefore === pendingTx.balanceAfter) {
+          const user = await storage.getUser(pendingTx.userId);
+          if (user) {
+            const currentBalance = parseFloat(user.walletBalance || '0');
+            const topUpAmount = parseFloat(pendingTx.amount || '0');
+            const newBalance = currentBalance + topUpAmount;
+            await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
+            await storage.updateWalletTransactionBalance(pendingTx.id, pendingTx.balanceBefore, newBalance.toFixed(2));
+            logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${user.id} (new balance: $${newBalance})`);
           }
         }
       } else if (status === 'Cancelled' || status === 'Failed') {

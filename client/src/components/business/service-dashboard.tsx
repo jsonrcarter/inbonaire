@@ -68,8 +68,16 @@ import {
   KeyFeaturesEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ImagePlus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -162,7 +170,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
   const [editingService, setEditingService] = useState<BusinessService | null>(null);
   const [isEditServiceOpen, setIsEditServiceOpen] = useState(false);
-  const [serviceEditForm, setServiceEditForm] = useState({ name: "", description: "", price: "", duration: "" });
+  const [serviceEditForm, setServiceEditForm] = useState({ name: "", description: "", price: "", duration: "", imageUrl: "" });
   const [deleteServiceId, setDeleteServiceId] = useState<number | null>(null);
 
   const { data: services = [] } = useQuery<BusinessService[]>({
@@ -335,6 +343,22 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     setIsStaffDialogOpen(true);
   };
 
+  const updateServiceMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return apiRequest("PATCH", `/api/business/services/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/services`] });
+      toast({ title: "Service updated successfully" });
+      setIsEditServiceOpen(false);
+      setEditingService(null);
+      setServiceEditForm({ name: "", description: "", price: "", duration: "", imageUrl: "" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update service", variant: "destructive" });
+    }
+  });
+
   const openEditService = (service: BusinessService) => {
     setEditingService(service);
     setServiceEditForm({
@@ -342,20 +366,25 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
       description: service.description || "",
       price: service.price || "0",
       duration: String(service.duration),
+      imageUrl: (service as any).imageUrl || "",
     });
     setIsEditServiceOpen(true);
   };
 
   const handleServiceEditSubmit = () => {
     if (!editingService) return;
+    const data: any = {
+      name: serviceEditForm.name,
+      description: serviceEditForm.description,
+      price: serviceEditForm.price,
+      duration: parseInt(serviceEditForm.duration),
+    };
+    if (serviceEditForm.imageUrl) {
+      data.imageUrl = serviceEditForm.imageUrl;
+    }
     updateServiceMutation.mutate({
       id: editingService.id,
-      data: {
-        name: serviceEditForm.name,
-        description: serviceEditForm.description,
-        price: serviceEditForm.price,
-        duration: parseInt(serviceEditForm.duration),
-      }
+      data
     });
   };
 
@@ -1090,6 +1119,33 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                   placeholder="30"
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="service-image">Image URL (Optional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="service-image"
+                  value={serviceEditForm.imageUrl}
+                  onChange={(e) => setServiceEditForm({ ...serviceEditForm, imageUrl: e.target.value })}
+                  placeholder="https://example.com/image.jpg"
+                />
+              </div>
+              {serviceEditForm.imageUrl && (
+                <div className="mt-2 relative w-full h-32 rounded-md overflow-hidden border">
+                  <img
+                    src={serviceEditForm.imageUrl}
+                    alt="Service preview"
+                    className="w-full h-full object-cover"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                </div>
+              )}
+              {!serviceEditForm.imageUrl && business?.gallery?.length > 0 && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <ImagePlus className="h-3 w-3" />
+                  No image set — your business gallery will be shown instead
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter>

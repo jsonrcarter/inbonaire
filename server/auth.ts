@@ -228,7 +228,7 @@ export function setupAuth(app: Express) {
           await storage.createBusinessAccount({
             userId: user.id,
             businessId: business.id,
-            subscriptionType: 'NONE',
+            subscriptionType: req.body.selectedPlan || 'NONE',
             isActive: true,
           });
         } catch (businessError) {

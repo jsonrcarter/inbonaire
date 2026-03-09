@@ -131,7 +131,7 @@ export default function SearchPage() {
     <Card
       key={item.id}
       className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
-      onClick={() => navigate(`/food?restaurantId=${item.businessId}`)}
+      onClick={() => navigate(`/food?restaurantId=${item.businessId}&menuItemId=${item.id}`)}
     >
       {item.imageUrl && (
         <div className="relative">

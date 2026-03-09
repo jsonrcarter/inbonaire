@@ -260,6 +260,19 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     }
   });
 
+  const updateReservationStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      return apiRequest("PATCH", `/api/bookings/${id}/status`, { status });
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/bookings/business/${business?.id}`] });
+      toast({ title: `Reservation ${variables.status.toLowerCase()} successfully` });
+    },
+    onError: (_err, variables) => {
+      toast({ title: `Failed to ${variables.status.toLowerCase()} reservation`, variant: "destructive" });
+    }
+  });
+
   const verifyPasswordMutation = useMutation({
     mutationFn: async (password: string) => {
       return apiRequest("POST", "/api/verify-password", { password });
@@ -568,9 +581,30 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                         )}
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant={reservation.status === "CONFIRMED" ? "default" : reservation.status === "CANCELLED" ? "destructive" : "secondary"}>
+                        <Badge variant={reservation.status === "CONFIRMED" ? "default" : reservation.status === "CANCELLED" ? "destructive" : reservation.status === "COMPLETED" ? "outline" : "secondary"}>
                           {reservation.status}
                         </Badge>
+                        {reservation.status === "PENDING" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-green-600"
+                            disabled={updateReservationStatusMutation.isPending}
+                            onClick={() => updateReservationStatusMutation.mutate({ id: reservation.id, status: "CONFIRMED" })}
+                          >
+                            Confirm
+                          </Button>
+                        )}
+                        {(reservation.status === "CONFIRMED" || reservation.status === "PENDING") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={updateReservationStatusMutation.isPending}
+                            onClick={() => updateReservationStatusMutation.mutate({ id: reservation.id, status: "COMPLETED" })}
+                          >
+                            Mark Complete
+                          </Button>
+                        )}
                         {reservation.status !== "CANCELLED" && reservation.status !== "COMPLETED" && (
                           <Button
                             size="sm"
