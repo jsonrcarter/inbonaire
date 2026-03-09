@@ -178,8 +178,8 @@ async function seedDatabase() {
       pickupEnabled: true,
       hasMenuManagement: true,
       hasTableReservation: true,
-      ownerUserId: demoRestaurantOwner.id
     });
+    await storage.createBusinessAccount({ userId: demoRestaurantOwner.id, businessId: restaurant.id });
 
     // Add menu items for restaurant
     const menuCategory = await storage.createMenuCategory({
@@ -232,8 +232,8 @@ async function seedDatabase() {
       onlineOrdersEnabled: true,
       pickupEnabled: true,
       hasInventoryManagement: true,
-      ownerUserId: demoShoppingOwner.id
     });
+    await storage.createBusinessAccount({ userId: demoShoppingOwner.id, businessId: shop.id });
 
     // Add inventory items for shop
     await storage.createInventoryItem({
@@ -274,8 +274,8 @@ async function seedDatabase() {
       hasBookingCalendar: true,
       hasStaffAssignment: true,
       bookingsEnabled: true,
-      ownerUserId: demoServiceOwner.id
     });
+    await storage.createBusinessAccount({ userId: demoServiceOwner.id, businessId: serviceBusiness.id });
 
     // Add services
     await storage.createBusinessService({

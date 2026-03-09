@@ -10492,6 +10492,16 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
     return true;
   }
+
+  async uploadFile(filePath: string, buffer: Buffer): Promise<string> {
+    try {
+      const { uploadFile } = require('./cloud-storage');
+      return await uploadFile(filePath, buffer);
+    } catch (error: any) {
+      console.error(`Error in storage.uploadFile: ${error.message}`);
+      throw new Error(`File upload failed: ${error.message}`);
+    }
+  }
 }
 
 // Using DatabaseStorage for persistent data storage
