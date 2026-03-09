@@ -8939,6 +8939,99 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // ===== GALLERY UPLOAD — appends to business galleryImages array =====
+  app.post("/api/upload/gallery", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to upload gallery photos" });
+    }
+
+    try {
+      const { businessId } = req.body;
+      if (!businessId) {
+        return res.status(400).json({ message: "businessId is required" });
+      }
+
+      if (!req.files || !req.files.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const file = req.files.file as any;
+
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed." });
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+      }
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      const userRole = req.user.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+        const isOwner = business.ownerId === req.user.id;
+        const hasAccess = businessAccount && businessAccount.businessId === parseInt(businessId);
+        if (!isOwner && !hasAccess) {
+          return res.status(403).json({ message: "You do not have permission to upload for this business" });
+        }
+      }
+
+      // Upload to GCS
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `gallery-images/${businessId}/${req.user.id}-${Date.now()}.${ext}`;
+      const url = await storage.uploadFile(fileName, file.data);
+
+      // Append to existing gallery array
+      const currentGallery: string[] = (business.galleryImages as string[]) || [];
+      const updatedGallery = [...currentGallery, url];
+      await storage.updateBusiness(parseInt(businessId), { galleryImages: updatedGallery });
+
+      res.json({ success: true, url, gallery: updatedGallery });
+    } catch (error) {
+      console.error("Error uploading gallery photo:", error);
+      res.status(500).json({ message: "Failed to upload gallery photo" });
+    }
+  });
+
+  // ===== DELETE GALLERY PHOTO — removes one URL from galleryImages array =====
+  app.delete("/api/business/:businessId/gallery", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const { businessId } = req.params;
+      const { imageUrl } = req.body;
+      if (!imageUrl) return res.status(400).json({ message: "imageUrl is required" });
+
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      const userRole = req.user.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+        const isOwner = business.ownerId === req.user.id;
+        const hasAccess = businessAccount && businessAccount.businessId === parseInt(businessId);
+        if (!isOwner && !hasAccess) {
+          return res.status(403).json({ message: "Not authorized" });
+        }
+      }
+
+      const currentGallery: string[] = (business.galleryImages as string[]) || [];
+      const updatedGallery = currentGallery.filter(url => url !== imageUrl);
+      await storage.updateBusiness(parseInt(businessId), { galleryImages: updatedGallery });
+
+      res.json({ success: true, gallery: updatedGallery });
+    } catch (error) {
+      console.error("Error deleting gallery photo:", error);
+      res.status(500).json({ message: "Failed to delete gallery photo" });
+    }
+  });
+
   // Get upload permissions for current user
   app.get("/api/upload/permissions", async (req, res) => {
     if (!req.isAuthenticated()) {
