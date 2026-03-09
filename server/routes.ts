@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, count, inArray, lt } from "drizzle-orm";
 import multer from 'multer';
@@ -746,6 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const notificationId = parseInt(req.params.id);
+      if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid notification ID" });
       const userId = req.user.id;
       
       const notification = await storage.markNotificationRead(notificationId, userId);
@@ -979,6 +980,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
       const menuItemId = parseInt(req.params.id);
+      if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
       const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = req.body;
 
       const updateData: any = {};
@@ -1060,6 +1062,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const menuItemId = parseInt(req.params.id);
+      if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
       
       // Get menu item before deletion for sync
       const menuItemForSync = await storage.getMenuItem(menuItemId);
@@ -1137,6 +1140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.id;
       const categoryId = parseInt(req.params.id);
+      if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -1163,6 +1167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.id;
       const categoryId = parseInt(req.params.id);
+      if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -2559,33 +2564,33 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (promoCode) {
         // Validate promo code is active
         if (!promoCode.isActive) {
-          return res.json({ valid: false, message: "This promo code is no longer active" });
+          return res.status(400).json({ valid: false, message: "This promo code is no longer active" });
         }
 
         // Check date validity
         const now = new Date();
         if (promoCode.validFrom && new Date(promoCode.validFrom) > now) {
-          return res.json({ valid: false, message: "This promo code is not yet valid" });
+          return res.status(400).json({ valid: false, message: "This promo code is not yet valid" });
         }
         if (promoCode.validUntil && new Date(promoCode.validUntil) < now) {
-          return res.json({ valid: false, message: "This promo code has expired" });
+          return res.status(400).json({ valid: false, message: "This promo code has expired" });
         }
 
         // Check if business-specific and matches
         if (promoCode.businessId && promoCode.businessId !== parseInt(businessId)) {
-          return res.json({ valid: false, message: "This promo code is not valid for this business" });
+          return res.status(400).json({ valid: false, message: "This promo code is not valid for this business" });
         }
 
         // Check usage limit
         if (promoCode.usageLimit && promoCode.usageCount >= promoCode.usageLimit) {
-          return res.json({ valid: false, message: "This promo code has reached its usage limit" });
+          return res.status(400).json({ valid: false, message: "This promo code has reached its usage limit" });
         }
 
         // Check per-user limit if user is logged in
         if (userId && promoCode.perUserLimit) {
           const userUsageCount = await storage.getPromoCodeUserUsageCount(promoCode.id, userId);
           if (userUsageCount >= promoCode.perUserLimit) {
-            return res.json({ valid: false, message: "You have already used this promo code" });
+            return res.status(400).json({ valid: false, message: "You have already used this promo code" });
           }
         }
 
@@ -2631,7 +2636,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
 
       if (!matchingDeal) {
-        return res.json({ valid: false, message: "Invalid or expired promo code" });
+        return res.status(400).json({ valid: false, message: "Invalid or expired promo code" });
       }
 
       // Calculate discount from deal
@@ -2920,7 +2925,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json(allListings);
       }
       const bizAccount = await storage.getBusinessAccountByUserId(user.id);
-      if (!bizAccount) return res.json([]);
+      if (!bizAccount) return res.status(404).json({ message: "No business account found" });
       const listings = await storage.getHappyHourListingsByBusiness(bizAccount.businessId);
       res.json(listings);
     } catch (error) {
@@ -3611,7 +3616,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updateData: any = {};
       if (status) updateData.status = status;
       if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
-      const [updated] = await db.update(userFeedback).set(updateData).where(eq(userFeedback.id, parseInt(req.params.id))).returning();
+      const feedbackId = parseInt(req.params.id);
+      if (isNaN(feedbackId)) return res.status(400).json({ message: "Invalid feedback ID" });
+      const [updated] = await db.update(userFeedback).set(updateData).where(eq(userFeedback.id, feedbackId)).returning();
       if (!updated) return res.status(404).json({ message: "Feedback not found" });
       res.json(updated);
     } catch (error) {
@@ -3734,6 +3741,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/users/:userId/reviews", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid user ID" });
       const reviews = await storage.getReviewsByUser(userId);
       
       // Enhance reviews with business info
@@ -8362,19 +8370,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Challenge ID is required" });
       }
 
-      // For now, return success response
-      // In a real implementation, this would create a participation record
-      const participation = {
-        id: Math.floor(Math.random() * 1000),
+      const userId = req.user.id;
+      const existing = await db.select().from(challengeParticipations)
+        .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
+      if (existing.length > 0) {
+        return res.status(409).json({ message: "Already participating in this challenge", participation: existing[0] });
+      }
+
+      const [participation] = await db.insert(challengeParticipations).values({
         challengeId,
-        userId: req.user.id,
+        userId,
         status: 'ACTIVE',
         progressData: {},
         submissionData: {},
         score: 0,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
+      }).returning();
 
       res.status(201).json(participation);
     } catch (error) {
@@ -8405,9 +8415,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const challengeId = parseInt(req.params.id);
-      
-      // In a real implementation, this would delete the participation record
-      // For now, return success response
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
+      const userId = req.user.id;
+
+      await db.update(challengeParticipations)
+        .set({ status: 'WITHDRAWN', updatedAt: new Date() })
+        .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
+
       res.json({ success: true, message: "Successfully left the challenge" });
     } catch (error) {
       console.error("Error leaving challenge:", error);
@@ -8423,23 +8437,33 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
       const userId = req.user.id;
 
-      // Create participation record (mock implementation)
-      const participation = {
-        id: Math.floor(Math.random() * 10000),
-        challengeId,
-        userId,
-        status: 'ACTIVE',
-        completedSteps: [],
-        joinedAt: new Date(),
-      };
+      const existing = await db.select().from(challengeParticipations)
+        .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
+      if (existing.length > 0 && existing[0].status === 'ACTIVE') {
+        return res.status(409).json({ message: "Already joined this challenge", participation: existing[0] });
+      }
 
-      res.json({ 
-        success: true, 
-        message: "Successfully joined the challenge",
-        participation 
-      });
+      let participation;
+      if (existing.length > 0) {
+        [participation] = await db.update(challengeParticipations)
+          .set({ status: 'ACTIVE', updatedAt: new Date() })
+          .where(eq(challengeParticipations.id, existing[0].id))
+          .returning();
+      } else {
+        [participation] = await db.insert(challengeParticipations).values({
+          challengeId,
+          userId,
+          status: 'ACTIVE',
+          progressData: {},
+          submissionData: {},
+          score: 0,
+        }).returning();
+      }
+
+      res.json({ success: true, message: "Successfully joined the challenge", participation });
     } catch (error) {
       console.error("Error joining challenge:", error);
       res.status(500).json({ message: "Failed to join challenge" });
@@ -8462,26 +8486,35 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "QR code data is required" });
       }
 
-      // Generate the expected QR code for this step
-      const stepNumber = stepId % 100; // Extract step number from stepId
-      const expectedQrCode = Buffer.from(`INBONAIRE-CHALLENGE-${challengeId}-STEP-${stepNumber}`).toString('base64');
+      if (isNaN(challengeId) || isNaN(stepId)) {
+        return res.status(400).json({ message: "Invalid challenge or step ID" });
+      }
 
-      // Verify the scanned QR code matches the expected code
-      const isValid = scannedQrData === expectedQrCode;
+      const secret = process.env.SESSION_SECRET || 'inbonaire-challenge-secret';
+      const expectedQrCode = createHash('sha256')
+        .update(`INBONAIRE-CHALLENGE-${challengeId}-STEP-${stepId}-${secret}`)
+        .digest('hex');
 
-      if (!isValid) {
+      if (scannedQrData !== expectedQrCode) {
         return res.status(400).json({ message: "Invalid QR code. Make sure you're scanning the correct step's QR code." });
       }
 
-      // Record the step completion
-      const progress = {
-        id: Math.floor(Math.random() * 10000),
+      const existing = await db.select().from(userChallengeProgress)
+        .where(and(
+          eq(userChallengeProgress.challengeId, challengeId),
+          eq(userChallengeProgress.userId, userId),
+          eq(userChallengeProgress.stepId, stepId)
+        ));
+      if (existing.length > 0) {
+        return res.status(409).json({ message: "This step was already completed", progress: existing[0] });
+      }
+
+      const [progress] = await db.insert(userChallengeProgress).values({
         challengeId,
         userId,
         stepId,
         scannedQrData,
-        completedAt: new Date(),
-      };
+      }).returning();
 
       res.json({ 
         success: true, 
@@ -10324,6 +10357,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Recipient required' });
       }
 
+      // Verify recipient user exists
+      const recipientUser = await storage.getUserByUsername(recipient) || await storage.getUserByEmail(recipient);
+      if (!recipientUser) {
+        return res.status(404).json({ error: 'Recipient user not found' });
+      }
+
+      if (recipientUser.id === userId) {
+        return res.status(400).json({ error: 'Cannot transfer to yourself' });
+      }
+
       // Get actual balance from database
       const sender = await storage.getUser(userId);
       if (!sender) {
@@ -10335,24 +10378,37 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Insufficient balance' });
       }
 
-      // Update sender's balance in database
+      // Debit sender
       const newBalance = currentBalance - amount;
       await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
 
-      // Create wallet transaction record with balance tracking
       await storage.createWalletTransaction({
         userId,
         type: 'TRANSFER',
         amount: (-amount).toFixed(2),
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: newBalance.toFixed(2),
-        description: `Transfer to ${recipient}`
+        description: `Transfer to @${recipientUser.username}`
       });
-      
+
+      // Credit recipient
+      const recipientBalance = parseFloat(recipientUser.walletBalance || '0');
+      const recipientNewBalance = recipientBalance + amount;
+      await storage.updateUser(recipientUser.id, { walletBalance: recipientNewBalance.toFixed(2) });
+
+      await storage.createWalletTransaction({
+        userId: recipientUser.id,
+        type: 'TRANSFER',
+        amount: amount.toFixed(2),
+        balanceBefore: recipientBalance.toFixed(2),
+        balanceAfter: recipientNewBalance.toFixed(2),
+        description: `Transfer from @${sender.username}`
+      });
+
       const transaction = {
         id: `transfer_${Date.now()}`,
         amount,
-        recipient,
+        recipient: recipientUser.username,
         newBalance,
         timestamp: new Date(),
         status: 'COMPLETED'
@@ -10521,33 +10577,71 @@ The poster must be print-ready and commercially polished. Do not include any spe
         paymentMethod,
         amount,
         orderId,
-        cardDetails,
-        walletDetails,
-        poolDetails
+        cardToken,
+        vaultId,
+        description
       } = req.body;
 
-      // Validate payment data
       if (!paymentMethod || !amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid payment data' });
       }
 
-      // Simulate payment processing delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const userId = req.user!.id;
+      let transactionId: string;
+      let status = 'COMPLETED';
 
-      // Mock successful payment
-      const payment = {
-        id: `pay_${Date.now()}`,
-        orderId,
-        amount,
+      if (paymentMethod === 'wallet' || paymentMethod === 'inWallet') {
+        const wallet = await storage.getWalletByUserId(userId);
+        if (!wallet) return res.status(404).json({ error: 'Wallet not found' });
+        const balance = parseFloat(wallet.balance?.toString() || '0');
+        if (balance < amount) return res.status(400).json({ error: 'Insufficient wallet balance' });
+        await storage.updateWalletBalance(userId, balance - amount);
+        transactionId = `wallet_${Date.now()}_${userId}`;
+
+      } else if (paymentMethod === 'card' || paymentMethod === 'cxpay') {
+        if (!cardToken && !vaultId) {
+          return res.status(400).json({ error: 'Card token or vault ID required for card payment' });
+        }
+        let result;
+        if (vaultId) {
+          result = await chargeVault(vaultId, Math.round(amount * 100), description || `Order #${orderId}`);
+        } else {
+          result = await createCharge({ amount: Math.round(amount * 100), cardToken, description: description || `Order #${orderId}` });
+        }
+        if (!result.success) {
+          return res.status(402).json({ error: result.error || 'Card payment declined' });
+        }
+        transactionId = result.transactionId || `cxpay_${Date.now()}`;
+
+      } else if (paymentMethod === 'sentoo' || paymentMethod === 'bank') {
+        const sentooResult = await createSentooTransaction({ amount, description: description || `Order #${orderId}`, userId });
+        transactionId = sentooResult.transactionId || `sentoo_${Date.now()}`;
+        status = 'PENDING';
+
+      } else if (paymentMethod === 'cash') {
+        transactionId = `cash_${Date.now()}_${userId}`;
+
+      } else {
+        return res.status(400).json({ error: `Unsupported payment method: ${paymentMethod}` });
+      }
+
+      const payment = await storage.createPayment({
+        userId,
+        orderId: orderId || null,
+        amount: amount.toString(),
         paymentMethod,
-        status: 'COMPLETED',
-        transactionId: `txn_${Math.random().toString(36).substring(2, 15)}`,
-        timestamp: new Date(),
-        receiptUrl: `https://receipts.inbonaire.com/${Date.now()}`
-      };
+        status,
+        transactionId,
+        description: description || `Payment for order #${orderId}`
+      });
 
-      res.json(payment);
+      res.json({
+        ...payment,
+        transactionId,
+        receiptUrl: `https://receipts.inbonaire.com/${payment.id}`
+      });
     } catch (error) {
+      console.error('Payment processing error:', error);
       res.status(500).json({ error: 'Failed to process payment' });
     }
   });
@@ -14243,6 +14337,31 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.delete('/api/admin/businesses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+
+      const [business] = await db.select().from(businesses).where(eq(businesses.id, businessId));
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      await db.delete(businesses).where(eq(businesses.id, businessId));
+
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'BUSINESS_DELETED',
+        targetType: 'BUSINESS',
+        targetId: businessId,
+        details: { name: business.name }
+      });
+
+      res.json({ success: true, message: `Business "${business.name}" has been deleted` });
+    } catch (error: any) {
+      logger.error('Error deleting business:', error);
+      res.status(500).json({ error: 'Failed to delete business' });
+    }
+  });
+
   // 3. FINANCIAL OVERSIGHT TOOLS
   app.get('/api/admin/financial/summary', adminMiddleware, async (req, res) => {
     try {
@@ -16881,7 +17000,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Can pay if OPEN or CLOSED
       if (pool.status === 'PAID') {
-        return res.json({ ...pool, alreadyPaid: true, message: 'Pool already paid' });
+        return res.status(409).json({ error: 'Pool already paid', alreadyPaid: true });
       }
 
       if (pool.status === 'CANCELLED') {
@@ -17266,52 +17385,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // ============ PASSWORD RESET FLOW ============
-
-  app.post("/api/forgot-password", async (req, res) => {
-    try {
-      const { email } = req.body;
-      if (!email) {
-        return res.status(400).json({ message: "Email is required" });
-      }
-
-      const user = await storage.getUserByEmail(email);
-
-      // Always return success to prevent email enumeration
-      if (!user) {
-        return res.json({ message: "If an account exists with that email, a reset link has been sent." });
-      }
-
-      // Remove any existing tokens for this user
-      for (const [token, data] of passwordResetTokens.entries()) {
-        if (data.userId === user.id) {
-          passwordResetTokens.delete(token);
-        }
-      }
-
-      const token = randomUUID();
-      passwordResetTokens.set(token, {
-        userId: user.id,
-        email: user.email,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000) // 1 hour
-      });
-
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
-      const resetUrl = `${baseUrl}/reset-password?token=${token}`;
-
-      const emailSent = await sendPasswordResetEmail(user.email, resetUrl, user.fullName || user.username);
-
-      if (!emailSent) {
-        console.error("Failed to send password reset email to:", user.email);
-      }
-
-      res.json({ message: "If an account exists with that email, a reset link has been sent." });
-    } catch (error) {
-      console.error("Error in forgot-password:", error);
-      res.status(500).json({ message: "An error occurred. Please try again later." });
-    }
-  });
-
   app.get("/api/validate-reset-token", async (req, res) => {
     try {
       const token = req.query.token as string;
@@ -17334,142 +17407,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error("Error validating reset token:", error);
       res.json({ valid: false, message: "Failed to validate reset link" });
-    }
-  });
-
-  app.post("/api/reset-password", async (req, res) => {
-    try {
-      const { token, password } = req.body;
-      if (!token || !password) {
-        return res.status(400).json({ message: "Token and password are required" });
-      }
-
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
-      }
-
-      const tokenData = passwordResetTokens.get(token);
-      if (!tokenData) {
-        return res.status(400).json({ message: "Invalid or expired reset link. Please request a new one." });
-      }
-
-      if (tokenData.expiresAt < new Date()) {
-        passwordResetTokens.delete(token);
-        return res.status(400).json({ message: "This reset link has expired. Please request a new one." });
-      }
-
-      const hashedPassword = await hashPassword(password);
-      await storage.updateUser(tokenData.userId, { password: hashedPassword });
-
-      // Invalidate the token
-      passwordResetTokens.delete(token);
-
-      // Also remove any other tokens for this user
-      for (const [t, data] of passwordResetTokens.entries()) {
-        if (data.userId === tokenData.userId) {
-          passwordResetTokens.delete(t);
-        }
-      }
-
-      res.json({ message: "Password has been reset successfully" });
-    } catch (error) {
-      console.error("Error resetting password:", error);
-      res.status(500).json({ message: "Failed to reset password. Please try again." });
-    }
-  });
-
-  app.get("/api/support/stats", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const tickets = await storage.getAllTickets?.() || [];
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const openTickets = tickets.filter((t: any) => t.status === 'OPEN').length;
-      const inProgressTickets = tickets.filter((t: any) => t.status === 'IN_PROGRESS').length;
-      const resolvedToday = tickets.filter((t: any) => t.status === 'RESOLVED' && new Date(t.updatedAt) >= today).length;
-      let avgResponseHours = 0;
-      const resolvedTickets = tickets.filter((t: any) => t.status === 'RESOLVED' && t.createdAt && t.updatedAt);
-      if (resolvedTickets.length > 0) {
-        const totalResponseMs = resolvedTickets.reduce((sum: number, t: any) => {
-          const created = new Date(t.createdAt).getTime();
-          const updated = new Date(t.updatedAt).getTime();
-          return sum + (updated - created);
-        }, 0);
-        avgResponseHours = Math.round((totalResponseMs / resolvedTickets.length / (1000 * 60 * 60)) * 10) / 10;
-      }
-      res.json({ totalTickets: tickets.length, openTickets, inProgressTickets, resolvedToday, avgResponseHours });
-    } catch (error) {
-      console.error('Support stats error:', error);
-      res.status(500).json({ error: 'Failed to fetch support stats' });
-    }
-  });
-
-  app.get("/api/notifications/vapid-public-key", (req, res) => {
-    const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || '';
-    res.json({ vapidPublicKey });
-  });
-
-  app.get("/api/special-offers/pricing", (req, res) => {
-    res.json({ tiers: [{ days: 1, cost: 3 }, { days: 3, cost: 8 }, { days: 7, cost: 15 }, { days: 14, cost: 25 }, { days: 30, cost: 40 }] });
-  });
-
-  app.get("/api/bookings", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount) return res.json({ bookings: [] });
-      const bookings = await storage.getBookingsByBusiness(businessAccount.businessId);
-      res.json({ bookings });
-    } catch (error) {
-      console.error("Error fetching bookings:", error);
-      res.status(500).json({ message: "Failed to fetch bookings" });
-    }
-  });
-
-  app.post("/api/wishlists", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const { itemType, itemId, itemName, itemPrice, itemImageUrl, businessId, notes, isPublic } = req.body;
-      if (!itemType || !itemId || !itemName) {
-        return res.status(400).json({ message: "itemType, itemId, and itemName are required" });
-      }
-      const wishlistItem = await storage.createWishlistItem({ userId: req.user!.id, itemType, itemId, itemName, itemPrice, itemImageUrl, businessId, notes, isPublic });
-      res.status(201).json(wishlistItem);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to add to wishlist" });
-    }
-  });
-
-  app.delete("/api/wishlists/:itemId", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const itemId = parseInt(req.params.itemId, 10);
-      await storage.deleteWishlistItem(itemId, req.user!.id);
-      res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to remove from wishlist" });
-    }
-  });
-
-  app.post("/api/favorites", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const { businessId } = req.body;
-      const favorite = await storage.createFavorite({ userId: req.user!.id, businessId });
-      res.status(201).json(favorite);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to add favorite" });
-    }
-  });
-
-  app.delete("/api/favorites/:businessId", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    try {
-      const businessId = parseInt(req.params.businessId, 10);
-      await storage.deleteFavorite(req.user!.id, businessId);
-      res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to remove favorite" });
     }
   });
 

@@ -145,110 +145,11 @@ export function ConsumerPoolWindow({
     }
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
 
-  // Mock data for Super Admin testing (Profile #1)
-  const mockParticipants = [
-    {
-      id: 'mock-p1',
-      userId: 1,
-      name: user?.fullName || 'The Founder',
-      profilePhoto: user?.profilePicture || null,
-      amountContributed: '0.00'
-    },
-    {
-      id: 'mock-p2',
-      userId: 101,
-      name: 'Elena Rodriguez',
-      profilePhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
-      amountContributed: '45.00'
-    },
-    {
-      id: 'mock-p3',
-      userId: 102,
-      name: 'Marcus Chen',
-      profilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop',
-      amountContributed: '25.00'
-    },
-    {
-      id: 'mock-p4',
-      userId: 103,
-      name: 'Sarah Williams',
-      profilePhoto: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop',
-      amountContributed: '15.00'
-    }
-  ];
-
-  const mockItems = [
-    {
-      id: 'mock-1',
-      itemName: 'Grilled Caribbean Lobster',
-      itemPrice: '45.00',
-      price: '45.00',
-      quantity: 2,
-      addedByUserId: 1,
-      addedByDisplayName: user?.fullName || 'The Founder',
-      addedByProfilePhoto: user?.profilePicture || null,
-      size: 'Large',
-      specialInstructions: 'Extra butter sauce please',
-      itemImageUrl: 'https://images.unsplash.com/photo-1553659971-f01207815844?w=200&h=200&fit=crop',
-      addedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() // 10 mins ago
-    },
-    {
-      id: 'mock-2',
-      itemName: 'Fresh Catch of the Day',
-      itemPrice: '32.00',
-      price: '32.00',
-      quantity: 1,
-      addedByUserId: 101,
-      addedByDisplayName: 'Elena Rodriguez',
-      addedByProfilePhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
-      size: 'Medium',
-      specialInstructions: null,
-      itemImageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=200&h=200&fit=crop',
-      addedAt: new Date(Date.now() - 3 * 60 * 1000).toISOString() // 3 mins ago
-    },
-    {
-      id: 'mock-3',
-      itemName: 'Tropical Fruit Platter',
-      itemPrice: '18.00',
-      price: '18.00',
-      quantity: 1,
-      addedByUserId: 102,
-      addedByDisplayName: 'Marcus Chen',
-      addedByProfilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop',
-      size: null,
-      specialInstructions: 'No pineapple',
-      itemImageUrl: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=200&h=200&fit=crop',
-      addedAt: new Date(Date.now() - 1 * 60 * 1000).toISOString() // 1 min ago
-    },
-    {
-      id: 'mock-4',
-      itemName: 'Island Punch Cocktail',
-      itemPrice: '12.00',
-      price: '12.00',
-      quantity: 4,
-      addedByUserId: 103,
-      addedByDisplayName: 'Sarah Williams',
-      addedByProfilePhoto: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop',
-      size: null,
-      specialInstructions: null,
-      itemImageUrl: 'https://images.unsplash.com/photo-1536935338788-846bb9981813?w=200&h=200&fit=crop',
-      addedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString() // 2 mins ago
-    }
-  ];
-
-  // Use mock items for testing if no real items and user is Super Admin (profile #1)
-  const isSuperAdmin = user?.id === 1 || user?.profileNumber === '1';
-  const displayItems = (pool?.items && pool.items.length > 0) 
-    ? pool.items 
-    : (isSuperAdmin ? mockItems : []);
-
-  // Show mock participants for Super Admin if there's 1 or fewer real participants (just the user)
-  const displayParticipants = (pool?.participants && pool.participants.length > 1)
-    ? pool.participants
-    : (isSuperAdmin ? mockParticipants : (pool?.participants || []));
+  const displayItems = pool?.items || [];
+  const displayParticipants = pool?.participants || [];
 
   const myParticipant = displayParticipants?.find((p: any) => p.userId === user?.id);
-  const totalAmount = parseFloat(pool?.totalAmount || '0') || (isSuperAdmin && displayItems === mockItems ? 188.00 : 0);
+  const totalAmount = parseFloat(pool?.totalAmount || '0');
   const collectedAmount = displayParticipants.reduce((sum: number, p: any) => sum + parseFloat(p.amountContributed || '0'), 0);
   const remainingAmount = totalAmount - collectedAmount;
   const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;

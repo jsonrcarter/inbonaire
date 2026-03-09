@@ -239,6 +239,9 @@ export const businesses = pgTable("businesses", {
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
   
+  // Tax & Pricing
+  taxRate: decimal("tax_rate", { precision: 5, scale: 4 }).default("0.0600"),
+
   // Video support
   videoEnabled: boolean("video_enabled").default(false), // Toggle for video upload functionality
   videoUrl: text("video_url"), // URL to business intro/promo video

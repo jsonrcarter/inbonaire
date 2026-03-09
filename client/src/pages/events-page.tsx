@@ -423,8 +423,6 @@ export default function EventsPage() {
     friend.name.toLowerCase().includes(friendSearchQuery.toLowerCase())
   );
 
-  const eventPromotions: any[] = [];
-
   const handleStartChat = (friendId: number) => {
     // Navigate to chat page with the friend's user ID
     navigate(`/chat?userId=${friendId}`);

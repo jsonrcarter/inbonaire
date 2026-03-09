@@ -337,7 +337,7 @@ export default function SupportDashboardPage() {
 
   const deleteArticleMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest('DELETE', `/api/knowledge-base/${id}`);
+      return await apiRequest('DELETE', `/api/knowledge-base/articles/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/admin/articles'] });

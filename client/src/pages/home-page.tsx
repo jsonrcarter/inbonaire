@@ -250,6 +250,12 @@ export default function HomePage() {
                 src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
                 alt="Bonaire map"
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.onerror = null;
+                  target.style.display = 'none';
+                  target.parentElement!.classList.add('bg-gradient-to-br', 'from-blue-500', 'to-green-500');
+                }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent opacity-60"></div>
               <div className="absolute bottom-0 left-0 p-4 text-white">

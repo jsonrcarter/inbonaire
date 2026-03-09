@@ -29,75 +29,15 @@ interface MyPeopleTabContentProps {
   businessAccount: any;
 }
 
-const mockClients = [
-  { id: 1, name: 'Sarah Johnson', email: 'sarah.j@email.com', phone: '+1 555-0101', avatar: null, lastMessage: 'Thanks for the great service!', lastMessageTime: '2 min ago', unread: 2, online: true, totalSpent: 1250.00, visitCount: 24 },
-  { id: 2, name: 'Michael Chen', email: 'mchen@email.com', phone: '+1 555-0102', avatar: null, lastMessage: 'What time do you close today?', lastMessageTime: '15 min ago', unread: 1, online: true, totalSpent: 890.50, visitCount: 18 },
-  { id: 3, name: 'Emily Davis', email: 'emily.d@email.com', phone: '+1 555-0103', avatar: null, lastMessage: 'Can I make a reservation for Saturday?', lastMessageTime: '1 hr ago', unread: 0, online: false, totalSpent: 2100.75, visitCount: 32 },
-  { id: 4, name: 'James Wilson', email: 'jwilson@email.com', phone: '+1 555-0104', avatar: null, lastMessage: 'The food was amazing!', lastMessageTime: '3 hrs ago', unread: 0, online: false, totalSpent: 675.25, visitCount: 12 },
-  { id: 5, name: 'Lisa Martinez', email: 'lisa.m@email.com', phone: '+1 555-0105', avatar: null, lastMessage: 'Do you have gluten-free options?', lastMessageTime: '5 hrs ago', unread: 0, online: true, totalSpent: 1540.00, visitCount: 28 },
-  { id: 6, name: 'David Brown', email: 'dbrown@email.com', phone: '+1 555-0106', avatar: null, lastMessage: 'Perfect, see you then!', lastMessageTime: 'Yesterday', unread: 0, online: false, totalSpent: 3200.50, visitCount: 45 },
-  { id: 7, name: 'Amanda Taylor', email: 'ataylor@email.com', phone: '+1 555-0107', avatar: null, lastMessage: 'Thanks for the discount!', lastMessageTime: 'Yesterday', unread: 0, online: false, totalSpent: 920.00, visitCount: 15 },
-  { id: 8, name: 'Robert Garcia', email: 'rgarcia@email.com', phone: '+1 555-0108', avatar: null, lastMessage: 'Great experience as always', lastMessageTime: '2 days ago', unread: 0, online: false, totalSpent: 1875.25, visitCount: 22 },
-];
+const mockClients: any[] = [];
 
-const mockConversations: Record<number, Array<{ id: number; sender: 'client' | 'business'; message: string; timestamp: string }>> = {
-  1: [
-    { id: 1, sender: 'client', message: 'Hi! I wanted to ask about your lunch specials.', timestamp: '10:30 AM' },
-    { id: 2, sender: 'business', message: 'Hello Sarah! We have a great lunch menu today. Our special is grilled salmon with seasonal vegetables for $18.99.', timestamp: '10:32 AM' },
-    { id: 3, sender: 'client', message: 'That sounds delicious! Can I make a reservation for 2 at noon?', timestamp: '10:35 AM' },
-    { id: 4, sender: 'business', message: 'Absolutely! I\'ve reserved a table for 2 at noon. See you then!', timestamp: '10:36 AM' },
-    { id: 5, sender: 'client', message: 'Thanks for the great service!', timestamp: '2:15 PM' },
-  ],
-  2: [
-    { id: 1, sender: 'client', message: 'Hello, I was wondering about your hours.', timestamp: '11:00 AM' },
-    { id: 2, sender: 'business', message: 'Hi Michael! We\'re open from 11 AM to 10 PM today.', timestamp: '11:05 AM' },
-    { id: 3, sender: 'client', message: 'What time do you close today?', timestamp: '11:30 AM' },
-  ],
-  3: [
-    { id: 1, sender: 'client', message: 'Hi there! Love your restaurant.', timestamp: '9:00 AM' },
-    { id: 2, sender: 'business', message: 'Thank you so much Emily! We appreciate your support.', timestamp: '9:15 AM' },
-    { id: 3, sender: 'client', message: 'Can I make a reservation for Saturday?', timestamp: '10:00 AM' },
-  ],
-};
+const mockConversations: Record<number, Array<{ id: number; sender: 'client' | 'business'; message: string; timestamp: string }>> = {};
 
-const mockTopSpenders = [
-  { rank: 1, name: 'David Brown', totalSpent: 3200.50, orders: 45, avgOrder: 71.12 },
-  { rank: 2, name: 'Emily Davis', totalSpent: 2100.75, orders: 32, avgOrder: 65.65 },
-  { rank: 3, name: 'Robert Garcia', totalSpent: 1875.25, orders: 22, avgOrder: 85.24 },
-  { rank: 4, name: 'Lisa Martinez', totalSpent: 1540.00, orders: 28, avgOrder: 55.00 },
-  { rank: 5, name: 'Sarah Johnson', totalSpent: 1250.00, orders: 24, avgOrder: 52.08 },
-  { rank: 6, name: 'Amanda Taylor', totalSpent: 920.00, orders: 15, avgOrder: 61.33 },
-  { rank: 7, name: 'Michael Chen', totalSpent: 890.50, orders: 18, avgOrder: 49.47 },
-  { rank: 8, name: 'James Wilson', totalSpent: 675.25, orders: 12, avgOrder: 56.27 },
-  { rank: 9, name: 'Jennifer Lee', totalSpent: 620.00, orders: 10, avgOrder: 62.00 },
-  { rank: 10, name: 'William Moore', totalSpent: 545.75, orders: 9, avgOrder: 60.64 },
-];
+const mockTopSpenders: any[] = [];
 
-const mockFrequentVisitors = [
-  { rank: 1, name: 'David Brown', visitCount: 45, lastVisit: '2 days ago', memberSince: 'Jan 2024' },
-  { rank: 2, name: 'Emily Davis', visitCount: 32, lastVisit: '1 week ago', memberSince: 'Feb 2024' },
-  { rank: 3, name: 'Lisa Martinez', visitCount: 28, lastVisit: 'Yesterday', memberSince: 'Mar 2024' },
-  { rank: 4, name: 'Sarah Johnson', visitCount: 24, lastVisit: '3 days ago', memberSince: 'Jan 2024' },
-  { rank: 5, name: 'Robert Garcia', visitCount: 22, lastVisit: '5 days ago', memberSince: 'Apr 2024' },
-  { rank: 6, name: 'Michael Chen', visitCount: 18, lastVisit: 'Today', memberSince: 'May 2024' },
-  { rank: 7, name: 'Amanda Taylor', visitCount: 15, lastVisit: '1 week ago', memberSince: 'Jun 2024' },
-  { rank: 8, name: 'James Wilson', visitCount: 12, lastVisit: '2 weeks ago', memberSince: 'Jul 2024' },
-  { rank: 9, name: 'Patricia White', visitCount: 11, lastVisit: '4 days ago', memberSince: 'Aug 2024' },
-  { rank: 10, name: 'Christopher Hall', visitCount: 10, lastVisit: '1 week ago', memberSince: 'Sep 2024' },
-];
+const mockFrequentVisitors: any[] = [];
 
-const mockTopProducts = [
-  { rank: 1, name: 'Grilled Salmon', category: 'Main Course', unitsSold: 245, revenue: 6608.55, rating: 4.9 },
-  { rank: 2, name: 'Beef Tenderloin', category: 'Main Course', unitsSold: 198, revenue: 6530.02, rating: 4.8 },
-  { rank: 3, name: 'Chocolate Lava Cake', category: 'Dessert', unitsSold: 312, revenue: 3116.88, rating: 4.9 },
-  { rank: 4, name: 'Caesar Salad', category: 'Appetizer', unitsSold: 287, revenue: 3157.00, rating: 4.7 },
-  { rank: 5, name: 'Lobster Bisque', category: 'Soup', unitsSold: 156, revenue: 2340.00, rating: 4.8 },
-  { rank: 6, name: 'Tiramisu', category: 'Dessert', unitsSold: 203, revenue: 1824.97, rating: 4.6 },
-  { rank: 7, name: 'Grilled Chicken Salad', category: 'Main Course', unitsSold: 178, revenue: 2667.22, rating: 4.5 },
-  { rank: 8, name: 'Margherita Pizza', category: 'Main Course', unitsSold: 165, revenue: 2474.35, rating: 4.7 },
-  { rank: 9, name: 'Fresh Lemonade', category: 'Beverage', unitsSold: 425, revenue: 2122.75, rating: 4.4 },
-  { rank: 10, name: 'Garlic Bread', category: 'Appetizer', unitsSold: 356, revenue: 1780.00, rating: 4.3 },
-];
+const mockTopProducts: any[] = [];
 
 export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps) {
   const { t } = useLanguage();
@@ -296,7 +236,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <DollarSign className="h-5 w-5 text-green-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.totalRevenue', 'Total Revenue')}</p>
-                    <p className="text-2xl font-bold">$18,618.00</p>
+                    <p className="text-2xl font-bold">$0.00</p>
                   </div>
                 </div>
               </CardContent>
@@ -307,7 +247,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <Users className="h-5 w-5 text-blue-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.activeClients', 'Active Clients')}</p>
-                    <p className="text-2xl font-bold">156</p>
+                    <p className="text-2xl font-bold">0</p>
                   </div>
                 </div>
               </CardContent>
@@ -318,7 +258,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <BarChart3 className="h-5 w-5 text-purple-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.avgOrderValue', 'Avg. Order Value')}</p>
-                    <p className="text-2xl font-bold">$58.42</p>
+                    <p className="text-2xl font-bold">$0.00</p>
                   </div>
                 </div>
               </CardContent>
@@ -335,24 +275,28 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {mockTopSpenders.map((client) => (
-                  <div key={client.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="w-8 flex justify-center">{getRankBadge(client.rank)}</div>
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{client.name}</p>
-                        <p className="text-sm text-muted-foreground">{client.orders} {t('business.people.orders', 'orders')} • ${client.avgOrder.toFixed(2)} {t('business.people.avg', 'avg')}</p>
+                {mockTopSpenders.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">{t('business.people.noClientData', 'No client spending data available yet.')}</p>
+                ) : (
+                  mockTopSpenders.map((client) => (
+                    <div key={client.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                      <div className="flex items-center gap-4">
+                        <div className="w-8 flex justify-center">{getRankBadge(client.rank)}</div>
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-medium">{client.name}</p>
+                          <p className="text-sm text-muted-foreground">{client.orders} {t('business.people.orders', 'orders')} • ${client.avgOrder.toFixed(2)} {t('business.people.avg', 'avg')}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-green-600">${client.totalSpent.toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground">{t('business.people.totalSpent', 'Total Spent')}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-green-600">${client.totalSpent.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">{t('business.people.totalSpent', 'Total Spent')}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>
@@ -367,24 +311,28 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {mockFrequentVisitors.map((client) => (
-                  <div key={client.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="w-8 flex justify-center">{getRankBadge(client.rank)}</div>
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{client.name}</p>
-                        <p className="text-sm text-muted-foreground">{t('business.people.lastVisit', 'Last visit')}: {client.lastVisit}</p>
+                {mockFrequentVisitors.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">{t('business.people.noVisitorData', 'No visitor frequency data available yet.')}</p>
+                ) : (
+                  mockFrequentVisitors.map((client) => (
+                    <div key={client.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                      <div className="flex items-center gap-4">
+                        <div className="w-8 flex justify-center">{getRankBadge(client.rank)}</div>
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-medium">{client.name}</p>
+                          <p className="text-sm text-muted-foreground">{t('business.people.lastVisit', 'Last visit')}: {client.lastVisit}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-blue-600">{client.visitCount} {t('business.people.visits', 'visits')}</p>
+                        <p className="text-xs text-muted-foreground">{t('business.people.since', 'Since')} {client.memberSince}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-blue-600">{client.visitCount} {t('business.people.visits', 'visits')}</p>
-                      <p className="text-xs text-muted-foreground">{t('business.people.since', 'Since')} {client.memberSince}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>
@@ -399,27 +347,31 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {mockTopProducts.map((product) => (
-                  <div key={product.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="w-8 flex justify-center">{getRankBadge(product.rank)}</div>
-                      <div>
-                        <p className="font-medium">{product.name}</p>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="secondary" className="text-xs">{product.category}</Badge>
-                          <span className="text-sm text-muted-foreground flex items-center gap-1">
-                            <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                            {product.rating}
-                          </span>
+                {mockTopProducts.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">{t('business.people.noProductData', 'No product performance data available yet.')}</p>
+                ) : (
+                  mockTopProducts.map((product) => (
+                    <div key={product.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                      <div className="flex items-center gap-4">
+                        <div className="w-8 flex justify-center">{getRankBadge(product.rank)}</div>
+                        <div>
+                          <p className="font-medium">{product.name}</p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-xs">{product.category}</Badge>
+                            <span className="text-sm text-muted-foreground flex items-center gap-1">
+                              <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                              {product.rating}
+                            </span>
+                          </div>
                         </div>
                       </div>
+                      <div className="text-right">
+                        <p className="font-bold text-purple-600">{product.unitsSold} {t('business.people.sold', 'sold')}</p>
+                        <p className="text-xs text-muted-foreground">${product.revenue.toFixed(2)} {t('business.people.revenue', 'revenue')}</p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-purple-600">{product.unitsSold} {t('business.people.sold', 'sold')}</p>
-                      <p className="text-xs text-muted-foreground">${product.revenue.toFixed(2)} {t('business.people.revenue', 'revenue')}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>

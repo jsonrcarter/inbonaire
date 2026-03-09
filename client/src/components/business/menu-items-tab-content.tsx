@@ -47,26 +47,6 @@ const DIETARY_TAGS = [
   { value: 'HEALTHY_CHOICE', labelKey: 'business.menu.tagHealthyChoice', labelDefault: 'Healthy Choice' },
 ];
 
-const mockCategories = [
-  { id: 1, name: 'Appetizers', description: 'Start your meal with these delicious options', displayOrder: 1 },
-  { id: 2, name: 'Main Courses', description: 'Our signature entrees', displayOrder: 2 },
-  { id: 3, name: 'Desserts', description: 'Sweet endings', displayOrder: 3 },
-  { id: 4, name: 'Beverages', description: 'Drinks and refreshments', displayOrder: 4 },
-];
-
-const mockMenuItems = [
-  { id: 1, name: 'Grilled Chicken Salad', description: 'Fresh mixed greens with grilled chicken, cherry tomatoes, and house dressing', price: 14.99, categoryId: 1, category: mockCategories[0], isPopular: true, isAvailable: true, dietaryTags: ['HEALTHY', 'GLUTEN_FREE'], imageUrl: null },
-  { id: 2, name: 'Crispy Calamari', description: 'Lightly breaded calamari served with marinara sauce', price: 12.99, categoryId: 1, category: mockCategories[0], isPopular: false, isAvailable: true, dietaryTags: [], imageUrl: null },
-  { id: 3, name: 'Beef Tenderloin', description: '8oz prime beef tenderloin with seasonal vegetables and mashed potatoes', price: 32.99, categoryId: 2, category: mockCategories[1], isPopular: true, isAvailable: true, dietaryTags: ['GLUTEN_FREE'], imageUrl: null },
-  { id: 4, name: 'Grilled Salmon', description: 'Atlantic salmon with lemon butter sauce, rice pilaf and asparagus', price: 26.99, categoryId: 2, category: mockCategories[1], isPopular: true, isAvailable: true, dietaryTags: ['HEALTHY', 'GLUTEN_FREE'], imageUrl: null },
-  { id: 5, name: 'Vegetable Pasta', description: 'Penne with roasted vegetables in a light tomato basil sauce', price: 18.99, categoryId: 2, category: mockCategories[1], isPopular: false, isAvailable: true, dietaryTags: ['VEGETARIAN', 'VEGAN'], imageUrl: null },
-  { id: 6, name: 'Chocolate Lava Cake', description: 'Warm chocolate cake with a molten center, served with vanilla ice cream', price: 9.99, categoryId: 3, category: mockCategories[2], isPopular: true, isAvailable: true, dietaryTags: ['VEGETARIAN'], imageUrl: null },
-  { id: 7, name: 'Tiramisu', description: 'Classic Italian dessert with espresso-soaked ladyfingers and mascarpone', price: 8.99, categoryId: 3, category: mockCategories[2], isPopular: false, isAvailable: true, dietaryTags: ['VEGETARIAN'], imageUrl: null },
-  { id: 8, name: 'Fresh Lemonade', description: 'House-made lemonade with fresh lemons and mint', price: 4.99, categoryId: 4, category: mockCategories[3], isPopular: false, isAvailable: true, dietaryTags: ['VEGAN', 'GLUTEN_FREE'], imageUrl: null },
-  { id: 9, name: 'Iced Coffee', description: 'Cold brewed coffee served over ice', price: 5.99, categoryId: 4, category: mockCategories[3], isPopular: false, isAvailable: true, dietaryTags: ['VEGAN', 'GLUTEN_FREE'], imageUrl: null },
-  { id: 10, name: 'Spicy Wings', description: 'Crispy chicken wings tossed in our signature spicy sauce', price: 13.99, categoryId: 1, category: mockCategories[0], isPopular: true, isAvailable: true, dietaryTags: ['SPICY', 'GLUTEN_FREE'], imageUrl: null },
-];
-
 const PREP_STATIONS = [
   { value: 'Grill', labelKey: 'business.menu.stationGrill', labelDefault: 'Grill' },
   { value: 'Fry', labelKey: 'business.menu.stationFry', labelDefault: 'Fry' },

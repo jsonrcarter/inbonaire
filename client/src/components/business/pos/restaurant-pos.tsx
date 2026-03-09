@@ -287,12 +287,44 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   const { t } = useLanguage();
   
+  const { data: menuCategories = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${business?.id}/menu-categories`],
+    enabled: !!business?.id
+  });
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showCheckout, setShowCheckout] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
+  const [promoCode, setPromoCode] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+
+  const handleApplyPromo = async () => {
+    if (!promoCode.trim()) return;
+    setIsValidatingPromo(true);
+    try {
+      const res = await apiRequest("POST", "/api/promo/validate", { 
+        code: promoCode,
+        businessId: business?.id,
+        amount: subtotal
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setDiscountAmount(data.discount);
+        toast({ title: t('pos.promoApplied', 'Promo Applied') });
+      } else {
+        const data = await res.json();
+        toast({ title: t('pos.invalidPromo', 'Invalid Promo'), description: data.message, variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: t('pos.promoError', 'Error'), variant: "destructive" });
+    } finally {
+      setIsValidatingPromo(false);
+    }
+  };
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
@@ -437,9 +469,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const { data: menuItems = [], isLoading } = useQuery<MenuItem[]>({
-    queryKey: ['/api/menu-items', business?.id],
+    queryKey: ['/api/business', business?.id, 'menu-items'],
     queryFn: async () => {
-      const res = await fetch(`/api/menu-items/${business?.id}`, { credentials: 'include' });
+      const res = await fetch(`/api/business/${business?.id}/menu-items`, { credentials: 'include' });
       if (!res.ok) {
         return [];
       }
@@ -862,11 +894,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setCart([]);
   };
 
+  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const taxRate = 0.06;
-  const tax = subtotal * taxRate;
+  const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
-  const total = subtotal + tax + tipAmount;
+  const total = subtotal - discountAmount + tax + tipAmount;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -2084,6 +2116,25 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             )}
           </div>
           
+          <div className="space-y-4 py-3 border-b">
+            <Label>{t('pos.promoCode', 'Promo Code')}</Label>
+            <div className="flex gap-2">
+              <Input 
+                placeholder={t('pos.enterPromoCode', 'Enter code')} 
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value)}
+              />
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={handleApplyPromo}
+                disabled={isValidatingPromo}
+              >
+                {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
+              </Button>
+            </div>
+          </div>
+
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2">

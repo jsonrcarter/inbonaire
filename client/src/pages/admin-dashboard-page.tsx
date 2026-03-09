@@ -50,7 +50,8 @@ import {
   KeyRound,
   Pencil,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Trash2
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag } from "lucide-react";
@@ -174,6 +175,7 @@ export default function AdminDashboardPage() {
   const { data: businessesOverview = [] } = useQuery<AdminBusiness[]>({
     queryKey: ['/api/admin/businesses'],
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+    select: (data: any) => Array.isArray(data) ? data : (data?.businesses ?? []),
   });
 
   const { data: financialOverview } = useQuery<FinancialSummary>({
@@ -764,6 +766,7 @@ function BusinessManagementTab() {
 
   const { data: businesses = [], isLoading, refetch } = useQuery<AdminBusiness[]>({
     queryKey: ['/api/admin/businesses'],
+    select: (data: any) => Array.isArray(data) ? data : (data?.businesses ?? []),
   });
 
   const editBusinessMutation = useMutation({
@@ -804,6 +807,19 @@ function BusinessManagementTab() {
     },
     onError: () => {
       toast({ title: t('admin.failedReject', 'Failed to reject business'), variant: "destructive" });
+    },
+  });
+
+  const deleteBusinessMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      return await apiRequest('DELETE', `/api/admin/businesses/${businessId}`);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.businessDeleted', 'Business deleted successfully') });
+      refetch();
+    },
+    onError: () => {
+      toast({ title: t('admin.failedDeleteBusiness', 'Failed to delete business'), variant: "destructive" });
     },
   });
 
@@ -941,6 +957,38 @@ function BusinessManagementTab() {
                               </Button>
                             </>
                           )}
+                          {user?.role === 'SUPERADMIN' && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-red-600 hover:text-red-700"
+                                  title="Delete Business"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete the business account
+                                    "{business.name}" and all associated data.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteBusinessMutation.mutate(business.id)}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1041,6 +1089,20 @@ function AdsManagementTab() {
         description: error.message,
         variant: "destructive" 
       });
+    },
+  });
+
+  const deleteAdMutation = useMutation({
+    mutationFn: async (adId: number) => {
+      return await apiRequest('DELETE', `/api/admin/ads/${adId}`);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.adDeleted', 'Advertisement deleted successfully') });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads/stats'] });
+    },
+    onError: () => {
+      toast({ title: t('admin.failedDeleteAd', 'Failed to delete advertisement'), variant: "destructive" });
     },
   });
 
@@ -1188,12 +1250,13 @@ function AdsManagementTab() {
                       <TableHead>Title</TableHead>
                       <TableHead>Category</TableHead>
                       <TableHead>Ends</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {activeAds.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                           No active advertisements found.
                         </TableCell>
                       </TableRow>
@@ -1210,6 +1273,37 @@ function AdsManagementTab() {
                           <TableCell><Badge variant="outline">{ad.category}</Badge></TableCell>
                           <TableCell>
                             {ad.endDate ? format(new Date(ad.endDate), 'MMM dd, yyyy') : 'N/A'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-red-600 hover:text-red-700"
+                                  title="Delete Ad"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will permanently remove this {ad.type.toLowerCase()} from the platform.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteAdMutation.mutate(ad.id)}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </TableCell>
                         </TableRow>
                       ))
@@ -1900,13 +1994,21 @@ function getActivityIcon(entityType: string, action: string) {
 function ActivityFeedTab() {
   const { t } = useLanguage();
   const PAGE_SIZE = 50;
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const { data: activities = [], isLoading } = useQuery<ActivityLogEntry[]>({
-    queryKey: ['/api/admin/activity-log'],
+  const [page, setPage] = useState(0);
+  const [activities, setActivities] = useState<ActivityLogEntry[]>([]);
+
+  const { isLoading, isFetching } = useQuery<ActivityLogEntry[]>({
+    queryKey: ['/api/admin/activity-log', page],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/activity-log?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch activity log');
+      const data = await res.json();
+      setActivities(prev => page === 0 ? data : [...prev, ...data]);
+      return data;
+    },
   });
 
-  const visibleActivities = activities.slice(0, visibleCount);
-  const hasMore = visibleCount < activities.length;
+  const hasMore = activities.length > 0 && activities.length % PAGE_SIZE === 0;
 
   return (
     <Card>
@@ -1918,13 +2020,13 @@ function ActivityFeedTab() {
           </div>
           {activities.length > 0 && (
             <span className="text-sm text-muted-foreground">
-              {t('admin.showing', 'Showing')} {Math.min(visibleCount, activities.length)} {t('admin.of', 'of')} {activities.length}
+              {t('admin.showing', 'Showing')} {activities.length} {t('admin.entries', 'entries')}
             </span>
           )}
         </div>
       </CardHeader>
       <CardContent>
-        {isLoading ? (
+        {isLoading && page === 0 ? (
           <div className="space-y-4">
             {[...Array(8)].map((_, i) => (
               <div key={i} className="flex items-start gap-4">
@@ -1947,8 +2049,8 @@ function ActivityFeedTab() {
             <ScrollArea className="h-[500px]">
               <div className="relative pl-8">
                 <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
-                {visibleActivities.map((activity) => (
-                  <div key={activity.id} className="relative mb-6 last:mb-0">
+                {activities.map((activity) => (
+                  <div key={`${activity.id}-${activity.createdAt}`} className="relative mb-6 last:mb-0">
                     <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
                       {getActivityIcon(activity.entityType, activity.action)}
                     </div>
@@ -1982,24 +2084,19 @@ function ActivityFeedTab() {
               </div>
             </ScrollArea>
             <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t">
-              {visibleCount > PAGE_SIZE && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setVisibleCount(prev => Math.max(PAGE_SIZE, prev - PAGE_SIZE))}
-                >
-                  <ChevronUp className="h-4 w-4 mr-2" />
-                  {t('admin.showLess', 'Show Less')}
-                </Button>
-              )}
               {hasMore && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+                  onClick={() => setPage(prev => prev + 1)}
+                  disabled={isFetching}
                 >
-                  <ChevronDown className="h-4 w-4 mr-2" />
-                  {t('admin.loadMore', 'Load More')} ({Math.min(PAGE_SIZE, activities.length - visibleCount)} {t('admin.more', 'more')})
+                  {isFetching ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 mr-2" />
+                  )}
+                  {t('admin.loadMore', 'Load More')}
                 </Button>
               )}
             </div>

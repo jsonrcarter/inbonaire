@@ -185,15 +185,6 @@ export interface IStorage {
   getUserByResetToken(token: string): Promise<User | undefined>;
   clearResetPasswordToken(userId: number): Promise<void>;
 
-  // Stripe integration methods
-  updateStripeCustomerId(userId: number, stripeCustomerId: string): Promise<User>;
-  updateUserStripeInfo(userId: number, data: {
-    stripeCustomerId?: string;
-    stripeSubscriptionId?: string;
-    stripeSubscriptionStatus?: string;
-    stripeSubscriptionPlan?: string;
-    stripeSubscriptionPeriodEnd?: Date;
-  }): Promise<User>;
 
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
@@ -1532,37 +1523,6 @@ export class MemStorage implements IStorage {
       ...safeData
     };
     this.users.set(id, updatedUser);
-    return updatedUser;
-  }
-
-  // Stripe integration methods
-  async updateStripeCustomerId(userId: number, stripeCustomerId: string): Promise<User> {
-    const user = await this.getUser(userId);
-    if (!user) throw new Error(`User not found: ${userId}`);
-
-    const updatedUser: User = {
-      ...user,
-      stripeCustomerId
-    };
-    this.users.set(userId, updatedUser);
-    return updatedUser;
-  }
-
-  async updateUserStripeInfo(userId: number, data: {
-    stripeCustomerId?: string;
-    stripeSubscriptionId?: string;
-    stripeSubscriptionStatus?: string;
-    stripeSubscriptionPlan?: string;
-    stripeSubscriptionPeriodEnd?: Date;
-  }): Promise<User> {
-    const user = await this.getUser(userId);
-    if (!user) throw new Error(`User not found: ${userId}`);
-
-    const updatedUser: User = {
-      ...user,
-      ...data
-    };
-    this.users.set(userId, updatedUser);
     return updatedUser;
   }
 
@@ -8093,9 +8053,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async searchUsersByPhone(phone: string): Promise<any[]> {
-    // Note: This assumes a phone field exists on users. Adjust as needed.
-    // For now, return empty array as phone field may not exist
-    return [];
+    const results = await db.select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      profilePicture: users.profilePicture,
+      phoneNumber: users.phoneNumber,
+    }).from(users).where(eq(users.phoneNumber, phone));
+    return results;
   }
 
   // Extended friendship methods

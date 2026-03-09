@@ -124,18 +124,18 @@ const serviceCategories = [
   { id: "tech", name: "Tech Support", icon: "💻" }
 ];
 
-const commonAddOns: AddOn[] = [
-  { id: "addon-1", name: "Express Service (+50%)", price: 0 },
-  { id: "addon-2", name: "Premium Materials", price: 15 },
-  { id: "addon-3", name: "Extended Warranty", price: 25 },
-  { id: "addon-4", name: "Priority Scheduling", price: 10 },
-];
 
 
 export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
   
+  const { data: commonAddOns = [] } = useQuery<AddOn[]>({
+    queryKey: [`/api/business/${business?.id}/addons`],
+    enabled: !!business?.id,
+    initialData: []
+  });
+
   const [cart, setCart] = useState<ServiceCartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -143,6 +143,33 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [activeSection, setActiveSection] = useState<"services" | "bookings">("services");
   const [showCheckout, setShowCheckout] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
+  const [promoCode, setPromoCode] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+
+  const handleApplyPromo = async () => {
+    if (!promoCode.trim()) return;
+    setIsValidatingPromo(true);
+    try {
+      const res = await apiRequest("POST", "/api/promo/validate", { 
+        code: promoCode,
+        businessId: business?.id,
+        amount: subtotal
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setDiscountAmount(data.discount);
+        toast({ title: t('pos.promoApplied', 'Promo Applied') });
+      } else {
+        const data = await res.json();
+        toast({ title: t('pos.invalidPromo', 'Invalid Promo'), description: data.message, variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: t('pos.promoError', 'Error'), variant: "destructive" });
+    } finally {
+      setIsValidatingPromo(false);
+    }
+  };
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
@@ -280,9 +307,9 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   };
 
   const subtotal = cart.reduce((sum, item) => sum + getItemTotal(item), 0);
-  const taxRate = 0.06;
-  const tax = subtotal * taxRate;
-  const total = subtotal + tax;
+  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const tax = subtotal * taxRateValue;
+  const total = subtotal - discountAmount + tax;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -828,6 +855,25 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
               Customer: {customerName} | Total: ${total.toFixed(2)}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-4 py-3 border-b">
+            <Label>{t('pos.promoCode', 'Promo Code')}</Label>
+            <div className="flex gap-2">
+              <Input 
+                placeholder={t('pos.enterPromoCode', 'Enter code')} 
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value)}
+              />
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={handleApplyPromo}
+                disabled={isValidatingPromo}
+              >
+                {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
+              </Button>
+            </div>
+          </div>
+
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2">

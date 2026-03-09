@@ -73,7 +73,7 @@ export default function FoodPage() {
   useEffect(() => {
     localStorage.setItem("inbonaire_food_budget", budgetFilterActive.toString());
   }, [budgetFilterActive]);
-  const BUDGET_LIMIT = 14.00;
+  const [budgetLimit, setBudgetLimit] = useState(14.00);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
@@ -127,9 +127,9 @@ export default function FoodPage() {
 
   // Fetch budget menu items (only when budget filter is active)
   const { data: budgetMenuItems = [], isLoading: budgetItemsLoading } = useQuery({
-    queryKey: ["/api/budget-menu-items", { maxPrice: BUDGET_LIMIT }],
+    queryKey: ["/api/budget-menu-items", { maxPrice: budgetLimit }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-menu-items?maxPrice=${BUDGET_LIMIT}`);
+      const res = await fetch(`/api/budget-menu-items?maxPrice=${budgetLimit}`);
       if (!res.ok) throw new Error("Failed to fetch budget menu items");
       return res.json();
     },
@@ -139,7 +139,7 @@ export default function FoodPage() {
   // Filter budget deals (special offers under budget limit)
   const budgetDeals = deals.filter((deal: any) => {
     const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
-    return price <= BUDGET_LIMIT;
+    return price <= budgetLimit;
   });
 
   // Handle menu item click in budget mode
@@ -417,12 +417,32 @@ export default function FoodPage() {
             glutenFreeActive={glutenFreeFilterActive}
             healthyChoiceActive={healthyChoiceFilterActive}
             budgetActive={budgetFilterActive}
-            budgetLimit={BUDGET_LIMIT}
+            budgetLimit={budgetLimit}
             onToggleVegan={toggleVeganFilter}
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
             onToggleBudget={toggleBudgetFilter}
           />
+
+          {budgetFilterActive && (
+            <div className="mb-6 flex items-center gap-4 bg-muted/50 p-4 rounded-lg border border-dashed">
+              <div className="space-y-1">
+                <h4 className="text-sm font-semibold">{t('food.setBudgetLimit', 'Set Budget Limit')}</h4>
+                <p className="text-xs text-muted-foreground">{t('food.budgetLimitDescription', 'Show items and deals below this price')}</p>
+              </div>
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="text-sm font-medium">$</span>
+                <Input
+                  type="number"
+                  step="0.50"
+                  min="0"
+                  value={budgetLimit}
+                  onChange={(e) => setBudgetLimit(parseFloat(e.target.value) || 0)}
+                  className="w-24 h-9"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}
           <div className="mb-6">

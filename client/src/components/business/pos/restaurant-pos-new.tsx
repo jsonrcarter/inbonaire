@@ -23,6 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery } from "@tanstack/react-query";
+import { TRANSACTION_FEES } from "@shared/pricing";
 import { 
   CreditCard, 
   Banknote, 
@@ -31,7 +32,8 @@ import {
   Calendar,
   X,
   Plus,
-  Minus
+  Minus,
+  Loader2
 } from "lucide-react";
 
 // ============================================================================
@@ -199,6 +201,34 @@ function PaymentDialog({
 }: PaymentDialogProps) {
   const { t } = useLanguage();
   const [paymentMethod, setPaymentMethod] = useState<string>('card');
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [isValidatingPromo, setIsValidatingPromo] = useState<boolean>(false);
+
+  const handleApplyPromo = async () => {
+    if (!promoCode.trim()) return;
+    setIsValidatingPromo(true);
+    try {
+      const res = await apiRequest("POST", "/api/promo/validate", { 
+        code: promoCode,
+        businessId: business?.id,
+        amount: subtotal
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setDiscountAmount(data.discount);
+        toast({ title: t('pos.promoApplied', 'Promo Applied'), description: `${t('pos.discountOf', 'Discount of')} ${formatCurrency(data.discount)} ${t('pos.applied', 'applied')}` });
+      } else {
+        const data = await res.json();
+        toast({ title: t('pos.invalidPromo', 'Invalid Promo'), description: data.message || t('pos.promoError', 'Could not validate promo code'), variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: t('pos.promoError', 'Error'), description: t('pos.failedToValidatePromo', 'Failed to validate promo code'), variant: "destructive" });
+    } finally {
+      setIsValidatingPromo(false);
+    }
+  };
+
   const [tipPercentage, setTipPercentage] = useState<number | null>(null);
   const [customTipAmount, setCustomTipAmount] = useState<string>('');
   const [cashAmount, setCashAmount] = useState<string>('');
@@ -230,17 +260,20 @@ function PaymentDialog({
     }
   }, [walletData]);
 
-  const tax = subtotal * taxRate;
+  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage !== null 
     ? (subtotal * (tipPercentage / 100)) 
     : (customTipAmount ? parseFloat(customTipAmount) : 0);
   
-  const transactionFeePercentage = 0.019;
-  const transactionFeeFixed = isOnlineOrder ? 0.12 : 0.10;
-  const transactionFeeRate = isOnlineOrder ? '1.9% + $0.12' : '1.9% + $0.10';
+  const transactionFeePercentage = TRANSACTION_FEES.PLATFORM_FEE_PERCENT / 100;
+  const transactionFeeFixed = isOnlineOrder ? TRANSACTION_FEES.ONLINE_FIXED_FEE : TRANSACTION_FEES.IN_PERSON_FIXED_FEE;
+  const transactionFeeRate = isOnlineOrder 
+    ? `${TRANSACTION_FEES.PLATFORM_FEE_PERCENT}% + $${TRANSACTION_FEES.ONLINE_FIXED_FEE.toFixed(2)}` 
+    : `${TRANSACTION_FEES.PLATFORM_FEE_PERCENT}% + $${TRANSACTION_FEES.IN_PERSON_FIXED_FEE.toFixed(2)}`;
   const transactionFeePaidBy = isOnlineOrder ? 'consumer' : 'business';
   
-  const baseTotal = subtotal + tax + tipAmount + serviceFee;
+  const baseTotal = subtotal - discountAmount + tax + tipAmount + serviceFee;
   const transactionFee = Math.round(((baseTotal * transactionFeePercentage) + transactionFeeFixed) * 100) / 100;
   const total = isOnlineOrder ? Math.round((baseTotal + transactionFee) * 100) / 100 : Math.round(baseTotal * 100) / 100;
   
@@ -261,37 +294,14 @@ function PaymentDialog({
         return;
       }
       setIsProcessing(true);
-      setShowBiometricPrompt(true);
+      
+      const biometricMessage = t('pos.biometricNotAvailable', 'Biometric authentication not available on this device. Please use your PIN instead.');
+      toast({ title: t('pos.biometricAuth', 'Biometric Authentication'), description: biometricMessage });
       
       setTimeout(() => {
-        setShowBiometricPrompt(false);
-        
-        setTimeout(() => {
-          const newBalance = walletBalance - total;
-          setWalletBalance(newBalance);
-          
-          const paymentData: PaymentData = {
-            paymentMethod: 'wallet',
-            orderId: orderInfo?.orderId,
-            tableNumber: tableInfo?.tableNumber,
-            amount: subtotal,
-            tip: tipAmount,
-            total,
-            timestamp: new Date(),
-            receiptType: emitReceipt ? receiptType : 'none',
-            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
-            inviteCode: poolPaymentMode ? inviteCode : undefined,
-            transactionFee,
-            transactionFeeRate,
-            transactionFeePaidBy,
-          };
-          
-          onPaymentComplete(paymentData);
-          setIsProcessing(false);
-          toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidViaWallet', 'paid via inWallet')}` });
-          onClose();
-        }, 1000);
-      }, 1500);
+        setIsProcessing(false);
+        // Show PIN entry fallback or similar logic here
+      }, 2000);
       return;
     }
 
@@ -432,6 +442,12 @@ function PaymentDialog({
                 <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-green-600 font-medium">
+                  <span>{t('pos.discount', 'Discount')}</span>
+                  <span>-{formatCurrency(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>{t('pos.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
                 <span>{formatCurrency(tax)}</span>
@@ -559,6 +575,25 @@ function PaymentDialog({
                     <p className="text-sm text-muted-foreground">{t('pos.scanQrToPay', 'Scan QR code to pay')} {formatCurrency(total)}</p>
                   </div>
                 )}
+
+                <div className="space-y-3">
+                  <Label>{t('pos.promoCode', 'Promo Code')}</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder={t('pos.enterPromoCode', 'Enter code')} 
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value)}
+                    />
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={handleApplyPromo}
+                      disabled={isValidatingPromo}
+                    >
+                      {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
+                    </Button>
+                  </div>
+                </div>
 
                 <div className="space-y-3">
                   <Label>{t('pos.addTip', 'Add Tip')}</Label>
@@ -824,6 +859,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   const { t } = useLanguage();
   
+  const { data: menuCategories = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${business?.id}/menu-categories`],
+    enabled: !!business?.id
+  });
+
   const { data: apiMenuItems, isLoading: isLoadingMenu } = useQuery<any[]>({
     queryKey: ['/api/business/menu-items', business?.id],
     enabled: !!business?.id,
@@ -860,6 +900,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [lastPaymentData, setLastPaymentData] = useState<PaymentData | null>(null);
   const [showReservationDialog, setShowReservationDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [inviteData, setInviteData] = useState<InviteData | null>(null);
@@ -998,6 +1039,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const handlePaymentComplete = (paymentData: PaymentData) => {
+    setLastPaymentData(paymentData);
     const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     if (orderType === 'dine-in' && selectedTable) {
       generateInviteCodes(orderId);
@@ -1017,7 +1059,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
     toast({ title: t('pos.orderCompleted', 'Order Completed'), description: `${t('pos.order', 'Order')} ${orderId} ${t('pos.processedSuccessfully', 'has been processed successfully.')}` });
     
-    if (!showInviteDialog) {
+    if (orderType !== 'dine-in' || !selectedTable) {
       resetOrder();
     }
   };
@@ -1569,6 +1611,100 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         orderType={orderType}
         toast={toast}
       />
+
+      {/* Receipt Dialog */}
+      <Dialog open={!!lastPaymentData} onOpenChange={() => setLastPaymentData(null)}>
+        <DialogContent className="max-w-[400px]">
+          <div className="receipt-print-area p-6 bg-white text-black font-mono text-sm shadow-none border-0">
+            <style>{`
+              @media print {
+                body * { visibility: hidden !important; }
+                .receipt-print-area, .receipt-print-area * { visibility: visible !important; }
+                .receipt-print-area { 
+                  position: absolute !important; 
+                  left: 0 !important; 
+                  top: 0 !important; 
+                  width: 100% !important;
+                  margin: 0 !important;
+                  padding: 20px !important;
+                }
+              }
+            `}</style>
+            <div className="text-center mb-4">
+              <h2 className="text-xl font-bold uppercase">{business?.name || 'Restaurant'}</h2>
+              <p>{business?.address || 'Bonaire'}</p>
+              <p>{business?.phone || ''}</p>
+            </div>
+            
+            <Separator className="my-4 border-black" />
+            
+            <div className="space-y-1 mb-4">
+              <div className="flex justify-between">
+                <span>Date:</span>
+                <span>{lastPaymentData?.timestamp?.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Order ID:</span>
+                <span>{lastPaymentData?.orderId || 'N/A'}</span>
+              </div>
+              {lastPaymentData?.tableNumber && (
+                <div className="flex justify-between">
+                  <span>Table:</span>
+                  <span>{lastPaymentData.tableNumber}</span>
+                </div>
+              )}
+            </div>
+            
+            <Separator className="my-4 border-black" />
+            
+            <div className="space-y-2 mb-4">
+              {cart.map((item, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <span>{item.quantity}x {item.name}</span>
+                  <span>{formatCurrency(item.price * item.quantity)}</span>
+                </div>
+              ))}
+            </div>
+            
+            <Separator className="my-4 border-black" />
+            
+            <div className="space-y-1 font-bold">
+              <div className="flex justify-between">
+                <span>Subtotal:</span>
+                <span>{formatCurrency(lastPaymentData?.amount || 0)}</span>
+              </div>
+              <div className="flex justify-between text-xs font-normal">
+                <span>Tax:</span>
+                <span>{formatCurrency((lastPaymentData?.amount || 0) * (business?.taxRate || 0.06))}</span>
+              </div>
+              {lastPaymentData?.tip > 0 && (
+                <div className="flex justify-between text-xs font-normal">
+                  <span>Tip:</span>
+                  <span>{formatCurrency(lastPaymentData.tip)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-lg mt-2 pt-2 border-t border-black">
+                <span>TOTAL:</span>
+                <span>{formatCurrency(lastPaymentData?.total || 0)}</span>
+              </div>
+            </div>
+            
+            <Separator className="my-4 border-black" />
+            
+            <div className="text-center mt-6">
+              <p>Thank you for your visit!</p>
+              <p className="text-xs mt-2 uppercase">Paid via {lastPaymentData?.paymentMethod}</p>
+            </div>
+          </div>
+          <DialogFooter className="print:hidden">
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="h-4 w-4 mr-2" />
+              {t('pos.printReceipt', 'Print Receipt')}
+            </Button>
+            <Button onClick={() => setLastPaymentData(null)}>{t('pos.close', 'Close')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
