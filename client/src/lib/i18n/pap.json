@@ -238,7 +238,8 @@
       "foodTruck": "Food Truck",
       "homeKitchen": "Kushina di Kas",
       "bakery": "Paneria"
-    }
+    },
+    "noFavorites": "Bo no tin ningun restorant faborito ainda. Warda bo faboritonan dor di primi e icon di kurason riba e restorant."
   },
   "shopping": {
     "specialOffers": "Ofertonan Spesial",

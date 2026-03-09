@@ -5930,6 +5930,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/bookings/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid booking ID" });
       const booking = await storage.getBooking(id);
       
       if (!booking) {

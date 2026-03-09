@@ -653,33 +653,7 @@ export default function OrdersPage() {
 
   const realOpenTabs = apiOpenTabs.length > 0 ? apiOpenTabs : localOpenTabs;
   
-  // Demo open tabs for preview when no real tabs exist
-  const demoOpenTabs = [
-    {
-      id: 'tab-001',
-      businessName: 'Beach Bar & Grill',
-      openedAt: new Date(Date.now() - 1000 * 60 * 45), // 45 min ago
-      items: [
-        { name: 'Margarita', quantity: 2, price: 12.50 },
-        { name: 'Fish Tacos', quantity: 1, price: 15.00 },
-      ],
-      total: 40.00,
-      status: 'active'
-    },
-    {
-      id: 'tab-002',
-      businessName: 'Sunset Lounge',
-      openedAt: new Date(Date.now() - 1000 * 60 * 120), // 2 hours ago
-      items: [
-        { name: 'Mojito', quantity: 3, price: 10.00 },
-        { name: 'Nachos', quantity: 1, price: 12.00 },
-      ],
-      total: 42.00,
-      status: 'active'
-    }
-  ];
-
-  const allTabs = realOpenTabs.length > 0 ? realOpenTabs : demoOpenTabs;
+  const allTabs = realOpenTabs;
   const hasRealTabs = realOpenTabs.length > 0;
   
   const TabManagement = () => (

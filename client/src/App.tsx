@@ -212,7 +212,6 @@ export default function App() {
                               <AdminRoute path="/admin/credits" component={AdminCreditsPage} />
                               <AdminRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <AdminRoute path="/support-dashboard" component={SupportDashboardPage} />
-                              <Route path="/pool/:code" component={EventsPage} />
                               <BusinessRoute path="/teams" component={TeamsDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
