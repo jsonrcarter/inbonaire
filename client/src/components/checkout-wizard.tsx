@@ -753,6 +753,16 @@ export function CheckoutWizard({
           toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally.` });
         }
       } else if (orderType === 'gift') {
+        if (total > userWalletBalance) {
+          toast({ 
+            title: "Insufficient Balance", 
+            description: `Insufficient wallet balance for gift. You need ${formatCurrency(total - userWalletBalance)} more. Please top up first.`, 
+            variant: "destructive" 
+          });
+          setIsProcessing(false);
+          return;
+        }
+
         const orderPayload = {
           businessId: businessId as number,
           items: items.map(item => ({
@@ -830,6 +840,11 @@ export function CheckoutWizard({
             });
           } catch (bookingError) {
             console.error('Failed to create booking:', bookingError);
+            toast({
+              title: "Booking Failed",
+              description: `Order placed (${transactionId}) but appointment booking failed. Please contact support with your order number.`,
+              variant: "destructive"
+            });
           }
         }
         queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });

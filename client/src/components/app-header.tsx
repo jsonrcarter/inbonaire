@@ -195,7 +195,7 @@ export function AppHeader({
               </DropdownMenuItem>
 
               {/* Help & Support - available to all users */}
-              <DropdownMenuItem onClick={() => navigate('/help')}>
+              <DropdownMenuItem onClick={() => navigate('/chat')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
                 {t('navigation.helpSupport', 'Help & Support')}
               </DropdownMenuItem>
@@ -204,11 +204,11 @@ export function AppHeader({
               {user && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/dashboard')}>
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=dashboard')}>
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {t('navigation.dashboard')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/favorites')}>
+                  <DropdownMenuItem onClick={() => navigate('/wishlist')}>
                     <Heart className="h-4 w-4 mr-2" />
                     {t('navigation.favorites')}
                   </DropdownMenuItem>
@@ -253,7 +253,7 @@ export function AppHeader({
                 variant="ghost"
                 size="sm"
                 className="p-0 h-8 w-8 rounded-full"
-                onClick={() => navigate('/business/dashboard')}
+                onClick={() => navigate('/business-dashboard')}
                 data-testid="button-profile-avatar-business"
               >
                 <Avatar className="h-8 w-8">

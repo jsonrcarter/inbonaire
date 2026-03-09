@@ -53,6 +53,18 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
     enabled: !!businessId
   });
 
+  const { data: ads = [] } = useQuery<any[]>({
+    queryKey: ['/api/advertisements', { businessId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/advertisements?businessId=${businessId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId
+  });
+
+  const activeBannerAds = ads.filter(ad => ad.status === 'ACTIVE' || ad.isActive).length;
+  const totalImpressions = ads.reduce((sum, ad) => sum + (ad.impressions || 0), 0);
   const activeSpecialOffers = deals.filter(d => d.isActive && d.paymentStatus === 'PAID').length;
   const balance = creditInfo?.balance || 0;
 
@@ -134,7 +146,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">0</div>
+                <div className="text-2xl font-bold">{activeBannerAds}</div>
                 <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("banner-ads")}>
                   View Ads →
                 </Button>
@@ -196,10 +208,21 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground">
-                  <div className="p-3 rounded-full bg-muted mb-3">
-                    <TrendingUp className="h-6 w-6" />
+                  <div className="grid grid-cols-2 gap-4 w-full mb-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-primary">{totalImpressions}</p>
+                      <p className="text-xs">Impressions</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-primary">{ads.length}</p>
+                      <p className="text-xs">Total Ads</p>
+                    </div>
                   </div>
-                  <p className="text-sm">Insights will appear here once your ads have started running.</p>
+                  <p className="text-sm">
+                    {ads.length > 0 
+                      ? "Keep track of your campaign performance here." 
+                      : "Insights will appear here once your ads have started running."}
+                  </p>
                 </CardContent>
              </Card>
           </div>

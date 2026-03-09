@@ -218,6 +218,18 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     }
   });
 
+  const updateBookingStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      return apiRequest("PATCH", `/api/bookings/${id}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/bookings`, { businessId: business?.id, upcoming: 'true' }] });
+    },
+    onError: () => {
+      toast({ title: "Failed to update booking status", variant: "destructive" });
+    }
+  });
+
   const resetCustomerForm = () => {
     setCustomerName("");
     setCustomerPhone("");
@@ -444,23 +456,49 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                           <Button 
                             size="sm" 
                             variant="outline"
+                            disabled={updateBookingStatusMutation.isPending}
                             onClick={() => {
-                              setBookingStatuses(prev => ({ ...prev, [booking.id]: "CHECKED_IN" }));
-                              toast({ title: "Customer checked in" });
+                              updateBookingStatusMutation.mutate({ 
+                                id: booking.id, 
+                                status: "CHECKED_IN" 
+                              }, {
+                                onSuccess: () => {
+                                  setBookingStatuses(prev => ({ ...prev, [booking.id]: "CHECKED_IN" }));
+                                  toast({ title: "Customer checked in" });
+                                }
+                              });
                             }}
                           >
-                            Check In
+                            {updateBookingStatusMutation.isPending && updateBookingStatusMutation.variables?.id === booking.id && updateBookingStatusMutation.variables?.status === "CHECKED_IN" ? (
+                              <span className="flex items-center gap-2">
+                                <span className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
+                                Checking In...
+                              </span>
+                            ) : "Check In"}
                           </Button>
                         )}
                         {(bookingStatuses[booking.id] || booking.status) !== "IN_PROGRESS" && (
                           <Button 
                             size="sm"
+                            disabled={updateBookingStatusMutation.isPending}
                             onClick={() => {
-                              setBookingStatuses(prev => ({ ...prev, [booking.id]: "IN_PROGRESS" }));
-                              toast({ title: "Service started" });
+                              updateBookingStatusMutation.mutate({ 
+                                id: booking.id, 
+                                status: "IN_PROGRESS" 
+                              }, {
+                                onSuccess: () => {
+                                  setBookingStatuses(prev => ({ ...prev, [booking.id]: "IN_PROGRESS" }));
+                                  toast({ title: "Service started" });
+                                }
+                              });
                             }}
                           >
-                            Start Service
+                            {updateBookingStatusMutation.isPending && updateBookingStatusMutation.variables?.id === booking.id && updateBookingStatusMutation.variables?.status === "IN_PROGRESS" ? (
+                              <span className="flex items-center gap-2">
+                                <span className="animate-spin h-3 w-3 border-2 border-white border-t-transparent rounded-full" />
+                                Starting...
+                              </span>
+                            ) : "Start Service"}
                           </Button>
                         )}
                       </div>

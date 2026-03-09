@@ -192,6 +192,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
   const pendingBookings = bookings.filter((b) => b.status === 'PENDING');
   const confirmedBookings = bookings.filter((b) => b.status === 'CONFIRMED');
+  const upcomingBookingsCount = pendingBookings.length + confirmedBookings.length;
   
   const lowStockItems = inventoryItems.filter((i: any) => 
     i.currentStock <= i.minStockThreshold
@@ -201,7 +202,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
   const stats = {
     servicesOffered: activeServices.length,
-    upcomingBookings: confirmedBookings.length,
+    upcomingBookings: upcomingBookingsCount,
     staffMembers: staff.length,
     lowStockAlerts: lowStockItems.length,
     adCredits: creditInfo?.balance || "0.00"

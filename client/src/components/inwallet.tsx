@@ -72,7 +72,6 @@ interface AutoTopUpSettings {
 interface WalletBalance {
   available: number;
   pending: number;
-  reserved: number;
 }
 
 // Interface for transaction history
@@ -169,7 +168,6 @@ export default function InWallet() {
   const walletBalance: WalletBalance = {
     available: walletBalanceData?.availableBalance ?? 0,
     pending: walletBalanceData?.heldAmount ?? 0,
-    reserved: 0
   };
 
   // Mutation for wallet top-up by card
@@ -457,12 +455,6 @@ export default function InWallet() {
                     {isLoadingBalance ? '...' : `$${walletBalance.pending.toFixed(2)}`}
                   </div>
                   <div className="text-sm text-gray-500">Pending</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-gray-600">
-                    {isLoadingBalance ? '...' : `$${walletBalance.reserved.toFixed(2)}`}
-                  </div>
-                  <div className="text-sm text-gray-500">Reserved</div>
                 </div>
               </div>
             </CardContent>

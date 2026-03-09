@@ -139,6 +139,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   registerObjectStorageRoutes(app);
 
+  app.get("/api/check-username/:username", async (req, res) => {
+    try {
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      res.json({ available: !user });
+    } catch (error) {
+      console.error("Error checking username availability:", error);
+      res.status(500).json({ message: "Error checking username" });
+    }
+  });
+
+  app.get("/api/check-email/:email", async (req, res) => {
+    try {
+      const { email } = req.params;
+      const user = await storage.getUserByEmail(email);
+      res.json({ available: !user });
+    } catch (error) {
+      console.error("Error checking email availability:", error);
+      res.status(500).json({ message: "Error checking email" });
+    }
+  });
+
   app.get("/api/payment/config", authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
@@ -6020,7 +6042,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Status is required" });
       }
 
-      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS'];
       if (!validStatuses.includes(status)) {
         return res.status(400).json({ message: "Invalid status" });
       }
@@ -7953,6 +7975,27 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.get('/api/challenges/my', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const participations = await storage.getUserChallengeParticipations(userId);
+      
+      // Enhance with challenge details
+      const enhancedParticipations = await Promise.all(participations.map(async (p) => {
+        const challenge = await storage.getChallenge(p.challengeId);
+        return {
+          ...p,
+          challenge
+        };
+      }));
+      
+      res.json(enhancedParticipations);
+    } catch (error) {
+      logger.error('Error fetching user challenges:', error);
+      res.status(500).json({ error: 'Failed to fetch your challenges' });
+    }
+  });
+
   app.get('/api/challenges', async (req, res) => {
     try {
       const { status, type } = req.query;
@@ -9234,7 +9277,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const id = parseInt(req.params.id);
       const { status } = req.body;
 
-      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS'];
       if (!status || !validStatuses.includes(status)) {
         return res.status(400).json({ error: 'Invalid or missing status' });
       }
@@ -17323,9 +17366,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.get("/api/rental-bookings", async (req, res) => {
+  app.get("/api/rental-bookings", authMiddleware, async (req, res) => {
     try {
       const { businessId, userId, status } = req.query;
+      
+      // If user is a regular customer, only show their own bookings
+      if (req.user!.role === 'CUSTOMER') {
+        const userBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, req.user!.id));
+        return res.json(userBookings);
+      }
+      
+      // If business owner, they should only see bookings for their business
+      if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        if (!userBusiness) return res.json([]);
+        
+        const businessBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.businessId, userBusiness.id));
+        return res.json(businessBookings);
+      }
+
       let allBookings = await db.select().from(rentalBookings);
       if (businessId) {
         allBookings = allBookings.filter(b => b.businessId === parseInt(businessId as string));
@@ -17362,11 +17421,33 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.patch("/api/rental-bookings/:id", async (req, res) => {
+  app.patch("/api/rental-bookings/:id", authMiddleware, async (req, res) => {
     try {
+      const bookingId = parseInt(req.params.id);
+      const [existingBooking] = await db.select().from(rentalBookings).where(eq(rentalBookings.id, bookingId));
+      
+      if (!existingBooking) {
+        return res.status(404).json({ message: "Rental booking not found" });
+      }
+
+      // Permissions check
+      const isOwner = existingBooking.userId === req.user!.id;
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+      
+      // For business owners, we need to check if they own the business the booking is for
+      let isBusinessManager = false;
+      if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        isBusinessManager = userBusiness && existingBooking.businessId === userBusiness.id;
+      }
+
+      if (!isOwner && !isBusinessManager && !isAdmin) {
+        return res.status(403).json({ message: "Unauthorized to modify this booking" });
+      }
+
       const [booking] = await db.update(rentalBookings)
         .set({ ...req.body, updatedAt: new Date() })
-        .where(eq(rentalBookings.id, parseInt(req.params.id)))
+        .where(eq(rentalBookings.id, bookingId))
         .returning();
       if (req.body.status === 'COMPLETED' || req.body.status === 'CANCELLED') {
         if (booking) {
@@ -17389,24 +17470,24 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const token = req.query.token as string;
       if (!token) {
-        return res.json({ valid: false, message: "No token provided" });
+        return res.status(400).json({ valid: false, message: "No token provided" });
       }
 
       const tokenData = passwordResetTokens.get(token);
       if (!tokenData) {
-        return res.json({ valid: false, message: "Invalid or expired reset link" });
+        return res.status(404).json({ valid: false, message: "Invalid or expired reset link" });
       }
 
       if (tokenData.expiresAt < new Date()) {
         passwordResetTokens.delete(token);
-        return res.json({ valid: false, message: "This reset link has expired. Please request a new one." });
+        return res.status(400).json({ valid: false, message: "This reset link has expired. Please request a new one." });
       }
 
       const maskedEmail = tokenData.email.replace(/(.{2})(.*)(@.*)/, '$1***$3');
       res.json({ valid: true, email: maskedEmail });
     } catch (error) {
       console.error("Error validating reset token:", error);
-      res.json({ valid: false, message: "Failed to validate reset link" });
+      res.status(500).json({ valid: false, message: "Failed to validate reset link" });
     }
   });
 

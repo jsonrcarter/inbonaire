@@ -283,7 +283,7 @@ export default function ProfilePage() {
   });
   const orders = Array.isArray(ordersData) ? ordersData : [];
 
-  // Fetch user's tickets
+  // Fetch user's tickets (Event Tickets)
   const { data: tickets = [], isLoading: loadingTickets } = useQuery<any[]>({
     queryKey: ["/api/tickets/my"],
     enabled: !!user
@@ -291,7 +291,7 @@ export default function ProfilePage() {
 
   // Fetch challenges
   const { data: challenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
-    queryKey: ["/api/challenges/active"],
+    queryKey: ["/api/challenges/my"],
     enabled: !!user,
     retry: 1
   });

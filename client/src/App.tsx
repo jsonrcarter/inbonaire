@@ -185,6 +185,7 @@ export default function App() {
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/wishlist" component={WishlistPage} />
+                              <Route path="/favorites" component={() => <Redirect to="/wishlist" />} />
                               <Route path="/auth" component={AuthPage} />
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />
@@ -194,9 +195,9 @@ export default function App() {
                               <ProtectedRoute path="/dashboard" component={DashboardRedirect} />
                               <ProtectedRoute path="/business-setup" component={BusinessSetupPage} />
                               <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
-                              <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
-                              <ProtectedRoute path="/my-people" component={MyPeoplePage} />
-                              <ProtectedRoute path="/business-profile" component={BusinessProfilePage} />
+                              <BusinessRoute path="/business-analytics" component={BusinessAnalyticsPage} />
+                              <BusinessRoute path="/my-people" component={MyPeoplePage} />
+                              <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
                               <Route path="/pool/:code" component={PoolJoinPage} />
                               <Route path="/start-tab/:businessId" component={StartTabPage} />

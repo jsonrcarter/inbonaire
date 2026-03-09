@@ -699,7 +699,9 @@ export const bookingStatusEnum = pgEnum('booking_status', [
   'CONFIRMED',
   'CANCELLED',
   'COMPLETED',
-  'NO_SHOW'
+  'NO_SHOW',
+  'CHECKED_IN',
+  'IN_PROGRESS'
 ]);
 
 export const availabilityStatusEnum = pgEnum('availability_status', [

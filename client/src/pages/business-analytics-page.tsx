@@ -150,6 +150,16 @@ export default function BusinessAnalyticsPage() {
     enabled: !!business?.id,
   });
 
+  const { data: bookings = [] } = useQuery<any[]>({
+    queryKey: ['/api/bookings/business', business?.id],
+    enabled: !!business?.id,
+  });
+
+  const { data: reviews = [] } = useQuery<any[]>({
+    queryKey: [`/api/businesses/${business?.id}/reviews`],
+    enabled: !!business?.id,
+  });
+
   const { weeklyData, monthlyData } = generateComparisonData(orders);
   const salesByItem = generateSalesByItem(orders);
   const peakHoursData = generatePeakHoursData(orders);
@@ -217,6 +227,12 @@ export default function BusinessAnalyticsPage() {
     );
   }
 
+  const totalRevenue = orders.reduce((sum, order) => sum + parseFloat(order.totalAmount || 0), 0);
+  const uniqueCustomers = new Set(orders.map(order => order.userId).filter(Boolean)).size;
+  const avgRating = reviews.length > 0 
+    ? (reviews.reduce((sum, review) => sum + (review.rating || 0), 0) / reviews.length).toFixed(1)
+    : "--";
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader title="Analytics" showBackButton />
@@ -233,7 +249,7 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total Bookings</p>
-                  <p className="text-2xl font-bold">0</p>
+                  <p className="text-2xl font-bold">{bookings.length}</p>
                 </div>
                 <Calendar className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -245,7 +261,7 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Revenue</p>
-                  <p className="text-2xl font-bold">$0.00</p>
+                  <p className="text-2xl font-bold">${totalRevenue.toFixed(2)}</p>
                 </div>
                 <DollarSign className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -257,7 +273,7 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Customers</p>
-                  <p className="text-2xl font-bold">0</p>
+                  <p className="text-2xl font-bold">{uniqueCustomers}</p>
                 </div>
                 <Users className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -269,7 +285,7 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Avg Rating</p>
-                  <p className="text-2xl font-bold">--</p>
+                  <p className="text-2xl font-bold">{avgRating}</p>
                 </div>
                 <Star className="h-8 w-8 text-muted-foreground" />
               </div>

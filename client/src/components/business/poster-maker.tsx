@@ -164,7 +164,12 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
 
   const handleDownload = async () => {
     if (!generatedImageUrl) return;
-    window.open(generatedImageUrl, '_blank');
+    const link = document.createElement('a');
+    link.href = generatedImageUrl;
+    link.download = `poster-${Date.now()}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handlePostAd = async () => {

@@ -410,6 +410,7 @@ export interface IStorage {
   getOrder(id: number): Promise<Order | undefined>;
   getOrdersByBusiness(businessId: number, status?: string, limit?: number): Promise<Order[]>;
   getOrdersByCustomer(customerId: number, limit?: number): Promise<Order[]>;
+  getOrdersByUserId(userId: number): Promise<Order[]>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrderStatus(id: number, status: string): Promise<Order>;
   updateOrderPaymentStatus(id: number, status: string): Promise<Order>;
@@ -3272,8 +3273,14 @@ export class MemStorage implements IStorage {
   async getOrdersByCustomer(customerId: number, limit: number = 20): Promise<Order[]> {
     return Array.from(this.orders.values())
       .filter(order => order.customerId === customerId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
       .slice(0, limit);
+  }
+
+  async getOrdersByUserId(userId: number): Promise<Order[]> {
+    return Array.from(this.orders.values())
+      .filter(order => order.customerId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {
@@ -6908,6 +6915,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUserOrders(userId: number): Promise<any[]> {
     return await db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.createdAt));
+  }
+
+  async getOrdersByUserId(userId: number): Promise<Order[]> {
+    return await this.getUserOrders(userId);
   }
 
   async getOrdersByBusinessId(businessId: number): Promise<any[]> {

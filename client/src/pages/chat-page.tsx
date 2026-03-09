@@ -68,7 +68,6 @@ export default function ChatPage() {
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showCallDialog, setShowCallDialog] = useState<'voice' | 'video' | null>(null);
   const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
 
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
@@ -412,11 +411,29 @@ export default function ChatPage() {
           </div>
           
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setShowCallDialog('voice')}>
-              <Phone className="h-4 w-4" />
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => {
+                toast({
+                  title: t('messages.voiceCall') || 'Voice Call',
+                  description: t('messages.featureComingSoon') || 'Voice calls are not yet available. Use the message feature to chat.',
+                });
+              }}
+            >
+              <Phone className="h-4 w-4 text-muted-foreground" />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowCallDialog('video')}>
-              <Video className="h-4 w-4" />
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => {
+                toast({
+                  title: t('messages.videoCall') || 'Video Call',
+                  description: t('messages.featureComingSoon') || 'Video calls are not yet available. Use the message feature to chat.',
+                });
+              }}
+            >
+              <Video className="h-4 w-4 text-muted-foreground" />
             </Button>
             <Button variant="ghost" size="sm" onClick={() => {
               toast({ title: t('messages.chatArchived'), description: t('messages.chatArchivedDesc') });
@@ -557,61 +574,6 @@ export default function ChatPage() {
           </div>
         </div>
       </div>
-
-      {/* Voice/Video Call Dialog */}
-      <Dialog open={showCallDialog !== null} onOpenChange={(open) => !open && setShowCallDialog(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {showCallDialog === 'voice' ? <Phone className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-              {showCallDialog === 'voice' ? t('messages.voiceCall') : t('messages.videoCall')}
-            </DialogTitle>
-            <DialogDescription>
-              {showCallDialog === 'voice' 
-                ? t('messages.startVoiceCall')
-                : t('messages.startVideoCall')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="text-center py-6">
-            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
-              {showCallDialog === 'voice' ? (
-                <Phone className="h-10 w-10 text-primary" />
-              ) : (
-                <Video className="h-10 w-10 text-primary" />
-              )}
-            </div>
-            <p className="text-lg font-medium mb-1">
-              {chats.find(c => c.recipientId === selectedChat)?.name || 'Contact'}
-            </p>
-            <p className="text-sm text-muted-foreground mb-4">
-              {showCallDialog === 'voice' ? t('messages.calling') : t('messages.connectingVideo')}
-            </p>
-            <div className="flex items-center justify-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg">
-              <PhoneOff className="h-4 w-4" />
-              <span>{t('messages.callFeatureNote')}</span>
-            </div>
-          </div>
-          <DialogFooter className="flex gap-2 sm:gap-2">
-            <Button variant="outline" className="flex-1" onClick={() => setShowCallDialog(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button 
-              variant="destructive" 
-              className="flex-1"
-              onClick={() => {
-                toast({ 
-                  title: t('messages.callEnded'),
-                  description: t('messages.callDisconnected')
-                });
-                setShowCallDialog(null);
-              }}
-            >
-              <PhoneOff className="h-4 w-4 mr-1" />
-              End Call
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
