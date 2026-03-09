@@ -65,6 +65,7 @@ import {
   Loader2,
   QrCode
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -166,6 +167,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
+  const [tipPercentage, setTipPercentage] = useState<number | null>(null);
+  const [customTip, setCustomTip] = useState("");
   
   const [showServiceDialog, setShowServiceDialog] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
@@ -344,7 +347,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const subtotal = cart.reduce((sum, item) => sum + getItemTotal(item), 0);
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const tax = subtotal * taxRateValue;
-  const total = subtotal - discountAmount + tax;
+  const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
+  const total = subtotal - discountAmount + tax + tipAmount;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -985,30 +989,63 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
             </TabsContent>
             <TabsContent value="bank" className="mt-4">
               <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" className="w-full h-full">
-                    <rect x="0" y="0" width="100" height="100" fill="white"/>
-                    <rect x="5" y="5" width="25" height="25" fill="black"/>
-                    <rect x="10" y="10" width="15" height="15" fill="white"/>
-                    <rect x="13" y="13" width="9" height="9" fill="black"/>
-                    <rect x="70" y="5" width="25" height="25" fill="black"/>
-                    <rect x="75" y="10" width="15" height="15" fill="white"/>
-                    <rect x="78" y="13" width="9" height="9" fill="black"/>
-                    <rect x="5" y="70" width="25" height="25" fill="black"/>
-                    <rect x="10" y="75" width="15" height="15" fill="white"/>
-                    <rect x="13" y="78" width="9" height="9" fill="black"/>
-                    <rect x="35" y="35" width="30" height="30" fill="black"/>
-                    <rect x="40" y="40" width="20" height="20" fill="white"/>
-                    <rect x="45" y="45" width="10" height="10" fill="black"/>
-                  </svg>
+                <div className="bg-white p-3 rounded-xl shadow-sm">
+                  <QRCodeSVG 
+                    value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${Date.now()}`}
+                    size={160}
+                    level="H"
+                    includeMargin={true}
+                  />
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground text-center">
-                  Scan to pay by Local Bank
+                <p className="mt-4 text-sm font-medium text-center">
+                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
                 </p>
-                <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
+                <div className="mt-2 flex flex-col items-center text-xs text-muted-foreground">
+                  <p>{t('pos.amount', 'Amount')}: ${total.toFixed(2)}</p>
+                  {businessAccount?.bankAccount && <p>{t('pos.account', 'Account')}: {businessAccount.bankAccount}</p>}
+                </div>
               </div>
             </TabsContent>
           </Tabs>
+
+          {/* Tip Selection */}
+          <div className="space-y-3 pt-2">
+            <Label className="text-sm font-medium">{t('pos.addTip', 'Add Tip')}</Label>
+            <div className="grid grid-cols-4 gap-2">
+              {[15, 18, 20, 25].map((percent) => (
+                <Button
+                  key={percent}
+                  variant={tipPercentage === percent ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setTipPercentage(tipPercentage === percent ? null : percent);
+                    setCustomTip("");
+                  }}
+                  className="font-medium"
+                >
+                  {percent}%
+                </Button>
+              ))}
+            </div>
+            <div className="flex gap-2 items-center">
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={customTip}
+                onChange={(e) => {
+                  setCustomTip(e.target.value);
+                  setTipPercentage(null);
+                }}
+                placeholder={t('pos.customTipAmount', 'Custom tip amount')}
+                className="flex-1"
+              />
+              <span className="text-sm text-muted-foreground whitespace-nowrap">
+                {t('pos.tip', 'Tip')}: ${tipAmount.toFixed(2)}
+              </span>
+            </div>
+          </div>
+
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
               Cancel

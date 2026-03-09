@@ -37,38 +37,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Plus,
-  Minus,
-  Trash2,
-  ShoppingCart,
-  CreditCard,
-  Banknote,
-  Wallet,
-  Search,
-  Grid3X3,
-  List,
-  Printer,
-  CheckCircle,
-  UtensilsCrossed,
-  ShoppingBag,
-  Users,
-  MapPin,
-  Phone,
-  User,
-  Calendar,
-  Clock,
-  QrCode,
-  Edit2,
-  Pause,
-  Play,
-  X,
-  XCircle,
-  Flame,
-  Check,
-  Settings2,
-  Loader2
+import { 
+  Plus, 
+  Minus, 
+  Trash2, 
+  ShoppingCart, 
+  CreditCard, 
+  Banknote, 
+  Wallet, 
+  Search, 
+  Grid3X3, 
+  List, 
+  Printer, 
+  CheckCircle, 
+  UtensilsCrossed, 
+  ShoppingBag, 
+  Users, 
+  MapPin, 
+  Phone, 
+  User, 
+  Calendar, 
+  Clock, 
+  QrCode as QrCodeIcon, 
+  Edit2, 
+  Pause, 
+  Play, 
+  X, 
+  XCircle, 
+  Flame, 
+  Check, 
+  Settings2, 
+  Loader2 
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -2250,27 +2251,21 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </TabsContent>
             <TabsContent value="bank" className="mt-4">
               <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" className="w-full h-full">
-                    <rect x="0" y="0" width="100" height="100" fill="white"/>
-                    <rect x="5" y="5" width="25" height="25" fill="black"/>
-                    <rect x="10" y="10" width="15" height="15" fill="white"/>
-                    <rect x="13" y="13" width="9" height="9" fill="black"/>
-                    <rect x="70" y="5" width="25" height="25" fill="black"/>
-                    <rect x="75" y="10" width="15" height="15" fill="white"/>
-                    <rect x="78" y="13" width="9" height="9" fill="black"/>
-                    <rect x="5" y="70" width="25" height="25" fill="black"/>
-                    <rect x="10" y="75" width="15" height="15" fill="white"/>
-                    <rect x="13" y="78" width="9" height="9" fill="black"/>
-                    <rect x="35" y="35" width="30" height="30" fill="black"/>
-                    <rect x="40" y="40" width="20" height="20" fill="white"/>
-                    <rect x="45" y="45" width="10" height="10" fill="black"/>
-                  </svg>
+                <div className="bg-white p-3 rounded-xl shadow-sm">
+                  <QRCodeSVG 
+                    value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${Date.now()}`}
+                    size={160}
+                    level="H"
+                    includeMargin={true}
+                  />
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground text-center">
+                <p className="mt-4 text-sm font-medium text-center">
                   {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
                 </p>
-                <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
+                <div className="mt-2 flex flex-col items-center text-xs text-muted-foreground">
+                  <p>{t('pos.amount', 'Amount')}: ${total.toFixed(2)}</p>
+                  {businessAccount?.bankAccount && <p>{t('pos.account', 'Account')}: {businessAccount.bankAccount}</p>}
+                </div>
               </div>
             </TabsContent>
           </Tabs>

@@ -256,7 +256,7 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">{t('admin.totalRevenue', 'Total Revenue')}</p>
-                <p className="text-xl font-bold">${parseFloat(financialOverview?.totalRevenue || '0').toFixed(0)}</p>
+                <p className="text-xl font-bold">${Number(parseFloat(financialOverview?.totalRevenue || '0')).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
               </div>
             </div>
           </Card>
@@ -1428,7 +1428,7 @@ function FinancialOversightTab() {
             {summaryLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : (
-              <div className="text-2xl font-bold">${parseFloat(summary?.totalRevenue || '0').toFixed(2)}</div>
+              <div className="text-2xl font-bold">${Number(parseFloat(summary?.totalRevenue || '0')).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             )}
           </CardContent>
         </Card>
@@ -1441,7 +1441,7 @@ function FinancialOversightTab() {
             {summaryLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : (
-              <div className="text-2xl font-bold">${parseFloat(summary?.totalWalletBalances || '0').toFixed(2)}</div>
+              <div className="text-2xl font-bold">${Number(parseFloat(summary?.totalWalletBalances || '0')).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             )}
           </CardContent>
         </Card>
@@ -1769,6 +1769,8 @@ function DisputeResolutionTab() {
   const [selectedDispute, setSelectedDispute] = useState<Dispute | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [resolution, setResolution] = useState("");
+  const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
+  const [newAssigneeId, setNewAssigneeId] = useState("");
 
   const { data: disputes = [], isLoading, refetch } = useQuery<Dispute[]>({
     queryKey: ['/api/admin/disputes'],
@@ -1784,6 +1786,32 @@ function DisputeResolutionTab() {
     },
     onError: () => {
       toast({ title: t('admin.failedAssign', 'Failed to assign dispute'), variant: "destructive" });
+    },
+  });
+
+  const unassignMutation = useMutation({
+    mutationFn: async (disputeId: number) => {
+      return await apiRequest('POST', `/api/admin/disputes/${disputeId}/unassign`);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.disputeUnassigned', 'Dispute unassigned successfully') });
+      refetch();
+    },
+    onError: () => {
+      toast({ title: t('admin.failedUnassign', 'Failed to unassign dispute'), variant: "destructive" });
+    },
+  });
+
+  const reassignMutation = useMutation({
+    mutationFn: async ({ disputeId, adminId }: { disputeId: number; adminId: number }) => {
+      return await apiRequest('POST', `/api/admin/disputes/${disputeId}/assign`, { adminId });
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.disputeReassigned', 'Dispute reassigned successfully') });
+      refetch();
+    },
+    onError: () => {
+      toast({ title: t('admin.failedReassign', 'Failed to reassign dispute'), variant: "destructive" });
     },
   });
 
@@ -1901,6 +1929,7 @@ function DisputeResolutionTab() {
                               setSelectedDispute(dispute);
                               setDetailDialogOpen(true);
                             }}
+                            title={t('admin.viewDetails', 'View Details')}
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
@@ -1914,6 +1943,30 @@ function DisputeResolutionTab() {
                               {t('admin.assignToMe', 'Assign to Me')}
                             </Button>
                           )}
+                          {dispute.assignedTo && (dispute.status === 'OPEN' || dispute.status === 'IN_PROGRESS' || dispute.status === 'ASSIGNED') && (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedDispute(dispute);
+                                  setNewAssigneeId(dispute.assignedTo?.toString() || "");
+                                  setReassignDialogOpen(true);
+                                }}
+                              >
+                                {t('admin.reassign', 'Reassign')}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-red-600 hover:text-red-700"
+                                onClick={() => unassignMutation.mutate(dispute.id)}
+                                disabled={unassignMutation.isPending}
+                              >
+                                {unassignMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1923,6 +1976,48 @@ function DisputeResolutionTab() {
             </Table>
           </ScrollArea>
         )}
+
+        <Dialog open={reassignDialogOpen} onOpenChange={setReassignDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('admin.reassignDispute', 'Reassign Dispute')}</DialogTitle>
+              <DialogDescription>
+                {t('admin.enterAdminId', 'Enter the User ID of the admin to assign this dispute to.')}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>{t('admin.adminId', 'Admin User ID')}</Label>
+                <Input
+                  type="number"
+                  placeholder="e.g. 1"
+                  value={newAssigneeId}
+                  onChange={(e) => setNewAssigneeId(e.target.value)}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setReassignDialogOpen(false)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                onClick={() => {
+                  if (selectedDispute && newAssigneeId) {
+                    reassignMutation.mutate({ 
+                      disputeId: selectedDispute.id, 
+                      adminId: parseInt(newAssigneeId) 
+                    });
+                    setReassignDialogOpen(false);
+                  }
+                }}
+                disabled={reassignMutation.isPending || !newAssigneeId}
+              >
+                {reassignMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {t('admin.reassign', 'Reassign')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
           <DialogContent className="max-w-2xl">
@@ -2071,8 +2166,7 @@ function ActivityFeedTab({ onNavigateToTab }: { onNavigateToTab: (tab: string) =
   const { isLoading, isFetching } = useQuery<ActivityLogEntry[]>({
     queryKey: ['/api/admin/activity-log', page],
     queryFn: async () => {
-      const res = await fetch(`/api/admin/activity-log?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to fetch activity log');
+      const res = await apiRequest('GET', `/api/admin/activity-log?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`);
       const data = await res.json();
       setActivities(prev => page === 0 ? data : [...prev, ...data]);
       return data;
@@ -2418,6 +2512,9 @@ function SubscriptionManagementTab() {
                     <SelectItem value="RESTAURANT">Restaurants ({overview?.businessesByType?.RESTAURANT || 0})</SelectItem>
                     <SelectItem value="SHOP">Shops ({overview?.businessesByType?.SHOP || 0})</SelectItem>
                     <SelectItem value="SERVICE">Services ({overview?.businessesByType?.SERVICE || 0})</SelectItem>
+                    <SelectItem value="RENTAL">Rentals ({overview?.businessesByType?.RENTAL || 0})</SelectItem>
+                    <SelectItem value="TOUR">Tours ({overview?.businessesByType?.TOUR || 0})</SelectItem>
+                    <SelectItem value="CAFE">Cafes ({overview?.businessesByType?.CAFE || 0})</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

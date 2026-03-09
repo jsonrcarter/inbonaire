@@ -451,16 +451,7 @@ export function RestaurantLayout({
     setShowPasswordVerification(false);
   };
 
-  const defaultPhotos: GalleryPhoto[] = [
-    { url: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Interior" },
-    { url: "https://images.unsplash.com/photo-1478145046317-39f10e56b5e9?w=800&h=600&fit=crop&auto=format&q=80", title: "Signature Dish" },
-    { url: "https://images.unsplash.com/photo-1484980972926-edee96e0960d?w=800&h=600&fit=crop&auto=format&q=80", title: "Fresh Ingredients" },
-    { url: "https://images.unsplash.com/photo-1551632436-cbf8dd35adfa?w=800&h=600&fit=crop&auto=format&q=80", title: "Chef Preparing Food" },
-    { url: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Atmosphere" },
-    { url: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=800&h=600&fit=crop&auto=format&q=80", title: "Outdoor Seating" }
-  ];
-  
-  const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : defaultPhotos;
+  const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : [];
   
   const displayDeals = deals;
   
@@ -670,11 +661,17 @@ export function RestaurantLayout({
 
       {/* Hero Banner */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
-        <img 
-          src={business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=80"}
-          alt={business.name}
-          className="w-full h-full object-cover"
-        />
+        {business.imageUrl ? (
+          <img 
+            src={business.imageUrl}
+            alt={business.name}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-muted flex items-center justify-center">
+            <Image className="h-16 w-16 text-muted-foreground opacity-20" />
+          </div>
+        )}
         
         {business.videoEnabled && business.videoUrl && (
           <Button 
@@ -719,12 +716,16 @@ export function RestaurantLayout({
       <div className="relative -mt-12 mb-2">
         <div className="flex flex-row items-center justify-center gap-4">
           <div className="relative group/logo flex-shrink-0">
-            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
-              <img 
-                src={business.logoUrl || business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=200&h=200&fit=crop&auto=format&q=80"}
-                alt={`${business.name} logo`}
-                className="w-full h-full object-cover"
-              />
+            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background flex items-center justify-center">
+              {business.logoUrl || business.imageUrl ? (
+                <img 
+                  src={business.logoUrl || business.imageUrl}
+                  alt={`${business.name} logo`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
+              )}
             </div>
             {ownerVerified && onEditLogo && (
               <Button 
@@ -1538,21 +1539,28 @@ export function RestaurantLayout({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {photoGallery.map((photo, index) => (
-              <img 
-                key={index}
-                src={photo.url}
-                alt={photo.title}
-                className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-                onClick={() => {
-                  setSelectedPhotoIndex(index);
-                  setFullscreenGalleryOpen(true);
-                }}
-                data-testid={`gallery-photo-${index}`}
-              />
-            ))}
-          </div>
+          {photoGallery.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {photoGallery.map((photo, index) => (
+                <img 
+                  key={index}
+                  src={photo.url}
+                  alt={photo.title}
+                  className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                  onClick={() => {
+                    setSelectedPhotoIndex(index);
+                    setFullscreenGalleryOpen(true);
+                  }}
+                  data-testid={`gallery-photo-${index}`}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground border-2 border-dashed rounded-lg">
+              <Image className="h-12 w-12 mb-4 opacity-20" />
+              <p>{t('businessProfile.noPhotos', 'No photos yet')}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
       </div>

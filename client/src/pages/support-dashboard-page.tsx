@@ -167,7 +167,7 @@ export default function SupportDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [newMessage, setNewMessage] = useState("");
   const [isArticleDialogOpen, setIsArticleDialogOpen] = useState(false);
-  const [newArticle, setNewArticle] = useState({ title: "", content: "", category: "GENERAL", isPublished: true });
+  const [newArticle, setNewArticle] = useState({ title: "", content: "", category: "GENERAL", isPublished: true, tags: "" });
   const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
   const [newCannedResponse, setNewCannedResponse] = useState({ title: "", content: "", category: "general" });
   const [editingCanned, setEditingCanned] = useState<any | null>(null);
@@ -182,6 +182,8 @@ export default function SupportDashboardPage() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [businessSearchQuery, setBusinessSearchQuery] = useState("");
   const [selectedBusiness, setSelectedBusiness] = useState<any | null>(null);
+  const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
 
   const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role);
 
@@ -306,12 +308,14 @@ export default function SupportDashboardPage() {
 
   const createArticleMutation = useMutation({
     mutationFn: async (article: typeof newArticle) => {
-      return await apiRequest('POST', '/api/knowledge-base/articles', article);
+      const { tags, ...rest } = article;
+      const tagsArray = tags ? tags.split(',').map(tag => tag.trim()).filter(Boolean) : [];
+      return await apiRequest('POST', '/api/knowledge-base/articles', { ...rest, tags: tagsArray });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/admin/articles'] });
       setIsArticleDialogOpen(false);
-      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true });
+      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true, tags: "" });
       toast({ title: "Article created" });
     },
     onError: () => {
@@ -320,14 +324,16 @@ export default function SupportDashboardPage() {
   });
 
   const updateArticleMutation = useMutation({
-    mutationFn: async ({ id, ...article }: { id: number; title: string; content: string; category: string; isPublished: boolean }) => {
-      return await apiRequest('PATCH', `/api/knowledge-base/articles/${id}`, article);
+    mutationFn: async ({ id, ...article }: { id: number; title: string; content: string; category: string; isPublished: boolean; tags: string }) => {
+      const { tags, ...rest } = article;
+      const tagsArray = tags ? tags.split(',').map(tag => tag.trim()).filter(Boolean) : [];
+      return await apiRequest('PATCH', `/api/knowledge-base/articles/${id}`, { ...rest, tags: tagsArray });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/admin/articles'] });
       setEditingArticle(null);
       setIsArticleDialogOpen(false);
-      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true });
+      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true, tags: "" });
       toast({ title: "Article updated" });
     },
     onError: () => {
@@ -422,6 +428,37 @@ export default function SupportDashboardPage() {
     },
     onError: () => {
       toast({ title: "Failed to save notes", variant: "destructive" });
+    }
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const res = await apiRequest('POST', `/api/support/users/${userId}/reset-password`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setTempPassword(data.tempPassword);
+      setIsResetPasswordDialogOpen(true);
+      toast({ title: "Password reset successful" });
+    },
+    onError: () => {
+      toast({ title: "Failed to reset password", variant: "destructive" });
+    }
+  });
+
+  const refundOrderMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      return await apiRequest('POST', `/api/support/orders/${orderId}/refund`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/support/user', selectedUserDetail, 'details'] });
+      setIsOrderDetailOpen(false);
+      setSelectedOrder(null);
+      toast({ title: "Order refunded successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to refund order", variant: "destructive" });
     }
   });
 
@@ -799,8 +836,49 @@ export default function SupportDashboardPage() {
                                 <span className="text-sm">Joined {userDetailData.user?.createdAt ? format(new Date(userDetailData.user.createdAt), 'MMM d, yyyy') : 'N/A'}</span>
                               </div>
                             </div>
+                            <div className="flex flex-wrap gap-2 mt-4 border-t pt-4">
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => resetPasswordMutation.mutate(userDetailData.user.id)}
+                                disabled={resetPasswordMutation.isPending}
+                              >
+                                <RefreshCw className={`w-4 h-4 mr-2 ${resetPasswordMutation.isPending ? 'animate-spin' : ''}`} />
+                                {t('support.resetPassword', 'Reset Password')}
+                              </Button>
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setLocation(`/chat?userId=${userDetailData.user.id}`)}
+                              >
+                                <MessageSquarePlus className="w-4 h-4 mr-2" />
+                                {t('support.sendMessage', 'Send Message')}
+                              </Button>
+                            </div>
                           </CardContent>
                         </Card>
+
+                        <Dialog open={isResetPasswordDialogOpen} onOpenChange={setIsResetPasswordDialogOpen}>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>{t('support.passwordResetComplete', 'Password Reset Complete')}</DialogTitle>
+                            </DialogHeader>
+                            <div className="space-y-4 py-4">
+                              <p className="text-sm text-muted-foreground">
+                                {t('support.tempPasswordGenerated', 'A temporary password has been generated for the user:')}
+                              </p>
+                              <div className="p-3 bg-muted rounded font-mono text-center text-lg select-all">
+                                {tempPassword}
+                              </div>
+                              <p className="text-xs text-red-500 italic">
+                                {t('support.passwordWarning', 'Please share this password with the user securely. They should change it upon their next login.')}
+                              </p>
+                              <Button className="w-full" onClick={() => setIsResetPasswordDialogOpen(false)}>
+                                {t('common.close', 'Close')}
+                              </Button>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
 
                         <Card>
                           <CardHeader>
@@ -1033,9 +1111,44 @@ export default function SupportDashboardPage() {
                                       onClick={(e) => { e.stopPropagation(); cancelOrderMutation.mutate(order.id); }}
                                       disabled={cancelOrderMutation.isPending}
                                       data-testid={`button-cancel-order-${order.id}`}
+                                      title={t('support.cancelOrder', 'Cancel Order')}
                                     >
                                       <XCircle className="w-4 h-4" />
                                     </Button>
+                                  )}
+                                  {order.status === 'COMPLETED' && (
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          className="text-orange-500 hover:text-orange-600"
+                                          onClick={(e) => e.stopPropagation()}
+                                          disabled={refundOrderMutation.isPending}
+                                          data-testid={`button-refund-order-${order.id}`}
+                                          title={t('support.refundOrder', 'Refund Order')}
+                                        >
+                                          <DollarSign className="w-4 h-4" />
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>{t('support.confirmRefund', 'Confirm Refund')}</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            {t('support.refundDescription', 'Are you sure you want to refund this order? This will credit the full amount back to the customer\'s wallet.')}
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel onClick={(e) => e.stopPropagation()}>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
+                                          <AlertDialogAction 
+                                            onClick={(e) => { e.stopPropagation(); refundOrderMutation.mutate(order.id); }}
+                                            className="bg-orange-500 hover:bg-orange-600"
+                                          >
+                                            {t('support.refund', 'Refund')}
+                                          </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
                                   )}
                                 </div>
                               </td>
@@ -1158,9 +1271,31 @@ export default function SupportDashboardPage() {
                             <span className="text-sm text-muted-foreground">({selectedBusiness.reviewCount || 0} reviews)</span>
                           </div>
                           {selectedBusiness.ownerId && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <User className="w-4 h-4 text-muted-foreground" />
-                              <span>Owner ID: {selectedBusiness.ownerId}</span>
+                            <div className="flex flex-col gap-3">
+                              <div className="flex items-center gap-2 text-sm">
+                                <User className="w-4 h-4 text-muted-foreground" />
+                                <span>Owner ID: {selectedBusiness.ownerId}</span>
+                              </div>
+                              <div className="flex items-center gap-2 pt-2 border-t">
+                                <Button 
+                                  variant="outline" 
+                                  className="flex-1" 
+                                  size="sm"
+                                  onClick={() => setLocation(`/business/${selectedBusiness.id}`)}
+                                >
+                                  <Eye className="w-4 h-4 mr-2" />
+                                  {t('support.viewBusinessProfile', 'View Profile')}
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  className="flex-1" 
+                                  size="sm"
+                                  onClick={() => setLocation(`/chat?userId=${selectedBusiness.ownerId}`)}
+                                >
+                                  <MessageSquare className="w-4 h-4 mr-2" />
+                                  {t('support.contactOwner', 'Contact Owner')}
+                                </Button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1175,12 +1310,12 @@ export default function SupportDashboardPage() {
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-semibold">{t('support.knowledgeBaseArticles', 'Knowledge Base Articles')}</h2>
                   <Dialog open={isArticleDialogOpen} onOpenChange={(open) => {
-                    setIsArticleDialogOpen(open);
-                    if (!open) {
-                      setEditingArticle(null);
-                      setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true });
-                    }
-                  }}>
+                      setIsArticleDialogOpen(open);
+                      if (!open) {
+                        setEditingArticle(null);
+                        setNewArticle({ title: "", content: "", category: "GENERAL", isPublished: true, tags: "" });
+                      }
+                    }}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-create-article">
                         <Plus className="w-4 h-4 mr-2" />
@@ -1227,6 +1362,14 @@ export default function SupportDashboardPage() {
                             placeholder="Article content..."
                             className="min-h-[200px]"
                             data-testid="textarea-article-content"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Tags (comma-separated)</label>
+                          <Input
+                            value={newArticle.tags}
+                            onChange={(e) => setNewArticle(prev => ({ ...prev, tags: e.target.value }))}
+                            placeholder="e.g. shipping, returns, payment"
                           />
                         </div>
                         <div className="flex items-center justify-between py-2 border-t border-b">

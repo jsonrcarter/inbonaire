@@ -43,6 +43,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 
+import { useQuery } from "@tanstack/react-query";
+
 interface TimeSlot {
   time: string;
   available: boolean;
@@ -131,6 +133,11 @@ export function TableReservation({
     wheelchairAccessible: false,
   });
 
+  const { data: timeSlots = [], isLoading: isLoadingSlots } = useQuery<TimeSlot[]>({
+    queryKey: [`/api/businesses/${businessId}/available-slots`, selectedDate?.toISOString().split('T')[0]],
+    enabled: !!selectedDate && isOpen,
+  });
+
   useEffect(() => {
     if (isOpen && user) {
       setFormData(prev => ({
@@ -149,50 +156,6 @@ export function TableReservation({
     { id: "bar", name: "Bar Area", icon: Utensils, description: "Casual bar seating", available: partySize <= 4 },
   ];
 
-  const generateTimeSlots = (date: Date | undefined): TimeSlot[] => {
-    if (!date) return [];
-    const slots: TimeSlot[] = [];
-    const [openHour, openMin] = openingTime.split(":").map(Number);
-    const [closeHour, closeMin] = closingTime.split(":").map(Number);
-    const dateStr = format(date, "yyyy-MM-dd");
-    const seed = dateStr.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    
-    let currentHour = openHour;
-    let currentMin = openMin;
-    let slotIndex = 0;
-    
-    while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
-      const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
-      const hash = (seed + slotIndex * 17 + partySize * 3) % 10;
-      const tablesLeft = Math.max(0, (hash % 6));
-      const isAvail = tablesLeft > 0 && !(currentHour >= closeHour - 1 && hash < 4);
-
-      let label = "Available";
-      if (!isAvail) {
-        label = "Full";
-      } else if (tablesLeft <= 2) {
-        label = `${tablesLeft} left`;
-      }
-
-      slots.push({
-        time: timeStr,
-        available: isAvail,
-        tablesAvailable: tablesLeft,
-        label,
-      });
-      
-      currentMin += slotDuration;
-      if (currentMin >= 60) {
-        currentHour += Math.floor(currentMin / 60);
-        currentMin = currentMin % 60;
-      }
-      slotIndex++;
-    }
-    
-    return slots;
-  };
-
-  const timeSlots = generateTimeSlots(selectedDate);
   const mealPeriods = [
     { label: "Lunch", startHour: 11, endHour: 14 },
     { label: "Afternoon", startHour: 14, endHour: 17 },
@@ -536,7 +499,11 @@ export function TableReservation({
                 Available Time Slots
               </Label>
 
-              {mealPeriods.map(period => {
+              {isLoadingSlots ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : mealPeriods.map(period => {
                 const slots = getTimeSlotsForPeriod(period.startHour, period.endHour);
                 if (slots.length === 0) return null;
                 

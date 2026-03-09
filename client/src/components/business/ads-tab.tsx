@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
   Megaphone, 
   LayoutDashboard, 
@@ -16,7 +18,8 @@ import {
   TrendingUp,
   Plus,
   Trophy,
-  MessageSquare
+  MessageSquare,
+  Loader2
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
@@ -24,6 +27,7 @@ import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 const BANNER_AD_PLANS = [
   { id: "daily", title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
@@ -44,6 +48,60 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const [selectedPlan, setSelectedPlan] = useState<typeof BANNER_AD_PLANS[0] | null>(null);
   const [showPlanDialog, setShowPlanDialog] = useState(false);
   const [showBuyCreditsDialog, setShowBuyCreditsDialog] = useState(false);
+  const [purchaseAmount, setPurchaseAmount] = useState("10");
+
+  const purchaseCreditsMutation = useMutation({
+    mutationFn: async (amount: string) => {
+      const res = await apiRequest("POST", "/api/ads/credits/purchase", {
+        businessId,
+        amount
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/credits", businessId] });
+      toast({
+        title: "Credits Purchased",
+        description: `Successfully purchased $${parseFloat(purchaseAmount).toFixed(2)} in advertisement credits.`,
+      });
+      setShowBuyCreditsDialog(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Purchase Failed",
+        description: error.message || "Failed to purchase credits. Check your wallet balance.",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const activatePlanMutation = useMutation({
+    mutationFn: async (plan: typeof BANNER_AD_PLANS[0]) => {
+      const category = businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES";
+      const res = await apiRequest("POST", "/api/ads/banner", {
+        businessId,
+        planId: plan.id,
+        category
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/credits", businessId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/advertisements", { businessId }] });
+      toast({
+        title: "Banner Ad Activated",
+        description: `The ${selectedPlan?.title} has been successfully activated.`,
+      });
+      setShowPlanDialog(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Activation Failed",
+        description: error.message || "Failed to activate plan. Check your credit balance.",
+        variant: "destructive",
+      });
+    }
+  });
 
   const { data: creditInfo } = useQuery({
     queryKey: ['/api/business/credits', businessId],
@@ -328,27 +386,43 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           <DialogHeader>
             <DialogTitle>Activate {selectedPlan?.title}</DialogTitle>
             <DialogDescription>
-              To activate this banner ad plan, please contact our support team. Direct Qredit deduction for banner ads is coming soon.
+              Activate this banner ad plan using your advertisement credits.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 flex flex-col items-center gap-4 text-center">
-            <div className="p-4 rounded-full bg-primary/10">
-              <MessageSquare className="h-8 w-8 text-primary" />
+          <div className="py-4 space-y-4">
+            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Plan Cost</p>
+                <p className="text-2xl font-bold text-primary">${selectedPlan?.price.toFixed(2)}</p>
+              </div>
+              <div className="text-right space-y-1">
+                <p className="text-sm font-medium">Available Credits</p>
+                <p className={`text-2xl font-bold ${balance < (selectedPlan?.price || 0) ? 'text-destructive' : 'text-green-600'}`}>
+                  ${Number(balance).toFixed(2)}
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Our team will help you set up your category placement and design your banner for maximum impact.
-            </p>
+            
+            {balance < (selectedPlan?.price || 0) && (
+              <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
+                <p>Insufficient advertisement credits. Please buy more credits first.</p>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                This ad will appear in the {businessType === "RESTAURANT" ? "Food" : businessType === "SHOP" ? "Shopping" : "Services"} tab for {selectedPlan?.duration}.
+              </p>
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>Close</Button>
-            <Button onClick={() => {
-              setShowPlanDialog(false);
-              toast({
-                title: "Support Request Sent",
-                description: "Our team will contact you shortly about the " + selectedPlan?.title + " plan.",
-              });
-            }}>
-              Contact Support
+            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>Cancel</Button>
+            <Button 
+              disabled={balance < (selectedPlan?.price || 0) || activatePlanMutation.isPending}
+              onClick={() => selectedPlan && activatePlanMutation.mutate(selectedPlan)}
+            >
+              {activatePlanMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirm Activation
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -358,35 +432,41 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
       <Dialog open={showBuyCreditsDialog} onOpenChange={setShowBuyCreditsDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Top Up Advertisement Credits</DialogTitle>
+            <DialogTitle>Buy Advertisement Credits</DialogTitle>
             <DialogDescription>
-              Purchase Qredits to run Special Offers and boost your business visibility.
+              Purchase credits using your InWallet balance. Credits are used for banner ads and special offers.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-6 flex flex-col items-center gap-4 text-center">
-            <div className="p-4 rounded-full bg-yellow-100 dark:bg-yellow-900">
-              <Coins className="h-10 w-10 text-yellow-600" />
-            </div>
-            <div className="space-y-2">
-              <p className="font-medium text-lg">Self-service top-up coming soon</p>
-              <p className="text-sm text-muted-foreground px-4">
-                Currently, advertisement credits must be allocated by an administrator. Please contact support to purchase a credit package.
-              </p>
+          <div className="py-6 space-y-6">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <div className="p-4 rounded-full bg-yellow-100 dark:bg-yellow-900">
+                <Coins className="h-10 w-10 text-yellow-600" />
+              </div>
+              <div className="w-full space-y-4 px-4 text-left">
+                <div className="space-y-2">
+                  <Label htmlFor="credit-amount">Amount to Buy ($)</Label>
+                  <Input 
+                    id="credit-amount"
+                    type="number" 
+                    min="10" 
+                    step="1"
+                    value={purchaseAmount}
+                    onChange={(e) => setPurchaseAmount(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">Minimum purchase: $10.00</p>
+                </div>
+              </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowBuyCreditsDialog(false)}>Cancel</Button>
             <Button 
               className="bg-yellow-600 hover:bg-yellow-700 text-white"
-              onClick={() => {
-                setShowBuyCreditsDialog(false);
-                toast({
-                  title: "Top-up Request Logged",
-                  description: "An administrator has been notified of your interest in purchasing credits.",
-                });
-              }}
+              disabled={parseFloat(purchaseAmount) < 10 || purchaseCreditsMutation.isPending}
+              onClick={() => purchaseCreditsMutation.mutate(purchaseAmount)}
             >
-              Contact Admin
+              {purchaseCreditsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirm Purchase
             </Button>
           </DialogFooter>
         </DialogContent>

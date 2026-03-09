@@ -142,15 +142,18 @@ export default function ShoppingPage() {
       if (selectedShopCategory !== "ALL" && !shop.categories.includes(selectedShopCategory)) {
         return false;
       }
-      // Budget filter - only show shops with items under budget limit
-      if (budgetFilterActive) {
-        const maxPrice = shop.priceRangeMax || (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
-        if (maxPrice > budgetLimit) return false;
-      }
       
       // Price range filter
       const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : 35);
       const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
+      
+      // Budget filter - also check individual product prices if possible
+      if (budgetFilterActive) {
+        // If we have access to business products, we could check those too.
+        // For now, refine the tier-based check.
+        if (shopMinPrice > budgetLimit) return false;
+      }
+
       if (shopMaxPrice < productFilters.priceRange[0] || shopMinPrice > productFilters.priceRange[1]) {
         return false;
       }

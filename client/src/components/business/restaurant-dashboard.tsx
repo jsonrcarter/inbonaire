@@ -408,6 +408,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Calendar className="h-4 w-4" />
               Floor Plan
             </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Analytics
+            </TabsTrigger>
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos
@@ -482,11 +486,11 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               </CardHeader>
               <CardContent>
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => navigate("/my-people")} className="flex items-center gap-2">
+                  <Button variant="outline" onClick={() => setActiveTab('myteam')} className="flex items-center gap-2">
                     <Users className="h-4 w-4" />
                     My People
                   </Button>
-                  <Button variant="outline" onClick={() => navigate("/business-analytics")} className="flex items-center gap-2">
+                  <Button variant="outline" onClick={() => setActiveTab('analytics')} className="flex items-center gap-2">
                     <TrendingUp className="h-4 w-4" />
                     Analytics
                   </Button>
@@ -621,6 +625,66 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                   ))}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="floorplan">
+          <EnhancedFloorPlan businessId={business?.id} editMode={true} />
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business Analytics</CardTitle>
+              <CardDescription>Performance metrics for your restaurant</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{orders.length}</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium">Completed Orders</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{orders.filter((o: any) => o.status === 'COMPLETED').length}</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">
+                      ${orders
+                        .filter((o: any) => o.status === 'COMPLETED')
+                        .reduce((sum: number, o: any) => sum + (parseFloat(o.total_amount || o.totalAmount) || 0), 0)
+                        .toFixed(2)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium">Avg Order Value</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">
+                      ${(orders
+                        .filter((o: any) => o.status === 'COMPLETED')
+                        .reduce((sum: number, o: any) => sum + (parseFloat(o.total_amount || o.totalAmount) || 0), 0) / 
+                        (orders.filter((o: any) => o.status === 'COMPLETED').length || 1))
+                        .toFixed(2)}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -971,9 +1035,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           <KitchenDisplaySystem businessId={business?.id} />
         </TabsContent>
 
-        <TabsContent value="floorplan">
-          <EnhancedFloorPlan businessId={business?.id} />
-        </TabsContent>
       </Tabs>
 
       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>

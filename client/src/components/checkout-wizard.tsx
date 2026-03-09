@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
 import { useLanguage } from "@/hooks/use-language";
@@ -147,6 +148,7 @@ export function CheckoutWizard({
   const { t } = useLanguage();
   const { user } = useAuth();
   const { friends } = useFriends();
+  const [, setLocation] = useLocation();
   
   const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -550,6 +552,17 @@ export function CheckoutWizard({
     return types.filter(t => t.available);
   }, [capabilities, isBusinessPOS, user?.role]);
   
+  // Fetch available slots for the selected date
+  const { data: availableSlots = [], isLoading: isLoadingSlots } = useQuery<any[]>({
+    queryKey: ['/api/businesses', businessId, 'available-slots', bookingDate ? format(bookingDate, 'yyyy-MM-dd') : null],
+    queryFn: async () => {
+      if (!businessId || !bookingDate) return [];
+      const res = await apiRequest('GET', `/api/businesses/${businessId}/available-slots?date=${format(bookingDate, 'yyyy-MM-dd')}`);
+      return res.json();
+    },
+    enabled: open && !!businessId && !!bookingDate && (orderType === 'dine-in' || orderType === 'online-booking'),
+  });
+
   const canProceedFromSummary = items.length > 0 && (isBusinessPOS || subtotal >= MINIMUM_ORDER_AMOUNT);
   const canProceedFromOrderType = !!orderType && validateOrderType();
   const canProceedFromPayment = validatePayment();
@@ -764,8 +777,13 @@ export function CheckoutWizard({
         if (total > userWalletBalance) {
           toast({ 
             title: "Insufficient Balance", 
-            description: `Insufficient wallet balance for gift. You need ${formatCurrency(total - userWalletBalance)} more. Please top up first.`, 
-            variant: "destructive" 
+            description: `Insufficient wallet balance for gift. You need ${formatCurrency(total - userWalletBalance)} more. Please top up your wallet.`, 
+            variant: "destructive",
+            action: (
+              <Button size="sm" onClick={() => setLocation('/inwallet')}>
+                Top Up
+              </Button>
+            )
           });
           setIsProcessing(false);
           return;
@@ -938,30 +956,66 @@ export function CheckoutWizard({
   };
   
   const handleDownloadReceipt = () => {
-    const receiptContent = `
-RECEIPT - ${businessName}
-Transaction: ${orderData?.transactionId}
-Date: ${orderData?.timestamp?.toLocaleString()}
----
-${items.map(i => `${i.name} x${i.quantity} - ${formatCurrency(i.price * i.quantity)}`).join('\n')}
----
-Subtotal: ${formatCurrency(subtotal)}
-${tipAmount > 0 ? `Tip: ${formatCurrency(tipAmount)}` : ''}
-${bookingFee > 0 ? `Booking: ${formatCurrency(bookingFee)}` : ''}
-${!isBusinessPOS && transactionFee > 0 ? `Fee: ${formatCurrency(transactionFee)}` : ''}
----
-TOTAL: ${formatCurrency(total)}
-    `.trim();
+    const receiptHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: sans-serif; padding: 20px; color: #333; }
+          .receipt { max-width: 400px; margin: auto; border: 1px solid #eee; padding: 20px; border-radius: 8px; }
+          .header { text-align: center; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; margin-bottom: 20px; }
+          .business-name { font-size: 20px; font-bold; margin: 0; }
+          .txn-info { font-size: 12px; color: #666; margin-top: 5px; }
+          .items { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          .items td { padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 14px; }
+          .items .price { text-align: right; }
+          .totals { font-size: 14px; }
+          .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+          .total-row { font-size: 18px; font-weight: bold; border-top: 2px solid #f0f0f0; margin-top: 10px; padding-top: 10px; }
+          .footer { text-align: center; font-size: 12px; color: #999; margin-top: 30px; }
+        </style>
+      </head>
+      <body>
+        <div class="receipt">
+          <div class="header">
+            <h1 class="business-name">${businessName}</h1>
+            <div class="txn-info">
+              ID: ${orderData?.transactionId}<br>
+              Date: ${orderData?.timestamp?.toLocaleString()}
+            </div>
+          </div>
+          <table class="items">
+            ${items.map(i => `
+              <tr>
+                <td>${i.name} x${i.quantity}</td>
+                <td class="price">${formatCurrency(i.price * i.quantity)}</td>
+              </tr>
+            `).join('')}
+          </table>
+          <div class="totals">
+            <div><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
+            ${tipAmount > 0 ? `<div><span>Tip</span><span>${formatCurrency(tipAmount)}</span></div>` : ''}
+            ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
+            ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
+            <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
+          </div>
+          <div class="footer">
+            Thank you for your business!
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
     
-    const blob = new Blob([receiptContent], { type: 'text/plain' });
+    const blob = new Blob([receiptHTML], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `receipt-${orderData?.transactionId}.txt`;
+    a.download = `receipt-${orderData?.transactionId}.html`;
     a.click();
     URL.revokeObjectURL(url);
     
-    toast({ title: "Downloaded", description: "Receipt saved to downloads." });
+    toast({ title: "Downloaded", description: "Receipt saved as HTML." });
   };
   
   const addPoolMember = () => {
@@ -1049,23 +1103,32 @@ TOTAL: ${formatCurrency(total)}
   };
   
   const sharePool = () => {
+    const shareUrl = `${window.location.origin}/pool/${poolCode}`;
+    const shareText = `Join my payment pool at ${businessName}. Code: ${poolCode}`;
+    
     if (navigator.share) {
       navigator.share({
         title: 'Join Payment Pool',
-        text: `Join my payment pool at ${businessName}. Code: ${poolCode}`,
-        url: `${window.location.origin}/pool/${poolCode}`
+        text: shareText,
+        url: shareUrl
       });
     } else {
       copyPoolCode();
     }
   };
-  
-  // TODO: Fetch from /api/businesses/:id/available-slots when that endpoint exists
-  const timeSlots = [
-    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
-    '2:00 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM',
-    '7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM'
-  ];
+
+  const sendPoolViaChat = async () => {
+    const shareUrl = `${window.location.origin}/pool/${poolCode}`;
+    const shareText = `Join my payment pool at ${businessName}. Code: ${poolCode}\nLink: ${shareUrl}`;
+    
+    try {
+      // Find the most recent contact to send to, or just navigate to chat
+      setLocation(`/chat?draft=${encodeURIComponent(shareText)}`);
+      toast({ title: "Opening Chat", description: "Invite code added to message draft." });
+    } catch (error) {
+      toast({ title: "Error", description: "Could not open chat.", variant: "destructive" });
+    }
+  };
   
   const noOrderTypesAvailable = availableOrderTypes.length === 0;
 
@@ -1461,12 +1524,29 @@ TOTAL: ${formatCurrency(total)}
                           <Label>Select Time *</Label>
                           <Select value={bookingTime} onValueChange={setBookingTime}>
                             <SelectTrigger data-testid="select-time">
-                              <SelectValue placeholder="Choose a time" />
+                              <SelectValue placeholder={isLoadingSlots ? "Loading slots..." : "Choose a time"} />
                             </SelectTrigger>
                             <SelectContent>
-                              {timeSlots.map((time) => (
-                                <SelectItem key={time} value={time}>{time}</SelectItem>
-                              ))}
+                              {isLoadingSlots ? (
+                                <div className="flex items-center justify-center p-2">
+                                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                                  <span className="text-sm">Loading...</span>
+                                </div>
+                              ) : availableSlots.length > 0 ? (
+                                availableSlots.map((slot: any) => (
+                                  <SelectItem 
+                                    key={slot.time} 
+                                    value={slot.time}
+                                    disabled={!slot.available}
+                                  >
+                                    {slot.time} {slot.label ? `(${slot.label})` : ''}
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <div className="p-2 text-sm text-muted-foreground text-center">
+                                  No slots available
+                                </div>
+                              )}
                             </SelectContent>
                           </Select>
                         </div>
@@ -2037,11 +2117,11 @@ TOTAL: ${formatCurrency(total)}
                               size="sm" 
                               className="w-full"
                               onClick={() => {
-                                setPoolCreationFailed(false);
-                                setPoolCreationInitiated(false);
+                                setLocation('/profile?tab=wallet');
+                                onClose();
                               }}
                             >
-                              Try Again
+                              Manage Active Pools
                             </Button>
                           </div>
                         ) : (
@@ -2051,13 +2131,18 @@ TOTAL: ${formatCurrency(total)}
                         </p>
                         <div className="flex items-center justify-center gap-4 py-2">
                           <Badge variant="outline" className="text-lg px-4 py-2 font-mono">{poolCode}</Badge>
+                          <Button variant="outline" size="sm" onClick={sendPoolViaChat}>
+                            <MessageSquare className="h-4 w-4 mr-1" />
+                            Send via Chat
+                          </Button>
                           <Button variant="outline" size="sm" onClick={copyPoolCode}>
                             <Copy className="h-4 w-4 mr-1" />
-                            Copy
+                            Copy Link
                           </Button>
-                          <Button variant="outline" size="sm" onClick={sharePool}>
-                            <Share2 className="h-4 w-4 mr-1" />
-                            Share
+                        </div>
+                        <div className="flex justify-center">
+                          <Button variant="ghost" size="sm" onClick={sharePool} className="text-xs">
+                            <Share2 className="h-3 w-3 mr-1" /> More sharing options
                           </Button>
                         </div>
                         {poolQRCode && (
@@ -2725,6 +2810,9 @@ TOTAL: ${formatCurrency(total)}
                     <Label className="text-sm font-medium">Invite to Pool</Label>
                     <div className="flex gap-2 items-center">
                       <Badge variant="outline" className="text-lg px-4 py-2 font-mono">{poolCode}</Badge>
+                      <Button variant="outline" size="icon" onClick={sendPoolViaChat}>
+                        <MessageSquare className="h-4 w-4" />
+                      </Button>
                       <Button variant="outline" size="icon" onClick={copyPoolCode}>
                         <Copy className="h-4 w-4" />
                       </Button>

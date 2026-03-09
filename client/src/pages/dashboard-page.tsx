@@ -309,12 +309,25 @@ export default function DashboardPage() {
   }, [user, isLoading, navigate]);
 
   // Personalize settings state
-  const [showFavorites, setShowFavorites] = useState<"private" | "friends" | "public">("public");
+  const [showFavorites, setShowFavorites] = useState<"PUBLIC" | "FRIENDS_ONLY" | "PRIVATE">(() => (user as any)?.profileVisibility || "PUBLIC");
   const [showBirthday, setShowBirthday] = useState(() => (user as any)?.shareBirthday !== false);
-  const [showReviews, setShowReviews] = useState(true);
-  const [showWishlist, setShowWishlist] = useState(true);
-  const [showChallenges, setShowChallenges] = useState(true);
-  const [showEvents, setShowEvents] = useState(true);
+  const [showReviews, setShowReviews] = useState(() => (user as any)?.shareReviews !== false);
+  const [showWishlist, setShowWishlist] = useState(() => (user as any)?.shareWishlist !== false);
+  const [showChallenges, setShowChallenges] = useState(() => (user as any)?.shareChallenges !== false);
+  const [showEvents, setShowEvents] = useState(() => (user as any)?.shareConfirmedEvents !== false);
+
+  const updatePrivacyMutation = useMutation({
+    mutationFn: async (updates: any) => {
+      return apiRequest("PATCH", "/api/user/privacy", updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      toast({ title: t('profile.settingsUpdated', 'Settings updated') });
+    },
+    onError: () => {
+      toast({ title: t('common.error', 'Error'), description: t('profile.failedToUpdateSettings', 'Failed to update settings'), variant: "destructive" });
+    }
+  });
 
   // Wallet settings state
   const [autoReloadEnabled, setAutoReloadEnabled] = useState(false);
@@ -436,8 +449,10 @@ export default function DashboardPage() {
     enabled: !!user
   });
 
-  // Filter for user's saved events (mock filtering for now)
-  const userEvents = allEvents.slice(0, 4);
+  // Filter for user's ticketed events
+  const userEvents = (allEvents || []).filter(event => 
+    (tickets || []).some(ticket => ticket.eventId === event.id && ticket.status === 'ACTIVE')
+  );
 
   // Fetch user's orders
   const { data: ordersData, isLoading: loadingOrders } = useQuery<any[]>({
@@ -1462,13 +1477,17 @@ export default function DashboardPage() {
                     <select 
                       id="favorites-visibility"
                       value={showFavorites}
-                      onChange={(e) => setShowFavorites(e.target.value as any)}
+                      onChange={(e) => {
+                        const val = e.target.value as any;
+                        setShowFavorites(val);
+                        updatePrivacyMutation.mutate({ profileVisibility: val });
+                      }}
                       className="border rounded-md px-3 py-2 text-sm"
                       data-testid="select-favorites-visibility"
                     >
-                      <option value="public">{t('common.public', 'Public')}</option>
-                      <option value="friends">{t('profile.friendsOnly', 'Friends Only')}</option>
-                      <option value="private">{t('common.private', 'Private')}</option>
+                      <option value="PUBLIC">{t('common.public', 'Public')}</option>
+                      <option value="FRIENDS_ONLY">{t('profile.friendsOnly', 'Friends Only')}</option>
+                      <option value="PRIVATE">{t('common.private', 'Private')}</option>
                     </select>
                   </div>
 
@@ -1482,12 +1501,9 @@ export default function DashboardPage() {
                     <Switch
                       id="show-birthday"
                       checked={showBirthday}
-                      onCheckedChange={async (val) => {
+                      onCheckedChange={(val) => {
                         setShowBirthday(val);
-                        try {
-                          await apiRequest("PATCH", "/api/user/privacy", { shareBirthday: val });
-                          queryClient.invalidateQueries({ queryKey: ["/api/user"] });
-                        } catch {}
+                        updatePrivacyMutation.mutate({ shareBirthday: val });
                       }}
                       data-testid="switch-show-birthday"
                     />
@@ -1503,7 +1519,10 @@ export default function DashboardPage() {
                     <Switch
                       id="show-reviews"
                       checked={showReviews}
-                      onCheckedChange={setShowReviews}
+                      onCheckedChange={(val) => {
+                        setShowReviews(val);
+                        updatePrivacyMutation.mutate({ shareReviews: val });
+                      }}
                       data-testid="switch-show-reviews"
                     />
                   </div>
@@ -1518,7 +1537,10 @@ export default function DashboardPage() {
                     <Switch
                       id="show-challenges"
                       checked={showChallenges}
-                      onCheckedChange={setShowChallenges}
+                      onCheckedChange={(val) => {
+                        setShowChallenges(val);
+                        updatePrivacyMutation.mutate({ shareChallenges: val });
+                      }}
                       data-testid="switch-show-challenges"
                     />
                   </div>
@@ -1533,7 +1555,10 @@ export default function DashboardPage() {
                     <Switch
                       id="show-events"
                       checked={showEvents}
-                      onCheckedChange={setShowEvents}
+                      onCheckedChange={(val) => {
+                        setShowEvents(val);
+                        updatePrivacyMutation.mutate({ shareConfirmedEvents: val });
+                      }}
                       data-testid="switch-show-events"
                     />
                   </div>

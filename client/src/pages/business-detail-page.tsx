@@ -40,6 +40,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
 import { FloatingCartSummary } from "@/components/floating-cart-summary";
 import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
+import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 interface MenuItem {
@@ -104,10 +105,20 @@ export default function BusinessDetailPage() {
   // Use global cart store with reactive subscription for all business types (unified cart system)
   const allCartItems = useCartStore(state => state.items);
   const cartItems = allCartItems.filter(item => item.businessId === businessId);
-  const { addItem, updateQuantity, removeItem, clearBusinessItems } = useCartStore();
-  
+  const { addItem, updateQuantity, removeItem, clearBusinessItems, needsBusinessSwitchWarning } = useCartStore();
+  const [showSwitchWarning, setShowSwitchWarning] = useState(false);
+  const [pendingProduct, setPendingProduct] = useState<any>(null);
+
   // Cart handlers using global store
   const handleAddToCart = (product: { id: number; name: string; price?: number | string; basePrice?: number; image?: string; images?: string[] }) => {
+    const { needsWarning, currentBusinessName } = needsBusinessSwitchWarning(businessId);
+    
+    if (needsWarning) {
+      setPendingProduct(product);
+      setShowSwitchWarning(true);
+      return;
+    }
+
     const price = Number(product.price) || product.basePrice || 0;
     const imageUrl = product.image || (product.images && product.images[0]) || undefined;
     addItem({
@@ -119,6 +130,41 @@ export default function BusinessDetailPage() {
       businessName: business?.name || 'Business',
       imageUrl
     });
+
+    toast({
+      title: "Added to Cart",
+      description: `${product.name} has been added to your cart.`,
+      action: (
+        <Button size="sm" onClick={() => setShowCheckout(true)}>
+          View Cart
+        </Button>
+      ),
+    });
+  };
+
+  const confirmSwitchBusiness = () => {
+    if (pendingProduct) {
+      setCurrentBusiness(businessId, true);
+      const product = pendingProduct;
+      const price = Number(product.price) || product.basePrice || 0;
+      const imageUrl = product.image || (product.images && product.images[0]) || undefined;
+      addItem({
+        menuItemId: product.id,
+        name: product.name,
+        price,
+        quantity: 1,
+        businessId,
+        businessName: business?.name || 'Business',
+        imageUrl
+      });
+      setPendingProduct(null);
+      setShowSwitchWarning(false);
+      
+      toast({
+        title: "Cart Updated",
+        description: `Your cart was cleared and ${product.name} was added.`,
+      });
+    }
   };
   
   const handleUpdateCartQuantity = (itemId: string, delta: number) => {
@@ -756,6 +802,17 @@ export default function BusinessDetailPage() {
             onClose={() => setIsAddListingOpen(false)}
             businessId={business.id}
             businessType={business.businessType}
+          />
+
+          <BusinessSwitchWarning
+            open={showSwitchWarning}
+            onOpenChange={setShowSwitchWarning}
+            currentBusinessName={useCartStore.getState().getFirstBusinessName() || "another business"}
+            onClearAndContinue={confirmSwitchBusiness}
+            onCancel={() => {
+              setShowSwitchWarning(false);
+              setPendingProduct(null);
+            }}
           />
         </>
       )}

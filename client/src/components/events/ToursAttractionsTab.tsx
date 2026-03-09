@@ -391,15 +391,17 @@ export function ToursAttractionsTab() {
     queryKey: ['/api/tour-listings'],
   });
 
-  const { data: userBusinesses } = useQuery({
+  const { data: userBusinesses } = useQuery<any[]>({
     queryKey: ['/api/my-businesses'],
     enabled: !!user,
   });
 
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'SUPPORT';
   const isFounder = user?.id === 1;
+  const hasActiveBusiness = userBusinesses && userBusinesses.length > 0;
+  const isTourBusiness = user?.businessType === 'TOUR' || (userBusinesses?.some(b => b.businessType === 'TOUR'));
   
-  const canAddListing = isAdmin || isFounder;
+  const canAddListing = isAdmin || isFounder || isTourBusiness || hasActiveBusiness;
 
   if (isLoading) {
     return (
@@ -430,7 +432,12 @@ export function ToursAttractionsTab() {
             Discover local tours, dive sites, beaches, and attractions
           </p>
         </div>
-        
+        {canAddListing && (
+          <Button onClick={() => setShowAddModal(true)}>
+            <Plus className="h-4 w-4 mr-1" />
+            Add Listing
+          </Button>
+        )}
       </div>
 
       <div className="flex gap-2">
@@ -477,6 +484,13 @@ export function ToursAttractionsTab() {
         open={!!selectedListing}
         onOpenChange={(open) => !open && setSelectedListing(null)}
         listing={selectedListing}
+      />
+
+      <AddTourListingModal
+        open={showAddModal}
+        onOpenChange={setShowAddModal}
+        isAdmin={isAdmin}
+        isFounder={isFounder}
       />
     </div>
   );

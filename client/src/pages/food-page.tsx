@@ -167,6 +167,16 @@ export default function FoodPage() {
       businessName: business?.name || item.business?.name || 'Restaurant',
       imageUrl: item.imageUrl,
     });
+
+    toast({
+      title: t('cart.addedToCart', 'Added to cart'),
+      description: `${quantity}x ${item.name} ${t('cart.addedFrom', 'from')} ${business?.name || item.business?.name}`,
+      action: (
+        <Button size="sm" onClick={() => setShowCheckout(true)}>
+          {t('cart.viewCart', 'View Cart')}
+        </Button>
+      ),
+    });
   };
   
   // Fetch user's favorites
@@ -216,6 +226,16 @@ export default function FoodPage() {
   // Handle order now - navigate to business detail page
   const handleOrderNow = (restaurant: any) => {
     navigate(`/business/${restaurant.id}`);
+  };
+
+  // Clear All Filters
+  const clearAllFilters = () => {
+    setBudgetFilterActive(false);
+    setSearchQuery("");
+    setSelectedCategory("ALL");
+    setVeganFilterActive(false);
+    setGlutenFreeFilterActive(false);
+    setHealthyChoiceFilterActive(false);
   };
 
   // Toggle dietary filters - Main Food Page: Budget, Vegan, Healthy Choice, Gluten Free
@@ -673,18 +693,9 @@ export default function FoodPage() {
                     <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
                     <Button 
                       variant="outline" 
-                      onClick={() => {
-                        setSelectedCategory("ALL");
-                        setSearchQuery("");
-                        setVeganFilterActive(false);
-                        setGlutenFreeFilterActive(false);
-                        setHealthyChoiceFilterActive(false);
-                        setBudgetFilterActive(false);
-                        // setSeasonalFilterActive(false);
-                        // setSpecialFilterActive(false);
-                      }}
+                      onClick={clearAllFilters}
                     >
-                      {t('food.clearFilters')}
+                      {t('common.clearFilters', 'Clear All Filters')}
                     </Button>
                   </div>
                 }

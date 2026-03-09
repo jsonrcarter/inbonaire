@@ -375,9 +375,15 @@ export function RetailLayout({
 
   // Open Google Maps with business location
   const handleViewOnMaps = () => {
-    const lat = business.latitude || 12.1784; // Default to Bonaire coordinates
-    const lng = business.longitude || -68.2385;
-    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    if (!business.latitude || !business.longitude) {
+      toast({
+        title: t('businessProfile.locationNotAvailable', 'Location not available'),
+        description: t('businessProfile.missingCoordinates', 'Business coordinates are not set.'),
+        variant: "destructive"
+      });
+      return;
+    }
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${business.latitude},${business.longitude}`;
     window.open(mapsUrl, '_blank');
   };
 
@@ -415,11 +421,17 @@ export function RetailLayout({
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Hero Banner */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
-        <img 
-          src={business.imageUrl}
-          alt={business.name}
-          className="w-full h-full object-cover"
-        />
+        {business.imageUrl ? (
+          <img 
+            src={business.imageUrl}
+            alt={business.name}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-muted flex items-center justify-center">
+            <Image className="h-16 w-16 text-muted-foreground opacity-20" />
+          </div>
+        )}
 
         {isOwner && onEditHero && (
           <Button 
@@ -451,12 +463,16 @@ export function RetailLayout({
       <div className="relative -mt-12 mb-2">
         <div className="flex flex-row items-center justify-center gap-4">
           <div className="relative group/logo flex-shrink-0">
-            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
-              <img 
-                src={business.profileImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=200&h=200&fit=crop&auto=format&q=80"}
-                alt={`${business.name} profile`}
-                className="w-full h-full object-cover"
-              />
+            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background flex items-center justify-center">
+              {business.profileImageUrl ? (
+                <img 
+                  src={business.profileImageUrl}
+                  alt={`${business.name} profile`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
+              )}
             </div>
             {isOwner && onEditLogo && (
               <Button 

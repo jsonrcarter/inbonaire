@@ -128,6 +128,8 @@ const DEFAULT_STAFF: StaffMember[] = [
   { id: 3, name: "Lisa K.", rating: 4.8, reviewCount: 102, specialties: ["Nails", "Skin"] },
 ];
 
+import { useQuery } from "@tanstack/react-query";
+
 export function ServiceAppointment({
   businessId,
   businessName,
@@ -162,6 +164,11 @@ export function ServiceAppointment({
     notes: "",
   });
 
+  const { data: timeSlots = [], isLoading: isLoadingSlots } = useQuery<TimeSlot[]>({
+    queryKey: [`/api/businesses/${businessId}/available-slots`, selectedDate?.toISOString().split('T')[0], selectedStaff?.id],
+    enabled: !!selectedDate && isOpen,
+  });
+
   useEffect(() => {
     if (isOpen && user) {
       setFormData(prev => ({
@@ -184,30 +191,6 @@ export function ServiceAppointment({
   }, [isOpen, preselectedServiceId, services]);
 
   const categories = Array.from(new Set(services.map(s => s.category).filter((c): c is string => Boolean(c))));
-
-  const generateTimeSlots = (date: Date | undefined, staffId?: number): TimeSlot[] => {
-    if (!date) return [];
-    const slots: TimeSlot[] = [];
-    const dateStr = format(date, "yyyy-MM-dd");
-    const seed = dateStr.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0) + (staffId || 0);
-    
-    let slotIndex = 0;
-    for (let hour = 9; hour < 18; hour++) {
-      for (let min = 0; min < 60; min += 30) {
-        const timeStr = `${hour.toString().padStart(2, "0")}:${min.toString().padStart(2, "0")}`;
-        const hash = (seed + slotIndex * 13) % 10;
-        slots.push({
-          time: timeStr,
-          available: hash > 2,
-          staffId: staffId,
-        });
-        slotIndex++;
-      }
-    }
-    return slots;
-  };
-
-  const timeSlots = generateTimeSlots(selectedDate, selectedStaff?.id);
 
   const handleSubmit = async () => {
     if (!selectedService || !selectedDate || !selectedTime || !formData.name || !formData.phone) {
@@ -588,20 +571,26 @@ export function ServiceAppointment({
             {selectedDate && (
               <div className="space-y-2">
                 <Label>Available Times</Label>
-                <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
-                  {timeSlots.map((slot) => (
-                    <Button
-                      key={slot.time}
-                      variant={selectedTime === slot.time ? "default" : "outline"}
-                      size="sm"
-                      className={cn("text-xs", !slot.available && "opacity-50")}
-                      disabled={!slot.available}
-                      onClick={() => setSelectedTime(slot.time)}
-                    >
-                      {slot.time}
-                    </Button>
-                  ))}
-                </div>
+                {isLoadingSlots ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
+                    {timeSlots.map((slot) => (
+                      <Button
+                        key={slot.time}
+                        variant={selectedTime === slot.time ? "default" : "outline"}
+                        size="sm"
+                        className={cn("text-xs", !slot.available && "opacity-50")}
+                        disabled={!slot.available}
+                        onClick={() => setSelectedTime(slot.time)}
+                      >
+                        {slot.time}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

@@ -25,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useFriends } from "@/hooks/use-friends";
+import { useCartStore } from "@/lib/cart-store";
 import { FriendList } from "@/components/friend-list";
 import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
@@ -34,6 +35,7 @@ import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { FeedbackForm } from '@/components/feedback-button';
 import { format } from "date-fns";
+import { QRCodeSVG } from "qrcode.react";
 import {
   LayoutDashboard,
   User,
@@ -85,6 +87,8 @@ export default function ProfilePage() {
   const [location, navigate] = useLocation();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { currentLanguage, setLanguage } = useLanguage();
+  const { addItem, clearBusinessItems } = useCartStore();
   const { 
     friends, 
     isLoadingFriends, 
@@ -1013,6 +1017,40 @@ export default function ProfilePage() {
     }
   };
 
+  const handleReorder = (order: any) => {
+    const items = order.items || order.orderItems || [];
+    
+    if (!items || items.length === 0) {
+      toast({ 
+        title: t('orders.unableToReorder', 'Unable to reorder'), 
+        description: t('orders.noItemsToReorder', 'This order has no items to add to your cart.'), 
+        variant: "destructive" 
+      });
+      return;
+    }
+    
+    clearBusinessItems(order.businessId);
+    
+    // Auto-populate cart with items from the order
+    for (const item of items) {
+      addItem({
+        menuItemId: item.menuItemId || item.id,
+        name: item.name,
+        price: parseFloat(item.price) || 0,
+        quantity: item.quantity || 1,
+        businessId: order.businessId,
+        businessName: order.businessName || 'Restaurant',
+        imageUrl: item.imageUrl,
+        modifiers: item.modifiers || [],
+        notes: item.notes || item.specialInstructions || ''
+      });
+    }
+    
+    toast({ title: t('orders.itemsAddedToCart', 'Items added to cart'), description: `${items.length} ${t('orders.itemsReadyForCheckout', 'item(s) from your previous order are ready for checkout.')}` });
+    
+    navigate(`/business/${order.businessId}`);
+  };
+
   // Profile update mutation (including DOB, email, phone)
   const updateProfileMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -1543,12 +1581,25 @@ export default function ProfilePage() {
                     {orders.slice(0, 3).map((order: any, idx: number) => (
                       <div key={order.id || idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`order-item-${idx}`}>
                         <div className="flex items-center justify-between">
-                          <p className="font-medium text-sm">{order.businessName || 'Order'}</p>
-                          <Badge variant="outline">{order.status}</Badge>
+                          <div>
+                            <p className="font-medium text-sm">{order.businessName || 'Order'}</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              ${order.total?.toFixed(2) || '0.00'}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                            <Badge variant="outline">{order.status}</Badge>
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              className="h-7 text-[10px] gap-1 px-2"
+                              onClick={() => handleReorder(order)}
+                            >
+                              <Plus className="h-3 w-3" />
+                              {t('orders.reorder', 'Reorder')}
+                            </Button>
+                          </div>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          ${order.total?.toFixed(2) || '0.00'}
-                        </p>
                       </div>
                     ))}
                   </div>
@@ -2431,18 +2482,20 @@ export default function ProfilePage() {
                 <CardDescription>{t('profile.chooseLanguage', 'Choose your preferred language')}</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button
-                  variant="outline"
-                  className="w-full justify-between"
-                  onClick={() => navigate('/language-settings')}
-                  data-testid="button-language-settings"
-                >
-                  <div className="flex items-center gap-2">
-                    <Globe className="h-4 w-4" />
-                    <span>{t('settings.locationSettings', 'Language Settings')}</span>
-                  </div>
-                  <span className="text-muted-foreground">English</span>
-                </Button>
+                <Select value={currentLanguage} onValueChange={(lang: any) => setLanguage(lang)}>
+                  <SelectTrigger className="w-full" data-testid="select-language">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4" />
+                      <SelectValue placeholder={t('settings.locationSettings', 'Language Settings')} />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">English</SelectItem>
+                    <SelectItem value="nl">Nederlands</SelectItem>
+                    <SelectItem value="es">Español</SelectItem>
+                    <SelectItem value="pap">Papiamento</SelectItem>
+                  </SelectContent>
+                </Select>
               </CardContent>
             </Card>
 
@@ -4036,12 +4089,11 @@ export default function ProfilePage() {
                 {/* QR Code Section */}
                 <div className="text-center p-4 border rounded-lg">
                   <p className="text-sm font-medium mb-2">{t('profile.sharePoolQR', 'Share Pool QR Code')}</p>
-                  <div className="inline-block p-4 bg-background rounded-lg">
-                    <div className="h-32 w-32 bg-muted flex items-center justify-center rounded">
-                      <span className="text-xs text-muted-foreground text-center px-2">
-                        {selectedPool.qrCode}
-                      </span>
-                    </div>
+                  <div className="inline-block p-4 bg-white rounded-lg">
+                    <QRCodeSVG 
+                      value={selectedPool.qrCode || selectedPool.id?.toString() || ""} 
+                      size={128}
+                    />
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">{t('profile.scanToJoinPool', 'Scan to join this pool')}</p>
                 </div>
@@ -4149,13 +4201,11 @@ export default function ProfilePage() {
             <>
               {ticketQrExpanded ? (
                 <div className="flex flex-col items-center py-8">
-                  <div className="p-6 bg-background rounded-xl shadow-lg">
-                    <div className="h-64 w-64 bg-muted flex items-center justify-center rounded">
-                      <div className="text-center">
-                        <Ticket className="h-16 w-16 mx-auto mb-2 text-purple-500" />
-                        <p className="text-xs text-muted-foreground break-all px-2">{selectedTicket.qrCode}</p>
-                      </div>
-                    </div>
+                  <div className="p-6 bg-white rounded-xl shadow-lg">
+                    <QRCodeSVG 
+                      value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
+                      size={256}
+                    />
                   </div>
                   <p className="text-sm font-medium mt-4">{selectedTicket.event?.title}</p>
                   <p className="text-xs text-muted-foreground">Ticket #{selectedTicket.ticketNumber}</p>
@@ -4235,10 +4285,11 @@ export default function ProfilePage() {
                       onClick={() => setTicketQrExpanded(true)}
                     >
                       <p className="text-sm font-medium mb-2">{t('profile.tapToExpandQR', 'Tap to expand QR code')}</p>
-                      <div className="inline-block p-3 bg-background rounded-lg shadow">
-                        <div className="h-24 w-24 bg-muted flex items-center justify-center rounded">
-                          <Ticket className="h-8 w-8 text-purple-500" />
-                        </div>
+                      <div className="inline-block p-3 bg-white rounded-lg shadow">
+                        <QRCodeSVG 
+                          value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
+                          size={96}
+                        />
                       </div>
                       <p className="text-xs text-muted-foreground mt-2">{t('profile.showAtEntrance', 'Show this at the entrance')}</p>
                     </div>

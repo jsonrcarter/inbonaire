@@ -416,12 +416,16 @@ export function ServiceLayout({
       <div className="relative -mt-12 mb-2">
         <div className="flex flex-row items-center justify-center gap-4">
           <div className="relative group/logo flex-shrink-0">
-            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
-              <img 
-                src={business.profileImageUrl || "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=200&h=200&fit=crop&auto=format&q=80"}
-                alt={`${business.name} profile`}
-                className="w-full h-full object-cover"
-              />
+            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background flex items-center justify-center">
+              {business.profileImageUrl ? (
+                <img 
+                  src={business.profileImageUrl}
+                  alt={`${business.name} profile`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
+              )}
             </div>
             {isOwner && onEditLogo && (
               <Button 
@@ -551,18 +555,18 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span>Monday - Friday</span>
-                <span>9:00 AM - 7:00 PM</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Saturday</span>
-                <span>9:00 AM - 5:00 PM</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Sunday</span>
-                <span>10:00 AM - 4:00 PM</span>
-              </div>
+              {business.operatingHours ? (
+                Object.entries(business.operatingHours).map(([day, hours]) => (
+                  <div key={day} className="flex justify-between capitalize">
+                    <span>{day}</span>
+                    <span>{hours.closed ? t('businessProfile.closed', 'Closed') : `${hours.open} - ${hours.close}`}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted-foreground italic">
+                  {t('businessProfile.hoursNotAvailable', 'Hours not available')}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -590,12 +594,16 @@ export function ServiceLayout({
         </CardHeader>
         <CardContent>
           <div className="flex gap-4">
-            <div className="w-24 h-36 flex-shrink-0">
-              <img 
-                src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                alt="Manager"
-                className="w-full h-full object-cover rounded-lg"
-              />
+            <div className="w-24 h-36 flex-shrink-0 bg-muted rounded-lg overflow-hidden flex items-center justify-center">
+              {business.managerPhotoUrl ? (
+                <img 
+                  src={business.managerPhotoUrl}
+                  alt="Manager"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <User className="h-10 w-10 text-muted-foreground opacity-20" />
+              )}
             </div>
             <div className="flex-1">
               <h4 className="font-semibold mb-2">{business.managerName || t('businessProfile.businessManager', 'Service Manager')}</h4>
@@ -648,15 +656,9 @@ export function ServiceLayout({
                 {t('businessProfile.getDirections', 'Get Directions')}
               </a>
             ) : (
-              <a 
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address + ', Bonaire')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
-              >
-                <Navigation className="h-4 w-4" />
-                {t('businessProfile.getDirections', 'Get Directions')}
-              </a>
+              <div className="text-xs text-muted-foreground italic">
+                {t('businessProfile.locationNotAvailable', 'Location not available')}
+              </div>
             )}
           </div>
           <div className="grid sm:grid-cols-2 gap-3">

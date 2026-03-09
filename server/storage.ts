@@ -874,6 +874,7 @@ export interface IStorage {
   updateDispute(id: number, data: any): Promise<any>;
   assignDispute(disputeId: number, adminId: number): Promise<any>;
   resolveDispute(disputeId: number, resolution: string, refundAmount?: number): Promise<any>;
+  unassignDispute(id: number): Promise<any>;
   getDisputeMessages(disputeId: number): Promise<any[]>;
   createDisputeMessage(message: any): Promise<any>;
 
@@ -9526,6 +9527,15 @@ export class DatabaseStorage implements IStorage {
       resolvedAt: new Date(),
       updatedAt: new Date()
     }).where(eq(disputes.id, disputeId)).returning();
+    return updated;
+  }
+
+  async unassignDispute(id: number): Promise<any> {
+    const [updated] = await db.update(disputes).set({
+      assignedTo: null,
+      status: 'OPEN',
+      updatedAt: new Date()
+    } as any).where(eq(disputes.id, id)).returning();
     return updated;
   }
 

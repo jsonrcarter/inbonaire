@@ -331,7 +331,20 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
                           </p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {}}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {
+                            setTitle(listing.title);
+                            setDescription(listing.description || '');
+                            setImageUrl(listing.imageUrl || '');
+                            setStartTime(listing.startTime);
+                            setEndTime(listing.endTime);
+                            setSelectedDays(listing.daysOfWeek || []);
+                            setDrinkSpecials(listing.drinkSpecials || '');
+                            setFoodSpecials(listing.foodSpecials || '');
+                            setDiscountPercentage(listing.discountPercentage ? String(listing.discountPercentage) : '');
+                            setLocation(listing.location || '');
+                            setSelectedBusinessId(listing.businessId ? String(listing.businessId) : '');
+                            setActiveTab('create');
+                          }}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => {

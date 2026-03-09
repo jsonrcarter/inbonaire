@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
 import { useLanguage } from '@/hooks/use-language';
+import { useWebSocket } from "@/hooks/use-websocket";
+import { useQuery } from "@tanstack/react-query";
 
 interface AppHeaderProps {
   title?: string;
@@ -45,28 +47,49 @@ export function AppHeader({
   const { user, logoutMutation } = useAuth();
   const { theme } = useTheme();
   const { t, language, setLanguage } = useLanguage();
+  const { subscribe } = useWebSocket();
   const [hasNewMessages, setHasNewMessages] = useState(false);
 
   // Fetch unread messages count
-  useEffect(() => {
-    if (user && user.role !== 'BUSINESS') {
-      const fetchUnreadCount = async () => {
-        try {
-          const res = await fetch('/api/messages/unread-count');
-          if (res.ok) {
-            const data = await res.json();
-            setHasNewMessages(data.count > 0);
-          }
-        } catch (error) {
-          console.warn('Error fetching unread count:', error);
-        }
-      };
-      
-      fetchUnreadCount();
-      const interval = setInterval(fetchUnreadCount, 30000); // Check every 30 seconds
-      return () => clearInterval(interval);
+  const fetchUnreadCount = useCallback(async () => {
+    if (!user || user.role === 'BUSINESS') return;
+    try {
+      const res = await fetch('/api/messages/unread-count');
+      if (res.ok) {
+        const data = await res.json();
+        setHasNewMessages(data.count > 0);
+      }
+    } catch (error) {
+      console.warn('Error fetching unread count:', error);
     }
   }, [user]);
+
+  // WebSocket listener for new messages
+  useEffect(() => {
+    if (!user || user.role === 'BUSINESS') return;
+    
+    // Initial fetch
+    fetchUnreadCount();
+
+    // Subscribe to NEW_MESSAGE events
+    const unsubscribe = subscribe('NEW_MESSAGE', () => {
+      fetchUnreadCount();
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [user, subscribe, fetchUnreadCount]);
+
+  // Fetch unread notifications count
+  const { data: unreadNotifications } = useQuery({
+    queryKey: ['/api/user/notifications', { unread: true }],
+    enabled: !!user,
+  });
+
+  const unreadNotificationsCount = Array.isArray(unreadNotifications) 
+    ? unreadNotifications.filter((n: any) => !n.readAt).length 
+    : 0;
 
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -189,6 +212,27 @@ export function AppHeader({
             <Search className="h-4 w-4" />
           </Button>
 
+          {/* Notifications button - show for all logged in users */}
+          {user && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/profile?tab=notifications')}
+              className="text-foreground hover:bg-accent h-8 w-8 p-0 relative"
+              data-testid="button-notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotificationsCount > 0 && (
+                <Badge 
+                  className="absolute -top-1 -right-1 h-4 min-w-[1rem] flex items-center justify-center p-0 px-1 bg-red-500 text-white border-white border-[1px]"
+                  variant="destructive"
+                >
+                  {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                </Badge>
+              )}
+            </Button>
+          )}
+
           {/* Messages button - only show if authenticated AND not a business user */}
           {user && user.role !== 'BUSINESS' && (
             <Button 
@@ -255,7 +299,7 @@ export function AppHeader({
               </DropdownMenuItem>
 
               {/* Help & Support - available to all users */}
-              <DropdownMenuItem onClick={() => navigate('/chat')}>
+              <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
                 {t('navigation.helpSupport', 'Help & Support')}
               </DropdownMenuItem>

@@ -38,7 +38,7 @@ interface CartStore {
   getTotal: () => number;
   getItemCount: () => number;
   getBusinessItems: (businessId: number) => CartItem[];
-  setCurrentBusiness: (businessId: number | null) => void;
+  setCurrentBusiness: (businessId: number | null, confirmClear?: boolean) => void;
   setPoolPaymentActive: (active: boolean) => void;
   shouldShowFloatingCart: () => boolean;
   needsBusinessSwitchWarning: (newBusinessId: number) => { needsWarning: boolean; currentBusinessName: string | null };
@@ -143,14 +143,21 @@ export const useCartStore = create<CartStore>()(
         return get().items.filter(item => item.businessId === businessId);
       },
       
-      setCurrentBusiness: (businessId) => {
+      setCurrentBusiness: (businessId, confirmClear = false) => {
         const prevBusinessId = get().currentBusinessId;
         const hasPoolPayment = get().hasActivePoolPayment;
         
         // If switching to a different business, clear cart items from previous business
         // But only if businessId is NOT null (which means we are navigating to a specific business)
         if (businessId !== null && prevBusinessId !== null && prevBusinessId !== businessId && !hasPoolPayment) {
-          set({ items: [], currentBusinessId: businessId });
+          if (confirmClear) {
+            set({ items: [], currentBusinessId: businessId });
+          } else {
+            // If not confirmed yet, just set current business but don't clear yet?
+            // Actually, the current logic cleared it silently.
+            // We want to keep it until confirmed.
+            set({ currentBusinessId: businessId });
+          }
         }
         else {
           set({ currentBusinessId: businessId });

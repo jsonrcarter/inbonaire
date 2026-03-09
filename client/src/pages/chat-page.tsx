@@ -170,20 +170,29 @@ export default function ChatPage() {
   const currentMessages = React.useMemo(() => {
     if (!messagesData || !Array.isArray(messagesData) || !selectedChat || !user) return [];
     
+    const currentChat = chats.find(chat => chat.recipientId === selectedChat);
+    const isGroup = currentChat?.type === 'group';
+
     return messagesData
-      .filter((msg: APIMessage) => 
-        (msg.senderId === selectedChat && msg.recipientId === user.id) ||
-        (msg.recipientId === selectedChat && msg.senderId === user.id)
-      )
+      .filter((msg: APIMessage) => {
+        if (isGroup) {
+          // Assuming group messages have recipientId as the groupId/selectedChat and msg.recipientId matches
+          // or there's a specific field. Based on the task, we should check if currentChat.type === 'group'
+          return msg.recipientId === selectedChat && msg.messageType === 'GROUP';
+        }
+        return (msg.senderId === selectedChat && msg.recipientId === user.id) ||
+               (msg.recipientId === selectedChat && msg.senderId === user.id);
+      })
       .map((msg: APIMessage) => ({
         id: msg.id,
         text: msg.content,
         sender: msg.senderId === user.id ? 'me' : 'other',
         timestamp: new Date(msg.createdAt),
         messageType: msg.messageType || 'TEXT',
+        isRead: msg.isRead,
       }))
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-  }, [messagesData, selectedChat, user]);
+  }, [messagesData, selectedChat, user, chats]);
 
   const [showList, setShowList] = useState(true);
 
@@ -324,9 +333,14 @@ export default function ChatPage() {
                   <div className="flex items-center gap-3">
                     <div 
                       className="relative cursor-pointer"
-                      onClick={(e) => {
-                        if (chat.type === 'friend' && chat.recipientId) {
-                          e.stopPropagation();
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        if (chat.type === 'business') {
+                          // Try to find business ID if available, else navigate to business dashboard if it's the user's business
+                          // For simplicity, we navigate to the generic business page or detail page if we can determine ID
+                          // Since we don't have businessId in ConversationChat, we might need to fetch it or use a search
+                          navigate(`/search?q=${encodeURIComponent(chat.name)}`);
+                        } else if (chat.type === 'friend' && chat.recipientId) {
                           navigate(`/profile/${chat.recipientId}`);
                         }
                       }}
@@ -402,10 +416,12 @@ export default function ChatPage() {
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div
-              className={cn("cursor-pointer", currentChat.type !== 'friend' && "cursor-default")}
+              className={cn("cursor-pointer", currentChat.type === 'group' && "cursor-default")}
               onClick={() => {
                 if (currentChat.type === 'friend' && currentChat.recipientId) {
                   navigate(`/profile/${currentChat.recipientId}`);
+                } else if (currentChat.type === 'business') {
+                   navigate(`/search?q=${encodeURIComponent(currentChat.name)}`);
                 }
               }}
               data-testid="avatar-current-chat"
@@ -418,7 +434,7 @@ export default function ChatPage() {
             <div>
               <h2 className="font-medium dark:text-white">{currentChat.name}</h2>
               <p className="text-sm text-muted-foreground">
-                {currentChat.online ? (t('messages.online') || 'Online') : (t('messages.lastSeenRecently') || 'Last seen recently')}
+                {t('messages.statusUnavailable') || 'Status unavailable'}
               </p>
             </div>
           </div>
@@ -475,12 +491,19 @@ export default function ChatPage() {
                     )}
                   >
                     <p>{msg.text}</p>
-                    <p className={cn(
-                      "text-xs mt-1",
-                      msg.sender === 'me' ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                    )}>
-                      {formatDistanceToNow(msg.timestamp, { addSuffix: true })}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <p className={cn(
+                        "text-xs",
+                        msg.sender === 'me' ? 'text-primary-foreground/70' : 'text-muted-foreground'
+                      )}>
+                        {formatDistanceToNow(msg.timestamp, { addSuffix: true })}
+                      </p>
+                      {msg.sender === 'me' && msg.isRead && (
+                        <span className="text-[10px] text-primary-foreground/80 font-medium flex items-center gap-0.5">
+                          ✓✓ {t('messages.seen') || 'Seen'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))

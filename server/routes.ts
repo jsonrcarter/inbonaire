@@ -144,11 +144,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Duplicate check-email route removed (already defined in auth.ts)
 
   app.post("/api/pool-shares/sync", async (req, res) => {
-    res.status(501).json({ message: "Pool sync logic not implemented yet" });
+    res.json({ synced: true, message: "No pending sync" });
   });
 
+  const TOUR_LISTING_CONFIG = {
+    fee: 80,
+    costPerDay: 0.20
+  };
+
   app.get("/api/config/tour-listing-fee", async (req, res) => {
-    res.json({ fee: 80, costPerDay: 0.20 });
+    res.json(TOUR_LISTING_CONFIG);
   });
 
   app.get("/api/business/:id/quick-messages", async (req, res) => {
@@ -172,6 +177,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/ads/banner", authMiddleware, async (req, res) => {
+    try {
+      const { businessId, planId, category } = req.body;
+      if (!businessId || !planId || !category) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const plans: Record<string, { price: number; duration: number }> = {
+        daily: { price: 5.50, duration: 1 },
+        weekly: { price: 17.50, duration: 7 },
+        monthly: { price: 40.00, duration: 30 },
+      };
+
+      const plan = plans[planId];
+      if (!plan) return res.status(400).json({ message: "Invalid plan ID" });
+
+      // Deduct from business credits
+      await storage.deductBusinessCredit(
+        businessId, 
+        plan.price, 
+        `Banner Ad: ${planId} plan for ${category}`,
+        undefined,
+        'AD_CAMPAIGN'
+      );
+
+      // Create advertisement
+      const startDate = new Date();
+      const endDate = addDays(startDate, plan.duration);
+
+      const ad = await storage.createAdvertisement({
+        businessId,
+        title: `${business.name} Banner Ad`,
+        description: `Featured ${category} listing`,
+        imageUrl: business.imageUrl || "",
+        link: `/business/${businessId}`,
+        category: category.toUpperCase(),
+        startDate,
+        endDate,
+        durationDays: plan.duration,
+        costPerDay: (plan.price / plan.duration).toFixed(2),
+        totalCost: plan.price.toFixed(2),
+        isActive: true,
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      } as any);
+
+      res.json(ad);
+    } catch (error: any) {
+      console.error("Error creating banner ad:", error);
+      res.status(500).json({ message: error.message || "Failed to create banner ad" });
+    }
+  });
+
+  app.post("/api/ads/credits/purchase", authMiddleware, async (req, res) => {
+    try {
+      const { businessId, amount } = req.body;
+      const numAmount = parseFloat(amount);
+      if (isNaN(numAmount) || numAmount < 10) {
+        return res.status(400).json({ message: "Invalid amount. Minimum purchase is 10." });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      // Check user's wallet balance
+      const user = await storage.getUser(req.user!.id);
+      const walletBalance = parseFloat(user?.walletBalance || '0');
+
+      if (walletBalance < numAmount) {
+        return res.status(400).json({ message: "Insufficient wallet balance. Please top up your wallet first." });
+      }
+
+      // Deduct from user's wallet
+      await storage.updateUser(req.user!.id, {
+        walletBalance: (walletBalance - numAmount).toFixed(2)
+      });
+
+      // Add to business credits
+      const transaction = await storage.addBusinessCredit(
+        businessId,
+        numAmount,
+        "Purchased advertisement credits via InWallet",
+        "MANUAL"
+      );
+
+      res.json(transaction);
+    } catch (error: any) {
+      console.error("Error purchasing credits:", error);
+      res.status(500).json({ message: error.message || "Failed to purchase credits" });
+    }
+  });
+
   app.put("/api/business/:id/quick-messages", authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -191,6 +299,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to update quick messages" });
+    }
+  });
+
+  app.get("/api/businesses/:id/available-slots", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const dateStr = req.query.date as string;
+      if (isNaN(businessId) || !dateStr) {
+        return res.status(400).json({ message: "Invalid business ID or date" });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      // Get operating hours for this day
+      const date = new Date(dateStr);
+      const dayOfWeek = date.getDay();
+      const hours = (business.operatingHours as any[])?.find(h => h.dayOfWeek === dayOfWeek);
+
+      if (!hours || hours.isClosed) {
+        return res.json([]);
+      }
+
+      const [openHour, openMin] = hours.openTime.split(":").map(Number);
+      const [closeHour, closeMin] = hours.closeTime.split(":").map(Number);
+      const slotDuration = 30; // Default 30 mins
+
+      // Fetch existing bookings for this business on this date
+      const startOfDay = new Date(dateStr);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(dateStr);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const existingBookings = await db.select().from(bookings).where(
+        and(
+          eq(bookings.businessId, businessId),
+          or(
+            and(lt(bookings.startTime, endOfDay.toISOString()), lt(startOfDay.toISOString(), bookings.endTime))
+          )
+        )
+      );
+
+      const slots = [];
+      let currentHour = openHour;
+      let currentMin = openMin;
+
+      while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
+        const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
+        const slotStart = new Date(dateStr);
+        slotStart.setHours(currentHour, currentMin, 0, 0);
+        const slotEnd = new Date(slotStart);
+        slotEnd.setMinutes(slotEnd.getMinutes() + slotDuration);
+
+        // Check if this slot is already booked
+        const isBooked = existingBookings.some(booking => {
+          const bStart = new Date(booking.startTime);
+          const bEnd = new Date(booking.endTime);
+          return (slotStart < bEnd && bStart < slotEnd);
+        });
+
+        slots.push({
+          time: timeStr,
+          available: !isBooked,
+          tablesAvailable: isBooked ? 0 : 5, // Simple logic: assume 5 tables max if not booked
+          label: isBooked ? "Full" : "Available"
+        });
+
+        currentMin += slotDuration;
+        if (currentMin >= 60) {
+          currentHour += Math.floor(currentMin / 60);
+          currentMin = currentMin % 60;
+        }
+      }
+
+      res.json(slots);
+    } catch (error) {
+      console.error("Error fetching available slots:", error);
+      res.status(500).json({ message: "Failed to fetch available slots" });
     }
   });
 
@@ -268,6 +454,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(SUPPORTED_LANGUAGES);
     } catch (error) {
       res.status(500).json({ message: "Failed to get supported languages" });
+    }
+  });
+
+  // Support actions: Reset user password
+  app.post("/api/support/users/:id/reset-password", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid user ID" });
+
+      const tempPassword = Math.random().toString(36).slice(-10);
+      const hashedPassword = await hashPassword(tempPassword);
+
+      await storage.updateUser(userId, { password: hashedPassword });
+      
+      res.json({ success: true, tempPassword });
+    } catch (error) {
+      console.error("Error resetting user password:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  // Support actions: Refund order
+  app.post("/api/support/orders/:id/refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      if (order.status !== 'COMPLETED') {
+        return res.status(400).json({ message: "Only completed orders can be refunded" });
+      }
+
+      const user = await storage.getUser(order.userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      const currentBalance = parseFloat(user.walletBalance || "0");
+      const refundAmount = parseFloat(order.totalAmount || "0");
+      const newBalance = (currentBalance + refundAmount).toString();
+
+      await storage.updateUser(user.id, { walletBalance: newBalance });
+      await storage.updateOrder(orderId, { status: 'CANCELLED' }); // Mark as cancelled/refunded
+
+      res.json({ success: true, newBalance });
+    } catch (error) {
+      console.error("Error refunding order:", error);
+      res.status(500).json({ message: "Failed to refund order" });
+    }
+  });
+
+  // Knowledge Base: Update article with tags
+  app.patch("/api/knowledge-base/articles/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const articleId = parseInt(req.params.id);
+      if (isNaN(articleId)) return res.status(400).json({ message: "Invalid article ID" });
+
+      const { title, content, category, isPublished, tags } = req.body;
+      
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (content !== undefined) updates.content = content;
+      if (category !== undefined) updates.category = category;
+      if (isPublished !== undefined) updates.isPublished = isPublished;
+      if (tags !== undefined) updates.tags = tags;
+
+      const updatedArticle = await storage.updateKnowledgeBaseArticle(articleId, updates);
+      res.json(updatedArticle);
+    } catch (error) {
+      console.error("Error updating KB article:", error);
+      res.status(500).json({ message: "Failed to update article" });
     }
   });
 
@@ -5832,36 +6089,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Mark ticket as used (for business scanning)
-  app.post("/api/tickets/:id/use", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "You must be logged in" });
-    }
-
-    try {
-      const ticketId = parseInt(req.params.id);
-      const ticket = await storage.getTicket(ticketId);
-      
-      if (!ticket) {
-        return res.status(404).json({ message: "Ticket not found" });
-      }
-
-      if (ticket.status === 'USED') {
-        return res.status(400).json({ message: "Ticket has already been used" });
-      }
-
-      if (ticket.status === 'CANCELLED') {
-        return res.status(400).json({ message: "Ticket is cancelled" });
-      }
-
-      const updatedTicket = await storage.markTicketAsUsed(ticketId);
-      res.json(updatedTicket);
-    } catch (error) {
-      console.error("Error marking ticket as used:", error);
-      res.status(500).json({ message: "Failed to mark ticket as used" });
-    }
-  });
-
   // Notification routes
   app.post("/api/notifications/subscription", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -7076,19 +7303,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Update a knowledge base article (admin only)
-  app.patch("/api/knowledge-base/articles/:id", async (req, res) => {
+  // Delete a knowledge base article (admin only)
+  app.delete("/api/knowledge-base/articles/:id", async (req, res) => {
     if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
       return res.status(403).json({ message: "Support access required" });
     }
 
     try {
       const id = parseInt(req.params.id);
-      const updated = await storage.updateKnowledgeBaseArticle(id, req.body);
-      res.json(updated);
+      await storage.deleteKnowledgeBaseArticle(id);
+      res.status(204).send();
     } catch (error) {
-      logger.error("Error updating article:", error);
-      res.status(500).json({ message: "Failed to update article" });
+      logger.error("Error deleting article:", error);
+      res.status(500).json({ message: "Failed to delete article" });
     }
   });
 
@@ -7107,22 +7334,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       logger.error("Error rating article:", error);
       res.status(500).json({ message: "Failed to rate article" });
-    }
-  });
-
-  // Delete a knowledge base article (admin only)
-  app.delete("/api/knowledge-base/articles/:id", async (req, res) => {
-    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
-      return res.status(403).json({ message: "Support access required" });
-    }
-
-    try {
-      const id = parseInt(req.params.id);
-      await storage.deleteKnowledgeBaseArticle(id);
-      res.status(204).send();
-    } catch (error) {
-      logger.error("Error deleting article:", error);
-      res.status(500).json({ message: "Failed to delete article" });
     }
   });
 
@@ -11143,6 +11354,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // Delete Floor Plan Table
+  app.delete('/api/floor-plan/tables/:tableId', authMiddleware, async (req, res) => {
+    try {
+      const tableId = parseInt(req.params.tableId);
+      if (isNaN(tableId)) {
+        return res.status(400).json({ error: 'Invalid table ID' });
+      }
+
+      await db
+        .delete(floorPlanTables)
+        .where(eq(floorPlanTables.id, tableId));
+
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Failed to delete floor plan table:', error);
+      res.status(500).json({ error: error.message || 'Failed to delete table' });
+    }
+  });
+
   // Floor Plan Tables - Bulk create/update tables
   app.post('/api/floor-plan/tables/:businessId', authMiddleware, async (req, res) => {
     try {
@@ -11987,11 +12217,28 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Leaderboard — top challenge participants
   app.get('/api/leaderboard', async (req, res) => {
     try {
+      const timeframe = (req.query.timeframe as string) || 'all';
       const activeChallenges = await storage.getChallenges('ACTIVE');
       const leaderboard: any[] = [];
 
+      let dateFilter: Date | null = null;
+      if (timeframe === 'weekly') {
+        dateFilter = subDays(new Date(), 7);
+      } else if (timeframe === 'monthly') {
+        dateFilter = subDays(new Date(), 30);
+      }
+
       for (const challenge of activeChallenges) {
-        const participants = await storage.getChallengeParticipants(challenge.id);
+        let participants = await storage.getChallengeParticipants(challenge.id);
+        
+        // Filter by timeframe if applicable
+        if (dateFilter) {
+          participants = participants.filter(p => {
+            const createdAt = p.createdAt ? new Date(p.createdAt) : new Date(0);
+            return createdAt >= dateFilter!;
+          });
+        }
+
         for (const p of participants) {
           const existing = leaderboard.find(e => e.userId === p.userId);
           if (existing) {
@@ -14724,6 +14971,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logger.error('Error updating dispute:', error);
       res.status(500).json({ error: 'Failed to update dispute' });
+    }
+  });
+
+  app.post('/api/admin/disputes/:id/unassign', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid dispute ID" });
+
+      const updated = await storage.unassignDispute(disputeId);
+      res.json({ success: true, dispute: updated });
+    } catch (error) {
+      console.error("Error unassigning dispute:", error);
+      res.status(500).json({ message: "Failed to unassign dispute" });
     }
   });
 

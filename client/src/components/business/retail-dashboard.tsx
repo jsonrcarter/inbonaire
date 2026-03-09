@@ -56,6 +56,7 @@ import { InventoryTabContent } from "@/components/business/inventory-tab-content
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
+import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -199,6 +200,8 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
+  const [isChangePasswordDialogOpen, setIsChangePasswordDialogOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isEditProductOpen, setIsEditProductOpen] = useState(false);
@@ -334,6 +337,38 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     }
   });
 
+  const changePasswordMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/user/change-password", data);
+    },
+    onSuccess: () => {
+      toast({ title: t("settings.passwordChanged", "Password changed successfully") });
+      setIsChangePasswordDialogOpen(false);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: t("settings.passwordChangeFailed", "Failed to change password"), 
+        description: error.message,
+        variant: "destructive" 
+      });
+    }
+  });
+
+  const handlePasswordSubmit = () => {
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast({ 
+        title: t("settings.passwordsDoNotMatch", "Passwords do not match"), 
+        variant: "destructive" 
+      });
+      return;
+    }
+    changePasswordMutation.mutate({
+      currentPassword: passwordForm.currentPassword,
+      newPassword: passwordForm.newPassword
+    });
+  };
+
   const handleTabChange = (value: string) => {
     if (value === "settings" && !isSettingsUnlocked) {
       setIsPasswordDialogOpen(true);
@@ -441,6 +476,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
+            <TabsTrigger value="pos" className="flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4" />
+              POS
+            </TabsTrigger>
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos
@@ -452,10 +491,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="myteam">
-          <StaffManagementTab businessId={business.id} />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
@@ -685,6 +720,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           <InventoryTabContent businessAccount={businessAccount} />
         </TabsContent>
 
+        <TabsContent value="pos">
+          <RetailPOS business={business} businessAccount={businessAccount} />
+        </TabsContent>
+
         <TabsContent value="ads">
           <AdsTab 
             businessId={business?.id} 
@@ -906,7 +945,11 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
                 <CardDescription>Manage your account security</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Button variant="outline" className="w-full justify-start">
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setIsChangePasswordDialogOpen(true)}
+                >
                   <Lock className="h-4 w-4 mr-2" />
                   Change Password
                 </Button>
@@ -932,6 +975,57 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           <StaffManagementTab />
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isChangePasswordDialogOpen} onOpenChange={setIsChangePasswordDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("settings.changePassword", "Change Password")}</DialogTitle>
+            <DialogDescription>
+              Update your account password.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="currentPassword">Current Password</Label>
+              <PasswordInput
+                id="currentPassword"
+                value={passwordForm.currentPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                placeholder="Enter current password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="newPassword">New Password</Label>
+              <PasswordInput
+                id="newPassword"
+                value={passwordForm.newPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                placeholder="Enter new password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <PasswordInput
+                id="confirmPassword"
+                value={passwordForm.confirmPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                placeholder="Confirm new password"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsChangePasswordDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handlePasswordSubmit}
+              disabled={!passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword || changePasswordMutation.isPending}
+            >
+              {changePasswordMutation.isPending ? "Changing..." : "Change Password"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
         <DialogContent>

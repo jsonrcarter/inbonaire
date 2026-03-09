@@ -75,11 +75,13 @@ const COMMON_FEATURES: Record<string, string[]> = {
 
 interface RentalUploadFormProps {
   businessId: number;
+  initialData?: any;
+  onSuccess?: () => void;
 }
 
-export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
+export function RentalUploadForm({ businessId, initialData, onSuccess }: RentalUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(initialData?.features || []);
   const [newFeature, setNewFeature] = useState("");
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -89,47 +91,59 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
   const form = useForm<z.infer<typeof rentalSchema>>({
     resolver: zodResolver(rentalSchema),
     defaultValues: {
-      name: "",
-      description: "",
-      category: "",
-      dailyRate: 0,
-      requiresDeposit: true,
-      insuranceIncluded: false,
-      minRentalDays: 1,
-      quantity: 1,
-      imageUrl: "",
-      isAvailable: true,
-      rules: "",
-      location: "",
+      name: initialData?.name || "",
+      description: initialData?.description || "",
+      category: initialData?.category || "",
+      dailyRate: initialData?.dailyRate ? parseFloat(initialData.dailyRate) : 0,
+      weeklyRate: initialData?.weeklyRate ? parseFloat(initialData.weeklyRate) : 0,
+      monthlyRate: initialData?.monthlyRate ? parseFloat(initialData.monthlyRate) : 0,
+      depositAmount: initialData?.depositAmount ? parseFloat(initialData.depositAmount) : 0,
+      requiresDeposit: initialData?.requiresDeposit ?? true,
+      insuranceIncluded: initialData?.insuranceIncluded ?? false,
+      insuranceFee: initialData?.insuranceFee ? parseFloat(initialData.insuranceFee) : 0,
+      minRentalDays: initialData?.minRentalDays || 1,
+      maxRentalDays: initialData?.maxRentalDays || undefined,
+      quantity: initialData?.quantity || 1,
+      imageUrl: initialData?.imageUrl || "",
+      isAvailable: initialData?.isAvailable ?? true,
+      rules: initialData?.rules || "",
+      location: initialData?.location || "",
     },
   });
 
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const watchCategory = form.watch("category");
 
-  const createRentalMutation = useMutation({
+  const mutation = useMutation({
     mutationFn: async (data: z.infer<typeof rentalSchema>) => {
       const rentalData = {
         ...data,
         businessId,
         features: selectedFeatures,
-        availableQuantity: data.quantity,
+        availableQuantity: initialData ? initialData.availableQuantity : data.quantity,
       };
+      
+      if (initialData) {
+        return apiRequest("PATCH", `/api/rental-listings/${initialData.id}`, rentalData);
+      }
       return apiRequest("POST", "/api/rental-listings", rentalData);
     },
     onSuccess: () => {
       toast({
-        title: t('business.rental.rentalListed', 'Rental Listed'),
-        description: t('business.rental.rentalCreatedSuccess', 'Your rental listing has been successfully created.'),
+        title: initialData ? "Listing Updated" : t('business.rental.rentalListed', 'Rental Listed'),
+        description: initialData ? "Your listing has been updated." : t('business.rental.rentalCreatedSuccess', 'Your rental listing has been successfully created.'),
       });
-      form.reset();
-      setSelectedFeatures([]);
+      if (!initialData) {
+        form.reset();
+        setSelectedFeatures([]);
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      onSuccess?.();
     },
     onError: (error: any) => {
       toast({
         title: t('common.error', 'Error'),
-        description: error.message || t('business.rental.failedCreateRental', 'Failed to create rental listing.'),
+        description: error.message || t('business.rental.failedCreateRental', 'Failed to save rental listing.'),
         variant: "destructive",
       });
     },
@@ -138,7 +152,7 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
   const handleSubmit = async (values: z.infer<typeof rentalSchema>) => {
     setIsSubmitting(true);
     try {
-      await createRentalMutation.mutateAsync(values);
+      await mutation.mutateAsync(values);
     } finally {
       setIsSubmitting(false);
     }

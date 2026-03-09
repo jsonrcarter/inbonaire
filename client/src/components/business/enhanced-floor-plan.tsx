@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { format, addDays, subDays } from "date-fns";
+import { queryClient } from "@/lib/queryClient";
 import {
   ChevronLeft,
   ChevronRight,
@@ -337,6 +338,44 @@ export function EnhancedFloorPlan({
   // Table turn tracking
   const [tableTurns, setTableTurns] = useState<TableTurn[]>([]);
   const [showTurnMetrics, setShowTurnMetrics] = useState(false);
+
+  const saveLayoutMutation = React.useMutation({
+    mutationFn: async (tablesToSave: any[]) => {
+      const response = await fetch(`/api/floor-plan/tables/${businessId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tables: tablesToSave }),
+      });
+      if (!response.ok) throw new Error('Failed to save floor plan');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: t('pos.layoutSaved', 'Layout Saved') });
+      queryClient.invalidateQueries({ queryKey: ['/api/floor-plan/tables', businessId] });
+    },
+    onError: (error: any) => {
+      toast({ title: t('pos.saveFailed', 'Save Failed'), description: error.message, variant: 'destructive' });
+    }
+  });
+
+  const deleteTableMutation = React.useMutation({
+    mutationFn: async (tableId: number) => {
+      // Only call API if it's a real table (not a temporary ID from unsaved new table)
+      // Check if ID is likely a timestamp vs a small integer
+      if (tableId > 1000000000) {
+        return { success: true };
+      }
+      const response = await fetch(`/api/floor-plan/tables/${tableId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to delete table');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: t('pos.tableDeleted', 'Table Deleted') });
+      queryClient.invalidateQueries({ queryKey: ['/api/floor-plan/tables', businessId] });
+    }
+  });
 
   const getStatusColor = (status: Table['status']): string => {
     return colorTheme[status];
@@ -790,7 +829,7 @@ export function EnhancedFloorPlan({
           </Button>
           
           {isEditMode && (
-            <>
+            <div className="flex gap-2">
               <Button
                 variant={drawingMode === 'table' ? "secondary" : "outline"}
                 size="icon"
@@ -823,7 +862,17 @@ export function EnhancedFloorPlan({
               >
                 <Palette className="h-4 w-4" />
               </Button>
-            </>
+              <Separator orientation="vertical" className="h-8 mx-1" />
+              <Button
+                variant="default"
+                className="bg-green-600 hover:bg-green-700 gap-2"
+                onClick={() => saveLayoutMutation.mutate(localTables)}
+                disabled={saveLayoutMutation.isPending}
+              >
+                <Check className="h-4 w-4" />
+                {saveLayoutMutation.isPending ? "Saving..." : "Save Layout"}
+              </Button>
+            </div>
           )}
         </div>
       </div>
@@ -1061,11 +1110,28 @@ export function EnhancedFloorPlan({
       <Dialog open={showTableDetails} onOpenChange={setShowTableDetails}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {t('pos.table', 'Table')} {selectedTable?.number}
-              <Badge style={{ backgroundColor: getStatusColor(selectedTable?.status || 'available') }}>
-                {selectedTable?.status === 'available' ? t('pos.available', 'Available') : selectedTable?.status === 'reserved' ? t('pos.reserved', 'Reserved') : selectedTable?.status === 'occupied' ? t('pos.occupied', 'Occupied') : t('floorPlan.active', 'Active')}
-              </Badge>
+            <DialogTitle className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {t('pos.table', 'Table')} {selectedTable?.number}
+                <Badge style={{ backgroundColor: getStatusColor(selectedTable?.status || 'available') }}>
+                  {selectedTable?.status === 'available' ? t('pos.available', 'Available') : selectedTable?.status === 'reserved' ? t('pos.reserved', 'Reserved') : selectedTable?.status === 'occupied' ? t('pos.occupied', 'Occupied') : t('floorPlan.active', 'Active')}
+                </Badge>
+              </div>
+              {isEditMode && selectedTable && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-destructive"
+                  onClick={() => {
+                    const tableId = selectedTable.id;
+                    setLocalTables(prev => prev.filter(t => t.id !== tableId));
+                    deleteTableMutation.mutate(tableId);
+                    setShowTableDetails(false);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">

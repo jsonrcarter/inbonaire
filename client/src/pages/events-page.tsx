@@ -129,9 +129,15 @@ export default function EventsPage() {
   const { data: apiFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
   const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
   const { data: favorites = [] } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
+  const { data: businessAccounts = [] } = useQuery<any[]>({ 
+    queryKey: ['/api/business-accounts'],
+    enabled: !!user
+  });
 
   const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
   const isRestaurantOwner = user?.role === 'BUSINESS' && user?.businessType === 'restaurant';
+  const hasTourBusiness = businessAccounts.some((acc: any) => acc.businessType === 'TOUR' || acc.type === 'TOUR');
+  const canAddTourListing = isAdminOrSupport || user?.businessType === 'TOUR' || hasTourBusiness;
 
   useSwipeRegistration({
     type: 'event-tab',
@@ -569,6 +575,21 @@ export default function EventsPage() {
     updateEventMutation.mutate({ id: selectedEvent.id, data: payload });
   };
 
+  const deleteEventMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      await apiRequest("DELETE", `/api/events/${eventId}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Event Deleted", description: "The event has been removed." });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      setShowEventDetails(false);
+      setSelectedEvent(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Delete Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
   const handleJoinFreeEvent = (event: any) => {
     if (!user) {
       toast({
@@ -746,6 +767,9 @@ export default function EventsPage() {
       event.lat, event.lng
     ) : null;
 
+    const isOrganizer = event.createdBy === user?.id;
+    const isOwner = event.businessId && businessAccounts.some((acc: any) => acc.id === event.businessId);
+
     return (
       <Card 
         key={event.id} 
@@ -765,6 +789,38 @@ export default function EventsPage() {
             />
             {/* Right fade overlay on image */}
             <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
+
+            {(isAdminOrSupport || isOrganizer || isOwner) && (
+              <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
+                <Button 
+                  variant="destructive" 
+                  size="icon" 
+                  className="h-7 w-7 bg-destructive/80 backdrop-blur-sm hover:bg-destructive"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (confirm('Are you sure you want to delete this event?')) {
+                      deleteEventMutation.mutate(event.id);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+                {isAdminOrSupport && (
+                  <Button 
+                    variant="secondary" 
+                    size="icon" 
+                    className="h-7 w-7 bg-background/80 backdrop-blur-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEvent(event);
+                      startEditEvent(event);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            )}
 
             {distance !== null && (
               <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">

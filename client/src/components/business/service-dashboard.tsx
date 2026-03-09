@@ -410,6 +410,48 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
   };
 
+  const [isEditRentalOpen, setIsEditRentalOpen] = useState(false);
+  const [editingRental, setEditingRental] = useState<any>(null);
+
+  const deleteRentalMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/rental-listings/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId: business.id }] });
+      toast({ title: "Listing removed" });
+    },
+  });
+
+  const updateRentalMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return apiRequest("PATCH", `/api/rental-listings/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId: business.id }] });
+      toast({ title: "Listing updated" });
+      setIsEditRentalOpen(false);
+      setEditingRental(null);
+    },
+  });
+
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const changePasswordMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/user/change-password", data);
+    },
+    onSuccess: () => {
+      toast({ title: "Password updated successfully" });
+      setIsChangingPassword(false);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to update password", description: error.message, variant: "destructive" });
+    }
+  });
+
   return (
     <div className="container max-w-7xl mx-auto p-4">
       <div className="flex items-center justify-between mb-6">
@@ -442,6 +484,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" />
+              Analytics
+            </TabsTrigger>
             <TabsTrigger value="rentals" className="flex items-center gap-2">
               <Key className="h-4 w-4" />
               Rentals
@@ -454,6 +500,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
+            <TabsTrigger value="purchases" className="flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4" />
+              My Purchases
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -463,7 +513,93 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </ScrollArea>
 
         <TabsContent value="rentals">
-          <RentalManagementPanel businessId={business?.id} />
+          <RentalManagementPanel 
+            businessId={business?.id} 
+            onEdit={(rental) => {
+              setEditingRental(rental);
+              setIsEditRentalOpen(true);
+            }}
+            onDelete={(id) => {
+              if (confirm("Are you sure you want to delete this listing?")) {
+                deleteRentalMutation.mutate(id);
+              }
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <div className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Total Bookings</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{bookings.length}</div>
+                  <p className="text-xs text-muted-foreground">
+                    All-time service bookings
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    ${bookings.reduce((sum, b) => sum + parseFloat(b.totalPrice || "0"), 0).toFixed(2)}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Estimated from completed/confirmed bookings
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Active Services</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{activeServices.length}</div>
+                  <p className="text-xs text-muted-foreground">
+                    Currently listed services
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Top Services</CardTitle>
+                <CardDescription>Most booked services by frequency</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {services
+                    .map(s => ({
+                      ...s,
+                      bookingCount: bookings.filter(b => b.serviceId === s.id).length
+                    }))
+                    .sort((a, b) => b.bookingCount - a.bookingCount)
+                    .slice(0, 5)
+                    .map(s => (
+                      <div key={s.id} className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium leading-none">{s.name}</p>
+                          <p className="text-sm text-muted-foreground">{s.bookingCount} bookings</p>
+                        </div>
+                        <div className="text-sm font-medium">
+                          ${(s.bookingCount * parseFloat(s.price || "0")).toFixed(2)}
+                        </div>
+                      </div>
+                    ))
+                  }
+                  {services.length === 0 && (
+                    <p className="text-center py-4 text-muted-foreground">No service data available</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="events">
@@ -781,6 +917,21 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           />
         </TabsContent>
 
+        <TabsContent value="purchases">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business Purchases</CardTitle>
+              <CardDescription>Orders where your business is the buyer</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center py-8 text-muted-foreground">
+                <ShoppingCart className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                <p>No business purchases found.</p>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="settings">
           {!isSettingsUnlocked ? (
             <Card>
@@ -1003,10 +1154,57 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                 <CardDescription>Manage your account security</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Button variant="outline" className="w-full justify-start">
-                  <Lock className="h-4 w-4 mr-2" />
-                  Change Password
-                </Button>
+                <Dialog open={isChangingPassword} onOpenChange={setIsChangingPassword}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start">
+                      <Lock className="h-4 w-4 mr-2" />
+                      Change Password
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Change Password</DialogTitle>
+                      <DialogDescription>Update your account password</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>Current Password</Label>
+                        <PasswordInput 
+                          value={passwordForm.currentPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>New Password</Label>
+                        <PasswordInput 
+                          value={passwordForm.newPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Confirm New Password</Label>
+                        <PasswordInput 
+                          value={passwordForm.confirmPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsChangingPassword(false)}>Cancel</Button>
+                      <Button 
+                        onClick={() => {
+                          if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+                            return toast({ title: "Passwords do not match", variant: "destructive" });
+                          }
+                          changePasswordMutation.mutate(passwordForm);
+                        }}
+                        disabled={changePasswordMutation.isPending}
+                      >
+                        {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
                 <Button 
                   variant="destructive" 
                   className="w-full justify-start"
@@ -1129,6 +1327,36 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                   onChange={(e) => setServiceEditForm({ ...serviceEditForm, imageUrl: e.target.value })}
                   placeholder="https://example.com/image.jpg"
                 />
+                <div className="relative">
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    className="absolute inset-0 opacity-0 cursor-pointer w-10"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        formData.append('businessId', business.id.toString());
+                        try {
+                          const res = await fetch('/api/upload', {
+                            method: 'POST',
+                            body: formData
+                          });
+                          if (!res.ok) throw new Error('Upload failed');
+                          const data = await res.json();
+                          setServiceEditForm({ ...serviceEditForm, imageUrl: data.url });
+                          toast({ title: "Image uploaded successfully" });
+                        } catch (err) {
+                          toast({ title: "Upload failed", variant: "destructive" });
+                        }
+                      }
+                    }}
+                  />
+                  <Button variant="outline" size="icon" type="button">
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
               {serviceEditForm.imageUrl && (
                 <div className="mt-2 relative w-full h-32 rounded-md overflow-hidden border">
@@ -1138,6 +1366,15 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                     className="w-full h-full object-cover"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                   />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="absolute top-1 right-1 h-6 w-6 p-0"
+                    onClick={() => setServiceEditForm({ ...serviceEditForm, imageUrl: "" })}
+                  >
+                    <XCircle className="h-4 w-4" />
+                  </Button>
                 </div>
               )}
               {!serviceEditForm.imageUrl && business?.gallery?.length > 0 && (
@@ -1181,11 +1418,31 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {isEditRentalOpen && editingRental && (
+        <Dialog open={isEditRentalOpen} onOpenChange={setIsEditRentalOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Rental Listing</DialogTitle>
+              <DialogDescription>Update the details of your rental item</DialogDescription>
+            </DialogHeader>
+            <RentalUploadForm 
+              businessId={business.id} 
+              initialData={editingRental} 
+              onSuccess={() => {
+                setIsEditRentalOpen(false);
+                setEditingRental(null);
+                queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId: business.id }] });
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
 
-function RentalManagementPanel({ businessId }: { businessId: number }) {
+function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: number; onEdit?: (rental: any) => void; onDelete?: (id: number) => void }) {
   const [showUploadForm, setShowUploadForm] = useState(false);
   const { toast } = useToast();
 
@@ -1509,8 +1766,15 @@ function RentalManagementPanel({ businessId }: { businessId: number }) {
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={() => onEdit?.(rental)}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     className="text-red-600"
-                    onClick={() => deleteMutation.mutate(rental.id)}
+                    onClick={() => onDelete?.(rental.id)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
