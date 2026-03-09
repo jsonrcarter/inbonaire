@@ -237,6 +237,11 @@ export default function TeamsDashboardPage() {
   };
 
   const renderPOS = () => {
+    const { data: quickMessages = QUICK_MESSAGES } = useQuery<any[]>({
+      queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
+      enabled: !!portalData?.business.id,
+    });
+
     const businessType = portalData.business.businessType?.toUpperCase();
     const posProps = {
       businessAccount: portalData.businessAccount || { id: portalData.session.businessId },
@@ -256,10 +261,22 @@ export default function TeamsDashboardPage() {
       case 'EVENTS':
       case 'EVENT':
         return <EventsPOS {...posProps} />;
+      case 'TOUR':
+      case 'TOURS':
+      case 'ISLAND_TOURS':
+        return <ServicesPOS {...posProps} />; // RentalPOS or customized if available
+      case 'RENTAL':
+      case 'RENTALS':
+        return <ServicesPOS {...posProps} />; // RentalPOS
       default:
-        return <RestaurantPOS {...posProps} />;
+        return <ServicesPOS {...posProps} />;
     }
   };
+
+  const { data: quickMessages = QUICK_MESSAGES } = useQuery<any[]>({
+    queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
+    enabled: !!portalData?.business.id,
+  });
 
   const handleSendQuickMessage = (orderId: number, message: string) => {
     sendMessageMutation.mutate({ orderId, message, messageType: 'quick' });
@@ -446,14 +463,13 @@ export default function TeamsDashboardPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    {QUICK_MESSAGES.map((qm) => (
+                    {quickMessages.map((qm) => (
                       <Button
                         key={qm.id}
                         className={`${qm.color} text-white flex items-center gap-2`}
                         onClick={() => handleSendQuickMessage(selectedOrder.id, qm.message)}
                         disabled={sendMessageMutation.isPending}
                       >
-                        <qm.icon className="h-4 w-4" />
                         {qm.label}
                       </Button>
                     ))}
@@ -490,10 +506,9 @@ export default function TeamsDashboardPage() {
                 <div className="mb-6">
                   <h3 className="font-semibold mb-3">Quick Message Buttons</h3>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {QUICK_MESSAGES.map((qm) => (
+                    {quickMessages.map((qm) => (
                       <div key={qm.id} className="text-center p-4 border rounded-lg">
                         <Button className={`${qm.color} text-white w-full mb-2`} disabled>
-                          <qm.icon className="h-4 w-4 mr-2" />
                           {qm.label}
                         </Button>
                         <p className="text-xs text-muted-foreground">{qm.message}</p>
@@ -533,14 +548,13 @@ export default function TeamsDashboardPage() {
                   <div className="mt-6 p-4 border-2 border-green-200 rounded-lg bg-green-50/50">
                     <h3 className="font-semibold mb-3">Message Order #{selectedOrder.id}</h3>
                     <div className="grid grid-cols-2 gap-2 mb-4">
-                      {QUICK_MESSAGES.map((qm) => (
+                      {quickMessages.map((qm) => (
                         <Button
                           key={qm.id}
                           className={`${qm.color} text-white`}
                           onClick={() => handleSendQuickMessage(selectedOrder.id, qm.message)}
                           disabled={sendMessageMutation.isPending}
                         >
-                          <qm.icon className="h-4 w-4 mr-2" />
                           {qm.label}
                         </Button>
                       ))}

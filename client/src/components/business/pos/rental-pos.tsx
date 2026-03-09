@@ -59,7 +59,9 @@ import {
   Bike,
   Waves,
   Tent,
-  Umbrella
+  Umbrella,
+  Loader2,
+  QrCode
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -152,7 +154,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const { data: assets = [] } = useQuery<RentalAsset[]>({
     queryKey: ['/api/rentals/listings', business?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/rentals/listings`, { credentials: 'include' });
+      const res = await apiRequest("GET", `/api/rentals/listings`);
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -169,24 +171,26 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       }
     });
 
+    const getCategoryIcon = (catId: string) => {
+      const iconMap: Record<string, string> = {
+        "all": "📦",
+        "outdoor": "🚴",
+        "water": "🏄",
+        "camping": "⛺",
+        "beach": "🏖️",
+        "vehicles": "🚗",
+        "equipment": "🔧"
+      };
+      return iconMap[catId] || "📋";
+    };
+
     return Array.from(categories).map(catId => {
-      if (catId === "all") return { id: "all", name: "All Assets", icon: "📦" };
-
-      const predefined = [
-        { id: "outdoor", name: "Outdoor Sports", icon: "🚴" },
-        { id: "water", name: "Water Sports", icon: "🏄" },
-        { id: "camping", name: "Camping", icon: "⛺" },
-        { id: "beach", name: "Beach", icon: "🏖️" },
-        { id: "vehicles", name: "Vehicles", icon: "🚗" },
-        { id: "equipment", name: "Equipment", icon: "🔧" }
-      ].find(p => p.id === catId);
-
-      if (predefined) return predefined;
+      if (catId === "all") return { id: "all", name: "All Assets", icon: getCategoryIcon("all") };
 
       return {
         id: catId,
         name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
-        icon: "📋"
+        icon: getCategoryIcon(catId)
       };
     });
   }, [assets]);
@@ -247,7 +251,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
     const totalPrice = pricePerUnit * duration;
 
     const cartItem: RentalCartItem = {
-      id: `${selectedAsset.id}-${Date.now()}`,
+      id: crypto.randomUUID(),
       name: selectedAsset.name,
       pricePerDay: selectedAsset.pricePerDay,
       pricePerHour: selectedAsset.pricePerHour,

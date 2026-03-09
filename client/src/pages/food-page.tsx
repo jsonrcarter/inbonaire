@@ -454,14 +454,14 @@ export default function FoodPage() {
                   "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   selectedCategory === "ALL"
-                    ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
-                    : "bg-card border-[#FFA600]/60 text-foreground hover:border-[#FFA600]/80"
+                    ? "bg-primary border-primary text-white shadow-lg"
+                    : "bg-card border-primary/60 text-foreground hover:border-primary/80"
                 )}
                 data-testid="button-category-all"
               >
                 <LayoutGrid className={cn(
                   "h-6 w-6 mb-1",
-                  selectedCategory === "ALL" ? "text-white" : "text-[#FFA600]"
+                  selectedCategory === "ALL" ? "text-white" : "text-primary"
                 )} />
                 <span className={cn(
                   "text-xs font-medium text-center leading-tight",
@@ -486,14 +486,14 @@ export default function FoodPage() {
                       "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
                       "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                       isSelected
-                        ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
-                        : cn("bg-card text-foreground hover:border-[#FFA600]/50", borderColor)
+                        ? "bg-primary border-primary text-white shadow-lg"
+                        : cn("bg-card text-foreground hover:border-primary/50", borderColor)
                     )}
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
                     <IconComponent className={cn(
                       "h-6 w-6 mb-1",
-                      isSelected ? "text-white" : "text-[#FFA600]"
+                      isSelected ? "text-white" : "text-primary"
                     )} />
                     <span className={cn(
                       "text-xs font-medium text-center leading-tight",
@@ -524,13 +524,13 @@ export default function FoodPage() {
             </div>
           </section>
 
-          {/* Budget Mode: Show menu items and special offers */}
-          {budgetFilterActive ? (
-            <>
-              {/* Budget Special Offers */}
-              {budgetDeals.length > 0 && (
-                <section className="mb-6">
-                  <h2 className="text-lg font-bold mb-3">Special Offers Under ${BUDGET_LIMIT}</h2>
+              {/* Budget Mode: Show menu items and special offers */}
+              {budgetFilterActive ? (
+                <>
+                  {/* Budget Special Offers */}
+                  {budgetDeals.length > 0 ? (
+                    <section className="mb-6">
+                      <h2 className="text-lg font-bold mb-3">Special Offers Under ${budgetLimit}</h2>
                   <div className="overflow-x-auto pb-2 -mx-4 px-4">
                     <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                       {budgetDeals.map((deal: any) => (
@@ -539,11 +539,21 @@ export default function FoodPage() {
                     </div>
                   </div>
                 </section>
+              ) : (
+                <div className="py-12 flex flex-col items-center justify-center text-center bg-muted/30 rounded-xl border border-dashed mb-6">
+                  <div className="p-3 rounded-full bg-primary/10 mb-4">
+                    <Sandwich className="h-8 w-8 text-primary opacity-60" />
+                  </div>
+                  <h3 className="text-lg font-medium text-foreground mb-1">No budget deals found</h3>
+                  <p className="text-sm text-muted-foreground max-w-[250px]">
+                    No special offers found under ${budgetLimit}. Try increasing your budget limit.
+                  </p>
+                </div>
               )}
 
               {/* Budget Menu Items */}
               <section className="mb-6">
-                <h2 className="text-lg font-bold mb-3">Meals Under ${BUDGET_LIMIT}</h2>
+                <h2 className="text-lg font-bold mb-3">Meals Under ${budgetLimit}</h2>
                 {budgetItemsLoading ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <LoadingSkeleton type="card" rows={6} />
@@ -594,8 +604,14 @@ export default function FoodPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="py-8 text-center">
-                    <p className="text-muted-foreground">No meals found under ${BUDGET_LIMIT}</p>
+                  <div className="py-12 flex flex-col items-center justify-center text-center bg-muted/30 rounded-xl border border-dashed">
+                    <div className="p-3 rounded-full bg-primary/10 mb-4">
+                      <Sandwich className="h-8 w-8 text-primary opacity-60" />
+                    </div>
+                    <h3 className="text-lg font-medium text-foreground mb-1">No budget meals found</h3>
+                    <p className="text-sm text-muted-foreground max-w-[250px]">
+                      No individual meals found under ${budgetLimit}. Try increasing your budget limit.
+                    </p>
                   </div>
                 )}
               </section>

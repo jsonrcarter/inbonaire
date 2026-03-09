@@ -46,8 +46,10 @@ import {
   Scale,
   Tag,
   Package,
-  QrCode
+  QrCode,
+  Loader2
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -154,7 +156,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const { data: products = [] } = useQuery<RetailProduct[]>({
     queryKey: ['/api/business/products', business?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/business/${business?.id}/products`, { credentials: 'include' });
+      const res = await apiRequest("GET", `/api/business/${business?.id}/products`);
       if (!res.ok) {
         return [];
       }
@@ -194,28 +196,30 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       }
     });
 
+    const getCategoryIcon = (catId: string) => {
+      const iconMap: Record<string, string> = {
+        "all": "📦",
+        "beverages": "🥤",
+        "snacks": "🍿",
+        "bakery": "🍞",
+        "dairy": "🥛",
+        "household": "🧽",
+        "electronics": "📱",
+        "pharmacy": "💊",
+        "fruits": "🍎",
+        "vegetables": "🥕",
+        "bulk": "⚖️"
+      };
+      return iconMap[catId] || "🏷️";
+    };
+
     return Array.from(categories).map(catId => {
-      if (catId === "all") return { id: "all", name: "All Products", icon: "📦" };
-
-      const predefined = [
-        { id: "beverages", name: "Beverages", icon: "🥤" },
-        { id: "snacks", name: "Snacks", icon: "🍿" },
-        { id: "bakery", name: "Bakery", icon: "🍞" },
-        { id: "dairy", name: "Dairy", icon: "🥛" },
-        { id: "household", name: "Household", icon: "🧽" },
-        { id: "electronics", name: "Electronics", icon: "📱" },
-        { id: "pharmacy", name: "Pharmacy", icon: "💊" },
-        { id: "fruits", name: "Fruits", icon: "🍎" },
-        { id: "vegetables", name: "Vegetables", icon: "🥕" },
-        { id: "bulk", name: "Bulk Items", icon: "⚖️" }
-      ].find(p => p.id === catId);
-
-      if (predefined) return predefined;
+      if (catId === "all") return { id: "all", name: "All Products", icon: getCategoryIcon("all") };
 
       return {
         id: catId,
         name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
-        icon: "🏷️"
+        icon: getCategoryIcon(catId)
       };
     });
   }, [products]);
@@ -290,7 +294,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     const totalPrice = weight * (selectedProduct.pricePerUnit || selectedProduct.price);
 
     setCart(prev => [...prev, {
-      id: `${selectedProduct.id}-${Date.now()}`,
+      id: crypto.randomUUID(),
       name: selectedProduct.name,
       price: totalPrice,
       quantity: 1,
@@ -775,27 +779,21 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             </TabsContent>
             <TabsContent value="bank" className="mt-4">
               <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" className="w-full h-full">
-                    <rect x="0" y="0" width="100" height="100" fill="white"/>
-                    <rect x="5" y="5" width="25" height="25" fill="black"/>
-                    <rect x="10" y="10" width="15" height="15" fill="white"/>
-                    <rect x="13" y="13" width="9" height="9" fill="black"/>
-                    <rect x="70" y="5" width="25" height="25" fill="black"/>
-                    <rect x="75" y="10" width="15" height="15" fill="white"/>
-                    <rect x="78" y="13" width="9" height="9" fill="black"/>
-                    <rect x="5" y="70" width="25" height="25" fill="black"/>
-                    <rect x="10" y="75" width="15" height="15" fill="white"/>
-                    <rect x="13" y="78" width="9" height="9" fill="black"/>
-                    <rect x="35" y="35" width="30" height="30" fill="black"/>
-                    <rect x="40" y="40" width="20" height="20" fill="white"/>
-                    <rect x="45" y="45" width="10" height="10" fill="black"/>
-                  </svg>
+                <div className="w-48 h-48 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                  <QRCodeSVG 
+                    value={`bank-pay|${business?.name}|${total.toFixed(2)}|${Date.now()}`}
+                    size={180}
+                    level="H"
+                    includeMargin={true}
+                  />
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground text-center">
                   {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
                 </p>
                 <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground font-mono mt-1">
+                  REF: {business?.name?.substring(0,3).toUpperCase()}-{Date.now().toString().slice(-6)}
+                </p>
               </div>
             </TabsContent>
           </Tabs>

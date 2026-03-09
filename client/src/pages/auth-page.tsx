@@ -142,7 +142,11 @@ export default function AuthPage() {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ idToken, provider }),
+        body: JSON.stringify({ 
+          idToken, 
+          provider,
+          userRole: selectedAccountType === 'business' ? 'BUSINESS' : 'CUSTOMER'
+        }),
       });
       
       if (!response.ok) {

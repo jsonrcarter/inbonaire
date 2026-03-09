@@ -138,7 +138,7 @@ export default function ChatPage() {
           id: partnerId,
           recipientId: partnerId,
           name: partnerName,
-          avatar: "/api/placeholder/40/40",
+          avatar: msg.senderId === user.id ? (msg.recipientProfilePicture || "/default-avatar.png") : (msg.senderProfilePicture || "/default-avatar.png"),
           lastMessage: msg.content,
           timestamp: msgDate,
           unread: isUnread ? 1 : 0,

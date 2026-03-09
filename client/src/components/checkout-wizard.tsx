@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
@@ -169,6 +170,11 @@ export function CheckoutWizard({
   const [pickupTimeOption, setPickupTimeOption] = useState<'asap' | 'scheduled'>('asap');
   const [pickupDate, setPickupDate] = useState<Date | undefined>(undefined);
   const [pickupTime, setPickupTime] = useState<string>('');
+
+  const { data: business } = useQuery<any>({
+    queryKey: ['/api/businesses', businessId],
+    enabled: open && !!businessId
+  });
 
   // Fetch saved payment methods
   const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
@@ -496,7 +502,7 @@ export function CheckoutWizard({
     const types: { value: OrderType; label: string; icon: any; available: boolean; disabled?: boolean; tooltip?: string }[] = [];
     
     // Managers and Staff cannot send gifts
-    const isRestrictedRole = user?.role === 'MANAGER' || user?.role === 'STAFF';
+    const isRestrictedRole = user?.role === 'MANAGER' || (user?.role as string) === 'STAFF';
     const giftAvailable = !!capabilities.enableGifts && !isBusinessPOS;
     
     if (capabilities.businessType === 'RESTAURANT') {
@@ -886,7 +892,7 @@ export function CheckoutWizard({
         pickupDate: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled' ? (pickupDate || new Date()) : undefined,
         pickupTime: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled' ? pickupTime : undefined,
         estimatedPickupTime: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'asap' 
-          ? new Date(Date.now() + 20 * 60 * 1000).toISOString() // ~20 min from now for ASAP
+          ? new Date(Date.now() + (business?.estimatedPickupTime || 20) * 60 * 1000).toISOString()
           : undefined,
         customerName,
         customerPhone,
@@ -1056,6 +1062,7 @@ TOTAL: ${formatCurrency(total)}
     }
   };
   
+  // TODO: Fetch from /api/businesses/:id/available-slots when that endpoint exists
   const timeSlots = [
     '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
     '2:00 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM',

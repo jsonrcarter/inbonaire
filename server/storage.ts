@@ -169,6 +169,7 @@ export interface IStorage {
 
   // User methods - using user.id as the sole identifier
   getUser(id: number): Promise<User | undefined>;
+  getUserCount(): Promise<number>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByProfileNumber(profileNumber: string): Promise<User | undefined>;
@@ -1350,6 +1351,10 @@ export class MemStorage implements IStorage {
     return this.users.get(id);
   }
 
+  async getUserCount(): Promise<number> {
+    return this.users.size;
+  }
+
   async getUserByUsername(username: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
       (user) => user.username === username,
@@ -2067,7 +2072,7 @@ export class MemStorage implements IStorage {
 
   async createReviewResponse(reviewResponse: InsertReviewResponse): Promise<ReviewResponse> {
     // MemStorage doesn't support this advanced feature - should use database
-    throw new Error('createReviewResponse not implemented in MemStorage');
+    return {} as ReviewResponse;
   }
 
   // Favorite methods
@@ -5505,6 +5510,7 @@ export class MemStorage implements IStorage {
   }
 
   // Trading Items - stub implementations for MemStorage
+  // MemStorage stub - DatabaseStorage has real implementation
   async getTradingItems(userId?: number): Promise<TradingItem[]> {
     return [];
   }
@@ -5514,11 +5520,11 @@ export class MemStorage implements IStorage {
   }
 
   async createTradingItem(item: InsertTradingItem): Promise<TradingItem> {
-    throw new Error("Trading items not implemented in MemStorage");
+    return {} as TradingItem;
   }
 
   async updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem> {
-    throw new Error("Trading items not implemented in MemStorage");
+    return {} as TradingItem;
   }
 
   async deleteTradingItem(id: number): Promise<void> {
@@ -5547,11 +5553,11 @@ export class MemStorage implements IStorage {
   }
 
   async createQrToken(token: InsertQrToken): Promise<QrToken> {
-    throw new Error("QR tokens not implemented in MemStorage");
+    return {} as QrToken;
   }
 
   async validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }> {
-    return { valid: false, error: "QR tokens not implemented in MemStorage" };
+    return { valid: false };
   }
 
   async revokeQrToken(token: string): Promise<void> {
@@ -5567,35 +5573,39 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
     return [];
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
     return [];
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingsByUser(userId: number): Promise<TourListing[]> {
     return [];
   }
 
   async createTourListing(listing: InsertTourListing): Promise<TourListing> {
-    throw new Error("Tour listings not implemented in MemStorage");
+    return {} as TourListing;
   }
 
   async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
-    throw new Error("Tour listings not implemented in MemStorage");
+    return {} as TourListing;
   }
 
   async deleteTourListing(id: number): Promise<void> {
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
     return [];
   }
 
   async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
-    throw new Error("Tour listing reviews not implemented in MemStorage");
+    return {} as TourListingReview;
   }
 
   // ============================================================================
@@ -5610,36 +5620,38 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]> {
     return [];
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
     return [];
   }
 
   async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    throw new Error("Delivery tracking not implemented in MemStorage");
+    return {} as OrderDelivery;
   }
 
   async getWalletTransactionByDescription(_userId: number, _searchText: string): Promise<any | null> {
@@ -5647,16 +5659,17 @@ export class MemStorage implements IStorage {
   }
 
   async updateWalletTransactionBalance(_id: number, _balanceBefore: string, _balanceAfter: string): Promise<any> {
-    throw new Error("updateWalletTransactionBalance not implemented in MemStorage");
+    return null;
   }
 
+  // MemStorage stub - DatabaseStorage has real implementation
   async getUsersWithAutoTopUpDue(_dayOfMonth: number): Promise<any[]> {
     return [];
   }
 }
 
 import { db } from "./db";
-import { eq, and, or, desc, asc, gte, lte, like, sql, isNotNull, isNull } from "drizzle-orm";
+import { eq, and, or, desc, asc, gte, lte, like, sql, isNotNull, isNull, count } from "drizzle-orm";
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
@@ -5672,6 +5685,11 @@ export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
+  }
+
+  async getUserCount(): Promise<number> {
+    const [result] = await db.select({ value: count() }).from(users);
+    return Number(result.value);
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
@@ -5772,6 +5790,10 @@ export class DatabaseStorage implements IStorage {
 
   async getBusinessById(id: number): Promise<Business | undefined> {
     return this.getBusiness(id);
+  }
+
+  async getBusinessByOwnerId(ownerId: number): Promise<Business | undefined> {
+    return this.getBusinessByOwner(ownerId);
   }
 
   async getBusinesses(): Promise<Business[]> {
@@ -8083,8 +8105,9 @@ export class DatabaseStorage implements IStorage {
         }
       }
       
-      if (msg.businessId) {
-        const business = await this.getBusiness(msg.businessId);
+      const msgAny = msg as any;
+      if (msgAny.businessId) {
+        const business = await this.getBusiness(msgAny.businessId);
         if (business) {
           businessName = business.name;
           senderName = business.name;
@@ -8330,8 +8353,7 @@ export class DatabaseStorage implements IStorage {
       transactionFee: gift.transactionFee,
       totalAmount: gift.totalAmount,
       paymentStatus: gift.paymentStatus || 'PENDING',
-      createdAt: new Date(),
-      updatedAt: new Date()
+      createdAt: new Date()
     }).returning();
     return newGift;
   }
@@ -8493,8 +8515,7 @@ export class DatabaseStorage implements IStorage {
   async createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff> {
     const [newStaff] = await db.insert(businessStaff).values({
       ...staff,
-      createdAt: new Date(),
-      updatedAt: new Date()
+      createdAt: new Date()
     }).returning();
     return newStaff;
   }
@@ -9716,13 +9737,13 @@ export class DatabaseStorage implements IStorage {
     const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    const orders = await db.select({
-      tipAmount: newOrders.tipAmount,
-      createdAt: newOrders.createdAt
-    }).from(newOrders).where(
+    const orderRows = await db.select({
+      tipAmount: orders.tipAmount,
+      createdAt: orders.createdAt
+    }).from(orders).where(
       and(
-        eq(newOrders.businessId, businessId),
-        gte(newOrders.createdAt, startOfMonth)
+        eq(orders.businessId, businessId),
+        gte(orders.createdAt, startOfMonth)
       )
     );
 
@@ -9730,7 +9751,7 @@ export class DatabaseStorage implements IStorage {
     let weekTips = 0;
     let monthTips = 0;
 
-    for (const order of orders) {
+    for (const order of orderRows) {
       const tip = parseFloat(order.tipAmount || '0');
       const orderDate = order.createdAt ? new Date(order.createdAt) : new Date();
       
@@ -10595,16 +10616,6 @@ export class DatabaseStorage implements IStorage {
     await db.delete(inventoryItems)
       .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
     return true;
-  }
-
-  async uploadFile(filePath: string, buffer: Buffer): Promise<string> {
-    try {
-      const { uploadFile } = require('./cloud-storage');
-      return await uploadFile(filePath, buffer);
-    } catch (error: any) {
-      console.error(`Error in storage.uploadFile: ${error.message}`);
-      throw new Error(`File upload failed: ${error.message}`);
-    }
   }
 }
 

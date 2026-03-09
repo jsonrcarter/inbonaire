@@ -90,7 +90,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle } from "lucide-react";
+import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone } from "lucide-react";
+import { StaffManagementTab } from "@/components/business/staff-management-tab";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -404,6 +405,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="myteam">
+          <StaffManagementTab businessId={business.id} />
+        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
@@ -1110,6 +1115,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           isOpen={isAddListingOpen}
           onClose={() => setIsAddListingOpen(false)}
           businessId={business?.id}
+          businessType="RESTAURANT"
         />
       )}
 

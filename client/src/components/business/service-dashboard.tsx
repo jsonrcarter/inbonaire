@@ -81,7 +81,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Car, Ticket, Key } from "lucide-react";
+import { ShoppingCart, Car, Ticket, Key, Megaphone } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
 
@@ -432,6 +432,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="events">
           <EventsManagementTab business={business} businessAccount={businessAccount} />
+        </TabsContent>
+
+        <TabsContent value="myteam">
+          <StaffManagementTab businessId={business.id} />
         </TabsContent>
 
         <TabsContent value="overview">

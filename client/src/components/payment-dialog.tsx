@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Dialog,
   DialogContent,
@@ -98,28 +99,23 @@ const formatCurrency = (amount: number): string => {
   }).format(amount);
 };
 
-const generateTransactionId = (): string => {
+const calculateTransactionId = (): string => {
   // This is a temporary fallback, real ID should come from server
   return `TXN-PENDING-${Date.now()}`;
 };
 
-const generateWalletTransactionId = (): string => {
+const calculateWalletTransactionId = (): string => {
   // This is a temporary fallback, real ID should come from server
   return `WB-PENDING-${Date.now()}`;
 };
 
-const generateInviteCode = (): string => {
+const calculateInviteCode = (): string => {
   // This is a temporary fallback, real code should come from server
   return 'PENDING';
 };
 
-const calculateTransactionFee = (amount: number, isOnline: boolean): { fee: number; rate: string } => {
-  if (isOnline) {
-    const fee = Math.round((amount * 0.019 + 0.12) * 100) / 100;
-    return { fee, rate: '1.9% + $0.12' };
-  }
-  const fee = Math.round((amount * 0.019 + 0.10) * 100) / 100;
-  return { fee, rate: '1.9% + $0.10' };
+const calculatePoolProgress = (total: number, totalPoolContributions: number): number => {
+  return total > 0 ? (totalPoolContributions / total) * 100 : 0;
 };
 
 export function PaymentDialog({
@@ -170,8 +166,8 @@ export function PaymentDialog({
   
   const [poolPaymentMode, setPoolPaymentMode] = useState(false);
   const [previousPaymentMethod, setPreviousPaymentMethod] = useState<'card' | 'cash' | 'qr' | 'wallet'>('card');
-  const [inviteCode, setInviteCode] = useState(generateInviteCode());
-  const [walletTransactionId, setWalletTransactionId] = useState(generateWalletTransactionId());
+  const [inviteCode, setInviteCode] = useState(calculateInviteCode());
+  const [walletTransactionId, setWalletTransactionId] = useState(calculateWalletTransactionId());
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
     { name: "Guest 1", contribution: 0, paid: false }
   ]);
@@ -190,6 +186,40 @@ export function PaymentDialog({
   const [isCreatingTab, setIsCreatingTab] = useState(false);
   const [activePoolId, setActivePoolId] = useState<number | null>(null);
   
+  const { data: paymentConfig } = useQuery<{
+    cxpayTokenizationKey: string | null;
+    preferredPaymentMethod: string | null;
+    onlineFeeRate: { maxSubtotal: number; fee: number }[];
+    offlineFeeRate: { percentage: number; fixed: number };
+  }>({
+    queryKey: ['/api/payment/config'],
+    enabled: open,
+    staleTime: 60000
+  });
+
+  const calculateTransactionFee = (amount: number, isOnline: boolean): { fee: number; rate: string } => {
+    if (isOnline) {
+      const tiers = paymentConfig?.onlineFeeRate || [
+        { maxSubtotal: 14.99, fee: 0.50 },
+        { maxSubtotal: 49.99, fee: 0.75 },
+        { maxSubtotal: Infinity, fee: 1.00 }
+      ];
+      
+      let fee = 1.00;
+      for (const tier of tiers) {
+        if (amount <= tier.maxSubtotal) {
+          fee = tier.fee;
+          break;
+        }
+      }
+      return { fee, rate: `Fixed $${fee.toFixed(2)}` };
+    }
+    
+    const offlineRate = paymentConfig?.offlineFeeRate || { percentage: 2.8, fixed: 0.15 };
+    const fee = Math.round((amount * (offlineRate.percentage / 100) + offlineRate.fixed) * 100) / 100;
+    return { fee, rate: `${offlineRate.percentage}% + $${offlineRate.fixed.toFixed(2)}` };
+  };
+
   const { data: walletData } = useQuery<{ totalBalance: number; availableBalance: number }>({
     queryKey: ['/api/wallet/balance'],
     enabled: open,
@@ -242,8 +272,8 @@ export function PaymentDialog({
       setSplitParts(2);
       setPoolPaymentMode(false);
       setPreviousPaymentMethod('card');
-      setInviteCode(generateInviteCode());
-      setWalletTransactionId(generateWalletTransactionId());
+      setInviteCode(calculateInviteCode());
+      setWalletTransactionId(calculateWalletTransactionId());
       setPoolMembers([{ name: "Guest 1", contribution: 0, paid: false }]);
       setShowTopUpPrompt(false);
       setWalletLookupMode('scan');
@@ -453,7 +483,7 @@ export function PaymentDialog({
     
     try {
       const finalPaymentMethod = poolPaymentMode ? 'pool' : paymentMethod;
-      let transactionId = generateTransactionId();
+      let transactionId = calculateTransactionId();
 
       if (finalPaymentMethod === 'wallet') {
         if (!consumerWalletInfo) {
@@ -474,8 +504,7 @@ export function PaymentDialog({
         const result = await response.json();
         transactionId = result.transactionId;
       } else {
-        // Keep the fake timer for non-digital payments (cash, card in POS)
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        // Cash and in-person card payments don't need simulated delay
       }
 
       const paymentData: PaymentData = {
@@ -591,8 +620,8 @@ export function PaymentDialog({
     setPoolMembers(updated);
   };
 
-  const regenerateInviteCode = () => {
-    setInviteCode(generateInviteCode());
+  const recalculateInviteCode = () => {
+    setInviteCode(calculateInviteCode());
     toast({
       title: "Code Regenerated",
       description: "New invite code generated",
@@ -923,22 +952,13 @@ export function PaymentDialog({
               {paymentMethod === 'qr' && (
                 <Card>
                   <CardContent className="flex flex-col items-center justify-center p-6">
-                    <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                      <svg viewBox="0 0 100 100" className="w-full h-full">
-                        <rect x="0" y="0" width="100" height="100" fill="white"/>
-                        <rect x="5" y="5" width="25" height="25" fill="black"/>
-                        <rect x="10" y="10" width="15" height="15" fill="white"/>
-                        <rect x="13" y="13" width="9" height="9" fill="black"/>
-                        <rect x="70" y="5" width="25" height="25" fill="black"/>
-                        <rect x="75" y="10" width="15" height="15" fill="white"/>
-                        <rect x="78" y="13" width="9" height="9" fill="black"/>
-                        <rect x="5" y="70" width="25" height="25" fill="black"/>
-                        <rect x="10" y="75" width="15" height="15" fill="white"/>
-                        <rect x="13" y="78" width="9" height="9" fill="black"/>
-                        <rect x="35" y="35" width="30" height="30" fill="black"/>
-                        <rect x="40" y="40" width="20" height="20" fill="white"/>
-                        <rect x="45" y="45" width="10" height="10" fill="black"/>
-                      </svg>
+                    <div className="w-40 h-40 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                      <QRCodeSVG 
+                        value={`${businessId}|${total}|${Date.now()}`} 
+                        size={144}
+                        level="H"
+                        includeMargin={true}
+                      />
                     </div>
                     <p className="mt-3 text-sm text-muted-foreground">Scan to pay</p>
                     <p className="font-semibold text-lg">{formatCurrency(total)}</p>
@@ -1187,7 +1207,7 @@ export function PaymentDialog({
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-sm">Invite to Table Pot</CardTitle>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={regenerateInviteCode}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={recalculateInviteCode}>
                           <RefreshCw className="h-4 w-4" />
                         </Button>
                       </div>
@@ -1462,7 +1482,7 @@ export function PaymentDialog({
                             <span>Transaction Fee ({transactionFeeRate})</span>
                             <span>{formatCurrency(transactionFee)}</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {isOnlineOrder ? 'Paid by customer' : 'Paid by business'}
                           </p>
                         </div>
@@ -1479,7 +1499,7 @@ export function PaymentDialog({
                           {poolPaymentMode && (
                             <p className="text-xs text-muted-foreground">Pool Code: {inviteCode}</p>
                           )}
-                          <p className="text-[10px] text-muted-foreground">{new Date().toISOString()}</p>
+                          <p className="text-xs text-muted-foreground">{new Date().toISOString()}</p>
                         </div>
                       </CardContent>
                     </Card>

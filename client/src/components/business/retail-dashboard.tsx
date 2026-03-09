@@ -426,6 +426,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
+        <TabsContent value="myteam">
+          <StaffManagementTab businessId={business.id} />
+        </TabsContent>
+
         <TabsContent value="overview">
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

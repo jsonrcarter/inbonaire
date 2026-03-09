@@ -159,7 +159,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => navigate("/business-profile-edit")}
+            onClick={() => navigate("/business-profile")}
           >
             <Pencil className="h-4 w-4" />
             {t('common.edit', 'Edit')}
@@ -230,7 +230,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => navigate("/business-profile-edit")}
+            onClick={() => navigate("/business-profile")}
           >
             <Pencil className="h-4 w-4" />
             {t('common.edit', 'Edit')}
@@ -242,31 +242,31 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <div className="space-y-2">
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.monday', 'Monday')}</p>
-                <p>9:00 AM - 5:00 PM</p>
+                <p>{business?.operatingHours?.Monday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.tuesday', 'Tuesday')}</p>
-                <p>9:00 AM - 5:00 PM</p>
+                <p>{business?.operatingHours?.Tuesday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.wednesday', 'Wednesday')}</p>
-                <p>9:00 AM - 5:00 PM</p>
+                <p>{business?.operatingHours?.Wednesday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.thursday', 'Thursday')}</p>
-                <p>9:00 AM - 5:00 PM</p>
+                <p>{business?.operatingHours?.Thursday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.friday', 'Friday')}</p>
-                <p>9:00 AM - 5:00 PM</p>
+                <p>{business?.operatingHours?.Friday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.saturday', 'Saturday')}</p>
-                <p>10:00 AM - 4:00 PM</p>
+                <p>{business?.operatingHours?.Saturday || t('business.management.notSet', 'Not set')}</p>
               </div>
               <div className="flex justify-between py-1">
                 <p className="font-medium">{t('business.management.sunday', 'Sunday')}</p>
-                <p>{t('common.closed', 'Closed')}</p>
+                <p>{business?.operatingHours?.Sunday || t('common.closed', 'Closed')}</p>
               </div>
             </div>
           </CardContent>
@@ -286,20 +286,21 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         </div>
         
         <div className="grid grid-cols-3 gap-2">
-          <div className="aspect-square bg-gray-200 rounded-md">
-            <img 
-              src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa" 
-              alt={t('business.management.galleryImage', 'Gallery')}
-              className="w-full h-full object-cover rounded-md"
-            />
-          </div>
-          <div className="aspect-square bg-gray-200 rounded-md">
-            <img 
-              src="https://images.unsplash.com/photo-1554306297-0c86e837d24b" 
-              alt={t('business.management.galleryImage', 'Gallery')}
-              className="w-full h-full object-cover rounded-md"
-            />
-          </div>
+          {business?.galleryImages && business.galleryImages.length > 0 ? (
+            business.galleryImages.map((img: string, idx: number) => (
+              <div key={idx} className="aspect-square bg-gray-200 rounded-md">
+                <img 
+                  src={img} 
+                  alt={t('business.management.galleryImage', 'Gallery')}
+                  className="w-full h-full object-cover rounded-md"
+                />
+              </div>
+            ))
+          ) : (
+            <div className="col-span-3 text-center py-8 text-muted-foreground border-2 border-dashed rounded-md">
+              {t('business.management.noPhotosYet', 'No photos yet')}
+            </div>
+          )}
           <div className="aspect-square bg-gray-200 rounded-md">
             <Button 
               variant="ghost" 

@@ -85,13 +85,10 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
       try {
         const result = await uploadFile(file);
         if (result?.objectPath) {
-          // The useUpload hook returns the full URL in some implementations, 
-          // but we usually want the publicly accessible URL.
-          // In this project, uploadURL is the PUT URL, and objectPath is the key.
-          // Looking at use-upload.ts, it returns { uploadURL, objectPath, metadata }
-          // We need to construct the public URL or the hook might provide it.
-          // Most of the time in this project, we use the storage URL.
-          newPhotos.push(result.uploadURL.split('?')[0]); // Fallback if no public URL
+          // Construct public URL for GCS bucket
+          const bucketName = import.meta.env.VITE_GCS_BUCKET || 'inbonaire-assets';
+          const publicUrl = `https://storage.googleapis.com/${bucketName}/${result.objectPath}`;
+          newPhotos.push(publicUrl);
         }
       } catch (error: any) {
         toast({
@@ -184,8 +181,16 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null);
   const [pendingPaymentIntentId, setPendingPaymentIntentId] = useState<string | null>(null);
 
+  const { data: config } = useQuery<{ fee: number; costPerDay: number }>({
+    queryKey: ['/api/config/tour-listing-fee'],
+    enabled: open,
+  });
+
+  const tourListingFee = config?.fee || 80;
+  const tourCostPerDay = config?.costPerDay || 0.20;
+
   const isFree = isAdmin || isFounder;
-  const costPerDay = isFree ? 0 : 0.20;
+  const costPerDay = isFree ? 0 : tourCostPerDay;
   const isEditing = !!editListing;
   const isTourType = TOUR_TYPE_VALUES.includes(listingType);
   const hasLinkedBusiness = linkedBusinessId && linkedBusinessId !== 'none';
@@ -244,7 +249,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
       paymentToken: token,
       saveCard,
-      monthlyFee: hasLinkedBusiness ? '80.00' : '0.00',
+      monthlyFee: hasLinkedBusiness ? tourListingFee.toFixed(2) : '0.00',
     };
 
     try {
@@ -341,7 +346,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       location: location.trim() || null,
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
       paymentIntentId,
-      monthlyFee: hasLinkedBusiness ? '80.00' : '0.00',
+      monthlyFee: hasLinkedBusiness ? tourListingFee.toFixed(2) : '0.00',
     };
 
     if (isEditing && editListing) {
@@ -467,7 +472,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
             <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
               <p className="text-xs text-blue-700 dark:text-blue-300">
                 <DollarSign className="h-3 w-3 inline mr-1" />
-                Linking a business costs <strong>${TOUR_LISTING_FEE}/month</strong>. Payment will be required to create this listing.
+                Linking a business costs <strong>${tourListingFee}/month</strong>. Payment will be required to create this listing.
               </p>
             </div>
           )}
@@ -532,13 +537,13 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                 <h4 className="font-semibold text-blue-800 dark:text-blue-200">Tour Listing Fee</h4>
               </div>
               <p className="text-sm text-blue-700 dark:text-blue-300">
-                Linking your business to a tour listing costs <strong>${TOUR_LISTING_FEE}/month</strong>. Pay by card below to activate the listing.
+                Linking your business to a tour listing costs <strong>${tourListingFee}/month</strong>. Pay by card below to activate the listing.
               </p>
             </div>
 
             <CardPaymentForm 
               onToken={handleToken}
-              buttonLabel={`Pay $${TOUR_LISTING_FEE} & Create Listing`}
+              buttonLabel={`Pay $${tourListingFee} & Create Listing`}
               isPending={createMutation.isPending}
             />
 
@@ -586,7 +591,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                     {isFree ? (
                       <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
                     ) : (
-                      <span className="font-medium text-blue-600">${TOUR_LISTING_FEE}/month</span>
+                      <span className="font-medium text-blue-600">${tourListingFee}/month</span>
                     )}
                   </div>
                 )}
@@ -604,7 +609,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                 ) : (
                   <Plus className="h-4 w-4 mr-2" />
                 )}
-                {hasLinkedBusiness && !isFree ? `Pay $${TOUR_LISTING_FEE} & Create Listing` : 'Create Listing'}
+                {hasLinkedBusiness && !isFree ? `Pay $${tourListingFee} & Create Listing` : 'Create Listing'}
               </Button>
             </TabsContent>
 

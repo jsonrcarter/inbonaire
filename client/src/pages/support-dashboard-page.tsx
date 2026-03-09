@@ -412,6 +412,19 @@ export default function SupportDashboardPage() {
     }
   });
 
+  const updateNotesMutation = useMutation({
+    mutationFn: async ({ feedbackId, adminNotes }: { feedbackId: number; adminNotes: string }) => {
+      return await apiRequest('PATCH', `/api/support/feedback/${feedbackId}`, { adminNotes });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/feedback'] });
+      toast({ title: "Notes saved" });
+    },
+    onError: () => {
+      toast({ title: "Failed to save notes", variant: "destructive" });
+    }
+  });
+
   if (!hasAccess) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -1732,10 +1745,11 @@ function FeedbackManagementTab() {
                     size="sm"
                     variant="outline"
                     className="mt-1"
-                    disabled={updateStatusMutation.isPending}
-                    onClick={() => updateStatusMutation.mutate({ id: feedback.id, status: feedback.status, adminNotes: adminNotesMap[feedback.id] ?? feedback.adminNotes })}
+                    disabled={updateNotesMutation.isPending}
+                    onClick={() => updateNotesMutation.mutate({ feedbackId: feedback.id, adminNotes: adminNotesMap[feedback.id] ?? feedback.adminNotes })}
                     data-testid={`button-save-admin-notes-${feedback.id}`}
                   >
+                    {updateNotesMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
                     Save Notes
                   </Button>
                 </div>

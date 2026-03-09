@@ -98,6 +98,7 @@ import BusinessProfilePage from '@/pages/business-profile-page';
 import StartTabPage from '@/pages/start-tab-page';
 import WishlistPage from '@/pages/wishlist-page';
 import PoolJoinPage from '@/pages/pool-join-page';
+import InWallet from '@/components/inwallet';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -183,6 +184,7 @@ export default function App() {
                               <Route path="/services" component={ServicesPage} />
                               <ProtectedRoute path="/orders" component={OrdersPage} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
+                              <Route path="/events/:id" component={({ params }) => <Redirect to={`/events?highlight=${params.id}`} />} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/wishlist" component={WishlistPage} />
                               <Route path="/favorites" component={() => <Redirect to="/wishlist" />} />
@@ -208,6 +210,7 @@ export default function App() {
                               <Route path="/challenges" component={ChallengesRedesigned} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
+                              <ProtectedRoute path="/inwallet" component={InWallet} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
                               <AdminRoute path="/admin/credits" component={AdminCreditsPage} />

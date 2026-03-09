@@ -61,7 +61,9 @@ import {
   Car,
   Briefcase,
   DollarSign,
-  Home
+  Home,
+  Loader2,
+  QrCode
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -184,6 +186,11 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     enabled: !!business?.id
   });
 
+  const { data: upcomingBookings = [] } = useQuery<Booking[]>({
+    queryKey: ['/api/bookings', { businessId: business?.id, upcoming: 'true' }],
+    enabled: !!business?.id
+  });
+
   const serviceCategories = useMemo(() => {
     const categories = new Set<string>();
     categories.add("all");
@@ -193,26 +200,27 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       }
     });
     
+    const getCategoryIcon = (catId: string) => {
+      const iconMap: Record<string, string> = {
+        "all": "📋",
+        "beauty": "💆",
+        "wellness": "💆",
+        "repair": "🔧",
+        "cleaning": "🧹",
+        "consulting": "💼",
+        "health": "❤️",
+        "tech": "💻"
+      };
+      return iconMap[catId] || "✨";
+    };
+
     return Array.from(categories).map(catId => {
-      if (catId === "all") return { id: "all", name: "All Services", icon: "📋" };
+      if (catId === "all") return { id: "all", name: "All Services", icon: getCategoryIcon("all") };
       
-      // Try to find if there's a predefined icon for this category
-      const predefined = [
-        { id: "beauty", name: "Beauty & Wellness", icon: "💆" },
-        { id: "repair", name: "Repairs", icon: "🔧" },
-        { id: "cleaning", name: "Cleaning", icon: "🧹" },
-        { id: "consulting", name: "Consulting", icon: "💼" },
-        { id: "health", name: "Health", icon: "❤️" },
-        { id: "tech", name: "Tech Support", icon: "💻" }
-      ].find(p => p.id === catId);
-      
-      if (predefined) return predefined;
-      
-      // Default for unknown categories
       return { 
         id: catId, 
         name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '), 
-        icon: "✨" 
+        icon: getCategoryIcon(catId)
       };
     });
   }, [services]);

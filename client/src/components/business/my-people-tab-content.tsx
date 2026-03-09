@@ -87,7 +87,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
         <TabsContent value="communication" className="mt-6">
           <Card className="h-[600px]">
             <div className="flex h-full">
-              <div className="w-80 border-r flex flex-col">
+              <div className="w-80 border-r flex flex-col overflow-x-auto min-w-0">
                 <div className="p-4 border-b">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -100,16 +100,16 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   </div>
                 </div>
                 <ScrollArea className="flex-1">
-                  <div className="p-2">
+                  <div className="p-2 min-w-0">
                     {filteredClients.map((client) => (
                       <div
                         key={client.id}
                         onClick={() => setSelectedClient(client)}
-                        className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
+                        className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors min-w-0 ${
                           selectedClient.id === client.id ? 'bg-primary/10' : 'hover:bg-muted'
                         }`}
                       >
-                        <div className="relative">
+                        <div className="relative flex-shrink-0">
                           <Avatar>
                             <AvatarImage src={client.avatar || undefined} />
                             <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
@@ -118,17 +118,17 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                             <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-background" />
                           )}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0 overflow-hidden">
+                          <div className="flex items-center justify-between gap-1">
                             <p className="font-medium truncate">{client.name}</p>
                             {client.unread > 0 && (
-                              <Badge variant="default" className="ml-2 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                              <Badge variant="default" className="flex-shrink-0 h-5 w-5 p-0 flex items-center justify-center text-xs">
                                 {client.unread}
                               </Badge>
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground truncate">{client.lastMessage}</p>
-                          <p className="text-xs text-muted-foreground">{client.lastMessageTime}</p>
+                          <p className="text-xs text-muted-foreground truncate">{client.lastMessageTime}</p>
                         </div>
                       </div>
                     ))}
@@ -274,7 +274,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
               <CardDescription>{t('business.people.clientsMostSpent', 'Clients who have spent the most at your business')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-3 overflow-x-auto">
                 {mockTopSpenders.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">{t('business.people.noClientData', 'No client spending data available yet.')}</p>
                 ) : (
@@ -285,9 +285,11 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                         <Avatar className="h-10 w-10">
                           <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
                         </Avatar>
-                        <div>
-                          <p className="font-medium">{client.name}</p>
-                          <p className="text-sm text-muted-foreground">{client.orders} {t('business.people.orders', 'orders')} • ${client.avgOrder.toFixed(2)} {t('business.people.avg', 'avg')}</p>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-medium truncate">{client.name}</p>
+                            <p className="text-sm text-muted-foreground whitespace-nowrap">{client.orders} {t('business.people.orders', 'orders')} • ${client.avgOrder.toFixed(2)} {t('business.people.avg', 'avg')}</p>
+                          </div>
                         </div>
                       </div>
                       <div className="text-right">
@@ -310,7 +312,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
               <CardDescription>{t('business.people.clientsMostOften', 'Clients who visit your business most often')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-3 overflow-x-auto">
                 {mockFrequentVisitors.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">{t('business.people.noVisitorData', 'No visitor frequency data available yet.')}</p>
                 ) : (
@@ -321,9 +323,9 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                         <Avatar className="h-10 w-10">
                           <AvatarFallback>{getInitials(client.name)}</AvatarFallback>
                         </Avatar>
-                        <div>
-                          <p className="font-medium">{client.name}</p>
-                          <p className="text-sm text-muted-foreground">{t('business.people.lastVisit', 'Last visit')}: {client.lastVisit}</p>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{client.name}</p>
+                          <p className="text-sm text-muted-foreground truncate">{t('business.people.lastVisit', 'Last visit')}: {client.lastVisit}</p>
                         </div>
                       </div>
                       <div className="text-right">
@@ -346,19 +348,19 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
               <CardDescription>{t('business.people.mostPopularItems', 'Your most popular menu items and services')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-3 overflow-x-auto">
                 {mockTopProducts.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">{t('business.people.noProductData', 'No product performance data available yet.')}</p>
                 ) : (
                   mockTopProducts.map((product) => (
                     <div key={product.rank} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors">
-                      <div className="flex items-center gap-4">
-                        <div className="w-8 flex justify-center">{getRankBadge(product.rank)}</div>
-                        <div>
-                          <p className="font-medium">{product.name}</p>
+                      <div className="flex items-center gap-4 flex-1 min-w-0">
+                        <div className="w-8 flex-shrink-0 flex justify-center">{getRankBadge(product.rank)}</div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{product.name}</p>
                           <div className="flex items-center gap-2">
-                            <Badge variant="secondary" className="text-xs">{product.category}</Badge>
-                            <span className="text-sm text-muted-foreground flex items-center gap-1">
+                            <Badge variant="secondary" className="text-xs truncate max-w-[100px]">{product.category}</Badge>
+                            <span className="text-sm text-muted-foreground flex items-center gap-1 flex-shrink-0">
                               <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
                               {product.rating}
                             </span>

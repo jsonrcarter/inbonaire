@@ -237,9 +237,6 @@ export default function BusinessAnalyticsPage() {
     if (!user || user.role !== "BUSINESS") {
       navigate("/");
     }
-    if (business && business.businessType !== "SERVICE") {
-      navigate("/business-dashboard");
-    }
   }, [user, business, navigate]);
 
   if (isLoading) {

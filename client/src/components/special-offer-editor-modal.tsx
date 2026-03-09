@@ -156,11 +156,7 @@ export function SpecialOfferEditorModal({
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      return apiRequest("/api/deals", {
-        method: "POST",
-        body: JSON.stringify(data),
-        headers: { "Content-Type": "application/json" }
-      });
+      return apiRequest("POST", "/api/deals", data);
     },
     onSuccess: () => {
       toast({
@@ -183,11 +179,7 @@ export function SpecialOfferEditorModal({
 
   const updateMutation = useMutation({
     mutationFn: async (data: any) => {
-      return apiRequest(`/api/deals/${existingDeal?.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-        headers: { "Content-Type": "application/json" }
-      });
+      return apiRequest("PATCH", `/api/deals/${existingDeal?.id}`, data);
     },
     onSuccess: () => {
       toast({
@@ -209,9 +201,7 @@ export function SpecialOfferEditorModal({
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`/api/deals/${existingDeal?.id}`, {
-        method: "DELETE"
-      });
+      return apiRequest("DELETE", `/api/deals/${existingDeal?.id}`);
     },
     onSuccess: () => {
       toast({

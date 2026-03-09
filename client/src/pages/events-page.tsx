@@ -463,7 +463,7 @@ export default function EventsPage() {
   };
 
   const handleInviteFriends = async (event: any) => {
-    const shareUrl = `${window.location.origin}/events/${event.id}`;
+    const shareUrl = `${window.location.origin}/events?highlight=${event.id}`;
     if (navigator.share) {
       try {
         await navigator.share({

@@ -354,10 +354,7 @@ export default function ShoppingPage() {
                     {((shop.priceRangeMin !== null && shop.priceRangeMax !== null) || shop.priceRange) && (
                       <div className="mb-2">
                         <div
-                          className="inline-block font-bold text-sm"
-                          style={{
-                            color: '#00A822'
-                          }}
+                          className="inline-block font-bold text-sm text-green-600 dark:text-green-400"
                         >
                           {shop.priceRangeMin !== null && shop.priceRangeMax !== null
                             ? (shop.priceRangeMin === shop.priceRangeMax 

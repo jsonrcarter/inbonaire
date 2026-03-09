@@ -250,38 +250,41 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                 { title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
                 { title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
                 { title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" }
-              ].map((plan) => (
-                <Card key={plan.title} className="relative overflow-hidden flex flex-col">
-                  {plan.save && (
-                    <div className="absolute top-0 right-0 bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl-lg">
-                      SAVE {plan.save}
+              ].map((plan) => {
+                const price = plan.price; // Use constant or fetched price
+                return (
+                  <Card key={plan.title} className="relative overflow-hidden flex flex-col">
+                    {plan.save && (
+                      <div className="absolute top-0 right-0 bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl-lg">
+                        SAVE {plan.save}
+                      </div>
+                    )}
+                    <CardHeader>
+                      <CardTitle className="text-base">{plan.title}</CardTitle>
+                      <div className="mt-2">
+                        <span className="text-3xl font-bold">${price.toFixed(2)}</span>
+                        <span className="text-sm text-muted-foreground ml-1">/ {plan.duration}</span>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex-1 space-y-4">
+                      <p className="text-sm text-muted-foreground">{plan.description}</p>
+                      <ul className="text-sm space-y-2">
+                        <li className="flex items-center gap-2">
+                          <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                          Category tab placement
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                          Mobile push notification
+                        </li>
+                      </ul>
+                    </CardContent>
+                    <div className="p-6 pt-0 mt-auto">
+                      <Button className="w-full">Choose Plan</Button>
                     </div>
-                  )}
-                  <CardHeader>
-                    <CardTitle className="text-base">{plan.title}</CardTitle>
-                    <div className="mt-2">
-                      <span className="text-3xl font-bold">${plan.price.toFixed(2)}</span>
-                      <span className="text-sm text-muted-foreground ml-1">/ {plan.duration}</span>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex-1 space-y-4">
-                    <p className="text-sm text-muted-foreground">{plan.description}</p>
-                    <ul className="text-sm space-y-2">
-                      <li className="flex items-center gap-2">
-                        <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                        Category tab placement
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                        Mobile push notification
-                      </li>
-                    </ul>
-                  </CardContent>
-                  <div className="p-6 pt-0 mt-auto">
-                    <Button className="w-full">Choose Plan</Button>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           </div>
         </TabsContent>

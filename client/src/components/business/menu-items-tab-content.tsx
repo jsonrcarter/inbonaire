@@ -1342,10 +1342,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   </div>
                   {!bulkSelectMode && (
                     <div className="flex gap-2">
-                      <Button variant="outline" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-${item.id}`}>
+                      <Button variant="outline" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-menu-item-${item.id}`}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="outline" size="icon" onClick={() => handleDelete(item)} data-testid={`button-delete-${item.id}`}>
+                      <Button variant="outline" size="icon" onClick={() => handleDelete(item)} data-testid={`button-delete-menu-item-${item.id}`}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>

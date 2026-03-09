@@ -72,6 +72,19 @@ export function AppHeader({
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [selectedLocation] = useState("Bonaire");
+  const [showVerificationResent, setShowVerificationResent] = useState(false);
+
+  const resendVerification = async () => {
+    try {
+      const res = await fetch('/api/verify-email/resend', { method: 'POST' });
+      if (res.ok) {
+        setShowVerificationResent(true);
+        setTimeout(() => setShowVerificationResent(false), 5000);
+      }
+    } catch (error) {
+      console.error('Error resending verification:', error);
+    }
+  };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -115,6 +128,20 @@ export function AppHeader({
       "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
       "border-border"
     )}>
+      {user && user.emailVerified === false && (
+        <div className="bg-amber-100 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-800 py-2 px-4 text-center">
+          <p className="text-sm text-amber-800 dark:text-amber-200">
+            Please verify your email — check your inbox.{" "}
+            <button 
+              onClick={resendVerification}
+              disabled={showVerificationResent}
+              className="font-bold underline hover:no-underline disabled:opacity-50"
+            >
+              {showVerificationResent ? "Sent!" : "Resend link"}
+            </button>
+          </p>
+        </div>
+      )}
       {/* Row 1 - App Logo left, Country flag + Light toggle + Profile thumbnail right */}
       <div className="container mx-auto px-4 h-14 flex items-center justify-between">
         {/* Left Section - App Logo */}

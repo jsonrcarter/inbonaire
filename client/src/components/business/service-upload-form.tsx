@@ -64,9 +64,11 @@ const STAFF_SUGGESTIONS = [
 
 interface ServiceUploadFormProps {
   businessId: number;
+  initialData?: any;
+  onSuccess?: () => void;
 }
 
-export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
+export function ServiceUploadForm({ businessId, initialData, onSuccess }: ServiceUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newRequirement, setNewRequirement] = useState("");
@@ -76,7 +78,7 @@ export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
 
   const form = useForm<z.infer<typeof serviceSchema>>({
     resolver: zodResolver(serviceSchema),
-    defaultValues: {
+    defaultValues: initialData || {
       name: "",
       description: "",
       price: 0,
@@ -100,23 +102,26 @@ export function ServiceUploadForm({ businessId }: ServiceUploadFormProps) {
         ...data,
         businessId,
       };
-      return apiRequest(`/api/business/${businessId}/services`, {
-        method: "POST",
-        body: JSON.stringify(serviceData),
-      });
+      
+      const url = initialData?.id
+        ? `/api/services/${initialData.id}`
+        : `/api/business/${businessId}/services`;
+
+      return apiRequest(initialData?.id ? "PATCH" : "POST", url, serviceData);
     },
     onSuccess: () => {
       toast({
-        title: "Service Added",
-        description: "Your service has been successfully added to your business.",
+        title: initialData?.id ? "Service Updated" : "Service Added",
+        description: `Your service has been successfully ${initialData?.id ? 'updated' : 'added'} to your business.`,
       });
-      form.reset();
+      if (!initialData) form.reset();
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "services"] });
+      if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add service. Please try again.",
+        description: error.message || `Failed to ${initialData?.id ? 'update' : 'add'} service. Please try again.`,
         variant: "destructive",
       });
     },

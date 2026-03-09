@@ -222,6 +222,7 @@ export default function OrdersPage() {
     
     clearBusinessItems(order.businessId);
     
+    // Auto-populate cart with items from the order
     for (const item of items) {
       addItem({
         menuItemId: item.menuItemId || item.id,
@@ -237,6 +238,7 @@ export default function OrdersPage() {
     }
     
     toast({ title: t('orders.itemsAddedToCart', 'Items added to cart'), description: `${items.length} ${t('orders.itemsReadyForCheckout', 'item(s) from your previous order are ready for checkout.')}` });
+    
     navigate(`/business/${order.businessId}`);
   };
 

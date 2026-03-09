@@ -134,13 +134,6 @@ export function TicketPurchaseModal({
         generateQRCode(data.qrCode, data.ticketNumber);
       }
 
-      // Auto-close after 3 seconds
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ["/api/tickets/my"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-        handleClose();
-      }, 3000);
-
       toast({
         title: "Ticket Purchased!",
         description: isGift ? "Gift sent successfully!" : "Your ticket has been purchased successfully.",
@@ -401,6 +394,11 @@ export function TicketPurchaseModal({
             <p className="text-center text-sm text-muted-foreground">
               {isGift ? "Gift sent to friend!" : "Check your dashboard for ticket details"}
             </p>
+            <div className="flex justify-center mt-4">
+              <Button onClick={handleClose} className="w-full">
+                Close
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

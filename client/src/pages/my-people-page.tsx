@@ -55,7 +55,7 @@ export default function MyPeoplePage() {
   }
 
   return (
-    <div className="container max-w-7xl mx-auto p-4 pb-24">
+    <div className="container max-w-7xl mx-auto p-4 pb-24 px-2 sm:px-4">
       <div className="flex items-center gap-4 mb-6">
         <Button 
           variant="ghost" 

@@ -163,6 +163,9 @@ export function RentalUploadForm({ businessId }: RentalUploadFormProps) {
         }
 
         const data = await response.json();
+        if (data.success === false) {
+          throw new Error(data.message || 'Upload failed');
+        }
         form.setValue("imageUrl", data.url);
         setImageUploadKey(prev => prev + 1);
         toast({

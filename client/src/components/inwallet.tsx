@@ -117,7 +117,8 @@ export default function InWallet() {
   const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
   const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
   const [isWaitingForBank, setIsWaitingForBank] = useState(false);
-  
+  const [bankPollSeconds, setBankPollSeconds] = useState(0);
+
   // Payment method form state
   const [cardNumber, setCardNumber] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -196,6 +197,37 @@ export default function InWallet() {
     available: walletBalanceData?.availableBalance ?? 0,
     pending: walletBalanceData?.heldAmount ?? 0,
   };
+
+  // Polling for bank top-up confirmation
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isWaitingForBank) {
+      interval = setInterval(async () => {
+        try {
+          const res = await fetch('/api/wallet/balance', { credentials: 'include' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.availableBalance > walletBalance.available) {
+              queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
+              setIsWaitingForBank(false);
+              setShowTopUpDialog(false);
+              toast({
+                title: "Top-up Confirmed",
+                description: "Your bank transfer has been processed successfully.",
+              });
+            }
+          }
+        } catch (error) {
+          console.error("Polling error:", error);
+        }
+        setBankPollSeconds(prev => prev + 5);
+      }, 5000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isWaitingForBank, walletBalance.available]);
 
   // Mutation for wallet top-up by card
   const cardTopUpMutation = useMutation({
@@ -807,6 +839,20 @@ export default function InWallet() {
               <div className="text-center">
                 <h3 className="font-semibold text-lg">Waiting for bank confirmation...</h3>
                 <p className="text-sm text-muted-foreground">Please complete the payment in your banking app.</p>
+                {bankPollSeconds >= 60 && (
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="mt-4"
+                    onClick={() => {
+                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
+                      toast({ title: "Checking status", description: "Verifying your transaction with the bank..." });
+                    }}
+                  >
+                    Check manually
+                  </Button>
+                )}
               </div>
             </div>
           ) : topUpStep === 'amount' ? (
@@ -890,7 +936,7 @@ export default function InWallet() {
                     <Landmark className="w-6 h-6" />
                     <span className="font-semibold">Pay by Local Bank</span>
                   </Button>
-                  <p className="text-[10px] text-center text-muted-foreground mt-2">
+                  <p className="text-xs text-center text-muted-foreground mt-2">
                     Your choice is saved for future top-ups. You can change it anytime.
                   </p>
                 </div>

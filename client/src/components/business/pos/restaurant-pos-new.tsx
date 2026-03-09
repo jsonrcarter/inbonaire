@@ -22,7 +22,8 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { TRANSACTION_FEES } from "@shared/pricing";
 import { 
   CreditCard, 
@@ -33,7 +34,8 @@ import {
   X,
   Plus,
   Minus,
-  Loader2
+  Loader2,
+  Printer
 } from "lucide-react";
 
 // ============================================================================
@@ -149,8 +151,9 @@ interface PaymentDialogProps {
   tipSuggestions?: number[];
   serviceFee?: number;
   isOnlineOrder?: boolean;
-  orderType?: 'dine-in' | 'takeout' | 'retail' | 'rental';
+  orderType?: 'dine-in' | 'takeout' | 'pickup' | 'retail' | 'rental';
   toast: ReturnType<typeof useToast>['toast'];
+  businessId?: number;
 }
 
 
@@ -159,11 +162,7 @@ interface PaymentDialogProps {
 // ============================================================================
 
 const generateInviteCode = (): string => {
-  const numbers = Math.floor(1000 + Math.random() * 9000).toString();
-  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));
-  const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));
-  return `${numbers}${letter1}${letter2}`;
+  return crypto.randomUUID().substring(0, 8).toUpperCase();
 };
 
 const formatCurrency = (amount: number): string => {
@@ -190,7 +189,8 @@ function PaymentDialog({
   serviceFee = 0,
   isOnlineOrder = false,
   orderType = 'dine-in',
-  toast
+  toast,
+  businessId
 }: PaymentDialogProps) {
   const { t } = useLanguage();
   const [paymentMethod, setPaymentMethod] = useState<string>('card');
@@ -204,7 +204,7 @@ function PaymentDialog({
     try {
       const res = await apiRequest("POST", "/api/promo/validate", { 
         code: promoCode,
-        businessId: business?.id,
+        businessId,
         amount: subtotal
       });
       if (res.ok) {
@@ -253,17 +253,17 @@ function PaymentDialog({
     }
   }, [walletData]);
 
-  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const taxRateValue = taxRate;
   const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage !== null 
     ? (subtotal * (tipPercentage / 100)) 
     : (customTipAmount ? parseFloat(customTipAmount) : 0);
   
-  const transactionFeePercentage = TRANSACTION_FEES.PLATFORM_FEE_PERCENT / 100;
-  const transactionFeeFixed = isOnlineOrder ? TRANSACTION_FEES.ONLINE_FIXED_FEE : TRANSACTION_FEES.IN_PERSON_FIXED_FEE;
-  const transactionFeeRate = isOnlineOrder 
-    ? `${TRANSACTION_FEES.PLATFORM_FEE_PERCENT}% + $${TRANSACTION_FEES.ONLINE_FIXED_FEE.toFixed(2)}` 
-    : `${TRANSACTION_FEES.PLATFORM_FEE_PERCENT}% + $${TRANSACTION_FEES.IN_PERSON_FIXED_FEE.toFixed(2)}`;
+  const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;
+  const inPersonFeeFixed = TRANSACTION_FEES.IN_PERSON.fixedFee;
+  const transactionFeePercentage = inPersonFeePercent / 100;
+  const transactionFeeFixed = inPersonFeeFixed;
+  const transactionFeeRate = `${inPersonFeePercent}% + $${inPersonFeeFixed.toFixed(2)}`;
   const transactionFeePaidBy = isOnlineOrder ? 'consumer' : 'business';
   
   const baseTotal = subtotal - discountAmount + tax + tipAmount + serviceFee;
@@ -291,10 +291,41 @@ function PaymentDialog({
       const biometricMessage = t('pos.biometricNotAvailable', 'Biometric authentication not available on this device. Please use your PIN instead.');
       toast({ title: t('pos.biometricAuth', 'Biometric Authentication'), description: biometricMessage });
       
-      setTimeout(() => {
+      apiRequest("POST", "/api/payments/process", {
+        paymentMethod: 'wallet',
+        amount: total,
+        businessId,
+        orderId: orderInfo?.orderId,
+        tableNumber: tableInfo?.tableNumber,
+      }).then(async (res) => {
+        if (res.ok) {
+          const data = await res.json();
+          const paymentData: PaymentData = {
+            paymentMethod: 'wallet',
+            orderId: orderInfo?.orderId,
+            tableNumber: tableInfo?.tableNumber,
+            amount: subtotal,
+            tip: tipAmount,
+            total,
+            timestamp: new Date(),
+            receiptType: emitReceipt ? receiptType : 'none',
+            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+            transactionFee,
+            transactionFeeRate,
+            transactionFeePaidBy,
+          };
+          onPaymentComplete(paymentData);
+          toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidVia', 'paid via')} wallet` });
+          onClose();
+        } else {
+          const error = await res.json();
+          toast({ title: t('pos.paymentFailed', 'Payment Failed'), description: error.message || t('pos.failedToProcessWalletPayment', 'Failed to process wallet payment'), variant: "destructive" });
+        }
+      }).catch(() => {
+        toast({ title: t('pos.paymentError', 'Error'), description: t('pos.errorProcessingPayment', 'An error occurred while processing payment'), variant: "destructive" });
+      }).finally(() => {
         setIsProcessing(false);
-        // Show PIN entry fallback or similar logic here
-      }, 2000);
+      });
       return;
     }
 
@@ -311,28 +342,44 @@ function PaymentDialog({
       }
       
       setIsProcessing(true);
-      setTimeout(() => {
-        const paymentData: PaymentData = {
-          paymentMethod: 'pool',
-          orderId: orderInfo?.orderId,
-          tableNumber: tableInfo?.tableNumber,
-          amount: subtotal,
-          tip: tipAmount,
-          total,
-          timestamp: new Date(),
-          receiptType: emitReceipt ? receiptType : 'none',
-          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
-          poolMembers: poolMembers,
-          inviteCode,
-          transactionFee,
-          transactionFeeRate,
-          transactionFeePaidBy,
-        };
-        onPaymentComplete(paymentData);
+      apiRequest("POST", "/api/payments/process", {
+        paymentMethod: 'pool',
+        amount: total,
+        businessId,
+        orderId: orderInfo?.orderId,
+        tableNumber: tableInfo?.tableNumber,
+        poolMembers: poolMembers,
+      }).then(async (res) => {
+        if (res.ok) {
+          const data = await res.json();
+          const paymentData: PaymentData = {
+            paymentMethod: 'pool',
+            orderId: orderInfo?.orderId,
+            tableNumber: tableInfo?.tableNumber,
+            amount: subtotal,
+            tip: tipAmount,
+            total,
+            timestamp: new Date(),
+            receiptType: emitReceipt ? receiptType : 'none',
+            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+            poolMembers: poolMembers,
+            inviteCode,
+            transactionFee,
+            transactionFeeRate,
+            transactionFeePaidBy,
+          };
+          onPaymentComplete(paymentData);
+          toast({ title: t('pos.poolShareSuccessful', 'Pool Share Successful'), description: `${poolMembers.length} ${t('pos.membersContributed', 'members contributed')} ${formatCurrency(totalPoolContributions)}` });
+          onClose();
+        } else {
+          const error = await res.json();
+          toast({ title: t('pos.paymentFailed', 'Payment Failed'), description: error.message || t('pos.failedToProcessPoolPayment', 'Failed to process pool payment'), variant: "destructive" });
+        }
+      }).catch(() => {
+        toast({ title: t('pos.paymentError', 'Error'), description: t('pos.errorProcessingPayment', 'An error occurred while processing payment'), variant: "destructive" });
+      }).finally(() => {
         setIsProcessing(false);
-        toast({ title: t('pos.poolShareSuccessful', 'Pool Share Successful'), description: `${poolMembers.length} ${t('pos.membersContributed', 'members contributed')} ${formatCurrency(totalPoolContributions)}` });
-        onClose();
-      }, 1500);
+      });
       return;
     }
 
@@ -352,29 +399,46 @@ function PaymentDialog({
     }
 
     setIsProcessing(true);
-    setTimeout(() => {
-      const paymentData: PaymentData = {
-        paymentMethod,
-        orderId: orderInfo?.orderId,
-        tableNumber: tableInfo?.tableNumber,
-        amount: subtotal,
-        tip: tipAmount,
-        total,
-        timestamp: new Date(),
-        receiptType: emitReceipt ? receiptType : 'none',
-        receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
-        transactionFee,
-        transactionFeeRate,
-        transactionFeePaidBy,
-        change: paymentMethod === 'cash' ? change : undefined,
-        cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
-      };
+    apiRequest("POST", "/api/payments/process", {
+      paymentMethod,
+      amount: total,
+      businessId,
+      orderId: orderInfo?.orderId,
+      tableNumber: tableInfo?.tableNumber,
+      cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
+      cashAmount: paymentMethod === 'cash' ? cashAmount : undefined,
+    }).then(async (res) => {
+      if (res.ok) {
+        const data = await res.json();
+        const paymentData: PaymentData = {
+          paymentMethod,
+          orderId: orderInfo?.orderId,
+          tableNumber: tableInfo?.tableNumber,
+          amount: subtotal,
+          tip: tipAmount,
+          total,
+          timestamp: new Date(),
+          receiptType: emitReceipt ? receiptType : 'none',
+          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+          transactionFee,
+          transactionFeeRate,
+          transactionFeePaidBy,
+          change: paymentMethod === 'cash' ? change : undefined,
+          cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
+        };
 
-      onPaymentComplete(paymentData);
+        onPaymentComplete(paymentData);
+        toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidVia', 'paid via')} ${paymentMethod}` });
+        onClose();
+      } else {
+        const error = await res.json();
+        toast({ title: t('pos.paymentFailed', 'Payment Failed'), description: error.message || t('pos.failedToProcessPayment', 'Failed to process payment'), variant: "destructive" });
+      }
+    }).catch(() => {
+      toast({ title: t('pos.paymentError', 'Error'), description: t('pos.errorProcessingPayment', 'An error occurred while processing payment'), variant: "destructive" });
+    }).finally(() => {
       setIsProcessing(false);
-      toast({ title: t('pos.paymentSuccessful', 'Payment Successful'), description: `${formatCurrency(total)} ${t('pos.paidVia', 'paid via')} ${paymentMethod}` });
-      onClose();
-    }, 1500);
+    });
   };
 
   if (!open) return null;
@@ -1087,6 +1151,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const handlePaymentComplete = (paymentData: PaymentData) => {
     setLastPaymentData(paymentData);
     
+    const taxAmount = calculateSubtotal() * (business?.taxRate ? parseFloat(business.taxRate) : 0.06);
+    const tipAmount = paymentData.tip || 0;
+    const totalAmountValue = (calculateSubtotal() + taxAmount + tipAmount).toFixed(2);
+
     const orderData = {
       businessId: business.id,
       customerId: null,
@@ -1098,8 +1166,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         notes: item.notes
       })),
       subtotal: calculateSubtotal().toFixed(2),
-      tax: (calculateSubtotal() * (business?.taxRate ? parseFloat(business.taxRate) : 0.06)).toFixed(2),
-      totalAmount: (calculateSubtotal() * (1 + (business?.taxRate ? parseFloat(business.taxRate) : 0.06))).toFixed(2),
+      tax: taxAmount.toFixed(2),
+      tip: tipAmount.toFixed(2),
+      totalAmount: totalAmountValue,
       paymentMethod: paymentData.paymentMethod,
       orderType: 'RESTAURANT_POS',
       customerName: customerName || null,
@@ -1117,6 +1186,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setSelectedTable(null);
     setCustomerName('');
     setCustomerPhone('');
+  };
+
+  const handleCheckout = () => {
+    if (cart.length === 0) return;
+    setShowPaymentDialog(true);
   };
 
   return (
@@ -1657,6 +1731,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         subtotal={calculateSubtotal()}
         orderType={orderType}
         toast={toast}
+        businessId={business?.id}
       />
 
       {/* Receipt Dialog */}
@@ -1724,10 +1799,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <span>Tax:</span>
                 <span>{formatCurrency((lastPaymentData?.amount || 0) * (business?.taxRate || 0.06))}</span>
               </div>
-              {lastPaymentData?.tip > 0 && (
+              {(lastPaymentData?.tip || 0) > 0 && (
                 <div className="flex justify-between text-xs font-normal">
                   <span>Tip:</span>
-                  <span>{formatCurrency(lastPaymentData.tip)}</span>
+                  <span>{formatCurrency(lastPaymentData?.tip || 0)}</span>
                 </div>
               )}
               <div className="flex justify-between text-lg mt-2 pt-2 border-t border-black">

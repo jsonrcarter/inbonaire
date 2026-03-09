@@ -51,7 +51,9 @@ async function comparePasswords(supplied: string, stored: string) {
 
 export function setupAuth(app: Express) {
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || "inbonaire-local-marketplace-secret-2024-secure-key",
+    secret: (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) 
+      ? (() => { throw new Error("SESSION_SECRET must be set in production"); })()
+      : (process.env.SESSION_SECRET || "inbonaire-local-marketplace-secret-2024-secure-key"),
     resave: true, // Changed to true to save session on each request
     saveUninitialized: false,
     rolling: true, // Reset maxAge on every response
@@ -193,6 +195,15 @@ export function setupAuth(app: Express) {
 
       let user = await storage.createUser(validUserFields);
 
+      // Call email verification service if enabled
+      try {
+        const { sendVerificationEmail } = await import("./translation");
+        await sendVerificationEmail(user.email, user.id);
+        logger.info(`Verification email triggered for user: ${user.id}`);
+      } catch (emailError) {
+        logger.warn(`Failed to send verification email for user ${user.id}:`, emailError);
+      }
+
       if (req.body.accountType === 'BUSINESS' && req.body.businessName) {
         try {
           const business = await storage.createBusiness({
@@ -222,8 +233,14 @@ export function setupAuth(app: Express) {
           });
         } catch (businessError) {
           logger.error('Failed to create business during registration:', businessError);
-          // Continue with user registration even if business creation fails
-          // The user can complete business setup later
+          // Delete the just-created user record so the user doesn't end up with a BUSINESS role but no business record
+          try {
+            await storage.deleteUser(user.id);
+            logger.info(`Deleted user ${user.id} after business creation failure`);
+          } catch (deleteError) {
+            logger.error(`Failed to delete user ${user.id} after business creation failure:`, deleteError);
+          }
+          throw businessError;
         }
       }
 
@@ -357,6 +374,11 @@ export function setupAuth(app: Express) {
         const existingUser = await storage.getUserByEmail(decodedToken.email || '');
 
         if (existingUser) {
+          // check if the existing user has authProvider === 'local'
+          if (existingUser.authProvider === 'LOCAL' || !existingUser.authProvider) {
+            return res.status(409).json({ message: "An account with this email already exists. Please login with your password instead." });
+          }
+
           // Update existing user with Firebase auth details
           const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.updateUser(existingUser.id, {
@@ -366,7 +388,8 @@ export function setupAuth(app: Express) {
             fullName: decodedToken.name || existingUser.fullName
           });
         } else {
-          // Create new user with CUSTOMER role
+          // Create new user with role from request or default to CUSTOMER
+          const role = (req.body.userRole === 'BUSINESS' || req.body.role === 'BUSINESS') ? 'BUSINESS' : 'CUSTOMER';
           const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.createUser({
             email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
@@ -375,11 +398,11 @@ export function setupAuth(app: Express) {
             profilePicture: decodedToken.picture || null,
             authProvider: authProvider,
             authProviderId: decodedToken.uid,
-            role: "CUSTOMER",
+            role: role,
             password: await hashPassword(Math.random().toString(36))
           });
 
-          logger.info(`New consumer user created via ${authProvider}: ${user.id} (${user.email})`);
+          logger.info(`New ${role} user created via ${authProvider}: ${user.id} (${user.email})`);
         }
       }
 
@@ -542,6 +565,21 @@ export function setupAuth(app: Express) {
       if (user.authProvider !== 'LOCAL') {
         logger.info(`Password reset requested for social login user: ${email}`);
         return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      }
+
+      // Check if user already has an unexpired reset token
+      if (user.resetPasswordToken && user.resetPasswordExpiry && new Date(user.resetPasswordExpiry) > new Date()) {
+        const host = req.get('host') || 'localhost:5000';
+        const protocol = req.protocol || 'https';
+        const resetUrl = `${protocol}://${host}/reset-password?token=${user.resetPasswordToken}`;
+        
+        try {
+          await sendPasswordResetEmail(email, resetUrl, user.fullName || user.username);
+          return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+        } catch (err) {
+          logger.error("Error resending reset email:", err);
+          // Fall through to generate new token if resending failed
+        }
       }
 
       // Generate reset token and set expiry (1 hour)

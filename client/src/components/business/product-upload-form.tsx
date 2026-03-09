@@ -61,9 +61,11 @@ const COMMON_TAGS = [
 
 interface ProductUploadFormProps {
   businessId: number;
+  initialData?: any;
+  onSuccess?: () => void;
 }
 
-export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
+export function ProductUploadForm({ businessId, initialData, onSuccess }: ProductUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newSpecKey, setNewSpecKey] = useState("");
@@ -73,7 +75,7 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
 
   const form = useForm<z.infer<typeof productSchema>>({
     resolver: zodResolver(productSchema),
-    defaultValues: {
+    defaultValues: initialData || {
       name: "",
       description: "",
       basePrice: 0,
@@ -100,23 +102,26 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
         reviewCount: 0,
         purchaseCount: 0,
       };
-      return apiRequest(`/api/business/${businessId}/products`, {
-        method: "POST",
-        body: JSON.stringify(productData),
-      });
+      
+      const url = initialData?.id 
+        ? `/api/products/${initialData.id}`
+        : `/api/business/${businessId}/products`;
+      
+      return apiRequest(initialData?.id ? "PATCH" : "POST", url, productData);
     },
     onSuccess: () => {
       toast({
-        title: "Product Added",
-        description: "Your product has been successfully added to your shop.",
+        title: initialData?.id ? "Product Updated" : "Product Added",
+        description: `Your product has been successfully ${initialData?.id ? 'updated' : 'added'} to your shop.`,
       });
-      form.reset();
+      if (!initialData) form.reset();
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
+      if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add product. Please try again.",
+        description: error.message || `Failed to ${initialData?.id ? 'update' : 'add'} product. Please try again.`,
         variant: "destructive",
       });
     },

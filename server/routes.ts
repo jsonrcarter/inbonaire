@@ -147,6 +147,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(501).json({ message: "Pool sync logic not implemented yet" });
   });
 
+  app.get("/api/config/tour-listing-fee", async (req, res) => {
+    res.json({ fee: 80, costPerDay: 0.20 });
+  });
+
+  app.get("/api/business/:id/quick-messages", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      
+      const messages = (business as any).quickMessages || [
+        { id: 'ready', label: 'Order Ready', message: 'Your order is ready for pickup!', color: 'bg-green-600 hover:bg-green-700' },
+        { id: 'preparing', label: 'Preparing', message: 'We are preparing your order now.', color: 'bg-blue-600 hover:bg-blue-700' },
+        { id: 'late', label: 'Running Late', message: 'Sorry, your order is running about 10 minutes late.', color: 'bg-orange-600 hover:bg-orange-700' },
+        { id: 'onway', label: 'Driver On Way', message: 'Your driver is on the way with your order!', color: 'bg-purple-600 hover:bg-purple-700' },
+      ];
+      
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch quick messages" });
+    }
+  });
+
+  app.put("/api/business/:id/quick-messages", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      
+      const { messages } = req.body;
+      if (!Array.isArray(messages)) return res.status(400).json({ message: "Messages must be an array" });
+      
+      await storage.updateBusiness(businessId, { quickMessages: messages } as any);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update quick messages" });
+    }
+  });
+
   app.get("/api/businesses/:id/dietary-tags", async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -173,10 +220,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUser(userId);
       res.json({ 
         cxpayTokenizationKey: process.env.CXPAY_TOKENIZATION_KEY || null,
-        preferredPaymentMethod: user?.preferredPaymentMethod || null
+        preferredPaymentMethod: user?.preferredPaymentMethod || null,
+        onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
+        offlineFeeRate: {
+          percentage: TRANSACTION_FEES.IN_PERSON.percentageFee,
+          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee
+        }
       });
     } catch (error) {
-      res.json({ cxpayTokenizationKey: null, preferredPaymentMethod: null });
+      res.json({ 
+        cxpayTokenizationKey: null, 
+        preferredPaymentMethod: null,
+        onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
+        offlineFeeRate: {
+          percentage: TRANSACTION_FEES.IN_PERSON.percentageFee,
+          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee
+        }
+      });
     }
   });
 
@@ -654,7 +714,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User search endpoint (by displayName, username, or user ID#)
-  app.get("/api/users/search", async (req, res) => {
+  app.get("/api/users/search", authMiddleware, async (req, res) => {
     try {
       const query = req.query.q as string;
       if (!query || query.length < 2) {
@@ -909,11 +969,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Menu item management endpoints
   
   // Get all menu items for business owner
-  app.get("/api/business/menu-items", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
+  app.get("/api/business/menu-items", authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -1150,11 +1208,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get menu categories for business
-  app.get("/api/business/menu-categories", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
+  app.get("/api/business/menu-categories", authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -1609,7 +1665,10 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Seed the database
-  await seedDatabase();
+  const userCount = await storage.getUserCount();
+  if (userCount === 0) {
+    await seedDatabase();
+  }
 
   // Initialize Firebase for business authentication
   initializeFirebase();
@@ -2227,12 +2286,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
         giftOrderingEnabled: business.giftsEnabled ?? false,
         bookingsEnabled: business.bookingsEnabled ?? false,
         tabsEnabled: business.tabsEnabled ?? false,
-        deliveryRadius: 5,
-        estimatedPickupTime: 15,
-        estimatedDeliveryTime: 30,
-        minimumOrderAmount: '0.00',
-        maxOrdersPerHour: 20,
-        autoAcceptOrders: false
+        deliveryRadius: business.deliveryRadius || 5,
+        estimatedPickupTime: business.estimatedPickupTime || 15,
+        estimatedDeliveryTime: business.estimatedDeliveryTime || 30,
+        minimumOrderAmount: business.minimumOrderAmount || '0.00',
+        maxOrdersPerHour: business.maxOrdersPerHour || 20,
+        autoAcceptOrders: business.autoAcceptOrders ?? false
       });
     } catch (error) {
       console.error("Error fetching business order settings:", error);
@@ -2733,6 +2792,32 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Events routes
+  app.get("/api/events/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      const category = req.query.category as string;
+      const events = await storage.getEvents();
+
+      if (!query && !category) {
+        return res.json(events);
+      }
+
+      // Filter events by query and category
+      const filteredEvents = events.filter(event => {
+        const matchesQuery = !query || 
+          event.title.toLowerCase().includes(query.toLowerCase()) || 
+          event.description?.toLowerCase().includes(query.toLowerCase());
+        const matchesCategory = !category || event.category === category;
+        return matchesQuery && matchesCategory;
+      });
+
+      res.json(filteredEvents);
+    } catch (error) {
+      console.error("Error searching events:", error);
+      res.status(500).json({ message: "Failed to search events" });
+    }
+  });
+
   app.get("/api/events", async (req, res) => {
     try {
       const category = req.query.category as string;
@@ -10252,11 +10337,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Wallet Top-up API (Legacy/Generic - Now uses Card by default if amount provided)
   app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
     try {
-      const { amount } = req.body;
+      const { amount, paymentIntentId, transactionId } = req.body;
       const userId = req.user?.id;
 
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      // Security check: require either paymentIntentId (CXPay) or transactionId (Sentoo)
+      if (!paymentIntentId && !transactionId) {
+        return res.status(400).json({ error: "Missing payment verification" });
       }
 
       if (!amount || amount <= 0) {

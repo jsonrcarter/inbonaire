@@ -408,9 +408,7 @@ export function ConsumerPoolWindow({
   // Remove item mutation
   const removeItemMutation = useMutation({
     mutationFn: async (itemId: number) => {
-      const response = await apiRequest(`/api/pool-shares/${pool.id}/items/${itemId}`, {
-        method: 'DELETE'
-      });
+      const response = await apiRequest('DELETE', `/api/pool-shares/${pool.id}/items/${itemId}`);
       return response;
     },
     onSuccess: () => {

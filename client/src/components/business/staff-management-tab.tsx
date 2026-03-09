@@ -77,9 +77,22 @@ interface Schedule {
 
 const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function StaffManagementTab() {
+interface StaffManagementTabProps {
+  businessId?: number;
+}
+
+export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // Try to get businessId from context if not provided as prop
+  const { business: contextBusiness } = useQuery<{ business: any }>({
+    queryKey: ["/api/user/business"],
+    enabled: !businessId
+  })?.data || {};
+
+  const effectiveBusinessId = businessId || contextBusiness?.id;
+
   const [activeSection, setActiveSection] = React.useState<"clock" | "records" | "schedule" | "employees">("clock");
   const [showAddEmployee, setShowAddEmployee] = React.useState(false);
   const [showPasswordDialog, setShowPasswordDialog] = React.useState(false);
@@ -102,7 +115,8 @@ export function StaffManagementTab() {
   });
 
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
-    queryKey: ["/api/business/staff"],
+    queryKey: [`/api/business/${effectiveBusinessId}/employees`],
+    enabled: !!effectiveBusinessId,
   });
 
   const { data: timeRecords = [], isLoading: recordsLoading, refetch: refetchRecords } = useQuery<TimeRecord[]>({
@@ -132,11 +146,11 @@ export function StaffManagementTab() {
 
   const addEmployeeMutation = useMutation({
     mutationFn: async (data: typeof newEmployeeData) => {
-      const res = await apiRequest("POST", "/api/business/staff", data);
+      const res = await apiRequest("POST", `/api/business/${effectiveBusinessId}/employees`, data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
       setShowAddEmployee(false);
       setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
       toast({ title: "Employee added successfully" });
@@ -146,11 +160,11 @@ export function StaffManagementTab() {
 
   const deleteEmployeeMutation = useMutation({
     mutationFn: async (id: number) => {
-      const res = await apiRequest("DELETE", `/api/business/staff/${id}`);
+      const res = await apiRequest("DELETE", `/api/business/${effectiveBusinessId}/employees/${id}`);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
       toast({ title: "Employee removed" });
     },
     onError: () => toast({ title: "Failed to remove employee", variant: "destructive" })
@@ -599,7 +613,26 @@ export function StaffManagementTab() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => setEmployeeToDelete(emp)}
+                        onClick={() => {
+                          setNewEmployeeData({
+                            profileNumber: emp.user?.profileNumber || "",
+                            position: emp.position,
+                            hourlyRate: emp.hourlyRate || "",
+                            notes: emp.notes || ""
+                          });
+                          setShowAddEmployee(true);
+                        }}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => {
+                          if (confirm(`Are you sure you want to remove ${emp.user?.fullName || emp.user?.username}?`)) {
+                            deleteEmployeeMutation.mutate(emp.id);
+                          }
+                        }}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>

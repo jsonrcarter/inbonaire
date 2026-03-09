@@ -63,7 +63,8 @@ import {
   BarChart3,
   PartyPopper,
   Check,
-  X
+  X,
+  Loader2
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -116,19 +117,22 @@ interface ScannedTicket {
 }
 
 
-const eventCategories = [
-  { id: "all", name: "All Events", icon: "🎉" },
-  { id: "party", name: "Parties", icon: "🎊" },
-  { id: "music", name: "Music", icon: "🎵" },
-  { id: "food", name: "Food & Drink", icon: "🍷" },
-  { id: "wellness", name: "Wellness", icon: "🧘" },
-  { id: "sports", name: "Sports", icon: "🏃" },
-  { id: "kids", name: "Kids", icon: "👶" }
-];
-
 export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
+
+  const { data: eventCategories = [] } = useQuery({
+    queryKey: ['/api/events/categories'],
+    initialData: [
+      { id: "all", name: "All Events", icon: "🎉" },
+      { id: "party", name: "Parties", icon: "🎊" },
+      { id: "music", name: "Music", icon: "🎵" },
+      { id: "food", name: "Food & Drink", icon: "🍷" },
+      { id: "wellness", name: "Wellness", icon: "🧘" },
+      { id: "sports", name: "Sports", icon: "🏃" },
+      { id: "kids", name: "Kids", icon: "👶" }
+    ]
+  });
   
   const [activeTab, setActiveTab] = useState<"sell" | "manage" | "scanner" | "analytics">("sell");
   const [searchTerm, setSearchTerm] = useState("");
@@ -163,6 +167,53 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setIsValidatingPromo(false);
     }
   };
+  const createEventMutation = useMutation({
+    mutationFn: async (eventData: any) => {
+      const res = await apiRequest("POST", "/api/events", eventData);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to create event");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: t('pos.eventCreatedSuccessfully', 'Event created successfully!') });
+      setShowCreateEventDialog(false);
+      setEventForm({
+        name: "",
+        description: "",
+        date: "",
+        startTime: "",
+        endTime: "",
+        location: "",
+        capacity: "",
+        ticketPrice: "",
+        vipPrice: "",
+        category: "party"
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/events`] });
+    },
+    onError: (error: Error) => {
+      toast({ title: t('pos.createEventError', 'Failed to create event'), description: error.message, variant: "destructive" });
+    }
+  });
+
+  const handleCreateEvent = () => {
+    if (!eventForm.name || !eventForm.date || !eventForm.startTime || !eventForm.ticketPrice) {
+      toast({ title: t('pos.missingInformation', 'Missing Information'), description: t('pos.fillRequiredFieldsEvent', 'Please fill in all required fields (Name, Date, Start Time, Price)'), variant: "destructive" });
+      return;
+    }
+
+    createEventMutation.mutate({
+      ...eventForm,
+      businessId: business.id,
+      capacity: parseInt(eventForm.capacity) || 0,
+      ticketPrice: parseFloat(eventForm.ticketPrice) || 0,
+      vipPrice: eventForm.vipPrice ? parseFloat(eventForm.vipPrice) : null,
+      status: 'published'
+    });
+  };
+
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
@@ -1157,11 +1208,11 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
             <Button variant="outline" onClick={() => setShowCreateEventDialog(false)}>
               {t('pos.cancel', 'Cancel')}
             </Button>
-            <Button onClick={() => {
-              toast({ title: t('pos.eventCreatedSuccessfully', 'Event created successfully!') });
-              setShowCreateEventDialog(false);
-              setEventForm({ name: "", description: "", date: "", startTime: "", endTime: "", location: "", capacity: "", ticketPrice: "", vipPrice: "", category: "party" });
-            }}>
+            <Button 
+              onClick={handleCreateEvent}
+              disabled={createEventMutation.isPending}
+            >
+              {createEventMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               {t('pos.createEvent', 'Create Event')}
             </Button>
           </DialogFooter>

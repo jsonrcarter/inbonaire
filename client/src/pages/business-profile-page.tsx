@@ -179,8 +179,8 @@ export default function BusinessProfilePage() {
       {/* Render business type-specific layout - identical to public view */}
       {renderProfileLayout()}
 
-      {/* Reviews Section for Restaurant and Service businesses - matching public view */}
-      {(businessType === 'RESTAURANT' || businessType === 'SERVICE') && (
+      {/* Reviews Section for all businesses - matching public view */}
+      {business.id && (
         <div className="container mx-auto px-4 py-4">
           <BusinessReviewsSection 
             businessId={business.id}

@@ -116,8 +116,8 @@ export default function HomePage() {
       id: restaurant.id,
       name: restaurant.name,
       position: {
-        lat: restaurant.latitude || 12.1784 + (Math.random() * 0.04 - 0.02), // Generate random positions if not available
-        lng: restaurant.longitude || -68.2385 + (Math.random() * 0.04 - 0.02)
+        lat: restaurant.latitude || 12.1696, 
+        lng: restaurant.longitude || -68.2900
       },
       imageUrl: restaurant.imageUrl,
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
@@ -130,8 +130,8 @@ export default function HomePage() {
       id: restaurant.id,
       name: restaurant.name,
       position: {
-        lat: restaurant.latitude || 12.1784 + (Math.random() * 0.04 - 0.02),
-        lng: restaurant.longitude || -68.2385 + (Math.random() * 0.04 - 0.02)
+        lat: restaurant.latitude || 12.1696,
+        lng: restaurant.longitude || -68.2900
       },
       imageUrl: restaurant.imageUrl,
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
@@ -245,19 +245,8 @@ export default function HomePage() {
               <h2 className="text-lg font-bold">{t('home.exploreBonaire', 'Explore Bonaire')}</h2>
             </div>
 
-            <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
-              <img 
-                src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
-                alt="Bonaire map"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.onerror = null;
-                  target.style.display = 'none';
-                  target.parentElement!.classList.add('bg-gradient-to-br', 'from-blue-500', 'to-green-500');
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent opacity-60"></div>
+            <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer bg-gradient-to-br from-primary/20 to-primary/40" onClick={openFullMap}>
+              <div className="absolute inset-0 bg-black/20"></div>
               <div className="absolute bottom-0 left-0 p-4 text-white">
                 <h3 className="text-lg font-bold mb-1">{t('home.discoverTheIsland', 'Discover the Island')}</h3>
                 <p className="text-sm">{t('home.findLocalBusinesses', 'Find local businesses across Bonaire')}</p>

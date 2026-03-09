@@ -279,19 +279,16 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   // For adding a new item
   const onAddItem = async (values: ItemFormValues) => {
     try {
-      await apiRequest('/api/business/inventory', {
-        method: 'POST',
-        body: JSON.stringify({
-          businessId: businessId,
-          name: values.name,
-          category: values.category,
-          currentStock: values.quantity,
-          minStockThreshold: values.reorderPoint || 0,
-          unit: values.unit,
-          supplier: values.supplier,
-          barcode: values.barcode,
-          price: (values.price || 0).toString()
-        })
+      await apiRequest('POST', '/api/business/inventory', {
+        businessId: businessId,
+        name: values.name,
+        category: values.category,
+        currentStock: values.quantity,
+        minStockThreshold: values.reorderPoint || 0,
+        unit: values.unit,
+        supplier: values.supplier,
+        barcode: values.barcode,
+        price: (values.price || 0).toString()
       });
 
       toast({
@@ -443,18 +440,15 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     try {
       for (let i = 0; i < validItems.length; i++) {
         const item = validItems[i];
-        await apiRequest('/api/business/inventory', {
-          method: 'POST',
-          body: JSON.stringify({
-            businessId: businessId,
-            name: item.name,
-            category: item.category,
-            currentStock: item.currentStock,
-            minStockThreshold: item.minStockThreshold,
-            supplier: item.supplier,
-            sku: item.sku,
-            price: item.price.toString()
-          })
+        await apiRequest('POST', '/api/business/inventory', {
+          businessId: businessId,
+          name: item.name,
+          category: item.category,
+          currentStock: item.currentStock,
+          minStockThreshold: item.minStockThreshold,
+          supplier: item.supplier,
+          sku: item.sku,
+          price: item.price.toString()
         });
         setUploadProgress(Math.round(((i + 1) / validItems.length) * 100));
       }
@@ -855,9 +849,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                         <div className="text-sm text-muted-foreground">
                           {item.quantity} {item.unit} {t('business.inventory.availableReorderAt', 'available (reorder at')} {item.reorderPoint})
                         </div>
-                        {item.daysToStockout && (
+                        {(item as any).daysToStockout && (
                           <Badge variant="outline" className="mt-1 text-amber-500 border-amber-200 bg-amber-50 dark:bg-amber-900/20">
-                            {item.daysToStockout} {t('business.inventory.daysUntilStockout', 'days until stockout')}
+                            {(item as any).daysToStockout} {t('business.inventory.daysUntilStockout', 'days until stockout')}
                           </Badge>
                         )}
                       </div>
@@ -1660,7 +1654,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                             {item.valid ? (
                               <CheckCircle2 className="h-4 w-4 text-green-600" />
                             ) : (
-                              <AlertCircle className="h-4 w-4 text-red-600" title={item.error} />
+                              <AlertCircle className="h-4 w-4 text-red-600" aria-label={item.error} />
                             )}
                           </TableCell>
                           <TableCell className="font-medium">{item.name || '-'}</TableCell>
