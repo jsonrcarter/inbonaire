@@ -424,27 +424,21 @@ export default function ChatPage() {
           </div>
           
           <div className="flex gap-2">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => {
-                toast({
-                  title: t('messages.voiceCall') || 'Voice Call',
-                  description: t('messages.featureComingSoon') || 'Voice calls are not yet available. Use the message feature to chat.',
-                });
-              }}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled
+              title="Voice calls coming soon"
+              className="opacity-40 cursor-not-allowed"
             >
               <Phone className="h-4 w-4 text-muted-foreground" />
             </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => {
-                toast({
-                  title: t('messages.videoCall') || 'Video Call',
-                  description: t('messages.featureComingSoon') || 'Video calls are not yet available. Use the message feature to chat.',
-                });
-              }}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled
+              title="Video calls coming soon"
+              className="opacity-40 cursor-not-allowed"
             >
               <Video className="h-4 w-4 text-muted-foreground" />
             </Button>

@@ -105,6 +105,13 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Bulk Inventory Import**: Now tracks success/failure per item, shows a summary after completion, lists failed items with error reasons, and provides "Retry" and "Retry All Failed" buttons.
 -   **Rental Routes Refactored**: Rental listing and booking routes now use proper storage abstraction, try/catch error handling, and return informative 404/400 errors instead of silent empty arrays.
 
+### Post-Audit Follow-up Fixes
+-   **Menu Item Search**: Added `GET /api/menu-items/search?q=query` backend endpoint (case-insensitive, searches name + description across all businesses). Search page now uses this real endpoint instead of a broken global query, and only fires when 2+ characters are typed.
+-   **Business Detail Page — Unsplash removed**: Hardcoded Unsplash fallback hero images and item thumbnail fallbacks replaced with real business data (`coverImageUrl`/`bannerImageUrl`) or null. No more fake stock photos shown to customers.
+-   **Duplicate Challenge Join Route**: Removed duplicate `POST /api/challenges/:id/join` registration in routes.ts (was defined twice). The more complete implementation (with re-join support) is kept.
+-   **Staff Delete Confirmation**: Both trash icon buttons on staff members in the business overview panel now open a "Remove Staff Member" confirmation AlertDialog before firing the delete mutation. No more accidental one-click staff deletions.
+-   **Chat Voice/Video Buttons**: Phone and video icons in the chat header are now visually disabled (`opacity-40 cursor-not-allowed`) with tooltip text "Voice/Video calls coming soon". Previously looked like active functional buttons.
+
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services and poster generation.

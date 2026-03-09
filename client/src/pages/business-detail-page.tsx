@@ -352,14 +352,7 @@ export default function BusinessDetailPage() {
 
   // Render business type-specific layout
   const renderBusinessLayout = () => {
-    const defaultHeroImage = (() => {
-      switch (business.businessType) {
-        case 'RESTAURANT': return "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=85";
-        case 'SHOP': return "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&h=600&fit=crop&auto=format&q=85";
-        case 'SERVICE': return "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1200&h=600&fit=crop&auto=format&q=85";
-        default: return "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=85";
-      }
-    })();
+    const defaultHeroImage = business.coverImageUrl || business.bannerImageUrl || null;
 
     const businessData = {
       id: business.id,
@@ -413,7 +406,7 @@ export default function BusinessDetailPage() {
           name: item.name,
           description: item.description || '',
           price: item.price?.toString() || '0',
-          image: item.imageUrl || 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80',
+          image: item.imageUrl || null,
           category: item.categoryName || item.category || 'Menu',
           dietary: item.dietaryTags || [],
           popular: item.isPopular || false,
@@ -479,7 +472,7 @@ export default function BusinessDetailPage() {
                 description: item.description || '',
                 basePrice: Number(item.price) || 0,
                 price: item.price?.toString() || '0',
-                images: [item.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
+                images: item.imageUrl ? [item.imageUrl] : [],
                 image: item.imageUrl,
                 category: item.categoryName || item.category || 'Products',
                 productCategoryId: item.productCategoryId || null,
@@ -492,9 +485,9 @@ export default function BusinessDetailPage() {
               const productsMapped = businessProducts.map((p: any) => {
                 const variants = (p.variants && typeof p.variants === 'object' && !Array.isArray(p.variants)) ? p.variants : {};
                 const variantImages = variants.imageUrls || [];
-                const allImages = variantImages.length > 0 
-                  ? variantImages 
-                  : [p.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'];
+                const allImages = variantImages.length > 0
+                  ? variantImages
+                  : p.imageUrl ? [p.imageUrl] : [];
                 
                 const sizes = p.enableSizeOptions && p.availableSizes && Array.isArray(p.availableSizes)
                   ? p.availableSizes.map((s: any) => ({

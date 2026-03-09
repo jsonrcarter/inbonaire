@@ -244,6 +244,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   });
 
   const [cancelReservationId, setCancelReservationId] = useState<number | null>(null);
+  const [staffToDelete, setStaffToDelete] = useState<number | null>(null);
 
   const cancelReservationMutation = useMutation({
     mutationFn: async (id: number) => {
@@ -519,7 +520,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                               variant="ghost" 
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => deleteStaffMutation.mutate(member.id)}
+                              onClick={() => setStaffToDelete(member.id)}
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
@@ -753,7 +754,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                               <Button 
                                 variant="ghost" 
                                 size="icon"
-                                onClick={() => deleteStaffMutation.mutate(member.id)}
+                                onClick={() => setStaffToDelete(member.id)}
                               >
                                 <Trash2 className="h-4 w-4 text-destructive" />
                               </Button>
@@ -1147,6 +1148,26 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           currentLogoUrl={business.logoUrl || ''}
         />
       )}
+
+      <AlertDialog open={staffToDelete !== null} onOpenChange={(open) => !open && setStaffToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Staff Member</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove this staff member? They will lose access to the system immediately.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => { if (staffToDelete !== null) { deleteStaffMutation.mutate(staffToDelete); setStaffToDelete(null); } }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteStaffMutation.isPending ? "Removing..." : "Remove Staff Member"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={cancelReservationId !== null} onOpenChange={(open) => !open && setCancelReservationId(null)}>
         <AlertDialogContent>

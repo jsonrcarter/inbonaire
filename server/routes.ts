@@ -6,7 +6,7 @@ import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray, lt } from "drizzle-orm";
+import { eq, and, count, inArray, lt, or, ilike } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -8109,30 +8109,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.post('/api/challenges/:id/join', authMiddleware, async (req, res) => {
-    try {
-      const challengeId = parseInt(req.params.id);
-      const userId = req.user.id;
-
-      const existing = await storage.getChallengeParticipation(challengeId, userId);
-      if (existing) {
-        return res.status(400).json({ error: 'Already participating in this challenge' });
-      }
-
-      const participation = await storage.participateInChallenge({
-        challengeId,
-        userId,
-        progress: 0,
-        status: 'ACTIVE'
-      });
-
-      res.status(201).json(participation);
-    } catch (error) {
-      logger.error('Error joining challenge:', error);
-      res.status(500).json({ error: 'Failed to join challenge' });
-    }
-  });
-
   // Notifications API Routes — real data from user_notifications table
   app.get('/api/notifications', authMiddleware, async (req, res) => {
     try {
@@ -9470,6 +9446,35 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error('Error fetching budget menu items:', error);
       res.status(500).json({ error: 'Failed to fetch budget menu items' });
+    }
+  });
+
+  // Menu Items global search across all businesses
+  app.get('/api/menu-items/search', async (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (q.length < 2) return res.json([]);
+      const pattern = `%${q}%`;
+      const results = await db
+        .select({
+          id: menuItems.id,
+          name: menuItems.name,
+          description: menuItems.description,
+          price: menuItems.price,
+          imageUrl: menuItems.imageUrl,
+          businessId: menuItems.businessId,
+          businessName: businesses.name,
+          businessType: businesses.businessType,
+          category: menuItems.category,
+        })
+        .from(menuItems)
+        .innerJoin(businesses, eq(menuItems.businessId, businesses.id))
+        .where(or(ilike(menuItems.name, pattern), ilike(menuItems.description, pattern)))
+        .limit(40);
+      res.json(results);
+    } catch (error) {
+      logger.error('Error searching menu items:', error);
+      res.status(500).json({ error: 'Failed to search menu items' });
     }
   });
 

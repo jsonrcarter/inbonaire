@@ -39,16 +39,14 @@ export default function SearchPage() {
   });
 
   const { data: allMenuItems = [], isLoading: menuItemsLoading } = useQuery<any[]>({
-    queryKey: ["/api/menu-items"],
+    queryKey: ["/api/menu-items/search", debouncedQuery],
     queryFn: async () => {
-      // Since no global search endpoint exists, we'll try to get all menu items
-      // If there's no "get all" endpoint, this might fail or return a subset
-      // But based on T028 instructions, if no search endpoint exists,
-      // we should search within results.
-      const res = await fetch("/api/menu-items");
+      if (!debouncedQuery || debouncedQuery.length < 2) return [];
+      const res = await fetch(`/api/menu-items/search?q=${encodeURIComponent(debouncedQuery)}`);
       if (!res.ok) return [];
       return res.json();
-    }
+    },
+    enabled: debouncedQuery.length >= 2,
   });
 
   const matchesQuery = useCallback((text: string | undefined | null) => {
