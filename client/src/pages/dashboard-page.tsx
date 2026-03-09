@@ -55,7 +55,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   TrendingUp,
-  ShoppingBag
+  ShoppingBag,
+  LayoutDashboard
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/hooks/use-language";
@@ -592,6 +593,16 @@ export default function DashboardPage() {
                 {t('profile.manageProfile', 'Manage your profile, preferences, and account settings')}
               </p>
             </div>
+            {!isLoading && user?.role === 'SUPERADMIN' && (
+              <Button
+                onClick={() => navigate('/admin-dashboard')}
+                variant="outline"
+                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                <span className="hidden sm:inline">Control Center</span>
+              </Button>
+            )}
           </div>
         </div>
 

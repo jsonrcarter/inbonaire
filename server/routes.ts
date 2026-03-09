@@ -12450,6 +12450,167 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // ===== SUPERADMIN SUBSCRIPTION MANAGEMENT =====
+
+  app.get('/api/admin/subscriptions/overview', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const allBusinesses = await storage.getBusinesses();
+      const activeSubscriptions = allBusinesses.filter(b => (b as any).subscriptionStatus === 'active');
+      const inFreeTrial = allBusinesses.filter(b => (b as any).isInFreeTrial === true);
+      const expiredTrials = allBusinesses.filter(b => (b as any).trialEndsAt && new Date((b as any).trialEndsAt) < new Date() && !(b as any).isInFreeTrial);
+
+      const byType = {
+        RESTAURANT: allBusinesses.filter(b => b.businessType === 'RESTAURANT').length,
+        SHOP: allBusinesses.filter(b => b.businessType === 'SHOP').length,
+        SERVICE: allBusinesses.filter(b => b.businessType === 'SERVICE').length,
+      };
+
+      res.json({
+        totalBusinesses: allBusinesses.length,
+        activeSubscriptions: activeSubscriptions.length,
+        inFreeTrial: inFreeTrial.length,
+        expiredTrials: expiredTrials.length,
+        businessesByType: byType,
+        businesses: allBusinesses.map(b => ({
+          id: b.id,
+          name: b.name,
+          businessType: b.businessType,
+          subscriptionStatus: (b as any).subscriptionStatus || 'inactive',
+          subscriptionType: (b as any).subscriptionType || 'NONE',
+          isInFreeTrial: (b as any).isInFreeTrial || false,
+          trialEndsAt: (b as any).trialEndsAt,
+          subscriptionStartDate: (b as any).subscriptionStartDate,
+          ownerId: b.ownerId,
+        }))
+      });
+    } catch (error: any) {
+      logger.error('Error fetching subscription overview:', error);
+      res.status(500).json({ error: 'Failed to fetch subscription overview' });
+    }
+  });
+
+  app.post('/api/admin/subscriptions/break', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId, businessType, allBusinesses: targetAll, breakType, durationDays, message } = req.body;
+
+      if (!breakType || !durationDays) {
+        return res.status(400).json({ error: 'breakType and durationDays are required' });
+      }
+
+      const duration = parseInt(durationDays);
+      if (isNaN(duration) || duration < 1 || duration > 365) {
+        return res.status(400).json({ error: 'durationDays must be between 1 and 365' });
+      }
+
+      let targetBusinesses: any[] = [];
+      const allBiz = await storage.getBusinesses();
+
+      if (businessId) {
+        const biz = allBiz.find(b => b.id === parseInt(businessId));
+        if (biz) targetBusinesses = [biz];
+      } else if (businessType) {
+        targetBusinesses = allBiz.filter(b => b.businessType === businessType);
+      } else if (targetAll) {
+        targetBusinesses = allBiz;
+      }
+
+      if (targetBusinesses.length === 0) {
+        return res.status(400).json({ error: 'No businesses matched the target criteria' });
+      }
+
+      const results = { successful: 0, failed: 0 };
+      const now = new Date();
+      const breakEndDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000);
+
+      for (const biz of targetBusinesses) {
+        try {
+          const updateData: any = {};
+          if (breakType === 'FREE_MONTH' || breakType === 'EXTENSION') {
+            updateData.isInFreeTrial = true;
+            updateData.trialEndsAt = breakEndDate;
+            updateData.subscriptionStatus = 'active';
+          } else if (breakType === 'DISCOUNT') {
+            updateData.subscriptionStatus = 'active';
+            updateData.trialEndsAt = breakEndDate;
+          }
+
+          await storage.updateBusiness(biz.id, updateData);
+
+          const owner = await storage.getUser(biz.ownerId);
+          if (owner) {
+            const breakLabel = breakType === 'FREE_MONTH' ? 'Free Month' : breakType === 'EXTENSION' ? 'Subscription Extension' : 'Subscription Discount';
+            await storage.createMessage({
+              senderId: req.user!.id,
+              recipientId: owner.id,
+              content: `🎉 Subscription Break: You've received a ${breakLabel} (${duration} days)! ${message || 'Thank you for being part of inBonaire!'}`,
+              messageType: 'TEXT',
+              isRead: false
+            });
+            await storage.createNotification({
+              userId: owner.id,
+              title: `Subscription Break: ${breakLabel}`,
+              message: `You've received a ${breakLabel} for ${duration} days! ${message || ''}`,
+              type: 'PROMOTION',
+              isRead: false
+            });
+          }
+          results.successful++;
+        } catch (err) {
+          results.failed++;
+        }
+      }
+
+      logger.info(`SUPERADMIN (${req.user?.username}) sent subscription break (${breakType}, ${duration} days) to ${results.successful} businesses`);
+
+      res.json({
+        success: true,
+        message: `Subscription break sent to ${results.successful} businesses`,
+        results
+      });
+    } catch (error: any) {
+      logger.error('Error sending subscription break:', error);
+      res.status(500).json({ error: 'Failed to send subscription break' });
+    }
+  });
+
+  app.post('/api/admin/subscriptions/grant-trial', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId, durationDays } = req.body;
+      if (!businessId) return res.status(400).json({ error: 'businessId is required' });
+
+      const duration = parseInt(durationDays || '30');
+      const trialEnd = new Date(Date.now() + duration * 24 * 60 * 60 * 1000);
+
+      await storage.updateBusiness(parseInt(businessId), {
+        isInFreeTrial: true,
+        trialEndsAt: trialEnd,
+        subscriptionStatus: 'active',
+      } as any);
+
+      res.json({ success: true, message: `Free trial granted for ${duration} days` });
+    } catch (error: any) {
+      logger.error('Error granting trial:', error);
+      res.status(500).json({ error: 'Failed to grant trial' });
+    }
+  });
+
+  app.post('/api/admin/subscriptions/revoke', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId } = req.body;
+      if (!businessId) return res.status(400).json({ error: 'businessId is required' });
+
+      await storage.updateBusiness(parseInt(businessId), {
+        isInFreeTrial: false,
+        subscriptionStatus: 'inactive',
+      } as any);
+
+      res.json({ success: true, message: 'Subscription revoked' });
+    } catch (error: any) {
+      logger.error('Error revoking subscription:', error);
+      res.status(500).json({ error: 'Failed to revoke subscription' });
+    }
+  });
+
   // =====================================================
   // BIG FIX 1 - Comprehensive Endpoint Implementation
   // =====================================================

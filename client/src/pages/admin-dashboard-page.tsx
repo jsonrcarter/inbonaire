@@ -42,7 +42,11 @@ import {
   ShoppingCart,
   Loader2,
   Megaphone,
-  Plus
+  Plus,
+  Crown,
+  Gift,
+  Send,
+  Bell
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag } from "lucide-react";
@@ -272,36 +276,44 @@ export default function AdminDashboardPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7">
-            <TabsTrigger value="users" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.users', 'Users')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="businesses" className="flex items-center gap-2">
-              <Building2 className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="ads" className="flex items-center gap-2">
-              <Megaphone className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.adsAndCredits', 'Ads & Credits')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="financial" className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.financial', 'Financial')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="system" className="flex items-center gap-2">
-              <Activity className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.system', 'System')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="disputes" className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.disputes', 'Disputes')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="activity" className="flex items-center gap-2">
-              <Clock className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('admin.activity', 'Activity')}</span>
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto -mx-2 px-2">
+            <TabsList className="inline-flex w-auto min-w-full gap-1">
+              <TabsTrigger value="users" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Users className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.users', 'Users')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="businesses" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Building2 className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
+              </TabsTrigger>
+              {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="subscriptions" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Crown className="h-4 w-4" />
+                  <span className="hidden sm:inline">Subscriptions</span>
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="ads" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Megaphone className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.adsAndCredits', 'Ads & Credits')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="financial" className="flex items-center gap-1 text-xs sm:text-sm">
+                <DollarSign className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.financial', 'Financial')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="system" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Activity className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.system', 'System')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="disputes" className="flex items-center gap-1 text-xs sm:text-sm">
+                <AlertTriangle className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.disputes', 'Disputes')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="activity" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Clock className="h-4 w-4" />
+                <span className="hidden sm:inline">{t('admin.activity', 'Activity')}</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="users">
             <UserManagementTab />
@@ -310,6 +322,12 @@ export default function AdminDashboardPage() {
           <TabsContent value="businesses">
             <BusinessManagementTab />
           </TabsContent>
+
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="subscriptions">
+              <SubscriptionManagementTab />
+            </TabsContent>
+          )}
 
           <TabsContent value="ads">
             <AdsManagementTab />
@@ -1710,5 +1728,360 @@ function ActivityFeedTab() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function SubscriptionManagementTab() {
+  const { toast } = useToast();
+  const [breakTarget, setBreakTarget] = useState<'single' | 'type' | 'all'>('single');
+  const [selectedBusinessId, setSelectedBusinessId] = useState('');
+  const [selectedBusinessType, setSelectedBusinessType] = useState('');
+  const [breakType, setBreakType] = useState('FREE_MONTH');
+  const [durationDays, setDurationDays] = useState('30');
+  const [breakMessage, setBreakMessage] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const { data: overview, isLoading } = useQuery<any>({
+    queryKey: ['/api/admin/subscriptions/overview'],
+  });
+
+  const sendBreakMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest('POST', '/api/admin/subscriptions/break', data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: 'Subscription Break Sent', description: data.message });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+      setBreakMessage('');
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const grantTrialMutation = useMutation({
+    mutationFn: async (data: { businessId: number; durationDays: number }) => {
+      const res = await apiRequest('POST', '/api/admin/subscriptions/grant-trial', data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: 'Trial Granted', description: data.message });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      const res = await apiRequest('POST', '/api/admin/subscriptions/revoke', { businessId });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: 'Subscription Revoked', description: data.message });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const handleSendBreak = () => {
+    const payload: any = {
+      breakType,
+      durationDays: parseInt(durationDays),
+      message: breakMessage,
+    };
+    if (breakTarget === 'single' && selectedBusinessId) {
+      payload.businessId = parseInt(selectedBusinessId);
+    } else if (breakTarget === 'type' && selectedBusinessType) {
+      payload.businessType = selectedBusinessType;
+    } else if (breakTarget === 'all') {
+      payload.allBusinesses = true;
+    } else {
+      toast({ title: 'Error', description: 'Please select a target for the subscription break', variant: 'destructive' });
+      return;
+    }
+    sendBreakMutation.mutate(payload);
+  };
+
+  const businesses = overview?.businesses || [];
+  const filteredBusinesses = businesses.filter((b: any) =>
+    b.name?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <Building2 className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{overview?.totalBusinesses || 0}</p>
+                <p className="text-sm text-muted-foreground">Total Businesses</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-100 rounded-lg">
+                <CheckCircle className="h-5 w-5 text-green-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{overview?.activeSubscriptions || 0}</p>
+                <p className="text-sm text-muted-foreground">Active Subscriptions</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-amber-100 rounded-lg">
+                <Gift className="h-5 w-5 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{overview?.inFreeTrial || 0}</p>
+                <p className="text-sm text-muted-foreground">In Free Trial</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-red-100 rounded-lg">
+                <XCircle className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{overview?.expiredTrials || 0}</p>
+                <p className="text-sm text-muted-foreground">Expired Trials</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Send className="h-5 w-5" />
+            Send Subscription Break
+          </CardTitle>
+          <CardDescription>
+            Grant free months, extensions, or discounts to businesses
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Target</Label>
+              <Select value={breakTarget} onValueChange={(v: any) => setBreakTarget(v)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="single">Specific Business</SelectItem>
+                  <SelectItem value="type">Business Type</SelectItem>
+                  <SelectItem value="all">All Businesses</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {breakTarget === 'single' && (
+              <div className="space-y-2">
+                <Label>Business</Label>
+                <Select value={selectedBusinessId} onValueChange={setSelectedBusinessId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select business..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {businesses.map((b: any) => (
+                      <SelectItem key={b.id} value={String(b.id)}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {breakTarget === 'type' && (
+              <div className="space-y-2">
+                <Label>Business Type</Label>
+                <Select value={selectedBusinessType} onValueChange={setSelectedBusinessType}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select type..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="RESTAURANT">Restaurants ({overview?.businessesByType?.RESTAURANT || 0})</SelectItem>
+                    <SelectItem value="SHOP">Shops ({overview?.businessesByType?.SHOP || 0})</SelectItem>
+                    <SelectItem value="SERVICE">Services ({overview?.businessesByType?.SERVICE || 0})</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>Break Type</Label>
+              <Select value={breakType} onValueChange={setBreakType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="FREE_MONTH">Free Month</SelectItem>
+                  <SelectItem value="EXTENSION">Subscription Extension</SelectItem>
+                  <SelectItem value="DISCOUNT">Discount Period</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Duration (days)</Label>
+              <Input
+                type="number"
+                value={durationDays}
+                onChange={(e) => setDurationDays(e.target.value)}
+                min={1}
+                max={365}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Message (optional)</Label>
+            <Textarea
+              value={breakMessage}
+              onChange={(e) => setBreakMessage(e.target.value)}
+              placeholder="Thank you for being part of inBonaire! Enjoy this subscription break..."
+              rows={3}
+            />
+          </div>
+
+          <Button
+            onClick={handleSendBreak}
+            disabled={sendBreakMutation.isPending}
+            className="w-full sm:w-auto"
+          >
+            {sendBreakMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4 mr-2" />
+            )}
+            Send Subscription Break
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Crown className="h-5 w-5" />
+            Business Subscriptions
+          </CardTitle>
+          <CardDescription>
+            Manage individual business subscription status and free trials
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2 mb-4">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search businesses..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="max-w-sm"
+            />
+          </div>
+
+          {filteredBusinesses.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Building2 className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p>No businesses found</p>
+            </div>
+          ) : (
+            <ScrollArea className="h-[400px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Business</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Trial Ends</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredBusinesses.map((biz: any) => (
+                    <TableRow key={biz.id}>
+                      <TableCell className="font-medium">{biz.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs">
+                          {biz.businessType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={biz.subscriptionStatus === 'active' ? 'default' : 'secondary'}
+                          className={biz.subscriptionStatus === 'active' ? 'bg-green-100 text-green-700' : ''}
+                        >
+                          {biz.isInFreeTrial ? 'Free Trial' : biz.subscriptionStatus}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm">{biz.subscriptionType || 'None'}</TableCell>
+                      <TableCell className="text-sm">
+                        {biz.trialEndsAt
+                          ? format(new Date(biz.trialEndsAt), 'MMM d, yyyy')
+                          : '-'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => grantTrialMutation.mutate({ businessId: biz.id, durationDays: 30 })}
+                            disabled={grantTrialMutation.isPending}
+                            title="Grant 30-day free trial"
+                          >
+                            <Gift className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => revokeMutation.mutate(biz.id)}
+                            disabled={revokeMutation.isPending}
+                            className="text-red-600 hover:text-red-700"
+                            title="Revoke subscription"
+                          >
+                            <XCircle className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

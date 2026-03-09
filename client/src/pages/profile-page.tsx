@@ -1049,6 +1049,16 @@ export default function ProfilePage() {
           {user?.role === 'SUPERADMIN' && (
             <div className="flex gap-2">
               <Button
+                onClick={() => navigate('/admin-dashboard')}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
+                data-testid="button-admin-control-center"
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                Control Center
+              </Button>
+              <Button
                 onClick={() => navigate('/admin/credits')}
                 variant="outline"
                 size="sm"
