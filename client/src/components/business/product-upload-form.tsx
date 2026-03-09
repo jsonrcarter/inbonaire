@@ -22,9 +22,21 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, X } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Loader2, Plus, X, Pencil, Trash2, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 // Form validation schema based on our products table
@@ -70,12 +82,36 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newSpecKey, setNewSpecKey] = useState("");
   const [newSpecValue, setNewSpecValue] = useState("");
+  const [editingItem, setEditingItem] = useState<any>(initialData || null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: existingProducts = [] } = useQuery<any[]>({
+    queryKey: ["/api/business", businessId, "products"],
+    enabled: !!businessId,
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/products/${id}`);
+    },
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
+      toast({ title: "Product deleted", description: "The product has been removed." });
+      setDeleteConfirmId(null);
+      if (editingItem?.id === id) {
+        setEditingItem(null);
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete product.", variant: "destructive" });
+    },
+  });
+
   const form = useForm<z.infer<typeof productSchema>>({
     resolver: zodResolver(productSchema),
-    defaultValues: initialData || {
+    defaultValues: editingItem || {
       name: "",
       description: "",
       basePrice: 0,
@@ -103,25 +139,26 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
         purchaseCount: 0,
       };
       
-      const url = initialData?.id 
-        ? `/api/products/${initialData.id}`
+      const url = editingItem?.id 
+        ? `/api/products/${editingItem.id}`
         : `/api/business/${businessId}/products`;
       
-      return apiRequest(initialData?.id ? "PATCH" : "POST", url, productData);
+      return apiRequest(editingItem?.id ? "PATCH" : "POST", url, productData);
     },
     onSuccess: () => {
       toast({
-        title: initialData?.id ? "Product Updated" : "Product Added",
-        description: `Your product has been successfully ${initialData?.id ? 'updated' : 'added'} to your shop.`,
+        title: editingItem?.id ? "Product Updated" : "Product Added",
+        description: `Your product has been successfully ${editingItem?.id ? 'updated' : 'added'} to your shop.`,
       });
-      if (!initialData) form.reset();
+      setEditingItem(null);
+      form.reset({ name: "", description: "", basePrice: 0, category: "", images: [], inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "", weight: "", dimensions: "", specifications: {} });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
       if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || `Failed to ${initialData?.id ? 'update' : 'add'} product. Please try again.`,
+        description: error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} product. Please try again.`,
         variant: "destructive",
       });
     },
@@ -134,6 +171,34 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleEdit = (product: any) => {
+    setEditingItem(product);
+    form.reset({
+      name: product.name || "",
+      description: product.description || "",
+      basePrice: product.basePrice || 0,
+      category: product.category || "",
+      images: product.images || [],
+      inStock: product.inStock ?? true,
+      stockQuantity: product.stockQuantity || 0,
+      sizes: product.sizes || [],
+      tags: product.tags || [],
+      sku: product.sku || "",
+      weight: product.weight || "",
+      dimensions: product.dimensions || "",
+      specifications: product.specifications || {},
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingItem(null);
+    form.reset({
+      name: "", description: "", basePrice: 0, category: "", images: [],
+      inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "",
+      weight: "", dimensions: "", specifications: {},
+    });
   };
 
   const watchImages = form.watch("images");
@@ -210,8 +275,85 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   };
 
   return (
+    <div className="space-y-6">
+      {/* Existing Products List */}
+      {existingProducts.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Your Products ({existingProducts.length})</h3>
+          <div className="space-y-2">
+            {existingProducts.map((product: any) => (
+              <Card key={product.id} className={`border ${editingItem?.id === product.id ? "border-primary bg-primary/5" : ""}`}>
+                <CardContent className="flex items-center gap-3 p-3">
+                  {product.images?.[0] ? (
+                    <img src={product.images[0]} alt={product.name} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-12 h-12 rounded bg-muted flex items-center justify-center flex-shrink-0">
+                      <Package className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{product.name}</p>
+                    <p className="text-xs text-muted-foreground">${(product.basePrice || 0).toFixed(2)} · {product.category}</p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      onClick={() => handleEdit(product)}
+                      title="Edit product"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => setDeleteConfirmId(product.id)}
+                      title="Delete product"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Separator />
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteConfirmId !== null} onOpenChange={() => setDeleteConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this product. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleteConfirmId !== null && deleteProductMutation.mutate(deleteConfirmId)}
+            >
+              {deleteProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {editingItem && (
+          <div className="flex items-center justify-between p-3 bg-primary/5 border border-primary rounded-lg">
+            <p className="text-sm font-medium">Editing: <span className="text-primary">{editingItem.name}</span></p>
+            <Button type="button" variant="ghost" size="sm" onClick={handleCancelEdit}>Cancel Edit</Button>
+          </div>
+        )}
         {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
@@ -488,18 +630,19 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
             className="flex-1"
           >
             {(isSubmitting || createProductMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Add Product
+            {editingItem ? "Update Product" : "Add Product"}
           </Button>
           <Button 
             type="button" 
             variant="outline" 
-            onClick={() => form.reset()}
+            onClick={editingItem ? handleCancelEdit : () => form.reset()}
             disabled={isSubmitting || createProductMutation.isPending}
           >
-            Clear Form
+            {editingItem ? "Cancel" : "Clear Form"}
           </Button>
         </div>
       </form>
     </Form>
+    </div>
   );
 }

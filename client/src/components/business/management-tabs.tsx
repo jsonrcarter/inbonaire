@@ -360,25 +360,25 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-3">{t('business.management.photoGallery', 'Photo Gallery')}</h3>
               <div className="grid grid-cols-3 gap-2 mb-3">
-                <div className="aspect-square bg-gray-200 rounded-md">
-                  <img 
-                    src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa" 
-                    alt={t('business.management.galleryImage', 'Gallery')}
-                    className="w-full h-full object-cover rounded-md"
-                  />
-                </div>
-                <div className="aspect-square bg-gray-200 rounded-md">
-                  <img 
-                    src="https://images.unsplash.com/photo-1554306297-0c86e837d24b" 
-                    alt={t('business.management.galleryImage', 'Gallery')}
-                    className="w-full h-full object-cover rounded-md"
-                  />
-                </div>
-                <div className="aspect-square bg-gray-200 rounded-md flex items-center justify-center">
+                {(business?.galleryImages || business?.photos || []).slice(0, 2).map((img: string, idx: number) => (
+                  <div key={idx} className="aspect-square bg-muted rounded-md overflow-hidden">
+                    <img
+                      src={img}
+                      alt={t('business.management.galleryImage', 'Gallery')}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ))}
+                {(business?.galleryImages || business?.photos || []).length === 0 && (
+                  <div className="aspect-square bg-muted rounded-md flex items-center justify-center col-span-2">
+                    <p className="text-xs text-muted-foreground text-center px-2">{t('business.management.noPhotosYet', 'No photos yet')}</p>
+                  </div>
+                )}
+                <div className="aspect-square bg-muted rounded-md flex items-center justify-center">
                   <Button
                     variant="ghost"
                     className="h-full w-full flex flex-col gap-1"
-                    onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
+                    onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Use the Gallery Editor to upload photos.') })}
                   >
                     <Plus className="h-6 w-6" />
                     <span className="text-xs">{t('business.management.addPhoto', 'Add Photo')}</span>

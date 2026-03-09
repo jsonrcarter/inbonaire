@@ -2,6 +2,18 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Form,
   FormControl,
@@ -22,9 +34,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus, X, Pencil, Trash2, Briefcase } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 // Form validation schema for services
@@ -73,8 +85,32 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newRequirement, setNewRequirement] = useState("");
   const [newEquipment, setNewEquipment] = useState("");
+  const [editingItem, setEditingItem] = useState<any>(initialData || null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const { data: existingServices = [] } = useQuery<any[]>({
+    queryKey: ["/api/business", businessId, "services"],
+    enabled: !!businessId,
+  });
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/services/${id}`);
+    },
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "services"] });
+      toast({ title: "Service deleted", description: "The service has been removed." });
+      setDeleteConfirmId(null);
+      if (editingItem?.id === id) {
+        setEditingItem(null);
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete service.", variant: "destructive" });
+    },
+  });
 
   const form = useForm<z.infer<typeof serviceSchema>>({
     resolver: zodResolver(serviceSchema),
@@ -103,25 +139,26 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
         businessId,
       };
       
-      const url = initialData?.id
-        ? `/api/services/${initialData.id}`
+      const url = editingItem?.id
+        ? `/api/services/${editingItem.id}`
         : `/api/business/${businessId}/services`;
 
-      return apiRequest(initialData?.id ? "PATCH" : "POST", url, serviceData);
+      return apiRequest(editingItem?.id ? "PATCH" : "POST", url, serviceData);
     },
     onSuccess: () => {
       toast({
-        title: initialData?.id ? "Service Updated" : "Service Added",
-        description: `Your service has been successfully ${initialData?.id ? 'updated' : 'added'} to your business.`,
+        title: editingItem?.id ? "Service Updated" : "Service Added",
+        description: `Your service has been successfully ${editingItem?.id ? 'updated' : 'added'} to your business.`,
       });
-      if (!initialData) form.reset();
+      setEditingItem(null);
+      form.reset({ name: "", description: "", price: 0, category: "", duration: 60, isAvailable: true, staffMembers: [], requirements: [], tags: [], imageUrl: "", equipment: [], location: "IN_STORE", depositRequired: false });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "services"] });
       if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || `Failed to ${initialData?.id ? 'update' : 'add'} service. Please try again.`,
+        description: error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} service. Please try again.`,
         variant: "destructive",
       });
     },
@@ -134,6 +171,35 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleEdit = (service: any) => {
+    setEditingItem(service);
+    form.reset({
+      name: service.name || "",
+      description: service.description || "",
+      price: service.price || 0,
+      category: service.category || "",
+      duration: service.duration || 60,
+      isAvailable: service.isAvailable ?? true,
+      staffMembers: service.staffMembers || [],
+      requirements: service.requirements || [],
+      tags: service.tags || [],
+      imageUrl: service.imageUrl || "",
+      equipment: service.equipment || [],
+      location: service.location || "IN_STORE",
+      depositRequired: service.depositRequired ?? false,
+      depositAmount: service.depositAmount,
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingItem(null);
+    form.reset({
+      name: "", description: "", price: 0, category: "", duration: 60,
+      isAvailable: true, staffMembers: [], requirements: [], tags: [],
+      imageUrl: "", equipment: [], location: "IN_STORE", depositRequired: false,
+    });
   };
 
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -226,8 +292,71 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
   };
 
   return (
+    <div className="space-y-6">
+      {/* Existing Services List */}
+      {existingServices.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Your Services ({existingServices.length})</h3>
+          <div className="space-y-2">
+            {existingServices.map((service: any) => (
+              <Card key={service.id} className={`border ${editingItem?.id === service.id ? "border-primary bg-primary/5" : ""}`}>
+                <CardContent className="flex items-center gap-3 p-3">
+                  {service.imageUrl ? (
+                    <img src={service.imageUrl} alt={service.name} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-12 h-12 rounded bg-muted flex items-center justify-center flex-shrink-0">
+                      <Briefcase className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{service.name}</p>
+                    <p className="text-xs text-muted-foreground">${(service.price || 0).toFixed(2)} · {service.duration}min · {service.category}</p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(service)} title="Edit service">
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteConfirmId(service.id)} title="Delete service">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Separator />
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteConfirmId !== null} onOpenChange={() => setDeleteConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Service?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this service. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleteConfirmId !== null && deleteServiceMutation.mutate(deleteConfirmId)}
+            >
+              {deleteServiceMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {editingItem && (
+          <div className="flex items-center justify-between p-3 bg-primary/5 border border-primary rounded-lg">
+            <p className="text-sm font-medium">Editing: <span className="text-primary">{editingItem.name}</span></p>
+            <Button type="button" variant="ghost" size="sm" onClick={handleCancelEdit}>Cancel Edit</Button>
+          </div>
+        )}
         {/* Service Image */}
         <div className="space-y-3">
           <FormLabel>Service Image</FormLabel>
@@ -594,18 +723,19 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
             className="flex-1"
           >
             {(isSubmitting || createServiceMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Add Service
+            {editingItem ? "Update Service" : "Add Service"}
           </Button>
           <Button 
             type="button" 
             variant="outline" 
-            onClick={() => form.reset()}
+            onClick={editingItem ? handleCancelEdit : () => form.reset()}
             disabled={isSubmitting || createServiceMutation.isPending}
           >
-            Clear Form
+            {editingItem ? "Cancel" : "Clear Form"}
           </Button>
         </div>
       </form>
     </Form>
+    </div>
   );
 }

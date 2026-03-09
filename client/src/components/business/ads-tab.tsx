@@ -22,6 +22,12 @@ import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
 import { useLanguage } from "@/hooks/use-language";
 
+const BANNER_AD_PLANS = [
+  { title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
+  { title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
+  { title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" },
+];
+
 interface AdsTabProps {
   businessId: number;
   businessAccount: any;
@@ -246,12 +252,8 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
-              {[
-                { title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
-                { title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
-                { title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" }
-              ].map((plan) => {
-                const price = plan.price; // Use constant or fetched price
+              {BANNER_AD_PLANS.map((plan) => {
+                const price = plan.price;
                 return (
                   <Card key={plan.title} className="relative overflow-hidden flex flex-col">
                     {plan.save && (

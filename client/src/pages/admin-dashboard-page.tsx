@@ -183,11 +183,12 @@ export default function AdminDashboardPage() {
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
   });
 
-  const { data: disputesOverview = [] } = useQuery<Dispute[]>({
+  const { data: disputesOverview } = useQuery<any>({
     queryKey: ['/api/admin/disputes'],
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
   });
-  const activeDisputes = disputesOverview.filter(d => d.status === 'OPEN' || d.status === 'IN_PROGRESS').length;
+  const disputesArray: Dispute[] = Array.isArray(disputesOverview) ? disputesOverview : (disputesOverview?.disputes || disputesOverview?.data || []);
+  const activeDisputes = disputesArray.filter(d => d.status === 'OPEN' || d.status === 'IN_PROGRESS').length;
 
   const { data: healthOverview } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],

@@ -67,6 +67,10 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **DB Tables Added**: wallet_transactions, wallet_holds, disputes, gift_notifications, review_responses, pool_invites, qr_tokens, trading_items, order_deliveries (with all associated enums).
 -   **Auth Security**: Social login no longer silently overwrites local accounts; session secret enforced in production; business registration rollback on failure.
 -   **Events Route**: `/events/:id` added to App.tsx redirecting to `/events?highlight=${id}` for invite links.
+-   **Product/Service Edit & Delete**: ProductUploadForm and ServiceUploadForm now show a live list of existing items at the top with pencil (edit) and trash (delete with confirm dialog) buttons; mutations call PATCH/DELETE real APIs and invalidate the cache.
+-   **Gallery Images**: management-tabs.tsx photo gallery now renders actual `business.galleryImages` (or `business.photos`) instead of hardcoded Unsplash placeholder images.
+-   **Ads Pricing Constants**: Banner ad prices in ads-tab.tsx extracted to named `BANNER_AD_PLANS` constant (Daily $5.50, Weekly $17.50, Monthly $40.00).
+-   **Admin Dashboard Fix**: Fixed `disputesOverview.filter is not a function` crash (API returns paginated object; added Array.isArray guard with fallback to `.disputes` or `.data`).
 
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
