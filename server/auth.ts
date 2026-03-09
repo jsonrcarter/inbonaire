@@ -4,11 +4,25 @@ import { Express, Request, Response } from "express";
 import session from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
+import { z } from "zod";
 import { storage } from "./storage";
 import { User as SelectUser, isProfileNumberReserved, isValidProfileNumber } from "@shared/schema";
 import { verifyFirebaseToken } from "./firebase";
 import { logger } from "./logger";
 import { sendPasswordResetEmail } from "./gmail";
+
+const registerSchema = z.object({
+  username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_.-]+$/, 'Username may only contain letters, numbers, underscores, dots, and hyphens'),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  fullName: z.string().max(100).optional(),
+  phoneNumber: z.string().max(20).optional(),
+});
+
+const loginSchema = z.object({
+  username: z.string().min(1, 'Username or email is required'),
+  password: z.string().min(1, 'Password is required'),
+});
 
 function generateResetToken(): string {
   return randomBytes(32).toString('hex');
@@ -134,6 +148,13 @@ export function setupAuth(app: Express) {
 
   app.post("/api/register", async (req, res, next) => {
     try {
+      // Validate required fields
+      const parseResult = registerSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        const firstError = parseResult.error.errors[0];
+        return res.status(400).send(firstError.message);
+      }
+
       // Check username existence
       const existingUsername = await storage.getUserByUsername(req.body.username);
       if (existingUsername) {
@@ -257,6 +278,10 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
+    const parseResult = loginSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({ error: parseResult.error.errors[0].message });
+    }
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
       if (!user) return res.status(401).send(info?.message || "Authentication failed");
@@ -569,7 +594,7 @@ export function setupAuth(app: Express) {
 
       // Check if user already has an unexpired reset token
       if (user.resetPasswordToken && user.resetPasswordExpiry && new Date(user.resetPasswordExpiry) > new Date()) {
-        const host = req.get('host') || 'localhost:5000';
+        const host = req.get('host') || process.env.APP_URL || 'inbonaire.com';
         const protocol = req.protocol || 'https';
         const resetUrl = `${protocol}://${host}/reset-password?token=${user.resetPasswordToken}`;
         
@@ -589,7 +614,7 @@ export function setupAuth(app: Express) {
       await storage.setResetPasswordToken(user.id, resetToken, resetExpiry);
 
       // Build reset URL - use the host from request for proper URL generation
-      const host = req.get('host') || 'localhost:5000';
+      const host = req.get('host') || process.env.APP_URL || 'inbonaire.com';
       const protocol = req.protocol || 'https';
       const resetUrl = `${protocol}://${host}/reset-password?token=${resetToken}`;
       
