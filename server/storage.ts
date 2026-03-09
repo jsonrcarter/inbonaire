@@ -3574,8 +3574,9 @@ export class MemStorage implements IStorage {
       userId: walletTransactions.userId,
       amount: walletTransactions.amount,
       type: walletTransactions.type,
-      status: walletTransactions.status,
       description: walletTransactions.description,
+      balanceBefore: walletTransactions.balanceBefore,
+      balanceAfter: walletTransactions.balanceAfter,
       createdAt: walletTransactions.createdAt,
       username: users.username
     })
@@ -9111,7 +9112,7 @@ export class DatabaseStorage implements IStorage {
     const totalOrders = await db.select({ count: sql<number>`count(*)` }).from(orders);
     
     const totalRevenue = await db.select({
-      sum: sql<number>`COALESCE(SUM(total), 0)`
+      sum: sql<number>`COALESCE(SUM(${orders.totalAmount}), 0)`
     }).from(orders).where(eq(orders.paymentStatus, 'PAID'));
     
     const totalWalletBalance = await db.select({

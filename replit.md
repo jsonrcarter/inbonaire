@@ -71,6 +71,8 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Gallery Images**: management-tabs.tsx photo gallery now renders actual `business.galleryImages` (or `business.photos`) instead of hardcoded Unsplash placeholder images.
 -   **Ads Pricing Constants**: Banner ad prices in ads-tab.tsx extracted to named `BANNER_AD_PLANS` constant (Daily $5.50, Weekly $17.50, Monthly $40.00).
 -   **Admin Dashboard Fix**: Fixed `disputesOverview.filter is not a function` crash (API returns paginated object; added Array.isArray guard with fallback to `.disputes` or `.data`).
+-   **Events Page Fix**: Fixed `happyHourEvents.map is not a function` crash — corrected query key from `/api/happy-hours` (plural, wrong) to `/api/happy-hour` (singular, correct); added Array.isArray guard as extra protection.
+-   **DB Tables Created**: Added missing `ad_campaigns` and `challenges` tables to the PostgreSQL database (schema existed but tables were not pushed); reduced Firestore sync errors from 5 to 4.
 
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.

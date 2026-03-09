@@ -126,7 +126,7 @@ export default function EventsPage() {
   const { data: apiEvents } = useQuery<any[]>({ queryKey: ['/api/events'] });
   const { data: apiChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
   const { data: apiFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
-  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hours'] });
+  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
   const { data: favorites = [] } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
 
   const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
@@ -410,7 +410,7 @@ export default function EventsPage() {
     return R * c;
   };
 
-  const happyHourEvents = happyHourListings;
+  const happyHourEvents = Array.isArray(happyHourListings) ? happyHourListings : [];
 
   const friendsList = (apiFriends || []).map((f: any) => ({
     id: f.id,
