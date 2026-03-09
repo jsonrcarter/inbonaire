@@ -1,11 +1,15 @@
 import { CheckCircle, Clock, ChefHat, Package, ShoppingBag, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
 
 interface OrderStatusTrackerProps {
   status: string;
+  orderId?: number;
   orderType?: string;
   estimatedPickupTime?: string;
   className?: string;
+  pollingInterval?: number;
+  onStatusUpdate?: (newStatus: string) => void;
 }
 
 const ORDER_STATUSES = [
@@ -16,7 +20,34 @@ const ORDER_STATUSES = [
   { key: 'COMPLETED', label: 'Picked Up', icon: ShoppingBag },
 ];
 
-export function OrderStatusTracker({ status, orderType, estimatedPickupTime, className }: OrderStatusTrackerProps) {
+export function OrderStatusTracker({ status: initialStatus, orderId, orderType, estimatedPickupTime, className, pollingInterval = 10000, onStatusUpdate }: OrderStatusTrackerProps) {
+  const [status, setStatus] = useState(initialStatus);
+
+  useEffect(() => {
+    setStatus(initialStatus);
+  }, [initialStatus]);
+
+  useEffect(() => {
+    if (!orderId || status === 'COMPLETED' || status === 'CANCELLED') return;
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/orders/${orderId}`);
+        if (res.ok) {
+          const order = await res.json();
+          if (order.status && order.status !== status) {
+            setStatus(order.status);
+            onStatusUpdate?.(order.status);
+          }
+        }
+      } catch {
+      }
+    };
+
+    const interval = setInterval(poll, pollingInterval);
+    return () => clearInterval(interval);
+  }, [orderId, status, pollingInterval, onStatusUpdate]);
+
   if (status === 'CANCELLED') {
     return (
       <div className={cn("p-4 bg-red-50 dark:bg-red-950/30 rounded-lg border border-red-200 dark:border-red-800", className)}>

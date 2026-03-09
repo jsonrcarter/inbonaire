@@ -238,14 +238,16 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       return;
     }
 
+    const primaryImage = formData.imageUrls.length > 0 ? formData.imageUrls[0] : null;
     const payload: any = {
       businessId,
       name: formData.name.trim(),
       description: formData.description.trim(),
       price: formData.price,
       category: formData.category || "General",
-      imageUrl: formData.imageUrls.length > 0 ? formData.imageUrls[0] : null,
+      imageUrl: primaryImage,
       imageUrls: formData.imageUrls,
+      photoUrl: primaryImage,
       isAvailable: formData.isAvailable
     };
 

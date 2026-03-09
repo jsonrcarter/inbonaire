@@ -10,7 +10,7 @@ import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck, MapPin } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -353,7 +353,7 @@ export default function FoodPage() {
 
           {promotionalAds.length > 0 && (
             <section className="mt-4 mb-6">
-              <div className="relative overflow-hidden rounded-xl bg-muted aspect-[2/1]">
+              <div className="relative overflow-hidden rounded-xl bg-muted aspect-[2/1]" style={{ minHeight: '180px' }}>
                 <div className="flex transition-transform duration-500 ease-in-out">
                   {promotionalAds.map((ad: any) => (
                     <div key={ad.id} className="min-w-full relative">

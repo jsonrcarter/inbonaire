@@ -531,6 +531,7 @@ export function ConsumerProfileEditor({
       await apiRequest("PATCH", `/api/user/profile`, {
         fullName,
         bio,
+        ...(location && { location }),
         ...(dateOfBirth && { dateOfBirth }),
       });
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });

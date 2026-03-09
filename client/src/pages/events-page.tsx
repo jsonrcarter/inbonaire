@@ -29,7 +29,7 @@ import {
   Compass,
   Pencil,
   Loader2,
-  Save
+  LayoutGrid
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -48,7 +48,6 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
 import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
 import { ToursAttractionsTab } from "@/components/events/ToursAttractionsTab";
@@ -60,6 +59,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { calculateOnlineFee } from "@shared/pricing";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
+import { RestaurantMap } from "@/components/restaurant-map";
 
 export default function EventsPage() {
   const { t } = useLanguage();
@@ -122,6 +122,15 @@ export default function EventsPage() {
     ticketLink: string;
     price: string;
   }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', ticketLink: '', price: '0' });
+
+  const { data: apiEvents } = useQuery<any[]>({ queryKey: ['/api/events'] });
+  const { data: apiChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
+  const { data: apiFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
+  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hours'] });
+  const { data: favorites = [] } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
+
+  const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
+  const isRestaurantOwner = user?.role === 'BUSINESS' && user?.businessType === 'restaurant';
 
   useSwipeRegistration({
     type: 'event-tab',
@@ -421,15 +430,42 @@ export default function EventsPage() {
     navigate(`/chat?userId=${friendId}`);
   };
 
-  const handleToggleFavorite = (id: number) => {
-    toast({
-      title: "Favorites Updated",
-      description: "Event added to your favorites",
-    });
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      const isFav = favorites.some((f: any) => f.businessId === businessId);
+      if (isFav) {
+        await apiRequest("DELETE", `/api/favorites/${businessId}`);
+      } else {
+        await apiRequest("POST", "/api/favorites", { businessId });
+      }
+      return { businessId, wasFavorite: isFav };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
+      toast({
+        title: data.wasFavorite ? "Removed from Favorites" : "Added to Favorites",
+        description: data.wasFavorite ? "Event removed from your favorites" : "Event added to your favorites",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update favorites",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleToggleFavorite = (businessId: number) => {
+    if (!user) {
+      toast({ title: "Login Required", description: "Please log in to manage favorites.", variant: "destructive" });
+      return;
+    }
+    toggleFavoriteMutation.mutate(businessId);
   };
 
   const handleInviteFriends = async (event: any) => {
-    const shareUrl = `https://app.inbonaire.com/events/${event.id}`;
+    const shareUrl = `${window.location.origin}/events/${event.id}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -576,12 +612,41 @@ export default function EventsPage() {
     }
   });
 
+  const sendInvitesMutation = useMutation({
+    mutationFn: async (friendIds: number[]) => {
+      const results = await Promise.all(
+        friendIds.map(friendId =>
+          apiRequest("POST", "/api/messages", {
+            recipientId: friendId,
+            content: `You're invited to: ${selectedEventTitle}! Check it out on inBonaire.`,
+          }).then(r => r.json())
+        )
+      );
+      return results;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Invites Sent!",
+        description: `Sent invites to ${selectedFriends.length} friends`,
+      });
+      setShowInviteDialog(false);
+      setSelectedFriends([]);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send some invites. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSendInvites = () => {
-    toast({
-      title: "Invites Sent!",
-      description: `Sent invites to ${selectedFriends.length} friends`,
-    });
-    setShowInviteDialog(false);
+    if (selectedFriends.length === 0) {
+      toast({ title: "No friends selected", description: "Please select at least one friend to invite.", variant: "destructive" });
+      return;
+    }
+    sendInvitesMutation.mutate(selectedFriends);
   };
 
   const toggleFriendSelection = (friendId: number) => {
@@ -1531,10 +1596,14 @@ export default function EventsPage() {
               <Button 
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
                 onClick={handleSendInvites}
-                disabled={selectedFriends.length === 0}
+                disabled={selectedFriends.length === 0 || sendInvitesMutation.isPending}
               >
-                <MessageSquare className="h-4 w-4 mr-2" />
-                Send Invites ({selectedFriends.length})
+                {sendInvitesMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <MessageSquare className="h-4 w-4 mr-2" />
+                )}
+                {sendInvitesMutation.isPending ? 'Sending...' : `Send Invites (${selectedFriends.length})`}
               </Button>
             </div>
           </div>

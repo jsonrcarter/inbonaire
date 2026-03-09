@@ -56,7 +56,8 @@ import {
   Activity,
   QrCode,
   Download,
-  Copy
+  Copy,
+  Loader2
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
@@ -1024,19 +1025,7 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="reviews">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{t('business.dashboard.reviewsRatings', 'Reviews & Ratings')}</CardTitle>
-                        <CardDescription>{t('business.dashboard.manageCustomerFeedback', 'Manage customer feedback')}</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="text-center py-12 text-muted-foreground">
-                          <Star className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noReviewsYet', 'No Reviews Yet')}</h3>
-                          <p className="text-sm">{t('business.dashboard.reviewsWillAppear', 'Customer reviews will appear here')}</p>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <BusinessReviewsPanel businessId={business?.id} />
                   </TabsContent>
 
                   <TabsContent value="bookings">
@@ -1044,19 +1033,7 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="insights">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</CardTitle>
-                        <CardDescription>{t('business.dashboard.understandBehavior', 'Understand your customer behavior')}</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="text-center py-12 text-muted-foreground">
-                          <BarChart3 className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noDataAvailable', 'No Data Available')}</h3>
-                          <p className="text-sm">{t('business.dashboard.insightsWillAppear', 'Insights will appear as you get more customers')}</p>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <BusinessCustomerInsightsPanel businessId={business?.id} />
                   </TabsContent>
 
                 </Tabs>
@@ -1242,6 +1219,236 @@ export default function BusinessDashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function BusinessReviewsPanel({ businessId }: { businessId?: number }) {
+  const { t } = useLanguage();
+  const { toast } = useToast();
+
+  const { data: reviews = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/businesses', businessId, 'reviews'],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/businesses/${businessId}/reviews`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const avgRating = reviews.length > 0
+    ? (reviews.reduce((sum: number, r: any) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1)
+    : "0.0";
+
+  const ratingDistribution = [5, 4, 3, 2, 1].map(star => ({
+    star,
+    count: reviews.filter((r: any) => Math.round(Number(r.rating)) === star).length,
+  }));
+
+  const respondMutation = useMutation({
+    mutationFn: async ({ reviewId, response }: { reviewId: number; response: string }) => {
+      return apiRequest("POST", `/api/reviews/${reviewId}/respond`, { response });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', businessId, 'reviews'] });
+      toast({ title: t('business.dashboard.responseSaved', 'Response saved') });
+    },
+    onError: () => {
+      toast({ title: t('business.dashboard.failedSaveResponse', 'Failed to save response'), variant: "destructive" });
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('business.dashboard.reviewsRatings', 'Reviews & Ratings')}</CardTitle>
+        <CardDescription>{t('business.dashboard.manageCustomerFeedback', 'Manage customer feedback')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-20 bg-muted rounded animate-pulse" />
+            ))}
+          </div>
+        ) : reviews.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Star className="h-16 w-16 mx-auto mb-4 opacity-50" />
+            <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noReviewsYet', 'No Reviews Yet')}</h3>
+            <p className="text-sm">{t('business.dashboard.reviewsWillAppear', 'Customer reviews will appear here')}</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-6 p-4 bg-muted/30 rounded-lg">
+              <div className="text-center">
+                <p className="text-4xl font-bold">{avgRating}</p>
+                <div className="flex items-center gap-1 mt-1">
+                  {[1, 2, 3, 4, 5].map(s => (
+                    <Star key={s} className={`h-4 w-4 ${s <= Math.round(Number(avgRating)) ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground/30'}`} />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">{reviews.length} {t('business.dashboard.reviews', 'reviews')}</p>
+              </div>
+              <div className="flex-1 space-y-1">
+                {ratingDistribution.map(({ star, count }) => (
+                  <div key={star} className="flex items-center gap-2">
+                    <span className="text-xs w-3">{star}</span>
+                    <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                    <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-yellow-500 rounded-full"
+                        style={{ width: `${reviews.length > 0 ? (count / reviews.length) * 100 : 0}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-muted-foreground w-6 text-right">{count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {reviews.map((review: any) => (
+                <div key={review.id} className="p-4 border rounded-lg space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="flex">
+                        {[1, 2, 3, 4, 5].map(s => (
+                          <Star key={s} className={`h-4 w-4 ${s <= (Number(review.rating) || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground/30'}`} />
+                        ))}
+                      </div>
+                      <span className="text-sm font-medium">{review.userName || review.fullName || 'Customer'}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {review.createdAt ? format(new Date(review.createdAt), 'MMM dd, yyyy') : ''}
+                    </span>
+                  </div>
+                  {review.comment && <p className="text-sm text-muted-foreground">{review.comment}</p>}
+                  {review.businessResponse && (
+                    <div className="ml-4 pl-3 border-l-2 border-primary/30 text-sm">
+                      <p className="font-medium text-xs text-primary">{t('business.dashboard.yourResponse', 'Your Response')}</p>
+                      <p className="text-muted-foreground">{review.businessResponse}</p>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BusinessCustomerInsightsPanel({ businessId }: { businessId?: number }) {
+  const { t } = useLanguage();
+
+  const { data: orders = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/business/orders', businessId, 'insights'],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/orders/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const totalRevenue = orders.reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+  const totalOrders = orders.length;
+  const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+
+  const customerMap = new Map<string, { count: number; totalSpent: number; name: string }>();
+  orders.forEach((o: any) => {
+    const cid = String(o.customerId || o.userId || 'unknown');
+    const existing = customerMap.get(cid) || { count: 0, totalSpent: 0, name: o.customerName || `Customer #${cid}` };
+    existing.count += 1;
+    existing.totalSpent += Number(o.total) || Number(o.totalAmount) || 0;
+    customerMap.set(cid, existing);
+  });
+
+  const topCustomers = Array.from(customerMap.entries())
+    .sort((a, b) => b[1].totalSpent - a[1].totalSpent)
+    .slice(0, 10);
+
+  const repeatCustomers = Array.from(customerMap.values()).filter(c => c.count > 1).length;
+  const uniqueCustomers = customerMap.size;
+
+  const last30Days = orders.filter((o: any) => {
+    try {
+      return new Date(o.createdAt || o.orderDate) > subDays(new Date(), 30);
+    } catch { return false; }
+  }).length;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</CardTitle>
+        <CardDescription>{t('business.dashboard.understandBehavior', 'Understand your customer behavior')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-16 bg-muted rounded animate-pulse" />
+            ))}
+          </div>
+        ) : totalOrders === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <BarChart3 className="h-16 w-16 mx-auto mb-4 opacity-50" />
+            <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noDataAvailable', 'No Data Available')}</h3>
+            <p className="text-sm">{t('business.dashboard.insightsWillAppear', 'Insights will appear as you get more customers')}</p>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <div className="p-4 rounded-lg border text-center">
+                <p className="text-2xl font-bold">{uniqueCustomers}</p>
+                <p className="text-xs text-muted-foreground">{t('business.dashboard.overview.uniqueCustomers', 'Unique Customers')}</p>
+              </div>
+              <div className="p-4 rounded-lg border text-center">
+                <p className="text-2xl font-bold">{repeatCustomers}</p>
+                <p className="text-xs text-muted-foreground">{t('business.dashboard.repeatCustomers', 'Repeat Customers')}</p>
+              </div>
+              <div className="p-4 rounded-lg border text-center">
+                <p className="text-2xl font-bold">${avgOrderValue.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">{t('business.dashboard.overview.avgOrderValue', 'Avg Order Value')}</p>
+              </div>
+              <div className="p-4 rounded-lg border text-center">
+                <p className="text-2xl font-bold">{last30Days}</p>
+                <p className="text-xs text-muted-foreground">{t('business.dashboard.ordersLast30Days', 'Orders (Last 30 Days)')}</p>
+              </div>
+            </div>
+
+            {topCustomers.length > 0 && (
+              <div>
+                <h4 className="font-medium mb-3">{t('business.dashboard.topCustomers', 'Top Customers')}</h4>
+                <div className="border rounded-lg overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50 border-b">
+                      <tr>
+                        <th className="text-left p-3 font-medium">{t('business.dashboard.orders.customer', 'Customer')}</th>
+                        <th className="text-left p-3 font-medium">{t('business.dashboard.overview.totalOrders', 'Total Orders')}</th>
+                        <th className="text-left p-3 font-medium">{t('business.dashboard.totalSpent', 'Total Spent')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {topCustomers.map(([id, data]) => (
+                        <tr key={id}>
+                          <td className="p-3">{data.name}</td>
+                          <td className="p-3">{data.count}</td>
+                          <td className="p-3 font-medium">${data.totalSpent.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

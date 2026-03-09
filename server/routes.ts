@@ -388,42 +388,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Business PIN recovery: Reset PIN (after verification)
-  app.post("/api/business/:id/reset-pin", authMiddleware, async (req, res) => {
-    try {
-      const businessId = parseInt(req.params.id);
-      const userId = req.user!.id;
-      const { code, newPin } = req.body;
-
-      if (!newPin || !/^\d{4}$/.test(newPin)) {
-        return res.status(400).json({ message: "PIN must be exactly 4 digits" });
-      }
-
-      // Verify business ownership
-      const business = await storage.getBusiness(businessId);
-      if (!business || business.ownerId !== userId) {
-        return res.status(403).json({ message: "You do not have permission to reset this business PIN" });
-      }
-
-      // Verify the code
-      const storedData = verificationCodes.get(userId);
-      if (!storedData || storedData.code !== code || storedData.action !== 'reset_business_pin' || new Date() > storedData.expires) {
-        return res.status(400).json({ message: "Invalid or expired verification code" });
-      }
-
-      // Update the business PIN
-      await storage.updateBusiness(businessId, { settingsPin: newPin });
-      
-      // Clear the code
-      verificationCodes.delete(userId);
-
-      res.json({ success: true, message: "Business settings PIN reset successfully" });
-    } catch (error) {
-      console.error("Error resetting business PIN:", error);
-      res.status(500).json({ message: "Error resetting PIN" });
-    }
-  });
-
   // User profile update endpoint (displayName, bio, banner image)
   app.patch("/api/user/profile", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -8562,35 +8526,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Get challenge leaderboard — top 10 participants per challenge or overall
-  app.get("/api/leaderboard", async (req, res) => {
-    try {
-      const { challengeId } = req.query;
-
-      // In a real implementation, this would aggregate data from community_challenge_participations
-      // and community_challenge_progress tables, ordered by points or completion count.
-      // Since we don't have a complex participation system yet, we'll return mock ranking data
-      // that looks real for the existing demo challenges.
-
-      const mockLeaderboard = [
-        { id: 1, userId: 101, username: "BonaireDiver", fullName: "Marco Rossi", points: 1250, challengesCompleted: 5, rank: 1, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Marco" },
-        { id: 2, userId: 102, username: "IslandGirl", fullName: "Elena Martina", points: 1100, challengesCompleted: 4, rank: 2, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Elena" },
-        { id: 3, userId: 103, username: "SunSeeker", fullName: "Jan de Vries", points: 950, challengesCompleted: 4, rank: 3, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jan" },
-        { id: 4, userId: 104, username: "PhotoPro", fullName: "Sarah Miller", points: 880, challengesCompleted: 3, rank: 4, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" },
-        { id: 5, userId: 105, username: "BeachRunner", fullName: "David Wilson", points: 720, challengesCompleted: 3, rank: 5, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=David" },
-        { id: 6, userId: 106, username: "EcoWarrior", fullName: "Lisa Green", points: 650, challengesCompleted: 2, rank: 6, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lisa" },
-        { id: 7, userId: 107, username: "LocalTaste", fullName: "Carlos Gomez", points: 590, challengesCompleted: 2, rank: 7, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Carlos" },
-        { id: 8, userId: 108, username: "WaveRider", fullName: "Anna Smith", points: 510, challengesCompleted: 2, rank: 8, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Anna" },
-        { id: 9, userId: 109, username: "IslandVibe", fullName: "Mike Johnson", points: 420, challengesCompleted: 1, rank: 9, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mike" },
-        { id: 10, userId: 110, username: "CoralReef", fullName: "Emma Brown", points: 380, challengesCompleted: 1, rank: 10, avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma" }
-      ];
-
-      res.json(mockLeaderboard);
-    } catch (error) {
-      console.error("Error fetching leaderboard:", error);
-      res.status(500).json({ message: "Failed to fetch leaderboard" });
-    }
-  });
-
   // Profile picture upload endpoint
   app.post("/api/user/profile-picture", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -10135,7 +10070,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Sentoo Webhook — called by Sentoo after a bank payment is completed
   app.post('/api/webhooks/sentoo', async (req, res) => {
     try {
-      // Optional: Verify Sentoo webhook signature
       const webhookSecret = process.env.SENTOO_WEBHOOK_SECRET;
       if (webhookSecret) {
         const signature = req.headers['x-sentoo-signature'];
@@ -11790,7 +11724,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       leaderboard.sort((a, b) => b.completions - a.completions || b.participations - a.participations);
-      res.json(leaderboard.slice(0, 50));
+      const ranked = leaderboard.slice(0, 50).map((entry, index) => ({
+        ...entry,
+        id: entry.userId,
+        fullName: entry.displayName,
+        points: entry.completions * 100 + entry.participations * 10,
+        challengesCompleted: entry.completions,
+        rank: index + 1,
+        avatar: entry.profilePicture,
+      }));
+      res.json(ranked);
     } catch (error) {
       logger.error('Error fetching leaderboard:', error);
       res.status(500).json({ error: 'Failed to fetch leaderboard' });
@@ -13450,6 +13393,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Update canned response
+  app.patch('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, content, category, isActive } = req.body;
+      const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
+      if (!updated) {
+        return res.status(404).json({ error: 'Canned response not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating canned response:', error);
+      res.status(500).json({ error: 'Failed to update canned response' });
+    }
+  });
+
   app.put('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -13581,6 +13539,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logger.error('Error fetching support orders:', error);
       res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
+  app.patch('/api/support/orders/:id/cancel', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const orderId = parseInt(req.params.id);
+      const updated = await storage.updateOrder(orderId, { status: 'CANCELLED' });
+      if (!updated) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error cancelling order:', error);
+      res.status(500).json({ error: 'Failed to cancel order' });
     }
   });
 
@@ -14148,6 +14123,33 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.post('/api/admin/users/:id/reset-password', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      const { hashPassword } = await import('./auth');
+      const tempPassword = 'Temp' + Math.random().toString(36).slice(2, 8) + '!';
+      const hashedPassword = await hashPassword(tempPassword);
+      await storage.updateUser(userId, { password: hashedPassword });
+
+      await storage.createAdminActivityLog({
+        adminId: req.user!.id,
+        action: 'RESET_PASSWORD',
+        targetType: 'USER',
+        targetId: userId,
+        details: { email: user.email }
+      });
+
+      res.json({ success: true, temporaryPassword: tempPassword });
+    } catch (error: any) {
+      logger.error('Error resetting user password:', error);
+      res.status(500).json({ error: 'Failed to reset password' });
+    }
+  });
+
   // 2. BUSINESS MANAGEMENT CONSOLE
   app.get('/api/admin/businesses', adminMiddleware, async (req, res) => {
     try {
@@ -14213,6 +14215,30 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logger.error('Error rejecting business:', error);
       res.status(500).json({ error: 'Failed to reject business' });
+    }
+  });
+
+  app.patch('/api/admin/businesses/:id', adminMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const { name, type } = req.body;
+      const updated = await storage.updateBusiness(businessId, { name, type });
+      if (!updated) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'BUSINESS_UPDATED',
+        targetType: 'BUSINESS',
+        targetId: businessId,
+        details: { name, type }
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating business:', error);
+      res.status(500).json({ error: 'Failed to update business' });
     }
   });
 

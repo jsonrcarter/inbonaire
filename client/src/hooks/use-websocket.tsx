@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react';
 
 interface WebSocketMessage {
   type: string;
@@ -8,18 +8,22 @@ interface WebSocketMessage {
   eventType?: string;
 }
 
+type MessageHandler = (message: WebSocketMessage) => void;
+
 interface WebSocketContextType {
   isConnected: boolean;
   sendMessage: (message: any) => void;
   lastMessage: WebSocketMessage | null;
   connectionStatus: 'connecting' | 'connected' | 'disconnected' | 'error';
+  subscribe: (type: string, handler: MessageHandler) => () => void;
 }
 
 const defaultContext: WebSocketContextType = {
   isConnected: false,
   sendMessage: () => {},
   lastMessage: null,
-  connectionStatus: 'disconnected'
+  connectionStatus: 'disconnected',
+  subscribe: () => () => {},
 };
 
 const WebSocketContext = createContext<WebSocketContextType>(defaultContext);
@@ -36,6 +40,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttempts = useRef(0);
   const maxReconnectAttempts = 5;
+  const subscribersRef = useRef<Map<string, Set<MessageHandler>>>(new Map());
 
   const connect = () => {
     try {
@@ -56,6 +61,12 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         try {
           const message = JSON.parse(event.data);
           setLastMessage(message);
+          if (message.type) {
+            const handlers = subscribersRef.current.get(message.type);
+            if (handlers) {
+              handlers.forEach(handler => handler(message));
+            }
+          }
         } catch (error) {
           console.error('Failed to parse WebSocket message:', error);
         }
@@ -86,6 +97,22 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     }
   };
 
+  const subscribe = useCallback((type: string, handler: MessageHandler) => {
+    if (!subscribersRef.current.has(type)) {
+      subscribersRef.current.set(type, new Set());
+    }
+    subscribersRef.current.get(type)!.add(handler);
+    return () => {
+      const handlers = subscribersRef.current.get(type);
+      if (handlers) {
+        handlers.delete(handler);
+        if (handlers.size === 0) {
+          subscribersRef.current.delete(type);
+        }
+      }
+    };
+  }, []);
+
   const sendMessage = (message: any) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       try {
@@ -115,7 +142,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     isConnected,
     sendMessage,
     lastMessage,
-    connectionStatus
+    connectionStatus,
+    subscribe
   };
 
   return (

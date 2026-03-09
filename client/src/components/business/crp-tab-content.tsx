@@ -39,7 +39,7 @@ export function CRPTabContent({ businessAccount }: CRPTabContentProps) {
         <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-primary/20 p-8 bg-muted/30">
           <div className="absolute top-0 right-0 p-4">
             <Badge variant="outline" className="bg-background/50 backdrop-blur-sm border-primary/20">
-              Target Release: Q2 2024
+              Target Release: Q3 2025
             </Badge>
           </div>
           

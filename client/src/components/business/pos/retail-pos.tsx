@@ -45,7 +45,8 @@ import {
   Barcode,
   Scale,
   Tag,
-  Package
+  Package,
+  QrCode
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -109,19 +110,6 @@ const weighableCategories = [
   { id: "bulk", name: "Bulk Items", icon: "⚖️" }
 ];
 
-const mockProducts: RetailProduct[] = [
-  { id: "prod-001", name: "Coca Cola 330ml", price: 1.50, category: "beverages", barcode: "5000112548167", sku: "COKE-330", stock: 150, brand: "Coca Cola", scannable: true },
-  { id: "prod-002", name: "Lay's Classic Chips 150g", price: 2.99, category: "snacks", barcode: "0028400064774", sku: "LAYS-150", stock: 85, brand: "Lay's", onSale: true, salePrice: 2.49, scannable: true },
-  { id: "prod-003", name: "Wonder Bread White 680g", price: 3.25, category: "bakery", barcode: "0063211025109", sku: "WB-680", stock: 42, brand: "Wonder Bread", scannable: true },
-  { id: "prod-004", name: "Tide Detergent 2L", price: 8.99, category: "household", barcode: "0037000302261", sku: "TIDE-2L", stock: 28, brand: "Tide", scannable: true },
-  { id: "prod-005", name: "iPhone Charger Cable", price: 19.99, category: "electronics", barcode: "0190199534377", sku: "IPHONE-CABLE", stock: 15, brand: "Apple", onSale: true, salePrice: 14.99, scannable: true },
-  { id: "prod-006", name: "Advil Pain Relief 50ct", price: 7.49, category: "pharmacy", barcode: "0573301200500", sku: "ADVIL-50", stock: 67, brand: "Advil", scannable: true },
-  { id: "prod-007", name: "Milk Whole 1 Gallon", price: 3.79, category: "dairy", barcode: "0041303002124", sku: "MILK-GAL", stock: 38, brand: "Fresh Dairy", scannable: true },
-  { id: "fruit-001", name: "Bananas", price: 0.89, category: "fruits", sku: "BANANA-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 0.89, scannable: false },
-  { id: "fruit-002", name: "Apples - Red Delicious", price: 1.49, category: "fruits", sku: "APPLE-RED-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 1.49, scannable: false },
-  { id: "veg-001", name: "Potatoes - Russet", price: 0.99, category: "vegetables", sku: "POTATO-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 0.99, scannable: false },
-  { id: "veg-002", name: "Onions - Yellow", price: 1.19, category: "vegetables", sku: "ONION-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 1.19, scannable: false },
-];
 
 export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const { toast } = useToast();
@@ -152,15 +140,15 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     }
   }, [cart.length, showWeightDialog, showCheckout, showReceipt]);
 
-  const { data: products = mockProducts } = useQuery<RetailProduct[]>({
+  const { data: products = [] } = useQuery<RetailProduct[]>({
     queryKey: ['/api/business/products', business?.id],
     queryFn: async () => {
       const res = await fetch(`/api/business/${business?.id}/products`, { credentials: 'include' });
       if (!res.ok) {
-        return mockProducts;
+        return [];
       }
       const data = await res.json();
-      return Array.isArray(data) ? data : mockProducts;
+      return Array.isArray(data) ? data : [];
     },
     enabled: !!business?.id
   });

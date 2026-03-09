@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
@@ -343,8 +344,6 @@ export default function ServicesPage() {
     });
   }, [services, activeTab, activeSubTab, selectedCategory, budgetFilterActive, BUDGET_LIMIT, searchQuery]);
 
-  // Rentals no longer need filtering per spec - mock data is displayed directly
-
   // Check if service provider is verified
   const isVerified = (service: any) => {
     return service.verificationStatus === "VERIFIED";
@@ -426,9 +425,15 @@ export default function ServicesPage() {
 
     if (!selectedRental) return;
 
-    // In a real app, selectedRental would have an ownerId or businessId
-    // For this task, we use a fallback ID if not present
-    const recipientId = selectedRental.ownerId || selectedRental.businessId || 1;
+    const recipientId = selectedRental.ownerId || selectedRental.userId || selectedRental.businessId;
+    if (!recipientId) {
+      toast({
+        title: t('common.error'),
+        description: "Unable to contact this provider. No owner information available.",
+        variant: "destructive",
+      });
+      return;
+    }
     
     contactProviderMutation.mutate({
       recipientId,
@@ -1180,36 +1185,7 @@ export default function ServicesPage() {
             </Tabs>
           </div>
 
-          {/* Favorites Section - Visible only to logged-in users */}
-          {user && (
-            <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('services.favorites', 'Your Favorite Services')}</h2>
-              <div className="overflow-x-auto pb-2 -mx-4 px-4">
-                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                  {[
-                    { id: 301, name: "Zen Spa & Wellness", imageUrl: "/api/placeholder/100/100" },
-                    { id: 302, name: "QuickFix Home Repair", imageUrl: "/api/placeholder/100/100" }
-                  ].map((fav) => (
-                    <div
-                      key={fav.id}
-                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
-                      onClick={() => navigate(`/business/${fav.id}`)}
-                    >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border">
-                        <img
-                          src={fav.imageUrl}
-                          alt={fav.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-        </div>
+          </div>
       </div>
 
       {/* Back to top button */}

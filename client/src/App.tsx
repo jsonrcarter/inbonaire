@@ -97,6 +97,7 @@ import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
 import StartTabPage from '@/pages/start-tab-page';
 import WishlistPage from '@/pages/wishlist-page';
+import PoolJoinPage from '@/pages/pool-join-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -111,8 +112,13 @@ import { BusinessRoute } from "@/lib/business-route";
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   
   useEffect(() => {
+    if (user?.role === 'BUSINESS') {
+      navigate('/business-dashboard', { replace: true });
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const tab = params.get('tab');
     const tabMap: Record<string, string> = {
@@ -125,7 +131,7 @@ function DashboardRedirect() {
     };
     const newTab = tab ? (tabMap[tab] || 'dashboard') : 'dashboard';
     navigate(`/profile?tab=${newTab}`, { replace: true });
-  }, [navigate]);
+  }, [navigate, user]);
   
   return null;
 }
@@ -192,6 +198,7 @@ export default function App() {
                               <ProtectedRoute path="/my-people" component={MyPeoplePage} />
                               <ProtectedRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
+                              <Route path="/pool/:code" component={PoolJoinPage} />
                               <Route path="/start-tab/:businessId" component={StartTabPage} />
                               <Route path="/settings/theme" component={ThemeSettingsPage} />
                               <Route path="/settings/language" component={LanguageSettingsPage} />
@@ -205,7 +212,8 @@ export default function App() {
                               <AdminRoute path="/admin/credits" component={AdminCreditsPage} />
                               <AdminRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <AdminRoute path="/support-dashboard" component={SupportDashboardPage} />
-                              <ProtectedRoute path="/teams" component={TeamsDashboardPage} />
+                              <Route path="/pool/:code" component={EventsPage} />
+                              <BusinessRoute path="/teams" component={TeamsDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
                             <BottomNavigation />

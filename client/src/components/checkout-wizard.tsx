@@ -36,7 +36,7 @@ import {
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
   Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag,
-  MessageSquare, ChevronDown, ChevronUp
+  MessageSquare, ChevronDown, ChevronUp, Truck
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
 import { useMutation } from "@tanstack/react-query";
@@ -85,6 +85,7 @@ export interface BusinessCapabilities {
   enablePickup?: boolean;
   enableOnlineBooking?: boolean;
   enableMobileService?: boolean;
+  enableDelivery?: boolean;
   enableGifts?: boolean;
   onlineOrderingEnabled?: boolean;
   bookingFee?: number;
@@ -126,7 +127,7 @@ const calculateTransactionFee = (amount: number): number => {
   return calculateConsumerServiceFee(amount);
 };
 
-type OrderType = 'dine-in' | 'takeout' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
+type OrderType = 'dine-in' | 'takeout' | 'pickup' | 'delivery' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
 type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool' | 'tab';
 
 export function CheckoutWizard({
@@ -158,6 +159,7 @@ export function CheckoutWizard({
   const [bookingTime, setBookingTime] = useState<string>('');
   const [partySize, setPartySize] = useState<string>('2');
   const [serviceAddress, setServiceAddress] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<number | null>(null);
   
   // Pickup time slot state
@@ -442,6 +444,7 @@ export function CheckoutWizard({
       setBookingTime('');
       setPartySize('2');
       setServiceAddress('');
+      setDeliveryAddress('');
       setSelectedPaymentMethodId(null);
       setCustomerName(user?.fullName || user?.username || '');
       setCustomerPhone(user?.phoneNumber || '');
@@ -496,6 +499,7 @@ export function CheckoutWizard({
       types.push(
         { value: 'dine-in', label: 'Dine-In', icon: Store, available: !!capabilities.enableDineIn },
         { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
+        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { 
@@ -549,6 +553,9 @@ export function CheckoutWizard({
       return false;
     }
     if (orderType === 'mobile-service' && !serviceAddress.trim()) {
+      return false;
+    }
+    if (orderType === 'delivery' && !deliveryAddress.trim()) {
       return false;
     }
     if (orderType === 'gift' && !giftRecipient) {
@@ -623,7 +630,7 @@ export function CheckoutWizard({
   // Generate QR code when pool code is set
   useEffect(() => {
     if (poolCode && !poolQRCode) {
-      QRCode.toDataURL(`https://inbonaire.com/join-pool/${poolCode}`, { width: 200 })
+      QRCode.toDataURL(`${window.location.origin}/pool/${poolCode}`, { width: 200 })
         .then(url => setPoolQRCode(url))
         .catch(console.error);
     }
@@ -703,6 +710,7 @@ export function CheckoutWizard({
           case 'dine-in': return 'DINE_IN';
           case 'takeout': return 'PICKUP';
           case 'pickup': return 'PICKUP';
+          case 'delivery': return 'DELIVERY';
           case 'mobile-service': return 'SERVICE';
           default: return 'PICKUP';
         }
@@ -853,6 +861,7 @@ export function CheckoutWizard({
         bookingTime,
         partySize: orderType === 'dine-in' ? partySize : undefined,
         serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
+        deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
         // Pickup time info for pickup/takeout orders
         pickupTimeOption: (orderType === 'pickup' || orderType === 'takeout') ? pickupTimeOption : undefined,
         pickupDate: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled' ? (pickupDate || new Date()) : undefined,
@@ -1452,6 +1461,53 @@ TOTAL: ${formatCurrency(total)}
                             </Select>
                           </div>
                         )}
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {orderType === 'delivery' && (
+                    <Card className="mt-4 border-primary/20">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Truck className="h-4 w-4" />
+                          <span className="font-medium">Delivery Details</span>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="delivery-address">Delivery Address *</Label>
+                          <Textarea
+                            id="delivery-address"
+                            placeholder="Enter your full delivery address..."
+                            value={deliveryAddress}
+                            onChange={(e) => setDeliveryAddress(e.target.value)}
+                            rows={3}
+                            data-testid="input-delivery-address"
+                          />
+                        </div>
+                        {savedAddresses.length > 0 && (
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">Or use a saved address</Label>
+                            <div className="space-y-1">
+                              {savedAddresses.map((addr) => (
+                                <Button
+                                  key={addr.id}
+                                  variant={deliveryAddress === `${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}` ? 'default' : 'outline'}
+                                  size="sm"
+                                  className="w-full justify-start text-left h-auto py-2"
+                                  onClick={() => setDeliveryAddress(`${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}`)}
+                                >
+                                  <MapPin className="h-3 w-3 mr-2 flex-shrink-0" />
+                                  <span className="text-xs truncate">
+                                    {addr.addressLine1}{addr.addressLine2 ? `, ${addr.addressLine2}` : ''}, {addr.city}
+                                  </span>
+                                  {addr.isDefault && <Badge variant="secondary" className="ml-auto text-xs">Default</Badge>}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Delivery times may vary based on distance and order volume
+                        </p>
                       </CardContent>
                     </Card>
                   )}

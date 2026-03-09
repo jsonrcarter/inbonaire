@@ -120,6 +120,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: () => {
       queryClient.setQueryData(["/api/user"], null);
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      try {
+        localStorage.removeItem('inbonaire_theme');
+        localStorage.removeItem('inbonaire_language');
+        localStorage.removeItem('inbonaire_location');
+        localStorage.removeItem('inbonaire_cart');
+        localStorage.removeItem('inbonaire_recently_viewed');
+        localStorage.removeItem('inbonaire_open_tabs');
+      } catch (e) {}
       toast({
         title: "Signed out",
         description: "You have been successfully signed out.",

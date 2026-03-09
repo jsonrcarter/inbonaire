@@ -79,7 +79,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Receipt, ClipboardList, Store } from "lucide-react";
+import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone } from "lucide-react";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -116,6 +116,67 @@ interface BusinessCreditInfo {
   expiresAt: string | null;
   hasCredit: boolean;
   isExpired?: boolean;
+}
+
+function RetailPurchasesSection({ businessId }: { businessId?: number }) {
+  const { t } = useLanguage();
+
+  const { data: purchaseOrders = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/business/orders', businessId, 'purchases'],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/orders/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <ShoppingCart className="h-5 w-5 text-primary" />
+          <CardTitle>{t("business.dashboard.tabs.myPurchases", "My Purchases")}</CardTitle>
+        </div>
+        <CardDescription>Track and manage your business-related purchases</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-12 bg-muted rounded animate-pulse" />
+            ))}
+          </div>
+        ) : purchaseOrders.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <ShoppingCart className="h-12 w-12 mx-auto mb-3 opacity-20" />
+            <p>You haven't made any business purchases yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {purchaseOrders.slice(0, 10).map((order: any) => (
+              <div key={order.id} className="flex items-center justify-between p-3 border rounded-lg">
+                <div>
+                  <p className="font-medium text-sm">Order #{order.id}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
+                    {order.items?.length ? ` • ${order.items.length} items` : ''}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-medium">${(Number(order.total) || Number(order.totalAmount) || 0).toFixed(2)}</p>
+                  <Badge variant={order.status === 'COMPLETED' ? 'default' : 'secondary'} className="text-xs">
+                    {order.status || 'N/A'}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export function RetailDashboard({ businessAccount, business, initialTab = "overview" }: RetailDashboardProps) {
@@ -537,20 +598,7 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <ShoppingCart className="h-5 w-5 text-primary" />
-                  <CardTitle>{t("business.dashboard.tabs.myPurchases", "My Purchases")}</CardTitle>
-                </div>
-                <CardDescription>Track and manage your business-related purchases</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-center py-12 text-muted-foreground">
-                  You haven't made any business purchases yet.
-                </p>
-              </CardContent>
-            </Card>
+            <RetailPurchasesSection businessId={business?.id} />
 
             {/* Staff Management Section */}
             <Card>

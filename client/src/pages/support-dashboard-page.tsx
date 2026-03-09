@@ -49,7 +49,8 @@ import {
   Pencil,
   ChevronDown,
   FileText,
-  Package
+  Package,
+  XCircle
 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -169,6 +170,7 @@ export default function SupportDashboardPage() {
   const [newArticle, setNewArticle] = useState({ title: "", content: "", category: "GENERAL", isPublished: true });
   const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
   const [newCannedResponse, setNewCannedResponse] = useState({ title: "", content: "", category: "general" });
+  const [editingCanned, setEditingCanned] = useState<any | null>(null);
   const [editingArticle, setEditingArticle] = useState<KnowledgeBaseArticle | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [isOrderDetailOpen, setIsOrderDetailOpen] = useState(false);
@@ -366,6 +368,22 @@ export default function SupportDashboardPage() {
     }
   });
 
+  const updateCannedMutation = useMutation({
+    mutationFn: async ({ id, ...data }: { id: number; title: string; content: string; category: string }) => {
+      return await apiRequest('PATCH', `/api/support/canned-responses/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/canned-responses'] });
+      setEditingCanned(null);
+      setIsCannedDialogOpen(false);
+      setNewCannedResponse({ title: "", content: "", category: "general" });
+      toast({ title: "Canned response updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update canned response", variant: "destructive" });
+    }
+  });
+
   const deleteCannedMutation = useMutation({
     mutationFn: async (id: number) => {
       return await apiRequest('DELETE', `/api/support/canned-responses/${id}`);
@@ -376,6 +394,21 @@ export default function SupportDashboardPage() {
     },
     onError: () => {
       toast({ title: "Failed to delete canned response", variant: "destructive" });
+    }
+  });
+
+  const cancelOrderMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      return await apiRequest('PATCH', `/api/support/orders/${orderId}/cancel`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/orders'] });
+      setIsOrderDetailOpen(false);
+      setSelectedOrder(null);
+      toast({ title: "Order cancelled" });
+    },
+    onError: () => {
+      toast({ title: "Failed to cancel order", variant: "destructive" });
     }
   });
 
@@ -965,9 +998,23 @@ export default function SupportDashboardPage() {
                             <td className="p-3"><Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge></td>
                             <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
                             <td className="p-3">
-                              <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedOrder(order); setIsOrderDetailOpen(true); }} data-testid={`button-view-order-${order.id}`}>
-                                <Eye className="w-4 h-4" />
-                              </Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedOrder(order); setIsOrderDetailOpen(true); }} data-testid={`button-view-order-${order.id}`}>
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                                {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={(e) => { e.stopPropagation(); cancelOrderMutation.mutate(order.id); }}
+                                    disabled={cancelOrderMutation.isPending}
+                                    data-testid={`button-cancel-order-${order.id}`}
+                                  >
+                                    <XCircle className="w-4 h-4" />
+                                  </Button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1276,7 +1323,13 @@ export default function SupportDashboardPage() {
                     <Zap className="w-5 h-5" />
                     {t('support.cannedResponses', 'Canned Responses')}
                   </h2>
-                  <Dialog open={isCannedDialogOpen} onOpenChange={setIsCannedDialogOpen}>
+                  <Dialog open={isCannedDialogOpen} onOpenChange={(open) => {
+                    setIsCannedDialogOpen(open);
+                    if (!open) {
+                      setEditingCanned(null);
+                      setNewCannedResponse({ title: "", content: "", category: "general" });
+                    }
+                  }}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-create-canned">
                         <Plus className="w-4 h-4 mr-2" />
@@ -1285,7 +1338,7 @@ export default function SupportDashboardPage() {
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl">
                       <DialogHeader>
-                        <DialogTitle>{t('support.createCannedResponse', 'Create Canned Response')}</DialogTitle>
+                        <DialogTitle>{editingCanned ? t('support.editCannedResponse', 'Edit Canned Response') : t('support.createCannedResponse', 'Create Canned Response')}</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div>
@@ -1327,12 +1380,18 @@ export default function SupportDashboardPage() {
                           />
                         </div>
                         <Button
-                          onClick={() => createCannedMutation.mutate(newCannedResponse)}
-                          disabled={!newCannedResponse.title || !newCannedResponse.content || createCannedMutation.isPending}
+                          onClick={() => {
+                            if (editingCanned) {
+                              updateCannedMutation.mutate({ id: editingCanned.id, ...newCannedResponse });
+                            } else {
+                              createCannedMutation.mutate(newCannedResponse);
+                            }
+                          }}
+                          disabled={!newCannedResponse.title || !newCannedResponse.content || createCannedMutation.isPending || updateCannedMutation.isPending}
                           className="w-full"
                           data-testid="button-save-canned"
                         >
-                          {t('support.createResponse', 'Create Response')}
+                          {editingCanned ? t('support.updateResponse', 'Update Response') : t('support.createResponse', 'Create Response')}
                         </Button>
                       </div>
                     </DialogContent>
@@ -1353,15 +1412,30 @@ export default function SupportDashboardPage() {
                         <CardHeader>
                           <div className="flex items-center justify-between">
                             <Badge variant="outline">{response.category}</Badge>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => deleteCannedMutation.mutate(response.id)}
-                              data-testid={`button-delete-canned-${response.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => {
+                                  setEditingCanned(response);
+                                  setNewCannedResponse({ title: response.title, content: response.content, category: response.category });
+                                  setIsCannedDialogOpen(true);
+                                }}
+                                data-testid={`button-edit-canned-${response.id}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:text-destructive"
+                                onClick={() => deleteCannedMutation.mutate(response.id)}
+                                data-testid={`button-delete-canned-${response.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                           <CardTitle className="text-lg">{response.title}</CardTitle>
                         </CardHeader>
@@ -1456,6 +1530,21 @@ export default function SupportDashboardPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">Notes</p>
                   <p className="text-sm">{selectedOrder.notes}</p>
+                </div>
+              )}
+
+              {selectedOrder.status !== 'CANCELLED' && selectedOrder.status !== 'COMPLETED' && (
+                <div className="pt-2 border-t">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => cancelOrderMutation.mutate(selectedOrder.id)}
+                    disabled={cancelOrderMutation.isPending}
+                  >
+                    <XCircle className="w-4 h-4 mr-2" />
+                    {t('support.cancelOrder', 'Cancel Order')}
+                  </Button>
                 </div>
               )}
             </div>

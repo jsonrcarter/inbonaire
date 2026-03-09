@@ -5,7 +5,8 @@
  *   SENTOO_MERCHANT_KEY   — Bearer token from your Sentoo merchant dashboard
  *   SENTOO_MERCHANT_ID    — Merchant ID from Sentoo dashboard
  *   SENTOO_CALLBACK_URL   — Your app's Sentoo return URL, e.g. https://yourdomain.com/payment/bank-return
- *   SENTOO_WEBHOOK_SECRET — (Optional) Secret for verifying Sentoo webhook signatures
+ *   SENTOO_WEBHOOK_SECRET — (Optional) If set, webhook signature verification is enforced.
+ *                          When absent, webhooks are accepted without signature checks.
  *
  * Without these keys the client returns { configured: false } and the app shows a graceful fallback.
  */

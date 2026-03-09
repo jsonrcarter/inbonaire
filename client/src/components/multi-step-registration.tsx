@@ -48,7 +48,6 @@ import {
   X,
   CreditCard,
   Globe,
-  Palette,
   Eye,
   Sparkles
 } from "lucide-react";
@@ -75,7 +74,6 @@ const step2Schema = z.object({
   dateOfBirth: z.string().min(1, "Date of birth is required"),
   gender: z.enum(["male", "female", "other", "prefer-not-to-say"]),
   preferredLanguage: z.enum(["en", "es", "nl", "pt"]).default("en"),
-  themePreference: z.enum(["light", "dark", "system"]).default("light"),
 });
 
 // Step 3 Schema - Business Details (conditional)
@@ -150,7 +148,6 @@ export default function MultiStepRegistration({
       dateOfBirth: "",
       gender: "prefer-not-to-say",
       preferredLanguage: "en",
-      themePreference: "light",
     },
   });
 
@@ -540,40 +537,6 @@ export default function MultiStepRegistration({
                 )}
               />
 
-              {/* Theme Preference */}
-              <FormField
-                control={step2Form.control}
-                name="themePreference"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex items-center gap-2">
-                      <Palette className="h-4 w-4" />
-                      Theme Preference
-                    </FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="grid grid-cols-3 gap-4"
-                      >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="light" id="light" />
-                          <Label htmlFor="light">Light</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="dark" id="dark" />
-                          <Label htmlFor="dark">Dark</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="system" id="system" />
-                          <Label htmlFor="system">System</Label>
-                        </div>
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
             </form>
           </Form>
         );

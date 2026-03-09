@@ -131,22 +131,6 @@ const commonAddOns: AddOn[] = [
   { id: "addon-4", name: "Priority Scheduling", price: 10 },
 ];
 
-const mockServices: ServiceItem[] = [
-  { id: 1, name: "Full Body Massage", description: "Relaxing full body massage therapy", duration: 60, price: "75.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 20 },
-  { id: 2, name: "Haircut & Styling", description: "Professional haircut with styling", duration: 45, price: "45.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 15 },
-  { id: 3, name: "AC Repair", description: "Air conditioning repair and maintenance", duration: 120, price: "150.00", category: "repair", isActive: true, requiresPayment: false, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 30 },
-  { id: 4, name: "Deep House Cleaning", description: "Complete deep cleaning service", duration: 180, price: "200.00", category: "cleaning", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 0 },
-  { id: 5, name: "Business Consultation", description: "1-hour business strategy consultation", duration: 60, price: "120.00", category: "consulting", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: false },
-  { id: 6, name: "Computer Repair", description: "Hardware and software troubleshooting", duration: 90, price: "80.00", category: "tech", isActive: true, requiresPayment: false, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 25 },
-  { id: 7, name: "Manicure & Pedicure", description: "Complete nail care treatment", duration: 75, price: "55.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 15 },
-  { id: 8, name: "Personal Training Session", description: "One-on-one fitness training", duration: 60, price: "65.00", category: "health", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 10 },
-];
-
-const mockUpcomingBookings: Booking[] = [
-  { id: 1, customerName: "John Smith", customerPhone: "+1234567890", date: "2026-01-15", time: "10:00", status: "CONFIRMED", serviceName: "Full Body Massage" },
-  { id: 2, customerName: "Sarah Johnson", customerPhone: "+1234567891", date: "2026-01-15", time: "14:00", status: "PENDING", serviceName: "Haircut & Styling" },
-  { id: 3, customerName: "Mike Wilson", customerPhone: "+1234567892", date: "2026-01-16", time: "09:00", status: "CONFIRMED", serviceName: "AC Repair" },
-];
 
 export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const { toast } = useToast();

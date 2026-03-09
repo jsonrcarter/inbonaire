@@ -26,8 +26,7 @@ export function BusinessRoute({ component: Component, ...rest }: BusinessRoutePr
           return null;
         }
         
-        // If authenticated but not a business account, redirect to home
-        if (user.role !== "BUSINESS") {
+        if (user.role !== "BUSINESS" && user.role !== "MANAGER") {
           navigate("/");
           return null;
         }

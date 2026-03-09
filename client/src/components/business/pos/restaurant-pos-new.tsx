@@ -151,152 +151,6 @@ interface PaymentDialogProps {
   toast: ReturnType<typeof useToast>['toast'];
 }
 
-// ============================================================================
-// MOCK DATA (Will be replaced with API data)
-// ============================================================================
-
-const defaultMenuItems: MenuItem[] = [
-  { 
-    id: 1, 
-    name: 'Grilled Salmon', 
-    price: 24.99, 
-    category: 'seafood', 
-    description: 'Fresh salmon with lemon butter sauce and seasonal vegetables', 
-    imageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 2, 
-    name: 'Ribeye Steak', 
-    price: 29.99, 
-    category: 'mains', 
-    description: 'Prime cut 10oz ribeye with roasted vegetables and house sauce', 
-    imageUrl: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 3, 
-    name: 'Caesar Salad', 
-    price: 10.99, 
-    category: 'starters', 
-    description: 'Classic Caesar salad with our signature house dressing and croutons', 
-    imageUrl: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 4, 
-    name: 'Tropical Fruit Platter', 
-    price: 12.99, 
-    category: 'desserts', 
-    description: 'Selection of seasonal tropical fruits with honey yogurt dip', 
-    imageUrl: 'https://images.unsplash.com/photo-1478369402113-1fd53f17e8b4?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 5, 
-    name: 'Sparkling Water', 
-    price: 3.99, 
-    category: 'drinks', 
-    description: 'Refreshing sparkling mineral water with lime', 
-    imageUrl: 'https://images.unsplash.com/photo-1560526833-af3904596acb?w=500&auto=format',
-    syncedFromMainApp: true, 
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 6, 
-    name: 'Lobster Bisque', 
-    price: 16.99, 
-    category: 'starters', 
-    description: 'Creamy lobster soup with herb croutons and fresh chives', 
-    imageUrl: 'https://images.unsplash.com/photo-1594756202469-9ff9799b2e4e?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 7, 
-    name: 'Bonaire Seafood Pasta', 
-    price: 22.99, 
-    category: 'mains', 
-    description: 'Fresh pasta with local seafood in white wine sauce', 
-    imageUrl: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 8, 
-    name: 'Chicken Wings', 
-    price: 14.99, 
-    category: 'starters', 
-    description: 'Crispy buffalo wings with blue cheese dip and celery sticks', 
-    imageUrl: 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 9, 
-    name: 'Margherita Pizza', 
-    price: 18.99, 
-    category: 'mains', 
-    description: 'Classic Italian pizza with fresh mozzarella, tomato, and basil', 
-    imageUrl: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 10, 
-    name: 'Shrimp Cocktail', 
-    price: 19.99, 
-    category: 'seafood', 
-    description: 'Jumbo shrimp served chilled with spicy cocktail sauce', 
-    imageUrl: 'https://images.unsplash.com/photo-1565680018093-ebb6b9ab5460?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 11, 
-    name: 'Chocolate Lava Cake', 
-    price: 9.99, 
-    category: 'desserts', 
-    description: 'Warm chocolate cake with molten center and vanilla ice cream', 
-    imageUrl: 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 12, 
-    name: 'Mojito', 
-    price: 8.99, 
-    category: 'drinks', 
-    description: 'Fresh mint, lime, rum, and soda water - a Caribbean classic', 
-    imageUrl: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  },
-  { 
-    id: 13, 
-    name: 'Fish Tacos', 
-    price: 15.99, 
-    category: 'seafood', 
-    description: 'Grilled mahi-mahi with cabbage slaw and chipotle mayo', 
-    imageUrl: 'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=500&auto=format',
-    syncedFromMainApp: true,
-    lastSyncedAt: new Date()
-  }
-];
-
-const defaultTables: Table[] = [
-  { id: 1, tableNumber: '1', capacity: 2, status: 'available' },
-  { id: 2, tableNumber: '2', capacity: 4, status: 'occupied' },
-  { id: 3, tableNumber: '3', capacity: 6, status: 'reserved' },
-  { id: 4, tableNumber: '4', capacity: 4, status: 'available' },
-  { id: 5, tableNumber: '5', capacity: 2, status: 'available' },
-  { id: 6, tableNumber: '6', capacity: 8, status: 'available' }
-];
-
 const menuCategories = [
   { id: 'starters', name: 'Starters', icon: '🥗' },
   { id: 'mains', name: 'Main Course', icon: '🍽️' },
@@ -363,13 +217,18 @@ function PaymentDialog({
     contribution: number;
     paid: boolean;
     paymentMethod?: string;
-  }>>([
-    { name: 'Guest 1', contribution: 30, paid: false },
-    { name: 'Guest 2', contribution: 20, paid: false },
-    { name: 'Guest 3', contribution: 25, paid: false }
-  ]);
+  }>>([]);
 
-  const [walletBalance, setWalletBalance] = useState<number>(200);
+  const { data: walletData } = useQuery<{ balance: number }>({
+    queryKey: ['/api/wallet/balance'],
+  });
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  
+  useEffect(() => {
+    if (walletData?.balance !== undefined) {
+      setWalletBalance(walletData.balance);
+    }
+  }, [walletData]);
 
   const tax = subtotal * taxRate;
   const tipAmount = tipPercentage !== null 
@@ -965,14 +824,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   const { t } = useLanguage();
   
-  // Fetch menu items from API if available
   const { data: apiMenuItems, isLoading: isLoadingMenu } = useQuery<any[]>({
-    queryKey: ['/api/business/menu-items'],
+    queryKey: ['/api/business/menu-items', business?.id],
     enabled: !!business?.id,
   });
   
-  // Use API menu items or fallback to default
-  const menuItems: MenuItem[] = apiMenuItems?.map(item => ({
+  const menuItems: MenuItem[] = (apiMenuItems || []).map(item => ({
     id: item.id,
     name: item.name,
     price: parseFloat(item.price) || 0,
@@ -981,7 +838,20 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     imageUrl: item.imageUrl,
     syncedFromMainApp: true,
     lastSyncedAt: new Date()
-  })) || defaultMenuItems;
+  }));
+
+  const { data: apiTables } = useQuery<any[]>({
+    queryKey: ['/api/floor-plan/tables', business?.id],
+    queryFn: () => fetch(`/api/floor-plan/tables/${business?.id}`).then(r => r.json()),
+    enabled: !!business?.id,
+  });
+
+  const tables: Table[] = (apiTables || []).map((t: any) => ({
+    id: t.id,
+    tableNumber: t.tableNumber || String(t.id),
+    capacity: t.capacity || 4,
+    status: t.status || 'available',
+  }));
 
   // State
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -1221,7 +1091,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {defaultTables.map(table => (
+                    {tables.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t('pos.noTablesConfigured', 'No tables configured yet')}</p>
+                    ) : tables.map(table => (
                       <Button
                         key={table.id}
                         variant={table.status === 'occupied' ? 'ghost' : 'outline'}
@@ -1493,7 +1365,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           
           <div className="border rounded-lg p-4 min-h-[300px] bg-muted">
             <div className="grid grid-cols-2 gap-4">
-              {defaultTables.map(table => (
+              {tables.map(table => (
                 <div 
                   key={table.id}
                   className={`border-2 rounded-md p-4 flex flex-col items-center justify-center cursor-pointer transition-colors ${
@@ -1594,12 +1466,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   className="w-full p-2 border rounded"
                   value={reservationTable?.id || ''}
                   onChange={(e) => {
-                    const table = defaultTables.find(t => t.id === parseInt(e.target.value));
+                    const table = tables.find(t => t.id === parseInt(e.target.value));
                     setReservationTable(table || null);
                   }}
                 >
                   <option value="">{t('pos.noPreference', 'No preference')}</option>
-                  {defaultTables.filter(tbl => tbl.status === 'available').map(table => (
+                  {tables.filter(tbl => tbl.status === 'available').map(table => (
                     <option key={table.id} value={table.id}>
                       {t('pos.table', 'Table')} {table.tableNumber} ({table.capacity} {t('pos.seats', 'seats')})
                     </option>

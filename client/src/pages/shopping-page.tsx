@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
@@ -23,12 +24,19 @@ import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/compon
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
+const BUDGET_PRESETS = [10, 15, 25, 50, 75];
 
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const [, navigate] = useLocation();
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");
+  const [budgetLimit, setBudgetLimit] = useState<number>(() => {
+    const saved = localStorage.getItem("inbonaire_shop_budget_limit");
+    return saved ? Number(saved) : 25;
+  });
 
   useEffect(() => {
     localStorage.setItem("inbonaire_shop_category", selectedShopCategory);
@@ -37,7 +45,10 @@ export default function ShoppingPage() {
   useEffect(() => {
     localStorage.setItem("inbonaire_shop_budget", budgetFilterActive.toString());
   }, [budgetFilterActive]);
-  const BUDGET_LIMIT = 25.00;
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_shop_budget_limit", budgetLimit.toString());
+  }, [budgetLimit]);
   
   const [productFilters, setProductFilters] = useState<ProductFilters>(() => 
     getDefaultFilters(MIN_PRICE, MAX_PRICE)
@@ -106,7 +117,7 @@ export default function ShoppingPage() {
       // Budget filter - only show shops with items under budget limit
       if (budgetFilterActive) {
         const maxPrice = shop.priceRangeMax || (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
-        if (maxPrice > BUDGET_LIMIT) return false;
+        if (maxPrice > budgetLimit) return false;
       }
       
       // Price range filter
@@ -157,7 +168,7 @@ export default function ShoppingPage() {
     }
     
     return result;
-  }, [shops, selectedShopCategory, budgetFilterActive, productFilters, BUDGET_LIMIT]);
+  }, [shops, selectedShopCategory, budgetFilterActive, budgetLimit, productFilters]);
 
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -251,19 +262,53 @@ export default function ShoppingPage() {
           />
 
           {/* Budget Filter */}
-          <div className="mb-4">
-            <button
-              onClick={() => setBudgetFilterActive(!budgetFilterActive)}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
-                budgetFilterActive
-                  ? "bg-green-600 border-green-600 text-white"
-                  : "bg-card border-green-600/50 text-foreground hover:border-green-600"
+          <div className="mb-4 space-y-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                onClick={() => setBudgetFilterActive(!budgetFilterActive)}
+                className={cn(
+                  "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
+                  budgetFilterActive
+                    ? "bg-green-600 border-green-600 text-white"
+                    : "bg-card border-green-600/50 text-foreground hover:border-green-600"
+                )}
+              >
+                <DollarSign className="h-4 w-4" />
+                <span className="text-sm font-medium">Budget ${budgetLimit}</span>
+              </button>
+              {budgetFilterActive && (
+                <div className="flex items-center gap-1">
+                  {BUDGET_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      onClick={() => setBudgetLimit(preset)}
+                      className={cn(
+                        "px-3 py-1 rounded-full text-xs font-medium border transition-all",
+                        budgetLimit === preset
+                          ? "bg-green-600 border-green-600 text-white"
+                          : "bg-card border-border text-foreground hover:border-green-500"
+                      )}
+                    >
+                      ${preset}
+                    </button>
+                  ))}
+                </div>
               )}
-            >
-              <DollarSign className="h-4 w-4" />
-              <span className="text-sm font-medium">Budget ${BUDGET_LIMIT}</span>
-            </button>
+            </div>
+            {budgetFilterActive && (
+              <div className="flex items-center gap-3 px-1">
+                <span className="text-xs text-muted-foreground w-6">$5</span>
+                <Slider
+                  value={[budgetLimit]}
+                  onValueChange={([val]) => setBudgetLimit(val)}
+                  min={5}
+                  max={100}
+                  step={5}
+                  className="flex-1"
+                />
+                <span className="text-xs text-muted-foreground w-8">$100</span>
+              </div>
+            )}
           </div>
 
           <div className="mb-12">

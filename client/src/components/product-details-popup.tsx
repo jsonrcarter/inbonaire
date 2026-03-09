@@ -25,6 +25,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useFriends } from "@/hooks/use-friends";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
+import { ProductQnA } from "@/components/product-qna";
+import { ProductShareButton } from "@/components/product-share-button";
 
 interface ProductSize {
   name: string;
@@ -256,9 +258,16 @@ export function ProductDetailsPopup({
             <div>
               <div className="flex items-start justify-between mb-2">
                 <h1 className="text-2xl font-bold">{product.name}</h1>
-                <Button variant="outline" size="sm" onClick={handleWishlist} disabled={isWishlistPending}>
-                  <Heart className="h-4 w-4" />
-                </Button>
+                <div className="flex items-center gap-1">
+                  <ProductShareButton 
+                    productName={product.name}
+                    url={`${window.location.origin}/business/${product.businessId}`}
+                    variant="icon"
+                  />
+                  <Button variant="outline" size="sm" onClick={handleWishlist} disabled={isWishlistPending}>
+                    <Heart className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
               
               <div className="flex items-center gap-4 mb-3">
@@ -473,6 +482,12 @@ export function ProductDetailsPopup({
 
           </div>
         </div>
+
+        <Separator className="my-4" />
+        <ProductQnA
+          productId={product.id}
+          productName={product.name}
+        />
       </DialogContent>
     </Dialog>
   );

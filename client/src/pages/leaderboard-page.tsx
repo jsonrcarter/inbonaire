@@ -4,7 +4,8 @@ import {
   Medal, 
   ArrowLeft,
   Search,
-  Users
+  Users,
+  Loader2
 } from "lucide-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -26,17 +28,24 @@ interface LeaderboardEntry {
   avatar?: string;
 }
 
+const PAGE_SIZE = 20;
+
 export default function LeaderboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [timeframe, setTimeframe] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const { data: leaderboardData, isLoading } = useQuery<LeaderboardEntry[]>({
-    queryKey: ["/api/leaderboard"],
+    queryKey: ["/api/leaderboard", timeframe],
   });
 
   const filteredLeaderboard = leaderboardData?.filter(entry => 
     entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
     entry.fullName.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const paginatedLeaderboard = filteredLeaderboard?.slice(0, visibleCount);
+  const hasMore = (filteredLeaderboard?.length ?? 0) > visibleCount;
 
   const getRankIcon = (rank: number) => {
     switch (rank) {
@@ -63,15 +72,23 @@ export default function LeaderboardPage() {
           <Trophy className="h-8 w-8 text-primary" />
         </div>
 
-        <div className="relative">
+        <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search participants..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setVisibleCount(PAGE_SIZE); }}
             className="pl-9 bg-background border-border"
           />
         </div>
+
+        <Tabs value={timeframe} onValueChange={(val) => { setTimeframe(val); setVisibleCount(PAGE_SIZE); }}>
+          <TabsList className="grid w-full grid-cols-3 bg-muted">
+            <TabsTrigger value="weekly" className="data-[state=active]:bg-background">Weekly</TabsTrigger>
+            <TabsTrigger value="monthly" className="data-[state=active]:bg-background">Monthly</TabsTrigger>
+            <TabsTrigger value="all" className="data-[state=active]:bg-background">All-Time</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       <div className="p-4 max-w-2xl mx-auto space-y-4">
@@ -99,7 +116,7 @@ export default function LeaderboardPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredLeaderboard?.map((entry) => (
+            {paginatedLeaderboard?.map((entry) => (
               <Card 
                 key={entry.id} 
                 className={`transition-all duration-200 border-border ${
@@ -137,6 +154,24 @@ export default function LeaderboardPage() {
                 </CardContent>
               </Card>
             ))}
+
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+                >
+                  <Loader2 className="h-4 w-4 mr-2 animate-none" />
+                  Load More
+                </Button>
+              </div>
+            )}
+
+            {filteredLeaderboard && filteredLeaderboard.length > 0 && !hasMore && (
+              <p className="text-center text-sm text-muted-foreground pt-2">
+                Showing all {filteredLeaderboard.length} participants
+              </p>
+            )}
           </div>
         )}
       </div>

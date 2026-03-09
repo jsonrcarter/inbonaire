@@ -164,14 +164,29 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     for (let i = 0; i < validItems.length; i++) {
       const item = validItems[i];
       try {
-        await apiRequest("POST", "/api/business/menu-items", {
+        const endpoint = business.businessType === "RESTAURANT" 
+          ? "/api/business/menu-items"
+          : business.businessType === "SHOP"
+          ? `/api/business/${business.id}/products`
+          : `/api/business/${business.id}/services`;
+        
+        const payload: any = {
+          businessId: business.id,
           name: item.name,
           description: item.description,
           price: item.price.toString(),
-          categoryId: 1,
-          isPopular: item.isPopular,
+          category: item.category,
           isAvailable: item.isAvailable
-        });
+        };
+        
+        if (business.businessType === "RESTAURANT") {
+          payload.isPopular = item.isPopular;
+        }
+        if (business.businessType === "SHOP") {
+          payload.inStock = true;
+        }
+        
+        await apiRequest("POST", endpoint, payload);
         successCount++;
       } catch (error) {
         console.error(`Failed to upload ${item.name}:`, error);

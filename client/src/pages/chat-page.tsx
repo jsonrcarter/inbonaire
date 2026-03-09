@@ -27,6 +27,7 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
 import { useLanguage } from '@/hooks/use-language';
+import { useWebSocket } from '@/hooks/use-websocket';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -63,17 +64,25 @@ export default function ChatPage() {
   const { friends } = useFriends();
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { connectionStatus, subscribe } = useWebSocket();
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [showCallDialog, setShowCallDialog] = useState<'voice' | 'video' | null>(null);
   const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
 
-  // Fetch real messages from API - returns an array of messages directly
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
     queryKey: ['/api/messages'],
     enabled: !!user,
+    refetchInterval: 10000,
   });
+
+  React.useEffect(() => {
+    const unsubscribe = subscribe('NEW_MESSAGE', () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    });
+    return unsubscribe;
+  }, [subscribe]);
 
   // Track which messages have been marked as read to avoid duplicate API calls
   const [markedAsReadIds, setMarkedAsReadIds] = React.useState<Set<number>>(new Set());
@@ -517,6 +526,11 @@ export default function ChatPage() {
 
   return (
     <div className="h-screen bg-background dark:bg-gray-900">
+      {(connectionStatus === 'disconnected' || connectionStatus === 'error') && (
+        <div className="bg-destructive text-destructive-foreground text-center text-sm py-1.5 px-4">
+          {t('messages.connectionLost') || 'Connection lost. Reconnecting…'}
+        </div>
+      )}
       <div className="h-full max-w-6xl mx-auto">
         <div className="h-full grid md:grid-cols-[350px,1fr]">
           {/* Chat List - Hidden on mobile when chat is selected */}

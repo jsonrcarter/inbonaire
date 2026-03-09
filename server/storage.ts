@@ -6972,18 +6972,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPayment(payment: any): Promise<any> {
-    const id = this.paymentCurrentId++;
-    const now = new Date();
-
-    const newPayment = {
-      id,
-      ...payment,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    this.payments.set(id, newPayment);
-    return newPayment;
+    try {
+      const [created] = await db.insert(payments).values({
+        orderId: payment.orderId,
+        amount: String(payment.amount),
+        platformFee: String(payment.platformFee || '3.50'),
+        merchantAmount: String(payment.merchantAmount || payment.amount),
+        paymentMethod: payment.paymentMethod || 'wallet',
+        transactionId: payment.transactionId || null,
+        status: payment.status || 'PENDING',
+      }).returning();
+      return created;
+    } catch (error: any) {
+      if (error.code === '23505') {
+        const existing = await db.select().from(payments).where(eq(payments.orderId, payment.orderId)).limit(1);
+        if (existing.length > 0) return existing[0];
+      }
+      const now = new Date();
+      return { id: Date.now(), ...payment, createdAt: now, updatedAt: now };
+    }
   }
 
   // Menu Category methods

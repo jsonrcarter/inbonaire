@@ -4,7 +4,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Redirect } from "wouter";
+import { Redirect, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +46,11 @@ import {
   Crown,
   Gift,
   Send,
-  Bell
+  Bell,
+  KeyRound,
+  Pencil,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag } from "lucide-react";
@@ -158,6 +162,7 @@ export default function AdminDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { t } = useLanguage();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("users");
 
   const { data: usersOverview } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
@@ -203,7 +208,7 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-background pb-24">
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <Button variant="ghost" size="sm" className="mb-4" onClick={() => window.history.back()}>
+          <Button variant="ghost" size="sm" className="mb-4" onClick={() => navigate('/profile')}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             {t('admin.backToProfile', 'Back to Profile')}
           </Button>
@@ -413,6 +418,20 @@ function UserManagementTab() {
     },
   });
 
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const res = await apiRequest('POST', `/api/admin/users/${userId}/reset-password`);
+      return await res.json();
+    },
+    onSuccess: (data: any) => {
+      const tempPass = data?.temporaryPassword;
+      toast({ title: `Password reset. Temporary password: ${tempPass}`, duration: 15000 });
+    },
+    onError: () => {
+      toast({ title: t('admin.failedPasswordReset', 'Failed to reset password'), variant: "destructive" });
+    },
+  });
+
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
       user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -544,6 +563,15 @@ function UserManagementTab() {
                             }}
                           >
                             <Shield className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => resetPasswordMutation.mutate(user.id)}
+                            disabled={resetPasswordMutation.isPending}
+                            title="Reset Password"
+                          >
+                            <KeyRound className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
@@ -730,9 +758,27 @@ function BusinessManagementTab() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [editBusiness, setEditBusiness] = useState<AdminBusiness | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ name: "", type: "" });
 
   const { data: businesses = [], isLoading, refetch } = useQuery<AdminBusiness[]>({
     queryKey: ['/api/admin/businesses'],
+  });
+
+  const editBusinessMutation = useMutation({
+    mutationFn: async ({ businessId, data }: { businessId: number; data: { name: string; type: string } }) => {
+      return await apiRequest('PATCH', `/api/admin/businesses/${businessId}`, data);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.businessUpdated', 'Business updated successfully') });
+      setEditDialogOpen(false);
+      setEditBusiness(null);
+      refetch();
+    },
+    onError: () => {
+      toast({ title: t('admin.failedUpdateBusiness', 'Failed to update business'), variant: "destructive" });
+    },
   });
 
   const approveMutation = useMutation({
@@ -861,6 +907,18 @@ function BusinessManagementTab() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditBusiness(business);
+                              setEditForm({ name: business.name, type: business.type });
+                              setEditDialogOpen(true);
+                            }}
+                            title="Edit Business"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
                           {business.verificationStatus === 'PENDING' && (
                             <>
                               <Button
@@ -892,6 +950,51 @@ function BusinessManagementTab() {
             </Table>
           </ScrollArea>
         )}
+
+        <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('admin.editBusiness', 'Edit Business')}</DialogTitle>
+              <DialogDescription>
+                {t('admin.editBusinessDesc', 'Update business details for')} {editBusiness?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>{t('admin.name', 'Name')}</Label>
+                <Input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{t('admin.type', 'Type')}</Label>
+                <Select value={editForm.type} onValueChange={(v) => setEditForm(prev => ({ ...prev, type: v }))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="RESTAURANT">Restaurant</SelectItem>
+                    <SelectItem value="SHOP">Shop</SelectItem>
+                    <SelectItem value="SERVICE">Service</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                onClick={() => editBusiness && editBusinessMutation.mutate({ businessId: editBusiness.id, data: editForm })}
+                disabled={editBusinessMutation.isPending || !editForm.name}
+              >
+                {editBusinessMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {t('admin.saveChanges', 'Save Changes')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );
@@ -1796,15 +1899,29 @@ function getActivityIcon(entityType: string, action: string) {
 
 function ActivityFeedTab() {
   const { t } = useLanguage();
+  const PAGE_SIZE = 50;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const { data: activities = [], isLoading } = useQuery<ActivityLogEntry[]>({
     queryKey: ['/api/admin/activity-log'],
   });
 
+  const visibleActivities = activities.slice(0, visibleCount);
+  const hasMore = visibleCount < activities.length;
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('admin.recentActivity', 'Recent Activity')}</CardTitle>
-        <CardDescription>{t('admin.activityFeedDesc', 'Chronological feed of platform-wide actions')}</CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>{t('admin.recentActivity', 'Recent Activity')}</CardTitle>
+            <CardDescription>{t('admin.activityFeedDesc', 'Chronological feed of platform-wide actions')}</CardDescription>
+          </div>
+          {activities.length > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {t('admin.showing', 'Showing')} {Math.min(visibleCount, activities.length)} {t('admin.of', 'of')} {activities.length}
+            </span>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -1826,43 +1943,67 @@ function ActivityFeedTab() {
             <p className="text-sm text-muted-foreground/70">{t('admin.activityWillAppear', 'Platform activity will appear here as actions are performed')}</p>
           </div>
         ) : (
-          <ScrollArea className="h-[500px]">
-            <div className="relative pl-8">
-              <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
-              {activities.map((activity) => (
-                <div key={activity.id} className="relative mb-6 last:mb-0">
-                  <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
-                    {getActivityIcon(activity.entityType, activity.action)}
-                  </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium">
-                      {activity.action}
-                      {activity.details && (
-                        <span className="text-muted-foreground font-normal"> — {activity.details}</span>
-                      )}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      {activity.adminName && (
-                        <Badge variant="outline" className="text-xs">
-                          {activity.adminName}
-                        </Badge>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {activity.createdAt
-                          ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })
-                          : 'Unknown time'}
-                      </span>
-                      {activity.entityType && (
-                        <Badge variant="secondary" className="text-xs">
-                          {activity.entityType}
-                        </Badge>
-                      )}
+          <>
+            <ScrollArea className="h-[500px]">
+              <div className="relative pl-8">
+                <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
+                {visibleActivities.map((activity) => (
+                  <div key={activity.id} className="relative mb-6 last:mb-0">
+                    <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
+                      {getActivityIcon(activity.entityType, activity.action)}
+                    </div>
+                    <div className="ml-4">
+                      <p className="text-sm font-medium">
+                        {activity.action}
+                        {activity.details && (
+                          <span className="text-muted-foreground font-normal"> — {activity.details}</span>
+                        )}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        {activity.adminName && (
+                          <Badge variant="outline" className="text-xs">
+                            {activity.adminName}
+                          </Badge>
+                        )}
+                        <span className="text-xs text-muted-foreground">
+                          {activity.createdAt
+                            ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })
+                            : 'Unknown time'}
+                        </span>
+                        {activity.entityType && (
+                          <Badge variant="secondary" className="text-xs">
+                            {activity.entityType}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            </ScrollArea>
+            <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t">
+              {visibleCount > PAGE_SIZE && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVisibleCount(prev => Math.max(PAGE_SIZE, prev - PAGE_SIZE))}
+                >
+                  <ChevronUp className="h-4 w-4 mr-2" />
+                  {t('admin.showLess', 'Show Less')}
+                </Button>
+              )}
+              {hasMore && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+                >
+                  <ChevronDown className="h-4 w-4 mr-2" />
+                  {t('admin.loadMore', 'Load More')} ({Math.min(PAGE_SIZE, activities.length - visibleCount)} {t('admin.more', 'more')})
+                </Button>
+              )}
             </div>
-          </ScrollArea>
+          </>
         )}
       </CardContent>
     </Card>
