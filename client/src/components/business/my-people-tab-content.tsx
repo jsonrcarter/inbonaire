@@ -242,7 +242,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <DollarSign className="h-5 w-5 text-green-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.totalRevenue', 'Total Revenue')}</p>
-                    <p className="text-2xl font-bold">$0.00</p>
+                    <p className="text-2xl font-bold">--</p>
                   </div>
                 </div>
               </CardContent>
@@ -253,7 +253,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <Users className="h-5 w-5 text-blue-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.activeClients', 'Active Clients')}</p>
-                    <p className="text-2xl font-bold">0</p>
+                    <p className="text-2xl font-bold">--</p>
                   </div>
                 </div>
               </CardContent>
@@ -264,7 +264,7 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                   <BarChart3 className="h-5 w-5 text-purple-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('business.people.avgOrderValue', 'Avg. Order Value')}</p>
-                    <p className="text-2xl font-bold">$0.00</p>
+                    <p className="text-2xl font-bold">--</p>
                   </div>
                 </div>
               </CardContent>

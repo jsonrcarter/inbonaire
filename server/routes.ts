@@ -2865,8 +2865,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const bizAccount = await storage.getBusinessAccountByUserId(user.id);
       if (!bizAccount) return res.status(403).json({ message: "Business account required" });
       const biz = await storage.getBusiness(bizAccount.businessId);
-      if (!biz || biz.businessType !== 'SERVICE') {
-        return res.status(403).json({ message: "Only SERVICE business owners can create events" });
+      if (!biz) {
+        return res.status(403).json({ message: "Business not found" });
       }
 
       const { paymentToken } = req.body;
@@ -2909,8 +2909,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const bizAccount = await storage.getBusinessAccountByUserId(user.id);
         if (!bizAccount) return res.status(403).json({ message: "Business account required" });
         const biz = await storage.getBusiness(bizAccount.businessId);
-        if (!biz || biz.businessType !== 'SERVICE') {
-          return res.status(403).json({ message: "Only SERVICE business owners can create events" });
+        if (!biz) {
+          return res.status(403).json({ message: "Business not found" });
         }
 
         const { transactionId } = req.body;
@@ -3281,7 +3281,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const { eventId, ticketTypeId, quantity, paymentMethod, paymentIntentId } = req.body;
+      const { eventId, ticketTypeId, quantity, paymentMethod, paymentIntentId, giftAssignments } = req.body;
 
       // Validate input
       if (!eventId || !ticketTypeId || !quantity || !paymentMethod) {
@@ -3311,9 +3311,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Create tickets
       const createdTickets = [];
       for (let i = 0; i < quantity; i++) {
+        // Check if this ticket is assigned as a gift
+        const giftAssignment = giftAssignments?.[i];
+        const recipientUserId = giftAssignment?.recipientUserId;
+
         const ticket = await storage.createTicket({
           eventId,
-          userId: req.user.id,
+          userId: recipientUserId || req.user.id,
           ticketTypeId,
           ticketType: ticketType.ticketType,
           price: ticketType.price,
@@ -3322,9 +3326,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
           ticketNumber: generateTicketNumber(),
           paymentMethod,
           paymentIntentId,
-          isGift: false
+          isGift: !!recipientUserId
         });
         createdTickets.push(ticket);
+
+        // If it's a gift, notify the recipient
+        if (recipientUserId) {
+          try {
+            await sendNotificationToUser(recipientUserId, {
+              title: "You received a ticket!",
+              body: `Someone sent you a ticket for ${ticketType.ticketType} at event ${eventId}.`,
+              type: "GIFT_RECEIVED",
+              data: { ticketId: ticket.id, eventId }
+            });
+          } catch (notifyError) {
+            console.error("Failed to notify gift recipient:", notifyError);
+          }
+        }
       }
 
       // Increment sold count

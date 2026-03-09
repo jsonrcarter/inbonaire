@@ -704,12 +704,25 @@ export default function FoodPage() {
                       className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
                       onClick={() => navigate(`/business/${fav.id}`)}
                     >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted">
-                        <img
-                          src={fav.imageUrl || "/api/placeholder/128/128"}
-                          alt={fav.name}
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted flex items-center justify-center">
+                        {fav.imageUrl ? (
+                          <img
+                            src={fav.imageUrl}
+                            alt={fav.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+                              if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <div className={cn(
+                          "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+                          fav.imageUrl ? "hidden" : "flex"
+                        )}>
+                          <Store className="h-10 w-10" />
+                        </div>
                       </div>
                       <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
                     </div>

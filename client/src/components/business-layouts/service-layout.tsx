@@ -225,7 +225,21 @@ export function ServiceLayout({
     enabled: !!business.id,
   });
 
-  const availableRentals = rentalListings.filter((r: any) => r.isAvailable && (r.availableQuantity || 0) > 0);
+  const { data: bookings = [] } = useQuery<any[]>({
+    queryKey: ["/api/rental-bookings", { businessId: business.id }],
+    enabled: !!business.id,
+  });
+
+  const bookedDates = bookings
+    .filter(b => b.status !== 'CANCELLED' && b.status !== 'REJECTED')
+    .map(b => ({
+      start: new Date(b.startDate),
+      end: new Date(b.endDate)
+    }));
+
+  const isDateBooked = (date: Date) => {
+    return bookedDates.some(range => date >= range.start && date <= range.end);
+  };
 
   const createRentalBookingMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -975,23 +989,31 @@ export function ServiceLayout({
                 <p className="text-sm text-muted-foreground">${selectedRental.dailyRate}/day</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                <div className="flex flex-col gap-1.5">
                   <Label>Start Date</Label>
                   <Input
                     type="date"
                     value={rentalStartDate}
                     onChange={(e) => setRentalStartDate(e.target.value)}
                     min={new Date().toISOString().split('T')[0]}
+                    className={isDateBooked(new Date(rentalStartDate)) ? "border-destructive" : ""}
                   />
+                  {rentalStartDate && isDateBooked(new Date(rentalStartDate)) && (
+                    <span className="text-[10px] text-destructive font-medium">This date is already booked</span>
+                  )}
                 </div>
-                <div>
+                <div className="flex flex-col gap-1.5">
                   <Label>End Date</Label>
                   <Input
                     type="date"
                     value={rentalEndDate}
                     onChange={(e) => setRentalEndDate(e.target.value)}
                     min={rentalStartDate || new Date().toISOString().split('T')[0]}
+                    className={isDateBooked(new Date(rentalEndDate)) ? "border-destructive" : ""}
                   />
+                  {rentalEndDate && isDateBooked(new Date(rentalEndDate)) && (
+                    <span className="text-[10px] text-destructive font-medium">This date is already booked</span>
+                  )}
                 </div>
               </div>
               {rentalStartDate && rentalEndDate && (
@@ -1032,7 +1054,7 @@ export function ServiceLayout({
               )}
               <Button
                 className="w-full"
-                disabled={!rentalStartDate || !rentalEndDate || createRentalBookingMutation.isPending}
+                disabled={!rentalStartDate || !rentalEndDate || isDateBooked(new Date(rentalStartDate)) || isDateBooked(new Date(rentalEndDate)) || createRentalBookingMutation.isPending}
                 onClick={() => {
                   const days = Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24));
                   createRentalBookingMutation.mutate({

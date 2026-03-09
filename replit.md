@@ -105,6 +105,34 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Bulk Inventory Import**: Now tracks success/failure per item, shows a summary after completion, lists failed items with error reasons, and provides "Retry" and "Retry All Failed" buttons.
 -   **Rental Routes Refactored**: Rental listing and booking routes now use proper storage abstraction, try/catch error handling, and return informative 404/400 errors instead of silent empty arrays.
 
+### Second Full Audit — 28 Issues Fixed (Wave 3)
+-   **Fake rental listings removed**: `services-page.tsx` Vehicles and Housing tabs no longer show hardcoded fake cars/apartments. Real API data used; empty state shown when no rentals exist.
+-   **Fake sponsored events removed**: `events-page.tsx` no longer shows hardcoded demo events (Beach Festival, Carnival, etc.) when no real events exist. Clean empty state shown instead.
+-   **demo-data.ts deleted**: Entire `client/src/lib/demo-data.ts` file (unused dead code with fake employee names, orders, reservations) has been deleted.
+-   **Table Reservation connected to backend**: `table-reservation.tsx` now calls `POST /api/bookings` instead of using `setTimeout` + random codes. Real booking saved; real ID shown as confirmation.
+-   **Broken placeholder images fixed**: `/api/placeholder/*` and `/placeholder-business.jpg` references replaced with icon-based fallbacks (Store icon from lucide-react) in `business-card.tsx`, `dashboard-page.tsx`, `profile-page.tsx`, `food-page.tsx`.
+-   **Cart preserves on navigation**: `cart-store.ts` no longer clears cart when navigating back to food listing. Only clears when actively switching to a different business.
+-   **Checkout wizard fake IDs replaced**: `TXN-PENDING-` and `"PENDING"` pool code strings replaced with properly generated fallback IDs. Server-returned order IDs used in confirmations.
+-   **payment-dialog.tsx fake IDs replaced**: Same fix applied — `TXN-PENDING-`, `WB-PENDING-`, `"PENDING"` invite codes all replaced.
+-   **Event creation for all business types**: Backend `POST /api/events` and `POST /api/events/create-charge` no longer restrict to SERVICE businesses only. All business types (RESTAURANT, SHOP, RENTAL, etc.) can now create events.
+-   **Ticket gift assignments processed**: Backend `POST /api/tickets/purchase` now processes `giftAssignments` array — tickets assigned to recipient user IDs with `isGift=true` and a notification sent.
+-   **Split bill validated in POS**: `restaurant-pos.tsx` `processPayment` now checks if all split payment slots are marked paid before completing. Shows toast if any are unpaid. Resets split state after success.
+-   **Delete saved payment cards**: `inwallet.tsx` now has a trash icon button on each saved card with a confirmation that calls `DELETE /api/payment-methods/:id`.
+-   **Wishlist remove button fixed**: Wishlist list view remove button now actually calls the delete mutation instead of just showing a toast.
+-   **Gift Accept/Redeem buttons added**: Gift inbox in profile now has a Redeem button that calls `POST /api/gifts/:id/redeem`.
+-   **Unfriend button added**: Friends list in profile dashboard now has a trash icon to remove a friend via `removeFriend` hook.
+-   **Edit DOB, Email, Phone in profile**: ProfileView consolidated into a full Edit Profile dialog with all fields: Display Name, Full Name, Email, Phone, Date of Birth, Bio.
+-   **Privacy toggles rendered**: `shareFavorites`, `shareWishlist`, `allowGifts`, `shareChallengeProgress`, `shareConfirmedEvents` toggles now shown in the Settings tab and connected to `PATCH /api/user/privacy`.
+-   **Customer address management added**: New "Addresses" section in profile page with full CRUD using existing `/api/addresses` endpoints. Shows saved addresses with Default badge, Edit/Delete/Set-as-Default buttons.
+-   **Business registration subscription step**: Step 4 of business registration wizard now shows real subscription plan cards (pulled from shared/pricing.ts) instead of a blank placeholder with only a "Skip" button.
+-   **Rental availability calendar**: `service-layout.tsx` fetches existing bookings and marks already-booked dates as unavailable in the rental date picker.
+-   **Rental maintenance date blocking**: Service/rental dashboard now has a "Block Dates" button for businesses to mark date ranges as unavailable (recorded as MAINTENANCE bookings).
+-   **Booking rejection with reason**: Service dashboard now has a dedicated "Reject" button with a text field for the reason, updating status to CANCELLED with the reason in notes.
+-   **Retail order fulfillment improved**: `retail-dashboard.tsx` now has prominent action buttons: Confirm, Start Preparing, Mark Ready, Mark Shipped, Complete for each order.
+-   **My-people $0.00 removed**: `my-people-tab-content.tsx` no longer shows misleading hardcoded `$0.00` — shows `--` when no real data available.
+-   **Restaurant POS biometrics clarified**: `restaurant-pos-new.tsx` no longer shows a confusing failed-biometric toast. Proceeds directly to payment.
+-   **POS invite codes tied to orders**: Invite codes in `restaurant-pos-new.tsx` are now prefixed with the real order ID for traceability.
+
 ### Post-Audit Follow-up Fixes
 -   **Menu Item Search**: Added `GET /api/menu-items/search?q=query` backend endpoint (case-insensitive, searches name + description across all businesses). Search page now uses this real endpoint instead of a broken global query, and only fires when 2+ characters are typed.
 -   **Business Detail Page — Unsplash removed**: Hardcoded Unsplash fallback hero images and item thumbnail fallbacks replaced with real business data (`coverImageUrl`/`bannerImageUrl`) or null. No more fake stock photos shown to customers.

@@ -217,18 +217,23 @@ function NotificationsSection() {
                         onClick={() => handleNotificationClick(notification)}
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0">
-                            {notification.senderPhoto ? (
-                              <Avatar className="h-10 w-10">
-                                <AvatarImage src={notification.senderPhoto} />
-                                <AvatarFallback>{notification.senderName?.charAt(0)}</AvatarFallback>
-                              </Avatar>
-                            ) : (
-                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                                <IconComponent className="h-5 w-5 text-primary" />
-                              </div>
-                            )}
+                      <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center overflow-hidden">
+                        {notification.senderPhoto ? (
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage 
+                              src={notification.senderPhoto} 
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                            <AvatarFallback>{notification.senderName?.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                        ) : (
+                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                            <IconComponent className="h-5 w-5 text-primary" />
                           </div>
+                        )}
+                      </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="font-medium text-sm truncate">{notification.senderName}</p>
@@ -774,11 +779,26 @@ export default function DashboardPage() {
                                     data-testid={`favorite-item-${idx}`}
                                   >
                                     <div className="flex items-center gap-3 flex-1">
-                                      <img 
-                                        src={fav.business?.imageUrl || '/placeholder-business.jpg'} 
-                                        alt={fav.business?.name}
-                                        className="w-12 h-12 rounded object-cover"
-                                      />
+                                      <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                                        {fav.business?.imageUrl ? (
+                                          <img 
+                                            src={fav.business.imageUrl} 
+                                            alt={fav.business?.name}
+                                            className="w-full h-full object-cover"
+                                            onError={(e) => {
+                                              e.currentTarget.style.display = 'none';
+                                              const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+                                              if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                                            }}
+                                          />
+                                        ) : null}
+                                        <div className={cn(
+                                          "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+                                          fav.business?.imageUrl ? "hidden" : "flex"
+                                        )}>
+                                          <Store className="h-6 w-6" />
+                                        </div>
+                                      </div>
                                       <div>
                                         <p className="font-medium text-sm">{fav.business?.name || t('common.business', 'Business')}</p>
                                         <div className="flex items-center gap-1 mt-1">

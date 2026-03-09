@@ -76,7 +76,8 @@ import {
   QrCode,
   HelpCircle,
   LifeBuoy,
-  Send
+  Send,
+  Plus
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -202,6 +203,8 @@ export default function ProfilePage() {
   const [poolContributionAmount, setPoolContributionAmount] = React.useState('');
   const [showTicketsPopup, setShowTicketsPopup] = React.useState(false);
   const [showTicketDetailPopup, setShowTicketDetailPopup] = React.useState(false);
+  const [showAddressDialog, setShowAddressDialog] = React.useState(false);
+  const [selectedAddress, setSelectedAddress] = React.useState<any>(null);
   const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
   const [showTicketConversationDialog, setShowTicketConversationDialog] = React.useState(false);
   const [ticketReply, setTicketReply] = React.useState('');
@@ -230,6 +233,11 @@ export default function ProfilePage() {
   const [ticketQrExpanded, setTicketQrExpanded] = React.useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
   const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
+  const [editedFullName, setEditedFullName] = React.useState(user?.fullName || '');
+  const [editedBio, setEditedBio] = React.useState(user?.bio || '');
+  const [editedEmail, setEditedEmail] = React.useState(user?.email || '');
+  const [editedPhone, setEditedPhone] = React.useState((user as any)?.phoneNumber || (user as any)?.phone || '');
+  const [editedDOB, setEditedDOB] = React.useState((user as any)?.dateOfBirth ? format(new Date((user as any).dateOfBirth), 'yyyy-MM-dd') : '');
   const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
   const bannerInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -404,6 +412,68 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to submit support ticket. Please try again.", variant: "destructive" });
+    }
+  });
+
+  // Fetch active pool shares
+  const { data: addresses = [], isLoading: loadingAddresses } = useQuery<any[]>({
+    queryKey: ["/api/addresses"],
+    enabled: !!user
+  });
+
+  const createAddressMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest('POST', '/api/addresses', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      setShowAddressDialog(false);
+      toast({ title: t('profile.addressAdded', 'Address Added'), description: t('profile.addressAddedDesc', 'Your new address has been saved.') });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || t('profile.addressAddError', 'Failed to add address.'), variant: "destructive" });
+    }
+  });
+
+  const updateAddressMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number, data: any }) => {
+      const res = await apiRequest('PATCH', `/api/addresses/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      setShowAddressDialog(false);
+      toast({ title: t('profile.addressUpdated', 'Address Updated'), description: t('profile.addressUpdatedDesc', 'Your address has been updated.') });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || t('profile.addressUpdateError', 'Failed to update address.'), variant: "destructive" });
+    }
+  });
+
+  const deleteAddressMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest('DELETE', `/api/addresses/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      toast({ title: t('profile.addressDeleted', 'Address Deleted') });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || t('profile.addressDeleteError', 'Failed to delete address.'), variant: "destructive" });
+    }
+  });
+
+  const setDefaultAddressMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest('PATCH', `/api/addresses/${id}/default`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      toast({ title: t('profile.defaultAddressSet', 'Default Address Set') });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || t('profile.addressDefaultError', 'Failed to set default address.'), variant: "destructive" });
     }
   });
 
@@ -910,6 +980,50 @@ export default function ProfilePage() {
     poolContributeMutation.mutate({ poolId: selectedPool.id, amount: poolContributionAmount });
   };
 
+  // Gift Accept/Redeem mutation
+  const redeemGiftMutation = useMutation({
+    mutationFn: async (giftId: number) => {
+      const res = await apiRequest('POST', `/api/gifts/${giftId}/redeem`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({ title: "Gift redeemed successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to redeem gift.", variant: "destructive" });
+    }
+  });
+
+  const handleRedeemGift = (giftId: number) => {
+    redeemGiftMutation.mutate(giftId);
+  };
+
+  // Unfriend mutation
+  const { removeFriend } = useFriends();
+  const handleUnfriend = (friend: any) => {
+    if (confirm(`Are you sure you want to remove ${friend.fullName || friend.username} from your friends?`)) {
+      removeFriend(friend.friendshipId);
+    }
+  };
+
+  // Profile update mutation (including DOB, email, phone)
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest('PATCH', '/api/user/profile', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({ title: "Profile updated successfully!" });
+      setShowProfileEditor(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to update profile.", variant: "destructive" });
+    }
+  });
+
   // Handler functions for detail dialogs
   const openFavoriteDetails = (fav: any) => {
     setSelectedFavorite(fav);
@@ -1222,7 +1336,21 @@ export default function ProfilePage() {
                               ${parseFloat(gift.total || 0).toFixed(2)} • {gift.status || 'Pending'}
                             </span>
                           </div>
-                          <Badge variant="secondary">Pending</Badge>
+                          <div className="flex items-center gap-2">
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="h-8 text-xs"
+                              onClick={() => handleRedeemGift(gift.id)}
+                              disabled={redeemGiftMutation.isPending}
+                            >
+                              {redeemGiftMutation.isPending && redeemGiftMutation.variables === gift.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              ) : null}
+                              {t('profile.redeem', 'Redeem')}
+                            </Button>
+                            <Badge variant="secondary">Pending</Badge>
+                          </div>
                         </div>
                       ))
                     ) : (
@@ -1652,6 +1780,105 @@ export default function ProfilePage() {
             </Card>
 
             {/* Upcoming Events */}
+            <Card data-testid="addresses-card">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <MapPin className="h-6 w-6 text-orange-500" />
+                    <div>
+                      <CardTitle className="text-lg">{t('profile.deliveryAddresses', 'Delivery Addresses')}</CardTitle>
+                      <CardDescription>{addresses.length} saved addresses</CardDescription>
+                    </div>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => {
+                      setSelectedAddress(null);
+                      setShowAddressDialog(true);
+                    }}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {loadingAddresses ? (
+                  <div className="space-y-2">
+                    {[1, 2].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
+                  </div>
+                ) : addresses.length === 0 ? (
+                  <div className="text-center py-4 text-muted-foreground">
+                    <p className="text-sm">{t('profile.noAddresses', 'No saved addresses')}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {addresses.map((address: any, idx: number) => (
+                      <div key={address.id || idx} className="p-3 bg-muted/50 rounded-lg border border-transparent">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-sm">{address.nickname || 'Address'}</p>
+                              {address.isDefault && (
+                                <Badge variant="default" className="text-[10px] h-4 px-1 bg-orange-500">
+                                  Default
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {address.addressLine1}
+                              {address.addressLine2 && `, ${address.addressLine2}`}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {address.city}{address.state ? `, ${address.state}` : ''} {address.postalCode}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {!address.isDefault && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="h-8 w-8 p-0"
+                                onClick={() => setDefaultAddressMutation.mutate(address.id)}
+                                disabled={setDefaultAddressMutation.isPending}
+                                title="Set as default"
+                              >
+                                <Star className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              className="h-8 w-8 p-0"
+                              onClick={() => {
+                                setSelectedAddress(address);
+                                setShowAddressDialog(true);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                              onClick={() => deleteAddressMutation.mutate(address.id)}
+                              disabled={deleteAddressMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Upcoming Events */}
             <Card data-testid="events-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -1843,7 +2070,7 @@ export default function ProfilePage() {
                     {friends.slice(0, 5).map((friend: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg" data-testid={`friend-item-${idx}`}>
                         <div className="flex items-center gap-2">
-                          <Avatar className="h-8 w-8">
+                          <Avatar className="h-8 w-8 cursor-pointer" onClick={() => navigate(`/profile/${friend.id}`)}>
                             <AvatarImage src={friend.profilePicture} />
                             <AvatarFallback className="text-xs">
                               {friend.fullName?.[0]?.toUpperCase() || friend.username?.[0]?.toUpperCase() || 'U'}
@@ -1851,9 +2078,14 @@ export default function ProfilePage() {
                           </Avatar>
                           <span className="text-sm font-medium">{friend.fullName || friend.username}</span>
                         </div>
-                        <Button size="sm" variant="ghost" onClick={() => navigate('/chat')}>
-                          <MessageSquare className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => navigate(`/messages?user=${friend.id}`)}>
+                            <MessageSquare className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleUnfriend(friend)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1869,6 +2101,9 @@ export default function ProfilePage() {
               <ProfileView
                 userId={user?.id || 0}
                 displayName={(user as any)?.displayName || user?.fullName || null}
+                fullName={user?.fullName || null}
+                email={user?.email || null}
+                phoneNumber={(user as any)?.phoneNumber || (user as any)?.phone || null}
                 username={user?.username || ''}
                 profilePicture={user?.profilePicture || null}
                 bannerImage={(user as any)?.bannerImage || null}
@@ -1913,11 +2148,26 @@ export default function ProfilePage() {
                         onClick={() => openFavoriteDetails(fav)}
                       >
                         <div className="flex items-center gap-3">
-                          <img
-                            src={fav.business?.imageUrl || '/placeholder-business.jpg'}
-                            alt={fav.business?.name}
-                            className="w-12 h-12 rounded object-cover"
-                          />
+                          <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                            {fav.business?.imageUrl ? (
+                              <img
+                                src={fav.business.imageUrl}
+                                alt={fav.business?.name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+                                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                                }}
+                              />
+                            ) : null}
+                            <div className={cn(
+                              "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+                              fav.business?.imageUrl ? "hidden" : "flex"
+                            )}>
+                              <Store className="h-6 w-6" />
+                            </div>
+                          </div>
                           <div>
                             <p className="font-medium text-sm">{fav.business?.name || 'Business'}</p>
                             <div className="flex items-center gap-1 mt-1">
@@ -1988,7 +2238,7 @@ export default function ProfilePage() {
                             size="sm" 
                             variant="ghost" 
                             className="text-destructive hover:text-destructive"
-                            onClick={(e) => { e.stopPropagation(); toast({ title: "Wishlist item removed" }); }}
+                            onClick={(e) => { e.stopPropagation(); removeWishlistMutation.mutate(item.id); }}
                             data-testid={`button-remove-wishlist-${item.id}`}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -2140,6 +2390,70 @@ export default function ProfilePage() {
                   {profileVisibility === 'FRIENDS_ONLY' && t('profile.visibilityFriendsDesc', 'Only friends can view your profile')}
                   {profileVisibility === 'PRIVATE' && t('profile.visibilityPrivateDesc', 'No one can view your profile except you')}
                 </p>
+              </CardContent>
+            </Card>
+
+            {/* Privacy Settings Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('profile.privacySettings', 'Privacy Settings')}</CardTitle>
+                <CardDescription>{t('profile.managePrivacyDesc', 'Choose what information you share with others')}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>{t('profile.shareFavorites', 'Share Favorites')}</Label>
+                    <p className="text-xs text-muted-foreground">{t('profile.shareFavoritesDesc', 'Allow friends to see your favorite businesses')}</p>
+                  </div>
+                  <Switch 
+                    checked={showFavorites} 
+                    onCheckedChange={(checked) => handlePrivacyChange('favorites', checked)} 
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>{t('profile.shareWishlist', 'Share Wishlist')}</Label>
+                    <p className="text-xs text-muted-foreground">{t('profile.shareWishlistDesc', 'Allow friends to see items on your wishlist')}</p>
+                  </div>
+                  <Switch 
+                    checked={showWishlist} 
+                    onCheckedChange={(checked) => handlePrivacyChange('wishlist', checked)} 
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>{t('profile.allowGifts', 'Allow Gifts')}</Label>
+                    <p className="text-xs text-muted-foreground">{t('profile.allowGiftsDesc', 'Allow friends to send you gifts and invites')}</p>
+                  </div>
+                  <Switch 
+                    checked={allowGifts} 
+                    onCheckedChange={(checked) => handlePrivacyChange('gifts', checked)} 
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>{t('profile.shareChallenges', 'Share Challenges')}</Label>
+                    <p className="text-xs text-muted-foreground">{t('profile.shareChallengesDesc', 'Allow friends to see your challenge progress')}</p>
+                  </div>
+                  <Switch 
+                    checked={showChallenges} 
+                    onCheckedChange={(checked) => handlePrivacyChange('challenges', checked)} 
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>{t('profile.shareEvents', 'Share Confirmed Events')}</Label>
+                    <p className="text-xs text-muted-foreground">{t('profile.shareEventsDesc', 'Allow friends to see events you are attending')}</p>
+                  </div>
+                  <Switch 
+                    checked={showConfirmedEvents} 
+                    onCheckedChange={(checked) => handlePrivacyChange('events', checked)} 
+                  />
+                </div>
               </CardContent>
             </Card>
 
@@ -2627,11 +2941,26 @@ export default function ProfilePage() {
           {selectedFavorite && (
             <div className="space-y-4">
               <div className="flex items-center gap-4">
-                <img
-                  src={selectedFavorite.business?.imageUrl || '/placeholder-business.jpg'}
-                  alt={selectedFavorite.business?.name}
-                  className="w-20 h-20 rounded-lg object-cover"
-                />
+                <div className="w-20 h-20 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                  {selectedFavorite.business?.imageUrl ? (
+                    <img
+                      src={selectedFavorite.business.imageUrl}
+                      alt={selectedFavorite.business?.name}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+                        if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                      }}
+                    />
+                  ) : null}
+                  <div className={cn(
+                    "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+                    selectedFavorite.business?.imageUrl ? "hidden" : "flex"
+                  )}>
+                    <Store className="h-10 w-10" />
+                  </div>
+                </div>
                 <div>
                   <h3 className="font-semibold text-lg">{selectedFavorite.business?.name || 'Business'}</h3>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -2835,6 +3164,129 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Password Dialog - Multi-step verification */}
+      <Dialog open={showAddressDialog} onOpenChange={setShowAddressDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{selectedAddress ? 'Edit Address' : 'Add New Address'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="nickname">Nickname (e.g., Home, Work)</Label>
+              <Input
+                id="nickname"
+                defaultValue={selectedAddress?.nickname || ''}
+                placeholder="Home"
+                onChange={(e) => {
+                  if (!selectedAddress) setSelectedAddress({ nickname: e.target.value });
+                  else setSelectedAddress({ ...selectedAddress, nickname: e.target.value });
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="addressLine1">Address Line 1</Label>
+              <Input
+                id="addressLine1"
+                defaultValue={selectedAddress?.addressLine1 || ''}
+                placeholder="123 Kaya Grandi"
+                onChange={(e) => {
+                  if (!selectedAddress) setSelectedAddress({ addressLine1: e.target.value });
+                  else setSelectedAddress({ ...selectedAddress, addressLine1: e.target.value });
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="addressLine2">Address Line 2 (Optional)</Label>
+              <Input
+                id="addressLine2"
+                defaultValue={selectedAddress?.addressLine2 || ''}
+                placeholder="Apt 4"
+                onChange={(e) => {
+                  if (!selectedAddress) setSelectedAddress({ addressLine2: e.target.value });
+                  else setSelectedAddress({ ...selectedAddress, addressLine2: e.target.value });
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  defaultValue={selectedAddress?.city || 'Kralendijk'}
+                  placeholder="Kralendijk"
+                  onChange={(e) => {
+                    if (!selectedAddress) setSelectedAddress({ city: e.target.value });
+                    else setSelectedAddress({ ...selectedAddress, city: e.target.value });
+                  }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="postalCode">Postal Code</Label>
+                <Input
+                  id="postalCode"
+                  defaultValue={selectedAddress?.postalCode || ''}
+                  placeholder="00000"
+                  onChange={(e) => {
+                    if (!selectedAddress) setSelectedAddress({ postalCode: e.target.value });
+                    else setSelectedAddress({ ...selectedAddress, postalCode: e.target.value });
+                  }}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructions">Delivery Instructions</Label>
+              <Textarea
+                id="instructions"
+                defaultValue={selectedAddress?.instructions || ''}
+                placeholder="Gate code, drop off point, etc."
+                onChange={(e) => {
+                  if (!selectedAddress) setSelectedAddress({ instructions: e.target.value });
+                  else setSelectedAddress({ ...selectedAddress, instructions: e.target.value });
+                }}
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="isDefault"
+                defaultChecked={selectedAddress?.isDefault || false}
+                onCheckedChange={(checked) => {
+                  if (!selectedAddress) setSelectedAddress({ isDefault: checked });
+                  else setSelectedAddress({ ...selectedAddress, isDefault: checked });
+                }}
+              />
+              <Label htmlFor="isDefault">Set as default address</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddressDialog(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                const data = {
+                  nickname: selectedAddress?.nickname || 'Home',
+                  addressLine1: selectedAddress?.addressLine1,
+                  addressLine2: selectedAddress?.addressLine2,
+                  city: selectedAddress?.city || 'Kralendijk',
+                  postalCode: selectedAddress?.postalCode,
+                  instructions: selectedAddress?.instructions,
+                  isDefault: selectedAddress?.isDefault || false,
+                  country: 'Caribbean Netherlands'
+                };
+                
+                if (selectedAddress?.id) {
+                  updateAddressMutation.mutate({ id: selectedAddress.id, data });
+                } else {
+                  createAddressMutation.mutate(data);
+                }
+              }}
+              disabled={createAddressMutation.isPending || updateAddressMutation.isPending}
+            >
+              {(createAddressMutation.isPending || updateAddressMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Address
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -31,6 +31,9 @@ import {
 interface ProfileViewProps {
   userId: number;
   displayName: string | null;
+  fullName?: string | null;
+  email?: string | null;
+  phoneNumber?: string | null;
   username: string;
   profilePicture: string | null;
   bannerImage: string | null;
@@ -46,6 +49,9 @@ const BIO_MAX_LENGTH = 200;
 export function ProfileView({
   userId,
   displayName,
+  fullName,
+  email,
+  phoneNumber,
   username,
   profilePicture,
   bannerImage,
@@ -58,28 +64,32 @@ export function ProfileView({
   const { toast } = useToast();
   
   // Edit states
-  const [isEditingName, setIsEditingName] = React.useState(false);
-  const [isEditingBio, setIsEditingBio] = React.useState(false);
+  const [isEditingProfile, setIsEditingProfile] = React.useState(false);
   const [showBannerDialog, setShowBannerDialog] = React.useState(false);
   const [showPhotoDialog, setShowPhotoDialog] = React.useState(false);
   
   // Form values
-  const [editName, setEditName] = React.useState(displayName || username);
+  const [editDisplayName, setEditDisplayName] = React.useState(displayName || "");
+  const [editFullName, setEditFullName] = React.useState(fullName || "");
   const [editBio, setEditBio] = React.useState(bio || "");
+  const [editEmail, setEditEmail] = React.useState(email || "");
+  const [editPhone, setEditPhone] = React.useState(phoneNumber || "");
+  const [editDOB, setEditDOB] = React.useState(dateOfBirth ? dateOfBirth.split('T')[0] : "");
 
   // Update profile mutation
   const updateProfileMutation = useMutation({
-    mutationFn: async (data: { displayName?: string; bio?: string; bannerImage?: string; profilePicture?: string }) => {
+    mutationFn: async (data: any) => {
       const res = await apiRequest("PATCH", "/api/user/profile", data);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({ title: "Profile updated successfully" });
+      setIsEditingProfile(false);
       onProfileUpdate?.();
     },
-    onError: () => {
-      toast({ title: "Failed to update profile", variant: "destructive" });
+    onError: (error: any) => {
+      toast({ title: "Failed to update profile", description: error?.message, variant: "destructive" });
     }
   });
 
@@ -113,16 +123,15 @@ export function ProfileView({
     }
   });
 
-  const handleSaveName = () => {
-    if (editName.trim()) {
-      updateProfileMutation.mutate({ displayName: editName.trim() });
-      setIsEditingName(false);
-    }
-  };
-
-  const handleSaveBio = () => {
-    updateProfileMutation.mutate({ bio: editBio.slice(0, BIO_MAX_LENGTH) });
-    setIsEditingBio(false);
+  const handleSaveProfile = () => {
+    updateProfileMutation.mutate({ 
+      displayName: editDisplayName.trim(),
+      fullName: editFullName.trim(),
+      bio: editBio.slice(0, BIO_MAX_LENGTH),
+      email: editEmail.trim(),
+      phoneNumber: editPhone.trim(),
+      dateOfBirth: editDOB || null
+    });
   };
 
   const handleBannerFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,59 +208,24 @@ export function ProfileView({
 
         {/* Name and User ID */}
         <div className="space-y-2">
-          {/* Display Name */}
-          <div className="flex items-center gap-2">
-            {isEditingName && isOwner ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="max-w-xs"
-                  maxLength={50}
-                  data-testid="input-display-name"
-                />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleSaveName}
-                  disabled={updateProfileMutation.isPending}
-                  data-testid="button-save-name"
-                >
-                  {updateProfileMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setIsEditingName(false);
-                    setEditName(displayName || username);
-                  }}
-                  data-testid="button-cancel-name"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : (
-              <>
-                <h2 className="text-xl sm:text-2xl font-bold" data-testid="text-display-name">
-                  {displayName || username}
-                </h2>
-                {isOwner && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setIsEditingName(true)}
-                    className="h-7 w-7 p-0"
-                    data-testid="button-edit-name"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </>
+          {/* Display Name & Edit Button */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-bold" data-testid="text-display-name">
+                {displayName || username}
+              </h2>
+            </div>
+            {isOwner && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setIsEditingProfile(true)}
+                className="gap-2"
+                data-testid="button-edit-profile"
+              >
+                <Edit2 className="h-4 w-4" />
+                <span>Edit Profile</span>
+              </Button>
             )}
           </div>
 
@@ -271,75 +245,110 @@ export function ProfileView({
                   : new Date(dateOfBirth + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
               </span>
               {isOwner && !shareBirthday && (
-                <span className="text-xs text-muted-foreground/60">(hidden from others)</span>
+                <span className="text-xs text-muted-foreground/60 ml-1">(hidden from others)</span>
               )}
             </div>
           )}
 
           {/* Bio */}
           <div className="mt-3">
-            {isEditingBio && isOwner ? (
-              <div className="space-y-2">
-                <Textarea
-                  value={editBio}
-                  onChange={(e) => setEditBio(e.target.value.slice(0, BIO_MAX_LENGTH))}
-                  placeholder="Tell others about yourself..."
-                  className="resize-none"
-                  rows={2}
-                  data-testid="input-bio"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {editBio.length}/{BIO_MAX_LENGTH}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setIsEditingBio(false);
-                        setEditBio(bio || "");
-                      }}
-                      data-testid="button-cancel-bio"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={handleSaveBio}
-                      disabled={updateProfileMutation.isPending}
-                      data-testid="button-save-bio"
-                    >
-                      {updateProfileMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        "Save"
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2">
-                <p className="text-sm text-muted-foreground flex-1" data-testid="text-bio">
-                  {bio || (isOwner ? "Add a bio to tell others about yourself" : "")}
-                </p>
-                {isOwner && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setIsEditingBio(true)}
-                    className="h-7 w-7 p-0 flex-shrink-0"
-                    data-testid="button-edit-bio"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            )}
+            <p className="text-sm text-muted-foreground" data-testid="text-bio">
+              {bio || (isOwner ? "Add a bio to tell others about yourself" : "")}
+            </p>
           </div>
         </div>
       </div>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={isEditingProfile} onOpenChange={setIsEditingProfile}>
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Profile</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-fullname">Full Name</Label>
+                <Input
+                  id="edit-fullname"
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  placeholder="Your full name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-displayname">Display Name</Label>
+                <Input
+                  id="edit-displayname"
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  placeholder="Public display name"
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-email">Email Address</Label>
+                <Input
+                  id="edit-email"
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  placeholder="Your email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-phone">Phone Number</Label>
+                <Input
+                  id="edit-phone"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="Your phone number"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-dob">Date of Birth</Label>
+              <Input
+                id="edit-dob"
+                type="date"
+                value={editDOB}
+                onChange={(e) => setEditDOB(e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="edit-bio">Bio</Label>
+              <Textarea
+                id="edit-bio"
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                placeholder="Tell us about yourself (max 200 characters)"
+                maxLength={BIO_MAX_LENGTH}
+                rows={3}
+                className="resize-none"
+              />
+              <p className="text-xs text-muted-foreground text-right">
+                {editBio.length}/{BIO_MAX_LENGTH}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditingProfile(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveProfile}
+              disabled={updateProfileMutation.isPending}
+            >
+              {updateProfileMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Banner Upload Dialog */}
       <Dialog open={showBannerDialog} onOpenChange={setShowBannerDialog}>

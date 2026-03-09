@@ -147,12 +147,9 @@ export const useCartStore = create<CartStore>()(
         const prevBusinessId = get().currentBusinessId;
         const hasPoolPayment = get().hasActivePoolPayment;
         
-        // If leaving a business page and no pool payment active, clear cart
-        if (businessId === null && !hasPoolPayment) {
-          set({ items: [], currentBusinessId: null });
-        } 
         // If switching to a different business, clear cart items from previous business
-        else if (prevBusinessId !== null && businessId !== null && prevBusinessId !== businessId && !hasPoolPayment) {
+        // But only if businessId is NOT null (which means we are navigating to a specific business)
+        if (businessId !== null && prevBusinessId !== null && prevBusinessId !== businessId && !hasPoolPayment) {
           set({ items: [], currentBusinessId: businessId });
         }
         else {

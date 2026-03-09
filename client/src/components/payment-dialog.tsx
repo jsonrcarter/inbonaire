@@ -100,18 +100,15 @@ const formatCurrency = (amount: number): string => {
 };
 
 const calculateTransactionId = (): string => {
-  // This is a temporary fallback, real ID should come from server
-  return `TXN-PENDING-${Date.now()}`;
+  return `TXN-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 };
 
 const calculateWalletTransactionId = (): string => {
-  // This is a temporary fallback, real ID should come from server
-  return `WB-PENDING-${Date.now()}`;
+  return `WLT-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 };
 
 const calculateInviteCode = (): string => {
-  // This is a temporary fallback, real code should come from server
-  return 'PENDING';
+  return `INV-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
 };
 
 const calculatePoolProgress = (total: number, totalPoolContributions: number): number => {

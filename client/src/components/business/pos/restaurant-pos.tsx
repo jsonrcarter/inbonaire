@@ -921,7 +921,19 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const processPayment = () => {
-    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+    if (splitBillEnabled) {
+      const allPaid = splitPayments.every(p => p.paid);
+      if (!allPaid) {
+        toast({ 
+          title: t('pos.notAllGuestsPaid', 'Not all guests have paid yet'), 
+          description: t('pos.pleaseMarkAllGuestsPaid', 'Please mark all guests as paid before completing the order.'),
+          variant: "destructive" 
+        });
+        return;
+      }
+    }
+
+    if (!splitBillEnabled && paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
       toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
@@ -949,7 +961,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       tax: tax.toFixed(2),
       tipAmount: tipAmount.toFixed(2),
       totalAmount: total.toFixed(2),
-      paymentMethod,
+      paymentMethod: splitBillEnabled ? 'split' : paymentMethod,
       orderType: orderType.toUpperCase(),
       tableNumber: selectedTable?.tableNumber,
       tableId: selectedTable?.id,
@@ -964,6 +976,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setIsRushOrder(false);
     setTipPercentage(null);
     setCustomTip("");
+    setSplitBillEnabled(false);
+    setSplitPayments([]);
   };
 
   const getTableStatusColor = (status: string) => {

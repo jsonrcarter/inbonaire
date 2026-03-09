@@ -288,9 +288,6 @@ function PaymentDialog({
       }
       setIsProcessing(true);
       
-      const biometricMessage = t('pos.biometricNotAvailable', 'Biometric authentication not available on this device. Please use your PIN instead.');
-      toast({ title: t('pos.biometricAuth', 'Biometric Authentication'), description: biometricMessage });
-      
       apiRequest("POST", "/api/payments/process", {
         paymentMethod: 'wallet',
         amount: total,
@@ -363,7 +360,7 @@ function PaymentDialog({
             receiptType: emitReceipt ? receiptType : 'none',
             receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
             poolMembers: poolMembers,
-            inviteCode,
+            inviteCode: orderInfo?.orderId ? `${orderInfo.orderId}-${inviteCode}` : inviteCode,
             transactionFee,
             transactionFeeRate,
             transactionFeePaidBy,
@@ -1036,12 +1033,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       ? `inbonaire.com/join/reservation/${reservationId}` 
       : `inbonaire.com/join/order/${orderId}`;
     const inviteCode = generateInviteCode();
+    const prefixedInviteCode = orderId ? `${orderId}-${inviteCode}` : inviteCode;
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24);
 
     const newInviteData: InviteData = {
       qrCode,
-      inviteCode,
+      inviteCode: prefixedInviteCode,
       orderId,
       tableNumber: selectedTable?.tableNumber || '',
       reservationId,

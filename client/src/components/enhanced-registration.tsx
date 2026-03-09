@@ -45,7 +45,15 @@ import {
   Globe,
   Sparkles,
   Shield,
-  CheckCircle2
+  CheckCircle2,
+  Package,
+  Users,
+  Utensils,
+  Calendar,
+  Clock,
+  Store,
+  LayoutDashboard,
+  BadgeCheck
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -54,6 +62,7 @@ import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
 import { TermsDialog } from "@/components/terms-dialog";
 import { PrivacyDialog } from "@/components/privacy-dialog";
+import { PRICING } from "@shared/pricing";
 
 // App is now focused only on Bonaire - location is fixed
 
@@ -106,7 +115,7 @@ const step3BusinessSchema = z.object({
 });
 
 const step4PaymentSchema = z.object({
-  paymentMethod: z.enum(["skip"]).default("skip"),
+  selectedPlan: z.enum(["BUSINESS_ACCOUNT", "INBONAIRE_TEAMS", "HAPPY_HOUR_CLUB"]).default("BUSINESS_ACCOUNT"),
 });
 
 const step5AgreementsSchema = z.object({
@@ -268,7 +277,7 @@ export default function EnhancedRegistration({
   const step4Form = useForm<Step4Data>({
     resolver: zodResolver(step4PaymentSchema),
     defaultValues: {
-      paymentMethod: "skip",
+      selectedPlan: "BUSINESS_ACCOUNT",
     },
   });
 
@@ -376,8 +385,10 @@ export default function EnhancedRegistration({
         }
         break;
       case 4:
-        isValid = true;
-        stepData = { paymentMethod: "skip" };
+        isValid = await step4Form.trigger();
+        if (isValid) {
+          stepData = step4Form.getValues();
+        }
         break;
       case 5:
         isValid = await step5Form.trigger();
@@ -923,47 +934,123 @@ export default function EnhancedRegistration({
         );
 
       case 4:
+        const plans = [
+          {
+            id: "BUSINESS_ACCOUNT",
+            name: PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.name,
+            price: PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.monthlyCost,
+            description: PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.description,
+            features: PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.features,
+            icon: Store,
+            color: "text-blue-500",
+            bgColor: "bg-blue-50 dark:bg-blue-900/20",
+            trial: true
+          },
+          {
+            id: "INBONAIRE_TEAMS",
+            name: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.name,
+            price: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.monthlyCost,
+            description: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.description,
+            features: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.features,
+            icon: Users,
+            color: "text-purple-500",
+            bgColor: "bg-purple-50 dark:bg-purple-900/20",
+            trial: true
+          },
+          {
+            id: "HAPPY_HOUR_CLUB",
+            name: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.name,
+            price: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost,
+            description: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.description,
+            features: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.features,
+            icon: Utensils,
+            color: "text-orange-500",
+            bgColor: "bg-orange-50 dark:bg-orange-900/20",
+            trial: false
+          }
+        ];
+
         return (
-          <div className="space-y-6">
-            <div className="text-center">
-              <CreditCard className="h-12 w-12 mx-auto mb-4 text-primary" />
-              <h3 className="text-lg font-semibold mb-2">Payment Setup</h3>
-              <p className="text-sm text-muted-foreground">
-                inBonaire uses a secure wallet system for payments
-              </p>
-            </div>
+          <Form {...step4Form}>
+            <form className="space-y-6">
+              <div className="text-center space-y-2">
+                <h3 className="text-lg font-semibold">Choose Your Growth Plan</h3>
+                <p className="text-sm text-muted-foreground">Select the subscription that best fits your business needs.</p>
+              </div>
 
-            <Card className="border-primary/20 bg-primary/5">
-              <CardContent className="pt-6 space-y-4">
-                <div className="flex items-start gap-3">
-                  <Shield className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm">inWallet — Your Digital Wallet</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      After registration, you can top up your wallet securely by card or local bank. 
-                      All consumer purchases are made through your wallet balance — simple, fast, and secure.
-                    </p>
-                  </div>
-                </div>
-                <Separator />
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm">Set up payment methods later</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      You can add credit/debit cards and configure auto top-up in your Wallet settings after creating your account.
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+              <div className="grid grid-cols-1 gap-4">
+                <FormField
+                  control={step4Form.control}
+                  name="selectedPlan"
+                  render={({ field }) => (
+                    <div className="grid grid-cols-1 gap-4">
+                      {plans.map((plan) => (
+                        <Card 
+                          key={plan.id}
+                          className={cn(
+                            "relative cursor-pointer transition-all border-2",
+                            field.value === plan.id 
+                              ? "border-primary shadow-md ring-1 ring-primary" 
+                              : "border-border hover:border-muted-foreground/50"
+                          )}
+                          onClick={() => field.onChange(plan.id)}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start gap-4">
+                              <div className={cn("p-2 rounded-lg shrink-0", plan.bgColor)}>
+                                <plan.icon className={cn("h-6 w-6", plan.color)} />
+                              </div>
+                              <div className="flex-1 space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="font-bold text-lg">{plan.name}</h4>
+                                  <div className="text-right">
+                                    <span className="text-2xl font-bold">${plan.price}</span>
+                                    <span className="text-xs text-muted-foreground ml-1">/mo</span>
+                                  </div>
+                                </div>
+                                <p className="text-sm text-muted-foreground leading-tight">{plan.description}</p>
+                                
+                                {plan.trial && (
+                                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium mt-2">
+                                    <Sparkles className="h-3 w-3" />
+                                    First Month Free Trial
+                                  </div>
+                                )}
 
-            <div className="bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
-              <p className="text-xs text-amber-700 dark:text-amber-300 text-center">
-                No payment information is required to create your account. You can start exploring right away!
-              </p>
-            </div>
-          </div>
+                                <div className="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                                  {plan.features.map((feature, idx) => (
+                                    <div key={idx} className="flex items-center gap-2 text-xs">
+                                      <CheckCircle2 className="h-3 w-3 text-primary shrink-0" />
+                                      <span className="truncate">{feature}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                            {field.value === plan.id && (
+                              <div className="absolute top-2 right-2">
+                                <BadgeCheck className="h-5 w-5 text-primary" />
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                />
+              </div>
+
+              <div className="bg-muted/30 p-4 rounded-lg flex items-start gap-3 border border-border/50">
+                <Shield className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Secure & Flexible</p>
+                  <p className="text-xs text-muted-foreground">
+                    You can change your plan or cancel at any time. No long-term contracts. Payments are processed securely via our local partners.
+                  </p>
+                </div>
+              </div>
+            </form>
+          </Form>
         );
 
       case 5:
@@ -1140,18 +1227,30 @@ export default function EnhancedRegistration({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
                     <CreditCard className="h-4 w-4" />
-                    Payment Method
+                    Subscription Plan
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm">
-                  {allData.paymentMethod === 'skip' && (
-                    <div className="text-muted-foreground">No payment method added</div>
-                  )}
-                  {allData.paymentMethod === 'card' && (
-                    <div>Credit/Debit Card (can be added later)</div>
-                  )}
-                  {allData.paymentMethod === 'bank' && (
-                    <div>Bank Account (can be added later)</div>
+                  {accountType === 'business' ? (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {allData.selectedPlan === 'BUSINESS_ACCOUNT' && <Store className="h-4 w-4 text-blue-500" />}
+                        {allData.selectedPlan === 'INBONAIRE_TEAMS' && <Users className="h-4 w-4 text-purple-500" />}
+                        {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && <Utensils className="h-4 w-4 text-orange-500" />}
+                        <span className="font-medium">
+                          {allData.selectedPlan === 'BUSINESS_ACCOUNT' && PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.name}
+                          {allData.selectedPlan === 'INBONAIRE_TEAMS' && PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.name}
+                          {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.name}
+                        </span>
+                      </div>
+                      <span className="font-bold">
+                        {allData.selectedPlan === 'BUSINESS_ACCOUNT' && `$${PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.monthlyCost}/mo`}
+                        {allData.selectedPlan === 'INBONAIRE_TEAMS' && `$${PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.monthlyCost}/mo`}
+                        {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && `$${PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost}/mo`}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-muted-foreground italic">Standard Consumer Account (Free)</div>
                   )}
                 </CardContent>
               </Card>

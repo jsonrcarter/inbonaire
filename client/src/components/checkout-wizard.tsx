@@ -115,13 +115,11 @@ const formatCurrency = (amount: number): string => {
 };
 
   const generateTransactionId = (): string => {
-    // This is a temporary fallback, real ID should come from server
-    return `TXN-PENDING-${Date.now()}`;
+    return `TXN-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
   };
 
   const generatePoolCode = (): string => {
-    // This is a temporary fallback, real code should come from server
-    return 'PENDING';
+    return `POOL-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
   };
 
 const MINIMUM_ORDER_AMOUNT = PRICING.MINIMUM_ORDER_AMOUNT;

@@ -157,8 +157,45 @@ export default function ServicesPage() {
     }
   });
 
-  // Rental popup state
-  const [selectedRental, setSelectedRental] = useState<any>(null);
+  // Fetch rental listings from real API
+  const { data: rentalListings = [], isLoading: rentalsLoading } = useQuery({
+    queryKey: ["/api/businesses", { type: "RENTAL" }],
+    queryFn: async () => {
+      const res = await fetch("/api/businesses?type=RENTAL");
+      if (!res.ok) throw new Error("Failed to fetch rentals");
+      return res.json();
+    }
+  });
+
+  // Filter rentals based on sub-tab
+  const filteredRentals = useMemo(() => {
+    return rentalListings.filter((rental: any) => {
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        const nameMatch = rental.name?.toLowerCase().includes(query);
+        const descMatch = rental.description?.toLowerCase().includes(query);
+        if (!nameMatch && !descMatch) return false;
+      }
+
+      const vehicleCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'VEHICLES'];
+      const housingCategories = ['LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HOUSING'];
+      const equipmentCategories = ['HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT', 'EQUIPMENT'];
+
+      if (activeSubTab === 'VEHICLES') {
+        return vehicleCategories.includes(rental.subCategory) || 
+               rental.categories?.some((cat: string) => vehicleCategories.includes(cat));
+      }
+      if (activeSubTab === 'HOUSING') {
+        return housingCategories.includes(rental.subCategory) || 
+               rental.categories?.some((cat: string) => housingCategories.includes(cat));
+      }
+      if (activeSubTab === 'EQUIPMENT') {
+        return equipmentCategories.includes(rental.subCategory) || 
+               rental.categories?.some((cat: string) => equipmentCategories.includes(cat));
+      }
+      return true;
+    });
+  }, [rentalListings, activeSubTab, searchQuery]);
 
   // Get icon for sub-tabs
   const getSubTabIcon = (tabId: string, subTabId: string) => {
@@ -843,165 +880,121 @@ export default function ServicesPage() {
 
               {/* RENTALS TAB CONTENT */}
               <TabsContent value="RENTAL" className="mt-0">
-                {/* Rental Sub-tabs - Vehicles and Housing only */}
+                {/* Rental Sub-tabs */}
                 <div className="mb-4">
                   <Tabs value={activeSubTab} onValueChange={handleSubTabChange} className="w-full">
-                    <TabsList className="inline-flex w-full mb-4">
-                      <TabsTrigger 
-                        value="VEHICLES" 
-                        className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
-                        data-testid="subtab-vehicles"
-                      >
-                        <Car className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                        Vehicles
-                      </TabsTrigger>
-                      <TabsTrigger 
-                        value="HOUSING" 
-                        className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
-                        data-testid="subtab-housing"
-                      >
-                        <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                        Housing
-                      </TabsTrigger>
-                    </TabsList>
+                    <ScrollArea className="w-full">
+                      <TabsList className="inline-flex w-full min-w-max mb-4">
+                        <TabsTrigger 
+                          value="VEHICLES" 
+                          className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
+                          data-testid="subtab-vehicles"
+                        >
+                          <Car className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          {t('services.vehicles')}
+                        </TabsTrigger>
+                        <TabsTrigger 
+                          value="HOUSING" 
+                          className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
+                          data-testid="subtab-housing"
+                        >
+                          <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          {t('services.housing')}
+                        </TabsTrigger>
+                        <TabsTrigger 
+                          value="EQUIPMENT" 
+                          className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
+                        >
+                          <Package className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          {t('services.equipment')}
+                        </TabsTrigger>
+                      </TabsList>
+                    </ScrollArea>
                   </Tabs>
                 </div>
 
-                {/* No filters or search per spec */}
-                
-                {/* Create Listing Button - Only for service business accounts */}
-                {user?.role === "BUSINESS" && hasBusinessAccount && (
-                  <div className="mb-4">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => navigate("/business-dashboard")}
-                      className="flex items-center gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Create Listing
-                    </Button>
+                {rentalsLoading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : filteredRentals.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
+                    {filteredRentals.map((rental: any) => (
+                      <Card 
+                        key={rental.id} 
+                        className="overflow-hidden cursor-pointer hover:shadow-lg transition-all border-none shadow-md group"
+                        onClick={() => navigate(`/business/${rental.id}`)}
+                      >
+                        <div className="relative aspect-video bg-muted overflow-hidden">
+                          {rental.imageUrl ? (
+                            <img 
+                              src={rental.imageUrl} 
+                              alt={rental.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                e.currentTarget.parentElement?.querySelector('.fallback-icon')?.classList.remove('hidden');
+                              }}
+                            />
+                          ) : null}
+                          <div className={cn(
+                            "fallback-icon absolute inset-0 flex items-center justify-center bg-muted",
+                            rental.imageUrl ? "hidden" : ""
+                          )}>
+                            {activeSubTab === 'VEHICLES' ? <Car className="h-12 w-12 text-muted-foreground/40" /> :
+                             activeSubTab === 'HOUSING' ? <Home className="h-12 w-12 text-muted-foreground/40" /> :
+                             <Package className="h-12 w-12 text-muted-foreground/40" />}
+                          </div>
+                          
+                          {rental.price && (
+                            <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-md text-sm font-bold backdrop-blur-sm">
+                              ${rental.price}{rental.priceUnit ? ` / ${rental.priceUnit}` : ""}
+                            </div>
+                          )}
+                        </div>
+                        <CardContent className="p-4">
+                          <div className="flex justify-between items-start mb-2">
+                            <h3 className="font-bold text-lg line-clamp-1">{rental.name}</h3>
+                            {rental.verificationStatus === 'VERIFIED' && (
+                              <BadgeCheck className="h-5 w-5 text-blue-500 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
+                            {rental.description}
+                          </p>
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <MapPin className="h-3 w-3" />
+                              {rental.location || "Bonaire"}
+                            </div>
+                            {rental.rating && (
+                              <div className="flex items-center gap-1 text-yellow-500 font-medium">
+                                <Award className="h-3 w-3 fill-current" />
+                                {rental.rating}
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 bg-muted/20 rounded-xl border-2 border-dashed mb-12">
+                    <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
+                      {activeSubTab === 'VEHICLES' ? <Car className="h-8 w-8 text-muted-foreground/40" /> :
+                       activeSubTab === 'HOUSING' ? <Home className="h-8 w-8 text-muted-foreground/40" /> :
+                       <Package className="h-8 w-8 text-muted-foreground/40" />}
+                    </div>
+                    <h3 className="text-lg font-semibold mb-1">
+                      {activeSubTab === 'VEHICLES' ? t('services.noVehiclesAvailable') || "No vehicles available yet" :
+                       activeSubTab === 'HOUSING' ? t('services.noHousingAvailable') || "No housing available yet" :
+                       t('services.noRentalsAvailable') || "No rentals available yet"}
+                    </h3>
+                    <p className="text-muted-foreground text-sm max-w-xs mx-auto">
+                      Check back soon for new listings in this category.
+                    </p>
                   </div>
                 )}
-
-                {/* Rental Listings - Mock Data */}
-                <div className="mb-12">
-                  {activeSubTab === "VEHICLES" ? (
-                    <PaginatedGrid
-                      items={[
-                        { id: 1, title: "Toyota Corolla 2022", price: "$45/day", location: "Kralendijk", features: ["AC", "Automatic", "4 Seats"], available: true, imageUrl: "/api/placeholder/300/200" },
-                        { id: 2, title: "Suzuki Jimny 4x4", price: "$55/day", location: "Rincon", features: ["4WD", "Manual", "4 Seats"], available: true, imageUrl: "/api/placeholder/300/200" },
-                        { id: 3, title: "Scooter 125cc", price: "$25/day", location: "Kralendijk", features: ["Helmet included", "Automatic"], available: false, imageUrl: "/api/placeholder/300/200" },
-                        { id: 4, title: "Pickup Truck", price: "$65/day", location: "North Bonaire", features: ["Large Bed", "Manual", "2 Seats"], available: true, imageUrl: "/api/placeholder/300/200" }
-                      ]}
-                      renderItem={(vehicle: any) => (
-                        <Card 
-                          key={vehicle.id} 
-                          className="overflow-hidden cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow"
-                          onClick={() => setSelectedRental({ ...vehicle, type: 'vehicle' })}
-                          data-testid={`card-vehicle-${vehicle.id}`}
-                        >
-                          <div className="h-40 relative">
-                            <img 
-                              src={vehicle.imageUrl} 
-                              alt={vehicle.title}
-                              className="w-full h-full object-cover"
-                            />
-                            <Badge 
-                              className={cn(
-                                "absolute top-2 right-2 text-xs",
-                                vehicle.available ? "bg-green-500" : "bg-orange-500"
-                              )}
-                            >
-                              {vehicle.available ? "Available" : "Unavailable"}
-                            </Badge>
-                          </div>
-                          <CardContent className="p-3 flex-grow flex flex-col">
-                            <h3 className="font-medium text-sm line-clamp-1">{vehicle.title}</h3>
-                            <div className="font-bold text-green-600 mb-2">{vehicle.price}</div>
-                            <div className="flex flex-wrap gap-1 mb-2">
-                              {vehicle.features.map((f: string, i: number) => (
-                                <span key={i} className="text-[10px] px-1.5 py-0.5 bg-muted rounded">{f}</span>
-                              ))}
-                            </div>
-                            <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                              <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                              <p className="line-clamp-1">{vehicle.location}</p>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      )}
-                      isLoading={isLoading}
-                      loadingSkeleton={
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {Array.from({ length: 12 }).map((_, i) => (
-                            <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
-                          ))}
-                        </div>
-                      }
-                      emptyMessage="No vehicles available"
-                    />
-                  ) : activeSubTab === "HOUSING" ? (
-                    <PaginatedGrid
-                      items={[
-                        { id: 1, title: "Beach Front Apartment", price: "$1,200/mo", location: "Kralendijk", features: ["2 Bed", "Ocean View", "Furnished"], available: true, imageUrl: "/api/placeholder/300/200" },
-                        { id: 2, title: "Cozy Studio", price: "$650/mo", location: "Rincon", features: ["1 Bed", "AC", "Utilities incl."], available: true, imageUrl: "/api/placeholder/300/200" },
-                        { id: 3, title: "Family House", price: "$2,500/mo", location: "Sabadeco", features: ["4 Bed", "Pool", "Garden"], available: false, imageUrl: "/api/placeholder/300/200" },
-                        { id: 4, title: "Commercial Space", price: "$800/mo", location: "Downtown", features: ["50m²", "Street access"], available: true, imageUrl: "/api/placeholder/300/200" }
-                      ]}
-                      renderItem={(housing: any) => (
-                        <Card 
-                          key={housing.id} 
-                          className="overflow-hidden cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow"
-                          onClick={() => setSelectedRental({ ...housing, type: 'housing' })}
-                          data-testid={`card-housing-${housing.id}`}
-                        >
-                          <div className="h-40 relative">
-                            <img 
-                              src={housing.imageUrl} 
-                              alt={housing.title}
-                              className="w-full h-full object-cover"
-                            />
-                            <Badge 
-                              className={cn(
-                                "absolute top-2 right-2 text-xs",
-                                housing.available ? "bg-green-500" : "bg-orange-500"
-                              )}
-                            >
-                              {housing.available ? "Available" : "Rented"}
-                            </Badge>
-                          </div>
-                          <CardContent className="p-3 flex-grow flex flex-col">
-                            <h3 className="font-medium text-sm line-clamp-1">{housing.title}</h3>
-                            <div className="font-bold text-green-600 mb-2">{housing.price}</div>
-                            <div className="flex flex-wrap gap-1 mb-2">
-                              {housing.features.map((f: string, i: number) => (
-                                <span key={i} className="text-[10px] px-1.5 py-0.5 bg-muted rounded">{f}</span>
-                              ))}
-                            </div>
-                            <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                              <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                              <p className="line-clamp-1">{housing.location}</p>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      )}
-                      isLoading={isLoading}
-                      loadingSkeleton={
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {Array.from({ length: 12 }).map((_, i) => (
-                            <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
-                          ))}
-                        </div>
-                      }
-                      emptyMessage="No housing available"
-                    />
-                  ) : (
-                    <div className="py-8 text-center text-muted-foreground">
-                      Select a category above to view listings
-                    </div>
-                  )}
-                </div>
               </TabsContent>
 
               {/* SPECIALISTS TAB CONTENT */}

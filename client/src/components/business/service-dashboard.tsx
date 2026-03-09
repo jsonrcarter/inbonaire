@@ -252,18 +252,25 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     }
   });
 
-  const updateServiceMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return apiRequest("PATCH", `/api/business/services/${id}`, data);
+  const [rejectingBookingId, setRejectingBookingId] = useState<number | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
+  const updateBookingStatusMutation = useMutation({
+    mutationFn: async ({ id, status, reason }: { id: number; status: string; reason?: string }) => {
+      // Use the cancel endpoint if it's a cancellation/rejection with reason
+      if (status === 'CANCELLED' && reason) {
+        return apiRequest("POST", `/api/bookings/${id}/cancel`, { reason });
+      }
+      return apiRequest("PATCH", `/api/bookings/${id}/status`, { status });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/services`] });
-      toast({ title: "Service updated successfully" });
-      setIsEditServiceOpen(false);
-      setEditingService(null);
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/bookings`] });
+      toast({ title: "Booking status updated successfully" });
+      setRejectingBookingId(null);
+      setRejectionReason("");
     },
     onError: () => {
-      toast({ title: "Failed to update service", variant: "destructive" });
+      toast({ title: "Failed to update booking status", variant: "destructive" });
     }
   });
 
@@ -649,11 +656,81 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                           {new Date(booking.bookingDate).toLocaleDateString()} at {booking.startTime}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="font-medium text-lg">${booking.totalPrice || "0.00"}</p>
-                        <Badge className={getStatusColor(booking.status)}>
-                          {booking.status}
-                        </Badge>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-medium text-lg">${booking.totalPrice || "0.00"}</p>
+                          <Badge className={getStatusColor(booking.status)}>
+                            {booking.status}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {booking.status === 'PENDING' && (
+                            <>
+                              <Button
+                                size="sm"
+                                className="bg-green-600 hover:bg-green-700"
+                                onClick={() => updateBookingStatusMutation.mutate({ id: booking.id, status: 'CONFIRMED' })}
+                              >
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                Confirm
+                              </Button>
+                              <Dialog open={rejectingBookingId === booking.id} onOpenChange={(open) => !open && setRejectingBookingId(null)}>
+                                <DialogTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => setRejectingBookingId(booking.id)}
+                                  >
+                                    <XCircle className="h-4 w-4 mr-1" />
+                                    Reject
+                                  </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                  <DialogHeader>
+                                    <DialogTitle>Reject Booking</DialogTitle>
+                                    <DialogDescription>
+                                      Please provide a reason for rejecting this booking. The customer will be notified.
+                                    </DialogDescription>
+                                  </DialogHeader>
+                                  <div className="py-4">
+                                    <Label htmlFor="reason">Reason for Rejection</Label>
+                                    <textarea
+                                      id="reason"
+                                      className="w-full mt-2 p-2 border rounded-md min-h-[100px]"
+                                      placeholder="e.g. Fully booked for this time slot, staff unavailable, etc."
+                                      value={rejectionReason}
+                                      onChange={(e) => setRejectionReason(e.target.value)}
+                                    />
+                                  </div>
+                                  <DialogFooter>
+                                    <Button variant="ghost" onClick={() => setRejectingBookingId(null)}>Cancel</Button>
+                                    <Button 
+                                      variant="destructive" 
+                                      disabled={!rejectionReason.trim()}
+                                      onClick={() => updateBookingStatusMutation.mutate({ 
+                                        id: booking.id, 
+                                        status: 'CANCELLED', 
+                                        reason: rejectionReason 
+                                      })}
+                                    >
+                                      Confirm Rejection
+                                    </Button>
+                                  </DialogFooter>
+                                </DialogContent>
+                              </Dialog>
+                            </>
+                          )}
+                          {booking.status === 'CONFIRMED' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateBookingStatusMutation.mutate({ id: booking.id, status: 'COMPLETED' })}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Mark Complete
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1096,14 +1173,22 @@ function RentalManagementPanel({ businessId }: { businessId: number }) {
     },
   });
 
+  const [rejectingBookingId, setRejectingBookingId] = useState<number | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
   const updateBookingMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+    mutationFn: async ({ id, status, reason }: { id: number; status: string; reason?: string }) => {
+      if (status === 'CANCELLED' && reason) {
+        return apiRequest("PATCH", `/api/rental-bookings/${id}`, { status, notes: `Rejection reason: ${reason}` });
+      }
       return apiRequest("PATCH", `/api/rental-bookings/${id}`, { status });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
       queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
       toast({ title: "Booking updated" });
+      setRejectingBookingId(null);
+      setRejectionReason("");
     },
   });
 
@@ -1120,6 +1205,28 @@ function RentalManagementPanel({ businessId }: { businessId: number }) {
 
   const activeBookings = rentalBookings.filter((b: any) => ["PENDING", "CONFIRMED", "ACTIVE"].includes(b.status));
 
+  const [blockStartDate, setBlockStartDate] = useState("");
+  const [blockEndDate, setBlockEndDate] = useState("");
+  const [blockListingId, setBlockListingId] = useState<string>("");
+
+  const blockDatesMutation = useMutation({
+    mutationFn: async (data: { rentalListingId: number; startDate: string; endDate: string; notes: string }) => {
+      return apiRequest("POST", "/api/rental-bookings", {
+        ...data,
+        businessId,
+        totalAmount: "0.00",
+        status: "CONFIRMED"
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
+      toast({ title: "Dates blocked successfully" });
+      setBlockStartDate("");
+      setBlockEndDate("");
+      setBlockListingId("");
+    },
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -1127,10 +1234,66 @@ function RentalManagementPanel({ businessId }: { businessId: number }) {
           <h2 className="text-xl font-bold">Rental Listings</h2>
           <p className="text-sm text-muted-foreground">{rentals.length} listings, {activeBookings.length} active bookings</p>
         </div>
-        <Button onClick={() => setShowUploadForm(!showUploadForm)}>
-          {showUploadForm ? <XCircle className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
-          {showUploadForm ? "Close Form" : "Add Rental"}
-        </Button>
+        <div className="flex gap-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <Calendar className="h-4 w-4 mr-2" />
+                Block Dates
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Block Dates for Maintenance</DialogTitle>
+                <DialogDescription>
+                  Mark a date range as unavailable for a specific rental item.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Rental Item</Label>
+                  <Select value={blockListingId} onValueChange={setBlockListingId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select item" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {rentals.map((r: any) => (
+                        <SelectItem key={r.id} value={r.id.toString()}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Start Date</Label>
+                    <Input type="date" value={blockStartDate} onChange={(e) => setBlockStartDate(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>End Date</Label>
+                    <Input type="date" value={blockEndDate} onChange={(e) => setBlockEndDate(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button
+                  disabled={!blockListingId || !blockStartDate || !blockEndDate || blockDatesMutation.isPending}
+                  onClick={() => blockDatesMutation.mutate({
+                    rentalListingId: parseInt(blockListingId),
+                    startDate: new Date(blockStartDate).toISOString(),
+                    endDate: new Date(blockEndDate).toISOString(),
+                    notes: "MAINTENANCE"
+                  })}
+                >
+                  Block Dates
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Button onClick={() => setShowUploadForm(!showUploadForm)}>
+            {showUploadForm ? <XCircle className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+            {showUploadForm ? "Close Form" : "Add Rental"}
+          </Button>
+        </div>
       </div>
 
       {showUploadForm && (
@@ -1172,14 +1335,49 @@ function RentalManagementPanel({ businessId }: { businessId: number }) {
                         <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
                       </div>
                       {booking.status === "PENDING" && (
-                        <>
+                        <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "CONFIRMED" })}>
                             <CheckCircle className="h-4 w-4 mr-1" /> Confirm
                           </Button>
-                          <Button size="sm" variant="outline" className="text-red-600" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "CANCELLED" })}>
-                            <XCircle className="h-4 w-4" />
-                          </Button>
-                        </>
+                          <Dialog open={rejectingBookingId === booking.id} onOpenChange={(open) => !open && setRejectingBookingId(null)}>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="outline" className="text-red-600" onClick={() => setRejectingBookingId(booking.id)}>
+                                <XCircle className="h-4 w-4" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Reject Booking</DialogTitle>
+                                <DialogDescription>
+                                  Please provide a reason for rejecting this booking. This will be sent to the customer.
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="py-4">
+                                <Label htmlFor="reason">Reason</Label>
+                                <Input
+                                  id="reason"
+                                  placeholder="e.g., Item unavailable, maintenance scheduled..."
+                                  value={rejectionReason}
+                                  onChange={(e) => setRejectionReason(e.target.value)}
+                                />
+                              </div>
+                              <DialogFooter>
+                                <Button variant="outline" onClick={() => setRejectingBookingId(null)}>Cancel</Button>
+                                <Button
+                                  variant="destructive"
+                                  disabled={!rejectionReason || updateBookingMutation.isPending}
+                                  onClick={() => updateBookingMutation.mutate({
+                                    id: booking.id,
+                                    status: "CANCELLED",
+                                    reason: rejectionReason
+                                  })}
+                                >
+                                  Reject Booking
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
                       )}
                       {booking.status === "CONFIRMED" && (
                         <Button size="sm" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "ACTIVE" })}>

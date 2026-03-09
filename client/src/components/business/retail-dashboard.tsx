@@ -390,6 +390,33 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     });
   };
 
+  const updateOrderStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      return apiRequest("PATCH", `/api/orders/${id}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
+      toast({ title: "Order status updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update order status", variant: "destructive" });
+    }
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'PENDING': return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>;
+      case 'CONFIRMED': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Confirmed</Badge>;
+      case 'PREPARING': return <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200">Preparing</Badge>;
+      case 'READY': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Ready</Badge>;
+      case 'SHIPPED': return <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">Shipped</Badge>;
+      case 'COMPLETED': return <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">Completed</Badge>;
+      case 'CANCELLED': return <Badge variant="destructive">Cancelled</Badge>;
+      case 'REJECTED': return <Badge variant="destructive">Rejected</Badge>;
+      default: return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
   return (
     <div className="container max-w-7xl mx-auto p-4">
       <div className="flex items-center justify-between mb-6">
@@ -483,6 +510,97 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
+              <Card className="md:col-span-2">
+                <CardHeader>
+                  <CardTitle>Recent Orders</CardTitle>
+                  <CardDescription>Manage your customer orders</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {orders.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground">No orders yet</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {orders.slice(0, 10).map((order: any) => (
+                        <div key={order.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="font-bold">Order #{order.id}</p>
+                              {getStatusBadge(order.status)}
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'N/A'}
+                            </p>
+                            <div className="mt-2">
+                              {order.items?.map((item: any, idx: number) => (
+                                <span key={idx} className="text-xs bg-muted px-2 py-1 rounded mr-1">
+                                  {item.quantity}x {item.name}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="text-right mr-4">
+                              <p className="font-bold text-lg">${(Number(order.totalAmount) || 0).toFixed(2)}</p>
+                            </div>
+                            {order.status === 'PENDING' && (
+                              <Button 
+                                size="sm" 
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'CONFIRMED' })}
+                              >
+                                Confirm
+                              </Button>
+                            )}
+                            {order.status === 'CONFIRMED' && (
+                              <Button 
+                                size="sm" 
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'PREPARING' })}
+                              >
+                                Start Preparing
+                              </Button>
+                            )}
+                            {order.status === 'PREPARING' && (
+                              <Button 
+                                size="sm" 
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'READY' })}
+                              >
+                                Mark Ready
+                              </Button>
+                            )}
+                            {order.status === 'READY' && (
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'SHIPPED' })}
+                              >
+                                Mark Shipped
+                              </Button>
+                            )}
+                            {(order.status === 'READY' || order.status === 'SHIPPED') && (
+                              <Button 
+                                size="sm" 
+                                className="bg-green-600 hover:bg-green-700"
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'COMPLETED' })}
+                              >
+                                Complete
+                              </Button>
+                            )}
+                            {['PENDING', 'CONFIRMED'].includes(order.status) && (
+                              <Button 
+                                size="sm" 
+                                variant="destructive"
+                                onClick={() => updateOrderStatusMutation.mutate({ id: order.id, status: 'CANCELLED' })}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
               <Card>
                 <CardHeader>
                   <CardTitle>{t("business.dashboard.tabs.products")}</CardTitle>

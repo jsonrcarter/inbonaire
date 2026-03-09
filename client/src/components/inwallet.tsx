@@ -29,7 +29,8 @@ import {
   Landmark,
   Calendar,
   ChevronRight,
-  Loader2
+  Loader2,
+  Trash2
 } from 'lucide-react';
 
 // Interface for cart items
@@ -381,6 +382,27 @@ export default function InWallet() {
     }
   });
 
+  // Mutation for deleting payment method
+  const deletePaymentMethodMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest('DELETE', `/api/payment-methods/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/payment-methods'] });
+      toast({
+        title: "Payment Method Removed",
+        description: "Your card has been removed successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Remove Card",
+        description: error.message || "Could not remove payment method",
+        variant: "destructive"
+      });
+    }
+  });
+
   // Mutation for saving auto top-up settings
   const saveAutoTopUpMutation = useMutation({
     mutationFn: async (settings: AutoTopUpSettings) => {
@@ -726,6 +748,20 @@ export default function InWallet() {
                         </div>
                         <div className="flex items-center gap-2">
                           {pm.isDefault && <Badge variant="secondary">Default</Badge>}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (window.confirm('Are you sure you want to remove this payment method?')) {
+                                deletePaymentMethodMutation.mutate(pm.id);
+                              }
+                            }}
+                            disabled={deletePaymentMethodMutation.isPending}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
                         </div>
                       </div>
                     );

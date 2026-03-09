@@ -36,10 +36,12 @@ import {
   Sun,
   TreePine,
 } from "lucide-react";
-import { format, addDays, isBefore, startOfToday } from "date-fns";
+import { format, addDays, isBefore, startOfToday, parse } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
 
 interface TimeSlot {
   time: string;
@@ -217,10 +219,37 @@ export function TableReservation({
     setIsSubmitting(true);
     
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Create startTime and endTime by combining date and time
+      const [hours, minutes] = selectedTime.split(":").map(Number);
+      const startTime = new Date(selectedDate);
+      startTime.setHours(hours, minutes, 0, 0);
       
-      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-      setConfirmationCode(code);
+      const endTime = new Date(startTime);
+      endTime.setMinutes(endTime.getMinutes() + (slotDuration || 60));
+
+      const payload = {
+        businessId,
+        serviceId: 0, // 0 as placeholder for table reservation
+        fullName: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        startTime: startTime.toISOString(),
+        endTime: endTime.toISOString(),
+        notes: [
+          `Table Reservation for ${partySize} guests`,
+          formData.occasion !== "none" ? `Occasion: ${formData.occasion}` : null,
+          selectedArea ? `Preferred Area: ${selectedArea}` : null,
+          formData.highChair ? "Needs high chair" : null,
+          formData.wheelchairAccessible ? "Needs wheelchair access" : null,
+          formData.specialRequests ? `Notes: ${formData.specialRequests}` : null
+        ].filter(Boolean).join(". "),
+        status: "PENDING"
+      };
+
+      const response = await apiRequest("POST", "/api/bookings", payload);
+      const result = await response.json();
+      
+      setConfirmationCode(result.id.toString());
       
       const reservation: ReservationDetails = {
         date: selectedDate,
@@ -239,14 +268,19 @@ export function TableReservation({
       setReservationComplete(true);
       onSuccess?.(reservation);
       
+      // Invalidate bookings queries
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/bookings`] });
+
       toast({
         title: "Reservation Confirmed!",
         description: `Table for ${partySize} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
       });
     } catch (error) {
+      console.error("Reservation error:", error);
       toast({
         title: "Reservation Failed",
-        description: "Please try again or call the restaurant directly.",
+        description: error instanceof Error ? error.message : "Please try again or call the restaurant directly.",
         variant: "destructive",
       });
     } finally {

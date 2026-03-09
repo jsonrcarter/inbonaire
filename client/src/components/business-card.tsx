@@ -90,12 +90,25 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
       >
         <CardContent className="p-4">
           <div className="flex space-x-3">
-            <div className="flex-shrink-0">
-              <img
-                src={business.imageUrl || "/api/placeholder/60/60"}
-                alt={business.name}
-                className="w-15 h-15 rounded-lg object-cover"
-              />
+            <div className="flex-shrink-0 w-15 h-15 rounded-lg bg-muted flex items-center justify-center overflow-hidden">
+              {business.imageUrl ? (
+                <img
+                  src={business.imageUrl}
+                  alt={business.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+                    if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div className={cn(
+                "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+                business.imageUrl ? "hidden" : "flex"
+              )}>
+                <Store className="h-8 w-8" />
+              </div>
             </div>
 
             <div className="flex-1 min-w-0">
@@ -158,12 +171,25 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
       onClick={handleCardClick}
       data-tour="restaurant-card"
     >
-      <div className="relative">
-        <img
-          src={business.imageUrl || "/api/placeholder/300/200"}
-          alt={business.name}
-          className="w-full h-48 object-cover"
-        />
+      <div className="relative h-48 bg-muted flex items-center justify-center overflow-hidden">
+        {business.imageUrl ? (
+          <img
+            src={business.imageUrl}
+            alt={business.name}
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+              const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
+              if (fallback) (fallback as HTMLElement).style.display = 'flex';
+            }}
+          />
+        ) : null}
+        <div className={cn(
+          "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
+          business.imageUrl ? "hidden" : "flex"
+        )}>
+          <Store className="h-12 w-12" />
+        </div>
 
         {/* Favorite Button */}
         {onToggleFavorite && (
