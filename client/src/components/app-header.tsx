@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +12,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -24,7 +30,9 @@ import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
 import { useLanguage } from '@/hooks/use-language';
 import { useWebSocket } from "@/hooks/use-websocket";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { formatDistanceToNow } from "date-fns";
 
 interface AppHeaderProps {
   title?: string;
@@ -32,6 +40,22 @@ interface AppHeaderProps {
   showSearch?: boolean;
   onSearch?: (query: string) => void;
   rightContent?: React.ReactNode;
+}
+
+function getNotificationIcon(type: string) {
+  switch (type) {
+    case 'message': return <MessageCircle className="h-4 w-4 text-blue-500" />;
+    case 'order': return <ShoppingBag className="h-4 w-4 text-orange-500" />;
+    case 'event': return <Calendar className="h-4 w-4 text-purple-500" />;
+    case 'gift': return <Gift className="h-4 w-4 text-pink-500" />;
+    case 'payment': return <CreditCard className="h-4 w-4 text-green-500" />;
+    case 'social': return <Users className="h-4 w-4 text-blue-400" />;
+    case 'review': return <Star className="h-4 w-4 text-yellow-500" />;
+    case 'alert': return <AlertCircle className="h-4 w-4 text-red-500" />;
+    case 'success': return <CheckCircle className="h-4 w-4 text-green-500" />;
+    case 'info': return <Info className="h-4 w-4 text-blue-400" />;
+    default: return <Bell className="h-4 w-4 text-muted-foreground" />;
+  }
 }
 
 export function AppHeader({ 
@@ -49,6 +73,8 @@ export function AppHeader({
   const { t, language, setLanguage } = useLanguage();
   const { subscribe } = useWebSocket();
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   // Fetch unread messages count
   const fetchUnreadCount = useCallback(async () => {
@@ -67,29 +93,42 @@ export function AppHeader({
   // WebSocket listener for new messages
   useEffect(() => {
     if (!user || user.role === 'BUSINESS') return;
-    
-    // Initial fetch
     fetchUnreadCount();
-
-    // Subscribe to NEW_MESSAGE events
     const unsubscribe = subscribe('NEW_MESSAGE', () => {
       fetchUnreadCount();
     });
-
-    return () => {
-      unsubscribe();
-    };
+    return () => { unsubscribe(); };
   }, [user, subscribe, fetchUnreadCount]);
 
-  // Fetch unread notifications count
-  const { data: unreadNotifications } = useQuery({
-    queryKey: ['/api/user/notifications', { unread: true }],
+  // Fetch all notifications
+  const { data: allNotifications } = useQuery({
+    queryKey: ['/api/user/notifications'],
     enabled: !!user,
+    refetchInterval: 60000,
   });
 
-  const unreadNotificationsCount = Array.isArray(unreadNotifications) 
-    ? unreadNotifications.filter((n: any) => !n.readAt).length 
-    : 0;
+  const notifications: any[] = Array.isArray(allNotifications) ? allNotifications : [];
+  const unreadNotificationsCount = notifications.filter((n: any) => !n.isRead).length;
+  const latestSeven = notifications.slice(0, 7);
+
+  // Mark single notification as read
+  const markReadMutation = useMutation({
+    mutationFn: (id: number) => apiRequest('PATCH', `/api/user/notifications/${id}/read`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] }),
+  });
+
+  // Mark all notifications as read
+  const markAllReadMutation = useMutation({
+    mutationFn: () => apiRequest('PATCH', '/api/user/notifications/read-all'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] }),
+  });
+
+  const handleNotifClick = (notif: any) => {
+    if (!notif.isRead) markReadMutation.mutate(notif.id);
+    setNotifOpen(false);
+    if (notif.deepLink) navigate(notif.deepLink);
+    else navigate('/profile?tab=notifications');
+  };
 
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -212,25 +251,121 @@ export function AppHeader({
             <Search className="h-4 w-4" />
           </Button>
 
-          {/* Notifications button - show for all logged in users */}
+          {/* Notifications bell with dropdown */}
           {user && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/profile?tab=notifications')}
-              className="text-foreground hover:bg-accent h-8 w-8 p-0 relative"
-              data-testid="button-notifications"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotificationsCount > 0 && (
-                <Badge 
-                  className="absolute -top-1 -right-1 h-4 min-w-[1rem] flex items-center justify-center p-0 px-1 bg-red-500 text-white border-white border-[1px]"
-                  variant="destructive"
+            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-foreground hover:bg-accent h-8 w-8 p-0 relative"
+                  data-testid="button-notifications"
                 >
-                  {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
-                </Badge>
-              )}
-            </Button>
+                  <Bell className="h-4 w-4" />
+                  {unreadNotificationsCount > 0 && (
+                    <Badge
+                      className="absolute -top-1 -right-1 h-4 min-w-[1rem] flex items-center justify-center p-0 px-1 bg-red-500 text-white border-white border-[1px]"
+                      variant="destructive"
+                    >
+                      {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                    </Badge>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 p-0" sideOffset={8}>
+                {/* Header */}
+                <div className="flex items-center justify-between px-4 py-3 border-b">
+                  <div className="flex items-center gap-2">
+                    <Bell className="h-4 w-4" />
+                    <span className="font-semibold text-sm">Notifications</span>
+                    {unreadNotificationsCount > 0 && (
+                      <Badge variant="destructive" className="h-5 text-xs px-1.5">
+                        {unreadNotificationsCount}
+                      </Badge>
+                    )}
+                  </div>
+                  {unreadNotificationsCount > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs h-7 px-2 text-muted-foreground hover:text-foreground"
+                      onClick={() => markAllReadMutation.mutate()}
+                      disabled={markAllReadMutation.isPending}
+                    >
+                      Mark all read
+                    </Button>
+                  )}
+                </div>
+
+                {/* Notification list */}
+                <ScrollArea className="max-h-[380px]">
+                  {latestSeven.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
+                      <BellOff className="h-8 w-8 text-muted-foreground/40 mb-2" />
+                      <p className="text-sm text-muted-foreground">No notifications yet</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y">
+                      {latestSeven.map((notif: any) => (
+                        <button
+                          key={notif.id}
+                          className={cn(
+                            "w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50",
+                            !notif.isRead && "bg-primary/5"
+                          )}
+                          onClick={() => handleNotifClick(notif)}
+                        >
+                          {/* Icon */}
+                          <div className={cn(
+                            "mt-0.5 flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center",
+                            !notif.isRead ? "bg-primary/10" : "bg-muted"
+                          )}>
+                            {notif.senderPhoto ? (
+                              <img src={notif.senderPhoto} className="h-8 w-8 rounded-full object-cover" alt="" />
+                            ) : (
+                              getNotificationIcon(notif.type)
+                            )}
+                          </div>
+                          {/* Content */}
+                          <div className="flex-1 min-w-0">
+                            <p className={cn(
+                              "text-sm leading-snug line-clamp-2",
+                              !notif.isRead ? "font-medium" : "text-muted-foreground"
+                            )}>
+                              {notif.senderName && (
+                                <span className="font-semibold text-foreground">{notif.senderName} </span>
+                              )}
+                              {notif.details}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {notif.createdAt
+                                ? formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true })
+                                : ''}
+                            </p>
+                          </div>
+                          {/* Unread dot */}
+                          {!notif.isRead && (
+                            <div className="mt-2 flex-shrink-0 h-2 w-2 rounded-full bg-primary" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+
+                {/* Footer */}
+                <div className="border-t px-4 py-2.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-xs text-muted-foreground hover:text-foreground h-7"
+                    onClick={() => { setNotifOpen(false); navigate('/profile?tab=notifications'); }}
+                  >
+                    View all notifications
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
           )}
 
           {/* Messages button - only show if authenticated AND not a business user */}
