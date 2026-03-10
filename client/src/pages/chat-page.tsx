@@ -1,35 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { 
-  MessageCircle, 
-  Search, 
-  Phone, 
-  Video, 
+import {
+  MessageCircle,
+  Search,
+  Phone,
+  Video,
   MoreHorizontal,
   Send,
   Smile,
   ArrowLeft,
-  Users,
-  Settings,
   Plus,
-  Star,
-  Clock,
-  PhoneOff
+  X,
+  CheckCheck,
+  Check,
+  Wifi,
+  WifiOff,
+  Store,
+  User,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
 import { useLanguage } from '@/hooks/use-language';
 import { useWebSocket } from '@/hooks/use-websocket';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, format, isToday, isYesterday, isSameDay } from 'date-fns';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
@@ -58,6 +58,26 @@ interface ConversationChat {
   type: 'friend' | 'business' | 'group';
 }
 
+function formatMsgTime(date: Date) {
+  if (isToday(date)) return format(date, 'HH:mm');
+  if (isYesterday(date)) return 'Yesterday';
+  return format(date, 'dd MMM');
+}
+
+function formatDaySeparator(date: Date) {
+  if (isToday(date)) return 'Today';
+  if (isYesterday(date)) return 'Yesterday';
+  return format(date, 'MMMM d, yyyy');
+}
+
+const stickerCategories = [
+  { name: 'Smileys', icon: '😀', emojis: ['😀', '😂', '🤣', '😍', '🥰', '😎', '🤩', '😢', '😤', '🤯', '😅', '🤔', '😴', '🥳', '😇'] },
+  { name: 'Animals', icon: '🐶', emojis: ['🐶', '🐱', '🦁', '🐸', '🦋', '🐠', '🦜', '🐢', '🦩', '🐾', '🦊', '🐼', '🐨', '🦋', '🦅'] },
+  { name: 'Food', icon: '🍕', emojis: ['🍕', '🍔', '🌮', '🍣', '🍩', '🍦', '🥑', '🍍', '🥥', '🍹', '☕', '🧁', '🍰', '🥗', '🌯'] },
+  { name: 'Hearts', icon: '❤️', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💕', '💖', '💗', '💓', '💞', '💝', '❣️'] },
+  { name: 'Hands', icon: '👋', emojis: ['👋', '👍', '👎', '🤝', '✌️', '🤞', '💪', '👏', '🙌', '🤙', '🫶', '🤜', '🫵', '👌', '🤌'] },
+];
+
 export default function ChatPage() {
   const [location, navigate] = useLocation();
   const { user } = useAuth();
@@ -69,6 +89,11 @@ export default function ChatPage() {
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
+  const [activeStickerCategory, setActiveStickerCategory] = useState('Smileys');
+  const [showList, setShowList] = useState(true);
+  const [markedAsReadIds, setMarkedAsReadIds] = React.useState<Set<number>>(new Set());
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
     queryKey: ['/api/messages'],
@@ -83,62 +108,43 @@ export default function ChatPage() {
     return unsubscribe;
   }, [subscribe]);
 
-  // Track which messages have been marked as read to avoid duplicate API calls
-  const [markedAsReadIds, setMarkedAsReadIds] = React.useState<Set<number>>(new Set());
-
-  // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { content: string; recipientId: number }) => {
-      return await apiRequest('/api/messages', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      return await apiRequest('POST', '/api/messages', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
       setMessage('');
     },
     onError: (error: Error) => {
-      toast({
-        title: t('common.error') || 'Error',
-        description: error.message,
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
     },
   });
 
-  // Mark message as read mutation
   const markReadMutation = useMutation({
     mutationFn: async (messageId: number) => {
-      return await apiRequest(`/api/messages/${messageId}/read`, {
-        method: 'POST',
-      });
+      return await apiRequest('POST', `/api/messages/${messageId}/read`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
     },
   });
 
-  // Build conversations list from messages array
   const chats: ConversationChat[] = React.useMemo(() => {
     if (!messagesData || !Array.isArray(messagesData) || !user) return [];
-    
     const conversationMap = new Map<number, ConversationChat & { unreadCount: number }>();
-    
     messagesData.forEach((msg: APIMessage) => {
       const partnerId = msg.senderId === user.id ? msg.recipientId : msg.senderId;
       const partnerName = msg.senderName || msg.businessName || `User #${partnerId}`;
-      
       const existing = conversationMap.get(partnerId);
       const msgDate = new Date(msg.createdAt);
       const isUnread = !msg.isRead && msg.senderId !== user.id;
-      
       if (!existing) {
         conversationMap.set(partnerId, {
           id: partnerId,
           recipientId: partnerId,
           name: partnerName,
-          avatar: msg.senderId === user.id ? (msg.recipientProfilePicture || "/default-avatar.png") : (msg.senderProfilePicture || "/default-avatar.png"),
+          avatar: msg.senderId === user.id ? ((msg as any).recipientProfilePicture || '') : ((msg as any).senderProfilePicture || ''),
           lastMessage: msg.content,
           timestamp: msgDate,
           unread: isUnread ? 1 : 0,
@@ -150,43 +156,30 @@ export default function ChatPage() {
         if (msgDate > existing.timestamp) {
           existing.lastMessage = msg.content;
           existing.timestamp = msgDate;
-          if (partnerName && partnerName !== `User #${partnerId}`) {
-            existing.name = partnerName;
-          }
+          if (partnerName && partnerName !== `User #${partnerId}`) existing.name = partnerName;
         }
-        if (isUnread) {
-          existing.unreadCount++;
-          existing.unread = existing.unreadCount;
-        }
+        if (isUnread) { existing.unreadCount++; existing.unread = existing.unreadCount; }
       }
     });
-    
     return Array.from(conversationMap.values())
       .map(({ unreadCount, ...chat }) => chat)
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
   }, [messagesData, user]);
 
-  // Get messages for selected chat
   const currentMessages = React.useMemo(() => {
     if (!messagesData || !Array.isArray(messagesData) || !selectedChat || !user) return [];
-    
     const currentChat = chats.find(chat => chat.recipientId === selectedChat);
     const isGroup = currentChat?.type === 'group';
-
     return messagesData
       .filter((msg: APIMessage) => {
-        if (isGroup) {
-          // Assuming group messages have recipientId as the groupId/selectedChat and msg.recipientId matches
-          // or there's a specific field. Based on the task, we should check if currentChat.type === 'group'
-          return msg.recipientId === selectedChat && msg.messageType === 'GROUP';
-        }
+        if (isGroup) return msg.recipientId === selectedChat && msg.messageType === 'GROUP';
         return (msg.senderId === selectedChat && msg.recipientId === user.id) ||
                (msg.recipientId === selectedChat && msg.senderId === user.id);
       })
       .map((msg: APIMessage) => ({
         id: msg.id,
         text: msg.content,
-        sender: msg.senderId === user.id ? 'me' : 'other',
+        sender: msg.senderId === user.id ? 'me' as const : 'other' as const,
         timestamp: new Date(msg.createdAt),
         messageType: msg.messageType || 'TEXT',
         isRead: msg.isRead,
@@ -194,414 +187,540 @@ export default function ChatPage() {
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }, [messagesData, selectedChat, user, chats]);
 
-  const [showList, setShowList] = useState(true);
+  // Auto-scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [currentMessages]);
 
-  // Auto-select chat from URL params
+  // Auto-select from URL
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const userId = params.get('userId');
-    
     if (userId) {
       const userIdNum = parseInt(userId, 10);
-      const matchingChat = chats.find(chat => chat.recipientId === userIdNum);
-      
-      if (matchingChat) {
-        setSelectedChat(matchingChat.recipientId);
-        setShowList(false);
-      } else {
-        setSelectedChat(userIdNum);
-        setShowList(false);
-      }
+      setSelectedChat(userIdNum);
+      setShowList(false);
     }
-  }, [location, chats]);
+  }, [location]);
 
-  // Handle selecting a chat from the list
-  const handleChatSelect = (chatId: number) => {
-    setSelectedChat(chatId);
-    setShowList(false);
-  };
-
-  // Mark messages as read when viewing conversation (with deduplication)
+  // Mark as read
   React.useEffect(() => {
     if (selectedChat && messagesData && Array.isArray(messagesData)) {
-      const unreadMessageIds = messagesData
-        .filter((msg: APIMessage) => 
-          msg.senderId === selectedChat && 
-          !msg.isRead && 
-          !markedAsReadIds.has(msg.id)
-        )
+      const unreadIds = messagesData
+        .filter((msg: APIMessage) => msg.senderId === selectedChat && !msg.isRead && !markedAsReadIds.has(msg.id))
         .map((msg: APIMessage) => msg.id);
-      
-      if (unreadMessageIds.length > 0) {
-        setMarkedAsReadIds(prev => {
-          const newSet = new Set(prev);
-          unreadMessageIds.forEach(id => newSet.add(id));
-          return newSet;
-        });
-        
-        unreadMessageIds.forEach((id) => {
-          markReadMutation.mutate(id);
-        });
+      if (unreadIds.length > 0) {
+        setMarkedAsReadIds(prev => { const s = new Set(prev); unreadIds.forEach(id => s.add(id)); return s; });
+        unreadIds.forEach(id => markReadMutation.mutate(id));
       }
     }
   }, [selectedChat, messagesData]);
+
+  const handleChatSelect = (chatId: number) => {
+    setSelectedChat(chatId);
+    setShowList(false);
+    setTimeout(() => inputRef.current?.focus(), 100);
+  };
+
+  const handleSendMessage = () => {
+    if (!message.trim() || selectedChat == null) return;
+    sendMessageMutation.mutate({ content: message.trim(), recipientId: selectedChat });
+  };
+
+  const handleSendSticker = (emoji: string) => {
+    if (selectedChat == null) return;
+    sendMessageMutation.mutate({ content: emoji, recipientId: selectedChat });
+    setStickerPickerOpen(false);
+  };
 
   const filteredChats = chats.filter(chat =>
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const stickerCategories = [
-    { name: 'Smileys', emojis: ['😀', '😂', '🤣', '😍', '🥰', '😎', '🤩', '😢', '😤', '🤯'] },
-    { name: 'Animals', emojis: ['🐶', '🐱', '🦁', '🐸', '🦋', '🐠', '🦜', '🐢', '🦩', '🐾'] },
-    { name: 'Food', emojis: ['🍕', '🍔', '🌮', '🍣', '🍩', '🍦', '🥑', '🍍', '🥥', '🍹'] },
-    { name: 'Hearts', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💕', '💖'] },
-    { name: 'Hands', emojis: ['👋', '👍', '👎', '🤝', '✌️', '🤞', '💪', '👏', '🙌', '🤙'] },
-  ];
+  const currentChat = chats.find(chat => chat.recipientId === selectedChat);
+  const totalUnread = chats.reduce((sum, c) => sum + c.unread, 0);
 
-  const [activeStickerCategory, setActiveStickerCategory] = useState('Smileys');
-
-  const handleSendSticker = (emoji: string) => {
-    if (selectedChat == null) return;
-    sendMessageMutation.mutate({
-      content: emoji,
-      recipientId: selectedChat,
-    });
-    setStickerPickerOpen(false);
-  };
-
-  const handleSendMessage = async () => {
-    if (!message.trim() || selectedChat == null) return;
-    sendMessageMutation.mutate({
-      content: message.trim(),
-      recipientId: selectedChat,
-    });
-  };
-
-  const ChatList = () => (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="p-4 border-b dark:border-gray-700">
+  // ─── SIDEBAR ──────────────────────────────────────────────────────────────
+  const Sidebar = () => (
+    <div className="flex flex-col h-full bg-background">
+      {/* Sidebar Header */}
+      <div className="px-5 pt-5 pb-3 border-b">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-xl font-bold dark:text-white">{t('navigation.messages') || 'Messages'}</h1>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => navigate('/my-people')}>
-              <Plus className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: t('messages.chatSettings'), description: t('messages.notificationPrefs') });
-            }}>
-              <Settings className="h-4 w-4" />
-            </Button>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight">Messages</h1>
+            {totalUnread > 0 && (
+              <Badge className="bg-primary text-primary-foreground text-xs h-5 px-1.5 rounded-full">
+                {totalUnread}
+              </Badge>
+            )}
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary"
+            onClick={() => navigate('/my-people')}
+            title="New conversation"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
         </div>
-        
+
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
-            placeholder={t('common.search') || 'Search conversations...'}
+            placeholder="Search conversations…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-9 pr-9 h-9 bg-muted/50 border-0 focus-visible:ring-1 rounded-xl text-sm"
           />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Chat List */}
+      {/* Conversation List */}
       <ScrollArea className="flex-1">
-        <div className="p-2 space-y-1">
-          {messagesLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        {messagesLoading ? (
+          <div className="space-y-1 p-3">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-3 p-3 rounded-xl">
+                <div className="h-12 w-12 rounded-full bg-muted animate-pulse shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-28 bg-muted animate-pulse rounded" />
+                  <div className="h-3 w-40 bg-muted animate-pulse rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredChats.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+              <MessageCircle className="h-8 w-8 text-primary" />
             </div>
-          ) : filteredChats.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <MessageCircle className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>{t('messages.noConversations') || 'No conversations yet'}</p>
-            </div>
-          ) : (
-            filteredChats.map((chat) => (
-              <Card
-                key={chat.id}
-                className={cn(
-                  "cursor-pointer transition-colors hover:bg-accent",
-                  selectedChat === chat.recipientId && "bg-accent"
-                )}
-                onClick={() => handleChatSelect(chat.recipientId)}
+            <p className="font-semibold text-base mb-1">
+              {searchQuery ? 'No results found' : 'No conversations yet'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {searchQuery ? 'Try a different name' : 'Start chatting with your friends or businesses'}
+            </p>
+            {!searchQuery && (
+              <Button
+                size="sm"
+                className="mt-4 rounded-full"
+                onClick={() => navigate('/my-people')}
               >
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-3">
-                    <div 
-                      className="relative cursor-pointer"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        if (chat.type === 'business') {
-                          // Try to find business ID if available, else navigate to business dashboard if it's the user's business
-                          // For simplicity, we navigate to the generic business page or detail page if we can determine ID
-                          // Since we don't have businessId in ConversationChat, we might need to fetch it or use a search
-                          navigate(`/search?q=${encodeURIComponent(chat.name)}`);
-                        } else if (chat.type === 'friend' && chat.recipientId) {
-                          navigate(`/profile/${chat.recipientId}`);
-                        }
-                      }}
-                      data-testid={`avatar-chat-${chat.id}`}
-                    >
-                      <Avatar className="h-12 w-12">
-                        <AvatarImage src={chat.avatar} />
-                        <AvatarFallback>{chat.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-                      </Avatar>
-                      {chat.online && (
-                        <div className="absolute -bottom-1 -right-1 h-4 w-4 bg-green-500 border-2 border-background rounded-full" />
-                      )}
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-medium truncate dark:text-white">{chat.name}</h3>
-                        <div className="flex items-center gap-1">
-                          {chat.type === 'business' && <Badge variant="secondary" className="text-xs">{t('common.business') || 'Business'}</Badge>}
-                          {chat.type === 'group' && <Badge variant="outline" className="text-xs">{t('common.group') || 'Group'}</Badge>}
-                          <span className="text-xs text-muted-foreground">
-                            {formatDistanceToNow(chat.timestamp, { addSuffix: true })}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground truncate">{chat.lastMessage}</p>
-                        {chat.unread > 0 && (
-                          <Badge variant="destructive" className="h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs">
-                            {chat.unread}
-                          </Badge>
+                <Plus className="h-4 w-4 mr-1.5" /> Find People
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="p-2 space-y-0.5">
+            {filteredChats.map((chat) => {
+              const isActive = selectedChat === chat.recipientId;
+              return (
+                <button
+                  key={chat.id}
+                  onClick={() => handleChatSelect(chat.recipientId)}
+                  className={cn(
+                    "w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all duration-150",
+                    isActive
+                      ? "bg-primary/10"
+                      : "hover:bg-muted/70"
+                  )}
+                >
+                  {/* Avatar */}
+                  <div className="relative shrink-0">
+                    <Avatar className="h-12 w-12 ring-2 ring-background">
+                      <AvatarImage src={chat.avatar} />
+                      <AvatarFallback className={cn(
+                        "font-semibold text-sm",
+                        chat.type === 'business' ? "bg-orange-100 text-orange-700" : "bg-primary/10 text-primary"
+                      )}>
+                        {chat.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    {chat.online && (
+                      <span className="absolute bottom-0 right-0 h-3.5 w-3.5 bg-green-500 border-2 border-background rounded-full" />
+                    )}
+                  </div>
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className={cn("font-semibold text-sm truncate", chat.unread > 0 && "text-foreground")}>
+                          {chat.name}
+                        </span>
+                        {chat.type === 'business' && (
+                          <Store className="h-3 w-3 text-orange-500 shrink-0" />
                         )}
                       </div>
+                      <span className={cn(
+                        "text-xs shrink-0",
+                        chat.unread > 0 ? "text-primary font-medium" : "text-muted-foreground"
+                      )}>
+                        {formatMsgTime(chat.timestamp)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className={cn(
+                        "text-xs truncate",
+                        chat.unread > 0 ? "text-foreground font-medium" : "text-muted-foreground"
+                      )}>
+                        {chat.lastMessage}
+                      </p>
+                      {chat.unread > 0 && (
+                        <span className="shrink-0 h-5 min-w-5 px-1.5 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+                          {chat.unread > 99 ? '99+' : chat.unread}
+                        </span>
+                      )}
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </ScrollArea>
     </div>
   );
 
+  // ─── CHAT VIEW ────────────────────────────────────────────────────────────
   const ChatView = () => {
-    const currentChat = chats.find(chat => chat.recipientId === selectedChat);
-    
-    if (!currentChat && selectedChat) {
+    if (!currentChat && !selectedChat) {
       return (
-        <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-          <MessageCircle className="h-16 w-16 mb-4 opacity-50" />
-          <p>{t('messages.startNewChat') || 'Start a new conversation'}</p>
+        <div className="hidden md:flex flex-col items-center justify-center h-full bg-muted/20 text-center px-8">
+          <div className="h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center mb-5">
+            <MessageCircle className="h-12 w-12 text-primary" />
+          </div>
+          <h2 className="text-xl font-bold mb-2">Your Messages</h2>
+          <p className="text-muted-foreground text-sm max-w-xs">
+            Select a conversation from the list to start chatting, or find new people to connect with.
+          </p>
+          <Button
+            className="mt-6 rounded-full px-6"
+            onClick={() => navigate('/my-people')}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Start New Chat
+          </Button>
         </div>
       );
     }
-    
-    if (!currentChat) return null;
+
+    if (!currentChat && selectedChat) {
+      return (
+        <div className="flex flex-col h-full">
+          {/* Header */}
+          <div className="flex items-center gap-3 px-4 py-3 border-b bg-background">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-full md:hidden"
+              onClick={() => { setSelectedChat(null); setShowList(true); }}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <Avatar className="h-9 w-9">
+              <AvatarFallback>?</AvatarFallback>
+            </Avatar>
+            <div>
+              <p className="font-semibold text-sm">New conversation</p>
+              <p className="text-xs text-muted-foreground">Send your first message</p>
+            </div>
+          </div>
+          {/* Empty state body */}
+          <div className="flex-1 flex items-center justify-center bg-muted/20">
+            <div className="text-center px-6">
+              <MessageCircle className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">No messages yet. Say hello!</p>
+            </div>
+          </div>
+          {/* Input */}
+          <MessageInput />
+        </div>
+      );
+    }
+
+    // Build messages with day separators
+    const messagesWithSeparators: Array<{ type: 'separator'; label: string } | { type: 'message'; msg: typeof currentMessages[0] }> = [];
+    let lastDate: Date | null = null;
+    currentMessages.forEach(msg => {
+      if (!lastDate || !isSameDay(lastDate, msg.timestamp)) {
+        messagesWithSeparators.push({ type: 'separator', label: formatDaySeparator(msg.timestamp) });
+        lastDate = msg.timestamp;
+      }
+      messagesWithSeparators.push({ type: 'message', msg });
+    });
 
     return (
-      <div className="h-full flex flex-col">
+      <div className="flex flex-col h-full bg-background">
         {/* Chat Header */}
-        <div className="p-4 border-b dark:border-gray-700 flex items-center justify-between">
+        <div className="flex items-center justify-between px-4 py-3 border-b bg-background/95 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSelectedChat(null);
-                setShowList(true);
-              }}
-              className="md:hidden"
+              size="icon"
+              className="h-8 w-8 rounded-full md:hidden shrink-0"
+              onClick={() => { setSelectedChat(null); setShowList(true); }}
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div
-              className={cn("cursor-pointer", currentChat.type === 'group' && "cursor-default")}
+            <button
+              className="flex items-center gap-3 group"
               onClick={() => {
-                if (currentChat.type === 'friend' && currentChat.recipientId) {
-                  navigate(`/profile/${currentChat.recipientId}`);
-                } else if (currentChat.type === 'business') {
-                   navigate(`/search?q=${encodeURIComponent(currentChat.name)}`);
-                }
+                if (!currentChat) return;
+                if (currentChat.type === 'friend') navigate(`/profile/${currentChat.recipientId}`);
+                else navigate(`/search?q=${encodeURIComponent(currentChat.name)}`);
               }}
-              data-testid="avatar-current-chat"
             >
-              <Avatar className="h-10 w-10">
-                <AvatarImage src={currentChat.avatar} />
-                <AvatarFallback>{currentChat.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-              </Avatar>
-            </div>
-            <div>
-              <h2 className="font-medium dark:text-white">{currentChat.name}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t('messages.statusUnavailable') || 'Status unavailable'}
-              </p>
-            </div>
+              <div className="relative">
+                <Avatar className="h-10 w-10 ring-2 ring-background">
+                  <AvatarImage src={currentChat!.avatar} />
+                  <AvatarFallback className={cn(
+                    "font-semibold text-sm",
+                    currentChat!.type === 'business' ? "bg-orange-100 text-orange-700" : "bg-primary/10 text-primary"
+                  )}>
+                    {currentChat!.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                {currentChat!.online && (
+                  <span className="absolute bottom-0 right-0 h-3 w-3 bg-green-500 border-2 border-background rounded-full" />
+                )}
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-1.5">
+                  <p className="font-semibold text-sm group-hover:text-primary transition-colors">
+                    {currentChat!.name}
+                  </p>
+                  {currentChat!.type === 'business' && (
+                    <Store className="h-3.5 w-3.5 text-orange-500" />
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {currentChat!.online ? (
+                    <span className="text-green-500 font-medium">Online</span>
+                  ) : (
+                    'Tap to view profile'
+                  )}
+                </p>
+              </div>
+            </button>
           </div>
-          
-          <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled
-              title="Voice calls coming soon"
-              className="opacity-40 cursor-not-allowed"
-            >
-              <Phone className="h-4 w-4 text-muted-foreground" />
+
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed" disabled title="Voice calls coming soon">
+              <Phone className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed" disabled title="Video calls coming soon">
+              <Video className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
-              size="sm"
-              disabled
-              title="Video calls coming soon"
-              className="opacity-40 cursor-not-allowed"
+              size="icon"
+              className="h-8 w-8 rounded-full"
+              onClick={() => toast({ title: 'Options', description: 'Chat options coming soon.' })}
             >
-              <Video className="h-4 w-4 text-muted-foreground" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: t('messages.chatArchived'), description: t('messages.chatArchivedDesc') });
-            }}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
-        {/* Messages */}
-        <ScrollArea className="flex-1 p-4">
-          <div className="space-y-4">
-            {currentMessages.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>{t('messages.noMessages') || 'No messages yet. Say hello!'}</p>
+        {/* Messages Area */}
+        <ScrollArea className="flex-1 px-4 py-2" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, hsl(var(--muted)) 1px, transparent 0)', backgroundSize: '24px 24px', backgroundRepeat: 'repeat' }}>
+          {currentMessages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full py-16 text-center">
+              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                <MessageCircle className="h-8 w-8 text-primary" />
               </div>
-            ) : (
-              currentMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    "flex",
-                    msg.sender === 'me' ? 'justify-end' : 'justify-start'
-                  )}
-                >
+              <p className="font-semibold mb-1">No messages yet</p>
+              <p className="text-sm text-muted-foreground">Be the first to say hello! 👋</p>
+            </div>
+          ) : (
+            <div className="space-y-1 py-2">
+              {messagesWithSeparators.map((item, idx) => {
+                if (item.type === 'separator') {
+                  return (
+                    <div key={`sep-${idx}`} className="flex items-center gap-3 my-4">
+                      <div className="flex-1 h-px bg-border" />
+                      <span className="text-xs text-muted-foreground font-medium bg-background px-2 rounded-full border shrink-0">
+                        {item.label}
+                      </span>
+                      <div className="flex-1 h-px bg-border" />
+                    </div>
+                  );
+                }
+                const msg = item.msg;
+                const isMe = msg.sender === 'me';
+                const isEmoji = /^\p{Emoji}+$/u.test(msg.text) && msg.text.length <= 4;
+
+                return (
                   <div
-                    className={cn(
-                      "max-w-[70%] rounded-lg p-3 text-sm",
-                      msg.sender === 'me'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted'
-                    )}
+                    key={msg.id}
+                    className={cn("flex items-end gap-2", isMe ? "justify-end" : "justify-start")}
                   >
-                    <p>{msg.text}</p>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <p className={cn(
-                        "text-xs",
-                        msg.sender === 'me' ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                      )}>
-                        {formatDistanceToNow(msg.timestamp, { addSuffix: true })}
-                      </p>
-                      {msg.sender === 'me' && msg.isRead && (
-                        <span className="text-[10px] text-primary-foreground/80 font-medium flex items-center gap-0.5">
-                          ✓✓ {t('messages.seen') || 'Seen'}
+                    {!isMe && (
+                      <Avatar className="h-7 w-7 shrink-0 mb-1">
+                        <AvatarImage src={currentChat!.avatar} />
+                        <AvatarFallback className="text-[10px] font-semibold bg-primary/10 text-primary">
+                          {currentChat!.name.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
+                    <div className={cn("flex flex-col gap-0.5 max-w-[75%] sm:max-w-[65%]", isMe ? "items-end" : "items-start")}>
+                      <div
+                        className={cn(
+                          "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
+                          isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
+                            ? "bg-primary text-primary-foreground rounded-br-sm"
+                            : "bg-card text-foreground border rounded-bl-sm"
+                        )}
+                      >
+                        {msg.text}
+                      </div>
+                      <div className={cn("flex items-center gap-1", isMe ? "flex-row-reverse" : "flex-row")}>
+                        <span className="text-[10px] text-muted-foreground">
+                          {format(msg.timestamp, 'HH:mm')}
                         </span>
-                      )}
+                        {isMe && (
+                          msg.isRead
+                            ? <CheckCheck className="h-3 w-3 text-primary" />
+                            : <Check className="h-3 w-3 text-muted-foreground" />
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                );
+              })}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
         </ScrollArea>
 
-        {/* Message Input */}
-        <div className="p-4 border-t dark:border-gray-700">
-          <div className="flex gap-2">
-            <Popover open={stickerPickerOpen} onOpenChange={setStickerPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  <Smile className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-0" side="top" align="start">
-                <div className="p-2 border-b">
-                  <div className="flex gap-1 overflow-x-auto">
-                    {stickerCategories.map((cat) => (
-                      <Button
-                        key={cat.name}
-                        variant={activeStickerCategory === cat.name ? 'default' : 'ghost'}
-                        size="sm"
-                        className="text-xs whitespace-nowrap"
-                        onClick={() => setActiveStickerCategory(cat.name)}
-                      >
-                        {cat.name}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                <div className="p-3 grid grid-cols-5 gap-2">
-                  {stickerCategories
-                    .find((cat) => cat.name === activeStickerCategory)
-                    ?.emojis.map((emoji) => (
-                      <button
-                        key={emoji}
-                        className="text-2xl h-10 w-10 flex items-center justify-center rounded hover:bg-accent transition-colors"
-                        onClick={() => handleSendSticker(emoji)}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-            <div className="flex-1 relative">
-              <Input
-                placeholder={t('messages.typeMessage') || 'Type a message...'}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-              />
-            </div>
-            <Button 
-              onClick={handleSendMessage} 
-              disabled={!message.trim() || sendMessageMutation.isPending}
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        {/* Input */}
+        <MessageInput />
       </div>
     );
   };
 
+  // ─── MESSAGE INPUT ────────────────────────────────────────────────────────
+  const MessageInput = () => (
+    <div className="px-4 py-3 border-t bg-background">
+      <div className="flex items-end gap-2">
+        {/* Emoji/Sticker Picker */}
+        <Popover open={stickerPickerOpen} onOpenChange={setStickerPickerOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("h-9 w-9 rounded-full shrink-0 transition-colors", stickerPickerOpen && "bg-primary/10 text-primary")}
+            >
+              <Smile className="h-5 w-5" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-72 p-0 rounded-2xl shadow-xl" side="top" align="start">
+            {/* Category tabs */}
+            <div className="flex gap-0.5 p-2 border-b bg-muted/30">
+              {stickerCategories.map((cat) => (
+                <button
+                  key={cat.name}
+                  className={cn(
+                    "flex-1 flex items-center justify-center p-2 rounded-lg text-lg transition-colors",
+                    activeStickerCategory === cat.name ? "bg-background shadow-sm" : "hover:bg-muted"
+                  )}
+                  onClick={() => setActiveStickerCategory(cat.name)}
+                  title={cat.name}
+                >
+                  {cat.icon}
+                </button>
+              ))}
+            </div>
+            {/* Emoji grid */}
+            <div className="p-3 grid grid-cols-5 gap-1">
+              {stickerCategories
+                .find((cat) => cat.name === activeStickerCategory)
+                ?.emojis.map((emoji) => (
+                  <button
+                    key={emoji}
+                    className="text-2xl h-10 w-10 flex items-center justify-center rounded-xl hover:bg-muted transition-colors"
+                    onClick={() => handleSendSticker(emoji)}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {/* Text Input */}
+        <div className="flex-1 relative">
+          <Input
+            ref={inputRef}
+            placeholder="Type a message…"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+            className="rounded-2xl pr-4 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary/50 min-h-[40px]"
+            disabled={selectedChat == null}
+          />
+        </div>
+
+        {/* Send Button */}
+        <Button
+          onClick={handleSendMessage}
+          disabled={!message.trim() || sendMessageMutation.isPending || selectedChat == null}
+          size="icon"
+          className={cn(
+            "h-9 w-9 rounded-full shrink-0 transition-all",
+            message.trim() ? "bg-primary hover:bg-primary/90 shadow-md scale-100" : "bg-muted text-muted-foreground scale-95"
+          )}
+        >
+          <Send className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+
+  // ─── ROOT LAYOUT ──────────────────────────────────────────────────────────
   return (
-    <div className="h-screen bg-background dark:bg-gray-900">
+    <div className="flex flex-col bg-background" style={{ height: 'calc(100vh - 60px)' }}>
+      {/* Connection Banner */}
       {(connectionStatus === 'disconnected' || connectionStatus === 'error') && (
-        <div className="bg-destructive text-destructive-foreground text-center text-sm py-1.5 px-4">
-          {t('messages.connectionLost') || 'Connection lost. Reconnecting…'}
+        <div className="flex items-center justify-center gap-2 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-xs py-2 px-4 border-b border-amber-200 dark:border-amber-800">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          <span>Connection lost — messages may be delayed. Reconnecting…</span>
         </div>
       )}
-      <div className="h-full max-w-6xl mx-auto">
-        <div className="h-full grid md:grid-cols-[350px,1fr]">
-          {/* Chat List - Hidden on mobile when chat is selected */}
-          <div className={cn(
-            "border-r dark:border-gray-700",
-            !showList ? "hidden md:block" : "block"
-          )}>
-            <ChatList />
-          </div>
-          
-          {/* Chat View */}
-          <div className={cn(
-            selectedChat && !showList ? "block" : "hidden md:flex md:items-center md:justify-center"
-          )}>
-            {selectedChat ? (
-              <ChatView />
-            ) : (
-              <div className="text-center p-8">
-                <MessageCircle className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-xl font-medium dark:text-white mb-2">{t('messages.selectConversation')}</h2>
-                <p className="text-muted-foreground">{t('messages.selectConversationDesc')}</p>
-              </div>
-            )}
-          </div>
+
+      {/* Main Layout */}
+      <div className="flex flex-1 min-h-0 max-w-6xl w-full mx-auto">
+        {/* Sidebar — always visible on desktop, toggled on mobile */}
+        <div className={cn(
+          "flex-none border-r",
+          "w-full md:w-[320px] lg:w-[360px]",
+          !showList ? "hidden md:flex md:flex-col" : "flex flex-col"
+        )}>
+          <Sidebar />
+        </div>
+
+        {/* Chat Panel */}
+        <div className={cn(
+          "flex-1 min-w-0",
+          showList && !selectedChat ? "hidden md:flex md:flex-col" : "flex flex-col"
+        )}>
+          <ChatView />
         </div>
       </div>
     </div>
