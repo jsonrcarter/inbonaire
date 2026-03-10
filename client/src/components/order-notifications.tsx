@@ -62,7 +62,15 @@ export function OrderNotifications() {
     setIsOpen(false);
   };
 
-  if (!user || isLoading) return null;
+  if (!user) return null;
+  
+  if (isLoading) {
+    return (
+      <Button variant="ghost" size="icon" className="relative" disabled>
+        <Bell className="h-5 w-5 opacity-50" />
+      </Button>
+    );
+  }
 
   const unreadCount = notifications.length;
 

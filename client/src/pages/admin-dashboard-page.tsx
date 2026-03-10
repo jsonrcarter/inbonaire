@@ -172,6 +172,7 @@ export default function AdminDashboardPage() {
   const { data: usersOverview } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
     queryKey: ['/api/admin/users'],
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+    staleTime: 30000,
   });
   const totalUsers = Array.isArray(usersOverview) ? usersOverview.length : (usersOverview?.total || usersOverview?.users?.length || 0);
 
@@ -379,6 +380,7 @@ function UserManagementTab() {
 
   const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
     queryKey: ['/api/admin/users'],
+    staleTime: 30000,
   });
   
   // Handle both wrapped {users: [...]} and array format for backwards compatibility

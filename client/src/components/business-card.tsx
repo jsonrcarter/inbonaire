@@ -197,7 +197,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             variant="ghost"
             size="sm"
             onClick={handleFavoriteClick}
-            className="absolute top-2 left-2 h-8 w-8 p-0 bg-white/20 backdrop-blur-sm hover:bg-white/40 rounded-full border border-white/30 transition-all z-10"
+            className="absolute top-2 left-2 h-8 w-8 p-0 bg-black/40 backdrop-blur-sm hover:bg-black/50 rounded-full border border-white/30 transition-all z-10"
           >
             <Heart 
               className={cn(
@@ -245,8 +245,8 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 key={star}
                 className="h-4 w-4"
                 style={{
-                  fill: (business.rating || 0) >= star ? '#FFD216' : '#d1d5db',
-                  color: (business.rating || 0) >= star ? '#FFD216' : '#d1d5db'
+                  fill: (business.rating || 0) >= star ? '#FFD216' : '#9ca3af',
+                  color: (business.rating || 0) >= star ? '#FFD216' : '#9ca3af'
                 }}
               />
             ))}
@@ -346,8 +346,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           <div className="mt-3">
             <Button 
               size="sm" 
-              className="w-full text-white hover:opacity-90"
-              style={{ backgroundColor: '#FFA600' }}
+              className="w-full text-primary-foreground hover:opacity-90 bg-primary"
               onClick={handleViewMenu}
             >
               <ChefHat className="h-4 w-4 mr-2" />

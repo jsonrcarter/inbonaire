@@ -678,7 +678,7 @@ export function PaymentDialog({
 
             {/* Summary Tab */}
             <TabsContent value="summary" className="space-y-4 mt-4">
-              <div className="max-h-64 overflow-y-auto space-y-2">
+              <div className="space-y-2">
                 {items.map((item, index) => (
                   <div key={item.id || index} className="flex justify-between items-start text-sm py-2 border-b border-dashed last:border-0">
                     <div className="flex-1">

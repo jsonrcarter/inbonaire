@@ -248,3 +248,11 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Auto-failover**: If primary REST key returns 401/403, automatically retries with backup credentials.
 -   **Not yet set**: `CXPAY_TOKENIZATION_KEY` (needed for frontend Collect.js card form) and `CXPAY_API_KEY` (legacy NMI security key).
 -   **Note**: Frontend card form uses NMI Collect.js tokenization. Full Cybersource payment flow requires switching to Cybersource Flex Microform on the frontend for token compatibility.
+
+### Deep Audit Fix Pass (Session 7)
+-   **Missing storage methods added (T001)**: `recalculatePopularItems`, `getStaffMemberByUserId`, `getChallengesByBusiness`, `getUserChallengeProgress`, `getSupportStats`, `getUserByAuthProviderId`, `getUsersSubscribedToDeals`, `getUsersSubscribedToEvents` all implemented in DatabaseStorage. Name-mismatch aliases added: `getShoppingCartItems`, `clearUserCart`, `getUserActiveSessions`, `revokeUserSession`, `revokeAllUserSessions`, `updateCartItemQuantity`, `getUserFavorites`.
+-   **Missing DB columns added (T002)**: `businesses`: managerName, managerBio, managerPhotoUrl, taxRate, payoutConnected. `menu_items`: priceKids, priceSmall, priceLarge, budgetEligible. Tables created: `knowledge_base_articles`, `dine_in_waitlist`. Promo codes `usage_count` null issue fixed.
+-   **Route collisions fixed (T003)**: Audio integration routes namespaced to `/api/audio/conversations*`. Pool-shares sync replaced with real implementation. `parseInt` NaN guards added to 16+ routes.
+-   **Frontend visual/UX fixes (T004)**: Favorite button contrast (bg-black/40), View Menu button uses theme primary color, empty star contrast improved, payment dialog scroll-within-scroll fixed, notification bell loading skeleton, admin duplicate queries deduplicated.
+-   **Input validation hardened (T005)**: Zod validation on menu items, quick messages, notifications. `createPayment` no longer swallows errors. COALESCE on promo_codes usage_count SQL.
+-   **Dead code cleaned (T006)**: `stripeClient.ts` deleted, stale TODO/comments removed, biometric auth comment removed.

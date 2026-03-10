@@ -16,8 +16,6 @@ import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
-// NOTE: Stripe fully removed — payment processing via CXPay (cards) + Sentoo (local bank)
-// stripeClient.ts is kept on disk for historical reference only
 import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
@@ -144,7 +142,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Duplicate check-email route removed (already defined in auth.ts)
 
   app.post("/api/pool-shares/sync", async (req, res) => {
-    res.json({ synced: true, message: "No pending sync" });
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const userId = req.user!.id;
+      const poolShares = await storage.getPoolSharesByUser(userId);
+      const pendingShares = poolShares.filter((s: any) => s.status === 'PENDING');
+      if (pendingShares.length === 0) {
+        return res.json({ synced: true, message: "No pending sync", pendingCount: 0 });
+      }
+      for (const share of pendingShares) {
+        await storage.updatePoolShare(share.id, { status: 'SYNCED' });
+      }
+      res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
+    } catch (error: any) {
+      console.error("Error syncing pool shares:", error);
+      res.status(500).json({ synced: false, message: "Failed to sync pool shares", error: error.message });
+    }
   });
 
   const TOUR_LISTING_CONFIG = {
@@ -361,8 +374,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { messages } = req.body;
       if (!Array.isArray(messages)) return res.status(400).json({ message: "Messages must be an array" });
+
+      const quickMessageSchema = z.object({
+        id: z.string().min(1),
+        label: z.string().min(1).max(100),
+        message: z.string().min(1).max(500),
+        color: z.string().optional(),
+      });
+      const validated = z.array(quickMessageSchema).max(20).safeParse(messages);
+      if (!validated.success) {
+        return res.status(400).json({ message: "Invalid message format", errors: validated.error.flatten() });
+      }
       
-      await storage.updateBusiness(businessId, { quickMessages: messages } as any);
+      await storage.updateBusiness(businessId, { quickMessages: validated.data } as any);
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to update quick messages" });
@@ -858,6 +882,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/admin/deals/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const dealId = parseInt(req.params.id);
+      if (isNaN(dealId)) return res.status(400).json({ message: "Invalid deal ID" });
       await db.delete(deals).where(eq(deals.id, dealId));
       res.json({ success: true });
     } catch (error) {
@@ -897,6 +922,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/admin/happy-hours/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const hhId = parseInt(req.params.id);
+      if (isNaN(hhId)) return res.status(400).json({ message: "Invalid happy hour ID" });
       await db.delete(happyHourListings).where(eq(happyHourListings.id, hhId));
       res.json({ success: true });
     } catch (error) {
@@ -919,6 +945,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/admin/events/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       await storage.deleteEvent(eventId);
       res.json({ success: true });
     } catch (error) {
@@ -1309,18 +1336,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const userId = req.user.id;
-      const { senderName, senderPhoto, type, details, icon, deepLink } = req.body;
-      
-      // Basic validation
-      if (!senderName || typeof senderName !== 'string') {
-        return res.status(400).json({ message: "senderName is required" });
+
+      const notificationSchema = z.object({
+        senderName: z.string().min(1).max(200),
+        senderPhoto: z.string().url().optional().nullable(),
+        type: z.string().min(1).max(50),
+        details: z.string().min(1).max(2000),
+        icon: z.string().max(50).regex(/^[a-zA-Z0-9_-]+$/, "Icon must be alphanumeric").optional().default('bell'),
+        deepLink: z.string().max(500).refine(val => !val || val.startsWith('/'), "deepLink must be a relative path starting with /").optional().nullable(),
+      });
+
+      const parseResult = notificationSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ message: "Validation failed", errors: parseResult.error.flatten().fieldErrors });
       }
-      if (!type || typeof type !== 'string') {
-        return res.status(400).json({ message: "type is required" });
-      }
-      if (!details || typeof details !== 'string') {
-        return res.status(400).json({ message: "details is required" });
-      }
+
+      const { senderName, senderPhoto, type, details, icon, deepLink } = parseResult.data;
       
       const notification = await storage.createUserNotification({
         userId,
@@ -1491,8 +1522,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Business account not found" });
       }
 
+      const menuItemBodySchema = z.object({
+        name: z.string().min(1, "Name is required").max(200, "Name too long"),
+        price: z.union([z.string(), z.number()]).refine(val => {
+          const num = typeof val === 'string' ? parseFloat(val) : val;
+          return !isNaN(num) && num >= 0;
+        }, "Price must be a non-negative number"),
+        description: z.string().max(2000).optional().nullable(),
+        category: z.string().min(1, "Category is required"),
+        dietaryTags: z.array(z.string()).optional(),
+        allergens: z.any().optional(),
+        spiceLevel: z.any().optional(),
+        calories: z.any().optional(),
+        preparationTime: z.any().optional(),
+        hasVideo: z.boolean().optional(),
+        videoUrl: z.string().url().optional().nullable(),
+        imageUrl: z.string().optional().nullable(),
+        imageId: z.any().optional().nullable(),
+        isAvailable: z.boolean().optional(),
+        isPopular: z.boolean().optional(),
+        isSeasonal: z.boolean().optional(),
+        isSpecial: z.boolean().optional(),
+        priceKids: z.union([z.string(), z.number()]).optional().nullable(),
+        priceSmall: z.union([z.string(), z.number()]).optional().nullable(),
+        priceLarge: z.union([z.string(), z.number()]).optional().nullable(),
+        sizeKidsAvailable: z.boolean().optional(),
+        sizeSmallAvailable: z.boolean().optional(),
+        sizeLargeAvailable: z.boolean().optional(),
+        ingredients: z.any().optional().nullable(),
+        availableQuantity: z.number().int().min(0).optional().nullable(),
+        quantityMode: z.string().optional().nullable(),
+        inventoryItemId: z.number().int().optional().nullable(),
+        teamsSyncOverride: z.any().optional().nullable(),
+        displayOrder: z.number().int().optional().nullable(),
+        itemType: z.string().optional().nullable(),
+        budgetEligible: z.boolean().optional().nullable(),
+        prepStation: z.string().optional().nullable(),
+        prepTimeMinutes: z.number().int().min(0).optional().nullable(),
+      });
+
+      const parseResult = menuItemBodySchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ message: "Validation failed", errors: parseResult.error.flatten().fieldErrors });
+      }
+
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
-      const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = req.body;
+      const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = parseResult.data;
 
       if (!category || !STANDARD_CATEGORIES.includes(category)) {
         return res.status(400).json({ message: `Invalid category. Must be one of: ${STANDARD_CATEGORIES.join(", ")}` });
@@ -1906,6 +1981,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       // Verify user has access to this business
       const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
@@ -1944,6 +2020,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       
       // Verify user has access to this business
@@ -1969,6 +2046,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const { subscriptionType } = req.body;
 
       if (!subscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(subscriptionType)) {
@@ -7034,6 +7112,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/held-orders", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const orders = await storage.getHeldOrders(businessId);
       res.json(orders);
     } catch (error) {
@@ -7049,6 +7128,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const order = await storage.createHeldOrder({
         ...req.body,
         businessId,
@@ -7068,6 +7148,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid held order ID" });
       const order = await storage.resumeHeldOrder(id);
       res.json(order);
     } catch (error) {
@@ -7083,6 +7164,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid held order ID" });
       await storage.cancelHeldOrder(id);
       res.status(204).send();
     } catch (error) {
@@ -7838,9 +7920,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Check wallet balance before paying for an order (consumer orders are wallet-only)
   app.post('/api/orders/:orderId/payment-intent', authMiddleware, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
-      const order = await storage.getOrder(parseInt(orderId));
+      const order = await storage.getOrder(orderId);
       if (!order) {
         return res.status(404).json({ error: 'Order not found' });
       }
@@ -7868,9 +7951,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Pay for order — deducts from consumer's inWallet balance (wallet-only for consumers)
   app.post('/api/orders/:orderId/confirm-payment', authMiddleware, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
-      const order = await storage.getOrder(parseInt(orderId));
+      const order = await storage.getOrder(orderId);
       if (!order) {
         return res.status(404).json({ error: 'Order not found' });
       }
@@ -8064,6 +8148,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/orders/:orderId/messages', authMiddleware, async (req, res) => {
     try {
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
       const order = await storage.getOrder(orderId);
       
       if (!order) {
@@ -8100,6 +8185,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/orders/messages/:messageId/read', authMiddleware, async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);
+      if (isNaN(messageId)) return res.status(400).json({ error: 'Invalid message ID' });
       
       // Get the message to verify ownership
       const messages = await storage.getMessagesByRecipient(req.user!.id);
@@ -8121,6 +8207,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/orders/:businessId', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       
       // Verify user owns this business
       const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);

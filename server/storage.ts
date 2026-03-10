@@ -694,6 +694,7 @@ export interface IStorage {
   // Business Staff methods
   getBusinessStaff(businessId: number): Promise<BusinessStaff[]>;
   getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined>;
+  getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined>;
   createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff>;
   updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff>;
   deleteBusinessStaff(id: number): Promise<void>;
@@ -1579,7 +1580,6 @@ export class MemStorage implements IStorage {
     return this.getBusiness(id);
   }
 
-  // Added getBusinessByOwnerId based on the error
   async getBusinessByOwnerId(ownerId: number): Promise<Business | undefined> {
     return Array.from(this.businesses.values()).find(
       (business) => business.ownerId === ownerId,
@@ -5721,10 +5721,6 @@ export class MemStorage implements IStorage {
     return {} as TourListingReview;
   }
 
-  // ============================================================================
-  // DELIVERY TRACKING SYSTEM - Stub implementations for MemStorage
-  // ============================================================================
-  
   async getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined> {
     return undefined;
   }
@@ -5798,6 +5794,15 @@ export class MemStorage implements IStorage {
   }
   async deleteKnowledgeBaseArticle(_id: number): Promise<void> {
     return;
+  }
+
+  async getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined> {
+    return Array.from(this.businessStaffMap.values())
+      .find(staff => (staff as any).userId === userId);
+  }
+
+  async getUserFavorites(userId: number): Promise<Favorite[]> {
+    return this.getFavoritesByUser(userId);
   }
 }
 
@@ -6686,7 +6691,6 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(businessHours).where(eq(businessHours.businessId, businessId));
   }
 
-  // Stub implementations for other required methods
   async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
     const [sub] = await db.select().from(notificationSubscriptions).where(eq(notificationSubscriptions.userId, userId)).limit(1);
     return sub;
@@ -7235,8 +7239,8 @@ export class DatabaseStorage implements IStorage {
         const existing = await db.select().from(payments).where(eq(payments.orderId, payment.orderId)).limit(1);
         if (existing.length > 0) return existing[0];
       }
-      const now = new Date();
-      return { id: Date.now(), ...payment, createdAt: now, updatedAt: now };
+      console.error('createPayment failed:', error);
+      throw new Error(`Failed to create payment for order ${payment.orderId}: ${error.message}`);
     }
   }
 
@@ -10686,7 +10690,7 @@ export class DatabaseStorage implements IStorage {
   async incrementPromoCodeUsage(id: number): Promise<void> {
     await db.execute(sql`
       UPDATE promo_codes 
-      SET usage_count = usage_count + 1, updated_at = NOW()
+      SET usage_count = COALESCE(usage_count, 0) + 1, updated_at = NOW()
       WHERE id = ${id}
     `);
   }
@@ -10889,6 +10893,99 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(challengeParticipations)
       .where(eq(challengeParticipations.userId, userId))
       .orderBy(desc(challengeParticipations.joinedAt));
+  }
+
+  async getUserByAuthProviderId(authProviderId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.authProviderId, authProviderId));
+    return user || undefined;
+  }
+
+  async getSupportStats(): Promise<any> {
+    const allTickets = await db.select().from(supportTickets);
+
+    const open = allTickets.filter(t => t.status === 'OPEN').length;
+    const resolved = allTickets.filter(t => t.status === 'RESOLVED' || t.status === 'CLOSED').length;
+    const pending = allTickets.filter(t => t.status === 'IN_PROGRESS' || t.status === 'PENDING').length;
+
+    const resolvedTickets = allTickets.filter(t => (t.status === 'RESOLVED' || t.status === 'CLOSED') && t.updatedAt);
+    const avgResponseTime = resolvedTickets.length > 0
+      ? resolvedTickets.reduce((acc, t) => {
+          const diff = new Date(t.updatedAt!).getTime() - new Date(t.createdAt).getTime();
+          return acc + diff;
+        }, 0) / resolvedTickets.length
+      : 0;
+
+    return {
+      open,
+      resolved,
+      pending,
+      avgResponseTimeMs: avgResponseTime,
+      total: allTickets.length
+    };
+  }
+
+  async getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined> {
+    const employees = await db.select().from(businessEmployees)
+      .where(eq(businessEmployees.userId, userId))
+      .limit(1);
+    if (employees.length > 0) {
+      const emp = employees[0];
+      const [staff] = await db.select().from(businessStaff)
+        .where(and(
+          eq(businessStaff.businessId, emp.businessId),
+          eq(businessStaff.name, emp.position)
+        ))
+        .limit(1);
+      if (staff) return staff;
+      return { id: emp.id, businessId: emp.businessId, name: emp.position, email: null, phone: null, isActive: emp.status === 'ACTIVE', createdAt: emp.createdAt } as BusinessStaff;
+    }
+    return undefined;
+  }
+
+  async getShoppingCartItems(userId: number): Promise<ShoppingCartItem[]> {
+    return this.getShoppingCartByUser(userId);
+  }
+
+  async getShoppingCartItemsByBusiness(userId: number, businessId: number): Promise<ShoppingCartItem[]> {
+    return await db.select().from(shoppingCartItems)
+      .where(and(
+        eq(shoppingCartItems.userId, userId),
+        eq(shoppingCartItems.businessId, businessId)
+      ));
+  }
+
+  async getShoppingCartItem(id: number): Promise<ShoppingCartItem | undefined> {
+    const [item] = await db.select().from(shoppingCartItems).where(eq(shoppingCartItems.id, id));
+    return item || undefined;
+  }
+
+  async clearUserCart(userId: number): Promise<void> {
+    return this.clearCart(userId);
+  }
+
+  async getUserActiveSessions(userId: number): Promise<UserSession[]> {
+    return this.getUserSessions(userId);
+  }
+
+  async getUserSessionByToken(token: string): Promise<UserSession | undefined> {
+    const [session] = await db.select().from(userSessions).where(eq(userSessions.token, token));
+    return session || undefined;
+  }
+
+  async revokeUserSession(id: number): Promise<void> {
+    return this.deleteUserSession(id);
+  }
+
+  async revokeAllUserSessions(userId: number): Promise<void> {
+    return this.deleteUserSessions(userId);
+  }
+
+  async updateCartItemQuantity(id: number, quantity: number): Promise<ShoppingCartItem> {
+    return this.updateCartItem(id, { quantity });
+  }
+
+  async getUserFavorites(userId: number): Promise<Favorite[]> {
+    return this.getFavoritesByUser(userId);
   }
 }
 
