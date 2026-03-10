@@ -1,13 +1,21 @@
-// @ts-nocheck
+// server/routes.ts
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees } from "@shared/schema";
+import type { User as SchemaUser } from "../shared/schema";
+
+declare global {
+  namespace Express {
+    interface User extends SchemaUser {}
+  }
+}
+
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees } from "../shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
+import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -105,7 +113,7 @@ async function seedDatabase() {
       role: "SUPPORT",
       emailVerified: true,
       profileNumber: "0"
-    });
+    } as any);
 
     // Create superadmin user - ID 1
     const adminPassword = await hashPassword("Bonaireishome01");
@@ -116,7 +124,7 @@ async function seedDatabase() {
       role: "SUPERADMIN",
       emailVerified: true,
       profileNumber: "1"
-    });
+    } as any);
 
     // Reset user ID sequence to 2 (first available ID after superadmin)
     await storage.resetUserIdSequence(2);
@@ -152,7 +160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ synced: true, message: "No pending sync", pendingCount: 0 });
       }
       for (const share of pendingShares) {
-        await storage.updatePoolShare(share.id, { status: 'SYNCED' });
+        await storage.updatePoolShare(share.id, { status: 'SYNCED' as any });
       }
       res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
     } catch (error: any) {
@@ -349,7 +357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           details: 'Your payout account is complete! $40 in advertisement credits have been added to your account.',
           deepLink: '/business-dashboard?tab=ads',
           isRead: false
-        });
+        } as any);
       } catch (notifError) {
         console.error('Failed to send payout complete notification:', notifError);
       }
@@ -652,7 +660,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const user = await storage.getUser(userId);
 
       if (!user) {
@@ -679,7 +687,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { 
         shareFavorites, shareWishlist, allowGiftsFromFriends,
         shareChallenges, shareConfirmedEvents, profileVisibility, shareBirthday
@@ -831,7 +839,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(deals.isActive, true));
 
       const totalCreditsResult = await db
-        .select({ total: db.fn.sum(businessCreditTransactions.amount) })
+        .select({ total: sum(businessCreditTransactions.amount) })
         .from(businessCreditTransactions)
         .where(eq(businessCreditTransactions.transactionType, 'CREDIT'));
 
@@ -860,8 +868,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: deals.id,
           title: deals.title,
           description: deals.description,
-          discountType: deals.discountType,
-          discountValue: deals.discountValue,
+          discount: deals.discount,
           isActive: deals.isActive,
           durationDays: deals.durationDays,
           totalCost: deals.totalCost,
@@ -900,11 +907,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: happyHourListings.id,
           title: happyHourListings.title,
           description: happyHourListings.description,
-          dayOfWeek: happyHourListings.dayOfWeek,
+          daysOfWeek: happyHourListings.daysOfWeek,
           startTime: happyHourListings.startTime,
           endTime: happyHourListings.endTime,
           discountPercentage: happyHourListings.discountPercentage,
-          isActive: happyHourListings.isActive,
+          status: happyHourListings.status,
           businessId: happyHourListings.businessId,
           businessName: businesses.name,
           createdAt: happyHourListings.createdAt,
@@ -961,7 +968,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allRentals = await db
         .select({
           id: rentalListings.id,
-          itemName: rentalListings.itemName,
+          name: rentalListings.name,
           description: rentalListings.description,
           category: rentalListings.category,
           dailyRate: rentalListings.dailyRate,
@@ -999,7 +1006,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { displayName, bio, bannerImage, profilePicture, dateOfBirth } = req.body;
 
       const updates: any = {};
@@ -1029,7 +1036,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { password } = req.body;
 
       if (!password) {
@@ -1058,7 +1065,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { action } = req.body;
 
       if (!action || !['change_password', 'delete_account', 'reset_business_pin'].includes(action)) {
@@ -1124,7 +1131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { code, action } = req.body;
 
       if (!code || !action) {
@@ -1162,7 +1169,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { newPassword } = req.body;
 
       if (!newPassword || newPassword.length < 8) {
@@ -1194,7 +1201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       // Verify that user has a valid verification code for account deletion
       const storedData = verificationCodes.get(userId);
@@ -1250,7 +1257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         )
         .limit(20);
       
-      const currentUserId = req.isAuthenticated() ? req.user.id : undefined;
+      const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;
       
       // Filter out PRIVATE profiles for non-friends
       const filteredResults = await Promise.all(results.map(async (user) => {
@@ -1309,7 +1316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const addresses = await storage.getAddressesByUser(userId);
       res.json(addresses);
     } catch (error) {
@@ -1323,7 +1330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const notifications = await storage.getUserNotifications(userId);
       res.json(notifications);
     } catch (error) {
@@ -1336,7 +1343,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       const notificationSchema = z.object({
         senderName: z.string().min(1).max(200),
@@ -1378,7 +1385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const notificationId = parseInt(req.params.id);
       if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid notification ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       const notification = await storage.markNotificationRead(notificationId, userId);
       res.json(notification);
@@ -1392,7 +1399,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       await storage.markAllNotificationsRead(userId);
       res.json({ success: true });
     } catch (error) {
@@ -1417,7 +1424,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check visibility settings
-      const currentUserId = req.isAuthenticated() ? req.user.id : undefined;
+      const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;
       const isOwner = currentUserId === userId;
       
       // If profile is private and viewer is not the owner, deny access
@@ -1447,10 +1454,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getFavoritesByUser(userId) 
         : [];
       const wishlist = showWishlist || isOwner 
-        ? await storage.getWishlistByUser(userId) 
+        ? await storage.getWishlistsByUser(userId) 
         : [];
 
-      const shareBirthday = profile.shareBirthday !== false;
+      const shareBirthday = (profile as any).shareBirthday !== false;
       const publicProfile = {
         id: profile.id,
         displayName: profile.displayName || profile.username,
@@ -1516,7 +1523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -1618,14 +1625,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         businessId: businessAccount.businessId
       };
 
-      const menuItem = await storage.createMenuItem(menuItemData);
+      const menuItem = await storage.createMenuItem(menuItemData as any);
 
       // Add dietary tags if provided
       if (dietaryTags && Array.isArray(dietaryTags)) {
         for (const tag of dietaryTags) {
           await storage.createMenuItemDietaryTag({
             menuItemId: menuItem.id,
-            tag: tag
+            tag: tag as any
           });
         }
       }
@@ -1705,7 +1712,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         for (const tag of dietaryTags) {
           await storage.createMenuItemDietaryTag({
             menuItemId: menuItemId,
-            tag: tag
+            tag: tag as any
           });
         }
       }
@@ -1785,7 +1792,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
       if (!businessAccount) {
@@ -1809,7 +1816,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const categoryId = parseInt(req.params.id);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -1836,7 +1843,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const categoryId = parseInt(req.params.id);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -1859,10 +1866,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
 app.post("/api/business/settings/delivery", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
   if (!req.isAuthenticated()) return res.sendStatus(401);
 
   try {
-    const userId = req.user.id;
+    const userId = req.user!.id;
     const { acceptsOrders, deliveryAvailable } = req.body;
 
     const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -1887,10 +1896,10 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       // Allow both CUSTOMER and BUSINESS roles to create/update business accounts
-      if (req.user.role !== 'BUSINESS' && req.user.role !== 'CUSTOMER') {
+      if (req.user!.role !== 'BUSINESS' && req.user!.role !== 'CUSTOMER') {
         return res.status(403).json({ message: "Only customer and business accounts can access this endpoint" });
       }
 
@@ -1910,7 +1919,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       if (existingBusinessAccount) {
         // Update existing business
-        business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData);
+        business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData as any);
 
         // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
@@ -1919,7 +1928,7 @@ app.post("/api/business/setup", async (req, res) => {
         business = await storage.createBusiness({
           ...businessData,
           ownerId: userId
-        });
+        } as any);
 
         // Create new business account
         businessAccount = await storage.createBusinessAccount({
@@ -1932,7 +1941,7 @@ app.post("/api/business/setup", async (req, res) => {
           bankName: businessAccountData.bankName || null,
           accountNumber: businessAccountData.accountNumber || null,
           routingNumber: businessAccountData.routingNumber || null
-        });
+        } as any);
 
         // Send welcome notification prompting payout account setup to receive $40 ad credits
         try {
@@ -1944,17 +1953,17 @@ app.post("/api/business/setup", async (req, res) => {
             details: 'Complete your payout account setup to receive $40 in free advertisement credits. Head to Settings → Payout Account to get started.',
             deepLink: '/business-dashboard?tab=settings',
             isRead: false
-          });
+          } as any);
         } catch (notifError) {
           console.error('Failed to send payout setup notification:', notifError);
         }
 
         // Upgrade user role to BUSINESS if they were a CUSTOMER
-        if (req.user.role === 'CUSTOMER') {
+        if (req.user!.role === 'CUSTOMER') {
           await storage.updateUser(userId, { role: 'BUSINESS' });
           
           // Update the user object in the session to reflect the new role
-          req.user.role = 'BUSINESS';
+          req.user!.role = 'BUSINESS';
           userUpdated = true;
         }
       }
@@ -1971,7 +1980,7 @@ app.post("/api/business/setup", async (req, res) => {
       console.error("Error setting up business:", error);
       res.status(500).json({ 
         message: "Error setting up business",
-        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        error: process.env.NODE_ENV === 'development' ? (error as any).message : undefined
       });
     }
   });
@@ -1985,7 +1994,7 @@ app.post("/api/business/setup", async (req, res) => {
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       // Verify user has access to this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount || businessAccount.businessId !== businessId) {
         return res.status(403).json({ message: "Access denied" });
       }
@@ -2025,7 +2034,7 @@ app.post("/api/business/setup", async (req, res) => {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       
       // Verify user has access to this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount || businessAccount.businessId !== businessId) {
         return res.status(403).json({ message: "Access denied" });
       }
@@ -2039,7 +2048,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Subscription Management Routes
-  const subscriptionService = new SubscriptionService(storage);
+  const subscriptionService = new SubscriptionService(storage as any);
 
   // Create subscription for a business
   app.post("/api/subscriptions/create/:businessId", async (req, res) => {
@@ -2303,7 +2312,7 @@ app.post("/api/business/setup", async (req, res) => {
           // Add favorite status if user is logged in
           let isFavorite = false;
           if (req.isAuthenticated()) {
-            isFavorite = await storage.checkFavorite(req.user.id, business.id);
+            isFavorite = await storage.checkFavorite(req.user!.id, business.id);
           }
 
           // Get premium status from ad campaign service
@@ -2364,7 +2373,7 @@ app.post("/api/business/setup", async (req, res) => {
         .from(businesses)
         .where(
           and(
-            eq(businesses.businessType, 'SUPPLIER'),
+            eq(businesses.businessType, 'SHOP'),
             or(
               ilike(businesses.name, `%${query}%`),
               ilike(businesses.accountNumber, `%${query}%`)
@@ -2404,7 +2413,7 @@ app.post("/api/business/setup", async (req, res) => {
       // Add favorite status if user is logged in
       let isFavorite = false;
       if (req.isAuthenticated()) {
-        isFavorite = await storage.checkFavorite(req.user.id, id);
+        isFavorite = await storage.checkFavorite(req.user!.id, id);
       }
 
       // Get premium status from ad campaign service
@@ -2457,7 +2466,7 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       // Verify ownership
-      if (business.ownerId !== req.user.id) {
+      if (business.ownerId !== req.user!.id) {
         return res.status(403).json({ message: "Not authorized to update this business" });
       }
 
@@ -2687,8 +2696,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         response_format: "url"
       });
 
-      const imageUrl = response.data[0]?.url;
-      const revisedPrompt = response.data[0]?.revised_prompt;
+      const imageUrl = response.data?.[0]?.url;
+      const revisedPrompt = response.data?.[0]?.revised_prompt;
 
       res.json({ imageUrl, revisedPrompt });
     } catch (error: any) {
@@ -2711,9 +2720,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       
       // Verify user owns this business or is admin
-      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const userBusinesses = await storage.getBusinessesByOwner(req.user!.id);
       const isOwner = userBusinesses.some(b => b.id === businessId);
-      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "You do not have permission to create ads for this business" });
@@ -2754,9 +2763,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       
       // Verify user owns this business or is admin
-      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const userBusinesses = await storage.getBusinessesByOwner(req.user!.id);
       const isOwner = userBusinesses.some(b => b.id === existingAd.businessId);
-      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "You do not have permission to update this advertisement" });
@@ -2791,9 +2800,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       
       // Verify user owns this business or is admin
-      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const userBusinesses = await storage.getBusinessesByOwner(req.user!.id);
       const isOwner = userBusinesses.some(b => b.id === existingAd.businessId);
-      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "You do not have permission to delete this advertisement" });
@@ -2883,7 +2892,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if user owns the business or is superadmin
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ message: "You do not have permission to update this business" });
       }
 
@@ -2942,7 +2951,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ message: "You do not have permission to create deals for this business" });
       }
 
@@ -2985,7 +2994,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ message: "You do not have permission to update this deal" });
       }
 
@@ -3037,7 +3046,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ message: "You do not have permission to update this deal" });
       }
 
@@ -3090,7 +3099,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ message: "You do not have permission to delete this deal" });
       }
 
@@ -3128,7 +3137,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: "Business not found" });
       }
 
-      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
         return res.status(403).json({ error: "You do not have permission to pay for this offer" });
       }
 
@@ -3137,7 +3146,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
 
       // Check business owner's wallet balance
-      const user = await storage.getUser(req.user.id);
+      const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
 
       await storage.updateDeal(deal.id, {
@@ -3174,7 +3183,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Verify ownership
       const business = await storage.getBusiness(deal.businessId);
-      if (!business || (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN")) {
+      if (!business || (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN")) {
         return res.status(403).json({ error: "Access denied" });
       }
 
@@ -3182,7 +3191,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
 
       // Check wallet balance
-      const user = await storage.getUser(req.user.id);
+      const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
       if (walletBalance < totalCost) {
         return res.status(400).json({ 
@@ -3192,9 +3201,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Deduct from wallet
       const newBalance = walletBalance - totalCost;
-      await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
+      await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
-        userId: req.user.id,
+        userId: req.user!.id,
         type: 'PAYMENT',
         amount: totalCost.toFixed(2),
         description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
@@ -3214,7 +3223,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
 
       const updatedDeal = await storage.getDeal(deal.id);
-      logger.info(`Special offer ${deal.id} activated via wallet deduction by user ${req.user.id}`);
+      logger.info(`Special offer ${deal.id} activated via wallet deduction by user ${req.user!.id}`);
 
       res.json({
         success: true,
@@ -3845,7 +3854,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         userId,
         status: "GOING",
         registeredAt: new Date()
-      });
+      } as any);
 
       res.json({ 
         message: "Successfully joined event",
@@ -3910,10 +3919,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check max per user
-      const userTickets = await storage.getUserTickets(req.user.id);
+      const userTickets = await storage.getUserTickets(req.user!.id);
       const userTicketsForThisType = userTickets.filter(t => t.ticketTypeId === ticketTypeId && t.eventId === eventId);
-      if (userTicketsForThisType.length + quantity > ticketType.maxPerUser) {
-        return res.status(400).json({ message: `Maximum ${ticketType.maxPerUser} tickets per user` });
+      if (userTicketsForThisType.length + quantity > (ticketType.maxPerUser ?? 10)) {
+        return res.status(400).json({ message: `Maximum ${ticketType.maxPerUser ?? 10} tickets per user` });
       }
 
       const validGifts: Array<{ ticketIndex?: number; recipientUserId: number }> = Array.isArray(giftAssignments)
@@ -3943,7 +3952,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
         const ticket = await storage.createTicket({
           eventId,
-          userId: recipientUserId || req.user.id,
+          userId: recipientUserId || req.user!.id,
           ticketTypeId,
           ticketType: ticketType.ticketType,
           price: ticketType.price,
@@ -3953,17 +3962,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
           paymentMethod,
           paymentIntentId,
           isGift: !!recipientUserId
-        });
+        } as any);
         createdTickets.push(ticket);
 
         if (recipientUserId) {
           try {
-            await sendNotificationToUser(recipientUserId, {
-              title: "You received a ticket!",
-              body: `Someone sent you a ticket for ${ticketType.ticketType} at event ${eventId}.`,
-              type: "GIFT_RECEIVED",
-              data: { ticketId: ticket.id, eventId }
-            });
+            await sendNotificationToUser(recipientUserId, "You received a ticket!", `Someone sent you a ticket for ${ticketType.ticketType} at event ${eventId}.`);
           } catch (notifyError) {
             console.error("Failed to notify gift recipient:", notifyError);
           }
@@ -3987,7 +3991,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const tickets = await storage.getUserTickets(req.user.id);
+      const tickets = await storage.getUserTickets(req.user!.id);
 
       // Enhance tickets with event information
       const enhancedTickets = await Promise.all(tickets.map(async (ticket) => {
@@ -4021,7 +4025,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Verify ownership or admin access
-      if (ticket.userId !== req.user.id && req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN') {
+      if (ticket.userId !== req.user!.id && req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -4060,7 +4064,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Verify ownership
-      if (ticket.userId !== req.user.id) {
+      if (ticket.userId !== req.user!.id) {
         return res.status(403).json({ message: "You can only gift your own tickets" });
       }
 
@@ -4073,7 +4077,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Gift the ticket
-      const giftedTicket = await storage.giftTicket(ticketId, req.user.id, receiverId, message);
+      const giftedTicket = await storage.giftTicket(ticketId, req.user!.id, receiverId, message);
 
       res.json(giftedTicket);
     } catch (error) {
@@ -4124,7 +4128,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     // Only admins can mark tickets as used
-    if (req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN' && req.user.role !== 'MANAGER') {
+    if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPERADMIN' && req.user!.role !== 'MANAGER') {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -4225,7 +4229,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const albumId = parseInt(req.params.albumId);
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
-      const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user.id)));
+      const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
       res.json({ count: result.count, max: MAX_PHOTOS_PER_USER });
     } catch (error) {
       console.error("Error fetching photo count:", error);
@@ -4245,7 +4249,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Album not found" });
       }
 
-      const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user.id)));
+      const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
       if (userCount.count >= MAX_PHOTOS_PER_USER) {
         return res.status(403).json({ message: `You can only upload ${MAX_PHOTOS_PER_USER} photos per album` });
       }
@@ -4260,7 +4264,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const photo = await storage.createEventPhoto({
         albumId,
         eventId: album.eventId,
-        userId: req.user.id,
+        userId: req.user!.id,
         storageKey: fileUrl,
         thumbnailKey: fileUrl,
         caption: req.body.caption || null,
@@ -4282,7 +4286,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const photoId = parseInt(req.params.photoId);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
-      const result = await storage.togglePhotoLike(photoId, req.user.id);
+      const result = await storage.togglePhotoLike(photoId, req.user!.id);
       res.json(result);
     } catch (error) {
       console.error("Error toggling photo like:", error);
@@ -4303,7 +4307,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const flagData = insertPhotoFlagSchema.parse({
         photoId,
-        userId: req.user.id,
+        userId: req.user!.id,
         reason,
         reasonText
       });
@@ -4317,8 +4321,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const ticketMessage = `${photoRef}\n\nReason: ${reason}\n\nDetails: ${details}`.slice(0, 490);
 
         const ticketData = insertSupportTicketSchema.parse({
-          userId: req.user.id,
-          userName: req.user.fullName || req.user.username,
+          userId: req.user!.id,
+          userName: req.user.fullName || req.user!.username,
           userEmail: req.user.email || '',
           subject: `Photo Report: ${reason}`,
           category: 'GENERAL',
@@ -4344,7 +4348,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const photoId = parseInt(req.params.photoId);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
-      await storage.deleteEventPhoto(photoId, req.user.id);
+      await storage.deleteEventPhoto(photoId, req.user!.id);
       res.json({ message: "Photo deleted successfully" });
     } catch (error: any) {
       console.error("Error deleting photo:", error);
@@ -4365,8 +4369,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const feedbackData = insertUserFeedbackSchema.parse({
-        userId: req.user.id,
-        userName: req.user.fullName || req.user.username,
+        userId: req.user!.id,
+        userName: req.user.fullName || req.user!.username,
         userEmail: req.user.email || '',
         feedbackText: req.body.message,
         rating: req.body.rating,
@@ -4393,7 +4397,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/feedback", authMiddleware, async (req, res) => {
     try {
       const userRole = (req.user as any)?.role;
-      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole || '')) {
         return res.status(403).json({ message: "Access denied" });
       }
       const { desc } = await import("drizzle-orm");
@@ -4409,7 +4413,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch("/api/feedback/:id/status", authMiddleware, async (req, res) => {
     try {
       const userRole = (req.user as any)?.role;
-      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole || '')) {
         return res.status(403).json({ message: "Access denied" });
       }
       const { eq } = await import("drizzle-orm");
@@ -4436,8 +4440,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const ticketData = insertSupportTicketSchema.parse({
-        userId: req.user.id,
-        userName: req.user.fullName || req.user.username,
+        userId: req.user!.id,
+        userName: req.user.fullName || req.user!.username,
         userEmail: req.user.email || '',
         message: req.body.message,
       });
@@ -4467,7 +4471,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const reviewData: InsertReview = {
         businessId: req.body.businessId,
-        userId: req.user.id,
+        userId: req.user!.id,
         rating: req.body.rating,
         comment: req.body.comment,
         hasPhotos: req.body.hasPhotos || false,
@@ -4759,7 +4763,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user.id);
+      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user!.id);
 
       // Enhance businesses with additional info
       const enhancedFavorites = await Promise.all(favoriteBusinesses.map(async (business) => {
@@ -4798,13 +4802,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if already favorited
-      const isAlreadyFavorite = await storage.checkFavorite(req.user.id, business.id);
+      const isAlreadyFavorite = await storage.checkFavorite(req.user!.id, business.id);
       if (isAlreadyFavorite) {
         return res.status(400).json({ message: "Business already in favorites" });
       }
 
       const newFavorite = await storage.createFavorite({
-        userId: req.user.id,
+        userId: req.user!.id,
         businessId: business.id
       });
 
@@ -4824,7 +4828,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
-      await storage.deleteFavorite(req.user.id, businessId);
+      await storage.deleteFavorite(req.user!.id, businessId);
 
       res.json({ success: true });
     } catch (error) {
@@ -4840,12 +4844,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user.id);
+      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user!.id);
       // Return business reels/vibes from favorited businesses
       const reels: any[] = [];
       for (const business of favoriteBusinesses) {
-        const vibes = await storage.getVibesByBusiness(business.id);
-        reels.push(...vibes.map(v => ({ ...v, business })));
+        const vibes = await storage.getReviewsByBusiness(business.id);
+        reels.push(...vibes.map((v: any) => ({ ...v, business })));
       }
       res.json(reels);
     } catch (error) {
@@ -4861,7 +4865,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const items = await storage.getWishlistsByUser(req.user.id);
+      const items = await storage.getWishlistsByUser(req.user!.id);
       res.json(items);
     } catch (error) {
       console.error("Error fetching wishlist:", error);
@@ -4882,7 +4886,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const newItem = await storage.createWishlistItem({
-        userId: req.user.id,
+        userId: req.user!.id,
         businessId: businessId || null,
         itemType,
         itemId,
@@ -4914,7 +4918,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Wishlist item not found" });
       }
 
-      if (item.userId !== req.user.id) {
+      if (item.userId !== req.user!.id) {
         return res.status(403).json({ message: "You can only update your own wishlist items" });
       }
 
@@ -4939,7 +4943,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-      await storage.deleteWishlistItem(id, req.user.id);
+      await storage.deleteWishlistItem(id, req.user!.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing from wishlist:", error);
@@ -5012,7 +5016,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const pools = await storage.getActivePoolSharesByUser(req.user.id);
+      const pools = await storage.getActivePoolSharesByUser(req.user!.id);
       
       // Enrich pools with business, participants, and items data
       const enrichedPools = await Promise.all(pools.map(async (pool) => {
@@ -5237,7 +5241,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const pool = await storage.createPoolShare({
         orderId: orderId || 0,
         businessId,
-        creatorId: req.user.id,
+        creatorId: req.user!.id,
         poolCode,
         qrCode,
         status: 'OPEN',
@@ -5249,7 +5253,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Add creator as first participant
       await storage.addPoolParticipant({
         poolId: pool.id,
-        userId: req.user.id,
+        userId: req.user!.id,
         amountContributed: '0',
         isPaid: false
       });
@@ -5260,15 +5264,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
         for (const item of items) {
           const poolItem = await storage.addPoolItem({
             poolId: pool.id,
+            participantId: 0,
             menuItemId: item.menuItemId || null,
             productId: item.productId || null,
             serviceId: item.serviceId || null,
-            itemName: item.itemName || item.name,
+            itemName: item.itemName || item.name || '',
             itemPrice: item.price?.toString() || item.itemPrice || '0',
             quantity: item.quantity || 1,
-            addedById: req.user.id,
+            addedByUserId: req.user!.id,
             specialInstructions: item.specialInstructions || item.note || null
-          });
+          } as any);
           poolItems.push(poolItem);
         }
       }
@@ -5316,13 +5321,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if user is a participant
-      let participant = await storage.getPoolParticipant(poolId, req.user.id);
+      let participant = await storage.getPoolParticipant(poolId, req.user!.id);
       if (!participant) {
         return res.status(403).json({ message: "You must join the pool first" });
       }
 
       // Get user wallet balance
-      const user = await storage.getUser(req.user.id);
+      const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
       const contributionAmount = parseFloat(amount);
 
@@ -5331,7 +5336,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Deduct from wallet
-      await storage.updateUser(req.user.id, {
+      await storage.updateUser(req.user!.id, {
         walletBalance: (walletBalance - contributionAmount).toFixed(2)
       });
 
@@ -5347,11 +5352,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const newCollected = parseFloat(pool.collectedAmount?.toString() || '0') + contributionAmount;
       await storage.updatePoolShare(poolId, {
         collectedAmount: newCollected.toFixed(2)
-      });
+      } as any);
 
       // Broadcast pool update to connected clients
       broadcastPoolUpdate(poolId, pool.poolCode, 'CONTRIBUTION', {
-        userId: req.user.id,
+        userId: req.user!.id,
         userName: user?.displayName || 'Someone',
         amount: contributionAmount,
         newTotal: newCollected
@@ -5383,13 +5388,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if already a participant
-      const existing = await storage.getPoolParticipant(poolId, req.user.id);
+      const existing = await storage.getPoolParticipant(poolId, req.user!.id);
       if (existing) {
         return res.status(400).json({ message: "You have already joined this pool" });
       }
 
       // Check if user has already reached max 2 total pools (hosting + joined)
-      const activePoolCount = await storage.countActivePoolParticipation(req.user.id);
+      const activePoolCount = await storage.countActivePoolParticipation(req.user!.id);
       if (activePoolCount >= 2) {
         return res.status(400).json({ 
           message: "You can only be in up to 2 pools at a time. Complete or leave a pool to join a new one.",
@@ -5405,15 +5410,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const participant = await storage.addPoolParticipant({
         poolId,
-        userId: req.user.id,
+        userId: req.user!.id,
         amountContributed: '0',
         isPaid: false
       });
 
       // Broadcast participant joined to connected clients
-      const joinUser = await storage.getUser(req.user.id);
+      const joinUser = await storage.getUser(req.user!.id);
       broadcastPoolUpdate(poolId, pool.poolCode, 'PARTICIPANT_JOINED', {
-        userId: req.user.id,
+        userId: req.user!.id,
         userName: joinUser?.displayName || 'Someone',
         participantCount: participants.length + 1
       });
@@ -5508,8 +5513,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if inviter is a participant
-      const isParticipant = await storage.getPoolParticipant(poolId, req.user.id);
-      if (!isParticipant && pool.creatorId !== req.user.id) {
+      const isParticipant = await storage.getPoolParticipant(poolId, req.user!.id);
+      if (!isParticipant && pool.creatorId !== req.user!.id) {
         return res.status(403).json({ message: "You must be in the pool to invite others" });
       }
 
@@ -5528,7 +5533,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const invite = await storage.createPoolInvite({
         poolId,
-        inviterId: req.user.id,
+        inviterId: req.user!.id,
         inviteeId: friendId,
         status: 'PENDING'
       });
@@ -5546,7 +5551,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const invites = await storage.getPendingPoolInvitesForUser(req.user.id);
+      const invites = await storage.getPendingPoolInvitesForUser(req.user!.id);
       
       // Enrich with pool and inviter info
       const enrichedInvites = await Promise.all(invites.map(async (invite) => {
@@ -5581,7 +5586,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid ID" });
       const { accept } = req.body;
 
-      const invites = await storage.getPendingPoolInvitesForUser(req.user.id);
+      const invites = await storage.getPendingPoolInvitesForUser(req.user!.id);
       const invite = invites.find(i => i.id === inviteId);
       
       if (!invite) {
@@ -5592,7 +5597,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         // Join the pool
         await storage.addPoolParticipant({
           poolId: invite.poolId,
-          userId: req.user.id,
+          userId: req.user!.id,
           amountContributed: '0',
           isPaid: false
         });
@@ -5624,7 +5629,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if user is a participant
-      const participant = await storage.getPoolParticipant(poolId, req.user.id);
+      const participant = await storage.getPoolParticipant(poolId, req.user!.id);
       if (!participant) {
         return res.status(403).json({ message: "You must join the pool first" });
       }
@@ -5639,7 +5644,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           if (!orderId) {
             const orderNumber = `POOL-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
             const order = await storage.createOrder({
-              userId: req.user.id,
+              userId: req.user!.id,
               businessId: pool.businessId,
               orderNumber,
               serviceType: 'DINE_IN',
@@ -5703,7 +5708,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
                 specialInstructions,
                 size,
                 poolCode: pool.poolCode,
-                addedBy: req.user.fullName || req.user.username,
+                addedBy: req.user.fullName || req.user!.username,
               }
             });
             globalWss.clients.forEach((client) => {
@@ -5720,7 +5725,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const item = await storage.addPoolItem({
         poolId,
         participantId: participant.id,
-        addedByUserId: req.user.id,
+        addedByUserId: req.user!.id,
         menuItemId: menuItemId || null,
         productId: productId || null,
         serviceId: serviceId || null,
@@ -5744,12 +5749,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
         itemName,
         quantity: quantity || 1,
         itemPrice,
-        addedByUserId: req.user.id,
-        addedByName: req.user.fullName || req.user.username,
+        addedByUserId: req.user!.id,
+        addedByName: req.user.fullName || req.user!.username,
       });
 
       // Return item with enriched data for the UI
-      const addingUser = await storage.getUser(req.user.id);
+      const addingUser = await storage.getUser(req.user!.id);
       res.status(201).json({
         ...item,
         addedAt: item.createdAt,
@@ -5787,14 +5792,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // Check if user is business owner or employee (can always remove)
       const business = await storage.getBusiness(pool.businessId);
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       const isBusinessOwner = businessAccount?.businessId === pool.businessId;
-      const isEmployee = ['EMPLOYEE', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user.role);
+      const isEmployee = ['EMPLOYEE', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
       const isBusinessOrEmployee = isBusinessOwner || isEmployee;
       
       // Only the person who added it, pool creator, or business users can remove
-      const isPoolCreator = pool.creatorId === req.user.id;
-      const isItemOwner = item.addedByUserId === req.user.id;
+      const isPoolCreator = pool.creatorId === req.user!.id;
+      const isItemOwner = item.addedByUserId === req.user!.id;
       
       if (!isItemOwner && !isPoolCreator && !isBusinessOrEmployee) {
         return res.status(403).json({ message: "Not authorized to remove this item" });
@@ -5845,7 +5850,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
                 itemName: item.itemName,
                 quantity: item.quantity || 1,
                 poolCode: pool.poolCode,
-                removedBy: req.user.fullName || req.user.username,
+                removedBy: req.user.fullName || req.user!.username,
               }
             });
             globalWss.clients.forEach((client) => {
@@ -5870,8 +5875,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       broadcastPoolUpdate(poolId, pool.poolCode, 'ITEM_REMOVED', {
         itemId,
         itemName: item.itemName,
-        removedByUserId: req.user.id,
-        removedByName: req.user.fullName || req.user.username,
+        removedByUserId: req.user!.id,
+        removedByName: req.user.fullName || req.user!.username,
       });
 
       res.json({ success: true });
@@ -5986,7 +5991,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         token: secureToken,
         qrType,
         referenceId,
-        userId: req.user.id,
+        userId: req.user!.id,
         businessId: businessId || null,
         singleUse: singleUse !== false,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
@@ -6013,7 +6018,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Token is required" });
       }
 
-      const result = await storage.validateAndUseQrToken(token, req.user.id);
+      const result = await storage.validateAndUseQrToken(token, req.user!.id);
 
       if (!result.valid) {
         return res.status(400).json({ valid: false, error: result.error });
@@ -6132,7 +6137,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Only owner or admin can revoke
-      if (qrToken.userId !== req.user.id && req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN') {
+      if (qrToken.userId !== req.user!.id && req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: "Not authorized to revoke this QR token" });
       }
 
@@ -6204,7 +6209,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const listings = await storage.getTourListingsByUser(req.user.id);
+      const listings = await storage.getTourListingsByUser(req.user!.id);
       res.json(listings);
     } catch (error) {
       console.error("Error fetching user tour listings:", error);
@@ -6306,9 +6311,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         isActive: true,
         isPaused: false,
         costPerDay,
-        cxpayTransactionId: transactionId || null,
         monthlyFee: linkedBusinessId ? '80.00' : '0.00',
-      });
+      } as any);
 
       res.status(201).json(listing);
     } catch (error) {
@@ -6332,8 +6336,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Tour listing not found" });
       }
 
-      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
-      if (listing.userId !== req.user.id && !isAdmin) {
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN' || req.user!.role === 'SUPPORT';
+      if (listing.userId !== req.user!.id && !isAdmin) {
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
 
@@ -6381,8 +6385,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Tour listing not found" });
       }
 
-      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
-      if (listing.userId !== req.user.id && !isAdmin) {
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN' || req.user!.role === 'SUPPORT';
+      if (listing.userId !== req.user!.id && !isAdmin) {
         return res.status(403).json({ message: "Not authorized to delete this listing" });
       }
 
@@ -6428,7 +6432,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const user = req.user;
-      if (user.role !== 'CONSUMER' && user.role !== 'CUSTOMER') {
+      if (user.role !== 'CUSTOMER') {
         return res.status(403).json({ message: "Only consumers can post reviews" });
       }
 
@@ -6464,7 +6468,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/service-businesses", async (req, res) => {
     try {
       const businesses = await storage.getBusinessesByType('SERVICE');
-      res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logo })));
+      res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logoUrl })));
     } catch (error) {
       console.error("Error fetching service businesses:", error);
       res.status(500).json({ message: "Failed to fetch service businesses" });
@@ -6485,11 +6489,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Delete existing subscription if it exists
-      await storage.deleteNotificationSubscription(req.user.id);
+      await storage.deleteNotificationSubscription(req.user!.id);
 
       // Create new subscription
       const subscription = await storage.createNotificationSubscription({
-        userId: req.user.id,
+        userId: req.user!.id,
         endpoint,
         expirationTime: expirationTime || null,
         p256dh: keys.p256dh,
@@ -6497,7 +6501,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
 
       // Ensure user has notification preferences
-      await storage.updateNotificationPreferences(req.user.id, {});
+      await storage.updateNotificationPreferences(req.user!.id, {});
 
       res.status(201).json({ success: true, subscription });
     } catch (error) {
@@ -6512,7 +6516,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      await storage.deleteNotificationSubscription(req.user.id);
+      await storage.deleteNotificationSubscription(req.user!.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing notification subscription:", error);
@@ -6526,11 +6530,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const preferences = await storage.getNotificationPreferences(req.user.id);
+      const preferences = await storage.getNotificationPreferences(req.user!.id);
 
       // If no preferences exist yet, create default ones
       if (!preferences) {
-        const newPreferences = await storage.updateNotificationPreferences(req.user.id, {});
+        const newPreferences = await storage.updateNotificationPreferences(req.user!.id, {});
         return res.json(newPreferences);
       }
 
@@ -6556,7 +6560,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (typeof callsEnabled === 'boolean') validPreferences.callsEnabled = callsEnabled;
       if (typeof videoCallsEnabled === 'boolean') validPreferences.videoCallsEnabled = videoCallsEnabled;
 
-      const updatedPreferences = await storage.updateNotificationPreferences(req.user.id, validPreferences);
+      const updatedPreferences = await storage.updateNotificationPreferences(req.user!.id, validPreferences);
 
       res.json(updatedPreferences);
     } catch (error) {
@@ -6622,7 +6626,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           profilePicture: decodedToken.picture || null,
           authProvider: authProvider as any,
           authProviderId: decodedToken.uid,
-          role: "CONSUMER"
+          role: "CUSTOMER"
         });
 
         logger.info(`New consumer user created: ${user.id} (${user.email}) via ${authProvider}`);
@@ -6676,7 +6680,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const bookings = await storage.getBookingsByCustomer(req.user.id);
+      const bookings = await storage.getBookingsByCustomer(req.user!.id);
       res.json(bookings);
     } catch (error) {
       logger.error("Error fetching user bookings:", error);
@@ -6719,7 +6723,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       const bookingData = {
         ...req.body,
-        userId: req.user.id,
+        userId: req.user!.id,
         startTime,
         endTime,
       };
@@ -6755,7 +6759,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check ownership
-      if (booking.userId !== req.user.id && req.user.role !== 'SUPERADMIN') {
+      if (booking.userId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: "Not authorized to update this booking" });
       }
 
@@ -6828,7 +6832,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check ownership
-      if (booking.userId !== req.user.id && req.user.role !== 'SUPERADMIN') {
+      if (booking.userId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: "Not authorized to cancel this booking" });
       }
 
@@ -6842,7 +6846,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Delete a booking (admin only)
   app.delete("/api/bookings/:id", async (req, res) => {
-    if (!req.isAuthenticated() || req.user.role !== 'SUPERADMIN') {
+    if (!req.isAuthenticated() || req.user!.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: "Admin access required" });
     }
 
@@ -6879,7 +6883,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.isAuthenticated() ? req.user.id : null;
+      const userId = req.isAuthenticated() ? req.user!.id : null;
       
       const entryData = {
         ...req.body,
@@ -7216,7 +7220,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const order = await storage.createHeldOrder({
         ...req.body,
         businessId,
-        staffUserId: req.user.id
+        staffUserId: req.user!.id
       });
       res.status(201).json(order);
     } catch (error) {
@@ -7464,7 +7468,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     // Only SUPERADMIN, ADMIN, or SUPPORT can view all tickets
-    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -7485,7 +7489,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const tickets = await storage.getSupportTicketsByUser(req.user.id);
+      const tickets = await storage.getSupportTicketsByUser(req.user!.id);
       res.json(tickets);
     } catch (error) {
       logger.error("Error fetching user tickets:", error);
@@ -7509,8 +7513,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check ownership or admin access
-      const isOwner = ticket.userId === req.user.id;
-      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      const isOwner = ticket.userId === req.user!.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '');
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "Access denied" });
@@ -7531,8 +7535,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketData = {
-        userId: req.user.id,
-        userName: req.user.fullName || req.user.username,
+        userId: req.user!.id,
+        userName: req.user.fullName || req.user!.username,
         userEmail: req.user.email,
         subject: req.body.subject || null,
         category: req.body.category || 'GENERAL',
@@ -7554,7 +7558,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     // Only admins/support can update ticket status
-    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -7577,7 +7581,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Delete ticket (admin only)
   app.delete("/api/support/tickets/:id", async (req, res) => {
-    if (!req.isAuthenticated() || req.user.role !== 'SUPERADMIN') {
+    if (!req.isAuthenticated() || req.user!.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: "Admin access required" });
     }
 
@@ -7612,8 +7616,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check ownership or admin access
-      const isOwner = ticket.userId === req.user.id;
-      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      const isOwner = ticket.userId === req.user!.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '');
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "Access denied" });
@@ -7648,8 +7652,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check ownership or admin access
-      const isOwner = ticket.userId === req.user.id;
-      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      const isOwner = ticket.userId === req.user!.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '');
       
       if (!isOwner && !isAdmin) {
         return res.status(403).json({ message: "Access denied" });
@@ -7659,7 +7663,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       const messageData = {
         ticketId,
-        senderId: req.user.id,
+        senderId: req.user!.id,
         senderRole,
         message: req.body.message
       };
@@ -7702,7 +7706,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Get all articles including unpublished (admin only)
   app.get("/api/knowledge-base/admin/articles", async (req, res) => {
-    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
       return res.status(403).json({ message: "Support access required" });
     }
 
@@ -7739,14 +7743,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Create a knowledge base article (admin only)
   app.post("/api/knowledge-base/articles", async (req, res) => {
-    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
       return res.status(403).json({ message: "Support access required" });
     }
 
     try {
       const articleData = {
         ...req.body,
-        authorId: req.user.id
+        authorId: req.user!.id
       };
       
       const article = await storage.createKnowledgeBaseArticle(articleData);
@@ -7759,7 +7763,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Delete a knowledge base article (admin only)
   app.delete("/api/knowledge-base/articles/:id", async (req, res) => {
-    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
       return res.status(403).json({ message: "Support access required" });
     }
 
@@ -7812,13 +7816,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
         }
         // Check stock if item has stock tracking enabled
-        if (menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined) {
-          if (menuItem.stockQuantity < item.quantity) {
+        if (menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
+          if (menuItem.availableQuantity < item.quantity) {
             return res.status(400).json({ 
-              error: `Insufficient stock for "${menuItem.name}". Only ${menuItem.stockQuantity} available.`,
+              error: `Insufficient stock for "${menuItem.name}". Only ${menuItem.availableQuantity} available.`,
               code: 'INSUFFICIENT_STOCK',
               itemId: item.id,
-              available: menuItem.stockQuantity,
+              available: menuItem.availableQuantity,
               requested: item.quantity
             });
           }
@@ -7869,7 +7873,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Handle wallet payment validation and deduction
       let walletPaymentProcessed = false;
       if (paymentMethod === 'wallet') {
-        const user = await storage.getUser(req.user.id);
+        const user = await storage.getUser(req.user!.id);
         if (!user) {
           return res.status(404).json({ error: 'User not found' });
         }
@@ -7886,13 +7890,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         
         // Deduct from wallet
         const newBalance = walletBalance - totalAmount;
-        await storage.updateUser(req.user.id, { 
+        await storage.updateUser(req.user!.id, { 
           walletBalance: newBalance.toFixed(2) 
         });
         
         // Log wallet transaction
         await storage.createWalletTransaction({
-          userId: req.user.id,
+          userId: req.user!.id,
           type: 'PAYMENT',
           amount: (-totalAmount).toFixed(2),
           description: `Order payment - ${businessId}`,
@@ -7910,7 +7914,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
 
       const orderData = {
-        userId: req.user.id,
+        userId: req.user!.id,
         businessId,
         orderNumber,
         serviceType,
@@ -7949,12 +7953,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
         // Decrement stock quantity for this item if it has stock tracking
         try {
           const menuItem = await storage.getMenuItem(item.id);
-          if (menuItem && menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined) {
-            const newStockQuantity = Math.max(0, menuItem.stockQuantity - item.quantity);
+          if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
+            const newStockQuantity = Math.max(0, menuItem.availableQuantity - item.quantity);
             await storage.updateMenuItem(item.id, { 
-              stockQuantity: newStockQuantity,
+              availableQuantity: newStockQuantity,
               inStock: newStockQuantity > 0
-            });
+            } as any);
           }
         } catch (stockError) {
           logger.warn(`Failed to update stock for item ${item.id}:`, stockError);
@@ -8031,11 +8035,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'Order not found' });
       }
 
-      if (order.userId !== req.user.id) {
+      if (order.userId !== req.user!.id) {
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      const user = await storage.getUser(req.user.id);
+      const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
       const orderTotal = parseFloat(order.totalAmount || '0');
 
@@ -8062,7 +8066,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'Order not found' });
       }
 
-      if (order.userId !== req.user.id) {
+      if (order.userId !== req.user!.id) {
         return res.status(403).json({ error: 'Access denied' });
       }
 
@@ -8071,7 +8075,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check wallet balance
-      const user = await storage.getUser(req.user.id);
+      const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
       const orderTotal = parseFloat(order.totalAmount || '0');
 
@@ -8083,9 +8087,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Deduct from wallet
       const newBalance = walletBalance - orderTotal;
-      await storage.updateUser(req.user.id, { walletBalance: newBalance.toFixed(2) });
+      await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
-        userId: req.user.id,
+        userId: req.user!.id,
         type: 'PAYMENT',
         amount: orderTotal.toFixed(2),
         description: `Order payment #${order.orderNumber}`,
@@ -8114,7 +8118,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         status: 'PAID'
       });
 
-      logger.info(`Order ${order.id} paid via wallet by user ${req.user.id}`);
+      logger.info(`Order ${order.id} paid via wallet by user ${req.user!.id}`);
 
       res.json({
         success: true,
@@ -8165,7 +8169,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orderNumber = `GRP-${mainOrder.orderNumber}-${currentMembers.length + 1}`;
       
       const orderData = {
-        userId: req.user.id,
+        userId: req.user!.id,
         businessId: mainOrder.businessId,
         orderNumber,
         serviceType: mainOrder.serviceType,
@@ -8228,7 +8232,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get user's orders
   app.get('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const orders = await storage.getUserOrders(req.user.id);
+      const orders = await storage.getUserOrders(req.user!.id);
       res.json(orders);
     } catch (error) {
       logger.error('Error fetching user orders:', error);
@@ -8239,7 +8243,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Alias for /api/orders - used by profile page
   app.get('/api/orders/my', authMiddleware, async (req, res) => {
     try {
-      const orders = await storage.getUserOrders(req.user.id);
+      const orders = await storage.getUserOrders(req.user!.id);
       res.json(orders);
     } catch (error) {
       logger.error('Error fetching user orders:', error);
@@ -8313,7 +8317,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       
       // Verify user owns this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount || businessAccount.businessId !== businessId) {
         return res.status(403).json({ error: 'Access denied' });
       }
@@ -8337,7 +8341,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       
       // Verify user owns this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount || businessAccount.businessId !== businessId) {
         return res.status(403).json({ error: 'Access denied: You do not own this business' });
       }
@@ -8355,10 +8359,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // Create the message with order context
       const message = await storage.createMessage({
-        senderId: req.user.id,
+        senderId: req.user!.id,
         recipientId: recipientId,
         content: `[Order #${orderId}] ${content}`,
-        type: 'ORDER_MESSAGE',
+        messageType: 'TEXT',
       });
       
       res.json({ success: true, message });
@@ -8371,7 +8375,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Dashboard API Routes
   app.get('/api/dashboard/overview', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       // Get user's recent orders
       const orders = await storage.getUserOrders(userId);
@@ -8420,7 +8424,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/trading/items/mine', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const items = await storage.getTradingItems(userId);
       res.json(items);
     } catch (error) {
@@ -8447,7 +8451,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.post('/api/trading/items', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const { title, description, category, condition, price, isFree, isNegotiable, images, expiresAt } = req.body;
 
       if (!title || title.trim().length === 0) {
@@ -8479,7 +8483,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const item = await storage.getTradingItem(id);
 
       if (!item) {
@@ -8516,7 +8520,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const item = await storage.getTradingItem(id);
 
       if (!item) {
@@ -8557,7 +8561,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/rentals/listings', authMiddleware, async (req, res) => {
     try {
       const allListings = await db.select().from(rentalListings);
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const userBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId));
       res.json({
         listings: allListings,
@@ -8578,10 +8582,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (businessId) {
         const bId = parseInt(businessId as string);
         // Verify ownership for business bookings
-        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
         if (!businessAccount || businessAccount.businessId !== bId) {
           // If not owner, maybe they are staff?
-          const staff = await storage.getStaffMemberByUserId(req.user.id);
+          const staff = await storage.getStaffMemberByUserId(req.user!.id);
           if (!staff || staff.businessId !== bId) {
             return res.status(403).json({ error: 'Not authorized to view bookings for this business' });
           }
@@ -8601,8 +8605,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
           return {
             ...booking,
             serviceName: service?.name || 'Unknown Service',
-            customerName: booking.customerName || 'Walk-in',
-            customerPhone: booking.customerPhone || '',
+            customerName: (booking as any).customerName || 'Walk-in',
+            customerPhone: (booking as any).customerPhone || '',
             date: format(new Date(booking.startTime), 'yyyy-MM-dd'),
             time: format(new Date(booking.startTime), 'HH:mm'),
           };
@@ -8611,7 +8615,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json(enriched);
       }
 
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const userBookings = await storage.getBookingsByCustomer(userId);
       
       // Enrich bookings with business, service, and staff info
@@ -8622,7 +8626,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return {
           ...booking,
           businessName: business?.name || 'Unknown Business',
-          businessType: business?.businessType || business?.type || 'unknown',
+          businessType: business?.businessType || 'unknown',
           serviceName: service?.name || null,
           staffName: staffMember?.name || null,
           dateTime: booking.startTime
@@ -8641,7 +8645,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       // Verify ownership - only business owner can view their challenges
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -8661,7 +8665,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       // Verify ownership
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -8715,7 +8719,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const challengeId = parseInt(req.params.id);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       // Get the challenge to verify ownership
       const challenge = await storage.getChallenge(challengeId);
@@ -8770,7 +8774,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/challenges/my', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const participations = await storage.getUserChallengeParticipations(userId);
       
       // Enhance with challenge details
@@ -8820,7 +8824,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.post('/api/challenges', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const user = await storage.getUser(userId);
       
       if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN' && user.role !== 'BUSINESS')) {
@@ -8838,7 +8842,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Notifications API Routes — real data from user_notifications table
   app.get('/api/notifications', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const notifications = await db.select().from(userNotifications).where(eq(userNotifications.userId, userId));
       res.json(notifications);
     } catch (error) {
@@ -8852,7 +8856,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const notificationId = parseInt(req.params.id);
       if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       await db.update(userNotifications).set({ isRead: true }).where(and(eq(userNotifications.id, notificationId), eq(userNotifications.userId, userId)));
       res.json({ success: true });
     } catch (error) {
@@ -8864,7 +8868,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Messages API Routes
   app.get('/api/messages', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.id;
       
       // Fetch real messages from database
       const messages = await storage.getMessagesByRecipient(userId, 50);
@@ -8917,12 +8921,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // Save message to database
       const newMessage = await storage.createMessage({
-        senderId: req.user.id,
+        senderId: req.user!.id,
         recipientId: recipientId || null,
-        businessId: businessId || null,
         orderId: orderId || null,
         content: content.trim(),
-        messageType: 'USER',
+        messageType: 'TEXT',
         isRead: false
       });
       
@@ -9131,7 +9134,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   try {
     // Create deletion request
     await storage.requestAccountDeletion({
-      userId: req.user.id,
+      userId: req.user!.id,
       status: "PENDING",
       reason: "User requested deletion"
     });
@@ -9185,7 +9188,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Challenge ID is required" });
       }
 
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const existing = await db.select().from(challengeParticipations)
         .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
       if (existing.length > 0) {
@@ -9232,7 +9235,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const challengeId = parseInt(req.params.id);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       await db.update(challengeParticipations)
         .set({ status: 'WITHDRAWN', updatedAt: new Date() })
@@ -9254,7 +9257,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const challengeId = parseInt(req.params.id);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       const existing = await db.select().from(challengeParticipations)
         .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
@@ -9298,7 +9301,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const stepId = parseInt(req.params.stepId);
       if (isNaN(stepId)) return res.status(400).json({ message: "Invalid ID" });
       const { scannedQrData } = req.body;
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       if (!scannedQrData) {
         return res.status(400).json({ message: "QR code data is required" });
@@ -9370,7 +9373,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const challengeId = parseInt(req.params.id);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
       const participation = await storage.getChallengeParticipation(challengeId, userId);
       res.json(participation || { challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
     } catch (error) {
@@ -9387,11 +9390,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      if (!req.files || !req.files.profilePicture) {
+      if (!req.files || !(req.files as any).profilePicture) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const file = req.files.profilePicture as any;
+      const file = (req.files as any).profilePicture as any;
       
       // Validate file type
       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -9406,13 +9409,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `profile-pictures/${req.user.id}-${Date.now()}.${ext}`;
+      const fileName = `profile-pictures/${req.user!.id}-${Date.now()}.${ext}`;
 
       // Upload to storage
-      const url = await storage.uploadFile(fileName, file.data);
+      const url = await uploadFile(fileName, file.data);
 
       // Update user profile with new picture URL
-      await storage.updateUser(req.user.id, {
+      await storage.updateUser(req.user!.id, {
         profilePicture: url
       });
 
@@ -9431,11 +9434,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      if (!req.files || !req.files.file) {
+      if (!req.files || !(req.files as any)?.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const file = req.files.file as any;
+      const file = (req.files as any).file;
       const uploadType = req.body.type || 'profile_picture'; // 'profile_picture' or 'banner'
       
       // Validate file type
@@ -9452,16 +9455,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       const folder = uploadType === 'banner' ? 'banner-images' : 'profile-pictures';
-      const fileName = `${folder}/${req.user.id}-${Date.now()}.${ext}`;
+      const fileName = `${folder}/${req.user!.id}-${Date.now()}.${ext}`;
 
       // Upload to storage
-      const url = await storage.uploadFile(fileName, file.data);
+      const url = await uploadFile(fileName, file.data);
 
       // Update user profile with new image URL
       if (uploadType === 'banner') {
-        await storage.updateUser(req.user.id, { bannerImage: url });
+        await storage.updateUser(req.user!.id, { bannerImage: url });
       } else {
-        await storage.updateUser(req.user.id, { profilePicture: url });
+        await storage.updateUser(req.user!.id, { profilePicture: url });
       }
 
       res.json({ success: true, url });
@@ -9485,7 +9488,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     const { type } = req.params;
     const { businessId, itemId } = req.body;
-    const userRole = req.user.role;
+    const userRole = req.user!.role;
 
     try {
       // Validate upload type and role access
@@ -9551,7 +9554,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Check if user role is allowed
-      if (!config.allowedRoles.includes(userRole)) {
+      if (!config.allowedRoles.includes(userRole || '')) {
         return res.status(403).json({ 
           message: `Your account type (${userRole}) cannot upload ${type} images` 
         });
@@ -9569,9 +9572,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
 
         // Check ownership or business account association (unless ADMIN/SUPERADMIN)
-        if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
-          const isOwner = business.ownerId === req.user.id;
-          const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+          const isOwner = business.ownerId === req.user!.id;
+          const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
           const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
           
           if (!isOwner && !hasBusinessAccount) {
@@ -9580,7 +9583,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
 
         // Check subscription for deal images
-        if (config.requiresSubscription && !['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        if (config.requiresSubscription && !['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
           if (!business.isPremium) {
             return res.status(403).json({ 
               message: "An active subscription is required to upload deal images. Please upgrade your business plan." 
@@ -9599,11 +9602,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Validate file
-      if (!req.files || !req.files.file) {
+      if (!req.files || !(req.files as any)?.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const file = req.files.file as any;
+      const file = (req.files as any).file;
       
       // Validate file type
       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -9623,7 +9626,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Generate appropriate file path based on type
       switch (type) {
         case 'profile':
-          fileName = `${config.folder}/${req.user.id}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
           break;
         case 'business-logo':
           fileName = `${config.folder}/${businessId}-${Date.now()}.${ext}`;
@@ -9632,7 +9635,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
           break;
         case 'event-image':
-          fileName = `${config.folder}/${itemId || req.user.id}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${itemId || req.user!.id}-${Date.now()}.${ext}`;
           break;
         case 'deal-image':
           fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
@@ -9642,11 +9645,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Upload to storage
-      const url = await storage.uploadFile(fileName, file.data);
+      const url = await uploadFile(fileName, file.data);
 
       // Update relevant record if needed
       if (type === 'profile') {
-        await storage.updateUser(req.user.id, { profilePicture: url });
+        await storage.updateUser(req.user!.id, { profilePicture: url });
       } else if (type === 'business-logo' && businessId) {
         await storage.updateBusiness(parseInt(businessId), { imageUrl: url });
       }
@@ -9676,11 +9679,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "businessId is required" });
       }
 
-      if (!req.files || !req.files.file) {
+      if (!req.files || !(req.files as any)?.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const file = req.files.file as any;
+      const file = (req.files as any).file;
 
       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
       if (!allowedTypes.includes(file.mimetype)) {
@@ -9695,10 +9698,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business) return res.status(404).json({ message: "Business not found" });
 
-      const userRole = req.user.role;
-      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
-        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
-        const isOwner = business.ownerId === req.user.id;
+      const userRole = req.user!.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const isOwner = business.ownerId === req.user!.id;
         const hasAccess = businessAccount && businessAccount.businessId === parseInt(businessId);
         if (!isOwner && !hasAccess) {
           return res.status(403).json({ message: "You do not have permission to upload for this business" });
@@ -9707,8 +9710,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Upload to GCS
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `gallery-images/${businessId}/${req.user.id}-${Date.now()}.${ext}`;
-      const url = await storage.uploadFile(fileName, file.data);
+      const fileName = `gallery-images/${businessId}/${req.user!.id}-${Date.now()}.${ext}`;
+      const url = await uploadFile(fileName, file.data);
 
       // Append to existing gallery array
       const currentGallery: string[] = (business.galleryImages as string[]) || [];
@@ -9736,10 +9739,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business) return res.status(404).json({ message: "Business not found" });
 
-      const userRole = req.user.role;
-      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
-        const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
-        const isOwner = business.ownerId === req.user.id;
+      const userRole = req.user!.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const isOwner = business.ownerId === req.user!.id;
         const hasAccess = businessAccount && businessAccount.businessId === parseInt(businessId);
         if (!isOwner && !hasAccess) {
           return res.status(403).json({ message: "Not authorized" });
@@ -9763,13 +9766,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       return res.status(401).json({ message: "You must be logged in" });
     }
 
-    const userRole = req.user.role;
+    const userRole = req.user!.role;
     
     // Get businesses owned by user
-    const ownedBusinesses = await storage.getBusinessesByOwner(req.user.id);
+    const ownedBusinesses = await storage.getBusinessesByOwner(req.user!.id);
     
     // Also check for business account association (for managers/staff)
-    const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+    const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
     let accessibleBusinesses = [...ownedBusinesses];
     
     // If user has a business account but isn't owner, add that business
@@ -9782,11 +9785,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
     
     const permissions = {
       profile: true, // All authenticated users
-      businessLogo: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole) && accessibleBusinesses.length > 0,
-      menuItem: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole) && 
+      businessLogo: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && accessibleBusinesses.length > 0,
+      menuItem: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && 
                 accessibleBusinesses.some(b => ['RESTAURANT', 'RETAIL', 'CAFE'].includes(b.businessType || '')),
-      eventImage: ['BUSINESS', 'EVENT_ORGANIZER', 'ADMIN', 'SUPERADMIN'].includes(userRole),
-      dealImage: ['BUSINESS', 'ADMIN', 'SUPERADMIN'].includes(userRole) && 
+      eventImage: ['BUSINESS', 'EVENT_ORGANIZER', 'ADMIN', 'SUPERADMIN'].includes(userRole || ''),
+      dealImage: ['BUSINESS', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && 
                  accessibleBusinesses.some(b => b.isPremium),
       accessibleBusinesses: accessibleBusinesses.map(b => ({
         id: b.id,
@@ -10108,10 +10111,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user.id;
+      const userId = req.user!.id;
 
       // Verify user has business role
-      if (!['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user.role)) {
+      if (!['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Business account required to create listings' });
       }
 
@@ -10124,7 +10127,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Verify user owns this business through businessAccount
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
       if (!businessAccount || businessAccount.businessId !== businessId) {
-        if (!['ADMIN', 'SUPERADMIN'].includes(req.user.role)) {
+        if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
           return res.status(403).json({ error: 'You do not have permission to add listings to this business' });
         }
       }
@@ -11074,7 +11077,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Check locally: if the wallet transaction already has balanceAfter > balanceBefore, it was credited
       const localTx = await storage.getWalletTransactionByDescription(
-        req.user.id,
+        req.user!.id,
         `Sentoo: ${transactionId}`
       );
       if (localTx) {
@@ -11093,7 +11096,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // If Sentoo reports success, credit the wallet now (polling confirm path)
       if (sentooStatus.status === 'Success' && localTx) {
-        const user = await storage.getUser(req.user.id);
+        const user = await storage.getUser(req.user!.id);
         if (user) {
           const currentBalance = parseFloat(user.walletBalance || '0');
           const topUpAmount = parseFloat(localTx.amount || '0');
@@ -11345,7 +11348,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Get sender's current wallet balance from database
-      const sender = await storage.getUserById(senderId);
+      const sender = await storage.getUser(senderId);
       if (!sender) {
         return res.status(404).json({ error: 'Sender not found' });
       }
@@ -11445,7 +11448,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.createUserNotification({
             userId: giftOrder.senderUserId,
             senderName: recipient.displayName || recipient.username,
-            senderPhoto: recipient.profilePhotoUrl || null,
+            senderPhoto: recipient.profilePicture || null,
             type: 'Gift Accepted',
             details: `${recipient.displayName || recipient.username} accepted your gift!`,
             icon: 'success',
@@ -11490,11 +11493,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       let status = 'COMPLETED';
 
       if (paymentMethod === 'wallet' || paymentMethod === 'inWallet') {
-        const wallet = await storage.getWalletByUserId(userId);
-        if (!wallet) return res.status(404).json({ error: 'Wallet not found' });
-        const balance = parseFloat(wallet.balance?.toString() || '0');
+        const userRecord = await storage.getUser(userId);
+        if (!userRecord) return res.status(404).json({ error: 'Wallet not found' });
+        const balance = parseFloat(userRecord.walletBalance?.toString() || '0');
         if (balance < amount) return res.status(400).json({ error: 'Insufficient wallet balance' });
-        await storage.updateWalletBalance(userId, balance - amount);
+        await storage.updateUser(userId, { walletBalance: (balance - amount).toString() });
         transactionId = `wallet_${Date.now()}_${userId}`;
 
       } else if (paymentMethod === 'card' || paymentMethod === 'cxpay') {
@@ -11505,7 +11508,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (vaultId) {
           result = await chargeVault(vaultId, Math.round(amount * 100), description || `Order #${orderId}`);
         } else {
-          result = await createCharge({ amount: Math.round(amount * 100), cardToken, description: description || `Order #${orderId}` });
+          result = await createCharge(Math.round(amount * 100), cardToken, description || `Order #${orderId}`);
         }
         if (!result.success) {
           return res.status(402).json({ error: result.error || 'Card payment declined' });
@@ -11513,7 +11516,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         transactionId = result.transactionId || `cxpay_${Date.now()}`;
 
       } else if (paymentMethod === 'sentoo' || paymentMethod === 'bank') {
-        const sentooResult = await createSentooTransaction({ amount, description: description || `Order #${orderId}`, userId });
+        const sentooResult = await createSentooTransaction(amount, description || `Order #${orderId}`);
         transactionId = sentooResult.transactionId || `sentoo_${Date.now()}`;
         status = 'PENDING';
 
@@ -11569,7 +11572,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const userId = req.user!.id;
       const userRole = req.user!.role;
       const isOrderOwner = currentOrder.userId === userId;
-      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole);
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole || '');
 
       let isBusinessOwner = false;
       if (currentOrder.businessId) {
@@ -12162,7 +12165,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.createUserNotification({
             userId: recipientUserId,
             senderName: sender.displayName || sender.username,
-            senderPhoto: sender.profilePhotoUrl || null,
+            senderPhoto: sender.profilePicture || null,
             type: 'Gift Received',
             details: `${sender.displayName || sender.username} sent you a gift! ${giftMessage || ''}`,
             icon: 'gift',
@@ -12242,7 +12245,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             await storage.createUserNotification({
               userId: giftOrder.senderUserId,
               senderName: recipient.displayName || recipient.username,
-              senderPhoto: recipient.profilePhotoUrl || null,
+              senderPhoto: recipient.profilePicture || null,
               type: 'Gift Accepted',
               details: `${recipient.displayName || recipient.username} accepted your gift!`,
               icon: 'success',
@@ -12472,7 +12475,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.createUserNotification({
             userId: addresseeId,
             senderName: requester.displayName || requester.username,
-            senderPhoto: requester.profilePhotoUrl || null,
+            senderPhoto: requester.profilePicture || null,
             type: 'New Friend Request',
             details: `${requester.displayName || requester.username} wants to be your friend!`,
             icon: 'social',
@@ -12520,7 +12523,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.createUserNotification({
             userId: friendship.requesterId,
             senderName: accepter.displayName || accepter.username,
-            senderPhoto: accepter.profilePhotoUrl || null,
+            senderPhoto: accepter.profilePicture || null,
             type: 'Friend Request Accepted',
             details: `${accepter.displayName || accepter.username} accepted your friend request!`,
             icon: 'success',
@@ -12656,7 +12659,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.createUserNotification({
             userId: friendId,
             senderName: sender.displayName || sender.username,
-            senderPhoto: sender.profilePhotoUrl || null,
+            senderPhoto: sender.profilePicture || null,
             type: 'Gift Received',
             details: `${sender.displayName || sender.username} sent you a gift: ${giftDescription}`,
             icon: 'gift',
@@ -12872,7 +12875,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             if (!teamsConnections.has(data.teamCode)) {
               teamsConnections.set(data.teamCode, new Set());
             }
-            teamsConnections.get(data.teamCode).add(clientId);
+            teamsConnections.get(data.teamCode)!.add(clientId);
             
             console.log(`Client ${clientId} connected to team ${data.teamCode}`);
           }
@@ -13153,7 +13156,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // Filter completed/successful payments and calculate gross profit (platform fees)
       const completedPayments = payments.filter(p => 
-        p.status === 'COMPLETED' || p.status === 'completed' || p.status === 'succeeded'
+        (p.status as any) === 'COMPLETED' || p.status === 'PAID' || (p.status as any) === 'completed' || (p.status as any) === 'succeeded'
       );
       
       // Calculate gross profit (platform transaction fees - typically 1.9% + $0.10)
@@ -13256,7 +13259,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/admin/migration/source-counts', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const counts = {
-        users: (await storage.getAllUsers()).length,
+        usersCount: (await storage.getAllUsers()).length,
         businesses: (await storage.getAllBusinesses()).length,
         businessAccounts: (await storage.getAllBusinessAccounts()).length,
         menuItems: (await storage.getAllMenuItems()).length,
@@ -13291,7 +13294,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         // Return all businesses if no query
         const allBusinesses = await storage.getBusinesses();
         const results = await Promise.all(allBusinesses.map(async (b) => {
-          const owner = await storage.getUser(b.ownerId);
+          const owner = await storage.getUser(b.ownerId!);
           const credit = await storage.getBusinessCredit(b.id);
           return {
             businessId: b.id,
@@ -13316,7 +13319,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const allBusinesses = await storage.getBusinesses();
       const results = await Promise.all(allBusinesses.map(async (b) => {
-        const owner = await storage.getUser(b.ownerId);
+        const owner = await storage.getUser(b.ownerId!);
         const credit = await storage.getBusinessCredit(b.id);
         const account = await storage.getBusinessAccountByBusinessId(b.id);
         return {
@@ -13365,7 +13368,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       // Send notification message to business owner
       if (message) {
-        const owner = await storage.getUser(business.ownerId);
+        const owner = await storage.getUser(business.ownerId!);
         if (owner) {
           await storage.createMessage({
             senderId: req.user!.id,
@@ -13420,7 +13423,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           await storage.addBusinessCredit(business.id, creditAmount, description, 'PROMOTION');
           
           // Send notification to business owner
-          const owner = await storage.getUser(business.ownerId);
+          const owner = await storage.getUser(business.ownerId!);
           if (owner) {
             await storage.createMessage({
               senderId: req.user!.id,
@@ -13479,7 +13482,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       for (const business of targetBusinesses) {
         try {
-          const owner = await storage.getUser(business!.ownerId);
+          const owner = await storage.getUser(business!.ownerId!);
           if (owner) {
             await storage.createMessage({
               senderId: req.user!.id,
@@ -13604,13 +13607,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
               messageType: 'TEXT',
               isRead: false
             });
-            await storage.createNotification({
+            await storage.createUserNotification({
               userId: owner.id,
               title: `Subscription Break: ${breakLabel}`,
               message: `You've received a ${breakLabel} for ${duration} days! ${message || ''}`,
               type: 'PROMOTION',
               isRead: false
-            });
+            } as any);
           }
           results.successful++;
         } catch (err) {
@@ -13702,7 +13705,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Add credits to business
       const description = `Purchased ${packageType || 'standard'} credit package`;
-      const transaction = await storage.addBusinessCredit(parseInt(businessId), creditAmount, description, 'PURCHASE');
+      const transaction = await storage.addBusinessCredit(parseInt(businessId), creditAmount, description, 'PURCHASE' as any);
       
       const updatedCredit = await storage.getBusinessCredit(parseInt(businessId));
 
@@ -14054,11 +14057,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const dispute = await storage.createSupportTicket({
         userId,
         subject: `Payment Dispute - Transaction #${transactionId}`,
-        description: `Reason: ${reason}\n\n${description || ''}`,
+        message: `Reason: ${reason}\n\n${description || ''}`,
         priority: 'HIGH',
-        category: 'payment',
+        category: 'PAYMENTS',
         status: 'OPEN'
-      });
+      } as any);
 
       res.status(201).json({ success: true, disputeId: dispute.id, status: 'OPEN' });
     } catch (error: any) {
@@ -14198,7 +14201,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       res.json({
-        isOnVacation: !business.isActive,
+        isOnVacation: !(business as any).isActive,
         businessId: business.id,
         businessName: business.name
       });
@@ -14225,11 +14228,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const business = await storage.updateBusiness(parseInt(businessId), {
         isActive: !isOnVacation
-      });
+      } as any);
 
       res.json({
         success: true,
-        isOnVacation: !business.isActive,
+        isOnVacation: !(business as any).isActive,
         businessId: business.id
       });
     } catch (error: any) {
@@ -14392,7 +14395,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const ticket = await storage.updateSupportTicket(parseInt(id), {
         assignedTo: agentId ? parseInt(agentId) : req.user!.id,
         status: 'IN_PROGRESS'
-      });
+      } as any);
 
       res.json(ticket);
     } catch (error: any) {
@@ -14411,7 +14414,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid priority level' });
       }
 
-      const ticket = await storage.updateSupportTicket(parseInt(id), { priority });
+      const ticket = await storage.updateSupportTicket(parseInt(id), { priority } as any);
       res.json(ticket);
     } catch (error: any) {
       logger.error('Error updating ticket priority:', error);
@@ -14513,7 +14516,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/support/user-lookup', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const { q } = req.query;
@@ -14521,7 +14524,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json([]);
       }
       const searchTerm = q.trim().toLowerCase();
-      const allUsers = await storage.getUsers(undefined, 500);
+      const allUsers = await storage.getAllUsers({ limit: 500 });
       const results = allUsers.filter(u =>
         u.username?.toLowerCase().includes(searchTerm) ||
         u.email?.toLowerCase().includes(searchTerm) ||
@@ -14546,7 +14549,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/support/user/:id/details', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const userId = parseInt(req.params.id);
@@ -14555,7 +14558,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
-      const orders = await storage.getOrdersByCustomer(userId, 20);
+      const orders = await storage.getOrdersByUserId(userId);
       const businesses = await storage.getBusinessesByOwner(userId);
       const tickets = await storage.getSupportTicketsByUser(userId).catch(() => []);
       res.json({
@@ -14566,7 +14569,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           fullName: user.fullName,
           role: user.role,
           profileNumber: user.profileNumber,
-          phone: user.phone,
+          phone: (user as any).phone,
           walletBalance: user.walletBalance,
           createdAt: user.createdAt,
           emailVerified: user.emailVerified
@@ -14583,7 +14586,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/support/orders', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const allOrders = await storage.getAllOrders();
@@ -14609,7 +14612,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.patch('/api/support/orders/:id/cancel', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const orderId = parseInt(req.params.id);
@@ -14627,7 +14630,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/support/businesses', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const { search } = req.query;
@@ -14664,7 +14667,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.get('/api/support/stats', authMiddleware, async (req, res) => {
     try {
-      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
       const stats = await storage.getSupportStats();
@@ -15042,11 +15045,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // ========== ADMIN DASHBOARD ROUTES ==========
   
   // Admin middleware - restricts access to ADMIN and SUPERADMIN roles
-  const adminMiddleware = (req: Request, res: Response, next: Function) => {
+  const adminMiddleware = (req: any, res: any, next: Function) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ error: 'Authentication required' });
     }
-    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user?.role || '')) {
       return res.status(403).json({ error: 'Admin access required' });
     }
     next();
@@ -15057,7 +15060,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const { role, search, limit, offset } = req.query;
       
-      const users = await storage.getAllUsers({
+      const usersList = await storage.getAllUsers({
         role: role as string,
         search: search as string,
         limit: limit ? parseInt(limit as string) : 50,
@@ -15070,7 +15073,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
 
       // Remove sensitive fields
-      const safeUsers = users.map(u => ({
+      const safeUsers = usersList.map(u => ({
         id: u.id,
         username: u.username,
         email: u.email,
@@ -15180,7 +15183,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const hashedPassword = await hashPassword(tempPassword);
       await storage.updateUser(userId, { password: hashedPassword });
 
-      await storage.createAdminActivityLog({
+      await storage.logAdminActivity({
         adminId: req.user!.id,
         action: 'RESET_PASSWORD',
         targetType: 'USER',
@@ -15270,7 +15273,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = parseInt(req.params.id);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { name, type } = req.body;
-      const updated = await storage.updateBusiness(businessId, { name, type });
+      const updated = await storage.updateBusiness(businessId, { name } as any);
       if (!updated) {
         return res.status(404).json({ error: 'Business not found' });
       }
@@ -15831,7 +15834,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         employeeId: employee.id,
         businessId,
         userId,
-        recordType,
+        recordType: recordType as any,
         timestamp: new Date(),
         qrTokenId,
         notes: null
@@ -15871,13 +15874,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'You must be clocked in to start a break' });
       }
 
-      const recordType = lastRecord.recordType === 'BREAK_START' ? 'BREAK_END' : 'BREAK_START';
+      const recordType = (lastRecord.recordType as any) === 'BREAK_START' ? 'BREAK_END' : 'BREAK_START';
 
       const timeRecord = await storage.createEmployeeTimeRecord({
         employeeId: employee.id,
         businessId,
         userId,
-        recordType,
+        recordType: recordType as any,
         timestamp: new Date(),
         qrTokenId: null,
         notes: null
@@ -15949,8 +15952,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Verify password if set
       const settings = await storage.getBusinessStaffSettings(business.id);
       if (settings?.staffEditPassword) {
-        const bcrypt = await import('bcrypt');
-        const isValid = await bcrypt.compare(password || '', settings.staffEditPassword);
+        
+        const isValid = await comparePasswords(password || '', settings.staffEditPassword);
         if (!isValid) {
           return res.status(403).json({ error: 'Invalid password' });
         }
@@ -15994,8 +15997,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json({ valid: true, hasPassword: false });
       }
 
-      const bcrypt = await import('bcrypt');
-      const isValid = await bcrypt.compare(password || '', settings.staffEditPassword);
+      
+      const isValid = await comparePasswords(password || '', settings.staffEditPassword);
       
       res.json({ valid: isValid, hasPassword: true });
     } catch (error: any) {
@@ -16017,16 +16020,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Check current password if one exists
       const settings = await storage.getBusinessStaffSettings(business.id);
       if (settings?.staffEditPassword) {
-        const bcrypt = await import('bcrypt');
-        const isValid = await bcrypt.compare(currentPassword || '', settings.staffEditPassword);
+        
+        const isValid = await comparePasswords(currentPassword || '', settings.staffEditPassword);
         if (!isValid) {
           return res.status(403).json({ error: 'Current password is incorrect' });
         }
       }
 
       // Hash and save new password
-      const bcrypt = await import('bcrypt');
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      
+      const hashedPassword = await hashPassword(newPassword);
       await storage.upsertBusinessStaffSettings(business.id, hashedPassword);
 
       res.json({ success: true });
@@ -16869,7 +16872,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           employeeId: session.employeeId,
           businessId: session.businessId,
           userId: userId,
-          recordType: 'BREAK_END',
+          recordType: 'BREAK_END' as any,
           timestamp: now,
           notes: `Break ended (${breakDurationMinutes} minutes)`
         });
@@ -16886,7 +16889,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           employeeId: session.employeeId,
           businessId: session.businessId,
           userId: userId,
-          recordType: 'BREAK_START',
+          recordType: 'BREAK_START' as any,
           timestamp: now,
           notes: 'Break started'
         });
@@ -16969,7 +16972,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: 'Orders access requires active clock-in session' });
       }
 
-      const orders = await storage.getOrdersByBusiness(session.businessId);
+      const orders = await storage.getOrdersByBusinessId(session.businessId);
       res.json(orders);
     } catch (error: any) {
       logger.error('Error fetching team orders:', error);
@@ -17464,7 +17467,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       if (intent.status !== 'PENDING') {
-        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
+        return res.status(400).json({ error: `QR payment is ${(intent.status || "").toLowerCase()}` });
       }
 
       // Generate session token tied to this user
@@ -17485,7 +17488,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         sessionToken, // Client must provide this when paying
         sessionExpiresAt: updated.scanSessionExpiresAt,
         businessName: business?.name,
-        businessLogo: business?.logo
+        businessLogo: business?.logoUrl
       });
     } catch (error: any) {
       logger.error('Error scanning QR payment:', error);
@@ -17512,7 +17515,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       if (intent.status !== 'PENDING') {
-        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
+        return res.status(400).json({ error: `QR payment is ${(intent.status || "").toLowerCase()}` });
       }
 
       // Get business info - return minimal info for preview
@@ -17523,7 +17526,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         amount: intent.amount,
         total: intent.total,
         businessName: business?.name,
-        businessLogo: business?.logo,
+        businessLogo: business?.logoUrl,
         expiresAt: intent.expiresAt,
         requiresAuth: true // Indicates client must call /scan endpoint with auth
       });
@@ -17635,7 +17638,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       if (intent.status !== 'PENDING') {
-        return res.status(400).json({ error: `Cannot cancel ${intent.status.toLowerCase()} payment` });
+        return res.status(400).json({ error: `Cannot cancel ${(intent.status || "").toLowerCase()} payment` });
       }
 
       const cancelled = await storage.cancelQrPaymentIntent(id);
@@ -17798,7 +17801,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.status(201).json({
         ...pool,
         businessName: business?.name,
-        businessLogo: business?.logo
+        businessLogo: business?.logoUrl
       });
     } catch (error: any) {
       logger.error('Error creating payment pool:', error);
@@ -17834,7 +17837,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.json({
         ...pool,
         businessName: business?.name,
-        businessLogo: business?.logo,
+        businessLogo: business?.logoUrl,
         orders: poolOrders
       });
     } catch (error: any) {
@@ -17856,7 +17859,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return {
           ...pool,
           businessName: business?.name,
-          businessLogo: business?.logo,
+          businessLogo: business?.logoUrl,
           orderCount: poolOrders.length,
           orders: poolOrders
         };
@@ -17880,7 +17883,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return {
           ...pool,
           businessName: business?.name,
-          businessLogo: business?.logo
+          businessLogo: business?.logoUrl
         };
       }));
 
@@ -18285,7 +18288,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Restrict to RENTAL business type only (SUPERADMIN bypasses)
-      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && (userBusiness.businessType as string) !== 'RENTAL') {
         return res.status(403).json({ error: "Only businesses with type RENTAL can create rental listings" });
       }
 
@@ -18314,7 +18317,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Restrict to RENTAL business type only (SUPERADMIN bypasses)
-      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && (userBusiness.businessType as string) !== 'RENTAL') {
         return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
       }
 
@@ -18343,7 +18346,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       // Restrict to RENTAL business type only (SUPERADMIN bypasses)
-      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && (userBusiness.businessType as string) !== 'RENTAL') {
         return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
       }
 
@@ -18444,7 +18447,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       let isBusinessManager = false;
       if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
         const userBusiness = await storage.getBusinessByOwner(req.user!.id);
-        isBusinessManager = userBusiness && existingBooking.businessId === userBusiness.id;
+        isBusinessManager = !!(userBusiness && existingBooking.businessId === userBusiness.id);
       }
 
       if (!isOwner && !isBusinessManager && !isAdmin) {

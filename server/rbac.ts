@@ -11,7 +11,7 @@ declare module "express-session" {
 }
 
 // User roles (must match the schema.ts userRoleEnum)
-type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN';
+type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN' | 'SUPPORT';
 
 // Define role hierarchy (higher roles inherit permissions from lower roles)
 const roleHierarchy: Record<string, UserRole[]> = {

@@ -337,6 +337,8 @@ export async function getMigrationStatus(): Promise<{
   }
 }
 
+export { COLLECTIONS };
+
 export default {
   runFullMigration,
   migrateCollection,

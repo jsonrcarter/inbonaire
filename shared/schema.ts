@@ -178,6 +178,7 @@ export const subscriptionTypeEnum = pgEnum('subscription_type', ['NONE', 'BUSINE
 // Business schema
 export const businesses = pgTable("businesses", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id"),
   name: text("name").notNull(),
   description: text("description"),
   address: text("address"),
@@ -270,6 +271,18 @@ export const businesses = pgTable("businesses", {
 
   // Payout account setup
   payoutConnected: boolean("payout_connected").default(false),
+
+  // Supplier / account reference
+  accountNumber: text("account_number"),
+  averageRating: decimal("average_rating", { precision: 3, scale: 2 }).default('0'),
+
+  // Order settings
+  deliveryRadius: integer("delivery_radius").default(5),
+  estimatedPickupTime: integer("estimated_pickup_time").default(15),
+  estimatedDeliveryTime: integer("estimated_delivery_time").default(30),
+  minimumOrderAmount: decimal("minimum_order_amount", { precision: 10, scale: 2 }).default('0'),
+  maxOrdersPerHour: integer("max_orders_per_hour").default(20),
+  autoAcceptOrders: boolean("auto_accept_orders").default(false),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
@@ -1166,6 +1179,7 @@ export const newOrders = pgTable("new_orders", {
   isRush: boolean("is_rush").default(false), // Priority/rush order flag for kitchen
   rating: integer("rating"), // 1-5 customer rating
   ratingComment: text("rating_comment"), // Customer feedback comment
+  items: json("items").notNull().default([]), // Array of items in the order
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
