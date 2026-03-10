@@ -2067,6 +2067,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const subscription = await subscriptionService.getSubscriptionDetails(businessId);
       res.json(subscription);
     } catch (error: any) {
@@ -2081,6 +2082,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       await subscriptionService.cancelSubscription(businessId);
       res.json({ success: true, message: "Subscription canceled successfully" });
     } catch (error: any) {
@@ -2095,6 +2097,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { newSubscriptionType } = req.body;
 
       if (!newSubscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(newSubscriptionType)) {
@@ -2115,6 +2118,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const isInTrial = await subscriptionService.checkFreeTrial(businessId);
       res.json({ isInFreeTrial: isInTrial });
     } catch (error: any) {
@@ -2248,6 +2252,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.post("/api/ad-campaigns/activate/:businessId", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       activateAdCampaign(businessId);
       res.json({ success: true, message: "Ad campaign activated" });
     } catch (error) {
@@ -2259,6 +2264,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.post("/api/ad-campaigns/deactivate/:businessId", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       deactivateAdCampaign(businessId);
       res.json({ success: true, message: "Ad campaign deactivated" });
     } catch (error) {
@@ -2574,6 +2580,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/businesses/:businessId/deals", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const deals = await storage.getDealsByBusiness(businessId);
       res.json(deals);
     } catch (error) {
@@ -2619,6 +2626,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/businesses/:businessId/advertisements", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const ads = await storage.getAdvertisementsByBusiness(businessId);
       res.json(ads);
     } catch (error) {
@@ -2737,6 +2745,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const existingAd = await storage.getAdvertisement(id);
       
       if (!existingAd) {
@@ -2773,6 +2782,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const existingAd = await storage.getAdvertisement(id);
       
       if (!existingAd) {
@@ -2804,6 +2814,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/businesses/:businessId/premium-status", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const isPremium = await storage.checkBusinessPremiumStatus(businessId);
       res.json({ businessId, isPremium });
     } catch (error) {
@@ -2827,6 +2838,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/businesses/:businessId/order-settings", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
       if (!business) {
@@ -2862,6 +2874,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
       if (!business) {
@@ -2957,6 +2970,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Get the existing deal to verify ownership
       const existingDeal = await storage.getDeal(id);
@@ -3010,6 +3024,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const existingDeal = await storage.getDeal(id);
       if (!existingDeal) {
@@ -3060,6 +3075,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Get the existing deal to verify ownership
       const existingDeal = await storage.getDeal(id);
@@ -3766,6 +3782,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/events/:eventId/ticket-types", async (req, res) => {
     try {
       const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const ticketTypes = await storage.getEventTicketTypes(eventId);
 
       // Calculate available tickets for each type
@@ -3796,6 +3813,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
       // Check if event exists and is free
@@ -3842,6 +3860,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete("/api/events/:eventId/join", authMiddleware, async (req, res) => {
     try {
       const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
       const existing = await db.select().from(eventAttendees)
@@ -3993,6 +4012,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getTicket(ticketId);
 
       if (!ticket) {
@@ -4025,6 +4045,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const { receiverId, message } = req.body;
 
       if (!receiverId) {
@@ -4108,6 +4129,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getTicket(ticketId);
 
       if (!ticket) {
@@ -4154,6 +4176,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/vibes/:albumId", async (req, res) => {
     try {
       const albumId = parseInt(req.params.albumId);
+      if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const album = await storage.getEventAlbum(albumId);
       
       if (!album) {
@@ -4200,6 +4223,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const albumId = parseInt(req.params.albumId);
+      if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user.id)));
       res.json({ count: result.count, max: MAX_PHOTOS_PER_USER });
     } catch (error) {
@@ -4214,6 +4238,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const albumId = parseInt(req.params.albumId);
+      if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const album = await storage.getEventAlbum(albumId);
       if (!album) {
         return res.status(404).json({ message: "Album not found" });
@@ -4255,6 +4280,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const photoId = parseInt(req.params.photoId);
+      if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const result = await storage.togglePhotoLike(photoId, req.user.id);
       res.json(result);
     } catch (error) {
@@ -4270,6 +4296,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const photoId = parseInt(req.params.photoId);
+      if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const reason: string = req.body.reason || 'INAPPROPRIATE';
       const reasonText: string | undefined = req.body.reasonText;
 
@@ -4315,6 +4342,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const photoId = parseInt(req.params.photoId);
+      if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteEventPhoto(photoId, req.user.id);
       res.json({ message: "Photo deleted successfully" });
     } catch (error: any) {
@@ -4472,6 +4500,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/businesses/:id/reviews", async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
       if (!business) {
@@ -4537,6 +4566,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/reviews/:id", async (req, res) => {
     try {
       const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) {
+        return res.status(400).json({ message: "Invalid review ID" });
+      }
       const review = await storage.getReview(reviewId);
       
       if (!review) {
@@ -4574,6 +4606,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.put("/api/reviews/:id", authMiddleware, async (req, res) => {
     try {
       const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
       if (!review) {
@@ -4602,6 +4635,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete("/api/reviews/:id", authMiddleware, async (req, res) => {
     try {
       const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
       if (!review) {
@@ -4624,6 +4658,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post("/api/reviews/:id/media", authMiddleware, async (req, res) => {
     try {
       const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
       if (!review) {
@@ -4686,7 +4721,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete("/api/reviews/:reviewId/media/:mediaId", authMiddleware, async (req, res) => {
     try {
       const reviewId = parseInt(req.params.reviewId);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const mediaId = parseInt(req.params.mediaId);
+      if (isNaN(mediaId)) return res.status(400).json({ message: "Invalid ID" });
       
       const review = await storage.getReview(reviewId);
       
@@ -4784,6 +4821,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       await storage.deleteFavorite(req.user.id, businessId);
 
@@ -4868,6 +4906,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getWishlistItem(id);
 
       if (!item) {
@@ -4898,6 +4937,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteWishlistItem(id, req.user.id);
       res.json({ success: true });
     } catch (error) {
@@ -5093,6 +5133,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const pool = await storage.getPoolShare(poolId);
       
       if (!pool) {
@@ -5265,6 +5306,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { amount } = req.body;
 
       const pool = await storage.getPoolShare(poolId);
@@ -5328,6 +5370,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const pool = await storage.getPoolShare(poolId);
       
       if (!pool) {
@@ -5385,6 +5428,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post("/api/pool-shares/:id/add-by-account", authMiddleware, async (req, res) => {
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { profileNumber, guestName } = req.body;
       
       const pool = await storage.getPoolShare(poolId);
@@ -5454,6 +5498,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { friendId } = req.body;
 
       const pool = await storage.getPoolShare(poolId);
@@ -5532,6 +5577,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const inviteId = parseInt(req.params.id);
+      if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid ID" });
       const { accept } = req.body;
 
       const invites = await storage.getPendingPoolInvitesForUser(req.user.id);
@@ -5568,6 +5614,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { menuItemId, productId, serviceId, itemName, itemPrice, quantity, specialInstructions, size, itemImageUrl } = req.body;
 
       const pool = await storage.getPoolShare(poolId);
@@ -5721,7 +5768,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const poolId = parseInt(req.params.poolId);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const itemId = parseInt(req.params.itemId);
+      if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
 
       const items = await storage.getPoolItems(poolId);
       const item = items.find(i => i.id === itemId);
@@ -6121,7 +6170,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get tour listing by ID (public)
   app.get("/api/tour-listings/:id", async (req, res) => {
     try {
-      const listing = await storage.getTourListing(parseInt(req.params.id));
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
+      const listing = await storage.getTourListing(listingId);
       if (!listing) {
         return res.status(404).json({ message: "Tour listing not found" });
       }
@@ -6135,7 +6186,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get tour listings by business (public)
   app.get("/api/business/:businessId/tour-listings", async (req, res) => {
     try {
-      const listings = await storage.getTourListingsByBusiness(parseInt(req.params.businessId));
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const listings = await storage.getTourListingsByBusiness(businessId);
       res.json(listings);
     } catch (error) {
       console.error("Error fetching business tour listings:", error);
@@ -6271,6 +6324,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const listing = await storage.getTourListing(listingId);
       
       if (!listing) {
@@ -6319,6 +6373,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const listing = await storage.getTourListing(listingId);
       
       if (!listing) {
@@ -6342,6 +6397,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/tour-listings/:id/reviews", async (req, res) => {
     try {
       const tourListingId = parseInt(req.params.id);
+      if (isNaN(tourListingId)) return res.status(400).json({ message: "Invalid ID" });
       const reviews = await storage.getTourListingReviews(tourListingId);
       const reviewsWithUser = await Promise.all(
         reviews.map(async (review) => {
@@ -6376,6 +6432,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const tourListingId = parseInt(req.params.id);
+      if (isNaN(tourListingId)) return res.status(400).json({ message: "Invalid ID" });
       const { rating, comment } = req.body;
 
       if (!rating || rating < 1 || rating > 5) {
@@ -6602,6 +6659,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/bookings", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const bookings = await storage.getBookingsByBusiness(businessId);
       res.json(bookings);
     } catch (error) {
@@ -6688,6 +6746,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const booking = await storage.getBooking(id);
       
       if (!booking) {
@@ -6715,6 +6774,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
       if (!status) {
@@ -6757,6 +6817,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
       
       const booking = await storage.getBooking(id);
@@ -6786,6 +6847,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteBooking(id);
       res.status(204).send();
     } catch (error) {
@@ -6802,6 +6864,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/waitlist", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const waitlist = await storage.getDineInWaitlist(businessId);
       res.json(waitlist);
     } catch (error) {
@@ -6814,6 +6877,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post("/api/business/:businessId/waitlist", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.isAuthenticated() ? req.user.id : null;
       
       const entryData = {
@@ -6834,6 +6898,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch("/api/business/:businessId/waitlist/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateWaitlistEntry(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -6846,6 +6911,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete("/api/business/:businessId/waitlist/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.removeFromWaitlist(id);
       res.status(204).send();
     } catch (error) {
@@ -6862,6 +6928,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/floorplan", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const tables = await storage.getFloorPlanTables(businessId);
       res.json(tables);
     } catch (error) {
@@ -6878,6 +6945,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const tableData = {
         ...req.body,
         businessId
@@ -6899,6 +6967,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateFloorPlanTable(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -6911,6 +6980,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch("/api/floorplan/:id/status", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       const updated = await storage.updateFloorPlanTableStatus(id, status);
       res.json(updated);
@@ -6928,6 +6998,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteFloorPlanTable(id);
       res.status(204).send();
     } catch (error) {
@@ -6944,6 +7015,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/modifier-groups", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const groups = await storage.getModifierGroups(businessId);
       const groupsWithModifiers = await Promise.all(
         groups.map(async (group) => {
@@ -6965,6 +7037,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const group = await storage.createModifierGroup({ ...req.body, businessId });
       res.status(201).json(group);
     } catch (error) {
@@ -6980,6 +7053,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateModifierGroup(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -6995,6 +7069,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteModifierGroup(id);
       res.status(204).send();
     } catch (error) {
@@ -7007,6 +7082,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/modifier-groups/:groupId/modifiers", async (req, res) => {
     try {
       const groupId = parseInt(req.params.groupId);
+      if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       const modifiers = await storage.getModifiers(groupId);
       res.json(modifiers);
     } catch (error) {
@@ -7022,6 +7098,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const groupId = parseInt(req.params.groupId);
+      if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       const modifier = await storage.createModifier({ ...req.body, groupId });
       res.status(201).json(modifier);
     } catch (error) {
@@ -7037,6 +7114,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateModifier(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -7052,6 +7130,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteModifier(id);
       res.status(204).send();
     } catch (error) {
@@ -7067,6 +7146,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const menuItemId = parseInt(req.params.menuItemId);
+      if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
       const { modifierGroupId, sortOrder } = req.body;
       const link = await storage.linkModifierGroupToMenuItem(menuItemId, modifierGroupId, sortOrder || 0);
       res.status(201).json(link);
@@ -7080,6 +7160,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/menu-items/:menuItemId/modifier-groups", async (req, res) => {
     try {
       const menuItemId = parseInt(req.params.menuItemId);
+      if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
       const groups = await storage.getMenuItemModifierGroups(menuItemId);
       res.json(groups);
     } catch (error) {
@@ -7095,7 +7176,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     try {
       const menuItemId = parseInt(req.params.menuItemId);
+      if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
       const groupId = parseInt(req.params.groupId);
+      if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.unlinkModifierGroupFromMenuItem(menuItemId, groupId);
       res.status(204).send();
     } catch (error) {
@@ -7181,6 +7264,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/services", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const services = await storage.getBusinessServices(businessId);
       res.json(services);
     } catch (error) {
@@ -7197,6 +7281,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const serviceData = {
         ...req.body,
         businessId
@@ -7218,6 +7303,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateBusinessService(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -7234,6 +7320,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteBusinessService(id);
       res.status(204).send();
     } catch (error) {
@@ -7250,6 +7337,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/staff", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const staff = await storage.getBusinessStaff(businessId);
       res.json(staff);
     } catch (error) {
@@ -7262,6 +7350,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/staff/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const staff = await storage.getBusinessStaffMember(id);
       if (!staff) {
         return res.status(404).json({ message: "Staff member not found" });
@@ -7281,6 +7370,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const staffData = {
         ...req.body,
         businessId
@@ -7302,6 +7392,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateBusinessStaff(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -7318,6 +7409,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteBusinessStaff(id);
       res.status(204).send();
     } catch (error) {
@@ -7334,6 +7426,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/business/:businessId/booking-settings", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const settings = await storage.getBusinessBookingSettings(businessId);
       res.json(settings || { businessId, enableBookings: false });
     } catch (error) {
@@ -7350,6 +7443,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const settings = await storage.upsertBusinessBookingSettings(businessId, req.body);
       res.json(settings);
     } catch (error) {
@@ -7406,6 +7500,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(id);
       
       if (!ticket) {
@@ -7464,6 +7559,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
       if (!status || !['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(status)) {
@@ -7486,6 +7582,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteSupportTicket(id);
       res.status(204).send();
     } catch (error) {
@@ -7506,6 +7603,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(ticketId);
       
       if (!ticket) {
@@ -7541,6 +7639,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(ticketId);
       
       if (!ticket) {
@@ -7620,6 +7719,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/knowledge-base/articles/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const article = await storage.getKnowledgeBaseArticle(id);
       
       if (!article) {
@@ -7664,6 +7764,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteKnowledgeBaseArticle(id);
       res.status(204).send();
     } catch (error) {
@@ -7676,6 +7777,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post("/api/knowledge-base/articles/:id/helpful", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { helpful } = req.body;
       
       if (typeof helpful !== 'boolean') {
@@ -8329,6 +8431,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getTradingItem(id);
       if (!item) {
         return res.status(404).json({ error: 'Trading item not found' });
@@ -8374,6 +8477,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       const item = await storage.getTradingItem(id);
 
@@ -8410,6 +8514,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       const item = await storage.getTradingItem(id);
 
@@ -8432,6 +8537,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/trading/items/:id/interest', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getTradingItem(id);
 
       if (!item) {
@@ -8533,6 +8639,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       
       // Verify ownership - only business owner can view their challenges
@@ -8552,6 +8659,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       
       // Verify ownership
@@ -8605,6 +8713,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/challenges/:id/participants', authMiddleware, async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       
       // Get the challenge to verify ownership
@@ -8696,6 +8805,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/challenges/:id', async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const challenge = await storage.getChallenge(id);
       if (!challenge) {
         return res.status(404).json({ error: 'Challenge not found' });
@@ -8740,6 +8850,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/notifications/:id/read', authMiddleware, async (req, res) => {
     try {
       const notificationId = parseInt(req.params.id);
+      if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       await db.update(userNotifications).set({ isRead: true }).where(and(eq(userNotifications.id, notificationId), eq(userNotifications.userId, userId)));
       res.json({ success: true });
@@ -8825,6 +8936,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
     try {
       const messageId = parseInt(req.params.id);
+      if (isNaN(messageId)) return res.status(400).json({ message: "Invalid ID" });
       
       // Update message status in database
       await storage.markMessageAsRead(messageId);
@@ -9098,6 +9210,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/challenges/:id", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
       if (!challenge) {
         return res.status(404).json({ message: "Challenge not found" });
@@ -9180,7 +9293,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const stepId = parseInt(req.params.stepId);
+      if (isNaN(stepId)) return res.status(400).json({ message: "Invalid ID" });
       const { scannedQrData } = req.body;
       const userId = req.user.id;
 
@@ -9233,6 +9348,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get("/api/challenges/:id/steps", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
       if (!challenge) {
         return res.status(404).json({ message: "Challenge not found" });
@@ -9252,6 +9368,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
       const participation = await storage.getChallengeParticipation(challengeId, userId);
       res.json(participation || { challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
@@ -9898,6 +10015,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/bookings/business/:businessId', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const businessBookings = await storage.getBookingsByBusiness(businessId);
       
       const enrichedBookings = await Promise.all(businessBookings.map(async (booking) => {
@@ -9922,6 +10040,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/bookings/customer/:customerId', authMiddleware, async (req, res) => {
     try {
       const customerId = parseInt(req.params.customerId);
+      if (isNaN(customerId)) return res.status(400).json({ message: "Invalid ID" });
       const bookings = await storage.getBookingsByCustomer(customerId);
       res.json(bookings);
     } catch (error) {
@@ -9934,6 +10053,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.put('/api/bookings/:id/status', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
 
       const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS'];
@@ -9968,6 +10088,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/:businessId/services', async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const services = await storage.getBusinessServices(businessId);
       res.json(services);
     } catch (error) {
@@ -9985,6 +10106,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.id;
 
       // Verify user has business role
@@ -10111,6 +10233,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/menu-items/:businessId', async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       
       // Get menu items from database
       const menuItems = await storage.getMenuItemsByBusiness(businessId);
@@ -10216,6 +10339,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const methodId = parseInt(req.params.id);
+      if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10232,6 +10356,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const methodId = parseInt(req.params.id);
+      if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10294,6 +10419,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const cartId = parseInt(req.params.id);
+      if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10316,6 +10442,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const cartId = parseInt(req.params.id);
+      if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10340,6 +10467,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const cartId = parseInt(req.params.id);
+      if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10414,6 +10542,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const addrId = parseInt(req.params.id);
+      if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10435,6 +10564,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const addrId = parseInt(req.params.id);
+      if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10451,6 +10581,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const addrId = parseInt(req.params.id);
+      if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10507,6 +10638,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const itemId = parseInt(req.params.id);
+      if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10529,6 +10661,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const itemId = parseInt(req.params.id);
+      if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10615,6 +10748,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user?.id;
       const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -10663,6 +10797,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/wallet/transactions/:userId', authMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       
       if (req.user?.id !== userId && req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERADMIN') {
         return res.status(403).json({ error: 'Access denied' });
@@ -11273,6 +11408,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/gifts/:giftId/accept', authMiddleware, async (req, res) => {
     try {
       const giftId = parseInt(req.params.giftId);
+      if (isNaN(giftId)) return res.status(400).json({ message: "Invalid ID" });
       const receiverId = req.user?.id;
 
       if (!receiverId) {
@@ -11573,6 +11709,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/orders/:orderId', authMiddleware, async (req, res) => {
     try {
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { specialInstructions } = req.body;
       const userId = (req as any).user?.id;
 
@@ -12362,6 +12499,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const requestId = parseInt(req.params.requestId);
+      if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
       const friendship = await storage.getFriendship(requestId);
       
       if (!friendship) {
@@ -12409,6 +12547,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const requestId = parseInt(req.params.requestId);
+      if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
       const friendship = await storage.getFriendship(requestId);
       
       if (!friendship) {
@@ -12438,6 +12577,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const friendId = parseInt(req.params.friendId);
+      if (isNaN(friendId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.removeFriendship(userId, friendId);
       res.json({ success: true });
     } catch (error) {
@@ -12455,6 +12595,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const blockedUserId = parseInt(req.params.userId);
+      if (isNaN(blockedUserId)) return res.status(400).json({ message: "Invalid ID" });
       
       const existingFriendship = await storage.getFriendshipBetweenUsers(blockerId, blockedUserId);
       
@@ -12661,6 +12802,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/business/:businessId/reset-pin', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { verificationCode, newPin } = req.body;
 
       const business = await storage.getBusiness(businessId);
@@ -14313,6 +14455,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { title, content, category, isActive } = req.body;
       const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
       if (!updated) {
@@ -14328,6 +14471,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.put('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { title, content, category, isActive } = req.body;
       const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
       if (!updated) {
@@ -14344,6 +14488,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.delete('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteCannedResponse(id);
       res.json({ success: true });
     } catch (error: any) {
@@ -14356,6 +14501,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/support/canned-responses/:id/use', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.incrementCannedResponseUsage(id);
       res.json({ success: true });
     } catch (error: any) {
@@ -14403,6 +14549,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: 'Access denied' });
       }
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
@@ -14465,6 +14612,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: 'Access denied' });
       }
       const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateOrder(orderId, { status: 'CANCELLED' });
       if (!updated) {
         return res.status(404).json({ error: 'Order not found' });
@@ -14945,6 +15093,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/users/:id/suspend', adminMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
 
       await storage.suspendUser(userId, reason || 'Admin action');
@@ -14968,6 +15117,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/users/:id/unsuspend', adminMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
 
       await storage.unsuspendUser(userId);
       
@@ -14988,6 +15138,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/admin/users/:id/role', adminMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const { role } = req.body;
 
       if (!['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(role)) {
@@ -15018,6 +15169,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/users/:id/reset-password', adminMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
@@ -15071,6 +15223,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/businesses/:id/approve', adminMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       await storage.approveBusiness(businessId);
       
@@ -15091,6 +15244,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/businesses/:id/reject', adminMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
 
       await storage.rejectBusiness(businessId, reason || 'Did not meet requirements');
@@ -15113,6 +15267,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/admin/businesses/:id', adminMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { name, type } = req.body;
       const updated = await storage.updateBusiness(businessId, { name, type });
       if (!updated) {
@@ -15294,6 +15449,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const dispute = await storage.getDispute(disputeId);
       
       if (!dispute) {
@@ -15338,6 +15494,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateDispute(disputeId, req.body);
       
       await storage.logAdminActivity({
@@ -15371,6 +15528,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/disputes/:id/assign', adminMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const { adminId } = req.body;
       
       const updated = await storage.assignDispute(disputeId, adminId || req.user!.id);
@@ -15393,6 +15551,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/disputes/:id/resolve', adminMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const { resolution, refundAmount } = req.body;
       
       const updated = await storage.resolveDispute(disputeId, resolution, refundAmount);
@@ -15415,6 +15574,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/admin/disputes/:id/messages', adminMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       
       const message = await storage.createDisputeMessage({
         disputeId,
@@ -15435,6 +15595,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/disputes/:id/messages', authMiddleware, async (req, res) => {
     try {
       const disputeId = parseInt(req.params.id);
+      if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const dispute = await storage.getDispute(disputeId);
       
       if (!dispute) {
@@ -15565,6 +15726,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const employeeId = parseInt(req.params.id);
+      if (isNaN(employeeId)) return res.status(400).json({ message: "Invalid ID" });
       const employee = await storage.getBusinessEmployee(employeeId);
       
       if (!employee || employee.businessId !== business.id) {
@@ -15588,6 +15750,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const employeeId = parseInt(req.params.id);
+      if (isNaN(employeeId)) return res.status(400).json({ message: "Invalid ID" });
       const employee = await storage.getBusinessEmployee(employeeId);
       
       if (!employee || employee.businessId !== business.id) {
@@ -16311,6 +16474,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/deliveries/:orderId/qr-codes', authMiddleware, async (req, res) => {
     try {
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const delivery = await storage.getOrderDelivery(orderId);
       
       if (!delivery) {
@@ -16917,6 +17081,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { content, messageType } = req.body;
       
       const session = await storage.getActiveClockSession(userId);
@@ -16964,6 +17129,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
       const session = await storage.getActiveClockSession(userId);
@@ -17055,6 +17221,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       
       const session = await storage.getActiveClockSession(userId);
       if (!session) {
@@ -17453,6 +17620,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/qr-payments/:id/cancel', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const intent = await storage.getQrPaymentIntent(id);
 
       if (!intent) {
@@ -18261,6 +18429,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.patch("/api/rental-bookings/:id", authMiddleware, async (req, res) => {
     try {
       const bookingId = parseInt(req.params.id);
+      if (isNaN(bookingId)) return res.status(400).json({ message: "Invalid ID" });
       const existingBooking = await storage.getRentalBooking(bookingId);
       
       if (!existingBooking) {

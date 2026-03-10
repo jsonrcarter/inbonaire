@@ -556,8 +556,8 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent>
             <div className="space-y-2 text-sm">
-              {business.operatingHours ? (
-                Object.entries(business.operatingHours).map(([day, hours]) => (
+              {(business as any).operatingHours ? (
+                Object.entries((business as any).operatingHours).map(([day, hours]: [string, any]) => (
                   <div key={day} className="flex justify-between capitalize">
                     <span>{day}</span>
                     <span>{hours.closed ? t('businessProfile.closed', 'Closed') : `${hours.open} - ${hours.close}`}</span>

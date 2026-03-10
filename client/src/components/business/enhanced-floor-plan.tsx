@@ -646,7 +646,7 @@ export function EnhancedFloorPlan({
     if (newStatus === 'active' && table?.status !== 'active') {
       // Table is being seated - record seatedAt timestamp
       setLocalTables(prev => prev.map(t => 
-        t.id === tableId ? { ...t, status: newStatus, seatedAt: now, reservation: newStatus === 'available' ? undefined : t.reservation } : t
+        t.id === tableId ? { ...t, status: newStatus, seatedAt: now, reservation: (newStatus as string) === 'available' ? undefined : t.reservation } : t
       ));
       if (table) createPoolPaymentTab(table);
     } else if ((newStatus === 'available' || newStatus === 'needs_cleaning') && table?.status === 'active' && table?.seatedAt) {
@@ -1114,7 +1114,7 @@ export function EnhancedFloorPlan({
               <div className="flex items-center gap-2">
                 {t('pos.table', 'Table')} {selectedTable?.number}
                 <Badge style={{ backgroundColor: getStatusColor(selectedTable?.status || 'available') }}>
-                  {selectedTable?.status === 'available' ? t('pos.available', 'Available') : selectedTable?.status === 'reserved' ? t('pos.reserved', 'Reserved') : selectedTable?.status === 'occupied' ? t('pos.occupied', 'Occupied') : t('floorPlan.active', 'Active')}
+                  {selectedTable?.status === 'available' ? t('pos.available', 'Available') : selectedTable?.status === 'reserved' ? t('pos.reserved', 'Reserved') : (selectedTable?.status as string) === 'occupied' ? t('pos.occupied', 'Occupied') : t('floorPlan.active', 'Active')}
                 </Badge>
               </div>
               {isEditMode && selectedTable && (

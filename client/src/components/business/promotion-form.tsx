@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { ImagePlus } from "lucide-react";
 
-export const PromotionForm = ({ onSubmit, isLoading }) => {
+export const PromotionForm = ({ onSubmit, isLoading }: { onSubmit: (data: any) => void; isLoading: boolean }) => {
   const { register, handleSubmit, watch, formState: { errors } } = useForm();
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -44,7 +44,7 @@ export const PromotionForm = ({ onSubmit, isLoading }) => {
           placeholder={t('promotion.titlePlaceholder', 'Enter promotion title')}
         />
         {errors.title && (
-          <p className="text-sm text-red-500">{errors.title.message}</p>
+          <p className="text-sm text-red-500">{errors.title.message as string}</p>
         )}
       </div>
 
@@ -56,7 +56,7 @@ export const PromotionForm = ({ onSubmit, isLoading }) => {
           placeholder={t('promotion.descriptionPlaceholder', 'Enter promotion details')}
         />
         {errors.description && (
-          <p className="text-sm text-red-500">{errors.description.message}</p>
+          <p className="text-sm text-red-500">{errors.description.message as string}</p>
         )}
       </div>
 

@@ -1779,7 +1779,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button 
-              onClick={submitBulkInventory} 
+              onClick={() => submitBulkInventory()} 
               disabled={parsedInventoryItems.filter(i => i.valid).length === 0 || isProcessingBulk}
             >
               {isProcessingBulk ? (
