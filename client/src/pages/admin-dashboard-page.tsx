@@ -1778,6 +1778,7 @@ function DisputeResolutionTab() {
 
   const { data: disputes = [], isLoading, refetch } = useQuery<Dispute[]>({
     queryKey: ['/api/admin/disputes'],
+    select: (data) => Array.isArray(data) ? data : (data?.disputes ?? [])
   });
 
   const assignMutation = useMutation({
