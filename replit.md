@@ -241,3 +241,10 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Recent Orders View button**: Eye button on recent orders in BusinessAnalyticsTab now navigates to the 'orders' tab (was incorrectly going to 'engagement').
 -   **Ads stats null-safety**: `/api/admin/ads/stats` endpoint no longer crashes on null ad data.
 -   **Business dashboard schema**: Added `chefName`, `chefBio`, `chefPhotoUrl`, `cuisineCategories` to businesses table; `businessType` to business_accounts table.
+
+### CXPay / Cybersource REST API Integration
+-   **cxpayClient.ts rewritten**: Now uses Cybersource REST API with HTTP Signature authentication (HMAC-SHA256). Falls back to legacy NMI `transact.php` when `CXPAY_API_KEY` is set.
+-   **Credentials stored**: `CXPAY_MERCHANT_ID` (`cxpay_cw_cxpayhosted`), `CXPAY_REST_KEY_ID`, `CXPAY_REST_SHARED_SECRET` (primary), `CXPAY_REST_KEY_ID_BACKUP`, `CXPAY_REST_SHARED_SECRET_BACKUP` (backup).
+-   **Auto-failover**: If primary REST key returns 401/403, automatically retries with backup credentials.
+-   **Not yet set**: `CXPAY_TOKENIZATION_KEY` (needed for frontend Collect.js card form) and `CXPAY_API_KEY` (legacy NMI security key).
+-   **Note**: Frontend card form uses NMI Collect.js tokenization. Full Cybersource payment flow requires switching to Cybersource Flex Microform on the frontend for token compatibility.
