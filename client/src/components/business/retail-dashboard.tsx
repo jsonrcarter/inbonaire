@@ -57,6 +57,7 @@ import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
+import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -912,28 +913,13 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               </CardContent>
             </Card>
 
-            {/* Business Account Name */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-primary" />
-                  <CardTitle>Business Account</CardTitle>
-                </div>
-                <CardDescription>Your business information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Business Name</Label>
-                    <Input value={business?.name || ""} disabled className="mt-1" />
-                  </div>
-                  <div>
-                    <Label>Account Number</Label>
-                    <Input value={businessAccount?.accountNumber || ""} disabled className="mt-1" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            {/* Business Account / Payout Setup */}
+            <PayoutAccountCard
+              businessId={business?.id || 0}
+              businessName={business?.name || ""}
+              payoutConnected={business?.payoutConnected || false}
+              maskedAccountNumber={businessAccount?.accountNumber}
+            />
 
             {/* Session Management */}
             <Card>

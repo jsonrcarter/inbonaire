@@ -64,6 +64,7 @@ import { InventoryTabContent } from "@/components/business/inventory-tab-content
 import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
+import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { AdsTab } from "./ads-tab";
 import { 
@@ -974,27 +975,12 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-primary" />
-                  <CardTitle>Business Account</CardTitle>
-                </div>
-                <CardDescription>Your business information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Business Name</Label>
-                    <Input value={business?.name || ""} disabled className="mt-1" />
-                  </div>
-                  <div>
-                    <Label>Account Number</Label>
-                    <Input value={businessAccount?.accountNumber || ""} disabled className="mt-1" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <PayoutAccountCard
+              businessId={business?.id || 0}
+              businessName={business?.name || ""}
+              payoutConnected={business?.payoutConnected || false}
+              maskedAccountNumber={businessAccount?.accountNumber}
+            />
 
             <Card>
               <CardHeader>

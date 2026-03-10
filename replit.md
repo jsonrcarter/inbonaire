@@ -76,6 +76,8 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Search Page Route**: `/search` route added to App.tsx; SearchPage (All/Restaurants/Events/Shopping/Services tabs) is now fully accessible.
 -   **Search Icon in Header**: Magnifying glass button added to AppHeader right section (before messages button), always visible, navigates to `/search`.
 -   **POS Ingredients Fix**: Restaurant POS no longer shows fake "Fresh ingredients, Locally sourced, Chef's selection" fallback text; shows "No ingredients listed" in italic when the menu item has no ingredients defined.
+-   **Payout Account & Deferred Ad Credit**: New `payoutConnected` boolean on businesses table. $40 ad credit is NO longer granted on registration. Instead, a welcome inbox notification is sent ("Complete your payout account setup to receive $40 in ad credits"). Once the business completes their payout setup (Settings → Payout Account), the $40 is granted and a success notification is sent. Endpoint: `POST /api/business/:id/complete-payout`. Shared `PayoutAccountCard` component used across all 3 dashboards (service, restaurant, retail).
+-   **Pricing PDF Download**: New `/pricing` page with full pricing breakdown and a "Download PDF" button that generates `inBonaire-Pricing-Guide.pdf` using jsPDF. Generator at `client/src/lib/generate-pricing-pdf.ts`.
 
 ### Deep Audit Fixes (Full App — All Account Types)
 -   **Ads Tab Buttons Fixed**: "Choose Plan" and "Buy Credits" buttons now open informative dialogs with clear next steps instead of doing nothing (silent clicks).

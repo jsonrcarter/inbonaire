@@ -280,6 +280,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Complete payout account setup — grants $40 ad credit on first completion
+  app.post("/api/business/:id/complete-payout", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const { bankName, accountNumber } = req.body;
+      if (!bankName || !accountNumber) {
+        return res.status(400).json({ message: "Bank name and account number are required" });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      if (business.payoutConnected) {
+        return res.status(400).json({ message: "Payout account is already completed" });
+      }
+
+      // Save bank details to business account
+      const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
+      if (businessAccount) {
+        await storage.updateBusinessAccount(businessAccount.id, { bankName, accountNumber });
+      }
+
+      // Mark payout as connected
+      await storage.updateBusiness(businessId, { payoutConnected: true });
+
+      // Grant $40 signup bonus ad credit (expires in 1 month)
+      const oneMonthFromNow = new Date();
+      oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
+      try {
+        await storage.createBusinessCredit({
+          businessId,
+          balance: '40.00',
+          creditType: 'AD_ONLY',
+          expiresAt: oneMonthFromNow
+        });
+      } catch (creditError) {
+        console.error('Failed to grant signup bonus credit:', creditError);
+      }
+
+      // Send success notification
+      try {
+        await db.insert(userNotifications).values({
+          userId: business.ownerId,
+          senderName: 'inBonaire',
+          type: 'success',
+          icon: 'bell',
+          details: 'Your payout account is complete! $40 in advertisement credits have been added to your account.',
+          deepLink: '/business-dashboard?tab=ads',
+          isRead: false
+        });
+      } catch (notifError) {
+        console.error('Failed to send payout complete notification:', notifError);
+      }
+
+      res.json({ success: true, message: "Payout account completed. $40 in ad credits have been added." });
+    } catch (error: any) {
+      console.error("Error completing payout account:", error);
+      res.status(500).json({ message: error.message || "Failed to complete payout account" });
+    }
+  });
+
   app.put("/api/business/:id/quick-messages", authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -1663,21 +1730,19 @@ app.post("/api/business/setup", async (req, res) => {
           routingNumber: businessAccountData.routingNumber || null
         });
 
-        // Grant new business signup bonus: $40 ad-only credit with 1-month expiration (free trial period)
-        const oneMonthFromNow = new Date();
-        oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
-        
+        // Send welcome notification prompting payout account setup to receive $40 ad credits
         try {
-          await storage.createBusinessCredit({
-            businessId: business.id,
-            balance: '40.00',
-            creditType: 'AD_ONLY',
-            expiresAt: oneMonthFromNow
+          await db.insert(userNotifications).values({
+            userId,
+            senderName: 'inBonaire',
+            type: 'info',
+            icon: 'bell',
+            details: 'Complete your payout account setup to receive $40 in free advertisement credits. Head to Settings → Payout Account to get started.',
+            deepLink: '/business-dashboard?tab=settings',
+            isRead: false
           });
-          console.log(`Granted $40 ad credit to new business ${business.id} (expires: ${oneMonthFromNow.toISOString()})`);
-        } catch (creditError) {
-          console.error('Failed to create business credit:', creditError);
-          // Don't fail the entire business setup if credit creation fails
+        } catch (notifError) {
+          console.error('Failed to send payout setup notification:', notifError);
         }
 
         // Upgrade user role to BUSINESS if they were a CUSTOMER

@@ -261,6 +261,9 @@ export const businesses = pgTable("businesses", {
   stripeSubscriptionStatus: text("stripe_subscription_status"),
   stripeSubscriptionPlan: text("stripe_subscription_plan"),
   stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
+
+  // Payout account setup
+  payoutConnected: boolean("payout_connected").default(false),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({

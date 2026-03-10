@@ -92,6 +92,7 @@ import { Pencil } from "lucide-react";
 import { ShoppingCart, Car, Ticket, Key, Megaphone } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
+import { PayoutAccountCard } from "@/components/business/payout-account-card";
 
 interface ServiceDashboardProps {
   businessAccount: any;
@@ -1123,27 +1124,12 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-primary" />
-                  <CardTitle>Business Account</CardTitle>
-                </div>
-                <CardDescription>Your business information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Business Name</Label>
-                    <Input value={business?.name || ""} disabled className="mt-1" />
-                  </div>
-                  <div>
-                    <Label>Account Number</Label>
-                    <Input value={businessAccount?.accountNumber || ""} disabled className="mt-1" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <PayoutAccountCard
+              businessId={business?.id || 0}
+              businessName={business?.name || ""}
+              payoutConnected={business?.payoutConnected || false}
+              maskedAccountNumber={businessAccount?.accountNumber}
+            />
 
             <Card>
               <CardHeader>
