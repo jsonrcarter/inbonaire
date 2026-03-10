@@ -131,7 +131,8 @@ export default function EventsPage() {
   const { data: favorites = [] } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
   const { data: businessAccounts = [] } = useQuery<any[]>({ 
     queryKey: ['/api/business-accounts'],
-    enabled: !!user
+    enabled: !!user,
+    select: (data) => Array.isArray(data) ? data : (data?.accounts ?? data?.businessAccounts ?? [])
   });
 
   const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
