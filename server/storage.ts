@@ -968,6 +968,14 @@ export interface IStorage {
     breakStartTime: Date | null;
     totalBreakMinutes: number;
   }>): Promise<EmployeeClockSession>;
+
+  // Knowledge Base methods
+  getKnowledgeBaseArticle(id: number): Promise<KnowledgeBaseArticle | undefined>;
+  getKnowledgeBaseArticles(category?: string, publishedOnly?: boolean): Promise<KnowledgeBaseArticle[]>;
+  searchKnowledgeBase(searchTerm: string): Promise<KnowledgeBaseArticle[]>;
+  createKnowledgeBaseArticle(article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle>;
+  updateKnowledgeBaseArticle(id: number, data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle>;
+  deleteKnowledgeBaseArticle(id: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -5770,6 +5778,26 @@ export class MemStorage implements IStorage {
   // MemStorage stub - DatabaseStorage has real implementation
   async getUsersWithAutoTopUpDue(_dayOfMonth: number): Promise<any[]> {
     return [];
+  }
+
+  // Knowledge Base stubs - DatabaseStorage has real implementation
+  async getKnowledgeBaseArticle(_id: number): Promise<KnowledgeBaseArticle | undefined> {
+    return undefined;
+  }
+  async getKnowledgeBaseArticles(_category?: string, _publishedOnly?: boolean): Promise<KnowledgeBaseArticle[]> {
+    return [];
+  }
+  async searchKnowledgeBase(_searchTerm: string): Promise<KnowledgeBaseArticle[]> {
+    return [];
+  }
+  async createKnowledgeBaseArticle(_article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateKnowledgeBaseArticle(_id: number, _data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async deleteKnowledgeBaseArticle(_id: number): Promise<void> {
+    return;
   }
 }
 

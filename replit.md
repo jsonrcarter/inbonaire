@@ -170,6 +170,23 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Service image upload**: Service edit form now includes an `imageUrl` field with text input and live image preview.
 -   **Booking status authorization**: Both `PATCH /api/bookings/:id/status` and `PUT /api/bookings/:id/status` now verify the authenticated user owns the business associated with the booking (or is admin/superadmin).
 
+### Fifth Full Audit — 21-Issue Bug Fix Pass (Wave 6)
+-   **challenges-redesigned.tsx crash fixed**: Added missing `import { useState } from "react"` — page crashed immediately without it.
+-   **admin-dashboard-page.tsx AlertDialog import**: Added full `AlertDialog` component import from `@/components/ui/alert-dialog` — "Delete Business" button crashed SuperAdmin tab.
+-   **enhanced-floor-plan.tsx mutations fixed**: Changed `React.useMutation` → `useMutation` for both `saveLayoutMutation` and `deleteTableMutation` — Floor Plan Save/Delete crashed.
+-   **admin-credits-page.tsx apiRequest fixed**: All 3 mutations (`sendCreditsMutation`, `broadcastCreditsMutation`, `broadcastMessageMutation`) corrected from `apiRequest(url, {method, body})` to `apiRequest('POST', url, data)` format.
+-   **comparePasswords exported from auth.ts**: Added `export` keyword — routes.ts now correctly imports and uses it for password verification.
+-   **server/routes.ts text() → sql template**: Replaced `text("'Banner Ad'")`, `text("'Special Offer'")`, `text("'DEAL'")` with `sql<string>\`...\`` template literals — invalid drizzle-orm usage in query select.
+-   **Firebase updateProfile fixed (business-auth.tsx)**: Changed from v8 method call `user.updateProfile({...})` to v9 standalone `updateProfile(user, {...})` — business registration display name update now works.
+-   **translated-business-card.tsx language hook**: Fixed `currentLanguage` → destructured as `{ language: currentLanguage }` from `useLanguage()` which exports `language` not `currentLanguage`.
+-   **business-order-settings-panel.tsx useQuery typed**: Added `<any>` type parameter to `useQuery` to resolve TypeScript error on businessData property access.
+-   **events-management-tab.tsx state machine**: Replaced unreachable `paymentStep === "creating"` comparisons (inside `paymentStep === "payment"` block) with `createMutation.isPending`.
+-   **business-route.tsx STAFF role type**: Cast `user.role` as `string` for STAFF comparison — TypeScript role union doesn't include STAFF but it exists in DB.
+-   **IStorage interface + MemStorage stubs for KnowledgeBase**: Added `getKnowledgeBaseArticle`, `getKnowledgeBaseArticles`, `searchKnowledgeBase`, `createKnowledgeBaseArticle`, `updateKnowledgeBaseArticle`, `deleteKnowledgeBaseArticle` to IStorage interface; added MemStorage stub implementations.
+-   **minOrderAmount NaN guard**: Fixed `parseFloat(data.minOrderAmount)` to check `!isNaN()` before using value in business-setup-page.tsx.
+-   **Analytics PDF via jsPDF**: Replaced `window.print()` in business-analytics-page.tsx with proper `jsPDF` implementation that generates a downloadable PDF with revenue summary and top items table.
+-   **Services contact navigation**: `contactProviderMutation.onSuccess` now navigates to `/chat?userId=${variables.recipientId}` instead of generic `/chat` — user goes directly to the conversation.
+
 ### Fourth Full Audit — Runtime Error Fixes (Wave 5)
 -   **BusinessManagementTab crash fixed**: Added `useAuth()` hook to `BusinessManagementTab` in admin-dashboard-page.tsx. `user` was referenced but not defined in the component scope — caused ReferenceError crash when navigating to admin Businesses tab.
 -   **Store icon import added**: `service-layout.tsx` used `<Store>` icon without importing it from lucide-react. Added to imports.

@@ -11,7 +11,8 @@ import {
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
-  signInWithPopup 
+  signInWithPopup,
+  updateProfile
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useLocation } from 'wouter';
@@ -98,7 +99,7 @@ export function BusinessAuthForm() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
       // Update the user's display name
-      await userCredential.user.updateProfile({
+      await updateProfile(userCredential.user, {
         displayName: name
       });
       

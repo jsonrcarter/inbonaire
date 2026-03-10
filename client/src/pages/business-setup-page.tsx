@@ -99,7 +99,7 @@ export default function BusinessSetupPage() {
         },
         businessAccount: {
           acceptsOrders: data.acceptsOrders,
-          minOrderAmount: data.minOrderAmount ? parseFloat(data.minOrderAmount) : null,
+          minOrderAmount: data.minOrderAmount && !isNaN(parseFloat(data.minOrderAmount)) ? parseFloat(data.minOrderAmount) : null,
           bankName: data.bankName,
           accountNumber: data.accountNumber,
           routingNumber: data.routingNumber,

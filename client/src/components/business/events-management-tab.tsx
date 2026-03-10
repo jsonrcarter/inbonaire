@@ -489,14 +489,14 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
               <CardPaymentForm 
                 onToken={handleToken}
                 buttonLabel={`Pay $${postingFee} & Post Event`}
-                isPending={paymentStep === "creating"}
+                isPending={createMutation.isPending}
               />
               
               <Button 
                 variant="outline" 
                 onClick={() => setPaymentStep("form")} 
                 className="w-full mt-4"
-                disabled={paymentStep === "creating"}
+                disabled={createMutation.isPending}
               >
                 Back to Form
               </Button>

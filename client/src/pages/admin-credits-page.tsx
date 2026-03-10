@@ -69,10 +69,7 @@ export default function AdminCreditsPage() {
 
   const sendCreditsMutation = useMutation({
     mutationFn: async (data: { businessId: number; amount: string; message: string }) => {
-      return await apiRequest('/api/admin/credits/send', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      return await apiRequest('POST', '/api/admin/credits/send', data);
     },
     onSuccess: (result: any) => {
       toast({
@@ -96,10 +93,7 @@ export default function AdminCreditsPage() {
 
   const broadcastCreditsMutation = useMutation({
     mutationFn: async (data: { amount: string; message: string }) => {
-      return await apiRequest('/api/admin/credits/broadcast', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      return await apiRequest('POST', '/api/admin/credits/broadcast', data);
     },
     onSuccess: (result: any) => {
       toast({
@@ -122,10 +116,7 @@ export default function AdminCreditsPage() {
 
   const broadcastMessageMutation = useMutation({
     mutationFn: async (data: { message: string }) => {
-      return await apiRequest('/api/admin/messages/broadcast', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      return await apiRequest('POST', '/api/admin/messages/broadcast', data);
     },
     onSuccess: (result: any) => {
       toast({

@@ -339,7 +339,7 @@ export function EnhancedFloorPlan({
   const [tableTurns, setTableTurns] = useState<TableTurn[]>([]);
   const [showTurnMetrics, setShowTurnMetrics] = useState(false);
 
-  const saveLayoutMutation = React.useMutation({
+  const saveLayoutMutation = useMutation({
     mutationFn: async (tablesToSave: any[]) => {
       const response = await fetch(`/api/floor-plan/tables/${businessId}`, {
         method: 'POST',
@@ -358,7 +358,7 @@ export function EnhancedFloorPlan({
     }
   });
 
-  const deleteTableMutation = React.useMutation({
+  const deleteTableMutation = useMutation({
     mutationFn: async (tableId: number) => {
       // Only call API if it's a real table (not a temporary ID from unsaved new table)
       // Check if ID is likely a timestamp vs a small integer

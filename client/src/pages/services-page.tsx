@@ -437,13 +437,13 @@ export default function ServicesPage() {
     mutationFn: async ({ recipientId, content }: { recipientId: number; content: string }) => {
       return apiRequest("POST", "/api/messages", { recipientId, content });
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       toast({
         title: t('services.contactRequestSent'),
         description: t('services.contactRequestDesc'),
       });
       setSelectedRental(null);
-      navigate("/chat");
+      navigate(`/chat?userId=${variables.recipientId}`);
     },
     onError: (error: Error) => {
       toast({

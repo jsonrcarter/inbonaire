@@ -45,7 +45,7 @@ export function BusinessOrderSettingsPanel({
     bookingsEnabled: false
   });
 
-  const { data: businessData } = useQuery({
+  const { data: businessData } = useQuery<any>({
     queryKey: [`/api/businesses/${businessId}`],
     enabled: !!businessId
   });

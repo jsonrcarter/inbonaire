@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, hashPassword } from "./auth";
+import { setupAuth, hashPassword, comparePasswords } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings } from "@shared/schema";
@@ -757,7 +757,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           businessId: advertisements.businessId,
           businessName: businesses.name,
           title: advertisements.title,
-          type: text("'Banner Ad'"),
+          type: sql<string>`'Banner Ad'`,
           status: advertisements.isActive,
           startDate: advertisements.startDate,
           endDate: advertisements.endDate,
@@ -774,11 +774,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           businessId: deals.businessId,
           businessName: businesses.name,
           title: deals.title,
-          type: text("'Special Offer'"),
+          type: sql<string>`'Special Offer'`,
           status: deals.isActive,
           startDate: deals.createdAt,
           endDate: deals.validUntil,
-          category: text("'DEAL'"),
+          category: sql<string>`'DEAL'`,
         })
         .from(deals)
         .innerJoin(businesses, eq(deals.businessId, businesses.id))

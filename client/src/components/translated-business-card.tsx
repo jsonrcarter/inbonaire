@@ -56,7 +56,7 @@ export default function TranslatedBusinessCard({
   const [showOriginal, setShowOriginal] = useState(false);
   
   const { translationEnabled, translateText } = useTranslation();
-  const { currentLanguage } = useLanguage();
+  const { language: currentLanguage } = useLanguage();
 
   // Auto-translate content when translation is enabled and language changes
   useEffect(() => {

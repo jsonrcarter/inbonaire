@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { jsPDF } from "jspdf";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -221,8 +222,63 @@ export default function BusinessAnalyticsPage() {
   };
   
   const exportToPDF = () => {
-    // Simple PDF export using browser print
-    window.print();
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 20;
+
+    doc.setFontSize(20);
+    doc.setFont("helvetica", "bold");
+    doc.text(business?.name || "Business", pageWidth / 2, y, { align: "center" });
+    y += 8;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Analytics Report — Generated ${new Date().toLocaleDateString()}`, pageWidth / 2, y, { align: "center" });
+    y += 14;
+
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+    doc.text("Revenue Summary", 20, y);
+    y += 7;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    const revenueRows = [
+      ["Total Revenue", `$${totalRevenue.toFixed(2)}`],
+      ["This Week", `$${thisWeekTotal.toFixed(2)}`],
+      ["This Month", `$${thisMonthTotal.toFixed(2)}`],
+      ["Total Orders", String(orders.length)],
+      ["Total Bookings", String(bookings.length)],
+      ["Reviews", String(reviews.length)],
+    ];
+    revenueRows.forEach(([label, value]) => {
+      doc.text(label, 25, y);
+      doc.text(value, 120, y);
+      y += 6;
+    });
+    y += 8;
+
+    if (salesByItem.length > 0) {
+      doc.setFontSize(13);
+      doc.setFont("helvetica", "bold");
+      doc.text("Top Items by Sales", 20, y);
+      y += 7;
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("Item", 25, y);
+      doc.text("Qty", 110, y);
+      doc.text("Revenue", 140, y);
+      y += 5;
+      salesByItem.slice(0, 10).forEach((item: any) => {
+        if (y > 270) { doc.addPage(); y = 20; }
+        doc.text(String(item.name).substring(0, 40), 25, y);
+        doc.text(String(item.quantity), 110, y);
+        doc.text(`$${item.revenue.toFixed(2)}`, 140, y);
+        y += 5;
+      });
+    }
+
+    doc.save(`analytics-${(business?.name || "report").replace(/\s+/g, "-").toLowerCase()}-${new Date().toISOString().split("T")[0]}.pdf`);
   };
   
   const thisWeekTotal = weeklyData.reduce((sum, d) => sum + d.thisWeek, 0);
