@@ -109,7 +109,7 @@ export function AppHeader({
 
   const notifications: any[] = Array.isArray(allNotifications) ? allNotifications : [];
   const unreadNotificationsCount = notifications.filter((n: any) => !n.isRead).length;
-  const latestSeven = notifications.slice(0, 7);
+  const latestTen = notifications.slice(0, 10);
 
   // Mark single notification as read
   const markReadMutation = useMutation({
@@ -127,7 +127,6 @@ export function AppHeader({
     if (!notif.isRead) markReadMutation.mutate(notif.id);
     setNotifOpen(false);
     if (notif.deepLink) navigate(notif.deepLink);
-    else navigate('/profile?tab=notifications');
   };
 
   const [isVibrating, setIsVibrating] = useState(false);
@@ -298,15 +297,15 @@ export function AppHeader({
                 </div>
 
                 {/* Notification list */}
-                <ScrollArea className="max-h-[380px]">
-                  {latestSeven.length === 0 ? (
+                <ScrollArea className="max-h-[500px]">
+                  {latestTen.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
                       <BellOff className="h-8 w-8 text-muted-foreground/40 mb-2" />
                       <p className="text-sm text-muted-foreground">No notifications yet</p>
                     </div>
                   ) : (
                     <div className="divide-y">
-                      {latestSeven.map((notif: any) => (
+                      {latestTen.map((notif: any) => (
                         <button
                           key={notif.id}
                           className={cn(
@@ -352,18 +351,6 @@ export function AppHeader({
                     </div>
                   )}
                 </ScrollArea>
-
-                {/* Footer */}
-                <div className="border-t px-4 py-2.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full text-xs text-muted-foreground hover:text-foreground h-7"
-                    onClick={() => { setNotifOpen(false); navigate('/profile?tab=notifications'); }}
-                  >
-                    View all notifications
-                  </Button>
-                </div>
               </PopoverContent>
             </Popover>
           )}
