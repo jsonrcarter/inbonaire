@@ -81,9 +81,12 @@ export function AdminAdsManagement() {
   const { data: allEvents = [], isLoading: eventsLoading } = useQuery<any[]>({ queryKey: ['/api/admin/events'] });
   const { data: tourListings = [], isLoading: toursLoading } = useQuery<any[]>({ queryKey: ['/api/admin/tour-listings'] });
   const { data: rentalListings = [], isLoading: rentalsLoading } = useQuery<any[]>({ queryKey: ['/api/admin/rental-listings'] });
-  const { data: businesses = [] } = useQuery<any[]>({ queryKey: ['/api/admin/businesses'] });
+  const { data: businesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses'],
+    select: (data: any) => Array.isArray(data) ? data : (data?.businesses ?? []),
+  });
 
-  const rentalBusinesses = (businesses as any[]).filter((b: any) => b.businessType === 'RENTAL');
+  const rentalBusinesses = businesses.filter((b: any) => b.businessType === 'RENTAL' || b.business_type === 'RENTAL');
 
   const sendCreditsMutation = useMutation({
     mutationFn: (data: any) => apiRequest('POST', '/api/admin/credits/send', data),

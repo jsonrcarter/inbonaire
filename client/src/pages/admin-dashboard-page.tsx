@@ -1116,6 +1116,7 @@ function AdsManagementTab() {
 
   const { data: businesses = [] } = useQuery<any[]>({
     queryKey: ['/api/admin/businesses'],
+    select: (data: any) => Array.isArray(data) ? data : (data?.businesses ?? []),
   });
 
   const sendCreditsMutation = useMutation({
