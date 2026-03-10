@@ -53,9 +53,9 @@ export function generatePricingPDF() {
   addLine('Online Orders (App / Wallet Payments)');
   addLine('', 5);
   addLine('Platform Fee (Paid by Business, Deducted from Payout):', 5);
-  addLine('• Under $15: 10%', 10);
-  addLine('• $15 – $50: Slides down 0.1% per $1 above $15', 10);
-  addLine('• $50+: Floors at 6.5%', 10);
+  addLine('• Under $15: 8%', 10);
+  addLine('• $15 – $39.99: 7.5%', 10);
+  addLine('• $40+: 6%', 10);
   yPosition += 3;
   addLine('Consumer Service Fee (Added to Customer Checkout):', 5);
   addLine('• Under $15: +$0.50', 10);
@@ -79,7 +79,7 @@ export function generatePricingPDF() {
   yPosition += 3;
 
   const subscriptions = [
-    { name: 'Business Account', cost: '$35/month', trial: 'First month free' },
+    { name: 'Business Account', cost: '$40/month', trial: 'First month free' },
     { name: 'inBonaire Teams (POS)', cost: '$65/month', trial: 'First month free' },
     { name: 'Happy Hour Club', cost: '$80/month', trial: 'No free trial' }
   ];

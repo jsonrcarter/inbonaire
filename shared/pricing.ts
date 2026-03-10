@@ -35,12 +35,12 @@ export const PRICING = {
 
   /**
    * App Transaction Fees (Consumer Online Orders — Wallet-Only)
-   * 
-   * Platform Fee (paid by business):
-   *   - Sliding scale: 10% for orders under $15
-   *   - Decreases by 0.1% for every $1 above $15
-   *   - Floors at 6.5% (reached at $50 and stays there)
-   * 
+   *
+   * Platform Fee (paid by business, deducted from payout):
+   *   - Under $15:   8%
+   *   - $15 – $39.99: 7.5%
+   *   - $40+:        6%
+   *
    * Consumer Service Fee (paid by consumer):
    *   - Under $15: $0.50
    *   - $15 – $49.99: $0.75
@@ -48,18 +48,16 @@ export const PRICING = {
    */
   TRANSACTION_FEES: {
     ONLINE_ORDERS: {
-      platformFee: {
-        basePercent: 10.0,
-        reductionPerDollar: 0.1,
-        reductionStartsAt: 15,
-        minimumPercent: 6.5,
-        description: "Sliding scale: 10% under $15, drops 0.1% per $1 above $15, floors at 6.5% at $50+"
-      },
+      platformFeeTiers: [
+        { maxSubtotal: 14.99, percent: 8.0 },
+        { maxSubtotal: 39.99, percent: 7.5 },
+        { maxSubtotal: Infinity, percent: 6.0 }
+      ] as const,
       consumerServiceFee: [
         { maxSubtotal: 14.99, fee: 0.50 },
         { maxSubtotal: 49.99, fee: 0.75 },
         { maxSubtotal: Infinity, fee: 1.00 }
-      ],
+      ] as const,
       description: "Platform fee deducted from business payout. Service fee added to consumer total at checkout."
     },
     IN_PERSON: {
@@ -74,7 +72,7 @@ export const PRICING = {
    */
   SUBSCRIPTIONS: {
     BUSINESS_ACCOUNT: {
-      monthlyCost: 35,
+      monthlyCost: 40,
       firstMonthFree: true,
       name: "Business Account",
       description: "Includes business dashboard, analytics, menu management, and profile listing",
@@ -153,23 +151,19 @@ export const PRICING = {
 export const TRANSACTION_FEES = PRICING.TRANSACTION_FEES;
 
 /**
- * Calculate the sliding platform fee percentage for a given subtotal.
- * - 10% for subtotals under $15
- * - Drops by 0.1% for every $1 above $15
- * - Floors at 6.5% (reached at $50+)
+ * Get the platform fee percentage for a given subtotal using 3-tier bracket:
+ * - Under $15:    8%
+ * - $15 – $39.99: 7.5%
+ * - $40+:         6%
  */
 export function getPlatformFeePercent(subtotal: number): number {
-  const { basePercent, reductionPerDollar, reductionStartsAt, minimumPercent } = PRICING.TRANSACTION_FEES.ONLINE_ORDERS.platformFee;
-  
-  if (subtotal < reductionStartsAt) {
-    return basePercent;
+  const tiers = PRICING.TRANSACTION_FEES.ONLINE_ORDERS.platformFeeTiers;
+  for (const tier of tiers) {
+    if (subtotal <= tier.maxSubtotal) {
+      return tier.percent;
+    }
   }
-  
-  const dollarsAboveThreshold = subtotal - reductionStartsAt;
-  const reduction = dollarsAboveThreshold * reductionPerDollar;
-  const percent = basePercent - reduction;
-  
-  return Math.max(minimumPercent, parseFloat(percent.toFixed(1)));
+  return tiers[tiers.length - 1].percent;
 }
 
 /**
@@ -208,7 +202,7 @@ export function calculateOnlineOrderFees(subtotal: number): {
 } {
   const { percent: platformFeePercent, amount: platformFeeAmount } = calculatePlatformFee(subtotal);
   const consumerServiceFee = calculateConsumerServiceFee(subtotal);
-  
+
   return {
     subtotal,
     platformFeePercent,
@@ -252,7 +246,7 @@ export function calculateTotalWithFee(amount: number, isInPerson: boolean): {
       total: parseFloat((amount + fee).toFixed(2))
     };
   }
-  
+
   const fees = calculateOnlineOrderFees(amount);
   return {
     subtotal: amount,
@@ -273,13 +267,13 @@ export function getSubscriptionPlan(type: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
  */
 export function calculateNextBillingDate(registrationDate: Date, isNewAccount: boolean): Date {
   const nextBilling = new Date(registrationDate);
-  
+
   if (isNewAccount) {
     nextBilling.setDate(nextBilling.getDate() + 30);
   } else {
     nextBilling.setMonth(nextBilling.getMonth() + 1);
   }
-  
+
   return nextBilling;
 }
 
