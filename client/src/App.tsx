@@ -80,6 +80,7 @@ import NotFound from '@/pages/not-found';
 import ChallengesRedesigned from '@/pages/challenges-redesigned';
 import ChallengeBoardPage from '@/pages/challenge-board-page';
 import ForgotPasswordPage from '@/pages/forgot-password-page';
+import PricingPage from '@/pages/pricing-page';
 import ResetPasswordPage from '@/pages/reset-password-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import OrdersPage from "@/pages/orders-page";
@@ -212,6 +213,7 @@ export default function App() {
                               <Route path="/challenges" component={ChallengesRedesigned} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
+                              <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={InWallet} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
