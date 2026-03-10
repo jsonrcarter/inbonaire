@@ -18175,5 +18175,61 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Duplicate validate-reset-token route removed (already defined in auth.ts)
 
+  // Pricing Export - CSV Download
+  app.get('/api/pricing-export', async (req, res) => {
+    try {
+      const csv = [
+        ['inBonaire Pricing & Costs Export', new Date().toISOString()].join(', '),
+        '',
+        '=== TRANSACTION FEES ===',
+        '',
+        'ONLINE ORDERS (Wallet/App)',
+        'Platform Fee (Business Pays):,Sliding scale',
+        'Under $15:,10%',
+        'Above $15:,Reduces 0.1% per $1',
+        'Minimum:,6.5% (at $50+)',
+        '',
+        'Consumer Service Fee (Consumer Pays):',
+        'Under $15:,$0.50',
+        '$15 - $49.99:,$0.75',
+        '$50+:,$1.00',
+        '',
+        'IN-PERSON (POS Transactions)',
+        'Percentage Fee:,2.8%',
+        'Fixed Fee:,$0.15',
+        'Formula:,(Amount × 2.8%) + $0.15',
+        '',
+        '=== TAX RATES (BONAIRE) ===',
+        'Goods:,8%',
+        'Services:,6%',
+        '',
+        '=== SUBSCRIPTION PLANS ===',
+        'Plan Name,Monthly Cost,First Month,Features',
+        'Business Account,$35,Free,"Dashboard, Analytics, Menu, Profile, Reviews"',
+        'inBonaire Teams,$65,Free,"POS, Order Mgmt, Staff, Inventory, All BA features"',
+        'Happy Hour Club,$80,Paid,"Premium Listing, Featured, Badge, Analytics"',
+        '',
+        '=== ADVERTISING OPTIONS ===',
+        'Type,Cost,Duration,Features',
+        'Weekly Special,$27,7 days,"Highlight, Badge, Notifications"',
+        'Monthly Banner,$95,30 days,"Banner Display, All Sections, Analytics"',
+        '',
+        '=== ADDITIONAL INFO ===',
+        'Minimum Order Amount:,$2.50',
+        'Payment Methods (App):,Wallet Only',
+        'Payment Methods (POS):,"Cash, Card, QR, Wallet, Contactless"',
+        '',
+        'For detailed calculations visit /pricing page',
+      ].join('\n');
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="inBonaire-Pricing-Costs.csv"');
+      res.send(csv);
+    } catch (error) {
+      logger.error('Error exporting pricing:', error);
+      res.status(500).json({ error: 'Failed to export pricing' });
+    }
+  });
+
   return httpServer;
 }
