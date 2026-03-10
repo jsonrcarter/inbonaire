@@ -1727,16 +1727,39 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {rentals.map((rental: any) => (
-            <Card key={rental.id}>
+            <Card key={rental.id} className="overflow-hidden">
+              {Array.isArray(rental.photos) && rental.photos[0] && (
+                <div className="relative aspect-video bg-muted overflow-hidden">
+                  <img
+                    src={rental.photos[0]}
+                    alt={rental.name}
+                    className="w-full h-full object-cover"
+                  />
+                  {rental.photos.length > 1 && (
+                    <div className="absolute top-2 left-2 bg-black/60 text-white text-xs px-2 py-0.5 rounded flex items-center gap-1">
+                      <Key className="h-3 w-3" />
+                      {rental.photos.length} photos
+                    </div>
+                  )}
+                  <Badge
+                    variant={rental.isAvailable ? "default" : "secondary"}
+                    className="absolute top-2 right-2"
+                  >
+                    {rental.isAvailable ? "Available" : "Unavailable"}
+                  </Badge>
+                </div>
+              )}
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-2">
                   <div>
                     <p className="font-medium">{rental.name}</p>
                     <p className="text-xs text-muted-foreground">{rental.category?.replace(/_/g, " ")}</p>
                   </div>
-                  <Badge variant={rental.isAvailable ? "default" : "secondary"}>
-                    {rental.isAvailable ? "Available" : "Unavailable"}
-                  </Badge>
+                  {!(Array.isArray(rental.photos) && rental.photos[0]) && (
+                    <Badge variant={rental.isAvailable ? "default" : "secondary"}>
+                      {rental.isAvailable ? "Available" : "Unavailable"}
+                    </Badge>
+                  )}
                 </div>
                 <div className="space-y-1 mb-3">
                   <p className="text-lg font-bold">${rental.dailyRate}/day</p>

@@ -17796,6 +17796,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       }
 
+      // Restrict to RENTAL business type only (SUPERADMIN bypasses)
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+        return res.status(403).json({ error: "Only businesses with type RENTAL can create rental listings" });
+      }
+
       const listing = await storage.createRentalListing(parsed.data);
       res.status(201).json(listing);
     } catch (error) {
@@ -17820,6 +17825,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       }
 
+      // Restrict to RENTAL business type only (SUPERADMIN bypasses)
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+        return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
+      }
+
       const listing = await storage.updateRentalListing(id, req.body);
       res.json(listing);
     } catch (error) {
@@ -17842,6 +17852,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (req.user!.role !== 'SUPERADMIN') {
           return res.status(403).json({ error: "Not authorized to delete this listing" });
         }
+      }
+
+      // Restrict to RENTAL business type only (SUPERADMIN bypasses)
+      if (req.user!.role !== 'SUPERADMIN' && userBusiness && userBusiness.businessType !== 'RENTAL') {
+        return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
       }
 
       await storage.deleteRentalListing(id);

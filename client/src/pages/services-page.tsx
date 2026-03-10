@@ -14,7 +14,8 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign, Loader2
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign, Loader2,
+  ChevronLeft, ChevronRight, ImageIcon, X as XIcon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -76,6 +77,10 @@ export default function ServicesPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showServicesPopup, setShowServicesPopup] = useState(false);
   const [selectedServiceBusiness, setSelectedServiceBusiness] = useState<any>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<string[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [selectedRental, setSelectedRental] = useState<any>(null);
 
   // Clear business context and track pool payments on services page
   useCartVisibility({ isBusinessPage: false });
@@ -925,10 +930,21 @@ export default function ServicesPage() {
                         className="overflow-hidden cursor-pointer hover:shadow-lg transition-all border-none shadow-md group"
                         onClick={() => navigate(`/business/${rental.id}`)}
                       >
-                        <div className="relative aspect-video bg-muted overflow-hidden">
-                          {rental.imageUrl ? (
+                        <div
+                          className="relative aspect-video bg-muted overflow-hidden"
+                          onClick={(e) => {
+                            const rentalPhotos = Array.isArray(rental.photos) && rental.photos.length > 0 ? rental.photos : [];
+                            if (rentalPhotos.length > 0) {
+                              e.stopPropagation();
+                              setLightboxPhotos(rentalPhotos);
+                              setLightboxIndex(0);
+                              setLightboxOpen(true);
+                            }
+                          }}
+                        >
+                          {Array.isArray(rental.photos) && rental.photos[0] ? (
                             <img 
-                              src={rental.imageUrl} 
+                              src={rental.photos[0]} 
                               alt={rental.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               onError={(e) => {
@@ -939,16 +955,25 @@ export default function ServicesPage() {
                           ) : null}
                           <div className={cn(
                             "fallback-icon absolute inset-0 flex items-center justify-center bg-muted",
-                            rental.imageUrl ? "hidden" : ""
+                            Array.isArray(rental.photos) && rental.photos[0] ? "hidden" : ""
                           )}>
                             {activeSubTab === 'VEHICLES' ? <Car className="h-12 w-12 text-muted-foreground/40" /> :
                              activeSubTab === 'HOUSING' ? <Home className="h-12 w-12 text-muted-foreground/40" /> :
                              <Package className="h-12 w-12 text-muted-foreground/40" />}
                           </div>
-                          
-                          {rental.price && (
+
+                          {/* Photo count badge */}
+                          {Array.isArray(rental.photos) && rental.photos.length > 1 && (
+                            <div className="absolute top-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1 backdrop-blur-sm">
+                              <ImageIcon className="h-3 w-3" />
+                              {rental.photos.length}
+                            </div>
+                          )}
+
+                          {/* Daily rate badge */}
+                          {rental.dailyRate && (
                             <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-md text-sm font-bold backdrop-blur-sm">
-                              ${rental.price}{rental.priceUnit ? ` / ${rental.priceUnit}` : ""}
+                              ${rental.dailyRate}/day
                             </div>
                           )}
                         </div>
@@ -1279,6 +1304,70 @@ export default function ServicesPage() {
           }
         }}
       />
+
+      {/* Rental Photo Lightbox */}
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <DialogContent className="max-w-3xl p-0 overflow-hidden bg-black border-0 gap-0">
+          <div className="relative">
+            {lightboxPhotos[lightboxIndex] && (
+              <img
+                src={lightboxPhotos[lightboxIndex]}
+                alt={`Photo ${lightboxIndex + 1}`}
+                className="w-full max-h-[75vh] object-contain"
+              />
+            )}
+            {/* Close */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="absolute top-2 right-2 text-white hover:bg-black/50 h-8 w-8 p-0 z-10"
+              onClick={() => setLightboxOpen(false)}
+            >
+              <XIcon className="h-4 w-4" />
+            </Button>
+            {/* Prev */}
+            {lightboxPhotos.length > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute left-2 top-1/2 -translate-y-1/2 text-white hover:bg-black/50 h-9 w-9 p-0"
+                onClick={() => setLightboxIndex((lightboxIndex - 1 + lightboxPhotos.length) % lightboxPhotos.length)}
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </Button>
+            )}
+            {/* Next */}
+            {lightboxPhotos.length > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-white hover:bg-black/50 h-9 w-9 p-0"
+                onClick={() => setLightboxIndex((lightboxIndex + 1) % lightboxPhotos.length)}
+              >
+                <ChevronRight className="h-6 w-6" />
+              </Button>
+            )}
+            {/* Counter */}
+            <div className="absolute bottom-0 left-0 right-0 bg-black/60 py-1.5 text-white text-xs text-center">
+              {lightboxIndex + 1} / {lightboxPhotos.length}
+            </div>
+          </div>
+          {/* Thumbnail strip */}
+          {lightboxPhotos.length > 1 && (
+            <div className="flex gap-2 p-3 bg-black justify-center">
+              {lightboxPhotos.map((url, i) => (
+                <button
+                  key={i}
+                  onClick={() => setLightboxIndex(i)}
+                  className={`w-14 h-10 rounded overflow-hidden border-2 transition-all flex-shrink-0 ${i === lightboxIndex ? 'border-white' : 'border-transparent opacity-50 hover:opacity-100'}`}
+                >
+                  <img src={url} alt={`Thumb ${i + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
