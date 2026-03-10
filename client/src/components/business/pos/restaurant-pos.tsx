@@ -58,7 +58,7 @@ import {
   User, 
   Calendar, 
   Clock, 
-  QrCode as QrCodeIcon, 
+  QrCode, 
   Edit2, 
   Pause, 
   Play, 
@@ -334,6 +334,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
   const [partySize, setPartySize] = useState("2");
   
   const [showTableDialog, setShowTableDialog] = useState(false);

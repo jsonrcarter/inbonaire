@@ -34,7 +34,7 @@ export default function TranslationToggle({
     translationStats 
   } = useTranslation();
   
-  const { currentLanguage, changeLanguage } = useLanguage();
+  const { language: currentLanguage, setLanguage: changeLanguage } = useLanguage();
 
   const currentLangInfo = TRANSLATION_LANGUAGES[currentLanguage as keyof typeof TRANSLATION_LANGUAGES];
 

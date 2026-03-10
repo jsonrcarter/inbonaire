@@ -170,6 +170,21 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Service image upload**: Service edit form now includes an `imageUrl` field with text input and live image preview.
 -   **Booking status authorization**: Both `PATCH /api/bookings/:id/status` and `PUT /api/bookings/:id/status` now verify the authenticated user owns the business associated with the booking (or is admin/superadmin).
 
+### Fourth Full Audit — Runtime Error Fixes (Wave 5)
+-   **BusinessManagementTab crash fixed**: Added `useAuth()` hook to `BusinessManagementTab` in admin-dashboard-page.tsx. `user` was referenced but not defined in the component scope — caused ReferenceError crash when navigating to admin Businesses tab.
+-   **Store icon import added**: `service-layout.tsx` used `<Store>` icon without importing it from lucide-react. Added to imports.
+-   **availableRentals → rentalListings**: `service-layout.tsx` referenced undefined `availableRentals` variable. Changed to use `rentalListings` (the actual query variable).
+-   **POS customerAddress state added**: `restaurant-pos.tsx` called `setCustomerAddress("")` but never declared the state. Added `useState` for `customerAddress`.
+-   **QrCode import fixed**: `restaurant-pos.tsx` imported `QrCode as QrCodeIcon` but used `QrCode` everywhere. Fixed import to use `QrCode` directly.
+-   **Loader2 imports added**: Missing `Loader2` icon import in `service-appointment.tsx` and `customer-profile-lookup.tsx`.
+-   **Duplicate Loader2 import removed**: `customer-profile-lookup.tsx` had `Loader2` imported twice in the same destructure.
+-   **accountNumber → profileNumber**: `customer-profile-lookup.tsx` referenced undefined `accountNumber` in button disabled check. Changed to `profileNumber` (the actual state variable).
+-   **GalleryContent translation hook**: `restaurant-layout.tsx` `GalleryContent` component used `t()` without calling `useLanguage()`. Added hook.
+-   **Translation toggle destructuring fixed**: `translation-toggle.tsx` used `currentLanguage`/`changeLanguage` but context exports `language`/`setLanguage`. Fixed with alias destructuring.
+-   **react-error-boundary installed**: `performance-optimized-layout.tsx` imported `react-error-boundary` but the package wasn't installed.
+-   **Rental tables imported in storage**: `server/storage.ts` used `rentalListings` and `rentalBookings` tables but never imported them from schema. Added imports — fixes "rentalListings is not defined" runtime crash.
+-   **Menu search crash fixed**: `GET /api/menu-items/search` crashed with "Cannot convert undefined or null to object" because the select referenced `menuItems.category` which doesn't exist on the table. Removed invalid field. Also added `sql` import from drizzle-orm.
+
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services and poster generation.

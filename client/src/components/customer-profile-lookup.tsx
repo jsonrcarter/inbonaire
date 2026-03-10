@@ -9,13 +9,13 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   QrCode, 
   Hash, 
-  User, 
+  User,
+  Loader2, 
   Phone, 
   Mail, 
   CheckCircle, 
   Search, 
   X, 
-  Loader2,
   Camera,
   UserCheck,
   Star
@@ -253,7 +253,7 @@ export function CustomerProfileLookup({
             
             <Button
               onClick={handleSearch}
-              disabled={lookupMutation.isPending || !accountNumber}
+              disabled={lookupMutation.isPending || !profileNumber}
             >
               {lookupMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

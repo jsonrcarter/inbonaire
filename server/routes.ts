@@ -6,7 +6,7 @@ import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count, inArray, lt, gt, gte, or, ilike, desc } from "drizzle-orm";
+import { eq, and, count, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
@@ -9967,15 +9967,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
           businessId: menuItems.businessId,
           businessName: businesses.name,
           businessType: businesses.businessType,
-          category: menuItems.category,
         })
         .from(menuItems)
         .innerJoin(businesses, eq(menuItems.businessId, businesses.id))
-        .where(or(ilike(menuItems.name, pattern), ilike(menuItems.description, pattern)))
+        .where(ilike(menuItems.name, pattern))
         .limit(40);
-      res.json(results);
-    } catch (error) {
-      logger.error('Error searching menu items:', error);
+      res.json(results ?? []);
+    } catch (error: any) {
+      logger.error('Error searching menu items:', error?.message || error);
       res.status(500).json({ error: 'Failed to search menu items' });
     }
   });

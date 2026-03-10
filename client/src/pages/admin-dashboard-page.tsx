@@ -799,6 +799,7 @@ function UserDetailsDialog({ open, onOpenChange, user }: { open: boolean, onOpen
 function BusinessManagementTab() {
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");

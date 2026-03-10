@@ -47,7 +47,8 @@ import {
   Mail,
   ExternalLink,
   Sparkles,
-  Navigation
+  Navigation,
+  Store
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -899,7 +900,7 @@ export function ServiceLayout({
 
       {/* Rental Listings Section */}
       <div className="order-10 md:order-10">
-      {availableRentals.length > 0 && (
+      {(rentalListings as any[]).length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -912,7 +913,7 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2">
-              {availableRentals.map((rental: any) => (
+              {(rentalListings as any[]).map((rental: any) => (
                 <div
                   key={rental.id}
                   className="border rounded-lg p-4 hover:shadow-md transition-shadow"

@@ -150,7 +150,9 @@ import {
   posTransactions,
   // Inventory Suppliers and Barcodes
   inventorySuppliers,
-  inventoryBarcodes
+  inventoryBarcodes,
+  rentalListings, RentalListing, InsertRentalListing,
+  rentalBookings, RentalBooking, InsertRentalBooking,
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";

@@ -171,6 +171,7 @@ function GalleryContent({ photos, selectedIndex, isOpen }: {
   selectedIndex: number,
   isOpen: boolean 
 }) {
+  const { t } = useLanguage();
   const photoRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
