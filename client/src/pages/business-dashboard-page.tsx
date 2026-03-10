@@ -85,6 +85,7 @@ import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
+import { SubscriptionManagementTab } from "@/components/business/subscription-management-tab";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
 import { Separator } from "@/components/ui/separator";
@@ -1181,7 +1182,20 @@ export default function BusinessDashboardPage() {
               </TabsContent>
 
               {/* SETTINGS TAB */}
-              <TabsContent value="settings" className="space-y-6 mt-6">
+              <TabsContent value="settings" className="mt-6">
+                <Tabs defaultValue="general">
+                  <TabsList className="mb-6">
+                    <TabsTrigger value="general" className="flex items-center gap-2">
+                      <Settings className="h-4 w-4" />
+                      General
+                    </TabsTrigger>
+                    <TabsTrigger value="subscription" className="flex items-center gap-2">
+                      <CreditCard className="h-4 w-4" />
+                      Subscription & Plan
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="general">
                 <div className="space-y-6">
                   {/* Vacation Mode Card */}
                   <Card>
@@ -1333,6 +1347,12 @@ export default function BusinessDashboardPage() {
                     </CardContent>
                   </Card>
                 </div>
+                  </TabsContent>
+
+                  <TabsContent value="subscription">
+                    <SubscriptionManagementTab businessId={businessAccount?.id} />
+                  </TabsContent>
+                </Tabs>
               </TabsContent>
             </div>
           </Tabs>
