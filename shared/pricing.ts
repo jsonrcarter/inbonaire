@@ -51,7 +51,7 @@ export const PRICING = {
       platformFeeTiers: [
         { maxSubtotal: 14.99, percent: 8.0 },
         { maxSubtotal: 39.99, percent: 7.5 },
-        { maxSubtotal: Infinity, percent: 6.0 }
+        { maxSubtotal: Infinity, percent: 6.5 }
       ] as const,
       consumerServiceFee: [
         { maxSubtotal: 14.99, fee: 0.50 },

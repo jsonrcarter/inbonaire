@@ -18187,7 +18187,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         'Platform Fee (Business Pays):,3-tier bracket',
         'Under $15:,8%',
         '$15 - $39.99:,7.5%',
-        '$40+:,6%',
+        '$40+:,6.5%',
         '',
         'Consumer Service Fee (Consumer Pays):',
         'Under $15:,$0.50',

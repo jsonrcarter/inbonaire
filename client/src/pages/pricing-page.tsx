@@ -76,7 +76,7 @@ export default function PricingPage() {
                   <ul className="space-y-2 text-sm text-muted-foreground">
                     <li>• Under $15: <span className="font-bold text-foreground">8%</span></li>
                     <li>• $15 – $39.99: <span className="font-bold text-foreground">7.5%</span></li>
-                    <li>• $40+: <span className="font-bold text-foreground">6%</span></li>
+                    <li>• $40+: <span className="font-bold text-foreground">6.5%</span></li>
                   </ul>
                 </div>
                 <div className="pt-4 border-t">

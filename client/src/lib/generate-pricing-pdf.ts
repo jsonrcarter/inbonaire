@@ -55,7 +55,7 @@ export function generatePricingPDF() {
   addLine('Platform Fee (Paid by Business, Deducted from Payout):', 5);
   addLine('• Under $15: 8%', 10);
   addLine('• $15 – $39.99: 7.5%', 10);
-  addLine('• $40+: 6%', 10);
+  addLine('• $40+: 6.5%', 10);
   yPosition += 3;
   addLine('Consumer Service Fee (Added to Customer Checkout):', 5);
   addLine('• Under $15: +$0.50', 10);
