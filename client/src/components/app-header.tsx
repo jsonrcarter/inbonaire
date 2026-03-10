@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -387,19 +387,57 @@ export function AppHeader({
             </Button>
           )}
 
-          {/* Menu button */}
+          <ThemeToggle />
+
+          {/* Profile avatar — triggers the combined nav + profile dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button 
-                variant="ghost" 
+              <Button
+                variant="ghost"
                 size="sm"
-                className="text-foreground hover:bg-accent h-8 w-8 p-0"
+                className="p-0 h-8 w-8 rounded-full"
+                data-testid="button-profile-avatar"
               >
-                <Menu className="h-4 w-4" />
+                <Avatar className="h-8 w-8">
+                  {user ? (
+                    <>
+                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                    </>
+                  ) : (
+                    <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                  )}
+                </Avatar>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              {/* Navigation items for all users */}
+
+            <DropdownMenuContent align="end" className="w-64">
+              {/* Profile header — tapping goes to dashboard */}
+              {user && (
+                <>
+                  <div
+                    className="flex flex-col items-center gap-2 px-4 py-4 cursor-pointer hover:bg-muted/40 rounded-t-md transition-colors"
+                    onClick={() => user.role === 'BUSINESS' ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}
+                    data-testid="dropdown-profile-header"
+                  >
+                    <Avatar className="h-16 w-16 ring-2 ring-primary/20">
+                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                      <AvatarFallback className="text-xl">{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                    </Avatar>
+                    <div className="text-center">
+                      <p className="font-semibold text-sm leading-tight">
+                        {(user as any).displayName || user.username}
+                      </p>
+                      {(user as any).displayName && (
+                        <p className="text-xs text-muted-foreground">@{user.username}</p>
+                      )}
+                    </div>
+                  </div>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              {/* Navigation items */}
               <DropdownMenuItem onClick={() => navigate('/')}>
                 <Home className="h-4 w-4 mr-2" />
                 {t('navigation.home')}
@@ -422,8 +460,7 @@ export function AppHeader({
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
-              
-              {/* Location and Language for all users */}
+
               <DropdownMenuItem onClick={() => user ? navigate('/settings/location') : setShowLocationModal(true)}>
                 <MapPin className="h-4 w-4 mr-2" />
                 {t('navigation.locationSettings', 'Location')}
@@ -432,18 +469,15 @@ export function AppHeader({
                 <Globe className="h-4 w-4 mr-2" />
                 {t('navigation.language', 'Language')}
               </DropdownMenuItem>
-
-              {/* Help & Support - available to all users */}
               <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
                 {t('navigation.helpSupport', 'Help & Support')}
               </DropdownMenuItem>
 
-              {/* Items only for logged-in users */}
               {user && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=dashboard')}>
+                  <DropdownMenuItem onClick={() => user.role === 'BUSINESS' ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}>
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {t('navigation.dashboard')}
                   </DropdownMenuItem>
@@ -456,7 +490,7 @@ export function AppHeader({
                     {t('navigation.settings')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem 
+                  <DropdownMenuItem
                     className="text-red-600 cursor-pointer"
                     onClick={() => {
                       logoutMutation.mutate(undefined, {
@@ -471,7 +505,6 @@ export function AppHeader({
                 </>
               )}
 
-              {/* Login option for logged-out users */}
               {!user && (
                 <>
                   <DropdownMenuSeparator />
@@ -483,52 +516,6 @@ export function AppHeader({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <ThemeToggle />
-          {user ? (
-            user.role === 'BUSINESS' ? (
-              /* Business user - direct navigation to business dashboard */
-              <Button
-                variant="ghost"
-                size="sm"
-                className="p-0 h-8 w-8 rounded-full"
-                onClick={() => navigate('/business-dashboard')}
-                data-testid="button-profile-avatar-business"
-              >
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                </Avatar>
-              </Button>
-            ) : (
-              /* Consumer/SuperAdmin user - direct navigation to dashboard */
-              <Button
-                variant="ghost"
-                size="sm"
-                className="p-0 h-8 w-8 rounded-full"
-                onClick={() => navigate('/profile?tab=dashboard')}
-                data-testid="button-profile-avatar"
-              >
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                </Avatar>
-              </Button>
-            )
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-0 h-8 w-8 rounded-full"
-              onClick={() => navigate('/auth')}
-            >
-              <Avatar className="h-8 w-8">
-                <AvatarFallback>
-                  <User className="h-4 w-4" />
-                </AvatarFallback>
-              </Avatar>
-            </Button>
-          )}
         </div>
       </div>
 
