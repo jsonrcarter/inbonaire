@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BellOff, BellRing, ShoppingBag, Calendar, MapPin } from 'lucide-react';
+import { BellOff, BellRing, ShoppingBag, Calendar, MapPin, Phone, Video } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 
 export function NotificationSettings() {
@@ -108,6 +108,36 @@ export function NotificationSettings() {
                 checked={preferences.nearbyOffers} 
                 onCheckedChange={(checked) => updatePreferences({ nearbyOffers: checked })} 
               />
+            </div>
+
+            <div className="pt-2 border-t">
+              <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">{t('notifications.communication', 'Communication')}</p>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Phone className="h-4 w-4 text-muted-foreground" />
+                    <Label htmlFor="callsEnabled" className="text-sm font-medium">{t('notifications.voiceCalls', 'Voice Calls')}</Label>
+                  </div>
+                  <Switch 
+                    id="callsEnabled" 
+                    checked={preferences.callsEnabled ?? true} 
+                    onCheckedChange={(checked) => updatePreferences({ callsEnabled: checked })} 
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Video className="h-4 w-4 text-muted-foreground" />
+                    <Label htmlFor="videoCallsEnabled" className="text-sm font-medium">{t('notifications.videoCalls', 'Video Calls')}</Label>
+                  </div>
+                  <Switch 
+                    id="videoCallsEnabled" 
+                    checked={preferences.videoCallsEnabled ?? true} 
+                    onCheckedChange={(checked) => updatePreferences({ videoCallsEnabled: checked })} 
+                  />
+                </div>
+              </div>
             </div>
           </div>
         ) : (

@@ -123,6 +123,8 @@ export async function updateNotificationPreferences(preferences: Partial<{
   deals: boolean;
   events: boolean;
   nearbyOffers: boolean;
+  callsEnabled: boolean;
+  videoCallsEnabled: boolean;
 }>) {
   try {
     const response = await apiRequest('PUT', '/api/notifications/preferences', preferences);

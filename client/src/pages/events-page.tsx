@@ -604,6 +604,27 @@ export default function EventsPage() {
     joinEventMutation.mutate(event.id);
   };
 
+  const unjoinEventMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      const response = await apiRequest("DELETE", `/api/events/${eventId}/join`);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: t('events.leftEvent', 'Left Event'),
+        description: t('events.noLongerAttending', 'You are no longer attending this event.'),
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t('events.leaveFailed', 'Leave Failed'),
+        description: error.message || "Failed to leave event.",
+        variant: "destructive"
+      });
+    }
+  });
+
   // Add event to wishlist mutation
   const addEventToWishlistMutation = useMutation({
     mutationFn: async (item: { itemType: string; itemId: number; itemName: string; itemPrice?: string; itemImageUrl?: string; businessId?: number }) => {
@@ -908,6 +929,19 @@ export default function EventsPage() {
                     >
                       <Ticket className="h-3 w-3 mr-1" />
                       {t('events.buy', 'Buy')} - ${event.price}
+                    </Button>
+                  ) : event.isAttending ? (
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      className="h-6 px-2 text-xs flex-1 border-green-500 text-green-600"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unjoinEventMutation.mutate(event.id);
+                      }}
+                    >
+                      <Check className="h-3 w-3 mr-1" />
+                      {t('events.attending', 'Attending')}
                     </Button>
                   ) : (
                     <Button 
@@ -1980,6 +2014,19 @@ export default function EventsPage() {
                         >
                           <Ticket className="h-4 w-4 mr-2" />
                           {t('events.buyTicket')} - ${selectedEvent.price}
+                        </Button>
+                      ) : selectedEvent.isAttending ? (
+                        <Button 
+                          className="flex-1"
+                          variant="outline"
+                          onClick={() => {
+                            setShowEventDetails(false);
+                            unjoinEventMutation.mutate(selectedEvent.id);
+                          }}
+                          disabled={unjoinEventMutation.isPending}
+                        >
+                          <Check className="h-4 w-4 mr-2" />
+                          {unjoinEventMutation.isPending ? t('events.leaving', 'Leaving...') : t('events.attending', 'Attending')}
                         </Button>
                       ) : (
                         <Button 

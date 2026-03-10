@@ -228,7 +228,7 @@ export function MyReviewsSection({ userId, isOwnProfile }: MyReviewsSectionProps
         open={!!selectedReview && !editingReview}
         onClose={() => setSelectedReview(null)}
         isOwner={isOwnProfile}
-        onEdit={isOwnProfile ? setEditingReview : undefined}
+        onEdit={isOwnProfile ? (review: any) => setEditingReview(review) : undefined}
         onDelete={isOwnProfile ? (id) => setDeletingReviewId(id) : undefined}
       />
 

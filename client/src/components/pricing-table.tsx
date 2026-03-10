@@ -197,11 +197,11 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
       {/* Subscription Plans Section */}
       <div>
         <h2 className="text-2xl font-bold mb-4">Subscription Plans</h2>
-        {currentSubscription && currentSubscription.subscriptionType !== 'NONE' && (
+        {currentSubscription && currentSubscription.subscriptionType && currentSubscription.subscriptionType !== ('NONE' as any) && (
           <div className="mb-4 p-4 border rounded-lg bg-muted">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold">Current Plan: {pricingData.SUBSCRIPTIONS[currentSubscription.subscriptionType]?.name}</p>
+                <p className="font-semibold">Current Plan: {currentSubscription.subscriptionType ? pricingData.SUBSCRIPTIONS[currentSubscription.subscriptionType as keyof typeof pricingData.SUBSCRIPTIONS]?.name : ''}</p>
                 {currentSubscription.isFreeTrial && (
                   <Badge variant="secondary" className="mt-1">Free Trial</Badge>
                 )}

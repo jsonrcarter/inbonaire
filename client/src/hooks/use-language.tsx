@@ -91,12 +91,12 @@ async function processPendingTranslations() {
     groupedByLanguage.set(pending.targetLanguage, group);
   });
   
-  // Process each language group separately
-  for (const [targetLanguage, group] of groupedByLanguage.entries()) {
-    const texts = group.map(p => p.text);
+  const langEntries = Array.from(groupedByLanguage.entries());
+  for (const [targetLanguage, group] of langEntries) {
+    const texts = group.map((p: { text: string; targetLanguage: string; resolve: (value: string) => void }) => p.text);
     const translations = await batchTranslate(texts, targetLanguage);
     
-    group.forEach((pending, index) => {
+    group.forEach((pending: { text: string; targetLanguage: string; resolve: (value: string) => void }, index: number) => {
       const translation = translations[index] || pending.text;
       const cacheKey = `${pending.text}:en:${targetLanguage}`;
       dynamicTranslationCache.set(cacheKey, translation);

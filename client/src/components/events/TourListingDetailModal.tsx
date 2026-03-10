@@ -256,7 +256,7 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
 
   const isAttraction = listing ? ATTRACTION_TYPES.includes(listing.listingType) : false;
   const isTour = !isAttraction;
-  const isConsumer = user?.role === 'CONSUMER' || user?.role === 'CUSTOMER';
+  const isConsumer = user?.role === 'CUSTOMER' || (user?.role as string) === 'CONSUMER';
   const IconComponent = listing ? (LISTING_TYPE_ICONS[listing.listingType] || Compass) : Compass;
   const typeLabel = listing ? (LISTING_TYPE_LABELS[listing.listingType] || listing.listingType) : '';
 

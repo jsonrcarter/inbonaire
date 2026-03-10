@@ -17,6 +17,8 @@ export interface NotificationPreferences {
   deals: boolean;
   events: boolean;
   nearbyOffers: boolean;
+  callsEnabled: boolean;
+  videoCallsEnabled: boolean;
 }
 
 export function useNotifications() {

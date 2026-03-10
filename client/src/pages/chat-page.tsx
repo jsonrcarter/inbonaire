@@ -240,6 +240,16 @@ export default function ChatPage() {
   const currentChat = chats.find(chat => chat.recipientId === selectedChat);
   const totalUnread = chats.reduce((sum, c) => sum + c.unread, 0);
 
+  const { data: callAvailability } = useQuery<{ callsEnabled: boolean; videoCallsEnabled: boolean }>({
+    queryKey: ['/api/users', selectedChat, 'call-availability'],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${selectedChat}/call-availability`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+    enabled: !!selectedChat && !!user,
+  });
+
   // ─── SIDEBAR ──────────────────────────────────────────────────────────────
   const Sidebar = () => (
     <div className="flex flex-col h-full bg-background">
@@ -516,10 +526,42 @@ export default function ChatPage() {
           </div>
 
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed" disabled title="Voice calls coming soon">
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "h-8 w-8 rounded-full",
+                callAvailability?.callsEnabled
+                  ? "text-foreground hover:text-primary hover:bg-primary/10"
+                  : "opacity-40 cursor-not-allowed"
+              )}
+              disabled={!callAvailability?.callsEnabled}
+              title={callAvailability?.callsEnabled ? "Voice call" : "Voice calls disabled by user"}
+              onClick={() => {
+                if (callAvailability?.callsEnabled) {
+                  toast({ title: 'Voice Call', description: 'Voice calling feature coming soon.' });
+                }
+              }}
+            >
               <Phone className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed" disabled title="Video calls coming soon">
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "h-8 w-8 rounded-full",
+                callAvailability?.videoCallsEnabled
+                  ? "text-foreground hover:text-primary hover:bg-primary/10"
+                  : "opacity-40 cursor-not-allowed"
+              )}
+              disabled={!callAvailability?.videoCallsEnabled}
+              title={callAvailability?.videoCallsEnabled ? "Video call" : "Video calls disabled by user"}
+              onClick={() => {
+                if (callAvailability?.videoCallsEnabled) {
+                  toast({ title: 'Video Call', description: 'Video calling feature coming soon.' });
+                }
+              }}
+            >
               <Video className="h-4 w-4" />
             </Button>
             <Button

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, count, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -816,10 +816,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(businesses.isPremium, true));
 
       res.json({
-        activeAds: activeAdsCount[0].count,
-        activeDeals: activeDealsCount[0].count,
-        totalCreditsDistributed: totalCreditsResult[0].total || "0",
-        premiumBusinessCount: premiumCount[0].count,
+        activeAds: activeAdsCount[0]?.count ?? 0,
+        activeDeals: activeDealsCount[0]?.count ?? 0,
+        totalCreditsDistributed: totalCreditsResult[0]?.total ?? "0",
+        premiumBusinessCount: premiumCount[0]?.count ?? 0,
       });
     } catch (error) {
       console.error("Error fetching admin ads stats:", error);
@@ -855,7 +855,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/deals/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+  app.delete("/api/admin/deals/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const dealId = parseInt(req.params.id);
       await db.delete(deals).where(eq(deals.id, dealId));
@@ -894,7 +894,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/happy-hours/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+  app.delete("/api/admin/happy-hours/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const hhId = parseInt(req.params.id);
       await db.delete(happyHourListings).where(eq(happyHourListings.id, hhId));
@@ -3300,10 +3300,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const category = req.query.category as string;
       const events = await storage.getEvents();
 
-      // Filter events by category if specified
       const filteredEvents = category
         ? events.filter(event => event.category === category)
         : events;
+
+      const userId = (req as any).user?.id;
+      if (userId) {
+        const attendeeRows = await db.select().from(eventAttendees).where(eq(eventAttendees.userId, userId));
+        const attendingIds = new Set(attendeeRows.map(a => a.eventId));
+        const eventsWithAttendance = filteredEvents.map(e => ({
+          ...e,
+          isAttending: attendingIds.has(e.id),
+        }));
+        return res.json(eventsWithAttendance);
+      }
 
       res.json(filteredEvents);
     } catch (error) {
@@ -3748,6 +3758,29 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error("Error joining event:", error);
       res.status(500).json({ message: "Failed to join event" });
+    }
+  });
+
+  app.delete("/api/events/:eventId/join", authMiddleware, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const userId = req.user!.id;
+
+      const existing = await db.select().from(eventAttendees)
+        .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, userId)))
+        .limit(1);
+
+      if (existing.length === 0) {
+        return res.status(400).json({ message: "You are not attending this event" });
+      }
+
+      await db.delete(eventAttendees)
+        .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, userId)));
+
+      res.json({ message: "Successfully left event", eventId });
+    } catch (error) {
+      console.error("Error leaving event:", error);
+      res.status(500).json({ message: "Failed to leave event" });
     }
   });
 
@@ -5997,15 +6030,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Get ALL tour listings for admin management (admin/superadmin/support only)
-  app.get("/api/admin/tour-listings", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "You must be logged in" });
-    }
+  app.get("/api/admin/tour-listings", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
-      if (!isAdmin) {
-        return res.status(403).json({ message: "Admin access required" });
-      }
       const listings = await storage.getTourListings(false);
       res.json(listings);
     } catch (error) {
@@ -6385,13 +6411,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
 
     try {
-      const { deals, events, nearbyOffers } = req.body;
+      const { deals, events, nearbyOffers, callsEnabled, videoCallsEnabled } = req.body;
 
-      // Validate preferences
-      const validPreferences: Partial<{ deals: boolean, events: boolean, nearbyOffers: boolean }> = {};
+      const validPreferences: Partial<{ deals: boolean, events: boolean, nearbyOffers: boolean, callsEnabled: boolean, videoCallsEnabled: boolean }> = {};
       if (typeof deals === 'boolean') validPreferences.deals = deals;
       if (typeof events === 'boolean') validPreferences.events = events;
       if (typeof nearbyOffers === 'boolean') validPreferences.nearbyOffers = nearbyOffers;
+      if (typeof callsEnabled === 'boolean') validPreferences.callsEnabled = callsEnabled;
+      if (typeof videoCallsEnabled === 'boolean') validPreferences.videoCallsEnabled = videoCallsEnabled;
 
       const updatedPreferences = await storage.updateNotificationPreferences(req.user.id, validPreferences);
 
@@ -6402,7 +6429,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get the VAPID public key for push notification subscription
+  app.get("/api/users/:id/call-availability", authMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+      const prefs = await storage.getNotificationPreferences(userId);
+      res.json({
+        callsEnabled: prefs?.callsEnabled ?? true,
+        videoCallsEnabled: prefs?.videoCallsEnabled ?? true
+      });
+    } catch (error) {
+      console.error("Error fetching call availability:", error);
+      res.status(500).json({ error: 'Failed to fetch call availability' });
+    }
+  });
+
   app.get("/api/notifications/vapid-public-key", (req, res) => {
     res.json({ publicKey: getVapidPublicKey() });
   });
@@ -13214,7 +13255,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
               senderId: req.user!.id,
               recipientId: owner.id,
               content: message,
-              messageType: 'TEXT',
+              messageType: 'SYSTEM',
               isRead: false
             });
             results.successful++;
@@ -14862,13 +14903,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const userId = parseInt(req.params.id);
       const { role } = req.body;
 
-      if (!['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN'].includes(role)) {
+      if (!['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(role)) {
         return res.status(400).json({ error: 'Invalid role' });
       }
 
-      // Only SUPERADMIN can promote to ADMIN
-      if (role === 'ADMIN' && req.user!.role !== 'SUPERADMIN') {
-        return res.status(403).json({ error: 'Only superadmins can promote to admin' });
+      if ((role === 'ADMIN' || role === 'SUPERADMIN' || role === 'SUPPORT') && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ error: 'Only superadmins can promote to admin, superadmin, or support' });
       }
 
       const updated = await storage.updateUser(userId, { role });
@@ -15007,7 +15047,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.delete('/api/admin/businesses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+  app.delete('/api/admin/businesses/:id', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });

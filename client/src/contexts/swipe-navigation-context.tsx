@@ -11,7 +11,7 @@ interface SwipeNavigationContextType {
   animationProgress: number;
 }
 
-const SwipeNavigationContext = createContext<SwipeNavigationContextType | undefined>(undefined);
+export const SwipeNavigationContext = createContext<SwipeNavigationContextType | undefined>(undefined);
 
 interface SwipeNavigationProviderProps {
   children: ReactNode;

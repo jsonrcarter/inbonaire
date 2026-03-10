@@ -227,3 +227,17 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Wallet transaction types fixed**: Changed invalid enum values (`ORDER_PAYMENT`, `DEBIT`, `MONEY_REQUEST`) to valid `wallet_transaction_type` enum values (`PAYMENT`, `HOLD`).
 -   **Booking date validation**: `startTime`/`endTime` properly converted from string to Date objects with validation.
 -   **operatingHours format handling**: Available-slots endpoint handles all three formats (array, string-object, nested-object).
+
+### Sixth Audit — Server + UI Fixes (Wave 8)
+-   **Cache-Control headers**: `vite.ts` now sends `Cache-Control: no-cache, no-store, must-revalidate` on HTML responses (both dev and prod) to prevent stale content.
+-   **Missing DatabaseStorage methods**: Added `getWalletBalances`, `getRecentTransactions`, `getActivityLog`, `getUserChallengeParticipations` to `DatabaseStorage`.
+-   **RBAC fixes**: Tour-listings endpoint now requires `authMiddleware + rbacMiddleware(['ADMIN','SUPERADMIN','SUPPORT'])`. ADMIN can now delete deals/happy-hours/businesses. SUPERADMIN can promote users to any role including SUPERADMIN/SUPPORT.
+-   **Broadcast "inBonaire"**: All SUPERADMIN sender messages display as "inBonaire" in chat (enforced in `getMessagesByRecipient` storage method). Broadcast messageType set to SYSTEM.
+-   **Call/Video preferences**: `notification_preferences` table has `calls_enabled` and `video_calls_enabled` boolean columns. PUT preferences endpoint updates them. GET `/api/users/:id/call-availability` returns call availability.
+-   **Chat call/video toggles**: Chat page header phone/video buttons now dynamically enable/disable based on recipient's call-availability API. Tooltip shows status.
+-   **Event unjoin**: DELETE `/api/events/:eventId/join` endpoint added. GET `/api/events` now includes `isAttending` boolean for logged-in users. Frontend shows "Attending" button (with unjoin action) when user has joined a free event.
+-   **Menu photo optional**: Menu item image upload is no longer required — validation removed, label updated to "(optional)".
+-   **Full Financial Report SPA fix**: "Full Financial Report" button uses `setLocation` (wouter) instead of `window.location.href` — no page reload.
+-   **Recent Orders View button**: Eye button on recent orders in BusinessAnalyticsTab now navigates to the 'orders' tab (was incorrectly going to 'engagement').
+-   **Ads stats null-safety**: `/api/admin/ads/stats` endpoint no longer crashes on null ad data.
+-   **Business dashboard schema**: Added `chefName`, `chefBio`, `chefPhotoUrl`, `cuisineCategories` to businesses table; `businessType` to business_accounts table.

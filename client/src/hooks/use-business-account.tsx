@@ -10,15 +10,31 @@ export interface Business {
   website: string | null;
   email: string | null;
   imageUrl: string | null;
+  logoUrl: string | null;
   businessType: "RESTAURANT" | "SHOP" | "SERVICE";
   isPremium: boolean | null;
   createdAt: Date | null;
+  chefName: string | null;
+  chefBio: string | null;
+  chefPhotoUrl: string | null;
+  cuisineCategories: string[] | null;
+  operatingHours: Record<string, any> | null;
+  videoEnabled: boolean | null;
+  videoUrl: string | null;
+  payoutConnected: boolean | null;
+  taxRate: string | null;
+  galleryImages: string[] | null;
+  managerName: string | null;
+  managerBio: string | null;
+  managerPhotoUrl: string | null;
+  [key: string]: any;
 }
 
 export interface BusinessAccount {
   id: number;
   userId: number;
   businessId: number;
+  businessType: string | null;
   acceptsOrders: boolean | null;
   minOrderAmount: string | null;
   bankName: string | null;
@@ -28,6 +44,7 @@ export interface BusinessAccount {
   subscriptionExpiresAt: Date | null;
   createdAt: Date | null;
   updatedAt: Date | null;
+  [key: string]: any;
 }
 
 interface BusinessAccountData {

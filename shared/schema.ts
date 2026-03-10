@@ -228,6 +228,14 @@ export const businesses = pgTable("businesses", {
   managerName: text("manager_name"),
   managerBio: text("manager_bio"),
   managerPhotoUrl: text("manager_photo_url"),
+
+  // Chef info (restaurant-specific)
+  chefName: text("chef_name"),
+  chefBio: text("chef_bio"),
+  chefPhotoUrl: text("chef_photo_url"),
+
+  // Cuisine categories
+  cuisineCategories: text("cuisine_categories").array(),
   
   // Gallery
   galleryImages: text("gallery_images").array(),
@@ -577,6 +585,8 @@ export const notificationPreferences = pgTable("notification_preferences", {
   orderStatus: boolean("order_status").default(true),
   pushEnabled: boolean("push_enabled").default(true),
   emailEnabled: boolean("email_enabled").default(true),
+  callsEnabled: boolean("calls_enabled").default(true),
+  videoCallsEnabled: boolean("video_calls_enabled").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1089,6 +1099,7 @@ export const businessAccounts = pgTable("business_accounts", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().unique(),
   businessId: integer("business_id").notNull().unique(),
+  businessType: text("business_type"),
   bankName: text("bank_name"),
   accountNumber: text("account_number"),
   routingNumber: text("routing_number"),

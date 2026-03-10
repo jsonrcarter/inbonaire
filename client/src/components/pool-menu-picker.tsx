@@ -98,9 +98,7 @@ export function PoolMenuPicker({
     mutationFn: async (item: SelectedItem) => {
       const sizeLabel = item.size === 'regular' ? '' : ` (${item.size.charAt(0).toUpperCase() + item.size.slice(1)})`;
       const price = item.prices[item.size];
-      const response = await apiRequest(`/api/pool-shares/${poolId}/items`, {
-        method: 'POST',
-        body: JSON.stringify({
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/items`, {
           menuItemId: item.menuItemId,
           itemName: `${item.name}${sizeLabel}`,
           itemPrice: price,
@@ -108,8 +106,6 @@ export function PoolMenuPicker({
           specialInstructions: item.specialInstructions || null,
           size: item.size,
           itemImageUrl: item.imageUrl
-        }),
-        headers: { 'Content-Type': 'application/json' }
       });
       return response.json();
     },
@@ -179,7 +175,7 @@ export function PoolMenuPicker({
 
   const uniqueCategories = categories.length > 0
     ? categories
-    : [...new Map(menuItems.map((item: any) => [item.categoryId, { id: item.categoryId, name: item.categoryName || 'Uncategorized' }])).values()];
+    : Array.from(new Map(menuItems.map((item: any) => [item.categoryId, { id: item.categoryId, name: item.categoryName || 'Uncategorized' }])).values());
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

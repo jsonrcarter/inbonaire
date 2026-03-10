@@ -81,7 +81,7 @@ export function ProductShareButton({
     window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodedUrl}`, '_blank');
   };
   
-  if (navigator.share) {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     return (
       <Button
         variant="ghost"

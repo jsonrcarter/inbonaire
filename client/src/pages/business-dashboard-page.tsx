@@ -106,6 +106,7 @@ interface BusinessCreditInfo {
 
 function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
   const { t } = useLanguage();
+  const [, setLocation] = useLocation();
   const { data: orders = [] } = useQuery<any[]>({
     queryKey: ['/api/business/orders', businessId],
     queryFn: async () => {
@@ -305,7 +306,7 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
             <Button
               size="sm"
               className="flex-1 gap-2"
-              onClick={() => { window.location.href = '/business/analytics'; }}
+              onClick={() => { setLocation('/business/analytics'); }}
             >
               <BarChart3 className="h-4 w-4" />
               Full Financial Report
@@ -391,7 +392,7 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
                           className="h-8 w-8 p-0"
                           onClick={() => {
                             if (onNavigateTab) {
-                              onNavigateTab('engagement');
+                              onNavigateTab('orders');
                             }
                           }}
                         >
@@ -1064,7 +1065,7 @@ export default function BusinessDashboardPage() {
                           <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
                           <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noPhotosYet', 'No Photos Yet')}</h3>
                           <p className="text-muted-foreground mb-4">{t('business.dashboard.uploadPhotosShowcase', 'Upload photos to showcase your business')}</p>
-                          <Button variant="outline" onClick={() => setActiveTab("media")}>
+                          <Button variant="outline" onClick={() => { const el = document.querySelector('[data-value="upload"]') as HTMLElement; if (el) el.click(); }}>
                             <Upload className="h-4 w-4 mr-2" />
                             {t('business.dashboard.uploadPhotos', 'Upload Photos')}
                           </Button>

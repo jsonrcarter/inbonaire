@@ -121,7 +121,7 @@ function SlideInPopup({
   notification: SlideInNotification; 
   isAnimatingOut: boolean;
   onAnimationEnd: () => void;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
 }) {
   const IconComponent = notification.icon ? NOTIFICATION_ICONS[notification.icon] : Bell;
   
@@ -252,8 +252,8 @@ export function NotificationProvider({
     });
   }, []);
   
-  const handleClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleClick = useCallback((e?: React.MouseEvent) => {
+    e?.stopPropagation();
     clearDismissTimer();
     dispatch({ type: 'START_EXIT' });
   }, [clearDismissTimer]);

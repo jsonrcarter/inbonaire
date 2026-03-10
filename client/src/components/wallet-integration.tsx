@@ -169,8 +169,8 @@ export function WalletIntegration({
 
   // Update balance when wallet data changes
   useEffect(() => {
-    if (walletData && 'balance' in walletData) {
-      setBalance(walletData.balance as number);
+    if (walletData && typeof walletData === 'object' && walletData !== null && 'balance' in (walletData as Record<string, unknown>)) {
+      setBalance((walletData as any).balance as number);
     }
   }, [walletData]);
 

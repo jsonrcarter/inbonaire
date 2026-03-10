@@ -64,7 +64,7 @@ interface TourListing {
   isPaused: boolean;
   costPerDay: string;
   totalCost: string;
-  monthlyFee?: string;
+  monthlyFee: string;
   createdAt: string;
 }
 
@@ -399,7 +399,7 @@ export function ToursAttractionsTab() {
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'SUPPORT';
   const isFounder = user?.id === 1;
   const hasActiveBusiness = userBusinesses && userBusinesses.length > 0;
-  const isTourBusiness = user?.businessType === 'TOUR' || (userBusinesses?.some(b => b.businessType === 'TOUR'));
+  const isTourBusiness = (user as any)?.businessType === 'TOUR' || (userBusinesses?.some((b: any) => b.businessType === 'TOUR'));
   
   const canAddListing = isAdmin || isFounder || isTourBusiness || hasActiveBusiness;
 

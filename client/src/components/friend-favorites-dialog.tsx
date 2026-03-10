@@ -105,8 +105,8 @@ export function FriendFavoritesDialog({ friend, open, onOpenChange }: FriendFavo
 
   // Get unique categories
   const categories = React.useMemo(() => {
-    const cats = Array.from(new Set(favorites.map((f: FriendFavorite) => f.category)));
-    return ['all', ...cats];
+    const cats = Array.from(new Set(favorites.map((f: FriendFavorite) => f.category as string)));
+    return ['all', ...cats] as string[];
   }, [favorites]);
 
   const handleGiftFavorite = async () => {
@@ -197,7 +197,7 @@ export function FriendFavoritesDialog({ friend, open, onOpenChange }: FriendFavo
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map(category => (
+                {categories.map((category: string) => (
                   <SelectItem key={category} value={category}>
                     <div className="flex items-center gap-2">
                       {category !== 'all' && getCategoryIcon(category)}

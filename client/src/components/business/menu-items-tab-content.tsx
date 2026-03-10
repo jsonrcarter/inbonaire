@@ -408,11 +408,6 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       return;
     }
 
-    if (!imageFile && !values.imageUrl) {
-      toast({ title: t('common.error', 'Error'), description: t('business.menu.uploadImage', 'Please upload an image for your menu item'), variant: "destructive" });
-      return;
-    }
-
     let imageUrl = values.imageUrl;
     
     if (imageFile) {
@@ -625,7 +620,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               </div>
             )}
           </div>
-          <FormDescription className="text-xs">{t('business.menu.uploadImageRequired', 'Upload an image for your menu item (required)')}</FormDescription>
+          <FormDescription className="text-xs">{t('business.menu.uploadImageOptional', 'Upload an image for your menu item (optional)')}</FormDescription>
         </div>
 
         {/* Category - Dynamic from business custom categories */}

@@ -21,8 +21,9 @@ async function flushBatch() {
     grouped.set(key, group);
   });
 
-  for (const [, group] of grouped) {
-    const texts = group.map(g => g.text);
+  const groupEntries = Array.from(grouped.values());
+  for (const group of groupEntries) {
+    const texts = group.map((g: { text: string; targetLanguage: string; context?: string; resolve: (v: string) => void }) => g.text);
     const { targetLanguage, context } = group[0];
     try {
       const res = await fetch('/api/translate', {
@@ -33,17 +34,17 @@ async function flushBatch() {
       if (res.ok) {
         const data = await res.json();
         const translations = data.translations || texts;
-        group.forEach((item, i) => {
+        group.forEach((item: { text: string; targetLanguage: string; context?: string; resolve: (v: string) => void }, i: number) => {
           const translated = translations[i] || item.text;
           const cacheKey = `${item.text}::${targetLanguage}::${item.context || ''}`;
           translationCache.set(cacheKey, translated);
           item.resolve(translated);
         });
       } else {
-        group.forEach(item => item.resolve(item.text));
+        group.forEach((item: { text: string; resolve: (v: string) => void }) => item.resolve(item.text));
       }
     } catch {
-      group.forEach(item => item.resolve(item.text));
+      group.forEach((item: { text: string; resolve: (v: string) => void }) => item.resolve(item.text));
     }
   }
 }

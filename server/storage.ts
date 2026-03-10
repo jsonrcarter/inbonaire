@@ -8318,7 +8318,7 @@ export class DatabaseStorage implements IStorage {
       if (msg.senderId) {
         const sender = await this.getUser(msg.senderId);
         if (sender) {
-          senderName = sender.fullName || sender.username || 'User';
+          senderName = sender.role === 'SUPERADMIN' ? 'inBonaire' : (sender.fullName || sender.username || 'User');
         }
       }
       
@@ -10842,6 +10842,53 @@ export class DatabaseStorage implements IStorage {
     await db.delete(inventoryItems)
       .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
     return true;
+  }
+
+  async getWalletBalances(limit?: number, offset?: number): Promise<any[]> {
+    let query = db.select({
+      userId: users.id,
+      username: users.username,
+      walletBalance: users.walletBalance
+    })
+    .from(users)
+    .where(sql`CAST(${users.walletBalance} AS DECIMAL) > 0`)
+    .orderBy(desc(users.walletBalance));
+
+    if (limit) query = query.limit(limit) as any;
+    if (offset) query = query.offset(offset) as any;
+
+    return query;
+  }
+
+  async getRecentTransactions(limit: number = 50): Promise<any[]> {
+    return await db.select({
+      id: walletTransactions.id,
+      userId: walletTransactions.userId,
+      amount: walletTransactions.amount,
+      type: walletTransactions.type,
+      description: walletTransactions.description,
+      balanceBefore: walletTransactions.balanceBefore,
+      balanceAfter: walletTransactions.balanceAfter,
+      createdAt: walletTransactions.createdAt,
+      username: users.username
+    })
+    .from(walletTransactions)
+    .leftJoin(users, eq(walletTransactions.userId, users.id))
+    .orderBy(desc(walletTransactions.createdAt))
+    .limit(limit);
+  }
+
+  async getActivityLog(limit: number = 100, offset: number = 0): Promise<any[]> {
+    return await db.select().from(adminActivityLog)
+      .orderBy(desc(adminActivityLog.createdAt))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]> {
+    return await db.select().from(challengeParticipations)
+      .where(eq(challengeParticipations.userId, userId))
+      .orderBy(desc(challengeParticipations.joinedAt));
   }
 }
 
