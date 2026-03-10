@@ -58,6 +58,7 @@ import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { PayoutAccountCard } from "@/components/business/payout-account-card";
+import { Link } from "wouter";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -920,6 +921,25 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               payoutConnected={business?.payoutConnected || false}
               maskedAccountNumber={businessAccount?.accountNumber}
             />
+
+            {/* Pricing */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-5 w-5 text-primary" />
+                  <CardTitle>Pricing & Fees</CardTitle>
+                </div>
+                <CardDescription>View platform fees, subscription costs, and advertising rates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link href="/pricing">
+                  <Button variant="outline" className="w-full justify-start">
+                    <DollarSign className="h-4 w-4 mr-2" />
+                    View Pricing Guide
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
 
             {/* Session Management */}
             <Card>

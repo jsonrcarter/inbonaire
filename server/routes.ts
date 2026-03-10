@@ -827,6 +827,134 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin: all deals (special offers) platform-wide
+  app.get("/api/admin/deals", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const allDeals = await db
+        .select({
+          id: deals.id,
+          title: deals.title,
+          description: deals.description,
+          discountType: deals.discountType,
+          discountValue: deals.discountValue,
+          isActive: deals.isActive,
+          durationDays: deals.durationDays,
+          totalCost: deals.totalCost,
+          businessId: deals.businessId,
+          businessName: businesses.name,
+          createdAt: deals.createdAt,
+        })
+        .from(deals)
+        .leftJoin(businesses, eq(deals.businessId, businesses.id))
+        .orderBy(desc(deals.createdAt))
+        .limit(200);
+      res.json(allDeals);
+    } catch (error) {
+      console.error("Error fetching admin deals:", error);
+      res.status(500).json({ message: "Failed to fetch deals" });
+    }
+  });
+
+  app.delete("/api/admin/deals/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const dealId = parseInt(req.params.id);
+      await db.delete(deals).where(eq(deals.id, dealId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting deal:", error);
+      res.status(500).json({ message: "Failed to delete deal" });
+    }
+  });
+
+  // Admin: all happy hour listings platform-wide
+  app.get("/api/admin/happy-hours", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const allHH = await db
+        .select({
+          id: happyHourListings.id,
+          title: happyHourListings.title,
+          description: happyHourListings.description,
+          dayOfWeek: happyHourListings.dayOfWeek,
+          startTime: happyHourListings.startTime,
+          endTime: happyHourListings.endTime,
+          discountPercentage: happyHourListings.discountPercentage,
+          isActive: happyHourListings.isActive,
+          businessId: happyHourListings.businessId,
+          businessName: businesses.name,
+          createdAt: happyHourListings.createdAt,
+        })
+        .from(happyHourListings)
+        .leftJoin(businesses, eq(happyHourListings.businessId, businesses.id))
+        .orderBy(desc(happyHourListings.createdAt))
+        .limit(200);
+      res.json(allHH);
+    } catch (error) {
+      console.error("Error fetching admin happy hours:", error);
+      res.status(500).json({ message: "Failed to fetch happy hours" });
+    }
+  });
+
+  app.delete("/api/admin/happy-hours/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const hhId = parseInt(req.params.id);
+      await db.delete(happyHourListings).where(eq(happyHourListings.id, hhId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting happy hour:", error);
+      res.status(500).json({ message: "Failed to delete happy hour" });
+    }
+  });
+
+  // Admin: all events platform-wide
+  app.get("/api/admin/events", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const allEvents = await storage.getEvents();
+      res.json(allEvents);
+    } catch (error) {
+      console.error("Error fetching admin events:", error);
+      res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  app.delete("/api/admin/events/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      await storage.deleteEvent(eventId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ message: "Failed to delete event" });
+    }
+  });
+
+  // Admin: all rental listings platform-wide
+  app.get("/api/admin/rental-listings", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const allRentals = await db
+        .select({
+          id: rentalListings.id,
+          itemName: rentalListings.itemName,
+          description: rentalListings.description,
+          category: rentalListings.category,
+          dailyRate: rentalListings.dailyRate,
+          weeklyRate: rentalListings.weeklyRate,
+          isAvailable: rentalListings.isAvailable,
+          photos: rentalListings.photos,
+          businessId: rentalListings.businessId,
+          businessName: businesses.name,
+          createdAt: rentalListings.createdAt,
+        })
+        .from(rentalListings)
+        .leftJoin(businesses, eq(rentalListings.businessId, businesses.id))
+        .orderBy(desc(rentalListings.createdAt))
+        .limit(200);
+      res.json(allRentals);
+    } catch (error) {
+      console.error("Error fetching admin rental listings:", error);
+      res.status(500).json({ message: "Failed to fetch rental listings" });
+    }
+  });
+
   // User profile update endpoint (displayName, bio, banner image)
   app.get("/api/messages/unread-count", authMiddleware, async (req, res) => {
     try {

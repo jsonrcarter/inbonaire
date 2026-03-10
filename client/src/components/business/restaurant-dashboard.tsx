@@ -65,6 +65,7 @@ import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-ma
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
 import { PayoutAccountCard } from "@/components/business/payout-account-card";
+import { Link } from "wouter";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { AdsTab } from "./ads-tab";
 import { 
@@ -981,6 +982,24 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               payoutConnected={business?.payoutConnected || false}
               maskedAccountNumber={businessAccount?.accountNumber}
             />
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-5 w-5 text-primary" />
+                  <CardTitle>Pricing & Fees</CardTitle>
+                </div>
+                <CardDescription>View platform fees, subscription costs, and advertising rates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link href="/pricing">
+                  <Button variant="outline" className="w-full justify-start">
+                    <DollarSign className="h-4 w-4 mr-2" />
+                    View Pricing Guide
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader>

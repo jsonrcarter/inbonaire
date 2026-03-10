@@ -93,6 +93,7 @@ import { ShoppingCart, Car, Ticket, Key, Megaphone } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
 import { PayoutAccountCard } from "@/components/business/payout-account-card";
+import { Link } from "wouter";
 
 interface ServiceDashboardProps {
   businessAccount: any;
@@ -1130,6 +1131,24 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               payoutConnected={business?.payoutConnected || false}
               maskedAccountNumber={businessAccount?.accountNumber}
             />
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-5 w-5 text-primary" />
+                  <CardTitle>Pricing & Fees</CardTitle>
+                </div>
+                <CardDescription>View platform fees, subscription costs, and advertising rates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link href="/pricing">
+                  <Button variant="outline" className="w-full justify-start">
+                    <DollarSign className="h-4 w-4 mr-2" />
+                    View Pricing Guide
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader>

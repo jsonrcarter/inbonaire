@@ -56,6 +56,7 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag } from "lucide-react";
+import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 
 interface AdminUser {
   id: number;
@@ -339,7 +340,7 @@ export default function AdminDashboardPage() {
           )}
 
           <TabsContent value="ads">
-            <AdsManagementTab />
+            <AdminAdsManagement />
           </TabsContent>
 
           <TabsContent value="financial">
