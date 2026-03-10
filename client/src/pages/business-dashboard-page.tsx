@@ -57,8 +57,11 @@ import {
   QrCode,
   Download,
   Copy,
-  Loader2
+  Loader2,
+  FileSpreadsheet,
+  Percent
 } from "lucide-react";
+import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { BusinessUpload } from "@/components/business/business-upload";
@@ -112,10 +115,63 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
     enabled: !!businessId
   });
 
-  const totalRevenue = orders.reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+  const totalGrossSales = orders.reduce((sum: number, o: any) => sum + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0);
+  const totalTaxCollected = orders.reduce((sum: number, o: any) => sum + (Number(o.taxAmount) || 0), 0);
+  const totalPlatformFees = orders.reduce((sum: number, o: any) => {
+    const gross = Number(o.subtotal) || Number(o.totalAmount) || 0;
+    const pct = getPlatformFeePercent(gross);
+    return sum + (gross * pct / 100);
+  }, 0);
+  const totalNetEarnings = totalGrossSales - totalPlatformFees;
   const totalOrders = orders.length;
-  const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+  const avgOrderValue = totalOrders > 0 ? totalGrossSales / totalOrders : 0;
   const customerCount = new Set(orders.map((o: any) => o.customerId || o.userId).filter(Boolean)).size;
+
+  const thisMonthOrders = orders.filter((o: any) => {
+    const d = new Date(o.createdAt || 0);
+    const now = new Date();
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const thisMonthTax = thisMonthOrders.reduce((sum: number, o: any) => sum + (Number(o.taxAmount) || 0), 0);
+  const thisMonthNet = thisMonthOrders.reduce((sum: number, o: any) => {
+    const gross = Number(o.subtotal) || Number(o.totalAmount) || 0;
+    const pct = getPlatformFeePercent(gross);
+    return sum + (gross - gross * pct / 100);
+  }, 0);
+
+  const exportThisMonthCSV = () => {
+    const rows: any[][] = [];
+    rows.push(['This Month Financial Summary']);
+    rows.push([`Generated: ${new Date().toLocaleDateString()}`]);
+    rows.push([]);
+    rows.push(['Gross Sales', thisMonthOrders.reduce((s: number, o: any) => s + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0).toFixed(2)]);
+    rows.push(['Tax Collected', thisMonthTax.toFixed(2)]);
+    rows.push(['Net Earnings', thisMonthNet.toFixed(2)]);
+    rows.push(['Orders', thisMonthOrders.length]);
+    rows.push([]);
+    rows.push(['Date', 'Order #', 'Gross Sales', 'Tax', 'Net Earnings']);
+    thisMonthOrders.forEach((o: any) => {
+      const gross = Number(o.subtotal) || Number(o.totalAmount) || 0;
+      const pct = getPlatformFeePercent(gross);
+      const net = gross - gross * pct / 100;
+      const tax = Number(o.taxAmount) || 0;
+      rows.push([
+        new Date(o.createdAt).toLocaleDateString(),
+        o.orderNumber || `#${o.id}`,
+        gross.toFixed(2),
+        tax.toFixed(2),
+        net.toFixed(2),
+      ]);
+    });
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tax-report-this-month-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const statusCounts: Record<string, number> = {
     PENDING: 0, CONFIRMED: 0, PREPARING: 0, READY: 0, COMPLETED: 0, CANCELLED: 0,
@@ -150,7 +206,7 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
           const d = new Date(o.createdAt || o.orderDate || 0);
           return d >= dayStart && d < dayEnd;
         })
-        .reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+        .reduce((sum: number, o: any) => sum + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0);
       days.push({ label: format(day, "EEE MM/dd"), revenue: dayRevenue });
     }
     return days;
@@ -165,8 +221,8 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.totalRevenue', 'Total Revenue')}</p>
-                <p className="text-2xl font-bold">${totalRevenue.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground font-medium">{t('business.dashboard.overview.netEarnings', 'Net Earnings')}</p>
+                <p className="text-2xl font-bold">${totalNetEarnings.toFixed(2)}</p>
                 <p className="text-xs text-muted-foreground mt-1">{t('business.dashboard.overview.allTime', 'All time')}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
@@ -219,6 +275,54 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
         </Card>
       </div>
 
+      <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-background">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Receipt className="h-4 w-4" />
+            Financial Reports & Tax
+          </CardTitle>
+          <CardDescription>This month's financial snapshot</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 border border-amber-200 dark:border-amber-800">
+              <p className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
+                <Percent className="h-3 w-3" /> Tax Collected
+              </p>
+              <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${thisMonthTax.toFixed(2)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Must remit to tax authority</p>
+            </div>
+            <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-200 dark:border-green-800">
+              <p className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
+                <DollarSign className="h-3 w-3" /> Net Earnings
+              </p>
+              <p className="text-xl font-bold text-green-700 dark:text-green-400">${thisMonthNet.toFixed(2)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">This month</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              className="flex-1 gap-2"
+              onClick={() => { window.location.href = '/business/analytics'; }}
+            >
+              <BarChart3 className="h-4 w-4" />
+              Full Financial Report
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 gap-2"
+              onClick={exportThisMonthCSV}
+              disabled={thisMonthOrders.length === 0}
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Export CSV
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>{t('business.dashboard.orders.ordersByStatus', 'Orders by Status')}</CardTitle>
@@ -268,7 +372,7 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
                       <td className="p-3 font-mono text-xs">#{order.id}</td>
                       <td className="p-3">{order.customerName || order.customerId || "—"}</td>
                       <td className="p-3">{order.items?.length || order.itemCount || "—"}</td>
-                      <td className="p-3 font-medium">${(Number(order.total) || Number(order.totalAmount) || 0).toFixed(2)}</td>
+                      <td className="p-3 font-medium">${(Number(order.subtotal) || Number(order.totalAmount) || 0).toFixed(2)}</td>
                       <td className="p-3">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[order.status] || "bg-gray-100 text-gray-800"}`}>
                           {order.status}
@@ -1371,7 +1475,7 @@ function BusinessCustomerInsightsPanel({ businessId }: { businessId?: number }) 
     enabled: !!businessId,
   });
 
-  const totalRevenue = orders.reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+  const totalRevenue = orders.reduce((sum: number, o: any) => sum + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0);
   const totalOrders = orders.length;
   const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
@@ -1380,7 +1484,7 @@ function BusinessCustomerInsightsPanel({ businessId }: { businessId?: number }) 
     const cid = String(o.customerId || o.userId || 'unknown');
     const existing = customerMap.get(cid) || { count: 0, totalSpent: 0, name: o.customerName || `Customer #${cid}` };
     existing.count += 1;
-    existing.totalSpent += Number(o.total) || Number(o.totalAmount) || 0;
+    existing.totalSpent += Number(o.subtotal) || Number(o.totalAmount) || 0;
     customerMap.set(cid, existing);
   });
 

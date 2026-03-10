@@ -202,6 +202,14 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Rental tables imported in storage**: `server/storage.ts` used `rentalListings` and `rentalBookings` tables but never imported them from schema. Added imports — fixes "rentalListings is not defined" runtime crash.
 -   **Menu search crash fixed**: `GET /api/menu-items/search` crashed with "Cannot convert undefined or null to object" because the select referenced `menuItems.category` which doesn't exist on the table. Removed invalid field. Also added `sql` import from drizzle-orm.
 
+## Financial Reports & Tax Tracking (Wave 7)
+-   **Revenue calculation fixed**: `business-analytics-page.tsx` and `business-dashboard-page.tsx` previously summed `totalAmount` (consumer total including tax + service fees) as "Total Revenue". Now correctly uses `subtotal` (business gross sales) with `totalAmount` as fallback.
+-   **Financial Reports tab added**: `business-analytics-page.tsx` now has two tabs — "Performance Overview" (existing charts) and "Financial Reports & Tax". The new Financial tab includes: 4 summary cards (Gross Sales / Tax Collected / Platform Fees / Net Earnings), period selector (This Month / Last Month / This Quarter / All Time), Monthly Tax Summary table grouped by calendar month, and full per-order transaction table with complete fee breakdown.
+-   **CSV export upgraded**: Now exports a full Financial Report: includes financial summary, monthly tax summary, and full order transaction history with columns for Gross Sales, Tax Amount, Platform Fee (% and $), Net Earnings, and Payment Method. Filename changed to `financial-report-<business>-<date>.csv`.
+-   **PDF export upgraded**: Now includes Financial Summary (Gross Sales / Tax Collected / Platform Fees / Net Earnings), Monthly Tax Summary table, and a footer note about Bonaire expenditure tax remittance obligations.
+-   **Financial Reports card in business dashboard**: `BusinessAnalyticsTab` in `business-dashboard-page.tsx` now shows a "Financial Reports & Tax" card with this month's Tax Collected and Net Earnings figures, a "Full Financial Report" button (navigates to `/business/analytics`), and an "Export CSV" button for a quick this-month-only CSV download without leaving the dashboard.
+-   **Bonaire tax reminder**: Both the analytics Financial tab and CSV/PDF exports include a reminder that Tax Collected must be remitted to the Bonaire tax authority by the business.
+
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.
 -   **OpenAI**: AI-powered translation services and poster generation.
