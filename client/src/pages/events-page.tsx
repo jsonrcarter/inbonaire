@@ -14,7 +14,9 @@ import {
   Music, 
   ChevronUp, 
   Cake, 
-  Play, 
+  Play,
+  Save,
+  Trash2,
   Heart, 
   Copy, 
   Check,
@@ -30,7 +32,7 @@ import {
   Pencil,
   Loader2,
   LayoutGrid,
-  Utensils
+  Utensils,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -132,19 +134,19 @@ export default function EventsPage() {
   const { data: businessAccounts = [] } = useQuery<any[]>({ 
     queryKey: ['/api/business-accounts'],
     enabled: !!user,
-    select: (data) => Array.isArray(data) ? data : (data?.accounts ?? data?.businessAccounts ?? [])
+    select: (data: any) => Array.isArray(data) ? data : (data?.accounts ?? data?.businessAccounts ?? [])
   });
 
   const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
-  const isRestaurantOwner = user?.role === 'BUSINESS' && user?.businessType === 'restaurant';
+  const isRestaurantOwner = user?.role === 'BUSINESS' && (user as any)?.businessType === 'restaurant';
   const hasTourBusiness = businessAccounts.some((acc: any) => acc.businessType === 'TOUR' || acc.type === 'TOUR');
-  const canAddTourListing = isAdminOrSupport || user?.businessType === 'TOUR' || hasTourBusiness;
+  const canAddTourListing = isAdminOrSupport || (user as any)?.businessType === 'TOUR' || hasTourBusiness;
 
   useSwipeRegistration({
     type: 'event-tab',
     route: '/events',
     eventTab: activeEventTab,
-    label: `Events - ${activeEventTab}`
+    onNavigate: undefined
   });
 
   const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();
@@ -1145,12 +1147,15 @@ export default function EventsPage() {
               restaurants={filteredEvents.map(e => ({
                 id: e.id,
                 name: e.title,
-                latitude: e.lat,
-                longitude: e.lng,
+                description: '',
+                latitude: String(e.lat),
+                longitude: String(e.lng),
                 address: e.location,
+                phone: '',
                 imageUrl: e.imageUrl,
-                type: 'EVENT'
-              }))} 
+                businessType: 'EVENT',
+                categories: [] as string[]
+              })) as any} 
             />
           </div>
         ) : (

@@ -207,11 +207,13 @@ export function setupAuth(app: Express) {
 
       let user = await storage.createUser(validUserFields);
 
-      // Call email verification service if enabled
+      // Call email verification service if enabled (skipped if not available)
       try {
-        const { sendVerificationEmail } = await import("./translation");
-        await sendVerificationEmail(user.email, user.id);
-        logger.info(`Verification email triggered for user: ${user.id}`);
+        const translationModule = await import("./translation");
+        if ('sendVerificationEmail' in translationModule && typeof (translationModule as any).sendVerificationEmail === 'function') {
+          await (translationModule as any).sendVerificationEmail(user.email, user.id);
+          logger.info(`Verification email triggered for user: ${user.id}`);
+        }
       } catch (emailError) {
         logger.warn(`Failed to send verification email for user ${user.id}:`, emailError);
       }
@@ -222,13 +224,11 @@ export function setupAuth(app: Express) {
             name: req.body.businessName,
             description: req.body.businessDescription || '',
             businessType: req.body.businessType || 'RESTAURANT',
-            category: req.body.businessCategory || 'OTHER',
+            mainCategory: req.body.businessCategory || 'OTHER',
             address: req.body.businessAddress || '',
             phone: req.body.businessPhone || '',
             website: req.body.businessWebsite || null,
-            ownerId: user.id,
             isPremium: false,
-            isVerified: false,
             hasMenuManagement: req.body.hasMenuManagement || false,
             hasTableReservation: req.body.hasTableReservation || false,
             hasInventoryManagement: req.body.hasInventoryManagement || false,
@@ -240,8 +240,7 @@ export function setupAuth(app: Express) {
           await storage.createBusinessAccount({
             userId: user.id,
             businessId: business.id,
-            subscriptionType: req.body.selectedPlan || 'NONE',
-            isActive: true,
+            subscriptionTier: req.body.selectedPlan || 'basic',
           });
         } catch (businessError) {
           logger.error('Failed to create business during registration:', businessError);

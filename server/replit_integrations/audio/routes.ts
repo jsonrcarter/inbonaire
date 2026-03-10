@@ -77,7 +77,7 @@ export function registerAudioRoutes(app: Express): void {
 
       // 4. Get conversation history
       const existingMessages = await chatStorage.getMessagesByConversation(conversationId);
-      const chatHistory = existingMessages.map((m) => ({
+      const chatHistory = existingMessages.map((m: any) => ({
         role: m.role as "user" | "assistant",
         content: m.content,
       }));

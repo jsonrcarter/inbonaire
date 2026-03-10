@@ -21,6 +21,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLocation } from "wouter";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -87,7 +88,7 @@ export default function ProfilePage() {
   const [location, navigate] = useLocation();
   const { toast } = useToast();
   const { t } = useLanguage();
-  const { currentLanguage, setLanguage } = useLanguage();
+  const { language: currentLanguage, setLanguage } = useLanguage();
   const { addItem, clearBusinessItems } = useCartStore();
   const { 
     friends, 
@@ -539,7 +540,7 @@ export default function ProfilePage() {
 
   const dismissBookingReminder = () => {
     if (reminderBooking) {
-      setDismissedReminders(prev => new Set([...prev, reminderBooking.id]));
+      setDismissedReminders(prev => new Set(Array.from(prev).concat(reminderBooking.id)));
     }
     setShowBookingReminder(false);
     setReminderBooking(null);
@@ -2633,7 +2634,7 @@ export default function ProfilePage() {
                         return;
                       }
                       submitTicketMutation.mutate({
-                        subject: ticketSubject.trim() || undefined,
+                        subject: ticketSubject.trim() || '',
                         category: ticketCategory,
                         message: ticketMessage
                       });

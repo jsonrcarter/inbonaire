@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { storage } from '../storage';
+import type { IStorage } from '../storage';
 import { InsertInventoryItem, InsertInventoryTransaction } from '@shared/schema';
 import { z } from 'zod';
 import { logger } from '../logger';
@@ -149,13 +150,13 @@ export const updateInventoryItem = async (req: Request, res: Response): Promise<
     // If stock increased, create a restock transaction
     if (newStock && oldStock && newStock > oldStock) {
       const stockDifference = newStock - oldStock;
-      await storage.createInventoryTransaction({
+      await (storage as unknown as IStorage).createInventoryTransaction({
         itemId: itemId,
         businessId: businessId,
         quantity: stockDifference,
         transactionType: 'RESTOCK',
         notes: 'Automatic restock transaction from inventory update',
-        performedBy: req.user?.id // Get from authenticated user if available
+        performedBy: req.user?.id
       });
     }
     
@@ -215,7 +216,7 @@ export const getInventoryTransactions = async (req: Request, res: Response): Pro
       return;
     }
     
-    const transactions = await storage.getInventoryTransactions(businessId, itemId);
+    const transactions = await (storage as unknown as IStorage).getInventoryTransactions(businessId, itemId);
     res.status(200).json(transactions);
   } catch (error) {
     logger.error('Error fetching inventory transactions:', error);
@@ -263,7 +264,7 @@ export const createInventoryTransaction = async (req: Request, res: Response): P
       transactionData.performedBy = req.user.id;
     }
     
-    const newTransaction = await storage.createInventoryTransaction(transactionData);
+    const newTransaction = await (storage as unknown as IStorage).createInventoryTransaction(transactionData);
     
     res.status(201).json(newTransaction);
   } catch (error) {

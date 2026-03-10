@@ -50,7 +50,8 @@ import {
   ChevronDown,
   FileText,
   Package,
-  XCircle
+  XCircle,
+  Loader2
 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -185,7 +186,7 @@ export default function SupportDashboardPage() {
   const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
 
-  const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role);
+  const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role ?? '');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1440,7 +1441,7 @@ export default function SupportDashboardPage() {
                                 className="h-8 w-8"
                                 onClick={() => {
                                   setEditingArticle(article);
-                                  setNewArticle({ title: article.title, content: article.content, category: article.category, isPublished: article.isPublished });
+                                  setNewArticle({ title: article.title, content: article.content, category: article.category, isPublished: article.isPublished, tags: (article.tags || []).join(', ') });
                                   setIsArticleDialogOpen(true);
                                 }}
                                 data-testid={`button-edit-article-${article.id}`}
@@ -1741,6 +1742,19 @@ function FeedbackManagementTab() {
       queryClient.invalidateQueries({ queryKey: ['/api/feedback'] });
       toast({ title: "Updated", description: "Feedback status updated." });
     },
+  });
+
+  const updateNotesMutation = useMutation({
+    mutationFn: async ({ feedbackId, adminNotes }: { feedbackId: number; adminNotes: string }) => {
+      return await apiRequest('PATCH', `/api/support/feedback/${feedbackId}`, { adminNotes });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/feedback'] });
+      toast({ title: "Notes saved" });
+    },
+    onError: () => {
+      toast({ title: "Failed to save notes", variant: "destructive" });
+    }
   });
 
   const filtered = feedbackList.filter((f: any) => {

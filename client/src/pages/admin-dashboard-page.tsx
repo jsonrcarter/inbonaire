@@ -207,7 +207,7 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (!user || !['ADMIN', 'SUPERADMIN'].includes(user.role)) {
+  if (!user || !['ADMIN', 'SUPERADMIN'].includes(user.role || '')) {
     return <Redirect to="/" />;
   }
 
@@ -876,7 +876,7 @@ function BusinessManagementTab() {
     return matchesSearch && matchesType && matchesStatus;
   });
 
-  const businessTypes = [...new Set(businesses.map((b) => b.type))];
+  const businessTypes = Array.from(new Set(businesses.map((b) => b.type)));
 
   return (
     <Card>
@@ -1780,7 +1780,7 @@ function DisputeResolutionTab() {
 
   const { data: disputes = [], isLoading, refetch } = useQuery<Dispute[]>({
     queryKey: ['/api/admin/disputes'],
-    select: (data) => Array.isArray(data) ? data : (data?.disputes ?? [])
+    select: (data: any) => Array.isArray(data) ? data : (data?.disputes ?? [])
   });
 
   const assignMutation = useMutation({

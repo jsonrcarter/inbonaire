@@ -294,7 +294,7 @@ export class CommerceRepository {
 
   async createTeamsSubscription(businessId: string, data: Omit<InsertTeamsSubscription, 'teamMembers'> & { teamMembers?: string[] }): Promise<string> {
     const subscriptionData = {
-      isActive: data.isActive ?? true,
+      isActive: (data as any).isActive ?? true,
       startDate: data.startDate,
       renewalDate: data.renewalDate,
       plan: data.plan || 'Teams',

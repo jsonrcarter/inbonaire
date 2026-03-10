@@ -140,7 +140,7 @@ export function MapDrawer({
       
       // Don't zoom in too far
       const listener = google.maps.event.addListener(map, 'idle', () => {
-        if (map.getZoom() > 16) {
+        if ((map.getZoom() ?? 0) > 16) {
           map.setZoom(16);
         }
         google.maps.event.removeListener(listener);

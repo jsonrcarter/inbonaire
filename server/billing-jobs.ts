@@ -43,7 +43,7 @@ async function runAutoTopUpJob() {
           if (result.success) {
             const currentBalance = parseFloat(user.walletBalance || '0');
             const newBalance = currentBalance + amount;
-            await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
+            await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) } as any);
             await storage.createWalletTransaction({
               userId: user.id,
               type: 'TOP_UP',

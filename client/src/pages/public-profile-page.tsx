@@ -39,6 +39,8 @@ interface PublicProfileData {
   showWishlist: boolean;
   showChallenges: boolean;
   showEvents: boolean;
+  dateOfBirth: string | null;
+  shareBirthday: boolean;
 }
 
 export default function PublicProfilePage() {
@@ -95,7 +97,7 @@ export default function PublicProfilePage() {
         <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
           <Button
             variant="ghost"
-            onClick={() => navigate(-1)}
+            onClick={() => window.history.back()}
             className="mb-4"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -123,7 +125,7 @@ export default function PublicProfilePage() {
         <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
           <Button
             variant="ghost"
-            onClick={() => navigate(-1)}
+            onClick={() => window.history.back()}
             className="mb-4"
             data-testid="button-back"
           >
@@ -171,7 +173,7 @@ export default function PublicProfilePage() {
       <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
         <Button
           variant="ghost"
-          onClick={() => navigate(-1)}
+          onClick={() => window.history.back()}
           className="mb-4"
           data-testid="button-back"
         >

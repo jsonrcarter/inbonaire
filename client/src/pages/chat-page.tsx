@@ -601,7 +601,7 @@ export default function ChatPage() {
                 }
                 const msg = item.msg;
                 const isMe = msg.sender === 'me';
-                const isEmoji = /^\p{Emoji}+$/u.test(msg.text) && msg.text.length <= 4;
+                const isEmoji = msg.text.length <= 8 && /^\p{Emoji_Presentation}(\u200d\p{Emoji_Presentation})*$/u.test(msg.text);
 
                 return (
                   <div

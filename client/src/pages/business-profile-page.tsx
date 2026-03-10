@@ -263,7 +263,6 @@ export default function BusinessProfilePage() {
         open={isLocationEditorOpen}
         onOpenChange={setIsLocationEditorOpen}
         businessId={business.id}
-        currentAddress={business.address || ""}
         currentLatitude={business.latitude}
         currentLongitude={business.longitude}
       />

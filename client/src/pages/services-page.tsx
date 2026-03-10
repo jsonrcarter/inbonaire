@@ -90,7 +90,6 @@ export default function ServicesPage() {
     route: '/services',
     servicesTab: activeTab,
     servicesSubTab: activeSubTab,
-    label: `Services - ${activeTab} - ${activeSubTab}`
   });
 
   const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();

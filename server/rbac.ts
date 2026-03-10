@@ -128,7 +128,7 @@ export async function hasPermission(
     const rolePermissions = defaultPermissions[userRole as keyof typeof defaultPermissions] || {};
     const resourcePermissions = rolePermissions[resourceType as keyof typeof rolePermissions] || [];
     
-    return resourcePermissions.includes(permissionType);
+    return (resourcePermissions as string[]).includes(permissionType);
   } catch (error) {
     logger.error('Permission check failed:', error);
     return false;
@@ -289,7 +289,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
   
   // If session auth but no req.user, fetch and set the user for route handlers
-  if (!req.user && isSessionAuth) {
+  if (!req.user && isSessionAuth && req.session.userId) {
     try {
       const user = await storage.getUser(req.session.userId);
       if (user) {
@@ -356,11 +356,8 @@ export async function initializePermissions() {
         for (const permissionType of permissions) {
           await storage.createPermission({
             role: role as UserRole,
-            resourceType: resourceType,
-            permissionType: permissionType,
-            description: `${role} permission to ${permissionType} ${resourceType}`,
-            createdAt: new Date(),
-            updatedAt: new Date()
+            resourceType: resourceType as any,
+            permissionType: permissionType as any,
           });
         }
       }
