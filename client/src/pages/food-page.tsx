@@ -23,6 +23,7 @@ import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
 import { WalletIntegration } from "@/components/wallet-integration";
 import { RestaurantMap } from "@/components/restaurant-map";
+import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { useLocation as useUserLocation } from "@/hooks/use-location";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -383,7 +384,9 @@ export default function FoodPage() {
 
           {showMapView ? (
             <div className="mt-4 h-[600px] rounded-xl overflow-hidden border shadow-sm">
-              <RestaurantMap restaurants={filteredRestaurants} />
+              <GoogleMapsProvider>
+                <RestaurantMap restaurants={filteredRestaurants} />
+              </GoogleMapsProvider>
             </div>
           ) : (
             <>
