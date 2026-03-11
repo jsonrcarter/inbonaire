@@ -11747,6 +11747,78 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // Send email receipt for an order
+  app.post('/api/orders/:orderId/send-receipt', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { email } = req.body;
+
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
+      if (!email || !email.includes('@')) return res.status(400).json({ error: 'Valid email required' });
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+
+      const business = await storage.getBusiness((order as any).businessId);
+      const businessName = business?.name || 'inBonaire';
+
+      const itemRows = ((order as any).items || []).map((item: any) =>
+        `<tr><td style="padding:4px 8px">${item.name || 'Item'}</td><td style="padding:4px 8px;text-align:center">${item.quantity || 1}</td><td style="padding:4px 8px;text-align:right">$${parseFloat(item.price || 0).toFixed(2)}</td></tr>`
+      ).join('');
+
+      const subtotal = (order as any).subtotal || (order as any).total || 0;
+      const transactionFee = (order as any).transactionFee || 0;
+      const tipAmount = (order as any).tipAmount || 0;
+      const total = (order as any).total || 0;
+      const orderNumber = (order as any).orderNumber || `#${orderId}`;
+      const paymentMethod = (order as any).paymentMethod || 'inWallet';
+      const orderDate = new Date((order as any).createdAt || Date.now()).toLocaleString('en-US', { timeZone: 'America/Kralendijk' });
+
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Receipt – ${orderNumber}</title></head>
+        <body style="font-family:sans-serif;color:#333;max-width:480px;margin:auto;padding:24px">
+          <div style="text-align:center;margin-bottom:24px">
+            <h2 style="color:#0057a8;margin:0">inBonaire</h2>
+            <p style="color:#666;margin:4px 0">Your Receipt</p>
+          </div>
+          <h3 style="margin-bottom:4px">${businessName}</h3>
+          <p style="color:#888;font-size:13px;margin:0">Order ${orderNumber} &bull; ${orderDate}</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">
+            <thead>
+              <tr style="border-bottom:2px solid #eee">
+                <th style="text-align:left;padding:4px 8px">Item</th>
+                <th style="text-align:center;padding:4px 8px">Qty</th>
+                <th style="text-align:right;padding:4px 8px">Price</th>
+              </tr>
+            </thead>
+            <tbody>${itemRows}</tbody>
+          </table>
+          <table style="width:100%;font-size:14px;margin-top:8px">
+            <tr><td>Subtotal</td><td style="text-align:right">$${parseFloat(subtotal).toFixed(2)}</td></tr>
+            ${transactionFee > 0 ? `<tr><td>Service Fee</td><td style="text-align:right">$${parseFloat(transactionFee).toFixed(2)}</td></tr>` : ''}
+            ${tipAmount > 0 ? `<tr><td>Tip</td><td style="text-align:right">$${parseFloat(tipAmount).toFixed(2)}</td></tr>` : ''}
+            <tr style="font-weight:bold;border-top:2px solid #eee">
+              <td style="padding-top:8px">Total</td>
+              <td style="text-align:right;padding-top:8px">$${parseFloat(total).toFixed(2)}</td>
+            </tr>
+          </table>
+          <p style="font-size:13px;color:#888;margin-top:16px">Payment method: ${paymentMethod}</p>
+          <hr style="border:none;border-top:1px solid #eee;margin:24px 0">
+          <p style="font-size:12px;color:#aaa;text-align:center">Thank you for ordering with inBonaire. Questions? Contact us at support@inbonaire.com</p>
+        </body>
+        </html>
+      `;
+
+      await sendEmail(email, `Your Receipt from ${businessName} – Order ${orderNumber}`, emailHtml);
+      res.json({ success: true, message: 'Receipt sent successfully' });
+    } catch (error: any) {
+      console.error('Failed to send receipt email:', error);
+      res.status(500).json({ error: error.message || 'Failed to send receipt' });
+    }
+  });
+
   // Order Notes/Special Instructions Update API
   app.patch('/api/orders/:orderId', authMiddleware, async (req, res) => {
     try {

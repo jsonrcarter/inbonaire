@@ -2199,7 +2199,7 @@ export default function ProfilePage() {
                           <Button 
                             size="sm" 
                             variant="ghost" 
-                            onClick={(e) => { e.stopPropagation(); navigate(`/businesses/${fav.businessId}`); }}
+                            onClick={(e) => { e.stopPropagation(); navigate(`/business/${fav.businessId}`); }}
                             data-testid={`button-view-business-${idx}`}
                           >
                             <ExternalLink className="h-4 w-4" />
@@ -3010,7 +3010,7 @@ export default function ProfilePage() {
               <div className="flex gap-2 pt-2">
                 <Button 
                   className="flex-1"
-                  onClick={() => { navigate(`/businesses/${selectedFavorite.businessId}`); setShowFavoriteDialog(false); }}
+                  onClick={() => { navigate(`/business/${selectedFavorite.businessId}`); setShowFavoriteDialog(false); }}
                 >
                   <ExternalLink className="h-4 w-4 mr-2" />
                   View Business

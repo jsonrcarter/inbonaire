@@ -180,8 +180,19 @@ export default function EventsPage() {
   const getEventImageUrl = (event: any) => {
     if (event.imageUrl) return event.imageUrl;
     if (event.image) return event.image;
-    return '/assets/inbonaire-logo.png';
+    return null;
   };
+
+  const eventGradients = [
+    'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+    'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+    'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+    'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+    'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
+    'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
+    'linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)',
+  ];
 
   // Transform API events to match expected format
   const events = React.useMemo(() => {
@@ -806,11 +817,27 @@ export default function EventsPage() {
         <div className="relative flex">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
-            <img 
-              src={event.imageUrl} 
-              alt={event.title}
-              className="w-full object-cover aspect-square"
-            />
+            {event.imageUrl ? (
+              <img 
+                src={event.imageUrl} 
+                alt={event.title}
+                className="w-full object-cover aspect-square"
+                onError={(e) => {
+                  const target = e.currentTarget as HTMLImageElement;
+                  const gradient = eventGradients[(event.id || 0) % eventGradients.length];
+                  target.style.display = 'none';
+                  const parent = target.parentElement;
+                  if (parent && !parent.querySelector('.event-gradient-fallback')) {
+                    const div = document.createElement('div');
+                    div.className = 'event-gradient-fallback w-full aspect-square';
+                    div.style.background = gradient;
+                    parent.prepend(div);
+                  }
+                }}
+              />
+            ) : (
+              <div className="w-full aspect-square" style={{ background: eventGradients[(event.id || 0) % eventGradients.length] }} />
+            )}
             {/* Right fade overlay on image */}
             <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
 

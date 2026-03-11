@@ -825,7 +825,7 @@ export default function DashboardPage() {
                                     <Button 
                                       size="sm" 
                                       variant="outline"
-                                      onClick={() => navigate(`/businesses/${fav.businessId}`)}
+                                      onClick={() => navigate(`/business/${fav.businessId}`)}
                                       data-testid={`view-favorite-${idx}`}
                                     >
                                       {t('common.view', 'View')}
@@ -1009,7 +1009,7 @@ export default function DashboardPage() {
                                         size="sm" 
                                         variant="outline"
                                         className="h-7 text-xs px-2"
-                                        onClick={() => navigate(`/businesses/${booking.businessId}`)}
+                                        onClick={() => navigate(`/business/${booking.businessId}`)}
                                       >
                                         {t('common.view', 'View')}
                                       </Button>
@@ -2002,7 +2002,7 @@ export default function DashboardPage() {
                   className="flex-1"
                   onClick={() => {
                     setShowBookingReminder(false);
-                    navigate(`/businesses/${upcomingBooking.businessId}`);
+                    navigate(`/business/${upcomingBooking.businessId}`);
                   }}
                 >
                   {t('dashboard.viewRestaurant', 'View Restaurant')}

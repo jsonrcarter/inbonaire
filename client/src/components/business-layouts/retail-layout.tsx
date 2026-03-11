@@ -146,6 +146,8 @@ interface RetailLayoutProps {
   onEditLogo?: () => void;
   onEditManager?: () => void;
   onEditFeatures?: () => void;
+  tabsEnabled?: boolean;
+  onStartTab?: () => void;
 }
 
 export function RetailLayout({ 
@@ -166,7 +168,9 @@ export function RetailLayout({
   onEditPriceRange,
   onEditLocation,
   onEditLogo,
-  onEditManager
+  onEditManager,
+  tabsEnabled,
+  onStartTab
 }: RetailLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -1182,6 +1186,18 @@ export function RetailLayout({
                     <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
                       {business.website}
                     </a>
+                  </div>
+                )}
+                {tabsEnabled && onStartTab && (
+                  <div className="pt-2 border-t border-dashed mt-2">
+                    <Button
+                      onClick={onStartTab}
+                      variant="outline"
+                      className="w-full flex items-center gap-2 border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20"
+                    >
+                      <Users className="h-4 w-4" />
+                      {t('businessProfile.startTab', 'Start Tab')}
+                    </Button>
                   </div>
                 )}
               </div>

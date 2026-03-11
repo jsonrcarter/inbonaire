@@ -546,6 +546,37 @@ export default function BusinessDashboardPage() {
     return businessOrders.filter((o: any) => o.status === 'PENDING').length;
   }, [businessOrders]);
 
+  const logoFileRef = React.useRef<HTMLInputElement>(null);
+  const coverFileRef = React.useRef<HTMLInputElement>(null);
+  const chefFileRef = React.useRef<HTMLInputElement>(null);
+  const [isUploadingLogo, setIsUploadingLogo] = React.useState(false);
+  const [isUploadingCover, setIsUploadingCover] = React.useState(false);
+  const [isUploadingChefPhoto, setIsUploadingChefPhoto] = React.useState(false);
+
+  const handleProfileMediaUpload = async (file: File, field: 'logoUrl' | 'coverImageUrl' | 'chefPhotoUrl', setLoading: (v: boolean) => void) => {
+    if (!business?.id) return;
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', String(business.id));
+      formData.append('type', field === 'logoUrl' ? 'logo' : field === 'coverImageUrl' ? 'cover' : 'chef');
+      const res = await fetch('/api/upload', { method: 'POST', body: formData, credentials: 'include' });
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed');
+      await apiRequest('PATCH', `/api/businesses/${business.id}`, { [field]: data.url });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      toast({ title: t('business.dashboard.uploadSuccess', 'Photo updated successfully!') });
+    } catch (err: any) {
+      toast({ title: t('common.error', 'Error'), description: err.message || 'Upload failed', variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const [activeMediaTab, setActiveMediaTab] = React.useState("gallery");
+
   const [chefName, setChefName] = React.useState(business?.chefName || "");
   const [chefBio, setChefBio] = React.useState(business?.chefBio || "");
   const [chefPhotoUrl, setChefPhotoUrl] = React.useState(business?.chefPhotoUrl || "");
@@ -802,7 +833,7 @@ export default function BusinessDashboardPage() {
   const businessType = business?.businessType;
 
   const quickActions = [
-    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => setActiveTab("settings") },
+    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => navigate("/business-setup") },
     { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("ads") },
   ];
 
@@ -1047,7 +1078,7 @@ export default function BusinessDashboardPage() {
               </TabsContent>
 
               <TabsContent value="media" className="space-y-6 mt-6">
-                <Tabs defaultValue="gallery" className="w-full">
+                <Tabs value={activeMediaTab} onValueChange={setActiveMediaTab} className="w-full">
                   <TabsList className="mb-4">
                     <TabsTrigger value="gallery">{t('business.dashboard.tabs.photoGallery', 'Photo Gallery')}</TabsTrigger>
                     <TabsTrigger value="upload">{t('business.dashboard.tabs.uploadCenter', 'Upload Center')}</TabsTrigger>
@@ -1061,11 +1092,41 @@ export default function BusinessDashboardPage() {
                         <CardDescription>{t('business.dashboard.manageImages', 'Manage images displayed on your business page')}</CardDescription>
                       </CardHeader>
                       <CardContent>
-                        <div className="text-center py-12">
-                          <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                          <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noPhotosYet', 'No Photos Yet')}</h3>
-                          <p className="text-muted-foreground mb-4">{t('business.dashboard.uploadPhotosShowcase', 'Upload photos to showcase your business')}</p>
-                          <Button variant="outline" onClick={() => { const el = document.querySelector('[data-value="upload"]') as HTMLElement; if (el) el.click(); }}>
+                        {(business?.galleryImages as string[] || []).length > 0 ? (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                            {(business?.galleryImages as string[] || []).map((imgUrl: string, idx: number) => (
+                              <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden bg-muted">
+                                <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    className="text-xs"
+                                    onClick={async () => {
+                                      try {
+                                        await apiRequest('DELETE', `/api/business/${business.id}/gallery`, { imageUrl: imgUrl });
+                                        queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+                                        toast({ title: t('business.dashboard.photoRemoved', 'Photo removed') });
+                                      } catch {
+                                        toast({ title: t('common.error', 'Error'), description: 'Failed to remove photo', variant: 'destructive' });
+                                      }
+                                    }}
+                                  >
+                                    {t('common.remove', 'Remove')}
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-center py-12">
+                            <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                            <h3 className="text-lg font-semibold mb-2">{t('business.dashboard.noPhotosYet', 'No Photos Yet')}</h3>
+                            <p className="text-muted-foreground mb-4">{t('business.dashboard.uploadPhotosShowcase', 'Upload photos to showcase your business')}</p>
+                          </div>
+                        )}
+                        <div className="mt-4 flex justify-center">
+                          <Button variant="outline" onClick={() => setActiveMediaTab("upload")}>
                             <Upload className="h-4 w-4 mr-2" />
                             {t('business.dashboard.uploadPhotos', 'Upload Photos')}
                           </Button>
@@ -1079,6 +1140,9 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="profile-media">
+                    <input ref={logoFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleProfileMediaUpload(f, 'logoUrl', setIsUploadingLogo); e.target.value = ''; }} />
+                    <input ref={coverFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleProfileMediaUpload(f, 'coverImageUrl', setIsUploadingCover); e.target.value = ''; }} />
+                    <input ref={chefFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleProfileMediaUpload(f, 'chefPhotoUrl', setIsUploadingChefPhoto); e.target.value = ''; }} />
                     <Card>
                       <CardHeader>
                         <CardTitle>{t('business.dashboard.tabs.profileMedia', 'Profile Media')}</CardTitle>
@@ -1088,32 +1152,38 @@ export default function BusinessDashboardPage() {
                         <div className="grid md:grid-cols-3 gap-4">
                           <Card className="border">
                             <CardContent className="p-4 text-center">
-                              <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
-                                <Store className="h-10 w-10 text-muted-foreground" />
+                              <div className="w-20 h-20 mx-auto mb-3 rounded-full overflow-hidden bg-muted flex items-center justify-center">
+                                {business?.logoUrl ? <img src={business.logoUrl} alt="Logo" className="w-full h-full object-cover" /> : <Store className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.logoProfile', 'Logo / Profile')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.squareImage', 'Square image, 400x400px')}</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadLogo', 'Upload Logo'), description: t('business.dashboard.useMediaTabLogo', 'Use the Media tab to upload your logo') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
+                              <Button variant="outline" size="sm" className="w-full" disabled={isUploadingLogo} onClick={() => logoFileRef.current?.click()}>
+                                {isUploadingLogo ? <>{t('common.uploading', 'Uploading...')}</> : t('common.upload', 'Upload')}
+                              </Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
                             <CardContent className="p-4 text-center">
-                              <div className="w-full h-20 mb-3 rounded-lg bg-muted flex items-center justify-center">
-                                <Image className="h-10 w-10 text-muted-foreground" />
+                              <div className="w-full h-20 mb-3 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+                                {business?.coverImageUrl ? <img src={business.coverImageUrl} alt="Cover" className="w-full h-full object-cover" /> : <Image className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.coverImage', 'Cover Image')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.wideImage', 'Wide image, 1200x400px')}</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadCoverImage', 'Upload Cover Image'), description: t('business.dashboard.useMediaTabCover', 'Use the Media tab to upload your cover image') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
+                              <Button variant="outline" size="sm" className="w-full" disabled={isUploadingCover} onClick={() => coverFileRef.current?.click()}>
+                                {isUploadingCover ? <>{t('common.uploading', 'Uploading...')}</> : t('common.upload', 'Upload')}
+                              </Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
                             <CardContent className="p-4 text-center">
-                              <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
-                                <ChefHat className="h-10 w-10 text-muted-foreground" />
+                              <div className="w-20 h-20 mx-auto mb-3 rounded-full overflow-hidden bg-muted flex items-center justify-center">
+                                {business?.chefPhotoUrl ? <img src={business.chefPhotoUrl} alt="Chef" className="w-full h-full object-cover" /> : <ChefHat className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.chefPhoto', 'Chef Photo')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.portraitImage', 'Portrait image, 400x500px')}</p>
-                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: t('business.dashboard.uploadChefPhoto', 'Upload Chef Photo'), description: t('business.dashboard.useMediaTabChef', 'Use the Media tab to upload the chef photo') }); setActiveTab("media"); }}>{t('common.upload', 'Upload')}</Button>
+                              <Button variant="outline" size="sm" className="w-full" disabled={isUploadingChefPhoto} onClick={() => chefFileRef.current?.click()}>
+                                {isUploadingChefPhoto ? <>{t('common.uploading', 'Uploading...')}</> : t('common.upload', 'Upload')}
+                              </Button>
                             </CardContent>
                           </Card>
                         </div>

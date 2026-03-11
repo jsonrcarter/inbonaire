@@ -69,6 +69,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 
 interface ServicesPOSProps {
   businessAccount: any;
@@ -348,7 +349,12 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
-  const total = subtotal - discountAmount + tax + tipAmount;
+  const baseTotal = subtotal - discountAmount + tax + tipAmount;
+  const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;
+  const inPersonFeeFixed = TRANSACTION_FEES.IN_PERSON.fixedFee;
+  const transactionFee = Math.round(((baseTotal * inPersonFeePercent / 100) + inPersonFeeFixed) * 100) / 100;
+  const transactionFeeRate = `${inPersonFeePercent}% + $${inPersonFeeFixed.toFixed(2)}`;
+  const total = baseTotal;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -806,8 +812,15 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Tax (6%)</span>
+                    <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
                     <span>${tax.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm pt-1 border-t border-dashed">
+                    <div className="flex flex-col">
+                      <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
+                      <span className="text-xs text-muted-foreground">{t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}</span>
+                    </div>
+                    <span className="text-muted-foreground">${transactionFee.toFixed(2)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold text-lg">

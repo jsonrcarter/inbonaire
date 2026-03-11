@@ -70,6 +70,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 
 interface EventsPOSProps {
   businessAccount: any;
@@ -357,7 +358,12 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const tax = subtotal * taxRateValue;
-  const total = subtotal - discountAmount + tax;
+  const baseTotal = subtotal - discountAmount + tax;
+  const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;
+  const inPersonFeeFixed = TRANSACTION_FEES.IN_PERSON.fixedFee;
+  const transactionFee = Math.round(((baseTotal * inPersonFeePercent / 100) + inPersonFeeFixed) * 100) / 100;
+  const transactionFeeRate = `${inPersonFeePercent}% + $${inPersonFeeFixed.toFixed(2)}`;
+  const total = baseTotal;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -474,7 +480,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setLastScannedTicket(errorTicket);
       setShowScanResult(true);
       setScannerInput("");
-      toast({ title: t('pos.invalidTicketFormat', 'Invalid ticket format'), variant: "destructive" });
+      toast({ title: t('pos.invalidTicketFormat', 'Invalid ticket format'), description: t('pos.invalidTicketFormatDesc', 'Expected a valid ticket code starting with "eve_" or a 32-character QR code. Please scan again.'), variant: "destructive" });
     }
   };
 
@@ -742,8 +748,15 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>{t('pos.tax', 'Tax')} (6%)</span>
+                    <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
                     <span>${tax.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm pt-1 border-t border-dashed">
+                    <div className="flex flex-col">
+                      <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
+                      <span className="text-xs text-muted-foreground">{t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}</span>
+                    </div>
+                    <span className="text-muted-foreground">${transactionFee.toFixed(2)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold text-lg">

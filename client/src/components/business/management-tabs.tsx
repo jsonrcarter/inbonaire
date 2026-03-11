@@ -42,6 +42,40 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   const { toast } = useToast();
   const { t } = useLanguage();
 
+  const getStoredSetting = (key: string, fallback: boolean) => {
+    if (!business?.id) return fallback;
+    try {
+      const stored = localStorage.getItem(`biz_${business.id}_${key}`);
+      return stored !== null ? stored === 'true' : fallback;
+    } catch { return fallback; }
+  };
+  const [showMenu, setShowMenu] = useState(() => getStoredSetting('showMenu', true));
+  const [showFeatured, setShowFeatured] = useState(() => getStoredSetting('showFeatured', true));
+  const [showPrices, setShowPrices] = useState(() => getStoredSetting('showPrices', true));
+  const [showGallery, setShowGallery] = useState(() => getStoredSetting('showGallery', true));
+  const [showAbout, setShowAbout] = useState(() => getStoredSetting('showAbout', true));
+  const [showHours, setShowHours] = useState(() => getStoredSetting('showHours', true));
+  const [showReviews, setShowReviews] = useState(() => getStoredSetting('showReviews', true));
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+
+  const handleSaveFrontPageSettings = async () => {
+    if (!business?.id) return;
+    setIsSavingSettings(true);
+    try {
+      const settings = { showMenu, showFeatured, showPrices, showGallery, showAbout, showHours, showReviews };
+      Object.entries(settings).forEach(([k, v]) => {
+        try { localStorage.setItem(`biz_${business.id}_${k}`, String(v)); } catch {}
+      });
+      await apiRequest('PATCH', `/api/businesses/${business.id}`, { showOnMap: business?.showOnMap ?? true });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      toast({ title: t('business.management.changesSaved', 'Changes Saved'), description: t('business.management.frontPageSaved', 'Your front page settings have been saved successfully.') });
+    } catch {
+      toast({ title: t('common.error', 'Error'), description: t('business.management.failedSaveSettings', 'Failed to save settings'), variant: 'destructive' });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
   // Fetch deals for this business
   const { data: deals = [], isLoading: isDealsLoading } = useQuery<any[]>({
     queryKey: [`/api/businesses/${business?.id}/deals`],
@@ -322,10 +356,11 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => toast({ title: t('business.management.changesSaved', 'Changes Saved'), description: t('business.management.frontPageSaved', 'Your front page settings have been saved successfully.') })}
+            disabled={isSavingSettings}
+            onClick={handleSaveFrontPageSettings}
           >
             <Save className="h-4 w-4" />
-            {t('business.management.saveChanges', 'Save Changes')}
+            {isSavingSettings ? t('common.saving', 'Saving...') : t('business.management.saveChanges', 'Save Changes')}
           </Button>
         </div>
         
@@ -338,19 +373,19 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   <Label htmlFor="menu-visibility" className="flex items-center gap-2">
                     {t('business.management.displayMenuOnFrontPage', 'Display Menu on Front Page')}
                   </Label>
-                  <Switch id="menu-visibility" defaultChecked />
+                  <Switch id="menu-visibility" checked={showMenu} onCheckedChange={setShowMenu} />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="featured-items" className="flex items-center gap-2">
                     {t('business.management.highlightFeaturedItems', 'Highlight Featured Items')}
                   </Label>
-                  <Switch id="featured-items" defaultChecked />
+                  <Switch id="featured-items" checked={showFeatured} onCheckedChange={setShowFeatured} />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="prices-visibility" className="flex items-center gap-2">
                     {t('business.management.displayPrices', 'Display Prices')}
                   </Label>
-                  <Switch id="prices-visibility" defaultChecked />
+                  <Switch id="prices-visibility" checked={showPrices} onCheckedChange={setShowPrices} />
                 </div>
               </div>
             </div>
@@ -389,7 +424,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                 <Label htmlFor="gallery-visibility" className="flex items-center gap-2">
                   {t('business.management.displayGalleryOnFrontPage', 'Display Gallery on Front Page')}
                 </Label>
-                <Switch id="gallery-visibility" defaultChecked />
+                <Switch id="gallery-visibility" checked={showGallery} onCheckedChange={setShowGallery} />
               </div>
             </div>
             
@@ -402,13 +437,13 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   <Label htmlFor="about-visibility" className="flex items-center gap-2">
                     {t('business.management.aboutSection', 'About Section')}
                   </Label>
-                  <Switch id="about-visibility" defaultChecked />
+                  <Switch id="about-visibility" checked={showAbout} onCheckedChange={setShowAbout} />
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="hours-visibility" className="flex items-center gap-2">
                     {t('business.management.businessHours', 'Business Hours')}
                   </Label>
-                  <Switch id="hours-visibility" defaultChecked />
+                  <Switch id="hours-visibility" checked={showHours} onCheckedChange={setShowHours} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
@@ -443,7 +478,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   <Label htmlFor="reviews-visibility" className="flex items-center gap-2">
                     {t('business.management.customerReviews', 'Customer Reviews')}
                   </Label>
-                  <Switch id="reviews-visibility" defaultChecked />
+                  <Switch id="reviews-visibility" checked={showReviews} onCheckedChange={setShowReviews} />
                 </div>
               </div>
             </div>

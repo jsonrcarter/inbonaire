@@ -1,3 +1,8 @@
+/**
+ * @deprecated This component is no longer in use.
+ * The active registration component is EnhancedRegistration (enhanced-registration.tsx).
+ * This file is kept only for reference and legacy test coverage.
+ */
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";

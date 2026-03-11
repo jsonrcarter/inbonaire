@@ -38,9 +38,10 @@ import {
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
   Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag,
-  MessageSquare, ChevronDown, ChevronUp, Truck
+  MessageSquare, ChevronDown, ChevronUp, Truck, CheckCircle
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useFriends, type Friend } from "@/hooks/use-friends";
@@ -213,6 +214,7 @@ export function CheckoutWizard({
   ]);
   const [poolQRCode, setPoolQRCode] = useState<string>('');
   const [cardLastFour, setCardLastFour] = useState('');
+  const [cardToken, setCardToken] = useState('');
   const [cashAmount, setCashAmount] = useState('');
   const [biometricVerified, setBiometricVerified] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -676,7 +678,7 @@ export function CheckoutWizard({
       return false;
     }
     
-    if (paymentMethod === 'card' && cardLastFour.length !== 4) {
+    if (paymentMethod === 'card' && cardLastFour.length !== 4 && !cardToken && !selectedPaymentMethodId) {
       return false;
     }
     if (paymentMethod === 'cash') {
@@ -825,6 +827,8 @@ export function CheckoutWizard({
           serviceType: orderType ? mapOrderTypeToServiceType(orderType) : 'PICKUP',
           specialInstructions: orderNotes,
           paymentMethod: effectivePaymentMethod,
+          cardToken: effectivePaymentMethod === 'card' && cardToken ? cardToken : undefined,
+          savedPaymentMethodId: effectivePaymentMethod === 'card' && selectedPaymentMethodId ? selectedPaymentMethodId : undefined,
           poolMembers: showPoolMode ? poolMembers.map(m => ({
             name: m.name,
             contribution: m.contribution,
@@ -947,12 +951,27 @@ export function CheckoutWizard({
     toast({ title: "Printing", description: "Receipt sent to printer." });
   };
   
-  const handleEmailReceipt = () => {
+  const handleEmailReceipt = async () => {
     if (!receiptEmail.includes('@')) {
       toast({ title: "Invalid Email", description: "Please enter a valid email.", variant: "destructive" });
       return;
     }
-    toast({ title: "Email Sent", description: `Receipt sent to ${receiptEmail}` });
+    const ordId = orderData?.orderId;
+    if (!ordId) {
+      toast({ title: "No Order", description: "No order found to send receipt for.", variant: "destructive" });
+      return;
+    }
+    try {
+      const res = await apiRequest('POST', `/api/orders/${ordId}/send-receipt`, { email: receiptEmail });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: "Receipt Sent", description: `Receipt emailed to ${receiptEmail}` });
+      } else {
+        toast({ title: "Failed", description: data.error || "Could not send receipt.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to send receipt email.", variant: "destructive" });
+    }
   };
   
   const handleDownloadReceipt = () => {
@@ -2519,10 +2538,19 @@ export function CheckoutWizard({
                       )}
                       {(!selectedPaymentMethodId || savedPaymentMethods.length === 0) && (
                         <div className="space-y-2">
-                          <Label>Last 4 digits of card</Label>
-                          <Input placeholder="1234" value={cardLastFour} maxLength={4}
-                            onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                            data-testid="input-card-digits" />
+                          {cardToken ? (
+                            <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg text-sm text-green-700 dark:text-green-400">
+                              <CheckCircle className="h-4 w-4" />
+                              <span>Card tokenized successfully. Ready to pay.</span>
+                              <Button variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs" onClick={() => setCardToken('')}>Change</Button>
+                            </div>
+                          ) : (
+                            <CardPaymentForm
+                              onToken={(token) => setCardToken(token)}
+                              buttonLabel="Authorize Card"
+                              isPending={false}
+                            />
+                          )}
                         </div>
                       )}
                     </div>

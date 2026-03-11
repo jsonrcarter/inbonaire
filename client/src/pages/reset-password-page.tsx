@@ -61,17 +61,16 @@ export default function ResetPasswordPage() {
       }
 
       try {
-        const response = await fetch(`/api/validate-reset-token?token=${token}`);
-        const data = await response.json();
-        
+        const res = await apiRequest("GET", `/api/validate-reset-token?token=${token}`);
+        const data = await res.json();
         if (data.valid) {
           setIsValidToken(true);
           setUserEmail(data.email || "");
         } else {
           setTokenError(data.message || "Invalid reset link");
         }
-      } catch (error) {
-        setTokenError("Failed to validate reset link");
+      } catch (error: any) {
+        setTokenError(error.message || "Failed to validate reset link");
       } finally {
         setIsValidating(false);
       }

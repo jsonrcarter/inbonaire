@@ -2255,10 +2255,20 @@ function ActivityFeedTab({ onNavigateToTab }: { onNavigateToTab: (tab: string) =
                       <div className="ml-4">
                         <p className="text-sm font-medium">
                           {activity.action}
-                          {activity.details && (
-                            <span className="text-muted-foreground font-normal"> — {activity.details}</span>
-                          )}
                         </p>
+                        {activity.details && (() => {
+                          let parsed: any = null;
+                          try { parsed = JSON.parse(activity.details); } catch {}
+                          if (parsed && typeof parsed === 'object') {
+                            return (
+                              <details className="mt-1">
+                                <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">View details</summary>
+                                <pre className="mt-1 text-xs bg-muted rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">{JSON.stringify(parsed, null, 2)}</pre>
+                              </details>
+                            );
+                          }
+                          return <span className="text-sm text-muted-foreground font-normal"> — {activity.details}</span>;
+                        })()}
                         <div className="flex items-center gap-2 mt-1">
                           {activity.adminName && (
                             <Badge variant="outline" className="text-xs">

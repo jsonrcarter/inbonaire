@@ -174,18 +174,40 @@ export function WalletIntegration({
     }
   }, [walletData]);
 
-  // Handle biometric verification simulation
-  const handleBiometricVerification = () => {
-    setIsProcessing(true);
-    
-    // Simulate biometric verification
-    setTimeout(() => {
-      setIsProcessing(false);
+  const handleBiometricVerification = async () => {
+    if (!window.PublicKeyCredential) {
       toast({
-        title: "Biometric Verification Successful",
-        description: "Identity confirmed",
+        title: "Not Available",
+        description: "Biometric verification is not supported on this device or browser. Use your PIN or password to authorize payments.",
+        variant: "destructive"
       });
-    }, 2000);
+      return;
+    }
+    setIsProcessing(true);
+    try {
+      const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (!available) {
+        toast({
+          title: "Not Available",
+          description: "No biometric authenticator found on this device.",
+          variant: "destructive"
+        });
+        setIsProcessing(false);
+        return;
+      }
+      toast({
+        title: "Biometric Ready",
+        description: "Use your device fingerprint or face scan to authorize payments.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Verification Error",
+        description: err.message || "Unable to access biometric authenticator.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // Handle top-up

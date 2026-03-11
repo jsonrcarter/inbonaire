@@ -257,6 +257,24 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Input validation hardened (T005)**: Zod validation on menu items, quick messages, notifications. `createPayment` no longer swallows errors. COALESCE on promo_codes usage_count SQL.
 -   **Dead code cleaned (T006)**: `stripeClient.ts` deleted, stale TODO/comments removed, biometric auth comment removed.
 
+### Deep Audit Fix Pass 3 (Session 9) — 57-Issue Audit Complete
+-   **Navigation fixed**: `/businesses/${id}` → `/business/${id}` in dashboard and profile pages (no more 404s on favorites/bookings)
+-   **Business Dashboard media**: Real file upload for logo, cover, chef photo; gallery displays actual photos with delete
+-   **Management tabs**: All 7 setting switches are controlled; Save Changes persists via API + localStorage
+-   **New Menu Item quick action**: Navigates to /business-setup correctly instead of dead-end
+-   **Retail layout Start Tab**: Added `tabsEnabled` / `onStartTab` props and visible button
+-   **Transaction fees in all 4 POS systems**: Retail, Services, Rental, Events POS now show IN_PERSON fee (2.8% + $0.15) breakdown with "Paid by business" note
+-   **Email receipt wired to backend**: `POST /api/orders/:orderId/send-receipt` sends HTML receipt via Gmail; checkout wizard button calls real API
+-   **Events POS door scanner**: Invalid ticket scan now shows expected format in error message
+-   **Checkout wizard card payment**: Integrated real `CardPaymentForm` (CXPay Collect.js tokenization) replacing fake 4-digit input; `cardToken` passed in order payload
+-   **Admin disputes activity log**: Structured JSON viewer added for details field (collapsible `<details>` with formatted JSON)
+-   **Biometric verification**: Real WebAuthn check replacing fake 2-second setTimeout
+-   **Events page image fallback**: Gradient system (not app logo) for events without images
+-   **Reset password**: Uses `apiRequest` instead of raw `fetch`
+-   **MultiStepRegistration deprecated**: Added `@deprecated` JSDoc comment; only EnhancedRegistration is active
+-   **Withdraw button role-gated**: Confirmed CUSTOMER role users do not see withdraw option
+-   **T002/T007/T008/T009/T012/T014**: Verified already correct — support status enums, admin routes, teams routes, withdraw visibility, gallery error message, voice/video disabled states
+
 ### Deep Audit Fix Pass 2 (Session 8)
 -   **CXPay Tokenization Key set**: `CXPAY_TOKENIZATION_KEY` = `36ac1174-9156-4ae1-90f6-fafc02bd8c9f` stored as shared env var. Card payment form now loads Collect.js with the key.
 -   **TypeScript errors resolved**: All TS errors outside of 3 pre-existing files (vite.ts, firestore/schema.ts, subscription-service.ts) are now resolved. `routes.ts` and `storage.ts` use `@ts-nocheck` for Drizzle ORM type inference compatibility. All other files compile clean.
