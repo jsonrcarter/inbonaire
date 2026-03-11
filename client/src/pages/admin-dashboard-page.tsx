@@ -56,7 +56,8 @@ import {
   Trash2
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 
 interface AdminUser {
@@ -330,6 +331,12 @@ export default function AdminDashboardPage() {
                   <span className="hidden sm:inline">AI Posters</span>
                 </TabsTrigger>
               )}
+              {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="content-hub" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Content Hub</span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -370,6 +377,12 @@ export default function AdminDashboardPage() {
           {user?.role === 'SUPERADMIN' && (
             <TabsContent value="ai-posters">
               <AdminPosterUsageTab />
+            </TabsContent>
+          )}
+
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="content-hub">
+              <AdminContentHub />
             </TabsContent>
           )}
         </Tabs>
@@ -2853,5 +2866,669 @@ function AdminPosterUsageTab() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function AdminContentHub() {
+  const { toast } = useToast();
+  const { data: allBusinesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses'],
+    select: (data: any) => {
+      if (Array.isArray(data)) return data;
+      if (data?.businesses) return data.businesses;
+      return [];
+    }
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 mb-2">
+        <Plus className="h-5 w-5 text-primary" />
+        <h2 className="text-lg font-bold">Content Hub</h2>
+        <Badge variant="secondary">SuperAdmin</Badge>
+      </div>
+      <p className="text-sm text-muted-foreground mb-4">
+        Post events, tours, rental listings, banner ads, and community challenges — all for free.
+      </p>
+
+      <ContentHubEventForm />
+      <ContentHubTourForm businesses={allBusinesses} />
+      <ContentHubRentalForm businesses={allBusinesses.filter((b: any) => b.businessType === 'RENTAL')} />
+      <ContentHubBannerForm businesses={allBusinesses} />
+      <ContentHubChallengeForm businesses={allBusinesses} />
+    </div>
+  );
+}
+
+function ContentHubEventForm() {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [location, setLocation] = useState("");
+  const [category, setCategory] = useState("COMMUNITY");
+  const [imageUrl, setImageUrl] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const { data: recentEvents = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/events'],
+    select: (data: any[]) => (data || []).slice(0, 5),
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/events", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Event posted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/events'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/events'] });
+      setTitle(""); setDescription(""); setLocation(""); setImageUrl(""); setStartDate(""); setEndDate("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to post event", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleSubmit = () => {
+    if (!title || !startDate) {
+      toast({ title: "Title and start date are required", variant: "destructive" });
+      return;
+    }
+    mutation.mutate({
+      title,
+      description,
+      location,
+      category,
+      imageUrl: imageUrl || undefined,
+      startDate: new Date(startDate).toISOString(),
+      endDate: endDate ? new Date(endDate).toISOString() : undefined,
+      status: "active",
+    });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Calendar className="h-4 w-4 text-blue-500" />
+                Events
+                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+              </CardTitle>
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Event title" />
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['MUSIC', 'FOOD', 'SPORTS', 'ARTS', 'COMMUNITY', 'NIGHTLIFE', 'CULTURAL', 'OTHER'].map(c => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Start Date *</Label>
+                <Input type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>End Date</Label>
+                <Input type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>Location</Label>
+                <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="Bonaire, Kralendijk..." />
+              </div>
+              <div>
+                <Label>Image URL</Label>
+                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." />
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Event description..." rows={3} />
+            </div>
+            <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Post Event
+            </Button>
+
+            {recentEvents.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Events</p>
+                <div className="space-y-1">
+                  {recentEvents.map((e: any) => (
+                    <div key={e.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
+                      <span className="truncate">{e.title}</span>
+                      <Badge variant="outline" className="text-xs ml-2">{e.category || 'N/A'}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
+
+function ContentHubTourForm({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [listingType, setListingType] = useState("TOURISTIC_ATTRACTIONS");
+  const [location, setLocation] = useState("");
+  const [thumbnail, setThumbnail] = useState("");
+
+  const { data: recentTours = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/tour-listings'],
+    select: (data: any[]) => (data || []).slice(0, 5),
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/tour-listings", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Tour/Attraction posted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
+      setTitle(""); setDescription(""); setLocation(""); setThumbnail("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to post tour", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleSubmit = () => {
+    if (!title || !description) {
+      toast({ title: "Title and description are required", variant: "destructive" });
+      return;
+    }
+    mutation.mutate({
+      title,
+      description,
+      listingType,
+      location: location || undefined,
+      thumbnail: thumbnail || undefined,
+      photos: thumbnail ? [thumbnail] : [],
+    });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <MapPin className="h-4 w-4 text-green-500" />
+                Tours & Attractions
+                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+              </CardTitle>
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Tour or attraction name" />
+              </div>
+              <div>
+                <Label>Type</Label>
+                <Select value={listingType} onValueChange={setListingType}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['TOURS', 'ISLAND_TOURS', 'DIVE_SITES', 'LOCAL_MONUMENTS', 'BEACHES', 'PARKS', 'TOURISTIC_ATTRACTIONS', 'OTHER_EXPERIENCES'].map(t => (
+                      <SelectItem key={t} value={t}>{t.replace(/_/g, ' ')}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Location</Label>
+                <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="Bonaire, Lac Bay..." />
+              </div>
+              <div>
+                <Label>Thumbnail URL</Label>
+                <Input value={thumbnail} onChange={e => setThumbnail(e.target.value)} placeholder="https://..." />
+              </div>
+            </div>
+            <div>
+              <Label>Description *</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the tour or attraction..." rows={3} />
+            </div>
+            <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Post Tour / Attraction
+            </Button>
+
+            {recentTours.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Tours & Attractions</p>
+                <div className="space-y-1">
+                  {recentTours.map((t: any) => (
+                    <div key={t.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
+                      <span className="truncate">{t.title}</span>
+                      <Badge variant="outline" className="text-xs ml-2">{(t.listingType || 'N/A').replace(/_/g, ' ')}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
+
+function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("CAR");
+  const [dailyRate, setDailyRate] = useState("");
+  const [weeklyRate, setWeeklyRate] = useState("");
+  const [businessId, setBusinessId] = useState("");
+
+  const { data: recentRentals = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/rental-listings'],
+    select: (data: any[]) => (data || []).slice(0, 5),
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/rental-listings", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Rental listing posted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rental-listings'] });
+      setName(""); setDescription(""); setDailyRate(""); setWeeklyRate(""); setBusinessId("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to post rental", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleSubmit = () => {
+    if (!name || !dailyRate || !businessId) {
+      toast({ title: "Name, daily rate, and business are required", variant: "destructive" });
+      return;
+    }
+    mutation.mutate({
+      name,
+      description,
+      category,
+      dailyRate,
+      weeklyRate: weeklyRate || undefined,
+      businessId: parseInt(businessId),
+    });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Car className="h-4 w-4 text-orange-500" />
+                Rental Listings
+                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+              </CardTitle>
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Name *</Label>
+                <Input value={name} onChange={e => setName(e.target.value)} placeholder="Item name (e.g. Toyota Corolla)" />
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['CAR', 'TRUCK', 'SCOOTER', 'BICYCLE', 'BOAT', 'KAYAK', 'EQUIPMENT', 'TOOLS', 'ELECTRONICS', 'OTHER'].map(c => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Daily Rate ($) *</Label>
+                <Input type="number" step="0.01" value={dailyRate} onChange={e => setDailyRate(e.target.value)} placeholder="25.00" />
+              </div>
+              <div>
+                <Label>Weekly Rate ($)</Label>
+                <Input type="number" step="0.01" value={weeklyRate} onChange={e => setWeeklyRate(e.target.value)} placeholder="150.00" />
+              </div>
+              <div className="md:col-span-2">
+                <Label>Business *</Label>
+                <Select value={businessId} onValueChange={setBusinessId}>
+                  <SelectTrigger><SelectValue placeholder="Select a rental business" /></SelectTrigger>
+                  <SelectContent>
+                    {businesses.length === 0 ? (
+                      <SelectItem value="none" disabled>No rental businesses found</SelectItem>
+                    ) : (
+                      businesses.map((b: any) => (
+                        <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Rental item description..." rows={3} />
+            </div>
+            <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Post Rental Listing
+            </Button>
+
+            {recentRentals.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Rental Listings</p>
+                <div className="space-y-1">
+                  {recentRentals.map((r: any) => (
+                    <div key={r.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
+                      <span className="truncate">{r.name}</span>
+                      <span className="text-xs text-muted-foreground">${r.dailyRate}/day</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
+
+function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [link, setLink] = useState("");
+  const [category, setCategory] = useState("FOOD");
+  const [durationDays, setDurationDays] = useState("30");
+  const [businessId, setBusinessId] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/content/banner-ad", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Banner ad posted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/ads/stats'] });
+      setTitle(""); setDescription(""); setImageUrl(""); setLink(""); setBusinessId("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to post banner ad", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleSubmit = () => {
+    if (!title || !imageUrl || !businessId) {
+      toast({ title: "Title, image URL, and business are required", variant: "destructive" });
+      return;
+    }
+    mutation.mutate({
+      title,
+      description,
+      imageUrl,
+      link,
+      category,
+      durationDays: parseInt(durationDays),
+      businessId: parseInt(businessId),
+    });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Image className="h-4 w-4 text-purple-500" />
+                Banner Advertisements
+                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+              </CardTitle>
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Ad title" />
+              </div>
+              <div>
+                <Label>Category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['FOOD', 'SHOPPING', 'SERVICES', 'EVENTS'].map(c => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Image URL *</Label>
+                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." />
+              </div>
+              <div>
+                <Label>Target Link</Label>
+                <Input value={link} onChange={e => setLink(e.target.value)} placeholder="/business/123 or https://..." />
+              </div>
+              <div>
+                <Label>Duration (days)</Label>
+                <Select value={durationDays} onValueChange={setDurationDays}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">7 days</SelectItem>
+                    <SelectItem value="14">14 days</SelectItem>
+                    <SelectItem value="30">30 days</SelectItem>
+                    <SelectItem value="60">60 days</SelectItem>
+                    <SelectItem value="90">90 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Business *</Label>
+                <Select value={businessId} onValueChange={setBusinessId}>
+                  <SelectTrigger><SelectValue placeholder="Select a business" /></SelectTrigger>
+                  <SelectContent>
+                    {businesses.map((b: any) => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Ad description..." rows={2} />
+            </div>
+            <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Post Banner Ad
+            </Button>
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
+
+function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [type, setType] = useState("SOCIAL");
+  const [prizeDescription, setPrizeDescription] = useState("");
+  const [businessId, setBusinessId] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const { data: recentChallenges = [] } = useQuery<any[]>({
+    queryKey: ['/api/challenges'],
+    select: (data: any[]) => (data || []).slice(0, 5),
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/challenges", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Challenge posted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/challenges'] });
+      setTitle(""); setDescription(""); setPrizeDescription(""); setBusinessId(""); setStartDate(""); setEndDate("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to post challenge", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleSubmit = () => {
+    if (!title || !description || !businessId || !startDate || !endDate) {
+      toast({ title: "Title, description, business, start date and end date are required", variant: "destructive" });
+      return;
+    }
+    mutation.mutate({
+      title,
+      description,
+      type,
+      businessId: parseInt(businessId),
+      prizeDescription: prizeDescription || undefined,
+      startDate: new Date(startDate).toISOString(),
+      endDate: new Date(endDate).toISOString(),
+      status: 'ACTIVE',
+    });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Trophy className="h-4 w-4 text-amber-500" />
+                Community Challenges
+                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+              </CardTitle>
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Challenge title" />
+              </div>
+              <div>
+                <Label>Type</Label>
+                <Select value={type} onValueChange={setType}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['SOCIAL', 'ACTIVITY', 'PURCHASE', 'VISIT', 'REVIEW', 'ECO', 'CULTURAL', 'WELLNESS'].map(t => (
+                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Start Date *</Label>
+                <Input type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>End Date *</Label>
+                <Input type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>Business *</Label>
+                <Select value={businessId} onValueChange={setBusinessId}>
+                  <SelectTrigger><SelectValue placeholder="Select a business" /></SelectTrigger>
+                  <SelectContent>
+                    {businesses.map((b: any) => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Prize Description</Label>
+                <Input value={prizeDescription} onChange={e => setPrizeDescription(e.target.value)} placeholder="e.g. $50 gift card" />
+              </div>
+            </div>
+            <div>
+              <Label>Description *</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Challenge description and rules..." rows={3} />
+            </div>
+            <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Post Challenge
+            </Button>
+
+            {recentChallenges.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Challenges</p>
+                <div className="space-y-1">
+                  {recentChallenges.map((c: any) => (
+                    <div key={c.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
+                      <span className="truncate">{c.title}</span>
+                      <Badge variant="outline" className="text-xs ml-2">{c.type || c.status || 'N/A'}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
   );
 }

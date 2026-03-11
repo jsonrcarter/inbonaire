@@ -957,6 +957,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin Content Hub: create banner ad for free (SUPERADMIN only)
+  app.post("/api/admin/content/banner-ad", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { title, description, imageUrl, link, category, durationDays, businessId } = req.body;
+      if (!title || !imageUrl || !category || !durationDays || !businessId) {
+        return res.status(400).json({ message: "Title, image URL, category, duration, and business are required" });
+      }
+      const validCategories = ['FOOD', 'SHOPPING', 'SERVICES', 'EVENTS'];
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({ message: "Invalid category" });
+      }
+      const business = await storage.getBusiness(businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+      const startDate = new Date();
+      const endDate = new Date();
+      endDate.setDate(endDate.getDate() + parseInt(durationDays));
+
+      const ad = await storage.createAdvertisement({
+        businessId,
+        title,
+        description: description || "",
+        imageUrl,
+        link: link || `/business/${businessId}`,
+        category: category as any,
+        startDate,
+        endDate,
+        durationDays: parseInt(durationDays),
+        costPerDay: "0.00",
+        totalCost: "0.00",
+        isActive: true,
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      } as any);
+      res.status(201).json(ad);
+    } catch (error) {
+      console.error("Error creating admin banner ad:", error);
+      res.status(500).json({ message: "Failed to create banner ad" });
+    }
+  });
+
   // Admin: all rental listings platform-wide
   app.get("/api/admin/rental-listings", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {

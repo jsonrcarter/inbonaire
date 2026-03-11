@@ -101,11 +101,10 @@ app.use((req, res, next) => {
   // Create HTTP server before Vite setup
   const httpServer = createServer(app);
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  // Always use setupVite in development environment
-  const env = process.env.NODE_ENV || app.get("env");
+  // Detect environment: use NODE_ENV if set, otherwise check if we're running
+  // a .ts file (dev via tsx) vs a .js file (production build via node dist/).
+  const isRunningTs = process.argv[1]?.endsWith('.ts') ?? false;
+  const env = process.env.NODE_ENV || (isRunningTs ? "development" : "production");
   console.log("Environment:", env);
 
   if (env === "development") {
