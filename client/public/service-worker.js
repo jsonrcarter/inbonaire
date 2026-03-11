@@ -1,20 +1,47 @@
-const CACHE_NAME = 'inbonaire-v2';
-const APP_SHELL_CACHE = 'inbonaire-shell-v2';
-const STATIC_CACHE = 'inbonaire-static-v2';
+const CACHE_NAME = 'inbonaire-v3';
+const APP_SHELL_CACHE = 'inbonaire-shell-v3';
+const STATIC_CACHE = 'inbonaire-static-v3';
 
-const APP_SHELL_URLS = [
-  '/',
+const ICON_URLS = [
   '/images/icon-192x192.png',
   '/images/icon-512x512.png',
   '/inbonaire-flamingo.png',
 ];
 
+async function precacheAppShell() {
+  const cache = await caches.open(APP_SHELL_CACHE);
+  await cache.addAll(ICON_URLS).catch(() => {});
+
+  try {
+    const htmlResponse = await fetch('/');
+    if (htmlResponse.ok) {
+      const html = await htmlResponse.clone().text();
+      await cache.put('/', htmlResponse);
+
+      const assetUrls = [];
+      const scriptMatches = html.matchAll(/<script[^>]+src="([^"]+)"/g);
+      for (const m of scriptMatches) {
+        if (m[1].startsWith('/')) assetUrls.push(m[1]);
+      }
+      const linkMatches = html.matchAll(/<link[^>]+href="([^"]+)"[^>]*rel="stylesheet"/g);
+      for (const m of linkMatches) {
+        if (m[1].startsWith('/')) assetUrls.push(m[1]);
+      }
+      const linkMatches2 = html.matchAll(/<link[^>]*rel="stylesheet"[^>]+href="([^"]+)"/g);
+      for (const m of linkMatches2) {
+        if (m[1].startsWith('/') && !assetUrls.includes(m[1])) assetUrls.push(m[1]);
+      }
+
+      if (assetUrls.length > 0) {
+        const staticCache = await caches.open(STATIC_CACHE);
+        await staticCache.addAll(assetUrls).catch(() => {});
+      }
+    }
+  } catch (_) {}
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(APP_SHELL_CACHE).then((cache) => {
-      return cache.addAll(APP_SHELL_URLS).catch(() => {});
-    })
-  );
+  event.waitUntil(precacheAppShell());
   self.skipWaiting();
 });
 
