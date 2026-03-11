@@ -2,16 +2,20 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Download, Share, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import logoImage from '@assets/inBonaire -05.png';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 const DISMISS_KEY = 'inbonaire_pwa_dismissed';
 const INSTALL_KEY = 'inbonaire_pwa_installed';
+const LOGO_URL = '/images/icon-192x192.png';
 
 function isStandalone(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as any).standalone === true
-  );
+  if (window.matchMedia('(display-mode: standalone)').matches) return true;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return nav.standalone === true;
 }
 
 function isIos(): boolean {
@@ -21,7 +25,7 @@ function isIos(): boolean {
 export function PwaInstallBanner() {
   const [show, setShow] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
-  const deferredPromptRef = useRef<any>(null);
+  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     if (isStandalone()) return;
@@ -30,7 +34,7 @@ export function PwaInstallBanner() {
 
     const handlePrompt = (e: Event) => {
       e.preventDefault();
-      deferredPromptRef.current = e;
+      deferredPromptRef.current = e as BeforeInstallPromptEvent;
       setTimeout(() => setShow(true), 3000);
     };
 
@@ -91,7 +95,7 @@ export function PwaInstallBanner() {
               <div className="p-4">
                 <div className="flex items-start gap-3">
                   <img
-                    src={logoImage}
+                    src={LOGO_URL}
                     alt="inBonaire"
                     className="w-14 h-14 rounded-xl object-contain flex-shrink-0"
                   />
