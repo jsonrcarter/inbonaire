@@ -1,0 +1,63 @@
+System Update: inBonaire Advertisement & Promotion Structure
+Objective
+Revamp the advertisement and promotion system in the inBonaire platform to simplify pricing and remove outdated campaign types.
+REMOVE OLD ADVERTISEMENT TYPES
+The following campaign types must be completely removed from the system database, admin panel, and UI:
+Daily Spotlight (Banner) – $5.50 (1 day)
+Weekly Featured (Banner) – $17.50 (7 days)
+Weekly Special (Promo) – $27.00 (7 days)
+Monthly Banner – $95.00 (30 days)
+These advertisement types no longer exist and should not appear anywhere in the platform.
+NEW ADVERTISEMENT STRUCTURE
+The system should now support ONLY two advertisement categories:
+A. Special Offer (Promotion)
+Purpose: Businesses promote discounts, happy hours, deals, or special offers.
+Pricing:
+$3.50 per day
+$75 for 30 days
+Rules:
+Business selects duration (number of days OR full 30-day option)
+System calculates total price automatically
+Promotion appears in the “Special Offers” section of the app
+Example: 3 days → $10.50
+7 days → $24.50
+30 days → $75 flat rate
+B. Promotional Banner
+Purpose: High visibility banner advertisement across the platform.
+Pricing:
+$80 for 30 days
+Rules:
+Fixed duration of 30 days
+Appears in banner placements across the platform (home screen, categories, etc.)
+ONE-TIME LISTING FEES
+Add the following listing types with one-time payments.
+A. Tours & Attractions
+Price: $80 per listing
+Rules:
+Each tour or attraction listing requires a one-time $80 payment
+Listing remains active permanently unless removed by the user or admin
+B. Rental Listings
+Price: $80 one-time payment
+Rules:
+User pays $80 once
+After payment, the user can create unlimited rental listings
+No recurring fees
+Examples: Vacation rentals
+Equipment rentals
+Vehicle rentals
+Property rentals
+COMMUNITY CHALLENGES
+Add a category called:
+Community Challenges
+Rules:
+Completely free for all businesses
+No payment required
+Used for contests, community engagement, or participation events
+ADMIN PANEL CONTROLS
+Super Admin must be able to:
+View all active Special Offers
+View all active Promotional Banners
+View Tours & Attractions listings
+View Rental listing accounts
+Adjust pricing values if needed
+See total revenue generated from advertisements

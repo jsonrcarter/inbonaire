@@ -404,7 +404,7 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                                 <Phone className="h-4 w-4" />
                               </Button>
                             )}
-                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { toast({ title: "Message sent", description: `Opening chat with ${member.name}` }); }}>
+                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { window.location.href = `/chat?contact=${member.userId || member.id}`; }}>
                               <MessageSquare className="h-4 w-4" />
                             </Button>
                           </div>

@@ -54,7 +54,7 @@ import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
-import { NotificationProvider as SlideInNotificationProvider, useMockNotificationTrigger, useBookingReminderNotifications } from '@/components/slide-in-notification-popup';
+import { NotificationProvider as SlideInNotificationProvider, useBookingReminderNotifications } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 
@@ -67,7 +67,6 @@ import EventsPage from '@/pages/events-page';
 import AuthPage from '@/pages/auth-page';
 import ProfilePage from '@/pages/profile-page';
 import PublicProfilePage from '@/pages/public-profile-page';
-import DashboardPage from '@/pages/dashboard-page';
 import BusinessSetupPage from '@/pages/business-setup-page';
 import BusinessDashboardPage from '@/pages/business-dashboard-page';
 import BusinessDetailPage from '@/pages/business-detail-page';
@@ -140,10 +139,8 @@ function DashboardRedirect() {
   return null;
 }
 
-// Mock notification trigger for founder account testing
-function MockNotificationTriggerWrapper() {
+function BookingReminderWrapper() {
   const { user } = useAuth();
-  useMockNotificationTrigger(user?.id, user?.role ?? undefined);
   useBookingReminderNotifications(user?.id);
   return null;
 }
@@ -175,7 +172,7 @@ export default function App() {
                       <SwipeNavigationProvider>
                         <SlideInNotificationProvider visibleDurationMs={2000}>
                           <WebSocketProvider>
-                          <MockNotificationTriggerWrapper />
+                          <BookingReminderWrapper />
                           <WebSocketOrderListener />
                           <Router>
                             <div className="min-h-screen bg-background text-foreground">

@@ -954,9 +954,7 @@ export default function FoodPage() {
         <WalletIntegration
           open={showWalletDialog}
           onClose={() => setShowWalletDialog(false)}
-          onBalanceUpdate={(newBalance) => {
-            console.log('Wallet balance updated:', newBalance);
-          }}
+          onBalanceUpdate={() => {}}
         />
 
         {/* Menu Item Popup (Budget Mode) */}

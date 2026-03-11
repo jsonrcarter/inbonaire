@@ -183,7 +183,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     enabled: !!businessId,
   });
 
-  // Transform API response to expected format, or use mock data if empty
+  // Transform API response to expected format
   const inventoryItems = React.useMemo(() => {
     // Handle case where API returns error object instead of array
     if (rawInventoryItems && Array.isArray(rawInventoryItems) && rawInventoryItems.length > 0) {

@@ -9181,30 +9181,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
   }
 });
 
-  // Community Challenge Board API Endpoints — real data from community_challenges table
-  app.get("/api/challenges", async (req, res) => {
-    try {
-      const { status, type } = req.query;
-      let challenges = await db.select().from(communityChallenges);
-
-      if (status && status !== 'all') {
-        if (status === 'active') {
-          challenges = challenges.filter(c => c.status === 'ACTIVE' && c.endDate && new Date(c.endDate) > new Date());
-        } else {
-          challenges = challenges.filter(c => c.status === (status as string).toUpperCase());
-        }
-      }
-      if (type && type !== 'all') {
-        challenges = challenges.filter(c => c.type === (type as string).toUpperCase());
-      }
-
-      res.json(challenges);
-    } catch (error) {
-      console.error("Error fetching challenges:", error);
-      res.status(500).json({ message: "Failed to fetch challenges" });
-    }
-  });
-
   app.post("/api/challenges/participate", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to participate in challenges" });
@@ -9237,21 +9213,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error("Error joining challenge:", error);
       res.status(500).json({ message: "Failed to join challenge" });
-    }
-  });
-
-  app.get("/api/challenges/:id", async (req, res) => {
-    try {
-      const challengeId = parseInt(req.params.id);
-      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
-      const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
-      if (!challenge) {
-        return res.status(404).json({ message: "Challenge not found" });
-      }
-      res.json(challenge);
-    } catch (error) {
-      console.error("Error fetching challenge details:", error);
-      res.status(500).json({ message: "Failed to fetch challenge details" });
     }
   });
 

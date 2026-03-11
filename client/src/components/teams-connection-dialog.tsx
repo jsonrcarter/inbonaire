@@ -90,12 +90,7 @@ export function TeamsConnectionDialog({ children }: TeamsConnectionDialogProps) 
                 <Button onClick={handleConnect} disabled={!teamCode.trim()} className="flex-1">
                   Connect to Teams
                 </Button>
-                <Button variant="outline" size="icon" onClick={() => {
-                  toast({
-                    title: 'QR Scanner',
-                    description: 'QR Scanner coming soon. Please enter the code manually.',
-                  });
-                }}>
+                <Button variant="outline" size="icon" disabled title="QR Scanner is not yet available. Enter the code manually.">
                   <QrCode className="h-4 w-4" />
                 </Button>
               </div>

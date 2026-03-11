@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Pencil, Plus, Save, Eye, MoreVertical, Trash } from "lucide-react";
+import { Pencil, Plus, Save, Eye, MoreVertical, Trash, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -57,6 +57,34 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   const [showHours, setShowHours] = useState(() => getStoredSetting('showHours', true));
   const [showReviews, setShowReviews] = useState(() => getStoredSetting('showReviews', true));
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const galleryFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleGalleryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !business?.id) return;
+    setIsUploadingPhoto(true);
+    let successCount = 0;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const formData = new FormData();
+        formData.append("file", files[i]);
+        formData.append("businessId", business.id.toString());
+        const response = await fetch("/api/upload/gallery", { method: "POST", body: formData, credentials: "include" });
+        if (!response.ok) throw new Error("Upload failed");
+        successCount++;
+      } catch {
+        toast({ title: t('common.error', 'Error'), description: `Failed to upload ${files[i].name}`, variant: 'destructive' });
+      }
+    }
+    if (successCount > 0) {
+      toast({ title: t('business.management.photosUploaded', 'Photos Uploaded'), description: `${successCount} photo(s) uploaded successfully` });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+    }
+    setIsUploadingPhoto(false);
+    e.target.value = "";
+  };
 
   const handleSaveFrontPageSettings = async () => {
     if (!business?.id) return;
@@ -306,16 +334,25 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
           </CardContent>
         </Card>
         
+        <input
+          ref={galleryFileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleGalleryPhotoUpload}
+        />
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-medium">{t('business.management.photos', 'Photos')}</h2>
           <Button 
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
+            disabled={isUploadingPhoto}
+            onClick={() => galleryFileInputRef.current?.click()}
           >
-            <Plus className="h-4 w-4" />
-            {t('common.add', 'Add')}
+            {isUploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            {isUploadingPhoto ? t('common.uploading', 'Uploading...') : t('common.add', 'Add')}
           </Button>
         </div>
         
@@ -339,9 +376,10 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Button 
               variant="ghost" 
               className="w-full h-full flex flex-col items-center justify-center"
-              onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Photo upload feature will open in a new dialog.') })}
+              disabled={isUploadingPhoto}
+              onClick={() => galleryFileInputRef.current?.click()}
             >
-              <Plus className="h-8 w-8 mb-2 text-muted-foreground" />
+              {isUploadingPhoto ? <Loader2 className="h-8 w-8 mb-2 text-muted-foreground animate-spin" /> : <Plus className="h-8 w-8 mb-2 text-muted-foreground" />}
               <span className="text-xs text-muted-foreground">{t('business.management.addPhoto', 'Add Photo')}</span>
             </Button>
           </div>
@@ -413,9 +451,10 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   <Button
                     variant="ghost"
                     className="h-full w-full flex flex-col gap-1"
-                    onClick={() => toast({ title: t('business.management.uploadPhoto', 'Upload Photo'), description: t('business.management.photoUploadDesc', 'Use the Gallery Editor to upload photos.') })}
+                    disabled={isUploadingPhoto}
+                    onClick={() => galleryFileInputRef.current?.click()}
                   >
-                    <Plus className="h-6 w-6" />
+                    {isUploadingPhoto ? <Loader2 className="h-6 w-6 animate-spin" /> : <Plus className="h-6 w-6" />}
                     <span className="text-xs">{t('business.management.addPhoto', 'Add Photo')}</span>
                   </Button>
                 </div>

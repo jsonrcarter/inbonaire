@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from "@/hooks/use-language";
 import { useFriends, Friend } from "@/hooks/use-friends";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 import { 
   MessageSquare, 
   Users, 
@@ -51,10 +53,20 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
     return filteredFriends[0] || null;
   }, [selectedFriendId, friends, filteredFriends]);
 
-  const handleSendMessage = () => {
-    if (newMessage.trim()) {
-      // Chat implementation would go here, currently using placeholder
-      setNewMessage('');
+  const { toast } = useToast();
+
+  const handleSendMessage = async () => {
+    if (newMessage.trim() && selectedFriend) {
+      try {
+        await apiRequest('POST', '/api/messages', {
+          content: newMessage.trim(),
+          recipientId: selectedFriend.userId || selectedFriend.friendId,
+        });
+        setNewMessage('');
+        toast({ title: t('common.success', 'Sent'), description: t('myPeople.messageSent', 'Message sent successfully') });
+      } catch {
+        toast({ title: t('common.error', 'Error'), description: t('myPeople.messageFailed', 'Failed to send message'), variant: 'destructive' });
+      }
     }
   };
 

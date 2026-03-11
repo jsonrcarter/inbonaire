@@ -372,7 +372,7 @@ export function PoolWindow({
                         className="flex-1 opacity-50"
                       >
                         <Split className="h-3 w-3 mr-1" />
-                        {t('business.pool.byItem', 'By Item')} (Coming Soon)
+                        {t('business.pool.byItem', 'By Item')}
                       </Button>
                     </div>
                     {splitMode === 'even' && (

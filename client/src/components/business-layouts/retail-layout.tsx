@@ -418,7 +418,7 @@ export function RetailLayout({
   };
 
   const getDisplayImage = (product: Product) => {
-    return product.image || product.images?.[0] || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+    return product.image || product.images?.[0] || '';
   };
 
   return (
@@ -553,7 +553,7 @@ export function RetailLayout({
                       >
                         <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
                           <img 
-                            src={product.images?.[0] || product.image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'}
+                            src={product.images?.[0] || product.image || ''}
                             alt={product.name}
                             className="w-full h-full object-cover"
                           />
@@ -804,10 +804,7 @@ export function RetailLayout({
                         alt={product.name}
                         className="w-full h-full object-cover transition-transform hover:scale-105"
                         loading="lazy"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
-                        }}
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                       />
                       {!product.inStock && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -876,10 +873,7 @@ export function RetailLayout({
                             alt={product.name}
                             className="w-full h-full object-cover rounded transition-transform hover:scale-105"
                             loading="lazy"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
-                            }}
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                           />
                           {!product.inStock && (
                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
@@ -1229,9 +1223,10 @@ export function RetailLayout({
                 <div className="flex gap-4">
                   <div className="w-24 h-36 flex-shrink-0">
                     <img 
-                      src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                      src={business.managerPhotoUrl || ''}
                       alt={t('businessProfile.businessManager', 'Store Manager')}
                       className="w-full h-full object-cover rounded-lg"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                     />
                   </div>
                   <div className="flex-1">

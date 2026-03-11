@@ -117,7 +117,7 @@ export function ProductDetailsPopup({
   const isLoggedIn = !!user;
   const images = product.images && product.images.length > 0 
     ? product.images 
-    : ['https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&h=500&fit=crop&auto=format&q=80'];
+    : (product.image ? [product.image] : []);
 
   const currentPrice = selectedSize 
     ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)
@@ -194,11 +194,18 @@ export function ProductDetailsPopup({
           {/* Product Images with Navigation */}
           <div className="space-y-4">
             <div className="aspect-square relative bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden group">
-              <img 
-                src={images[currentImageIndex]}
-                alt={product.name}
-                className="w-full h-full object-cover"
-              />
+              {images.length > 0 ? (
+                <img 
+                  src={images[currentImageIndex]}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                  <Package className="h-16 w-16" />
+                </div>
+              )}
               {!isInStock && (
                 <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                   <Badge variant="destructive" className="text-lg">Out of Stock</Badge>

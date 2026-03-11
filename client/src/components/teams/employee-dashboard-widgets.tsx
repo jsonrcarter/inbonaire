@@ -316,7 +316,7 @@ export function EmployeeQuickActions({ permissions = [] }: { permissions?: strin
               <span className="text-xs">View Orders</span>
             </Button>
           )}
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { toast({ title: "Time-off request", description: "Your time-off request form has been opened. Please contact your manager for approval." }); }}>
+          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=schedule'; toast({ title: "Time-off Request", description: "Navigate to the Schedule tab to submit your time-off request to your manager." }); }}>
             <Calendar className="h-5 w-5" />
             <span className="text-xs">Request Off</span>
           </Button>

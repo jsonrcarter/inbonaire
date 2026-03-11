@@ -273,55 +273,6 @@ export function NotificationProvider({
   );
 }
 
-const MOCK_TESTING_ENABLED = false;
-const MOCK_INITIAL_DELAY_MS = 10000;
-const MOCK_REPEAT_INTERVAL_MS = 60000;
-
-export function useMockNotificationTrigger(userId?: number, userRole?: string) {
-  const context = useContext(NotificationContext);
-  const initialTriggerRef = useRef(false);
-  const intervalRef = useRef<number | null>(null);
-  
-  useEffect(() => {
-    if (!MOCK_TESTING_ENABLED || !context) return;
-    if (userId !== 1) return;
-    
-    const triggerMockNotification = () => {
-      context.enqueue({
-        sender: {
-          displayName: 'System',
-          profilePhoto: undefined,
-        },
-        type: 'Welcome / Test Notification',
-        details: 'This is a preview notification for testing the slide-in system.',
-        icon: 'info',
-        deepLink: '/admin-dashboard',
-      });
-    };
-    
-    const initialTimer = window.setTimeout(() => {
-      if (!initialTriggerRef.current) {
-        initialTriggerRef.current = true;
-        triggerMockNotification();
-        
-        intervalRef.current = window.setInterval(() => {
-          triggerMockNotification();
-        }, MOCK_REPEAT_INTERVAL_MS);
-      }
-    }, MOCK_INITIAL_DELAY_MS);
-    
-    return () => {
-      window.clearTimeout(initialTimer);
-      if (intervalRef.current) {
-        window.clearInterval(intervalRef.current);
-      }
-    };
-  }, [userId, context]);
-}
-
-export function MockNotificationTrigger() {
-  return null;
-}
 
 export function useBookingReminderNotifications(userId?: number) {
   const context = useContext(NotificationContext);

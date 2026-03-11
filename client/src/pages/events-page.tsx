@@ -176,7 +176,6 @@ export default function EventsPage() {
     };
   };
 
-  // Replace Unsplash hardcoded fallback image with a local placeholder asset
   const getEventImageUrl = (event: any) => {
     if (event.imageUrl) return event.imageUrl;
     if (event.image) return event.image;

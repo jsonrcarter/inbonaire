@@ -529,38 +529,18 @@ export default function ChatPage() {
             <Button
               variant="ghost"
               size="icon"
-              className={cn(
-                "h-8 w-8 rounded-full",
-                callAvailability?.callsEnabled
-                  ? "text-foreground hover:text-primary hover:bg-primary/10"
-                  : "opacity-40 cursor-not-allowed"
-              )}
-              disabled={!callAvailability?.callsEnabled}
-              title={callAvailability?.callsEnabled ? "Voice call" : "Voice calls disabled by user"}
-              onClick={() => {
-                if (callAvailability?.callsEnabled) {
-                  toast({ title: 'Voice Call', description: 'Voice calling feature coming soon.' });
-                }
-              }}
+              className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed"
+              disabled
+              title="Voice calls are not yet available"
             >
               <Phone className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className={cn(
-                "h-8 w-8 rounded-full",
-                callAvailability?.videoCallsEnabled
-                  ? "text-foreground hover:text-primary hover:bg-primary/10"
-                  : "opacity-40 cursor-not-allowed"
-              )}
-              disabled={!callAvailability?.videoCallsEnabled}
-              title={callAvailability?.videoCallsEnabled ? "Video call" : "Video calls disabled by user"}
-              onClick={() => {
-                if (callAvailability?.videoCallsEnabled) {
-                  toast({ title: 'Video Call', description: 'Video calling feature coming soon.' });
-                }
-              }}
+              className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed"
+              disabled
+              title="Video calls are not yet available"
             >
               <Video className="h-4 w-4" />
             </Button>
@@ -568,7 +548,8 @@ export default function ChatPage() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full"
-              onClick={() => toast({ title: 'Options', description: 'Chat options coming soon.' })}
+              disabled
+              title="Chat options are not yet available"
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>

@@ -952,11 +952,18 @@ export function RestaurantLayout({
             <div className="flex gap-4">
               {/* Chef Photo (4x6 ratio - left side) */}
               <div className="w-24 h-36 flex-shrink-0">
-                <img 
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
-                  alt="Head Chef"
-                  className="w-full h-full object-cover rounded-lg"
-                />
+                {business?.managerPhotoUrl ? (
+                  <img 
+                    src={business.managerPhotoUrl}
+                    alt="Head Chef"
+                    className="w-full h-full object-cover rounded-lg"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-lg bg-muted flex items-center justify-center">
+                    <ChefHat className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                )}
               </div>
 
               {/* Chef Bio (6x4 ratio - right side) */}
@@ -1157,10 +1164,7 @@ export function RestaurantLayout({
                                 alt={item.name}
                                 className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
                                 loading="lazy"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.src = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80';
-                                }}
+                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                               />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-start justify-between">
@@ -1329,10 +1333,7 @@ export function RestaurantLayout({
                               alt={item.name}
                               className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
                               loading="lazy"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.src = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80';
-                              }}
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                             />
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between">
