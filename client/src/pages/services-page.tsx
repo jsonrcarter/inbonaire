@@ -163,9 +163,9 @@ export default function ServicesPage() {
 
   // Fetch rental listings from real API
   const { data: rentalListings = [], isLoading: rentalsLoading } = useQuery({
-    queryKey: ["/api/businesses", { type: "RENTAL" }],
+    queryKey: ["/api/rental-listings"],
     queryFn: async () => {
-      const res = await fetch("/api/businesses?type=RENTAL");
+      const res = await fetch("/api/rental-listings");
       if (!res.ok) throw new Error("Failed to fetch rentals");
       return res.json();
     }
