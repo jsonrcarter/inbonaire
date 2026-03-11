@@ -117,7 +117,6 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'FOOD_TRUCK',
   'HOME_KITCHEN',
   'BAKERY',
-  'SOUL_FOOD',
 
   // Shop categories
   'CLOTHING',
