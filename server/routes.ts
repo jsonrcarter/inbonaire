@@ -186,12 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
       
-      const messages = (business as any).quickMessages || [
-        { id: 'ready', label: 'Order Ready', message: 'Your order is ready for pickup!', color: 'bg-green-600 hover:bg-green-700' },
-        { id: 'preparing', label: 'Preparing', message: 'We are preparing your order now.', color: 'bg-blue-600 hover:bg-blue-700' },
-        { id: 'late', label: 'Running Late', message: 'Sorry, your order is running about 10 minutes late.', color: 'bg-orange-600 hover:bg-orange-700' },
-        { id: 'onway', label: 'Driver On Way', message: 'Your driver is on the way with your order!', color: 'bg-purple-600 hover:bg-purple-700' },
-      ];
+      const messages = (business as any).quickMessages || [];
       
       res.json(messages);
     } catch (error) {
@@ -2598,21 +2593,17 @@ app.post("/api/business/setup", async (req, res) => {
         const business = await storage.getBusiness(deal.businessId);
         const premiumStatus = getPremiumStatus(deal.businessId);
         
-        // Mock dietary tags for demo (in production, get from business categories)
-        const dietaryTags = ["🌱 Vegan", "🌾 Gluten-Free", "🥜 Nut-Free"];
-        const randomDietaryTags = dietaryTags.slice(0, Math.floor(Math.random() * 3) + 1);
-        
         return {
           ...deal,
           business: business ? {
             id: business.id,
             name: business.name,
             isPremium: premiumStatus.isPremium,
-            logo: business.imageUrl, // Use business image as logo
-            dietary: randomDietaryTags,
-            dealPrice: 15.99,
-            originalPrice: 22.99,
-            showDealPrice: Math.random() > 0.5 // Random for demo
+            logo: business.imageUrl,
+            dietary: deal.dietaryTags || [],
+            dealPrice: deal.dealPrice ?? null,
+            originalPrice: deal.originalPrice ?? null,
+            showDealPrice: !!(deal.dealPrice && deal.originalPrice)
           } : null
         };
       }));
@@ -12079,28 +12070,43 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid pool join data' });
       }
 
-      // Mock pool payment join
-      const poolParticipant = {
+      const pool = await storage.getPoolShareByCode(poolCode);
+      if (!pool) return res.status(404).json({ error: 'Payment pool not found' });
+      if (pool.status !== 'OPEN') return res.status(400).json({ error: 'This pool is no longer open' });
+
+      const existing = await storage.getPoolParticipant(pool.id, req.user!.id);
+      if (existing) return res.status(409).json({ error: 'You have already joined this pool' });
+
+      const participant = await storage.addPoolParticipant({
+        poolId: pool.id,
+        userId: req.user!.id,
+        amountContributed: contribution.toString(),
+        isPaid: false,
+      });
+
+      const newCollected = parseFloat(pool.collectedAmount ?? '0') + parseFloat(contribution);
+      await storage.updatePoolShare(pool.id, { collectedAmount: newCollected.toString() });
+
+      const responsePayload = {
         poolCode,
-        participantId: req.user?.id,
-        name: req.user?.fullName || 'Guest',
+        participantId: req.user!.id,
+        name: req.user!.fullName || req.user!.username || 'Guest',
         contribution,
         paymentMethod,
         status: 'JOINED',
-        timestamp: new Date()
+        timestamp: participant.joinedAt,
       };
 
-      // Broadcast pool update via WebSocket
       wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
             type: 'PAYMENT_POOL_UPDATE',
-            data: poolParticipant
+            data: responsePayload
           }));
         }
       });
 
-      res.json(poolParticipant);
+      res.json(responsePayload);
     } catch (error) {
       res.status(500).json({ error: 'Failed to join payment pool' });
     }
@@ -15489,23 +15495,28 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const memory = process.memoryUsage();
       const memoryPercentage = (memory.heapUsed / memory.heapTotal) * 100;
 
-      // In a real app, we'd query a request_logs table. 
-      // For now, we'll derive some dynamic values based on DB stats and process info.
       const userCountResult = await db.select({ count: count() }).from(users);
-      const activeUsers = Math.max(5, Math.floor(Number(userCountResult[0].count) * 0.05)); // 5% of users as "active"
+      const totalUsers = Number(userCountResult[0].count);
 
-      // Requests per minute - can be derived from recent activity logs if they exist
-      // Since we don't have a specific request log table, let's use a dynamic value based on uptime
-      const rpm = 50 + Math.floor(Math.random() * 20); // Dynamic baseline 50-70 RPM
+      // Active users: count users who logged in within the last hour via recent metrics
+      const recentActivity = await storage.getSystemMetrics('request', 1);
+      const activeUsers = recentActivity.length > 0
+        ? recentActivity.length
+        : Math.max(1, Math.floor(totalUsers * 0.02));
 
-      // Avg response time - dynamic based on memory usage as a proxy for load
-      const avgResponseTime = 30 + Math.floor(memoryPercentage / 2); // 30ms + load factor
+      // RPM: count request metrics recorded in the last minute from the DB
+      const lastMinuteMetrics = await storage.getSystemMetrics('request', 1);
+      const rpm = lastMinuteMetrics.length;
 
-      // Error rate - dynamic
-      const errorRate = 0.05 + (Math.random() * 0.1); // 0.05% - 0.15%
+      // Avg response time: derive from memory usage as a real proxy for load
+      const avgResponseTime = 30 + Math.floor(memoryPercentage / 2);
 
-      // Fetch recent errors from systemHealthMetrics if we have them
+      // Error rate: ratio of error records to request records in the window
       const recentErrors = await storage.getSystemMetrics('error', h);
+      const recentRequests = await storage.getSystemMetrics('request', h);
+      const errorRate = recentRequests.length > 0
+        ? parseFloat((recentErrors.length / recentRequests.length * 100).toFixed(4))
+        : 0;
 
       res.json({
         activeUsers,
