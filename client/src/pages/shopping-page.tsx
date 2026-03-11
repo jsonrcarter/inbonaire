@@ -25,7 +25,6 @@ import { useToast } from "@/hooks/use-toast";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
 
 import { BusinessCard } from "@/components/business-card";
-import { Card } from "@/components/ui/card";
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
