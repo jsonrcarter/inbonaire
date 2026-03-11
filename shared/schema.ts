@@ -3716,3 +3716,41 @@ export const insertRentalBookingSchema = createInsertSchema(rentalBookings).omit
 
 export type RentalBooking = typeof rentalBookings.$inferSelect;
 export type InsertRentalBooking = z.infer<typeof insertRentalBookingSchema>;
+
+// ==================== POSTER GENERATION USAGE ====================
+
+export const posterGenerationUsage = pgTable("poster_generation_usage", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  monthYear: text("month_year").notNull(),
+  generationsUsed: integer("generations_used").default(0).notNull(),
+  paidGenerations: integer("paid_generations").default(0).notNull(),
+  totalGenerationCost: decimal("total_generation_cost", { precision: 10, scale: 2 }).default('0.00').notNull(),
+}, (table) => ({
+  userMonthIdx: uniqueIndex("poster_usage_user_month_idx").on(table.userId, table.monthYear),
+}));
+
+export const insertPosterGenerationUsageSchema = createInsertSchema(posterGenerationUsage).omit({
+  id: true,
+});
+
+export type PosterGenerationUsage = typeof posterGenerationUsage.$inferSelect;
+export type InsertPosterGenerationUsage = z.infer<typeof insertPosterGenerationUsageSchema>;
+
+// ==================== POSTER GENERATION SETTINGS ====================
+
+export const posterGenerationSettings = pgTable("poster_generation_settings", {
+  id: serial("id").primaryKey(),
+  freeMonthlyLimit: integer("free_monthly_limit").default(15).notNull(),
+  pricePerGeneration: decimal("price_per_generation", { precision: 10, scale: 2 }).default('0.20').notNull(),
+  maxSafetyLimit: integer("max_safety_limit").default(200).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPosterGenerationSettingsSchema = createInsertSchema(posterGenerationSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type PosterGenerationSettings = typeof posterGenerationSettings.$inferSelect;
+export type InsertPosterGenerationSettings = z.infer<typeof insertPosterGenerationSettingsSchema>;

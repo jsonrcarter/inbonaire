@@ -59,7 +59,8 @@ import {
   Copy,
   Loader2,
   FileSpreadsheet,
-  Percent
+  Percent,
+  Sparkles
 } from "lucide-react";
 import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
@@ -102,6 +103,54 @@ interface BusinessCreditInfo {
   expiresAt: string | null;
   hasCredit: boolean;
   isExpired?: boolean;
+}
+
+function PosterUsageCard() {
+  const { data: usageData } = useQuery<{
+    monthYear: string;
+    generationsUsed: number;
+    paidGenerations: number;
+    totalGenerationCost: string;
+    freeLimit: number;
+    pricePerGeneration: string;
+    maxSafetyLimit: number;
+  }>({
+    queryKey: ['/api/poster-usage'],
+  });
+
+  const used = usageData?.generationsUsed ?? 0;
+  const freeLimit = usageData?.freeLimit ?? 15;
+  const paid = usageData?.paidGenerations ?? 0;
+  const cost = usageData?.totalGenerationCost ?? '0.00';
+  const freeUsed = Math.min(used, freeLimit);
+
+  return (
+    <Card className="border-violet-200 dark:border-violet-800">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Sparkles className="h-4 w-4 text-violet-500" />
+          AI Poster Generator Usage
+        </CardTitle>
+        <CardDescription>This month's poster generation usage</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-lg bg-violet-50 dark:bg-violet-900/20 p-3 border border-violet-200 dark:border-violet-800">
+            <p className="text-xs text-muted-foreground mb-1">Free Used</p>
+            <p className="text-xl font-bold text-violet-700 dark:text-violet-400">{freeUsed} / {freeLimit}</p>
+          </div>
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 border border-amber-200 dark:border-amber-800">
+            <p className="text-xs text-muted-foreground mb-1">Extra (Paid)</p>
+            <p className="text-xl font-bold text-amber-700 dark:text-amber-400">{paid}</p>
+          </div>
+          <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-200 dark:border-green-800">
+            <p className="text-xs text-muted-foreground mb-1">Extra Cost</p>
+            <p className="text-xl font-bold text-green-700 dark:text-green-400">${cost}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
@@ -276,6 +325,8 @@ function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: numbe
           </CardContent>
         </Card>
       </div>
+
+      <PosterUsageCard />
 
       <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-background">
         <CardHeader className="pb-3">

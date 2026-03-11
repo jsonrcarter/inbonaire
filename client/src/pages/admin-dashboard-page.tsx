@@ -324,6 +324,12 @@ export default function AdminDashboardPage() {
                 <Clock className="h-4 w-4" />
                 <span className="hidden sm:inline">{t('admin.activity', 'Activity')}</span>
               </TabsTrigger>
+              {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="ai-posters" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Zap className="h-4 w-4" />
+                  <span className="hidden sm:inline">AI Posters</span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -360,6 +366,12 @@ export default function AdminDashboardPage() {
           <TabsContent value="activity">
             <ActivityFeedTab onNavigateToTab={setActiveTab} />
           </TabsContent>
+
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="ai-posters">
+              <AdminPosterUsageTab />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </div>
@@ -2679,6 +2691,165 @@ function SubscriptionManagementTab() {
               </Table>
             </ScrollArea>
           )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function AdminPosterUsageTab() {
+  const { toast } = useToast();
+  const { data: stats, isLoading, refetch } = useQuery<{
+    monthYear: string;
+    totalGenerations: number;
+    paidGenerations: number;
+    totalRevenue: number;
+    uniqueUsers: number;
+    settings: {
+      freeMonthlyLimit: number;
+      pricePerGeneration: string;
+      maxSafetyLimit: number;
+    };
+  }>({
+    queryKey: ['/api/admin/poster-usage/stats'],
+  });
+
+  const [freeLimit, setFreeLimit] = useState('');
+  const [price, setPrice] = useState('');
+  const [safetyLimit, setSafetyLimit] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const currentSettings = stats?.settings;
+
+  const handleSaveSettings = async () => {
+    setSaving(true);
+    try {
+      const updates: any = {};
+      if (freeLimit && freeLimit !== String(currentSettings?.freeMonthlyLimit)) {
+        updates.freeMonthlyLimit = parseInt(freeLimit);
+      }
+      if (price && price !== currentSettings?.pricePerGeneration) {
+        updates.pricePerGeneration = price;
+      }
+      if (safetyLimit && safetyLimit !== String(currentSettings?.maxSafetyLimit)) {
+        updates.maxSafetyLimit = parseInt(safetyLimit);
+      }
+      if (Object.keys(updates).length === 0) {
+        toast({ title: 'No changes to save' });
+        setSaving(false);
+        return;
+      }
+      await apiRequest('PATCH', '/api/admin/poster-usage/settings', updates);
+      toast({ title: 'Settings updated' });
+      refetch();
+      setFreeLimit('');
+      setPrice('');
+      setSafetyLimit('');
+    } catch (error: any) {
+      toast({ title: 'Failed to update', description: error.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const freeGenerations = (stats?.totalGenerations ?? 0) - (stats?.paidGenerations ?? 0);
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Zap className="h-5 w-5 text-violet-500" />
+            AI Poster Generation Stats
+          </CardTitle>
+          <CardDescription>
+            Platform-wide poster generation usage for {stats?.monthYear || 'this month'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="rounded-lg bg-violet-50 dark:bg-violet-900/20 p-4 border border-violet-200 dark:border-violet-800">
+              <p className="text-xs text-muted-foreground mb-1">Total Generations</p>
+              <p className="text-2xl font-bold text-violet-700 dark:text-violet-400">{stats?.totalGenerations ?? 0}</p>
+            </div>
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
+              <p className="text-xs text-muted-foreground mb-1">Free Generations</p>
+              <p className="text-2xl font-bold text-blue-700 dark:text-blue-400">{freeGenerations}</p>
+            </div>
+            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-4 border border-amber-200 dark:border-amber-800">
+              <p className="text-xs text-muted-foreground mb-1">Paid Generations</p>
+              <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">{stats?.paidGenerations ?? 0}</p>
+            </div>
+            <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-4 border border-green-200 dark:border-green-800">
+              <p className="text-xs text-muted-foreground mb-1">Revenue</p>
+              <p className="text-2xl font-bold text-green-700 dark:text-green-400">${(stats?.totalRevenue ?? 0).toFixed(2)}</p>
+            </div>
+          </div>
+          <div className="mt-4 text-sm text-muted-foreground">
+            {stats?.uniqueUsers ?? 0} unique user{(stats?.uniqueUsers ?? 0) !== 1 ? 's' : ''} generated posters this month
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Poster Generation Settings</CardTitle>
+          <CardDescription>
+            Adjust platform-wide limits and pricing for AI poster generation
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="freeLimit">Free Monthly Limit</Label>
+              <Input
+                id="freeLimit"
+                type="number"
+                min={0}
+                placeholder={String(currentSettings?.freeMonthlyLimit ?? 15)}
+                value={freeLimit}
+                onChange={(e) => setFreeLimit(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Current: {currentSettings?.freeMonthlyLimit ?? 15}</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">Price per Generation ($)</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                min={0}
+                placeholder={currentSettings?.pricePerGeneration ?? '0.20'}
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Current: ${currentSettings?.pricePerGeneration ?? '0.20'}</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="safetyLimit">Safety Cap (Max/Month)</Label>
+              <Input
+                id="safetyLimit"
+                type="number"
+                min={1}
+                placeholder={String(currentSettings?.maxSafetyLimit ?? 200)}
+                value={safetyLimit}
+                onChange={(e) => setSafetyLimit(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Current: {currentSettings?.maxSafetyLimit ?? 200}</p>
+            </div>
+          </div>
+          <Button onClick={handleSaveSettings} disabled={saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+            Save Settings
+          </Button>
         </CardContent>
       </Card>
     </div>

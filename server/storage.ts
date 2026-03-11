@@ -153,6 +153,8 @@ import {
   inventoryBarcodes,
   rentalListings, RentalListing, InsertRentalListing,
   rentalBookings, RentalBooking, InsertRentalBooking,
+  posterGenerationUsage, PosterGenerationUsage, InsertPosterGenerationUsage,
+  posterGenerationSettings, PosterGenerationSettings, InsertPosterGenerationSettings,
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -742,7 +744,17 @@ export interface IStorage {
   getWalletTransactionByDescription(userId: number, searchText: string): Promise<any | null>;
   updateWalletTransactionBalance(id: number, balanceBefore: string, balanceAfter: string): Promise<any>;
   getUsersWithAutoTopUpDue(dayOfMonth: number): Promise<any[]>;
-  
+
+  // Poster Generation Usage methods
+  getPosterUsage(userId: number, monthYear: string): Promise<PosterGenerationUsage | undefined>;
+  upsertPosterUsage(userId: number, monthYear: string, data: Partial<PosterGenerationUsage>): Promise<PosterGenerationUsage>;
+  getPlatformPosterStats(monthYear: string): Promise<{ totalGenerations: number; paidGenerations: number; totalRevenue: number; uniqueUsers: number }>;
+  getAllPosterUsageForMonth(monthYear: string): Promise<PosterGenerationUsage[]>;
+
+  // Poster Generation Settings methods
+  getPosterSettings(): Promise<PosterGenerationSettings>;
+  updatePosterSettings(data: Partial<PosterGenerationSettings>): Promise<PosterGenerationSettings>;
+
   // Gift Notification methods
   createGiftNotification(notification: any): Promise<any>;
   getGiftNotifications(userId: number): Promise<any[]>;
@@ -11089,6 +11101,72 @@ export class DatabaseStorage {
   async requestAccountDeletion(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest> {
     const [created] = await db.insert(accountDeletionRequests).values(request as any).returning();
     return created as any;
+  }
+
+  // Poster Generation Usage methods
+  async getPosterUsage(userId: number, monthYear: string): Promise<PosterGenerationUsage | undefined> {
+    const [usage] = await db.select().from(posterGenerationUsage)
+      .where(and(eq(posterGenerationUsage.userId, userId), eq(posterGenerationUsage.monthYear, monthYear)));
+    return usage || undefined;
+  }
+
+  async upsertPosterUsage(userId: number, monthYear: string, data: Partial<PosterGenerationUsage>): Promise<PosterGenerationUsage> {
+    const [result] = await db.insert(posterGenerationUsage).values({
+      userId,
+      monthYear,
+      generationsUsed: data.generationsUsed ?? 0,
+      paidGenerations: data.paidGenerations ?? 0,
+      totalGenerationCost: data.totalGenerationCost ?? '0.00',
+    })
+    .onConflictDoUpdate({
+      target: [posterGenerationUsage.userId, posterGenerationUsage.monthYear],
+      set: {
+        generationsUsed: sql`COALESCE(${data.generationsUsed ?? null}, ${posterGenerationUsage.generationsUsed})`,
+        paidGenerations: sql`COALESCE(${data.paidGenerations ?? null}, ${posterGenerationUsage.paidGenerations})`,
+        totalGenerationCost: sql`COALESCE(${data.totalGenerationCost ?? null}, ${posterGenerationUsage.totalGenerationCost})`,
+      },
+    })
+    .returning();
+    return result;
+  }
+
+  async getPlatformPosterStats(monthYear: string): Promise<{ totalGenerations: number; paidGenerations: number; totalRevenue: number; uniqueUsers: number }> {
+    const records = await db.select().from(posterGenerationUsage)
+      .where(eq(posterGenerationUsage.monthYear, monthYear));
+    const totalGenerations = records.reduce((s, r) => s + r.generationsUsed, 0);
+    const paidGenerations = records.reduce((s, r) => s + r.paidGenerations, 0);
+    const totalRevenue = records.reduce((s, r) => s + parseFloat(r.totalGenerationCost || '0'), 0);
+    return { totalGenerations, paidGenerations, totalRevenue, uniqueUsers: records.length };
+  }
+
+  async getAllPosterUsageForMonth(monthYear: string): Promise<PosterGenerationUsage[]> {
+    return await db.select().from(posterGenerationUsage)
+      .where(eq(posterGenerationUsage.monthYear, monthYear));
+  }
+
+  async getPosterSettings(): Promise<PosterGenerationSettings> {
+    const [settings] = await db.select().from(posterGenerationSettings).limit(1);
+    if (settings) return settings;
+    const [created] = await db.insert(posterGenerationSettings).values({
+      freeMonthlyLimit: 15,
+      pricePerGeneration: '0.20',
+      maxSafetyLimit: 200,
+    }).returning();
+    return created;
+  }
+
+  async updatePosterSettings(data: Partial<PosterGenerationSettings>): Promise<PosterGenerationSettings> {
+    const current = await this.getPosterSettings();
+    const [updated] = await db.update(posterGenerationSettings)
+      .set({
+        freeMonthlyLimit: data.freeMonthlyLimit ?? current.freeMonthlyLimit,
+        pricePerGeneration: data.pricePerGeneration ?? current.pricePerGeneration,
+        maxSafetyLimit: data.maxSafetyLimit ?? current.maxSafetyLimit,
+        updatedAt: new Date(),
+      })
+      .where(eq(posterGenerationSettings.id, current.id))
+      .returning();
+    return updated;
   }
 }
 

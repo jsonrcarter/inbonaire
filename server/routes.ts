@@ -2675,6 +2675,117 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Create advertisement (requires business owner or admin)
+  // Poster usage: get current user's usage for this month
+  app.get("/api/poster-usage", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const usage = await storage.getPosterUsage(req.user!.id, monthYear);
+      const settings = await storage.getPosterSettings();
+      res.json({
+        monthYear,
+        generationsUsed: usage?.generationsUsed ?? 0,
+        paidGenerations: usage?.paidGenerations ?? 0,
+        totalGenerationCost: usage?.totalGenerationCost ?? '0.00',
+        freeLimit: settings.freeMonthlyLimit,
+        pricePerGeneration: settings.pricePerGeneration,
+        maxSafetyLimit: settings.maxSafetyLimit,
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Poster usage: pre-generation check
+  app.post("/api/poster-usage/check", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const usage = await storage.getPosterUsage(req.user!.id, monthYear);
+      const settings = await storage.getPosterSettings();
+      const used = usage?.generationsUsed ?? 0;
+      const isFree = used < settings.freeMonthlyLimit;
+      const atSafetyLimit = used >= settings.maxSafetyLimit;
+      let canGenerate = true;
+      let reason = '';
+
+      if (atSafetyLimit) {
+        canGenerate = false;
+        reason = `Monthly safety limit of ${settings.maxSafetyLimit} generations reached.`;
+      } else if (!isFree) {
+        const price = parseFloat(settings.pricePerGeneration || '0.20');
+        const balance = await storage.getUserAvailableBalance(req.user!.id);
+        if (balance < price) {
+          canGenerate = false;
+          reason = `Insufficient inWallet balance. You need $${price.toFixed(2)} but have $${balance.toFixed(2)}. Please top up your wallet.`;
+        }
+      }
+
+      res.json({
+        canGenerate,
+        isFree,
+        used,
+        freeLimit: settings.freeMonthlyLimit,
+        pricePerGeneration: settings.pricePerGeneration,
+        reason,
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: get platform-wide poster usage stats (SUPERADMIN only)
+  app.get("/api/admin/poster-usage/stats", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user!.role !== 'SUPERADMIN') return res.sendStatus(403);
+    try {
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const stats = await storage.getPlatformPosterStats(monthYear);
+      const settings = await storage.getPosterSettings();
+      res.json({ monthYear, ...stats, settings });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: update poster generation settings
+  app.patch("/api/admin/poster-usage/settings", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user!.role !== 'SUPERADMIN') return res.sendStatus(403);
+    try {
+      const settingsSchema = z.object({
+        freeMonthlyLimit: z.number().int().min(0).max(1000).optional(),
+        pricePerGeneration: z.union([z.string(), z.number()]).optional().transform(v => v !== undefined ? String(v) : undefined),
+        maxSafetyLimit: z.number().int().min(1).max(10000).optional(),
+      });
+      const parsed = settingsSchema.parse(req.body);
+
+      if (parsed.freeMonthlyLimit !== undefined && parsed.maxSafetyLimit !== undefined && parsed.freeMonthlyLimit > parsed.maxSafetyLimit) {
+        return res.status(400).json({ message: "Free limit cannot exceed safety cap" });
+      }
+
+      const updates: any = {};
+      if (parsed.freeMonthlyLimit !== undefined) updates.freeMonthlyLimit = parsed.freeMonthlyLimit;
+      if (parsed.pricePerGeneration !== undefined) {
+        const priceNum = parseFloat(parsed.pricePerGeneration);
+        if (isNaN(priceNum) || priceNum < 0) return res.status(400).json({ message: "Invalid price" });
+        updates.pricePerGeneration = priceNum.toFixed(2);
+      }
+      if (parsed.maxSafetyLimit !== undefined) updates.maxSafetyLimit = parsed.maxSafetyLimit;
+
+      const updated = await storage.updatePosterSettings(updates);
+      res.json(updated);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid settings values", errors: error.errors });
+      }
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.post("/api/ads/generate-poster", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
@@ -2687,6 +2798,28 @@ app.post("/api/business/setup", async (req, res) => {
       // Validate required fields
       if (!adType || !title || !promoText || !businessName) {
         return res.status(400).json({ message: "Missing required fields: adType, title, promoText, businessName" });
+      }
+
+      // Check usage limits before proceeding
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const usage = await storage.getPosterUsage(req.user!.id, monthYear);
+      const settings = await storage.getPosterSettings();
+      const used = usage?.generationsUsed ?? 0;
+      const isFree = used < settings.freeMonthlyLimit;
+      const price = parseFloat(settings.pricePerGeneration || '0.20');
+
+      if (used >= settings.maxSafetyLimit) {
+        return res.status(429).json({ message: `Monthly safety limit of ${settings.maxSafetyLimit} generations reached.` });
+      }
+
+      if (!isFree) {
+        const balance = await storage.getUserAvailableBalance(req.user!.id);
+        if (balance < price) {
+          return res.status(402).json({
+            message: `Insufficient inWallet balance. You need $${price.toFixed(2)} but have $${balance.toFixed(2)}. Please top up your wallet.`
+          });
+        }
       }
 
       // Replit AI Integrations uses a simplified model "gpt-image-1"
@@ -2728,7 +2861,37 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const imageUrl = response.data?.[0]?.url;
       const revisedPrompt = response.data?.[0]?.revised_prompt;
 
-      res.json({ imageUrl, revisedPrompt });
+      // Successful generation — increment count and charge if needed
+      const newUsed = used + 1;
+      const wasPaid = !isFree;
+      const newPaid = (usage?.paidGenerations ?? 0) + (wasPaid ? 1 : 0);
+      const newCost = parseFloat(usage?.totalGenerationCost ?? '0') + (wasPaid ? price : 0);
+
+      await storage.upsertPosterUsage(req.user!.id, monthYear, {
+        generationsUsed: newUsed,
+        paidGenerations: newPaid,
+        totalGenerationCost: newCost.toFixed(2),
+      });
+
+      // Deduct from wallet if this was a paid generation
+      if (wasPaid) {
+        const user = await storage.getUser(req.user!.id);
+        if (user) {
+          const currentBalance = parseFloat(user.walletBalance || '0');
+          const newBalance = currentBalance - price;
+          await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
+          await storage.createWalletTransaction({
+            userId: req.user!.id,
+            type: 'DEBIT',
+            amount: price.toFixed(2),
+            balanceBefore: currentBalance.toFixed(2),
+            balanceAfter: newBalance.toFixed(2),
+            description: `AI Poster generation (${monthYear}, #${newUsed})`,
+          });
+        }
+      }
+
+      res.json({ imageUrl, revisedPrompt, generationsUsed: newUsed, wasPaid });
     } catch (error: any) {
       console.error("Error generating poster:", error);
       res.status(500).json({ 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
 import { 
   Card, 
   CardContent, 
@@ -53,10 +54,15 @@ import {
   Tag,
   Megaphone,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Zap,
+  Wallet
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 const posterFormSchema = z.object({
   adType: z.string().min(1, "Please select an ad type"),
@@ -79,6 +85,16 @@ interface PosterMakerProps {
 
 type PosterMakerState = 'form' | 'generating' | 'preview' | 'posting' | 'success';
 
+interface PosterUsageData {
+  monthYear: string;
+  generationsUsed: number;
+  paidGenerations: number;
+  totalGenerationCost: string;
+  freeLimit: number;
+  pricePerGeneration: string;
+  maxSafetyLimit: number;
+}
+
 export function PosterMaker({ businessId, businessType, businessAccount }: PosterMakerProps) {
   const { toast } = useToast();
   const { uploadFile } = useUpload();
@@ -88,6 +104,12 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
   const [showDetails, setShowDetails] = useState(false);
   const [postAdType, setPostAdType] = useState<"Special Offer" | "Banner Ad">("Special Offer");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPaidConfirm, setShowPaidConfirm] = useState(false);
+  const [pendingValues, setPendingValues] = useState<PosterFormValues | null>(null);
+
+  const { data: usageData, refetch: refetchUsage } = useQuery<PosterUsageData>({
+    queryKey: ['/api/poster-usage'],
+  });
 
   const form = useForm<PosterFormValues>({
     resolver: zodResolver(posterFormSchema),
@@ -128,7 +150,43 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
     );
   }
 
+  const used = usageData?.generationsUsed ?? 0;
+  const freeLimit = usageData?.freeLimit ?? 15;
+  const pricePerGen = parseFloat(usageData?.pricePerGeneration ?? '0.20');
+  const isFree = used < freeLimit;
+  const usagePercent = Math.min((used / freeLimit) * 100, 100);
+
   const handleGenerate = async (values: PosterFormValues) => {
+    try {
+      const checkRes = await apiRequest("POST", "/api/poster-usage/check", {});
+      const check = await checkRes.json();
+
+      if (!check.canGenerate) {
+        toast({
+          title: "Cannot Generate",
+          description: check.reason,
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!check.isFree) {
+        setPendingValues(values);
+        setShowPaidConfirm(true);
+        return;
+      }
+
+      await doGenerate(values);
+    } catch (error: any) {
+      toast({
+        title: "Check Failed",
+        description: error.message || "Failed to check usage limits.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const doGenerate = async (values: PosterFormValues) => {
     setState('generating');
     try {
       const res = await apiRequest("POST", "/api/ads/generate-poster", {
@@ -152,10 +210,12 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
       setGeneratedImageUrl(data.imageUrl);
       setRevisedPrompt(data.revisedPrompt);
       setState('preview');
+      refetchUsage();
     } catch (error: any) {
+      const errorData = error.message || "Failed to generate poster. Please try again.";
       toast({
         title: "Generation Failed",
-        description: error.message || "Failed to generate poster. Please try again.",
+        description: errorData,
         variant: "destructive"
       });
       setState('form');
@@ -176,7 +236,6 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
     if (!generatedImageUrl) return;
     setIsSubmitting(true);
     try {
-      // 1. Convert DALL-E URL to File/Blob then upload to GCS
       const response = await fetch(generatedImageUrl);
       const blob = await response.blob();
       const file = new File([blob], `generated-poster-${Date.now()}.png`, { type: "image/png" });
@@ -193,7 +252,7 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
           title: values.title,
           description: values.promoText,
           imageUrl,
-          originalPrice: "0", // Default or user provided in final step? Task says pre-filled from title
+          originalPrice: "0",
           dealPrice: "0",
           durationDays: 7,
           isActive: false,
@@ -201,14 +260,11 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
         });
         const deal = await dealRes.json();
         
-        // Auto-pay if wallet allows? The T002 prompt says "deducted from inWallet"
-        // Using existing confirm-payment flow
         await apiRequest("POST", "/api/special-offers/confirm-payment", {
           dealId: deal.id
         });
 
       } else {
-        // Banner Ad
         const startDate = new Date();
         const endDate = new Date();
         endDate.setDate(startDate.getDate() + 7);
@@ -272,6 +328,65 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
+      {/* Usage indicator */}
+      <Card className="border-violet-200 dark:border-violet-800 bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/30">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Zap className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <span className="text-sm font-medium">AI Poster Generations</span>
+            </div>
+            <Badge variant={isFree ? "secondary" : "destructive"} className="text-xs">
+              {isFree ? `${used} / ${freeLimit} Free` : `${used - freeLimit} Extra (Paid)`}
+            </Badge>
+          </div>
+          <Progress value={usagePercent} className="h-2 mb-2" />
+          <div className="flex justify-between items-center">
+            <p className="text-xs text-muted-foreground">
+              {isFree 
+                ? `${freeLimit - used} free generation${freeLimit - used !== 1 ? 's' : ''} remaining this month` 
+                : `Free limit reached — each generation costs $${pricePerGen.toFixed(2)} from inWallet`
+              }
+            </p>
+            {!isFree && (
+              <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                <Wallet className="h-3 w-3" />
+                <span>${(usageData?.totalGenerationCost ?? '0.00')}</span>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Paid generation confirmation dialog */}
+      <Dialog open={showPaidConfirm} onOpenChange={setShowPaidConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-amber-500" />
+              Paid Generation
+            </DialogTitle>
+            <DialogDescription>
+              You've used all {freeLimit} free generations this month. This generation will cost <strong>${pricePerGen.toFixed(2)}</strong> from your inWallet balance.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setShowPaidConfirm(false); setPendingValues(null); }}>
+              Cancel
+            </Button>
+            <Button onClick={() => {
+              setShowPaidConfirm(false);
+              if (pendingValues) {
+                doGenerate(pendingValues);
+                setPendingValues(null);
+              }
+            }}>
+              Generate for ${pricePerGen.toFixed(2)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {state === 'form' || state === 'generating' ? (
         <Card>
           <CardHeader>
@@ -460,7 +575,7 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      Generate Poster
+                      {isFree ? 'Generate Poster (Free)' : `Generate Poster ($${pricePerGen.toFixed(2)})`}
                     </>
                   )}
                 </Button>
@@ -582,7 +697,6 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
   );
 }
 
-// Helper component for footer which was missing from imports but used above
 function CardFooter({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={cn("flex items-center p-6 pt-0", className)} {...props}>
