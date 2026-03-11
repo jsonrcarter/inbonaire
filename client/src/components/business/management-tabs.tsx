@@ -410,11 +410,34 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   </Label>
                   <Switch id="hours-visibility" defaultChecked />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="location-visibility" className="flex items-center gap-2">
-                    {t('business.management.locationMap', 'Location Map')}
-                  </Label>
-                  <Switch id="location-visibility" defaultChecked />
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="location-visibility" className="flex items-center gap-2">
+                      {t('business.management.locationMap', 'Show on Map')}
+                    </Label>
+                    <Switch
+                      id="location-visibility"
+                      checked={business?.showOnMap ?? true}
+                      onCheckedChange={async (checked) => {
+                        try {
+                          await apiRequest("PATCH", `/api/businesses/${business?.id}`, { showOnMap: checked });
+                          queryClient.invalidateQueries({ queryKey: ['/api/businesses', business?.id] });
+                          queryClient.invalidateQueries({ queryKey: ['/api/businesses/map-locations'] });
+                          toast({
+                            title: checked ? t('business.management.showOnMapEnabled', 'Now visible on map') : t('business.management.showOnMapDisabled', 'Hidden from map'),
+                            description: checked
+                              ? t('business.management.showOnMapEnabledDesc', 'Customers can find you on the map.')
+                              : t('business.management.showOnMapDisabledDesc', 'Your business will not appear on the customer map.'),
+                          });
+                        } catch {
+                          toast({ title: t('common.error', 'Error'), description: t('business.management.showOnMapError', 'Failed to update map visibility.'), variant: 'destructive' });
+                        }
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('business.management.showOnMapHint', 'When enabled, your business pin appears on the customer map')}
+                  </p>
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="reviews-visibility" className="flex items-center gap-2">

@@ -2293,6 +2293,42 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Map locations — public endpoint returning businesses visible on the map
+  app.get("/api/businesses/map-locations", async (req, res) => {
+    try {
+      const type = req.query.type as string | undefined;
+      const allBusinesses = type
+        ? await storage.getBusinessesByType(type)
+        : await storage.getBusinesses();
+
+      const mapLocations = allBusinesses
+        .filter((b: any) =>
+          b.showOnMap !== false &&
+          b.latitude != null &&
+          b.latitude !== "" &&
+          b.longitude != null &&
+          b.longitude !== ""
+        )
+        .map((b: any) => ({
+          id: b.id,
+          name: b.name,
+          latitude: b.latitude,
+          longitude: b.longitude,
+          address: b.address,
+          businessType: b.businessType,
+          imageUrl: b.imageUrl,
+          logoUrl: b.logoUrl,
+          description: b.description,
+          slug: b.slug ?? null,
+        }));
+
+      res.json(mapLocations);
+    } catch (error) {
+      console.error("Error fetching map locations:", error);
+      res.status(500).json({ message: "Failed to fetch map locations" });
+    }
+  });
+
   // Business routes
   app.get("/api/businesses", async (req, res) => {
     try {
@@ -2497,7 +2533,8 @@ app.post("/api/business/setup", async (req, res) => {
         longitude,
         socialMedia,
         takeoutAvailable,
-        logoUrl
+        logoUrl,
+        showOnMap
       } = req.body;
 
       // Build update object with only provided fields
@@ -2529,6 +2566,7 @@ app.post("/api/business/setup", async (req, res) => {
       if (socialMedia !== undefined) updateData.socialMedia = socialMedia;
       if (takeoutAvailable !== undefined) updateData.takeoutAvailable = takeoutAvailable;
       if (logoUrl !== undefined) updateData.logoUrl = logoUrl;
+      if (showOnMap !== undefined) updateData.showOnMap = showOnMap;
 
       // Perform update
       const updatedBusiness = await storage.updateBusiness(id, updateData);

@@ -283,6 +283,9 @@ export const businesses = pgTable("businesses", {
   minimumOrderAmount: decimal("minimum_order_amount", { precision: 10, scale: 2 }).default('0'),
   maxOrdersPerHour: integer("max_orders_per_hour").default(20),
   autoAcceptOrders: boolean("auto_accept_orders").default(false),
+
+  // Map visibility
+  showOnMap: boolean("show_on_map").default(true),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
