@@ -101,10 +101,10 @@ export function PwaInstallBanner() {
                   />
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-base text-zinc-900 dark:text-zinc-100">
-                      Get the inBonaire App
+                      Add inBonaire to your Home Screen
                     </h3>
                     <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
-                      Add to your home screen for the best experience — fast, fullscreen, and always one tap away.
+                      Install for the best experience — fast, fullscreen, and always one tap away.
                     </p>
                   </div>
                   <button
