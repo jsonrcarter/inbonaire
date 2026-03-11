@@ -101,10 +101,14 @@ app.use((req, res, next) => {
   // Create HTTP server before Vite setup
   const httpServer = createServer(app);
 
-  // Detect environment: use NODE_ENV if set, otherwise check if we're running
-  // a .ts file (dev via tsx) vs a .js file (production build via node dist/).
-  const isRunningTs = process.argv[1]?.endsWith('.ts') ?? false;
-  const env = process.env.NODE_ENV || (isRunningTs ? "development" : "production");
+  // Detect environment: use NODE_ENV if explicitly set. Otherwise, check if
+  // we're running a .ts source file (dev via tsx) or a compiled .js bundle.
+  // Both process.argv[1] and import.meta.url are checked for robustness.
+  const isDevMode = (
+    process.argv[1]?.endsWith('.ts') ||
+    import.meta.url?.endsWith('.ts')
+  );
+  const env = process.env.NODE_ENV || (isDevMode ? "development" : "production");
   console.log("Environment:", env);
 
   if (env === "development") {
