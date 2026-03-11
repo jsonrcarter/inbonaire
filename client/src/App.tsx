@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
+import { PwaInstallBanner } from '@/components/pwa-install-banner';
 
 class GlobalErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -228,6 +229,7 @@ export default function App() {
                             <OrderNotificationBanner />
                             <PoolFloatingButton />
                             <Toaster />
+                            <PwaInstallBanner />
                             </div>
                           </Router>
                           </WebSocketProvider>
