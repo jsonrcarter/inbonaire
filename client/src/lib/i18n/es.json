@@ -231,6 +231,7 @@
     "orderPlaced": "Tu orden ha sido realizada con éxito.",
     "myFavoriteFoodSpots": "Mis Lugares de Comida Favoritos",
     "noFavoriteFoodSpots": "Aún no tienes lugares de comida favoritos",
+    "exploreRestaurants": "Explorar Restaurantes",
     "categories": {
       "localSoulFood": "Comida Local",
       "localCuisine": "Cocina Local",
@@ -249,7 +250,8 @@
     "noShopsFound": "No se encontraron tiendas",
     "bundleDeals": "Ofertas por Paquete",
     "myFavoriteStores": "Mis Tiendas Favoritas",
-    "noFavoriteStores": "Aún no tienes tiendas favoritas"
+    "noFavoriteStores": "Aún no tienes tiendas favoritas",
+    "exploreStores": "Explorar Tiendas"
   },
   "location": {
     "currentlyServing": "Sirviendo actualmente",
@@ -288,7 +290,8 @@
     "availabilityTitle": "Disponibilidad",
     "availabilityDesc": "Contacta al proveedor para obtener detalles de reserva y calendario de disponibilidad.",
     "myFavoriteServices": "Mis Servicios Favoritos",
-    "noFavoriteServicesYet": "Aún no tienes servicios favoritos"
+    "noFavoriteServicesYet": "Aún no tienes servicios favoritos",
+    "exploreServices": "Explorar Servicios"
   },
   "events": {
     "upcoming": "Próximos Eventos",

@@ -740,9 +740,10 @@ export const availabilityStatusEnum = pgEnum('availability_status', [
 
 export const paymentStatusEnum = pgEnum('payment_status', [
   'PENDING',
-  'PAID',
+  'COMPLETED',
   'FAILED',
-  'REFUNDED'
+  'REFUNDED',
+  'PAID'
 ]);
 
 // Ad campaign status enum
@@ -750,8 +751,9 @@ export const adCampaignStatusEnum = pgEnum('ad_campaign_status', [
   'DRAFT',
   'ACTIVE',
   'PAUSED',
-  'EXPIRED',
-  'CANCELLED'
+  'COMPLETED',
+  'CANCELLED',
+  'EXPIRED'
 ]);
 
 // Challenge types and status enums
@@ -1076,7 +1078,7 @@ export type FloorPlanTable = typeof floorPlanTables.$inferSelect;
 export type InsertFloorPlanTable = z.infer<typeof insertFloorPlanTableSchema>;
 
 // Trading/Marketplace Items schema
-export const tradingItemStatusEnum = pgEnum('trading_item_status', ['PENDING', 'ACCEPTED', 'SOLD', 'EXPIRED', 'CANCELLED']);
+export const tradingItemStatusEnum = pgEnum('trading_item_status', ['PENDING', 'ACTIVE', 'SOLD', 'RESERVED', 'EXPIRED', 'REMOVED']);
 
 export const tradingItems = pgTable("trading_items", {
   id: serial("id").primaryKey(),
@@ -1141,16 +1143,18 @@ export const insertBusinessAccountSchema = createInsertSchema(businessAccounts).
 // Order status and service type enums for ordering system
 export const newOrderStatusEnum = pgEnum('new_order_status', [
   'PENDING',
-  'CONFIRMED', 
+  'CONFIRMED',
   'PREPARING',
   'READY',
+  'PICKED_UP',
+  'DELIVERED',
   'COMPLETED',
   'CANCELLED',
   'REJECTED'
 ]);
 
 export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN', 'GIFT', 'SERVICE']);
-export const newPaymentStatusEnum = pgEnum('new_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
+export const newPaymentStatusEnum = pgEnum('new_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'PARTIAL']);
 
 // Enhanced Orders schema for comprehensive ordering system
 export const newOrders = pgTable("new_orders", {
@@ -2170,11 +2174,12 @@ export const inventoryCategoryEnum = pgEnum('inventory_category', [
   'FOOD',
   'MERCHANDISE',
   'CLEANING',
+  'SUPPLIES',
+  'EQUIPMENT',
+  'OTHER',
   'OFFICE',
   'INGREDIENTS',
-  'EQUIPMENT',
-  'PACKAGING',
-  'OTHER'
+  'PACKAGING'
 ]);
 
 // Inventory items schema
@@ -2445,8 +2450,8 @@ export const orders = newOrders;
 // ============================================================================
 
 // Album status enum
-export const albumStatusEnum = pgEnum('album_status', ['UPCOMING', 'LIVE', 'ARCHIVED']);
-export const albumVisibilityEnum = pgEnum('album_visibility', ['PUBLIC', 'HIDDEN']);
+export const albumStatusEnum = pgEnum('album_status', ['DRAFT', 'LIVE', 'ARCHIVED', 'DELETED', 'UPCOMING']);
+export const albumVisibilityEnum = pgEnum('album_visibility', ['PUBLIC', 'PRIVATE', 'FRIENDS_ONLY', 'HIDDEN']);
 
 // Event Albums - auto-created for completed/in-progress events
 export const eventAlbums = pgTable("event_albums", {
@@ -2600,7 +2605,8 @@ export const giftOrderStatusEnum = pgEnum('gift_order_status', [
 export const walletHoldStatusEnum = pgEnum('wallet_hold_status', [
   'ACTIVE',          // Funds are frozen
   'RELEASED',        // Funds released back to user
-  'DEDUCTED'         // Funds deducted for completed transaction
+  'APPLIED',         // Funds applied to transaction
+  'EXPIRED'          // Hold expired
 ]);
 
 // Wallet transaction type enum
@@ -2893,12 +2899,12 @@ export type InsertInventoryBarcode = z.infer<typeof insertInventoryBarcodeSchema
 // Dispute status enum
 export const disputeStatusEnum = pgEnum('dispute_status', [
   'OPEN',
-  'ASSIGNED',
-  'UNDER_INVESTIGATION',
-  'PENDING_RESPONSE',
+  'IN_PROGRESS',
+  'AWAITING_RESPONSE',
+  'ESCALATED',
   'RESOLVED',
   'CLOSED',
-  'ESCALATED'
+  'CANCELLED'
 ]);
 
 // Dispute type enum
@@ -3323,10 +3329,13 @@ export type InsertBusinessStaffSettings = z.infer<typeof insertBusinessStaffSett
 
 // Delivery Status Enum - normalized values that map to business-specific terminology
 export const deliveryStatusEnum = pgEnum('delivery_status', [
-  'PENDING',        // Order placed, awaiting preparation
-  'PREPARING',      // Restaurant: Being Made | Services: Order Status | Shopping: Preparing for Delivery
-  'OUT_FOR_DELIVERY', // Restaurant/Shopping: Out for Delivery | Services: Out for Service  
-  'DELIVERED'       // Restaurant/Shopping: Delivered | Services: Service Delivered
+  'PENDING',
+  'ASSIGNED',
+  'PICKED_UP',
+  'IN_TRANSIT',
+  'DELIVERED',
+  'FAILED',
+  'CANCELLED'
 ]);
 
 // Order Deliveries - tracking delivery assignments and status

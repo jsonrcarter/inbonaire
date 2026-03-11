@@ -10,7 +10,7 @@ import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck, MapPin, Store } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck, MapPin, Store, Building2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
+import { Card } from "@/components/ui/card";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 import { queryClient } from "@/lib/queryClient";
@@ -181,7 +182,7 @@ export default function FoodPage() {
   };
   
   // Fetch user's favorites
-  const { data: favoriteBusinesses = [] } = useQuery<any[]>({
+  const { data: favoriteBusinesses = [], isLoading: favoritesLoading } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user,
   });
@@ -707,50 +708,50 @@ export default function FoodPage() {
           )}
 
           {/* Favorites Section - Visible only to logged-in users */}
-          {user && favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').length > 0 && (
-            <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('food.myFavoriteFoodSpots', 'My Favorite Food Spots')}</h2>
-              <div className="overflow-x-auto pb-2 -mx-4 px-4">
-                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                  {favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').map((fav: any) => (
-                    <div
-                      key={fav.id}
-                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
-                      onClick={() => navigate(`/business/${fav.id}`)}
-                    >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted flex items-center justify-center">
-                        {fav.imageUrl ? (
-                          <img
-                            src={fav.imageUrl}
-                            alt={fav.name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                              const fallback = e.currentTarget.parentElement?.querySelector('.fallback-icon');
-                              if (fallback) (fallback as HTMLElement).style.display = 'flex';
-                            }}
-                          />
-                        ) : null}
-                        <div className={cn(
-                          "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
-                          fav.imageUrl ? "hidden" : "flex"
-                        )}>
-                          <Store className="h-10 w-10" />
-                        </div>
-                      </div>
-                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
-                    </div>
+          {user && (
+            <section className="mb-6 mt-8">
+              <div className="flex items-center gap-2 mb-3">
+                <Heart className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-lg">{t('food.myFavoriteFoodSpots', 'My Favorite Food Spots')}</h3>
+              </div>
+
+              {favoritesLoading ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[...Array(2)].map((_, i) => (
+                    <div key={i} className="h-24 bg-muted animate-pulse rounded-lg"></div>
                   ))}
                 </div>
-              </div>
-            </section>
-          )}
-          {user && favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').length === 0 && (
-            <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('food.myFavoriteFoodSpots', 'My Favorite Food Spots')}</h2>
-              <div className="text-center py-4 text-muted-foreground text-sm">
-                {t('food.noFavoriteFoodSpots', 'No favorite food spots yet')}
-              </div>
+              ) : favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').length > 0 ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').map((fav: any) => (
+                    <Card
+                      key={fav.id}
+                      className="p-3 cursor-pointer hover:shadow-md transition-shadow"
+                      onClick={() => navigate(`/business/${fav.id}`)}
+                    >
+                      <div className="flex flex-col items-center text-center">
+                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                          <Building2 className="w-6 h-6 text-primary" />
+                        </div>
+                        <span className="text-xs font-medium line-clamp-1">{fav.name}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center border-2 border-dashed rounded-lg bg-muted/30">
+                  <Heart className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">{t('food.noFavoriteFoodSpots', 'No favorite food spots yet')}</p>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-primary mt-1"
+                    onClick={() => setSelectedCategory('ALL')}
+                  >
+                    {t('food.exploreRestaurants', 'Explore Restaurants')}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
             </>

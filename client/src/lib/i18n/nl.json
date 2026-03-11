@@ -231,6 +231,7 @@
     "orderPlaced": "Je bestelling is succesvol geplaatst.",
     "myFavoriteFoodSpots": "Mijn Favoriete Eetplekken",
     "noFavoriteFoodSpots": "Nog geen favoriete eetplekken",
+    "exploreRestaurants": "Verken Restaurants",
     "categories": {
       "localSoulFood": "Lokaal Soul Food",
       "localCuisine": "Lokale Keuken",
@@ -249,7 +250,8 @@
     "noShopsFound": "Geen winkels gevonden",
     "bundleDeals": "Bundel Aanbiedingen",
     "myFavoriteStores": "Mijn Favoriete Winkels",
-    "noFavoriteStores": "Nog geen favoriete winkels"
+    "noFavoriteStores": "Nog geen favoriete winkels",
+    "exploreStores": "Verken Winkels"
   },
   "location": {
     "currentlyServing": "Momenteel actief in",
@@ -288,7 +290,8 @@
     "availabilityTitle": "Beschikbaarheid",
     "availabilityDesc": "Neem contact op met de aanbieder voor boekingsdetails en beschikbaarheidskalender.",
     "myFavoriteServices": "Mijn Favoriete Diensten",
-    "noFavoriteServicesYet": "Nog geen favoriete diensten"
+    "noFavoriteServicesYet": "Nog geen favoriete diensten",
+    "exploreServices": "Verken Diensten"
   },
   "events": {
     "upcoming": "Aankomende Evenementen",

@@ -7,7 +7,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ChevronUp, ShoppingBag, Store,
-  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles
+  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles, Building2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
 
 import { BusinessCard } from "@/components/business-card";
+import { Card } from "@/components/ui/card";
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
@@ -62,7 +63,7 @@ export default function ShoppingPage() {
 
   useCartVisibility({ isBusinessPage: false });
 
-  const { data: favoriteShops = [] } = useQuery<any[]>({
+  const { data: favoriteShops = [], isLoading: favoritesLoading } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user,
   });
@@ -369,44 +370,51 @@ export default function ShoppingPage() {
             />
           </div>
 
-          {/* Favorites Section - Visible only to logged-in users with shop favorites */}
-          {user && favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length > 0 && (
-            <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('shopping.myFavoriteStores', 'My Favorite Stores')}</h2>
-              <div className="overflow-x-auto pb-2 -mx-4 px-4">
-                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                  {favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').map((fav) => (
-                    <div
-                      key={fav.id}
-                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
-                      onClick={() => navigate(`/business/${fav.id}`)}
-                    >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted">
-                        {fav.logo || fav.heroImage ? (
-                          <img
-                            src={fav.logo || fav.heroImage}
-                            alt={fav.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <Store className="h-8 w-8 text-muted-foreground" />
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
-                    </div>
+          {/* Favorites Section - Visible only to logged-in users */}
+          {user && (
+            <section className="mb-6 mt-8">
+              <div className="flex items-center gap-2 mb-3">
+                <Heart className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-lg">{t('shopping.myFavoriteStores', 'My Favorite Stores')}</h3>
+              </div>
+
+              {favoritesLoading ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[...Array(2)].map((_, i) => (
+                    <div key={i} className="h-24 bg-muted animate-pulse rounded-lg"></div>
                   ))}
                 </div>
-              </div>
-            </section>
-          )}
-          {user && favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length === 0 && (
-            <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('shopping.myFavoriteStores', 'My Favorite Stores')}</h2>
-              <div className="text-center py-4 text-muted-foreground text-sm">
-                {t('shopping.noFavoriteStores', 'No favorite stores yet')}
-              </div>
+              ) : favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length > 0 ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').map((fav) => (
+                    <Card
+                      key={fav.id}
+                      className="p-3 cursor-pointer hover:shadow-md transition-shadow"
+                      onClick={() => navigate(`/business/${fav.id}`)}
+                    >
+                      <div className="flex flex-col items-center text-center">
+                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                          <Building2 className="w-6 h-6 text-primary" />
+                        </div>
+                        <span className="text-xs font-medium line-clamp-1">{fav.name}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center border-2 border-dashed rounded-lg bg-muted/30">
+                  <Heart className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">{t('shopping.noFavoriteStores', 'No favorite stores yet')}</p>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-primary mt-1"
+                    onClick={() => navigate('/shopping')}
+                  >
+                    {t('shopping.exploreStores', 'Explore Stores')}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
         </div>
