@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
@@ -386,7 +387,7 @@ export default function ShoppingPage() {
                 </div>
               ) : favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').map((fav) => (
+                  {favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').map((fav: any) => (
                     <Card
                       key={fav.id}
                       className="p-3 cursor-pointer hover:shadow-md transition-shadow"
@@ -394,7 +395,7 @@ export default function ShoppingPage() {
                     >
                       <div className="flex flex-col items-center text-center">
                         <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-                          <Building2 className="w-6 h-6 text-primary" />
+                          <Store className="w-6 h-6 text-primary" />
                         </div>
                         <span className="text-xs font-medium line-clamp-1">{fav.name}</span>
                       </div>

@@ -395,17 +395,13 @@ export default function ServicesPage() {
     return service.safetyCertified === true;
   };
 
-  // Fetch verified service favorites for the authenticated user
-  const { data: favoriteServices = [], isLoading: favoritesLoading } = useQuery({
-    queryKey: ["/api/favorites", { type: "SERVICE" }],
-    queryFn: async () => {
-      if (!user) return [];
-      const res = await fetch("/api/favorites?type=SERVICE");
-      if (!res.ok) return [];
-      return res.json();
-    },
+  // Fetch all favorites (shared key for cross-tab sync)
+  const { data: allFavorites = [], isLoading: favoritesLoading } = useQuery<any[]>({
+    queryKey: ["/api/favorites"],
     enabled: !!user
   });
+
+  const favoriteServices = allFavorites.filter((fav: any) => fav.businessType === 'SERVICE');
 
   // Handle rental listing submission
   const handleSubmitRental = () => {

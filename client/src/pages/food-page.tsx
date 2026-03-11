@@ -27,6 +27,7 @@ import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { useLocation as useUserLocation } from "@/hooks/use-location";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
 import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useCartStore } from "@/lib/cart-store";
@@ -731,7 +732,7 @@ export default function FoodPage() {
                     >
                       <div className="flex flex-col items-center text-center">
                         <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-                          <Building2 className="w-6 h-6 text-primary" />
+                          <Store className="w-6 h-6 text-primary" />
                         </div>
                         <span className="text-xs font-medium line-clamp-1">{fav.name}</span>
                       </div>
@@ -746,7 +747,7 @@ export default function FoodPage() {
                     variant="link"
                     size="sm"
                     className="text-primary mt-1"
-                    onClick={() => setSelectedCategory('ALL')}
+                    onClick={() => navigate('/food')}
                   >
                     {t('food.exploreRestaurants', 'Explore Restaurants')}
                   </Button>
