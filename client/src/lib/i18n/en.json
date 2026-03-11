@@ -229,6 +229,8 @@
     "itemsInCart": "items in cart",
     "orderComplete": "Order Complete!",
     "orderPlaced": "Your order has been placed successfully.",
+    "myFavoriteFoodSpots": "My Favorite Food Spots",
+    "noFavoriteFoodSpots": "No favorite food spots yet",
     "categories": {
       "localSoulFood": "Local Soul Food",
       "localCuisine": "Local Cuisine",
@@ -245,7 +247,9 @@
     "loadingOffers": "Loading special offers...",
     "noOffersAvailable": "No offers available at the moment",
     "noShopsFound": "No shops found",
-    "bundleDeals": "Bundle Deals"
+    "bundleDeals": "Bundle Deals",
+    "myFavoriteStores": "My Favorite Stores",
+    "noFavoriteStores": "No favorite stores yet"
   },
   "location": {
     "currentlyServing": "Currently serving",
@@ -282,7 +286,9 @@
     "rentalTerms": "Rental Terms",
     "rentalTermsDesc": "Contact the property owner for lease terms and viewing appointments.",
     "availabilityTitle": "Availability",
-    "availabilityDesc": "Contact the provider for booking details and availability calendar."
+    "availabilityDesc": "Contact the provider for booking details and availability calendar.",
+    "myFavoriteServices": "My Favorite Services",
+    "noFavoriteServicesYet": "No favorite services yet"
   },
   "events": {
     "upcoming": "Upcoming Events",

@@ -369,13 +369,13 @@ export default function ShoppingPage() {
             />
           </div>
 
-          {/* Favorites Section - Visible only to logged-in users with favorites */}
-          {user && favoriteShops.length > 0 && (
+          {/* Favorites Section - Visible only to logged-in users with shop favorites */}
+          {user && favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length > 0 && (
             <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('shopping.favorites', 'Your Favorite Shops')}</h2>
+              <h2 className="text-lg font-bold mb-3">{t('shopping.myFavoriteStores', 'My Favorite Stores')}</h2>
               <div className="overflow-x-auto pb-2 -mx-4 px-4">
                 <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                  {favoriteShops.map((fav) => (
+                  {favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').map((fav) => (
                     <div
                       key={fav.id}
                       className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
@@ -398,6 +398,14 @@ export default function ShoppingPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </section>
+          )}
+          {user && favoriteShops.filter((fav: any) => fav.businessType === 'SHOP').length === 0 && (
+            <section className="mb-8">
+              <h2 className="text-lg font-bold mb-3">{t('shopping.myFavoriteStores', 'My Favorite Stores')}</h2>
+              <div className="text-center py-4 text-muted-foreground text-sm">
+                {t('shopping.noFavoriteStores', 'No favorite stores yet')}
               </div>
             </section>
           )}

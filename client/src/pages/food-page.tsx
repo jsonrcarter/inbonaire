@@ -707,9 +707,9 @@ export default function FoodPage() {
           )}
 
           {/* Favorites Section - Visible only to logged-in users */}
-          {user && favoriteBusinesses.length > 0 && (
+          {user && favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').length > 0 && (
             <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('food.favorites', 'Your Favorite Restaurants')}</h2>
+              <h2 className="text-lg font-bold mb-3">{t('food.myFavoriteFoodSpots', 'My Favorite Food Spots')}</h2>
               <div className="overflow-x-auto pb-2 -mx-4 px-4">
                 <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                   {favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').map((fav: any) => (
@@ -745,11 +745,11 @@ export default function FoodPage() {
               </div>
             </section>
           )}
-          {user && favoriteBusinesses.length === 0 && (
+          {user && favoriteBusinesses.filter((fav: any) => fav.businessType === 'RESTAURANT').length === 0 && (
             <section className="mb-8">
-              <h2 className="text-lg font-bold mb-3">{t('food.favorites', 'Your Favorite Restaurants')}</h2>
+              <h2 className="text-lg font-bold mb-3">{t('food.myFavoriteFoodSpots', 'My Favorite Food Spots')}</h2>
               <div className="text-center py-4 text-muted-foreground text-sm">
-                {t('food.noFavorites', 'You haven\'t added any favorite restaurants yet. Save your favorites by clicking the heart icon on any restaurant.')}
+                {t('food.noFavoriteFoodSpots', 'No favorite food spots yet')}
               </div>
             </section>
           )}

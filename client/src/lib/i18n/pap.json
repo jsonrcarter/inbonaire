@@ -229,6 +229,8 @@
     "itemsInCart": "artikulonan den karí",
     "orderComplete": "Pedido Kompletá!",
     "orderPlaced": "Bo pedido a keda hasi eksitosamente.",
+    "myFavoriteFoodSpots": "Mi Lugarnan di Kuminda Favorito",
+    "noFavoriteFoodSpots": "Ainda no tin lugá di kuminda favorito",
     "categories": {
       "localSoulFood": "Kuminda Lokal Soul Food",
       "localCuisine": "Kuminda Lokal",
@@ -246,7 +248,9 @@
     "loadingOffers": "Kargando ofertonan...",
     "noOffersAvailable": "No tin ofertonan disponibel awor",
     "noShopsFound": "No a haña tenda",
-    "bundleDeals": "Paketenan di Oferta"
+    "bundleDeals": "Paketenan di Oferta",
+    "myFavoriteStores": "Mi Tendanan Favorito",
+    "noFavoriteStores": "Ainda no tin tenda favorito"
   },
   "location": {
     "currentlyServing": "Ta sirbi awor",
@@ -283,7 +287,9 @@
     "rentalTerms": "Término di Hùr",
     "rentalTermsDesc": "Kontaktá e doño pa término di hùr i areglo di bishita.",
     "availabilityTitle": "Disponibilidat",
-    "availabilityDesc": "Kontaktá e proveedor pa detaye di reservashon i kalènder di disponibilidat."
+    "availabilityDesc": "Kontaktá e proveedor pa detaye di reservashon i kalènder di disponibilidat.",
+    "myFavoriteServices": "Mi Servisionan Favorito",
+    "noFavoriteServicesYet": "Ainda no tin servisio favorito"
   },
   "events": {
     "upcoming": "Próksimo Eventonan",

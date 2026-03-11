@@ -229,6 +229,8 @@
     "itemsInCart": "artículos en el carrito",
     "orderComplete": "¡Orden Completa!",
     "orderPlaced": "Tu orden ha sido realizada con éxito.",
+    "myFavoriteFoodSpots": "Mis Lugares de Comida Favoritos",
+    "noFavoriteFoodSpots": "Aún no tienes lugares de comida favoritos",
     "categories": {
       "localSoulFood": "Comida Local",
       "localCuisine": "Cocina Local",
@@ -245,7 +247,9 @@
     "loadingOffers": "Cargando ofertas especiales...",
     "noOffersAvailable": "No hay ofertas disponibles en este momento",
     "noShopsFound": "No se encontraron tiendas",
-    "bundleDeals": "Ofertas por Paquete"
+    "bundleDeals": "Ofertas por Paquete",
+    "myFavoriteStores": "Mis Tiendas Favoritas",
+    "noFavoriteStores": "Aún no tienes tiendas favoritas"
   },
   "location": {
     "currentlyServing": "Sirviendo actualmente",
@@ -282,7 +286,9 @@
     "rentalTerms": "Términos de Alquiler",
     "rentalTermsDesc": "Contacta al propietario de la propiedad para los términos de arrendamiento y citas de visita.",
     "availabilityTitle": "Disponibilidad",
-    "availabilityDesc": "Contacta al proveedor para obtener detalles de reserva y calendario de disponibilidad."
+    "availabilityDesc": "Contacta al proveedor para obtener detalles de reserva y calendario de disponibilidad.",
+    "myFavoriteServices": "Mis Servicios Favoritos",
+    "noFavoriteServicesYet": "Aún no tienes servicios favoritos"
   },
   "events": {
     "upcoming": "Próximos Eventos",

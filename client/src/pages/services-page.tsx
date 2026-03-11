@@ -492,54 +492,6 @@ export default function ServicesPage() {
           <AdBanner />
         </section>
 
-        {/* User's Service Favorites Section */}
-        {user && (
-          <section className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Heart className="w-5 h-5 text-red-500" />
-              <h3 className="font-bold text-lg">{t('services.myFavorites')}</h3>
-            </div>
-            
-            {favoritesLoading ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[...Array(2)].map((_, i) => (
-                  <div key={i} className="h-24 bg-muted animate-pulse rounded-lg"></div>
-                ))}
-              </div>
-            ) : favoriteServices.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {favoriteServices.map((favorite: any) => (
-                  <Card 
-                    key={favorite.id}
-                    className="p-3 cursor-pointer hover:shadow-md transition-shadow"
-                    onClick={() => navigate(`/business/${favorite.businessId || favorite.id}`)}
-                  >
-                    <div className="flex flex-col items-center text-center">
-                      <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-                        <Building2 className="w-6 h-6 text-primary" />
-                      </div>
-                      <span className="text-xs font-medium line-clamp-1">{favorite.businessName || favorite.name}</span>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <div className="py-6 text-center border-2 border-dashed rounded-lg bg-muted/30">
-                <Heart className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
-                <p className="text-sm text-muted-foreground">{t('services.noFavoritesYet')}</p>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className="text-primary mt-1"
-                  onClick={() => handleTabChange('WELLNESS')}
-                >
-                  {t('services.exploreServices')}
-                </Button>
-              </div>
-            )}
-          </section>
-        )}
-
         <div className="mt-4">
           <div className="mb-3 flex justify-between items-center">
             <h2 className="text-xl font-bold">{t('services.services')}</h2>
@@ -1201,6 +1153,54 @@ export default function ServicesPage() {
               </TabsContent>
             </Tabs>
           </div>
+
+          {/* User's Favorite Services Section */}
+          {user && (
+            <section className="mb-6 mt-8">
+              <div className="flex items-center gap-2 mb-3">
+                <Heart className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-lg">{t('services.myFavoriteServices')}</h3>
+              </div>
+              
+              {favoritesLoading ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[...Array(2)].map((_, i) => (
+                    <div key={i} className="h-24 bg-muted animate-pulse rounded-lg"></div>
+                  ))}
+                </div>
+              ) : favoriteServices.length > 0 ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {favoriteServices.map((favorite: any) => (
+                    <Card 
+                      key={favorite.id}
+                      className="p-3 cursor-pointer hover:shadow-md transition-shadow"
+                      onClick={() => navigate(`/business/${favorite.businessId || favorite.id}`)}
+                    >
+                      <div className="flex flex-col items-center text-center">
+                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                          <Building2 className="w-6 h-6 text-primary" />
+                        </div>
+                        <span className="text-xs font-medium line-clamp-1">{favorite.businessName || favorite.name}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center border-2 border-dashed rounded-lg bg-muted/30">
+                  <Heart className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">{t('services.noFavoriteServicesYet')}</p>
+                  <Button 
+                    variant="link" 
+                    size="sm" 
+                    className="text-primary mt-1"
+                    onClick={() => handleTabChange('WELLNESS')}
+                  >
+                    {t('services.exploreServices')}
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
 
           </div>
       </div>
