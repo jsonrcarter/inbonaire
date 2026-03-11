@@ -49,7 +49,8 @@ import {
   Wallet,
   Lock,
   Building2,
-  CreditCard
+  CreditCard,
+  Loader2
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
@@ -92,6 +93,7 @@ import { Pencil } from "lucide-react";
 import { ShoppingCart, Car, Ticket, Key, Megaphone } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { Link } from "wouter";
 
@@ -1451,6 +1453,33 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
   const [showUploadForm, setShowUploadForm] = useState(false);
   const { toast } = useToast();
 
+  const { data: rentalAccess, isLoading: accessLoading } = useQuery<{ rentalAccessPaid: boolean; fee: number }>({
+    queryKey: ["/api/rental-access/status", businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-access/status/${businessId}`);
+      if (!res.ok) throw new Error("Failed to check rental access");
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const [rentalPaymentMethod, setRentalPaymentMethod] = useState<'card' | 'wallet'>('card');
+
+  const purchaseAccessMutation = useMutation({
+    mutationFn: async (params?: { paymentToken?: string }) => {
+      return apiRequest("POST", "/api/rental-access/purchase", {
+        businessId,
+        paymentMethod: params?.paymentToken ? 'card' : 'wallet',
+        paymentToken: params?.paymentToken,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-access/status", businessId] });
+      toast({ title: "Rental access unlocked!", description: "You can now create unlimited rental listings." });
+    },
+    onError: (e: any) => toast({ title: "Failed to purchase rental access", description: e.message, variant: "destructive" }),
+  });
+
   const { data: rentals = [], isLoading } = useQuery<any[]>({
     queryKey: ["/api/rental-listings", { businessId }],
     queryFn: async () => {
@@ -1544,6 +1573,60 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
       setBlockListingId("");
     },
   });
+
+  if (!rentalAccess?.rentalAccessPaid && !accessLoading) {
+    return (
+      <div className="space-y-6">
+        <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/10">
+          <CardContent className="pt-6">
+            <div className="text-center space-y-4">
+              <div className="w-16 h-16 mx-auto rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                <Lock className="h-8 w-8 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold">Unlock Rental Access</h3>
+                <p className="text-muted-foreground mt-1">
+                  A one-time payment of <strong>${rentalAccess?.fee ?? 80}</strong> unlocks unlimited rental listing creation for your business.
+                </p>
+              </div>
+              <div className="flex justify-center gap-2">
+                <Button variant={rentalPaymentMethod === 'card' ? 'default' : 'outline'} size="sm"
+                  onClick={() => setRentalPaymentMethod('card')}>Pay by Card</Button>
+                <Button variant={rentalPaymentMethod === 'wallet' ? 'default' : 'outline'} size="sm"
+                  onClick={() => setRentalPaymentMethod('wallet')}>Pay with Wallet</Button>
+              </div>
+              {rentalPaymentMethod === 'card' ? (
+                <div className="max-w-sm mx-auto">
+                  <CardPaymentForm
+                    onToken={(token) => purchaseAccessMutation.mutate({ paymentToken: token })}
+                    buttonLabel={`Pay $${rentalAccess?.fee ?? 80} — Unlock Rental Access`}
+                    isPending={purchaseAccessMutation.isPending}
+                  />
+                </div>
+              ) : (
+                <>
+                  <Button
+                    size="lg"
+                    onClick={() => purchaseAccessMutation.mutate()}
+                    disabled={purchaseAccessMutation.isPending}
+                    className="gap-2"
+                  >
+                    {purchaseAccessMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <DollarSign className="h-4 w-4" />
+                    )}
+                    Pay ${rentalAccess?.fee ?? 80} — Unlock Rental Access
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Payment is deducted from your inWallet balance</p>
+                </>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

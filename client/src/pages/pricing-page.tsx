@@ -29,7 +29,6 @@ export default function PricingPage() {
       <AppHeader />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header with Download Buttons */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-12">
           <div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">Pricing & Fees</h1>
@@ -57,11 +56,9 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Transaction Fees */}
         <div className="mb-12">
           <h2 className="text-2xl font-bold mb-6">Transaction Fees</h2>
           <div className="grid md:grid-cols-2 gap-6">
-            {/* Online Orders */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -74,23 +71,22 @@ export default function PricingPage() {
                 <div>
                   <h4 className="font-semibold text-sm mb-3">Platform Fee (Business Pays)</h4>
                   <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li>• Under $15: <span className="font-bold text-foreground">8%</span></li>
-                    <li>• $15 – $39.99: <span className="font-bold text-foreground">7.5%</span></li>
-                    <li>• $40+: <span className="font-bold text-foreground">6.5%</span></li>
+                    <li>Under $15: <span className="font-bold text-foreground">8%</span></li>
+                    <li>$15 – $39.99: <span className="font-bold text-foreground">7.5%</span></li>
+                    <li>$40+: <span className="font-bold text-foreground">6.5%</span></li>
                   </ul>
                 </div>
                 <div className="pt-4 border-t">
                   <h4 className="font-semibold text-sm mb-3">Consumer Service Fee</h4>
                   <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li>• Under $15: <span className="font-bold text-foreground">+$0.50</span></li>
-                    <li>• $15–$49.99: <span className="font-bold text-foreground">+$0.75</span></li>
-                    <li>• $50+: <span className="font-bold text-foreground">+$1.00</span></li>
+                    <li>Under $15: <span className="font-bold text-foreground">+$0.50</span></li>
+                    <li>$15–$49.99: <span className="font-bold text-foreground">+$0.75</span></li>
+                    <li>$50+: <span className="font-bold text-foreground">+$1.00</span></li>
                   </ul>
                 </div>
               </CardContent>
             </Card>
 
-            {/* In-Person */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -114,7 +110,6 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Tax Rates */}
         <div className="mb-12">
           <h2 className="text-2xl font-bold mb-6">Tax Rates</h2>
           <Card>
@@ -139,7 +134,6 @@ export default function PricingPage() {
           </Card>
         </div>
 
-        {/* Subscriptions */}
         <div className="mb-12">
           <h2 className="text-2xl font-bold mb-6">Subscription Plans</h2>
           <p className="text-muted-foreground mb-6">All plans billed monthly via CXPay card payment</p>
@@ -168,7 +162,7 @@ export default function PricingPage() {
                 <CardHeader>
                   <CardTitle>{plan.name}</CardTitle>
                   {plan.trial === "First month free" && (
-                    <Badge variant="secondary" className="w-fit">✓ {plan.trial}</Badge>
+                    <Badge variant="secondary" className="w-fit">First month free</Badge>
                   )}
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
@@ -179,7 +173,7 @@ export default function PricingPage() {
                   <ul className="space-y-2 flex-1">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex gap-2 text-sm">
-                        <span className="text-green-600 font-bold">✓</span>
+                        <span className="text-green-600 font-bold">&#10003;</span>
                         <span>{feature}</span>
                       </li>
                     ))}
@@ -190,45 +184,86 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Advertising */}
         <div className="mb-12">
           <h2 className="text-2xl font-bold mb-6">Advertising & Promotions</h2>
-          <div className="grid md:grid-cols-2 gap-6">
-            {[
-              { name: "Special Offer Posting", cost: "$3.00", period: "/day" },
-              { name: "Category Banner Ad", cost: "$3.00", period: "/day" },
-              { name: "Weekly Special Package", cost: "$27", period: "7 days" },
-              { name: "Monthly Banner Package", cost: "$95", period: "30 days" },
-              { name: "Event Posting Fee", cost: "$20", period: "one-time" },
-              { name: "Tour Listing Fee", cost: "$80", period: "one-time" }
-            ].map((ad) => (
-              <Card key={ad.name}>
-                <CardContent className="pt-6">
-                  <h4 className="font-semibold mb-3">{ad.name}</h4>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold">{ad.cost}</span>
-                    <span className="text-muted-foreground text-sm">/{ad.period}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Special Offers</h4>
+                <p className="text-sm text-muted-foreground mb-3">Promote deals on your profile and shopping page</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">$3.50</span>
+                  <span className="text-muted-foreground text-sm">/day</span>
+                </div>
+                <p className="text-sm text-green-600 font-medium mt-1">or $75 flat for 30 days</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Promotional Banners</h4>
+                <p className="text-sm text-muted-foreground mb-3">High-visibility banners across the platform</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">$80</span>
+                  <span className="text-muted-foreground text-sm">/ 30 days</span>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Tour Listings</h4>
+                <p className="text-sm text-muted-foreground mb-3">List tours & attractions permanently</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">$80</span>
+                  <span className="text-muted-foreground text-sm">one-time</span>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Rental Access</h4>
+                <p className="text-sm text-muted-foreground mb-3">Unlock unlimited rental listing creation</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">$80</span>
+                  <span className="text-muted-foreground text-sm">one-time</span>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/10">
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Community Challenges</h4>
+                <p className="text-sm text-muted-foreground mb-3">Interactive QR challenges for customers</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-green-600">Free</span>
+                  <span className="text-muted-foreground text-sm">for all businesses</span>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-semibold mb-1">Event Posting Fee</h4>
+                <p className="text-sm text-muted-foreground mb-3">Post events on the platform</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold">$20</span>
+                  <span className="text-muted-foreground text-sm">one-time</span>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
 
-        {/* Other Fees */}
         <div>
           <h2 className="text-2xl font-bold mb-6">Other Fees</h2>
           <Card>
             <CardContent className="pt-6 space-y-4">
               <div className="flex items-start gap-4">
-                <div className="text-2xl text-muted-foreground">•</div>
+                <div className="text-2xl text-muted-foreground">&bull;</div>
                 <div>
                   <h4 className="font-semibold">Delivery Fee</h4>
                   <p className="text-muted-foreground">$3.50 per delivery order (added to customer total)</p>
                 </div>
               </div>
               <div className="flex items-start gap-4">
-                <div className="text-2xl text-muted-foreground">•</div>
+                <div className="text-2xl text-muted-foreground">&bull;</div>
                 <div>
                   <h4 className="font-semibold">New Business Signup Bonus</h4>
                   <p className="text-muted-foreground">$40 ad credit automatically granted (expires in 1 month)</p>
@@ -238,7 +273,6 @@ export default function PricingPage() {
           </Card>
         </div>
 
-        {/* Download CTA */}
         <div className="mt-16 text-center p-8 bg-muted/50 rounded-lg border">
           <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
           <h3 className="text-lg font-semibold mb-2">Need a copy for reference?</h3>

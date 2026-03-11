@@ -89,7 +89,7 @@ interface BusinessChallengeManagerProps {
   onChallengeDelete: (id: number) => void;
 }
 
-const CHALLENGE_COST = 12.62;
+const CHALLENGE_COST = 0;
 const MAX_ACTIVE_CHALLENGES = 1;
 
 export default function BusinessChallengeManager({
@@ -230,7 +230,7 @@ export default function BusinessChallengeManager({
           <p className="text-muted-foreground">
             Create and manage challenges for your customers
             <span className="block text-xs mt-1">
-              Cost: ${CHALLENGE_COST.toFixed(2)} per challenge | Max {MAX_ACTIVE_CHALLENGES} active at a time
+              Free for all businesses | Max {MAX_ACTIVE_CHALLENGES} active at a time
             </span>
           </p>
         </div>
@@ -243,7 +243,7 @@ export default function BusinessChallengeManager({
               title={!canCreateChallenge ? `Maximum ${MAX_ACTIVE_CHALLENGES} active challenge allowed` : undefined}
             >
               <Plus className="h-4 w-4" />
-              Create Challenge (${CHALLENGE_COST.toFixed(2)})
+              Create Challenge (Free)
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">

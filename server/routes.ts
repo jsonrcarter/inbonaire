@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -28,6 +28,26 @@ import WebSocket from 'ws';
 import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
+
+async function getPricingValue(key: string, fallback: string): Promise<number> {
+  try {
+    const row = await db.select().from(platformConfig).where(eq(platformConfig.key, key));
+    if (row.length > 0) return parseFloat(row[0].value);
+  } catch {}
+  return parseFloat(fallback);
+}
+
+async function getAdPricing() {
+  const [specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting] = await Promise.all([
+    getPricingValue('pricing_special_offer_daily', '3.50'),
+    getPricingValue('pricing_special_offer_flat30', '75'),
+    getPricingValue('pricing_promotional_banner', '80'),
+    getPricingValue('pricing_tour_listing', '80'),
+    getPricingValue('pricing_rental_access', '80'),
+    getPricingValue('pricing_event_posting', '20'),
+  ]);
+  return { specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting };
+}
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
 import { createCharge, createCustomerVault, chargeVault } from './cxpayClient';
@@ -169,13 +189,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  const TOUR_LISTING_CONFIG = {
-    fee: 80,
-    costPerDay: 0.20
-  };
-
   app.get("/api/config/tour-listing-fee", async (req, res) => {
-    res.json(TOUR_LISTING_CONFIG);
+    const pricing = await getAdPricing();
+    res.json({ fee: pricing.tourListing, costPerDay: 0 });
+  });
+
+  app.get("/api/config/ad-pricing", async (req, res) => {
+    const pricing = await getAdPricing();
+    res.json(pricing);
   });
 
   app.get("/api/business/:id/quick-messages", async (req, res) => {
@@ -196,7 +217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/ads/banner", authMiddleware, async (req, res) => {
     try {
-      const { businessId, planId, category } = req.body;
+      const { businessId, planId, category, paymentMethod, paymentToken } = req.body;
       if (!businessId || !planId || !category) {
         return res.status(400).json({ message: "Missing required fields" });
       }
@@ -208,25 +229,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized" });
       }
 
+      const pricing = await getAdPricing();
       const plans: Record<string, { price: number; duration: number }> = {
-        daily: { price: 5.50, duration: 1 },
-        weekly: { price: 17.50, duration: 7 },
-        monthly: { price: 40.00, duration: 30 },
+        promotional_banner: { price: pricing.promotionalBanner, duration: 30 },
       };
 
       const plan = plans[planId];
       if (!plan) return res.status(400).json({ message: "Invalid plan ID" });
 
-      // Deduct from business credits
-      await storage.deductBusinessCredit(
-        businessId, 
-        plan.price, 
-        `Banner Ad: ${planId} plan for ${category}`,
-        undefined,
-        'AD_CAMPAIGN'
-      );
+      if (paymentMethod === 'card' && paymentToken) {
+        const chargeResult = await createCharge(plan.price, paymentToken, `Promotional Banner - ${business.name}`);
+        if (!chargeResult.configured) {
+          return res.status(503).json({ configured: false, message: chargeResult.message });
+        }
+        if (!chargeResult.success) {
+          return res.status(400).json({ error: chargeResult.error });
+        }
+      } else if (paymentMethod === 'wallet') {
+        await storage.deductBusinessCredit(
+          businessId, 
+          plan.price, 
+          `Banner Ad: ${planId} plan for ${category}`,
+          undefined,
+          'AD_CAMPAIGN'
+        );
+      } else {
+        await storage.deductBusinessCredit(
+          businessId, 
+          plan.price, 
+          `Banner Ad: ${planId} plan for ${category}`,
+          undefined,
+          'AD_CAMPAIGN'
+        );
+      }
 
-      // Create advertisement
       const startDate = new Date();
       const endDate = addDays(startDate, plan.duration);
 
@@ -843,15 +879,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(businesses)
         .where(eq(businesses.isPremium, true));
 
+      const bannerRevenue = await db
+        .select({ total: sum(advertisements.totalCost) })
+        .from(advertisements)
+        .where(eq(advertisements.paymentStatus, 'PAID'));
+
+      const dealRevenue = await db
+        .select({ total: sum(deals.totalCost) })
+        .from(deals)
+        .where(eq(deals.paymentStatus, 'PAID'));
+
+      const rentalAccessCount = await db
+        .select({ count: count() })
+        .from(businesses)
+        .where(eq(businesses.rentalAccessPaid, true));
+
+      const tourListingRevenue = await db.execute(
+        sql`SELECT COALESCE(SUM(monthly_fee::numeric), 0) as total FROM tour_listings WHERE monthly_fee::numeric > 0`
+      );
+
+      const pricing = await getAdPricing();
+      const rentalAccessRevenue = (rentalAccessCount[0]?.count ?? 0) * pricing.rentalAccess;
+
+      const bannerTotal = parseFloat(bannerRevenue[0]?.total ?? '0');
+      const dealTotal = parseFloat(dealRevenue[0]?.total ?? '0');
+      const tourTotal = parseFloat((tourListingRevenue as any).rows?.[0]?.total ?? '0');
+      const totalAdRevenue = bannerTotal + dealTotal + rentalAccessRevenue + tourTotal;
+
       res.json({
         activeAds: activeAdsCount[0]?.count ?? 0,
         activeDeals: activeDealsCount[0]?.count ?? 0,
         totalCreditsDistributed: totalCreditsResult[0]?.total ?? "0",
         premiumBusinessCount: premiumCount[0]?.count ?? 0,
+        totalAdRevenue: totalAdRevenue.toFixed(2),
+        bannerRevenue: bannerTotal.toFixed(2),
+        dealRevenue: dealTotal.toFixed(2),
+        tourListingRevenue: tourTotal.toFixed(2),
+        rentalAccessRevenue: rentalAccessRevenue.toFixed(2),
+        rentalAccessAccounts: rentalAccessCount[0]?.count ?? 0,
       });
     } catch (error) {
       console.error("Error fetching admin ads stats:", error);
       res.status(500).json({ message: "Error fetching advertisement statistics" });
+    }
+  });
+
+  // Admin: pricing config (get/update)
+  app.get("/api/admin/pricing-config", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const rows = await db.select().from(platformConfig).where(
+        or(
+          eq(platformConfig.key, 'pricing_special_offer_daily'),
+          eq(platformConfig.key, 'pricing_special_offer_flat30'),
+          eq(platformConfig.key, 'pricing_promotional_banner'),
+          eq(platformConfig.key, 'pricing_tour_listing'),
+          eq(platformConfig.key, 'pricing_rental_access'),
+          eq(platformConfig.key, 'pricing_event_posting')
+        )
+      );
+      const config: Record<string, string> = {};
+      for (const row of rows) {
+        config[row.key] = row.value;
+      }
+      res.json({
+        specialOfferDaily: config['pricing_special_offer_daily'] || '3.50',
+        specialOfferFlat30: config['pricing_special_offer_flat30'] || '75',
+        promotionalBanner: config['pricing_promotional_banner'] || '80',
+        tourListing: config['pricing_tour_listing'] || '80',
+        rentalAccess: config['pricing_rental_access'] || '80',
+        eventPosting: config['pricing_event_posting'] || '20',
+      });
+    } catch (error) {
+      console.error("Error fetching pricing config:", error);
+      res.status(500).json({ message: "Error fetching pricing configuration" });
+    }
+  });
+
+  app.put("/api/admin/pricing-config", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting } = req.body;
+      const updates: { key: string; value: string }[] = [
+        { key: 'pricing_special_offer_daily', value: String(specialOfferDaily) },
+        { key: 'pricing_special_offer_flat30', value: String(specialOfferFlat30) },
+        { key: 'pricing_promotional_banner', value: String(promotionalBanner) },
+        { key: 'pricing_tour_listing', value: String(tourListing) },
+        { key: 'pricing_rental_access', value: String(rentalAccess) },
+        { key: 'pricing_event_posting', value: String(eventPosting) },
+      ];
+
+      for (const { key, value } of updates) {
+        const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, key));
+        if (existing.length > 0) {
+          await db.update(platformConfig).set({ value, updatedAt: new Date() }).where(eq(platformConfig.key, key));
+        } else {
+          await db.insert(platformConfig).values({ key, value });
+        }
+      }
+
+      res.json({ success: true, message: "Pricing configuration updated" });
+    } catch (error) {
+      console.error("Error updating pricing config:", error);
+      res.status(500).json({ message: "Error updating pricing configuration" });
+    }
+  });
+
+  // Admin: list businesses with rental access paid
+  app.get("/api/admin/rental-access-accounts", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const accounts = await db
+        .select({
+          id: businesses.id,
+          name: businesses.name,
+          rentalAccessPaid: businesses.rentalAccessPaid,
+          rentalAccessPaidAt: businesses.rentalAccessPaidAt,
+        })
+        .from(businesses)
+        .where(eq(businesses.rentalAccessPaid, true));
+      res.json(accounts);
+    } catch (error) {
+      console.error("Error fetching rental access accounts:", error);
+      res.status(500).json({ message: "Error fetching rental access accounts" });
     }
   });
 
@@ -3349,7 +3496,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // SPECIAL OFFER PAYMENT ROUTES ($3/day)
   // Payment is deducted from the business owner's inWallet balance
   // ============================================
-  const SPECIAL_OFFER_PRICE_PER_DAY = 3.00;
+  let SPECIAL_OFFER_PRICE_PER_DAY = 3.50;
+  let SPECIAL_OFFER_FLAT_30_DAYS = 75.00;
 
   // Get cost breakdown for a special offer (no charge yet)
   app.post("/api/special-offers/create-payment-intent", authMiddleware, async (req, res) => {
@@ -3375,11 +3523,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: "You do not have permission to pay for this offer" });
       }
 
-      // Calculate total cost based on duration
+      const pricing = await getAdPricing();
       const durationDays = deal.durationDays || 1;
-      const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
+      const totalCost = durationDays === 30 ? pricing.specialOfferFlat30 : durationDays * pricing.specialOfferDaily;
 
-      // Check business owner's wallet balance
       const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
 
@@ -3421,10 +3568,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: "Access denied" });
       }
 
+      const pricing = await getAdPricing();
       const durationDays = deal.durationDays || 1;
-      const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
+      const totalCost = durationDays === 30 ? pricing.specialOfferFlat30 : durationDays * pricing.specialOfferDaily;
 
-      // Check wallet balance
       const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
       if (walletBalance < totalCost) {
@@ -3472,8 +3619,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Get pricing info for special offers
   app.get("/api/special-offers/pricing", async (req, res) => {
+    const pricing = await getAdPricing();
     res.json({
-      pricePerDay: SPECIAL_OFFER_PRICE_PER_DAY,
+      pricePerDay: pricing.specialOfferDaily,
+      flatRate30Days: pricing.specialOfferFlat30,
       currency: 'USD',
       minDays: 1,
       maxDays: 30,
@@ -6467,13 +6616,18 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json({ skipPayment: true });
       }
 
-      const { paymentToken } = req.body;
+      const { paymentToken, checkOnly } = req.body;
+      const pricing = await getAdPricing();
+      if (checkOnly) {
+        return res.json({ skipPayment: false, fee: pricing.tourListing });
+      }
+
       if (!paymentToken) {
         return res.status(400).json({ message: "Payment token is required" });
       }
 
-      const TOUR_LISTING_FEE = 80;
-      const chargeResult = await createCharge(TOUR_LISTING_FEE, paymentToken, `Tour listing fee - ${user.username}`);
+      const tourFee = pricing.tourListing;
+      const chargeResult = await createCharge(tourFee, paymentToken, `Tour listing fee - ${user.username}`);
 
       if (!chargeResult.configured) {
         return res.status(503).json({ configured: false, message: chargeResult.message });
@@ -6486,7 +6640,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.json({
         success: true,
         transactionId: chargeResult.transactionId,
-        amount: TOUR_LISTING_FEE,
+        amount: tourFee,
         skipPayment: false
       });
     } catch (error) {
@@ -6512,19 +6666,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
       }
 
-      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, transactionId, monthlyFee } = req.body;
+      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, transactionId, oneTimeFee } = req.body;
       
       if (!title || !description || !listingType) {
         return res.status(400).json({ message: "Title, description, and listing type are required" });
       }
 
-      if (linkedBusinessId && !isAdmin && !isFounder) {
+      if (!isAdmin && !isFounder) {
         if (!transactionId) {
           return res.status(400).json({ message: "Payment is required for tour listing" });
         }
       }
 
-      const costPerDay = (isAdmin || isFounder) ? '0.00' : '0.20';
+      const costPerDay = '0.00';
       
       let targetBusinessId = businessId || 0;
 
@@ -6545,7 +6699,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         isActive: true,
         isPaused: false,
         costPerDay,
-        monthlyFee: linkedBusinessId ? '80.00' : '0.00',
+        oneTimeFee: (isAdmin || isFounder) ? '0.00' : (await getAdPricing()).tourListing.toFixed(2),
       } as any);
 
       res.status(201).json(listing);
@@ -18561,6 +18715,94 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.post("/api/rental-access/purchase", authMiddleware, async (req, res) => {
+    try {
+      const { businessId, paymentMethod, paymentToken } = req.body;
+      if (!businessId) return res.status(400).json({ error: "Business ID is required" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ error: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      if ((business as any).rentalAccessPaid) {
+        return res.status(400).json({ error: "Rental access already purchased" });
+      }
+
+      const pricing = await getAdPricing();
+      const RENTAL_ACCESS_FEE = pricing.rentalAccess;
+
+      if (paymentMethod === 'card' && paymentToken) {
+        const chargeResult = await createCharge(RENTAL_ACCESS_FEE, paymentToken, `Rental access fee - ${business.name}`);
+        if (!chargeResult.configured) {
+          return res.status(503).json({ configured: false, message: chargeResult.message });
+        }
+        if (!chargeResult.success) {
+          return res.status(400).json({ error: chargeResult.error });
+        }
+        await storage.createWalletTransaction({
+          userId: req.user!.id,
+          type: 'PAYMENT',
+          amount: RENTAL_ACCESS_FEE.toFixed(2),
+          description: `Rental access fee (card) - ${business.name}`,
+          status: 'COMPLETED',
+          referenceId: `rental_access_card_${businessId}`
+        });
+      } else {
+        const user = await storage.getUser(req.user!.id);
+        const walletBalance = parseFloat(user?.walletBalance || '0');
+
+        if (walletBalance < RENTAL_ACCESS_FEE) {
+          return res.status(400).json({ 
+            error: `Insufficient wallet balance. You need $${RENTAL_ACCESS_FEE.toFixed(2)} but have $${walletBalance.toFixed(2)}.`
+          });
+        }
+
+        const newBalance = walletBalance - RENTAL_ACCESS_FEE;
+        await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
+        await storage.createWalletTransaction({
+          userId: req.user!.id,
+          type: 'PAYMENT',
+          amount: RENTAL_ACCESS_FEE.toFixed(2),
+          description: `Rental access fee - ${business.name}`,
+          status: 'COMPLETED',
+          referenceId: `rental_access_${businessId}`
+        });
+      }
+
+      await storage.updateBusiness(businessId, { 
+        rentalAccessPaid: true,
+        rentalAccessPaidAt: new Date()
+      } as any);
+
+      res.json({ success: true, message: "Rental access unlocked! You can now create unlimited rental listings." });
+    } catch (error: any) {
+      logger.error('Error purchasing rental access:', error);
+      res.status(500).json({ error: error.message || "Failed to purchase rental access" });
+    }
+  });
+
+  app.get("/api/rental-access/status/:businessId", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ error: "Business not found" });
+
+      const pricing = await getAdPricing();
+      res.json({ 
+        rentalAccessPaid: !!(business as any).rentalAccessPaid,
+        fee: pricing.rentalAccess
+      });
+    } catch (error) {
+      logger.error('Error checking rental access:', error);
+      res.status(500).json({ error: "Failed to check rental access status" });
+    }
+  });
+
   app.post("/api/rental-listings", authMiddleware, async (req, res) => {
     try {
       const parsed = insertRentalListingSchema.safeParse(req.body);
@@ -18577,6 +18819,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Restrict to RENTAL business type only (SUPERADMIN bypasses)
       if (req.user!.role !== 'SUPERADMIN' && userBusiness && (userBusiness.businessType as string) !== 'RENTAL') {
         return res.status(403).json({ error: "Only businesses with type RENTAL can create rental listings" });
+      }
+
+      // Check rental access payment (SUPERADMIN bypasses)
+      if (req.user!.role !== 'SUPERADMIN') {
+        const business = await storage.getBusiness(parsed.data.businessId);
+        if (business && !(business as any).rentalAccessPaid) {
+          return res.status(403).json({ error: "Rental access not purchased. Pay the one-time $80 fee to unlock unlimited rental listings." });
+        }
       }
 
       const listing = await storage.createRentalListing(parsed.data);

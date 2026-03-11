@@ -175,6 +175,14 @@ export const verificationStatusEnum = pgEnum('verification_status', ['PENDING', 
 // Subscription type enum
 export const subscriptionTypeEnum = pgEnum('subscription_type', ['NONE', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB']);
 
+// Platform configuration (key-value settings)
+export const platformConfig = pgTable("platform_config", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Business schema
 export const businesses = pgTable("businesses", {
   id: serial("id").primaryKey(),
@@ -286,6 +294,10 @@ export const businesses = pgTable("businesses", {
 
   // Map visibility
   showOnMap: boolean("show_on_map").default(true),
+
+  // Rental access payment
+  rentalAccessPaid: boolean("rental_access_paid").default(false),
+  rentalAccessPaidAt: timestamp("rental_access_paid_at"),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
@@ -3194,11 +3206,11 @@ export const tourListings = pgTable("tour_listings", {
   linkedBusinessId: integer("linked_business_id"),
   isActive: boolean("is_active").default(true),
   isPaused: boolean("is_paused").default(false),
-  costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.20'),
+  costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.00'),
   totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'),
   lastBilledAt: timestamp("last_billed_at"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
-  monthlyFee: decimal("monthly_fee", { precision: 10, scale: 2 }).default('0.00'),
+  oneTimeFee: decimal("monthly_fee", { precision: 10, scale: 2 }).default('80.00'),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

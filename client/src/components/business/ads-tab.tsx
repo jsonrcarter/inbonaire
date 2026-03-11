@@ -19,21 +19,21 @@ import {
   Plus,
   Trophy,
   MessageSquare,
-  Loader2
+  Loader2,
+  CreditCard,
+  DollarSign,
+  Wallet
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
 import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
+import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
-const BANNER_AD_PLANS = [
-  { id: "daily", title: "Daily Spotlight", price: 5.50, duration: "1 Day", description: "Quick boost for events or daily specials" },
-  { id: "weekly", title: "Weekly Featured", price: 17.50, duration: "7 Days", description: "Maintain steady visibility for a full week", save: "55%" },
-  { id: "monthly", title: "Monthly Premier", price: 40.00, duration: "30 Days", description: "Best value for long-term brand awareness", save: "75%" },
-];
+const PROMOTIONAL_BANNER_DURATION = 30;
 
 interface AdsTabProps {
   businessId: number;
@@ -45,10 +45,15 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const { t } = useLanguage();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
-  const [selectedPlan, setSelectedPlan] = useState<typeof BANNER_AD_PLANS[0] | null>(null);
-  const [showPlanDialog, setShowPlanDialog] = useState(false);
+  const [showBannerDialog, setShowBannerDialog] = useState(false);
+  const [bannerPaymentMethod, setBannerPaymentMethod] = useState<'card' | 'wallet'>('card');
   const [showBuyCreditsDialog, setShowBuyCreditsDialog] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState("10");
+
+  const { data: adPricingData } = useQuery<{ promotionalBanner: number }>({
+    queryKey: ['/api/config/ad-pricing'],
+  });
+  const PROMOTIONAL_BANNER_PRICE = adPricingData?.promotionalBanner ?? 80;
 
   const purchaseCreditsMutation = useMutation({
     mutationFn: async (amount: string) => {
@@ -75,13 +80,15 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
     }
   });
 
-  const activatePlanMutation = useMutation({
-    mutationFn: async (plan: typeof BANNER_AD_PLANS[0]) => {
+  const activateBannerMutation = useMutation({
+    mutationFn: async (opts: { paymentMethod: 'card' | 'wallet'; paymentToken?: string }) => {
       const category = businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES";
       const res = await apiRequest("POST", "/api/ads/banner", {
         businessId,
-        planId: plan.id,
-        category
+        planId: "promotional_banner",
+        category,
+        paymentMethod: opts.paymentMethod,
+        paymentToken: opts.paymentToken,
       });
       return res.json();
     },
@@ -89,15 +96,15 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
       queryClient.invalidateQueries({ queryKey: ["/api/business/credits", businessId] });
       queryClient.invalidateQueries({ queryKey: ["/api/advertisements", { businessId }] });
       toast({
-        title: "Banner Ad Activated",
-        description: `The ${selectedPlan?.title} has been successfully activated.`,
+        title: "Promotional Banner Activated",
+        description: "Your promotional banner has been successfully activated for 30 days.",
       });
-      setShowPlanDialog(false);
+      setShowBannerDialog(false);
     },
     onError: (error: any) => {
       toast({
         title: "Activation Failed",
-        description: error.message || "Failed to activate plan. Check your credit balance.",
+        description: error.message || "Failed to activate banner.",
         variant: "destructive",
       });
     }
@@ -139,14 +146,16 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const activeSpecialOffers = deals.filter(d => d.isActive && d.paymentStatus === 'PAID').length;
   const balance = creditInfo?.balance || 0;
 
-  const handleChoosePlan = (plan: typeof BANNER_AD_PLANS[0]) => {
-    setSelectedPlan(plan);
-    setShowPlanDialog(true);
+  const handleBannerCardPayment = (token: string) => {
+    activateBannerMutation.mutate({ paymentMethod: 'card', paymentToken: token });
+  };
+
+  const handleBannerWalletPayment = () => {
+    activateBannerMutation.mutate({ paymentMethod: 'wallet' });
   };
 
   return (
     <div className="space-y-6">
-      {/* Qredit Balance Banner */}
       <Card className="bg-gradient-to-br from-yellow-50 to-amber-50 dark:from-yellow-950 dark:to-amber-950 border-yellow-200 dark:border-yellow-800">
         <CardContent className="p-6">
           <div className="flex items-center justify-between">
@@ -186,9 +195,9 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               <span className="hidden md:inline">Happy Hours</span>
             </TabsTrigger>
           )}
-          <TabsTrigger value="banner-ads" className="flex items-center gap-2 py-2">
+          <TabsTrigger value="promotional-banners" className="flex items-center gap-2 py-2">
             <Megaphone className="h-4 w-4" />
-            <span className="hidden md:inline">Banner Ads</span>
+            <span className="hidden md:inline">Promo Banners</span>
           </TabsTrigger>
           <TabsTrigger value="challenges" className="flex items-center gap-2 py-2">
             <Trophy className="h-4 w-4" />
@@ -211,6 +220,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{activeSpecialOffers}</div>
+                <p className="text-xs text-muted-foreground mt-1">$3.50/day or $75 for 30 days</p>
                 <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("special-offers")}>
                   Manage Offers →
                 </Button>
@@ -221,13 +231,14 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <Megaphone className="h-4 w-4" />
-                  Active Banner Ads
+                  Promotional Banners
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{activeBannerAds}</div>
-                <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("banner-ads")}>
-                  View Ads →
+                <p className="text-xs text-muted-foreground mt-1">${PROMOTIONAL_BANNER_PRICE} for 30 days</p>
+                <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("promotional-banners")}>
+                  View Banners →
                 </Button>
               </CardContent>
             </Card>
@@ -262,9 +273,9 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                     <Tag className="h-5 w-5" />
                     New Offer
                   </Button>
-                  <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => setActiveTab("banner-ads")}>
+                  <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => setActiveTab("promotional-banners")}>
                     <Megaphone className="h-5 w-5" />
-                    New Banner Ad
+                    New Banner
                   </Button>
                   {businessType === "RESTAURANT" && (
                     <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => setActiveTab("happy-hours")}>
@@ -305,6 +316,23 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                 </CardContent>
              </Card>
           </div>
+
+          <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/10">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <Trophy className="h-5 w-5 text-green-600" />
+                <div>
+                  <p className="font-medium text-green-800 dark:text-green-200">Community Challenges — Free!</p>
+                  <p className="text-xs text-green-700 dark:text-green-300">
+                    Create interactive QR challenges to engage your customers at no cost.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={() => setActiveTab("challenges")}>
+                  Get Started
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="special-offers" className="mt-6">
@@ -317,50 +345,62 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           </TabsContent>
         )}
 
-        <TabsContent value="banner-ads" className="mt-6">
+        <TabsContent value="promotional-banners" className="mt-6">
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold">Featured Listings & Banner Ads</h3>
-              <p className="text-sm text-muted-foreground">Boost your visibility with category banner ads</p>
+              <h3 className="text-lg font-semibold">Promotional Banners</h3>
+              <p className="text-sm text-muted-foreground">High-visibility banner ads displayed across the platform — ${PROMOTIONAL_BANNER_PRICE} for 30 days</p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              {BANNER_AD_PLANS.map((plan) => {
-                const price = plan.price;
-                return (
-                  <Card key={plan.title} className="relative overflow-hidden flex flex-col">
-                    {plan.save && (
-                      <div className="absolute top-0 right-0 bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl-lg">
-                        SAVE {plan.save}
-                      </div>
-                    )}
-                    <CardHeader>
-                      <CardTitle className="text-base">{plan.title}</CardTitle>
-                      <div className="mt-2">
-                        <span className="text-3xl font-bold">${price.toFixed(2)}</span>
-                        <span className="text-sm text-muted-foreground ml-1">/ {plan.duration}</span>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex-1 space-y-4">
-                      <p className="text-sm text-muted-foreground">{plan.description}</p>
-                      <ul className="text-sm space-y-2">
-                        <li className="flex items-center gap-2">
-                          <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                          Category tab placement
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                          Mobile push notification
-                        </li>
-                      </ul>
-                    </CardContent>
-                    <div className="p-6 pt-0 mt-auto">
-                      <Button className="w-full" onClick={() => handleChoosePlan(plan)}>Choose Plan</Button>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
+            <Card className="relative overflow-hidden">
+              <CardHeader>
+                <CardTitle className="text-base">Promotional Banner</CardTitle>
+                <div className="mt-2">
+                  <span className="text-3xl font-bold">${PROMOTIONAL_BANNER_PRICE.toFixed(2)}</span>
+                  <span className="text-sm text-muted-foreground ml-1">/ 30 days</span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Get maximum visibility with a banner ad displayed across the home page, category pages, and more for a full 30 days.
+                </p>
+                <ul className="text-sm space-y-2">
+                  <li className="flex items-center gap-2">
+                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                    Home page placement
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                    Category page placement
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                    Click tracking & analytics
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
+                    Performance reporting
+                  </li>
+                </ul>
+              </CardContent>
+              <div className="p-6 pt-0">
+                <Button className="w-full" onClick={() => setShowBannerDialog(true)}>
+                  <CreditCard className="h-4 w-4 mr-2" />
+                  Purchase Promotional Banner — ${PROMOTIONAL_BANNER_PRICE}
+                </Button>
+              </div>
+            </Card>
+
+            {activeBannerAds > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">Active Banners</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">You have {activeBannerAds} active promotional banner(s) running.</p>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 
@@ -380,61 +420,85 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
         </TabsContent>
       </Tabs>
 
-      {/* Plan Selection Dialog */}
-      <Dialog open={showPlanDialog} onOpenChange={setShowPlanDialog}>
-        <DialogContent>
+      <Dialog open={showBannerDialog} onOpenChange={setShowBannerDialog}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Activate {selectedPlan?.title}</DialogTitle>
+            <DialogTitle>Purchase Promotional Banner</DialogTitle>
             <DialogDescription>
-              Activate this banner ad plan using your advertisement credits.
+              Activate a 30-day promotional banner for ${PROMOTIONAL_BANNER_PRICE}. Choose your payment method below.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
               <div className="space-y-1">
-                <p className="text-sm font-medium">Plan Cost</p>
-                <p className="text-2xl font-bold text-primary">${selectedPlan?.price.toFixed(2)}</p>
+                <p className="text-sm font-medium">Banner Cost</p>
+                <p className="text-2xl font-bold text-primary">${PROMOTIONAL_BANNER_PRICE.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">30 days</p>
               </div>
-              <div className="text-right space-y-1">
-                <p className="text-sm font-medium">Available Credits</p>
-                <p className={`text-2xl font-bold ${balance < (selectedPlan?.price || 0) ? 'text-destructive' : 'text-green-600'}`}>
-                  ${Number(balance).toFixed(2)}
-                </p>
+              <Badge className="bg-blue-100 text-blue-700 border-blue-200">30-Day Plan</Badge>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">Payment Method</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant={bannerPaymentMethod === 'card' ? 'default' : 'outline'}
+                  className="h-auto py-3 flex-col gap-1"
+                  onClick={() => setBannerPaymentMethod('card')}
+                >
+                  <CreditCard className="h-5 w-5" />
+                  <span className="text-xs">Card Payment</span>
+                </Button>
+                <Button
+                  variant={bannerPaymentMethod === 'wallet' ? 'default' : 'outline'}
+                  className="h-auto py-3 flex-col gap-1"
+                  onClick={() => setBannerPaymentMethod('wallet')}
+                >
+                  <Wallet className="h-5 w-5" />
+                  <span className="text-xs">Ad Credits (${Number(balance).toFixed(2)})</span>
+                </Button>
               </div>
             </div>
-            
-            {balance < (selectedPlan?.price || 0) && (
-              <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
-                <p>Insufficient advertisement credits. Please buy more credits first.</p>
+
+            {bannerPaymentMethod === 'card' ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Pay securely with your card. Your banner will be activated immediately after payment.
+                </p>
+                <CardPaymentForm
+                  onToken={(token) => handleBannerCardPayment(token)}
+                  buttonLabel={`Pay $${PROMOTIONAL_BANNER_PRICE} — Activate Banner`}
+                  isPending={activateBannerMutation.isPending}
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {balance < PROMOTIONAL_BANNER_PRICE && (
+                  <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
+                    <p>Insufficient advertisement credits. You need ${(PROMOTIONAL_BANNER_PRICE - Number(balance)).toFixed(2)} more.</p>
+                  </div>
+                )}
+                <Button
+                  className="w-full"
+                  disabled={balance < PROMOTIONAL_BANNER_PRICE || activateBannerMutation.isPending}
+                  onClick={handleBannerWalletPayment}
+                >
+                  {activateBannerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <DollarSign className="h-4 w-4 mr-1" />
+                  Pay from Credits — ${PROMOTIONAL_BANNER_PRICE}
+                </Button>
               </div>
             )}
-
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                This ad will appear in the {businessType === "RESTAURANT" ? "Food" : businessType === "SHOP" ? "Shopping" : "Services"} tab for {selectedPlan?.duration}.
-              </p>
-            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>Cancel</Button>
-            <Button 
-              disabled={balance < (selectedPlan?.price || 0) || activatePlanMutation.isPending}
-              onClick={() => selectedPlan && activatePlanMutation.mutate(selectedPlan)}
-            >
-              {activatePlanMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Confirm Activation
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Buy Credits Dialog */}
       <Dialog open={showBuyCreditsDialog} onOpenChange={setShowBuyCreditsDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Buy Advertisement Credits</DialogTitle>
             <DialogDescription>
-              Purchase credits using your InWallet balance. Credits are used for banner ads and special offers.
+              Purchase credits using your InWallet balance. Credits are used for promotional banners and special offers.
             </DialogDescription>
           </DialogHeader>
           <div className="py-6 space-y-6">

@@ -28,8 +28,6 @@ const LISTING_TYPES = [
 
 const TOUR_TYPE_VALUES = ['TOURS', 'ISLAND_TOURS', 'DIVE_SITES', 'OTHER_EXPERIENCES'];
 
-const TOUR_LISTING_FEE = 80;
-
 interface ServiceBusiness {
   id: number;
   name: string;
@@ -53,7 +51,7 @@ interface TourListing {
   isPaused: boolean;
   costPerDay: string;
   totalCost: string;
-  monthlyFee: string;
+  oneTimeFee: string;
   createdAt: string;
 }
 
@@ -187,10 +185,8 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   });
 
   const tourListingFee = config?.fee || 80;
-  const tourCostPerDay = config?.costPerDay || 0.20;
 
   const isFree = isAdmin || isFounder;
-  const costPerDay = isFree ? 0 : tourCostPerDay;
   const isEditing = !!editListing;
   const isTourType = TOUR_TYPE_VALUES.includes(listingType);
   const hasLinkedBusiness = linkedBusinessId && linkedBusinessId !== 'none';
@@ -249,7 +245,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
       paymentToken: token,
       saveCard,
-      monthlyFee: hasLinkedBusiness ? tourListingFee.toFixed(2) : '0.00',
+      oneTimeFee: isFree ? '0.00' : tourListingFee.toFixed(2),
     };
 
     try {
@@ -346,7 +342,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       location: location.trim() || null,
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
       paymentIntentId,
-      monthlyFee: hasLinkedBusiness ? tourListingFee.toFixed(2) : '0.00',
+      oneTimeFee: isFree ? '0.00' : tourListingFee.toFixed(2),
     };
 
     if (isEditing && editListing) {
@@ -363,7 +359,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       return;
     }
 
-    if (hasLinkedBusiness && !isFree && !isEditing) {
+    if (!isFree && !isEditing) {
       createPaymentMutation.mutate();
     } else {
       submitListing(null);
@@ -389,9 +385,6 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   };
 
   const activeListings = myListings?.filter(l => l.isActive) || [];
-  const totalDailyCost = activeListings
-    .filter(l => !l.isPaused)
-    .reduce((sum, l) => sum + parseFloat(l.costPerDay), 0);
 
   const isPending = createMutation.isPending || updateMutation.isPending || createPaymentMutation.isPending;
 
@@ -468,15 +461,15 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
               ))}
             </SelectContent>
           </Select>
-          {hasLinkedBusiness && !isFree && (
+          {!isFree && (
             <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
               <p className="text-xs text-blue-700 dark:text-blue-300">
                 <DollarSign className="h-3 w-3 inline mr-1" />
-                Linking a business costs <strong>${tourListingFee}/month</strong>. Payment will be required to create this listing.
+                One-time listing fee: <strong>${tourListingFee}</strong>. Your listing stays active permanently.
               </p>
             </div>
           )}
-          {hasLinkedBusiness && isFree && (
+          {isFree && (
             <div className="p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
               <p className="text-xs text-green-700 dark:text-green-300">
                 Admin/Founder - Business linking is free.
@@ -537,7 +530,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                 <h4 className="font-semibold text-blue-800 dark:text-blue-200">Tour Listing Fee</h4>
               </div>
               <p className="text-sm text-blue-700 dark:text-blue-300">
-                Linking your business to a tour listing costs <strong>${tourListingFee}/month</strong>. Pay by card below to activate the listing.
+                A one-time fee of <strong>${tourListingFee}</strong> is required to create this tour listing. Your listing stays active permanently.
               </p>
             </div>
 
@@ -578,23 +571,16 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
 
               <div className="p-4 bg-muted rounded-lg">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Cost per day:</span>
+                  <span className="text-sm text-muted-foreground">Listing fee:</span>
                   {isFree ? (
                     <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
                   ) : (
-                    <span className="font-medium">${costPerDay.toFixed(2)}/day</span>
+                    <span className="font-medium text-blue-600">${tourListingFee} one-time</span>
                   )}
                 </div>
-                {hasLinkedBusiness && (
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-sm text-muted-foreground">Business linking fee:</span>
-                    {isFree ? (
-                      <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
-                    ) : (
-                      <span className="font-medium text-blue-600">${tourListingFee}/month</span>
-                    )}
-                  </div>
-                )}
+                <p className="text-xs text-muted-foreground mt-1">
+                  {isFree ? 'Admin/Founder — no charges apply' : 'One-time fee. Listing stays active permanently.'}
+                </p>
               </div>
 
               <Button 
@@ -604,12 +590,12 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
               >
                 {isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : hasLinkedBusiness && !isFree ? (
+                ) : !isFree ? (
                   <CreditCard className="h-4 w-4 mr-2" />
                 ) : (
                   <Plus className="h-4 w-4 mr-2" />
                 )}
-                {hasLinkedBusiness && !isFree ? `Pay $${tourListingFee} & Create Listing` : 'Create Listing'}
+                {!isFree ? `Pay $${tourListingFee} & Create Listing` : 'Create Listing'}
               </Button>
             </TabsContent>
 
@@ -657,13 +643,8 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                             </p>
                             <div className="flex items-center gap-2 mt-1">
                               <p className="text-xs text-muted-foreground">
-                                ${parseFloat(listing.costPerDay).toFixed(2)}/day
+                                {parseFloat(listing.oneTimeFee || '0') > 0 ? `$${listing.oneTimeFee} one-time fee paid` : 'No fee'}
                               </p>
-                              {listing.linkedBusinessId && parseFloat(listing.monthlyFee || '0') > 0 && (
-                                <p className="text-xs text-blue-600">
-                                  + ${parseFloat(listing.monthlyFee).toFixed(0)}/mo
-                                </p>
-                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1">
@@ -730,29 +711,18 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
 
                   <div className="border-t pt-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-foreground font-medium">Daily Cost:</span>
+                      <span className="text-foreground font-medium">Listing Fee:</span>
                       {isFree ? (
                         <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
                       ) : (
-                        <span className="font-bold text-primary">${totalDailyCost.toFixed(2)}/day</span>
+                        <span className="font-bold text-primary">${tourListingFee} one-time</span>
                       )}
                     </div>
                   </div>
 
-                  {!isFree && activeListings.some(l => l.linkedBusinessId) && (
-                    <div className="border-t pt-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-foreground font-medium">Monthly Linking Fees:</span>
-                        <span className="font-bold text-blue-600">
-                          ${activeListings.filter(l => l.linkedBusinessId && !l.isPaused).length * TOUR_LISTING_FEE}/month
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
                   {!isFree && (
                     <div className="bg-muted p-4 rounded-lg text-sm text-muted-foreground">
-                      <p>Listings cost $0.20/day. Linking a business to a tour costs ${TOUR_LISTING_FEE}/month. Admin and Founder accounts are free.</p>
+                      <p>Tour listings require a one-time ${tourListingFee} payment. No recurring daily or monthly charges. Admin and Founder accounts are free.</p>
                     </div>
                   )}
                 </CardContent>

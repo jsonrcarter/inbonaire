@@ -31,7 +31,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const PRICE_PER_DAY = 3.00;
+const PRICE_PER_DAY = 3.50;
+const FLAT_RATE_30_DAYS = 75.00;
 const COLOR_THEMES = [
   { value: "pink", label: "Pink", class: "bg-gradient-to-br from-pink-500 to-rose-500" },
   { value: "blue", label: "Blue", class: "bg-gradient-to-br from-blue-500 to-cyan-500" },
@@ -219,8 +220,9 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const pendingDeals = deals.filter(d => d.paymentStatus === 'PENDING');
 
   const pricePerDay = pricing?.pricePerDay || PRICE_PER_DAY;
+  const flatRate30 = pricing?.flatRate30Days || FLAT_RATE_30_DAYS;
   const durationDays = form.watch("durationDays");
-  const totalCost = durationDays * pricePerDay;
+  const totalCost = durationDays === 30 ? flatRate30 : durationDays * pricePerDay;
 
   const getColorClass = (theme: string = "pink") => {
     return COLOR_THEMES.find(t => t.value === theme)?.class || COLOR_THEMES[0].class;
@@ -257,7 +259,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                 Create Special Offer
               </DialogTitle>
               <DialogDescription>
-                Create a promotional offer for ${pricePerDay}/day. Your offer will be displayed on your business profile and the shopping page.
+                Create a promotional offer for ${pricePerDay}/day (or $75 flat for 30 days). Your offer will be displayed on your business profile and the shopping page.
               </DialogDescription>
             </DialogHeader>
             
@@ -341,7 +343,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                           <SelectItem value="3">3 days - ${(3 * pricePerDay).toFixed(2)}</SelectItem>
                           <SelectItem value="7">7 days - ${(7 * pricePerDay).toFixed(2)}</SelectItem>
                           <SelectItem value="14">14 days - ${(14 * pricePerDay).toFixed(2)}</SelectItem>
-                          <SelectItem value="30">30 days - ${(30 * pricePerDay).toFixed(2)}</SelectItem>
+                          <SelectItem value="30">30 days - ${flatRate30.toFixed(2)} (flat rate)</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -405,7 +407,9 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                     <span className="font-bold text-lg">${totalCost.toFixed(2)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {durationDays} day{durationDays > 1 ? 's' : ''} × ${pricePerDay}/day
+                    {durationDays === 30 
+                      ? 'Flat rate for 30 days' 
+                      : `${durationDays} day${durationDays > 1 ? 's' : ''} × $${pricePerDay}/day`}
                   </p>
                 </div>
 
@@ -537,7 +541,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                       }}
                     >
                       <CreditCard className="h-4 w-4" />
-                      Pay ${((deal.durationDays || 1) * pricePerDay).toFixed(2)}
+                      Pay ${((deal.durationDays || 1) === 30 ? flatRate30 : (deal.durationDays || 1) * pricePerDay).toFixed(2)}
                     </Button>
                   )}
                   <Button 
@@ -589,11 +593,11 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Rate</span>
-                    <span>${pricePerDay.toFixed(2)}/day</span>
+                    <span>{(pendingDeal.durationDays || 1) === 30 ? `$${flatRate30.toFixed(2)} flat` : `$${pricePerDay.toFixed(2)}/day`}</span>
                   </div>
                   <div className="flex justify-between font-bold pt-2 border-t">
                     <span>Total</span>
-                    <span>${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}</span>
+                    <span>${((pendingDeal.durationDays || 1) === 30 ? flatRate30 : (pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}</span>
                   </div>
                 </div>
               </div>
@@ -619,7 +623,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   ) : (
                     <>
                       <DollarSign className="h-4 w-4" />
-                      Pay from Wallet — ${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
+                      Pay from Wallet — ${((pendingDeal.durationDays || 1) === 30 ? flatRate30 : (pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
                     </>
                   )}
                 </Button>

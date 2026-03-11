@@ -64,7 +64,7 @@ interface TourListing {
   isPaused: boolean;
   costPerDay: string;
   totalCost: string;
-  monthlyFee: string;
+  oneTimeFee: string;
   createdAt: string;
 }
 

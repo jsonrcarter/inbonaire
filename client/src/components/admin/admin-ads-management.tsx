@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Megaphone, Zap, Wallet, Shield, Trash2, Plus, Loader2, Coffee, Calendar, Map, Car
+  Megaphone, Zap, Wallet, Shield, Trash2, Plus, Loader2, Coffee, Calendar, Map, Car, DollarSign, Key, BarChart3, Settings2, Save, CheckCircle
 } from "lucide-react";
 import { format } from "date-fns";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
@@ -73,6 +73,7 @@ export function AdminAdsManagement() {
 
   const { data: stats, isLoading: statsLoading } = useQuery<{
     activeAds: number; activeDeals: number; totalCreditsDistributed: string; premiumBusinessCount: number;
+    totalAdRevenue: string; bannerRevenue: string; dealRevenue: string; tourListingRevenue: string; rentalAccessRevenue: string; rentalAccessAccounts: number;
   }>({ queryKey: ['/api/admin/ads/stats'] });
 
   const { data: activeAds = [], isLoading: adsLoading } = useQuery<any[]>({ queryKey: ['/api/admin/ads'] });
@@ -145,16 +146,18 @@ export function AdminAdsManagement() {
   });
 
   const statCards = [
-    { label: 'Active Banner Ads', value: stats?.activeAds || 0, icon: Megaphone },
+    { label: 'Active Promo Banners', value: stats?.activeAds || 0, icon: Megaphone },
     { label: 'Active Special Offers', value: stats?.activeDeals || 0, icon: Zap },
+    { label: 'Ad Revenue (Total)', value: `$${parseFloat(stats?.totalAdRevenue || '0').toFixed(2)}`, icon: BarChart3 },
     { label: 'Credits Distributed', value: `$${parseFloat(stats?.totalCreditsDistributed || '0').toFixed(2)}`, icon: Wallet },
+    { label: 'Rental Access Accounts', value: stats?.rentalAccessAccounts || 0, icon: Key },
     { label: 'Premium Businesses', value: stats?.premiumBusinessCount || 0, icon: Shield },
   ];
 
   return (
     <div className="space-y-6">
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {statCards.map(({ label, value, icon: Icon }) => (
           <Card key={label}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -168,17 +171,48 @@ export function AdminAdsManagement() {
         ))}
       </div>
 
+      <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/10">
+        <CardHeader>
+          <CardTitle className="text-sm">Current Pricing Schedule</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+            <div>
+              <p className="text-muted-foreground">Special Offers</p>
+              <p className="font-semibold">$3.50/day or $75/30d</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Promo Banners</p>
+              <p className="font-semibold">$80 / 30 days</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Tour Listings</p>
+              <p className="font-semibold">$80 one-time</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Rental Access</p>
+              <p className="font-semibold">$80 one-time</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Challenges</p>
+              <p className="font-semibold text-green-600">Free</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Sub-tabs */}
       <Tabs defaultValue="banner-ads">
         <ScrollArea className="w-full">
           <TabsList className="flex w-max">
-            <TabsTrigger value="banner-ads" className="flex items-center gap-1"><Megaphone className="h-3.5 w-3.5" /> Banner Ads</TabsTrigger>
+            <TabsTrigger value="banner-ads" className="flex items-center gap-1"><Megaphone className="h-3.5 w-3.5" /> Promo Banners</TabsTrigger>
             <TabsTrigger value="special-offers" className="flex items-center gap-1"><Zap className="h-3.5 w-3.5" /> Special Offers</TabsTrigger>
             <TabsTrigger value="happy-hours" className="flex items-center gap-1"><Coffee className="h-3.5 w-3.5" /> Happy Hours</TabsTrigger>
             <TabsTrigger value="events" className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Events</TabsTrigger>
             <TabsTrigger value="tours" className="flex items-center gap-1"><Map className="h-3.5 w-3.5" /> Tours</TabsTrigger>
             <TabsTrigger value="rentals" className="flex items-center gap-1"><Car className="h-3.5 w-3.5" /> Rentals</TabsTrigger>
             <TabsTrigger value="credits" className="flex items-center gap-1"><Wallet className="h-3.5 w-3.5" /> Credits</TabsTrigger>
+            <TabsTrigger value="pricing-config" className="flex items-center gap-1"><Settings2 className="h-3.5 w-3.5" /> Pricing Config</TabsTrigger>
           </TabsList>
         </ScrollArea>
 
@@ -186,8 +220,8 @@ export function AdminAdsManagement() {
         <TabsContent value="banner-ads">
           <Card>
             <CardHeader>
-              <CardTitle>Banner Advertisements</CardTitle>
-              <CardDescription>All active platform-wide banner ads.</CardDescription>
+              <CardTitle>Promotional Banners</CardTitle>
+              <CardDescription>All active promotional banners ($80 / 30 days).</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[400px]">
@@ -229,7 +263,7 @@ export function AdminAdsManagement() {
           <Card>
             <CardHeader>
               <CardTitle>Special Offers</CardTitle>
-              <CardDescription>All active and past special offers / deals.</CardDescription>
+              <CardDescription>All special offers ($3.50/day or $75 flat for 30 days).</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[400px]">
@@ -363,7 +397,7 @@ export function AdminAdsManagement() {
           <Card>
             <CardHeader>
               <CardTitle>Tour Listings</CardTitle>
-              <CardDescription>All tour listings posted on the platform.</CardDescription>
+              <CardDescription>All tour listings ($80 one-time fee per listing).</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[400px]">
@@ -408,7 +442,7 @@ export function AdminAdsManagement() {
             <CardHeader className="flex flex-row items-start justify-between">
               <div>
                 <CardTitle>Rental Listings</CardTitle>
-                <CardDescription>All rental listings. SuperAdmin can create listings for any RENTAL business.</CardDescription>
+                <CardDescription>All rental listings ($80 one-time rental access fee). SuperAdmin can create listings for any RENTAL business.</CardDescription>
               </div>
               <Button onClick={() => setAddRentalOpen(true)} className="shrink-0">
                 <Plus className="h-4 w-4 mr-2" /> Add Rental Listing
@@ -545,7 +579,288 @@ export function AdminAdsManagement() {
             </Card>
           </div>
         </TabsContent>
+
+        {/* Pricing Config */}
+        <TabsContent value="pricing-config">
+          <PricingConfigPanel stats={stats} />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+interface PricingConfig {
+  specialOfferDaily: string;
+  specialOfferFlat30: string;
+  promotionalBanner: string;
+  tourListing: string;
+  rentalAccess: string;
+  eventPosting: string;
+}
+
+function PricingConfigPanel({ stats }: { stats: any }) {
+  const { toast } = useToast();
+  const [editing, setEditing] = useState(false);
+  const [formValues, setFormValues] = useState<PricingConfig>({
+    specialOfferDaily: '3.50', specialOfferFlat30: '75',
+    promotionalBanner: '80', tourListing: '80', rentalAccess: '80', eventPosting: '20',
+  });
+
+  const { data: pricingConfig, isLoading: configLoading } = useQuery<PricingConfig>({
+    queryKey: ['/api/admin/pricing-config'],
+  });
+
+  const { data: rentalAccessAccounts = [], isLoading: accountsLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/rental-access-accounts'],
+  });
+
+  useEffect(() => {
+    if (pricingConfig) {
+      setFormValues(pricingConfig);
+    }
+  }, [pricingConfig]);
+
+  const savePricingMutation = useMutation({
+    mutationFn: async (values: PricingConfig) => {
+      return apiRequest("PUT", "/api/admin/pricing-config", values);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/pricing-config'] });
+      toast({ title: "Pricing updated", description: "New pricing configuration saved." });
+      setEditing(false);
+    },
+    onError: (e: any) => toast({ title: "Failed to save pricing", description: e.message, variant: "destructive" }),
+  });
+
+  const handleFieldChange = (field: keyof PricingConfig, value: string) => {
+    setFormValues(prev => ({ ...prev, [field]: value }));
+  };
+
+  if (configLoading) return <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Ad Revenue Summary
+            </CardTitle>
+            <CardDescription>Revenue breakdown from advertising and promotions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="p-4 bg-muted rounded-lg">
+              <p className="text-xs text-muted-foreground">Total Ad Revenue</p>
+              <p className="text-2xl font-bold text-green-600">${parseFloat(stats?.totalAdRevenue || '0').toFixed(2)}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <p className="text-xs text-muted-foreground">Banner Revenue</p>
+                <p className="text-lg font-bold">${parseFloat(stats?.bannerRevenue || '0').toFixed(2)}</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <p className="text-xs text-muted-foreground">Special Offer Revenue</p>
+                <p className="text-lg font-bold">${parseFloat(stats?.dealRevenue || '0').toFixed(2)}</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <p className="text-xs text-muted-foreground">Tour Listing Revenue</p>
+                <p className="text-lg font-bold">${parseFloat(stats?.tourListingRevenue || '0').toFixed(2)}</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <p className="text-xs text-muted-foreground">Rental Access Revenue</p>
+                <p className="text-lg font-bold">${parseFloat(stats?.rentalAccessRevenue || '0').toFixed(2)}</p>
+              </div>
+            </div>
+            <div className="p-3 bg-muted/50 rounded-lg">
+              <p className="text-xs text-muted-foreground">Credits Distributed</p>
+              <p className="text-lg font-bold text-blue-600">${parseFloat(stats?.totalCreditsDistributed || '0').toFixed(2)}</p>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-lg font-bold">{stats?.activeAds || 0}</p>
+                <p className="text-xs text-muted-foreground">Active Banners</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-lg font-bold">{stats?.activeDeals || 0}</p>
+                <p className="text-xs text-muted-foreground">Active Offers</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-lg font-bold">{stats?.rentalAccessAccounts || 0}</p>
+                <p className="text-xs text-muted-foreground">Rental Access</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings2 className="h-5 w-5" />
+                  Pricing Configuration
+                </CardTitle>
+                <CardDescription>{editing ? "Edit pricing values below." : "Click Edit to adjust pricing."}</CardDescription>
+              </div>
+              {!editing ? (
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>Edit Pricing</Button>
+              ) : (
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => { setEditing(false); if (pricingConfig) setFormValues(pricingConfig); }}>Cancel</Button>
+                  <Button size="sm" disabled={savePricingMutation.isPending} onClick={() => savePricingMutation.mutate(formValues)}>
+                    {savePricingMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                    Save
+                  </Button>
+                </div>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Special Offers — Daily Rate</p>
+                  <p className="text-xs text-muted-foreground">Per-day cost for special offers</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.specialOfferDaily}
+                      onChange={(e) => handleFieldChange('specialOfferDaily', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.specialOfferDaily}/day</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Special Offers — 30-Day Flat Rate</p>
+                  <p className="text-xs text-muted-foreground">Flat rate for 30-day special offers</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.specialOfferFlat30}
+                      onChange={(e) => handleFieldChange('specialOfferFlat30', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.specialOfferFlat30}/30 days</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Promotional Banners</p>
+                  <p className="text-xs text-muted-foreground">30-day platform banner ads</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.promotionalBanner}
+                      onChange={(e) => handleFieldChange('promotionalBanner', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.promotionalBanner}/30 days</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Tour Listings</p>
+                  <p className="text-xs text-muted-foreground">One-time listing fee</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.tourListing}
+                      onChange={(e) => handleFieldChange('tourListing', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.tourListing} one-time</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Rental Access</p>
+                  <p className="text-xs text-muted-foreground">One-time unlock fee</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.rentalAccess}
+                      onChange={(e) => handleFieldChange('rentalAccess', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.rentalAccess} one-time</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Event Posting</p>
+                  <p className="text-xs text-muted-foreground">One-time event fee</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.eventPosting}
+                      onChange={(e) => handleFieldChange('eventPosting', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.eventPosting} one-time</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border bg-green-50/50 dark:bg-green-950/10">
+                <div>
+                  <p className="font-medium text-sm">Community Challenges</p>
+                  <p className="text-xs text-muted-foreground">Interactive QR challenges</p>
+                </div>
+                <Badge variant="secondary" className="bg-green-100 text-green-700">Free</Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Key className="h-5 w-5" />
+            Rental Access Accounts
+          </CardTitle>
+          <CardDescription>Businesses that have purchased rental access.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {accountsLoading ? (
+            <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin" /></div>
+          ) : rentalAccessAccounts.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No businesses have purchased rental access yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Business</TableHead>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Purchased</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rentalAccessAccounts.map((acc: any) => (
+                  <TableRow key={acc.id}>
+                    <TableCell className="font-medium">{acc.name}</TableCell>
+                    <TableCell>#{acc.id}</TableCell>
+                    <TableCell>{acc.rentalAccessPaidAt ? format(new Date(acc.rentalAccessPaidAt), 'MMM d, yyyy') : '—'}</TableCell>
+                    <TableCell>
+                      <Badge className="bg-green-100 text-green-700 gap-1">
+                        <CheckCircle className="h-3 w-3" /> Active
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

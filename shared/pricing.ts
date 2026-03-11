@@ -118,31 +118,63 @@ export const PRICING = {
    * Advertising Options
    */
   ADVERTISING: {
-    WEEKLY_SPECIAL: {
-      cost: 27,
-      duration: 7,
-      durationLabel: "1 week",
-      name: "Weekly Special",
-      description: "Promote limited-time offers or menu items in weekly highlight section",
+    SPECIAL_OFFER: {
+      costPerDay: 3.50,
+      flatRate30Days: 75,
+      name: "Special Offer",
+      description: "Promote limited-time offers displayed on your business profile and the shopping page",
       features: [
-        "7-day promotion",
-        "Weekly highlights section",
-        "Featured badge",
-        "Push notifications"
+        "Custom duration (1–30 days)",
+        "$3.50/day or $75 flat for 30 days",
+        "Business profile placement",
+        "Shopping page visibility"
       ]
     },
-    MONTHLY_BANNER: {
-      cost: 95,
+    PROMOTIONAL_BANNER: {
+      cost: 80,
       duration: 30,
-      durationLabel: "1 month",
-      name: "Monthly Banner",
-      description: "High-visibility banner promotion across app sections",
+      durationLabel: "30 days",
+      name: "Promotional Banner",
+      description: "High-visibility banner promotion across the platform",
       features: [
         "30-day banner display",
-        "High-visibility placement",
-        "All app sections",
+        "Home page placement",
+        "Category page placement",
         "Click tracking",
         "Performance analytics"
+      ]
+    },
+    TOUR_LISTING: {
+      cost: 80,
+      name: "Tour Listing",
+      description: "One-time fee to list a tour or attraction permanently",
+      features: [
+        "Permanent listing",
+        "Tours & Attractions section",
+        "Photo gallery",
+        "Location mapping"
+      ]
+    },
+    RENTAL_ACCESS: {
+      cost: 80,
+      name: "Rental Access",
+      description: "One-time fee to unlock unlimited rental listing creation",
+      features: [
+        "Unlimited rental listings",
+        "All rental categories",
+        "Photo uploads",
+        "Booking management"
+      ]
+    },
+    COMMUNITY_CHALLENGE: {
+      cost: 0,
+      name: "Community Challenge",
+      description: "Free for all businesses — engage customers with interactive challenges",
+      features: [
+        "QR code challenge steps",
+        "Leaderboard tracking",
+        "Customer engagement",
+        "Completely free"
       ]
     }
   }
@@ -288,8 +320,19 @@ export function isInFreeTrial(registrationDate: Date, currentDate: Date = new Da
 /**
  * Get advertising campaign details by type
  */
-export function getAdvertisingPlan(type: 'WEEKLY_SPECIAL' | 'MONTHLY_BANNER') {
+export function getAdvertisingPlan(type: 'SPECIAL_OFFER' | 'PROMOTIONAL_BANNER' | 'TOUR_LISTING' | 'RENTAL_ACCESS' | 'COMMUNITY_CHALLENGE') {
   return PRICING.ADVERTISING[type];
+}
+
+/**
+ * Calculate special offer cost based on duration
+ * 30 days = flat $75, otherwise $3.50/day
+ */
+export function calculateSpecialOfferCost(durationDays: number): number {
+  if (durationDays === 30) {
+    return PRICING.ADVERTISING.SPECIAL_OFFER.flatRate30Days;
+  }
+  return parseFloat((durationDays * PRICING.ADVERTISING.SPECIAL_OFFER.costPerDay).toFixed(2));
 }
 
 /**
