@@ -41,7 +41,13 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => {
+      fetch(event.request).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(APP_SHELL_CACHE).then((cache) => cache.put('/', clone));
+        }
+        return response;
+      }).catch(() => {
         return caches.match('/') || new Response(
           '<html><body style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui;text-align:center;padding:2rem"><div><img src="/images/icon-192x192.png" width="80" height="80" style="border-radius:16px;margin:0 auto 1rem" /><h1 style="font-size:1.25rem;margin-bottom:.5rem">You\'re offline</h1><p style="color:#666">Please check your internet connection and try again.</p><button onclick="location.reload()" style="margin-top:1rem;padding:.6rem 1.5rem;background:#FF9500;color:#fff;border:none;border-radius:.5rem;cursor:pointer;font-size:.9rem">Retry</button></div></body></html>',
           { headers: { 'Content-Type': 'text/html' } }
@@ -56,6 +62,22 @@ self.addEventListener('fetch', (event) => {
     event.request.destination === 'style' ||
     url.pathname.startsWith('/assets/')
   ) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        }).catch(() => caches.match(event.request) || new Response('', { status: 404 }));
+      })
+    );
+    return;
+  }
+
+  if (event.request.destination === 'font') {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
