@@ -933,7 +933,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         or(
           eq(platformConfig.key, 'pricing_special_offer_daily'),
           eq(platformConfig.key, 'pricing_special_offer_flat30'),
-          eq(platformConfig.key, 'pricing_promotional_banner'),
+          eq(platformConfig.key, 'pricing_promotional_banner_daily'),
+          eq(platformConfig.key, 'pricing_promotional_banner_15'),
+          eq(platformConfig.key, 'pricing_promotional_banner_30'),
           eq(platformConfig.key, 'pricing_tour_listing'),
           eq(platformConfig.key, 'pricing_rental_access'),
           eq(platformConfig.key, 'pricing_event_posting')
@@ -946,10 +948,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         specialOfferDaily: config['pricing_special_offer_daily'] || '3.50',
         specialOfferFlat30: config['pricing_special_offer_flat30'] || '75',
-        promotionalBanner: config['pricing_promotional_banner'] || '80',
+        promotionalBannerDaily: config['pricing_promotional_banner_daily'] || '3.50',
+        promotionalBanner15: config['pricing_promotional_banner_15'] || '40',
+        promotionalBanner30: config['pricing_promotional_banner_30'] || '80',
         tourListing: config['pricing_tour_listing'] || '80',
         rentalAccess: config['pricing_rental_access'] || '80',
-        eventPosting: config['pricing_event_posting'] || '20',
+        eventPosting: config['pricing_event_posting'] || '0',
       });
     } catch (error) {
       console.error("Error fetching pricing config:", error);

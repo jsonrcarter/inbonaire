@@ -592,7 +592,9 @@ export function AdminAdsManagement() {
 interface PricingConfig {
   specialOfferDaily: string;
   specialOfferFlat30: string;
-  promotionalBanner: string;
+  promotionalBannerDaily: string;
+  promotionalBanner15: string;
+  promotionalBanner30: string;
   tourListing: string;
   rentalAccess: string;
   eventPosting: string;
@@ -603,7 +605,8 @@ function PricingConfigPanel({ stats }: { stats: any }) {
   const [editing, setEditing] = useState(false);
   const [formValues, setFormValues] = useState<PricingConfig>({
     specialOfferDaily: '3.50', specialOfferFlat30: '75',
-    promotionalBanner: '80', tourListing: '80', rentalAccess: '80', eventPosting: '20',
+    promotionalBannerDaily: '3.50', promotionalBanner15: '40', promotionalBanner30: '80',
+    tourListing: '80', rentalAccess: '80', eventPosting: '0',
   });
 
   const { data: pricingConfig, isLoading: configLoading } = useQuery<PricingConfig>({
@@ -750,17 +753,47 @@ function PricingConfigPanel({ stats }: { stats: any }) {
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg border">
                 <div className="flex-1">
-                  <p className="font-medium text-sm">Promotional Banners</p>
-                  <p className="text-xs text-muted-foreground">30-day platform banner ads</p>
+                  <p className="font-medium text-sm">Promo Banner — Daily Rate</p>
+                  <p className="text-xs text-muted-foreground">Per-day cost for banner ads</p>
                 </div>
                 {editing ? (
                   <div className="flex items-center gap-1 w-28">
                     <span className="text-sm">$</span>
-                    <Input type="number" step="0.01" min="0" value={formValues.promotionalBanner}
-                      onChange={(e) => handleFieldChange('promotionalBanner', e.target.value)} className="h-8" />
+                    <Input type="number" step="0.01" min="0" value={formValues.promotionalBannerDaily}
+                      onChange={(e) => handleFieldChange('promotionalBannerDaily', e.target.value)} className="h-8" />
                   </div>
                 ) : (
-                  <p className="font-bold text-sm">${formValues.promotionalBanner}/30 days</p>
+                  <p className="font-bold text-sm">${formValues.promotionalBannerDaily}/day</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Promo Banner — 15-Day Plan</p>
+                  <p className="text-xs text-muted-foreground">Flat rate for 15-day banner ads</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.promotionalBanner15}
+                      onChange={(e) => handleFieldChange('promotionalBanner15', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.promotionalBanner15}/15 days</p>
+                )}
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border">
+                <div className="flex-1">
+                  <p className="font-medium text-sm">Promo Banner — 30-Day Plan</p>
+                  <p className="text-xs text-muted-foreground">Flat rate for 30-day banner ads</p>
+                </div>
+                {editing ? (
+                  <div className="flex items-center gap-1 w-28">
+                    <span className="text-sm">$</span>
+                    <Input type="number" step="0.01" min="0" value={formValues.promotionalBanner30}
+                      onChange={(e) => handleFieldChange('promotionalBanner30', e.target.value)} className="h-8" />
+                  </div>
+                ) : (
+                  <p className="font-bold text-sm">${formValues.promotionalBanner30}/30 days</p>
                 )}
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg border">

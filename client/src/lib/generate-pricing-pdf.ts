@@ -89,11 +89,11 @@ export function generatePricingPDF() {
 
   const advertising = [
     { name: 'Special Offers', cost: '$3.50/day or $75 flat for 30 days' },
-    { name: 'Promotional Banners', cost: '$80 for 30 days' },
+    { name: 'Promotional Banners', cost: '$3.50/day, $40/15 days, or $80/30 days' },
     { name: 'Tour Listings', cost: '$80 (one-time, permanent listing)' },
     { name: 'Rental Access', cost: '$80 (one-time, unlimited rental listings)' },
     { name: 'Community Challenges', cost: 'Free for all businesses' },
-    { name: 'Event Posting Fee', cost: '$20 (one-time)' }
+    { name: 'Event Posting Fee', cost: 'Free' }
   ];
 
   advertising.forEach(ad => {

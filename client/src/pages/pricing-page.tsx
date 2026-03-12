@@ -203,9 +203,10 @@ export default function PricingPage() {
                 <h4 className="font-semibold mb-1">Promotional Banners</h4>
                 <p className="text-sm text-muted-foreground mb-3">High-visibility banners across the platform</p>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold">$80</span>
-                  <span className="text-muted-foreground text-sm">/ 30 days</span>
+                  <span className="text-2xl font-bold">$3.50</span>
+                  <span className="text-muted-foreground text-sm">/day</span>
                 </div>
+                <p className="text-sm text-green-600 font-medium mt-1">$40/15 days or $80/30 days</p>
               </CardContent>
             </Card>
             <Card>
@@ -240,11 +241,10 @@ export default function PricingPage() {
             </Card>
             <Card>
               <CardContent className="pt-6">
-                <h4 className="font-semibold mb-1">Event Posting Fee</h4>
+                <h4 className="font-semibold mb-1">Event Posting</h4>
                 <p className="text-sm text-muted-foreground mb-3">Post events on the platform</p>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold">$20</span>
-                  <span className="text-muted-foreground text-sm">one-time</span>
+                  <span className="text-2xl font-bold text-green-600">Free</span>
                 </div>
               </CardContent>
             </Card>
