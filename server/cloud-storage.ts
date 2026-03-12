@@ -47,11 +47,43 @@ try {
       credentials: credentials
     });
     logger.info(`Google Cloud Storage initialized: bucket=${bucketName}`);
+    
+    // Grant public read access on the bucket (idempotent)
+    ensureBucketPublicRead(bucketName).catch(e => {
+      logger.warn(`Could not ensure bucket public read: ${e.message}`);
+    });
   } else {
     logger.warn('Google Cloud Storage credentials not found, uploads will fail');
   }
 } catch (error) {
   logger.error('Failed to initialize Google Cloud Storage:', error);
+}
+
+// Grant allUsers public read access on the bucket
+async function ensureBucketPublicRead(bucket: string) {
+  if (!storage) return;
+  
+  try {
+    const bucketObj = storage.bucket(bucket);
+    const [policy] = await bucketObj.iam.getPolicy({ requestedPolicyVersion: 3 });
+    
+    // Check if allUsers already has objectViewer role
+    const alreadyPublic = policy.bindings?.some(
+      b => b.role === 'roles/storage.objectViewer' && b.members?.includes('allUsers')
+    );
+    
+    if (!alreadyPublic) {
+      policy.bindings = policy.bindings || [];
+      policy.bindings.push({
+        role: 'roles/storage.objectViewer',
+        members: ['allUsers']
+      });
+      await bucketObj.iam.setPolicy(policy);
+      logger.info('GCS bucket public read access granted to allUsers');
+    }
+  } catch (error: any) {
+    logger.warn(`Could not set bucket public policy: ${error.message}`);
+  }
 }
 
 // Upload file to Google Cloud Storage
@@ -68,9 +100,6 @@ export const uploadFile = async (filePath: string, buffer: Buffer): Promise<stri
       resumable: false,
       validation: false
     });
-    
-    // Make file publicly accessible
-    await file.makePublic();
     
     logger.info(`File uploaded to GCS: ${filePath}`);
     
