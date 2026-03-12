@@ -3645,6 +3645,120 @@ The poster must be print-ready and commercially polished. Do not include any spe
     });
   });
 
+  // Poster Maker: unified post-ad endpoint with wallet deduction
+  app.post("/api/poster-maker/post-ad", authMiddleware, async (req, res) => {
+    try {
+      const postAdSchema = z.object({
+        businessId: z.number().int().positive(),
+        adType: z.enum(["Special Offer", "Banner Ad"]),
+        title: z.string().min(1).max(200),
+        description: z.string().max(2000).default(''),
+        imageUrl: z.string().url(),
+        durationDays: z.number().int().min(1).max(90),
+        originalPrice: z.number().min(0).max(99999).nullable().optional(),
+        dealPrice: z.number().min(0).max(99999).nullable().optional(),
+        discount: z.string().max(50).default(''),
+        colorTheme: z.enum(["pink", "blue", "green", "orange", "purple"]).default("pink"),
+      });
+
+      const parsed = postAdSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Validation failed", errors: parsed.error.flatten().fieldErrors });
+      }
+      const { businessId, adType, title, description, imageUrl, durationDays, originalPrice, dealPrice, discount, colorTheme } = parsed.data;
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const pricing = await getAdPricing();
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+
+      const pricePerDay = adType === "Special Offer" ? pricing.specialOfferDaily : pricing.promotionalBannerDaily;
+      const totalCost = durationDays * pricePerDay;
+
+      if (!isSuperAdmin) {
+        const user = await storage.getUser(req.user!.id);
+        const walletBalance = parseFloat(user?.walletBalance || '0');
+        if (walletBalance < totalCost) {
+          return res.status(400).json({
+            error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${walletBalance.toFixed(2)}.`
+          });
+        }
+      }
+
+      let result: any;
+      if (adType === "Special Offer") {
+        const validUntil = new Date();
+        validUntil.setDate(validUntil.getDate() + durationDays);
+
+        result = await storage.createDeal({
+          businessId,
+          title,
+          description: description || '',
+          imageUrl,
+          discount: discount || '',
+          originalPrice: originalPrice != null ? originalPrice.toFixed(2) : null,
+          dealPrice: dealPrice != null ? dealPrice.toFixed(2) : null,
+          validUntil,
+          durationDays,
+          colorTheme,
+          isActive: true,
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          totalCost: totalCost.toFixed(2),
+        } as any);
+      } else {
+        const startDate = new Date();
+        const endDate = new Date();
+        endDate.setDate(startDate.getDate() + durationDays);
+
+        const category = business.businessType === "RESTAURANT" ? "FOOD" : business.businessType === "SHOP" ? "SHOPPING" : "SERVICES";
+
+        result = await storage.createAdvertisement({
+          businessId,
+          title,
+          description: description || '',
+          imageUrl,
+          link: `/business/${businessId}`,
+          category,
+          startDate,
+          endDate,
+          durationDays,
+          isActive: true,
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          totalCost: totalCost.toFixed(2),
+          costPerDay: pricePerDay.toFixed(2),
+        } as any);
+      }
+
+      if (!isSuperAdmin) {
+        const user = await storage.getUser(req.user!.id);
+        const walletBalance = parseFloat(user?.walletBalance || '0');
+        const newBalance = walletBalance - totalCost;
+        await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
+        await storage.createWalletTransaction({
+          userId: req.user!.id,
+          type: 'PAYMENT',
+          amount: totalCost.toFixed(2),
+          description: `${adType}: ${title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
+          status: 'COMPLETED',
+          referenceId: `poster_ad_${Date.now()}`
+        });
+      }
+
+      const type = adType === "Special Offer" ? 'deal' : 'advertisement';
+      res.json({ type, id: result.id, [type]: result });
+    } catch (error: any) {
+      console.error("Error posting poster ad:", error);
+      res.status(500).json({ message: error.message || "Failed to post ad" });
+    }
+  });
+
   // ============================================
   // END SPECIAL OFFER PAYMENT ROUTES
   // ============================================

@@ -45,6 +45,11 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const { t } = useLanguage();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
+
+  const { data: currentUser } = useQuery<any>({
+    queryKey: ['/api/user'],
+  });
+  const isSuperAdmin = currentUser?.role === 'SUPERADMIN';
   const [showBannerDialog, setShowBannerDialog] = useState(false);
   const [bannerPaymentMethod, setBannerPaymentMethod] = useState<'card' | 'wallet'>('card');
   const [selectedBannerTier, setSelectedBannerTier] = useState<'daily' | '15' | '30'>('30');
@@ -418,6 +423,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
             businessId={businessId}
             businessType={businessType}
             businessAccount={businessAccount}
+            isSuperAdmin={isSuperAdmin}
           />
         </TabsContent>
       </Tabs>

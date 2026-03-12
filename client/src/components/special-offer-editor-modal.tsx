@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { uploadToFirebase } from "@/lib/firebase";
@@ -28,7 +29,11 @@ import {
   X,
   Loader2,
   CheckCircle2,
-  Eye
+  Eye,
+  Megaphone,
+  Store,
+  ExternalLink,
+  ShoppingCart
 } from "lucide-react";
 
 interface SpecialOfferEditorModalProps {
@@ -53,6 +58,8 @@ interface SpecialOfferEditorModalProps {
   userWalletBalance?: number;
   userAdCredit?: number;
   onSuccess?: () => void;
+  businessName?: string;
+  businessLogo?: string;
 }
 
 const PRICE_PER_DAY = 3.50;
@@ -75,6 +82,23 @@ const COLOR_THEMES = [
   { id: "purple", name: "Purple", gradient: "from-purple-400 to-violet-400", bg: "from-purple-100 to-violet-100 dark:from-purple-950 dark:to-violet-950" }
 ];
 
+const colorThemesForPopup: Record<string, { gradient: string; border: string; badge: string; text: string; button: string }> = {
+  pink: { gradient: "from-pink-50 to-rose-50 dark:from-pink-950 dark:to-rose-950", border: "border-pink-200 dark:border-pink-800", badge: "bg-pink-100 text-pink-700", text: "text-pink-700 dark:text-pink-300", button: "bg-pink-600" },
+  blue: { gradient: "from-blue-50 to-cyan-50 dark:from-blue-950 dark:to-cyan-950", border: "border-blue-200 dark:border-blue-800", badge: "bg-blue-100 text-blue-700", text: "text-blue-700 dark:text-blue-300", button: "bg-blue-600" },
+  green: { gradient: "from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950", border: "border-green-200 dark:border-green-800", badge: "bg-green-100 text-green-700", text: "text-green-700 dark:text-green-300", button: "bg-green-600" },
+  orange: { gradient: "from-orange-50 to-amber-50 dark:from-orange-950 dark:to-amber-950", border: "border-orange-200 dark:border-orange-800", badge: "bg-orange-100 text-orange-700", text: "text-orange-700 dark:text-orange-300", button: "bg-orange-600" },
+  purple: { gradient: "from-purple-50 to-violet-50 dark:from-purple-950 dark:to-violet-950", border: "border-purple-200 dark:border-purple-800", badge: "bg-purple-100 text-purple-700", text: "text-purple-700 dark:text-purple-300", button: "bg-purple-600" },
+};
+
+const cardGradientVariants = [
+  "from-violet-500 via-purple-500 to-fuchsia-500",
+  "from-cyan-500 via-blue-500 to-indigo-500",
+  "from-orange-400 via-pink-500 to-rose-500",
+  "from-emerald-400 via-teal-500 to-cyan-500",
+  "from-amber-400 via-orange-500 to-red-500",
+  "from-blue-400 via-indigo-500 to-purple-600",
+];
+
 export function SpecialOfferEditorModal({
   isOpen,
   onClose,
@@ -83,7 +107,9 @@ export function SpecialOfferEditorModal({
   existingDeal,
   userWalletBalance = 0,
   userAdCredit = 0,
-  onSuccess
+  onSuccess,
+  businessName,
+  businessLogo
 }: SpecialOfferEditorModalProps) {
   const { toast } = useToast();
   const isEditing = !!existingDeal;
@@ -105,6 +131,7 @@ export function SpecialOfferEditorModal({
   const [isDragging, setIsDragging] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [previewTab, setPreviewTab] = useState<"card" | "popup">("card");
 
   useEffect(() => {
     if (existingDeal) {
@@ -140,6 +167,7 @@ export function SpecialOfferEditorModal({
     setImagePreview(null);
     setIsUploadingImage(false);
     setUploadProgress(0);
+    setPreviewTab("card");
   };
 
   const totalCost = durationDays * PRICE_PER_DAY;
@@ -287,6 +315,11 @@ export function SpecialOfferEditorModal({
 
   const isPending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
   const currentTheme = COLOR_THEMES.find(t => t.id === colorTheme) || COLOR_THEMES[0];
+  const popupTheme = colorThemesForPopup[colorTheme] || colorThemesForPopup.pink;
+  const cardGradient = cardGradientVariants[(existingDeal?.id || 0) % cardGradientVariants.length];
+  const origPriceNum = originalPrice ? parseFloat(originalPrice) : 0;
+  const dealPriceNum = dealPrice ? parseFloat(dealPrice) : 0;
+  const displayName = businessName || "Your Business";
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -317,7 +350,7 @@ export function SpecialOfferEditorModal({
                 <div className="relative group">
                   <div className="relative overflow-hidden rounded-lg border bg-muted aspect-video">
                     <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-                    {!isUploadingImage && (
+                    {!isUploadingImage && imageUrl && (
                       <div className="absolute top-2 left-2">
                         <span className="inline-flex items-center gap-1 text-xs font-medium bg-primary text-primary-foreground px-2 py-1 rounded-full">
                           <CheckCircle2 className="h-3 w-3" />
@@ -389,7 +422,7 @@ export function SpecialOfferEditorModal({
                 <Input id="discount" placeholder="e.g., 20% OFF" value={discount} onChange={(e) => setDiscount(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Color Theme</Label>
+                <Label>Detail Popup Theme</Label>
                 <Select value={colorTheme} onValueChange={setColorTheme}>
                   <SelectTrigger>
                     <SelectValue />
@@ -497,7 +530,6 @@ export function SpecialOfferEditorModal({
                         variant={paymentMethod === "wallet" ? "default" : "outline"}
                         onClick={() => setPaymentMethod("wallet")}
                         className="justify-start h-auto py-2"
-                        disabled={!canAffordWithWallet}
                       >
                         <Wallet className="w-4 h-4 mr-2 shrink-0" />
                         <div className="text-left">
@@ -510,7 +542,6 @@ export function SpecialOfferEditorModal({
                         variant={paymentMethod === "adcredit" ? "default" : "outline"}
                         onClick={() => setPaymentMethod("adcredit")}
                         className="justify-start h-auto py-2"
-                        disabled={!canAffordWithCredit}
                       >
                         <CreditCard className="w-4 h-4 mr-2 shrink-0" />
                         <div className="text-left">
@@ -524,7 +555,7 @@ export function SpecialOfferEditorModal({
                   {!canAfford && (
                     <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Insufficient balance. Please add funds to continue.</span>
+                      <span>Insufficient balance. Please add funds to your inWallet or purchase Ad Credits to continue.</span>
                     </div>
                   )}
                 </CardContent>
@@ -563,76 +594,146 @@ export function SpecialOfferEditorModal({
               <Eye className="w-3 h-3" />
               Live Preview
             </Label>
-            <Card className="overflow-hidden sticky top-4">
-              <div className={`relative h-36 bg-gradient-to-br ${currentTheme.bg} flex items-center justify-center overflow-hidden`}>
-                {imagePreview ? (
-                  <img src={imagePreview} alt={title} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground/50">
-                    <ImagePlus className="h-8 w-8" />
-                    <span className="text-xs">No image yet</span>
+
+            <Tabs value={previewTab} onValueChange={(v) => setPreviewTab(v as any)} className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-3 h-8">
+                <TabsTrigger value="card" className="text-[11px] gap-1">
+                  <Eye className="h-3 w-3" />
+                  Feed Card
+                </TabsTrigger>
+                <TabsTrigger value="popup" className="text-[11px] gap-1">
+                  <ExternalLink className="h-3 w-3" />
+                  Detail Popup
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="card" className="mt-0">
+                <Card className="overflow-hidden sticky top-4 border-0 shadow-md rounded-xl">
+                  <div className={`relative h-32 bg-gradient-to-br ${cardGradient}`}>
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(0,0,0,0.2),transparent_50%)]" />
+                    {imagePreview ? (
+                      <img src={imagePreview} alt={title} className="w-full h-full object-cover mix-blend-overlay opacity-80" />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Sparkles className="w-10 h-10 text-white drop-shadow-lg animate-pulse" />
+                        <Tag className="w-5 h-5 text-white/80 absolute bottom-1/2 right-1/3 translate-y-3 translate-x-3" />
+                      </div>
+                    )}
+                    {discount && (
+                      <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold text-xs px-2 py-0.5 shadow-lg border-0">
+                        <span className="mr-1">🔥</span> {discount}
+                      </Badge>
+                    )}
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="outline" className="bg-black/50 text-white border-0 text-[10px] gap-1">
+                        <Clock className="h-2.5 w-2.5" />
+                        {durationDays}d
+                      </Badge>
+                    </div>
                   </div>
-                )}
-                {discount && (
-                  <div className="absolute top-2 right-2">
-                    <Badge className={`bg-gradient-to-r ${currentTheme.gradient} text-white border-0 shadow-lg text-xs font-bold`}>
-                      {discount}
-                    </Badge>
+                  <CardContent className="p-3">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      {businessLogo ? (
+                        <img src={businessLogo} alt={displayName} className="w-6 h-6 rounded-full object-cover border border-border flex-shrink-0" />
+                      ) : (
+                        <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary border border-border flex-shrink-0">
+                          {displayName.charAt(0)}
+                        </div>
+                      )}
+                      <span className="text-xs font-medium text-card-foreground truncate">{displayName}</span>
+                    </div>
+                    <p className="font-bold text-sm truncate">{title || "Your Offer Title"}</p>
+                    {description && (
+                      <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{description}</p>
+                    )}
+                    {(origPriceNum > 0 || dealPriceNum > 0) && (
+                      <div className="flex items-baseline gap-1.5 mt-2 py-1 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg">
+                        {dealPriceNum > 0 && (
+                          <span className="text-base font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                            ${dealPriceNum.toFixed(2)}
+                          </span>
+                        )}
+                        {origPriceNum > 0 && (
+                          <span className="text-xs text-muted-foreground line-through">${origPriceNum.toFixed(2)}</span>
+                        )}
+                      </div>
+                    )}
+                    {selectedDietaryTags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {selectedDietaryTags.slice(0, 3).map(tag => (
+                          <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+                <p className="text-[10px] text-muted-foreground text-center mt-2 italic">
+                  Card gradient is auto-assigned — theme color affects the detail popup
+                </p>
+              </TabsContent>
+
+              <TabsContent value="popup" className="mt-0">
+                <div className={`rounded-lg border overflow-hidden sticky top-4 bg-gradient-to-b ${popupTheme.gradient} ${popupTheme.border}`}>
+                  {imagePreview && (
+                    <div className="relative">
+                      <img src={imagePreview} alt={title} className="w-full h-32 object-cover" />
+                      {discount && (
+                        <Badge className={`absolute top-2 right-2 ${popupTheme.badge} text-xs font-bold px-2 py-0.5`}>
+                          {discount}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+                  <div className="p-3 space-y-2">
+                    <div>
+                      <h3 className={`text-sm font-bold ${popupTheme.text}`}>{title || "Your Offer Title"}</h3>
+                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
+                        <Store className="w-3 h-3" />
+                        <span>{displayName}</span>
+                      </div>
+                    </div>
+                    {description && (
+                      <p className="text-xs text-foreground line-clamp-2">{description}</p>
+                    )}
+                    {selectedDietaryTags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {selectedDietaryTags.map(tag => (
+                          <Badge key={tag} variant="outline" className={`text-[10px] ${popupTheme.border}`}>{tag}</Badge>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between py-2 border-t border-b border-border/50">
+                      <div className="flex items-center gap-2">
+                        {origPriceNum > 0 && (
+                          <span className="text-sm text-muted-foreground line-through">${origPriceNum.toFixed(2)}</span>
+                        )}
+                        {dealPriceNum > 0 && (
+                          <span className="text-lg font-bold text-green-600">${dealPriceNum.toFixed(2)}</span>
+                        )}
+                      </div>
+                      <div className={`flex items-center gap-1 text-[10px] ${popupTheme.text}`}>
+                        <Clock className="w-3 h-3" />
+                        {durationDays}d left
+                      </div>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <Button size="sm" className={`flex-1 h-7 text-[10px] ${popupTheme.button} text-white`} disabled>
+                        <ShoppingCart className="w-3 h-3 mr-1" /> Add to Cart
+                      </Button>
+                      {isGiftable && (
+                        <Button size="sm" variant="outline" className={`flex-1 h-7 text-[10px] ${popupTheme.border} ${popupTheme.text}`} disabled>
+                          <Gift className="w-3 h-3 mr-1" /> Gift
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-              <CardContent className="p-4 space-y-2">
-                <p className="font-semibold text-sm truncate">{title || "Your Offer Title"}</p>
-                {description && (
-                  <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>
-                )}
-                <div className="flex items-center gap-2 pt-1">
-                  {originalPrice && dealPrice && (
-                    <>
-                      <span className="text-xs text-muted-foreground line-through">${parseFloat(originalPrice).toFixed(2)}</span>
-                      <span className="text-sm font-bold text-primary">${parseFloat(dealPrice).toFixed(2)}</span>
-                    </>
-                  )}
-                  {originalPrice && !dealPrice && (
-                    <span className="text-sm font-bold">${parseFloat(originalPrice).toFixed(2)}</span>
-                  )}
-                  {!originalPrice && dealPrice && (
-                    <span className="text-sm font-bold text-primary">${parseFloat(dealPrice).toFixed(2)}</span>
-                  )}
                 </div>
-                {selectedDietaryTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {selectedDietaryTags.map(tag => (
-                      <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{tag}</span>
-                    ))}
-                  </div>
-                )}
-                {isGiftable && (
-                  <div className="flex items-center gap-1 text-xs text-violet-600 dark:text-violet-400 pt-1">
-                    <Gift className="h-3 w-3" />
-                    <span>Giftable</span>
-                  </div>
-                )}
-                {!isEditing && durationDays > 0 && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1 border-t mt-2">
-                    <Clock className="h-3 w-3" />
-                    <span>{durationDays} day{durationDays > 1 ? "s" : ""} · ${totalCost.toFixed(2)}</span>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              </TabsContent>
+            </Tabs>
           </div>
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Megaphone(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m3 11 18-5v12L3 13v-2z" />
-      <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
-    </svg>
   );
 }

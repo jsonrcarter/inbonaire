@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { 
   Card, 
   CardContent, 
@@ -41,7 +42,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useUpload } from "@/hooks/use-upload";
+import { uploadToFirebase } from "@/lib/firebase";
 import { 
   Sparkles, 
   Loader2, 
@@ -57,13 +58,21 @@ import {
   AlertCircle,
   Zap,
   Wallet,
-  Clock
+  Clock,
+  DollarSign,
+  Gift,
+  Store,
+  Eye,
+  ArrowLeft,
+  ExternalLink,
+  ShoppingCart
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const posterFormSchema = z.object({
   adType: z.string().min(1, "Please select an ad type"),
@@ -97,9 +106,26 @@ interface PosterUsageData {
   maxSafetyLimit: number;
 }
 
+const COLOR_THEMES = [
+  { id: "pink", name: "Pink", gradient: "from-pink-400 to-rose-400", bg: "from-pink-100 to-rose-100 dark:from-pink-950 dark:to-rose-950" },
+  { id: "blue", name: "Blue", gradient: "from-blue-400 to-cyan-400", bg: "from-blue-100 to-cyan-100 dark:from-blue-950 dark:to-cyan-950" },
+  { id: "green", name: "Green", gradient: "from-green-400 to-emerald-400", bg: "from-green-100 to-emerald-100 dark:from-green-950 dark:to-emerald-950" },
+  { id: "orange", name: "Orange", gradient: "from-orange-400 to-amber-400", bg: "from-orange-100 to-amber-100 dark:from-orange-950 dark:to-amber-950" },
+  { id: "purple", name: "Purple", gradient: "from-purple-400 to-violet-400", bg: "from-purple-100 to-violet-100 dark:from-purple-950 dark:to-violet-950" }
+];
+
+const gradientVariants = [
+  "from-violet-500 via-purple-500 to-fuchsia-500",
+  "from-cyan-500 via-blue-500 to-indigo-500",
+  "from-orange-400 via-pink-500 to-rose-500",
+  "from-emerald-400 via-teal-500 to-cyan-500",
+  "from-amber-400 via-orange-500 to-red-500",
+  "from-blue-400 via-indigo-500 to-purple-600",
+];
+
 export function PosterMaker({ businessId, businessType, businessAccount, isSuperAdmin = false }: PosterMakerProps) {
   const { toast } = useToast();
-  const { uploadFile } = useUpload();
+  const [, navigate] = useLocation();
   const [state, setState] = useState<PosterMakerState>('form');
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [revisedPrompt, setRevisedPrompt] = useState<string | null>(null);
@@ -109,6 +135,13 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaidConfirm, setShowPaidConfirm] = useState(false);
   const [pendingValues, setPendingValues] = useState<PosterFormValues | null>(null);
+  const [generationStep, setGenerationStep] = useState("");
+  const [previewTab, setPreviewTab] = useState<"poster" | "card" | "popup">("poster");
+
+  const [postOriginalPrice, setPostOriginalPrice] = useState("");
+  const [postDealPrice, setPostDealPrice] = useState("");
+  const [postDiscount, setPostDiscount] = useState("");
+  const [postColorTheme, setPostColorTheme] = useState("pink");
 
   const { data: usageData, refetch: refetchUsage } = useQuery<PosterUsageData>({
     queryKey: ['/api/poster-usage'],
@@ -116,6 +149,10 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
   const { data: userData } = useQuery<any>({
     queryKey: ['/api/user'],
+  });
+
+  const { data: adPricingData } = useQuery<any>({
+    queryKey: ['/api/config/ad-pricing'],
   });
 
   const form = useForm<PosterFormValues>({
@@ -163,6 +200,10 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const isFree = used < freeLimit;
   const usagePercent = Math.min((used / freeLimit) * 100, 100);
 
+  const specialOfferDailyPrice = parseFloat(adPricingData?.specialOfferDaily ?? '3.50');
+  const bannerDailyPrice = parseFloat(adPricingData?.promotionalBannerDaily ?? '3.50');
+  const walletBalance = parseFloat(userData?.walletBalance || '0');
+
   const handleGenerate = async (values: PosterFormValues) => {
     if (isSuperAdmin) {
       await doGenerate(values);
@@ -199,7 +240,12 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
   const doGenerate = async (values: PosterFormValues) => {
     setState('generating');
+    setGenerationStep("Crafting your prompt...");
     try {
+      setTimeout(() => setGenerationStep("Sending to AI image generator..."), 1500);
+      setTimeout(() => setGenerationStep("DALL-E 3 is rendering your poster..."), 3500);
+      setTimeout(() => setGenerationStep("Almost there — finalizing details..."), 8000);
+
       const res = await apiRequest("POST", "/api/ads/generate-poster", {
         ...values,
         businessName: businessAccount.name,
@@ -220,6 +266,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
       setGeneratedImageUrl(data.imageUrl);
       setRevisedPrompt(data.revisedPrompt);
+      setGenerationStep("");
       setState('preview');
       refetchUsage();
     } catch (error: any) {
@@ -230,6 +277,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
         variant: "destructive"
       });
       setState('form');
+      setGenerationStep("");
     }
   };
 
@@ -251,54 +299,32 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
       const blob = await response.blob();
       const file = new File([blob], `generated-poster-${Date.now()}.png`, { type: "image/png" });
       
-      const uploadResult = await uploadFile(file);
-      if (!uploadResult) throw new Error("Failed to upload image to storage");
+      const firebasePath = `poster-ads/${businessId}/${Date.now()}-poster.png`;
+      const imageUrl = await uploadToFirebase(file, firebasePath);
 
-      const imageUrl = uploadResult.objectPath;
       const values = form.getValues();
 
-      if (postAdType === "Special Offer") {
-        const dealRes = await apiRequest("POST", "/api/deals", {
-          businessId,
-          title: values.title,
-          description: values.promoText,
-          imageUrl,
-          originalPrice: "0",
-          dealPrice: "0",
-          durationDays: postDurationDays,
-          isActive: false,
-          paymentStatus: 'PENDING'
-        });
-        const deal = await dealRes.json();
-        
-        await apiRequest("POST", "/api/special-offers/confirm-payment", {
-          dealId: deal.id
-        });
-
-      } else {
-        const startDate = new Date();
-        const endDate = new Date();
-        endDate.setDate(startDate.getDate() + postDurationDays);
-
-        await apiRequest("POST", "/api/advertisements", {
-          businessId,
-          title: values.title,
-          imageUrl,
-          category: businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES",
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString(),
-          durationDays: postDurationDays,
-          isActive: true,
-          paymentStatus: 'PAID'
-        });
-      }
+      await apiRequest("POST", "/api/poster-maker/post-ad", {
+        businessId,
+        adType: postAdType,
+        title: values.title,
+        description: values.promoText,
+        imageUrl,
+        durationDays: postDurationDays,
+        originalPrice: postOriginalPrice ? parseFloat(postOriginalPrice) : null,
+        dealPrice: postDealPrice ? parseFloat(postDealPrice) : null,
+        discount: postDiscount,
+        colorTheme: postColorTheme,
+      });
 
       setState('success');
       toast({
         title: "Ad Published!",
-        description: "Your poster is now live on the platform.",
+        description: `Your poster is now live as a ${postAdType}.`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/advertisements"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
     } catch (error: any) {
       toast({
         title: "Posting Failed",
@@ -324,18 +350,27 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
           <div className="pt-4 flex justify-center gap-4">
             <Button onClick={() => {
               form.reset();
+              setGeneratedImageUrl(null);
+              setRevisedPrompt(null);
+              setPostOriginalPrice("");
+              setPostDealPrice("");
+              setPostDiscount("");
+              setPostColorTheme("pink");
               setState('form');
             }}>
               Create Another
             </Button>
-            <Button variant="outline" onClick={() => window.location.hash = "ads"}>
-              Go to Ads Tab
+            <Button variant="outline" onClick={() => navigate(`/business/${businessId}`)}>
+              View Business Page
             </Button>
           </div>
         </CardContent>
       </Card>
     );
   }
+
+  const currentPostTheme = COLOR_THEMES.find(t => t.id === postColorTheme) || COLOR_THEMES[0];
+  const formValues = form.watch();
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -382,7 +417,6 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
         </Alert>
       )}
 
-      {/* Paid generation confirmation dialog */}
       <Dialog open={showPaidConfirm} onOpenChange={setShowPaidConfirm}>
         <DialogContent>
           <DialogHeader>
@@ -423,6 +457,24 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {generatedImageUrl && state === 'form' && (
+              <div className="mb-6 p-4 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <img src={generatedImageUrl} alt="Previous" className="h-16 w-16 rounded-md object-cover" />
+                    <div>
+                      <p className="text-sm font-medium">You have a generated poster ready</p>
+                      <p className="text-xs text-muted-foreground">Go back to post it without re-generating</p>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setState('preview')}>
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back to Preview
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <Form {...form}>
               <form onSubmit={form.handleSubmit(handleGenerate)} className="space-y-6">
                 <FormField
@@ -594,7 +646,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                   {state === 'generating' ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Generating your masterpiece...
+                      {generationStep || "Generating your masterpiece..."}
                     </>
                   ) : (
                     <>
@@ -612,14 +664,14 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
           <Card className="overflow-hidden">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <div>
-                <CardTitle>Poster Preview</CardTitle>
+                <CardTitle>Preview & Post</CardTitle>
                 <CardDescription>
                   {form.getValues().adType} • AI-Generated
                 </CardDescription>
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setState('form')}>
-                  Edit Details
+                  Edit & Regenerate
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleDownload}>
                   <Download className="h-4 w-4" />
@@ -627,27 +679,82 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
               </div>
             </CardHeader>
             <CardContent>
-              <div className={cn(
-                "relative rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center",
-                form.getValues().adType.includes("Banner") || form.getValues().adType.includes("Announcement") ? "aspect-[1792/1024]" : 
-                form.getValues().adType.includes("Event") || form.getValues().adType.includes("Happy") ? "aspect-[1024/1792]" : 
-                "aspect-square"
-              )}>
-                {generatedImageUrl ? (
-                  <img 
-                    src={generatedImageUrl} 
-                    alt="Generated Poster" 
-                    className="w-full h-full object-contain"
+              <Tabs value={previewTab} onValueChange={(v) => setPreviewTab(v as any)} className="w-full">
+                <TabsList className="grid w-full grid-cols-3 mb-4">
+                  <TabsTrigger value="poster" className="flex items-center gap-1.5 text-xs">
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    Poster
+                  </TabsTrigger>
+                  <TabsTrigger value="card" className="flex items-center gap-1.5 text-xs">
+                    <Eye className="h-3.5 w-3.5" />
+                    Card Preview
+                  </TabsTrigger>
+                  <TabsTrigger value="popup" className="flex items-center gap-1.5 text-xs">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Detail Popup
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="poster">
+                  <div className={cn(
+                    "relative rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center",
+                    form.getValues().adType.includes("Banner") || form.getValues().adType.includes("Announcement") ? "aspect-[1792/1024]" : 
+                    form.getValues().adType.includes("Event") || form.getValues().adType.includes("Happy") ? "aspect-[1024/1792]" : 
+                    "aspect-square"
+                  )}>
+                    {generatedImageUrl ? (
+                      <img 
+                        src={generatedImageUrl} 
+                        alt="Generated Poster" 
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    )}
+                  </div>
+                  {revisedPrompt && (
+                    <div className="mt-4 p-3 bg-muted rounded-md text-xs text-muted-foreground italic">
+                      " {revisedPrompt} "
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="card">
+                  <div className="flex justify-center">
+                    <p className="text-xs text-muted-foreground mb-3 text-center">This is how your {postAdType === "Special Offer" ? "deal card" : "banner"} will look to customers in the feed</p>
+                  </div>
+                  <div className="flex justify-center">
+                    <DealCardPreview
+                      imageUrl={generatedImageUrl}
+                      title={formValues.title}
+                      description={formValues.promoText}
+                      discount={postDiscount}
+                      originalPrice={postOriginalPrice}
+                      dealPrice={postDealPrice}
+                      businessName={businessAccount?.name || "Your Business"}
+                      businessLogo={businessAccount?.logo}
+                      colorTheme={postColorTheme}
+                    />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="popup">
+                  <div className="flex justify-center">
+                    <p className="text-xs text-muted-foreground mb-3 text-center">This is the detail view customers see when they tap on your offer</p>
+                  </div>
+                  <DetailPopupPreview
+                    imageUrl={generatedImageUrl}
+                    title={formValues.title}
+                    description={formValues.promoText}
+                    discount={postDiscount}
+                    originalPrice={postOriginalPrice}
+                    dealPrice={postDealPrice}
+                    businessName={businessAccount?.name || "Your Business"}
+                    colorTheme={postColorTheme}
+                    businessType={businessType}
                   />
-                ) : (
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                )}
-              </div>
-              {revisedPrompt && (
-                <div className="mt-4 p-3 bg-muted rounded-md text-xs text-muted-foreground italic">
-                  " {revisedPrompt} "
-                </div>
-              )}
+                </TabsContent>
+              </Tabs>
             </CardContent>
             <CardFooter className="flex flex-col gap-4 border-t pt-6 bg-muted/20">
               <div className="w-full space-y-4">
@@ -669,7 +776,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     >
                       <Tag className="mb-3 h-6 w-6" />
                       <span className="text-sm font-medium">Special Offer</span>
-                      <span className="text-xs text-muted-foreground mt-1">$3.50 / day</span>
+                      <span className="text-xs text-muted-foreground mt-1">${specialOfferDailyPrice.toFixed(2)} / day</span>
                     </Label>
                   </div>
                   <div>
@@ -680,18 +787,91 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     >
                       <ImageIcon className="mb-3 h-6 w-6" />
                       <span className="text-sm font-medium">Banner Ad</span>
-                      <span className="text-xs text-muted-foreground mt-1">$5.50 / day</span>
+                      <span className="text-xs text-muted-foreground mt-1">${bannerDailyPrice.toFixed(2)} / day</span>
                     </Label>
                   </div>
                 </RadioGroup>
+
+                {postAdType === "Special Offer" && (
+                  <Card className="border-muted">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Tag className="h-4 w-4 text-violet-500" />
+                        <span className="text-sm font-semibold">Offer Details</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Original Price</Label>
+                          <div className="relative">
+                            <DollarSign className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="0.00"
+                              value={postOriginalPrice}
+                              onChange={(e) => setPostOriginalPrice(e.target.value)}
+                              className="pl-7 h-9"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Deal Price</Label>
+                          <div className="relative">
+                            <DollarSign className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="0.00"
+                              value={postDealPrice}
+                              onChange={(e) => setPostDealPrice(e.target.value)}
+                              className="pl-7 h-9"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Discount Label</Label>
+                          <Input
+                            placeholder="e.g. 20% OFF"
+                            value={postDiscount}
+                            onChange={(e) => setPostDiscount(e.target.value)}
+                            className="h-9"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Detail Popup Theme</Label>
+                          <Select value={postColorTheme} onValueChange={setPostColorTheme}>
+                            <SelectTrigger className="h-9">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {COLOR_THEMES.map(theme => (
+                                <SelectItem key={theme.id} value={theme.id}>
+                                  <div className="flex items-center gap-2">
+                                    <div className={`w-3 h-3 rounded-full bg-gradient-to-r ${theme.gradient}`} />
+                                    {theme.name}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 <PostAdPricingSection
                   postAdType={postAdType}
                   postDurationDays={postDurationDays}
                   setPostDurationDays={setPostDurationDays}
-                  walletBalance={parseFloat(userData?.walletBalance || '0')}
+                  walletBalance={walletBalance}
                   isSubmitting={isSubmitting}
                   onPostAd={handlePostAd}
+                  isSuperAdmin={isSuperAdmin}
+                  specialOfferDailyPrice={specialOfferDailyPrice}
+                  bannerDailyPrice={bannerDailyPrice}
                 />
               </div>
             </CardFooter>
@@ -702,13 +882,209 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   );
 }
 
+function DealCardPreview({
+  imageUrl,
+  title,
+  description,
+  discount,
+  originalPrice,
+  dealPrice,
+  businessName,
+  businessLogo,
+  colorTheme,
+}: {
+  imageUrl: string | null;
+  title: string;
+  description: string;
+  discount: string;
+  originalPrice: string;
+  dealPrice: string;
+  businessName: string;
+  businessLogo?: string;
+  colorTheme: string;
+}) {
+  const themeGradients: Record<string, string> = {
+    'purple': 'from-violet-500 via-purple-500 to-fuchsia-500',
+    'blue': 'from-cyan-500 via-blue-500 to-indigo-500',
+    'pink': 'from-orange-400 via-pink-500 to-rose-500',
+    'green': 'from-emerald-400 via-teal-500 to-cyan-500',
+    'orange': 'from-amber-400 via-orange-500 to-red-500',
+  };
+  const gradientClass = themeGradients[colorTheme] || gradientVariants[0];
+
+  const origPrice = originalPrice ? parseFloat(originalPrice) : 0;
+  const dPrice = dealPrice ? parseFloat(dealPrice) : 0;
+
+  return (
+    <div className="rounded-xl overflow-hidden border-0 shadow-md w-[280px] bg-card">
+      <div className={cn("relative h-32 bg-gradient-to-br", gradientClass)}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(0,0,0,0.2),transparent_50%)]" />
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover mix-blend-overlay opacity-80" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Sparkles className="w-12 h-12 text-white drop-shadow-lg animate-pulse" />
+          </div>
+        )}
+        {discount && (
+          <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold text-xs px-2 py-0.5 shadow-lg border-0">
+            <span className="mr-1">🔥</span> {discount}
+          </Badge>
+        )}
+        <div className="absolute top-2 right-2">
+          <Badge variant="outline" className="bg-black/50 text-white border-0 text-[10px] gap-1">
+            <Clock className="h-2.5 w-2.5" />
+            Expires soon
+          </Badge>
+        </div>
+      </div>
+      <div className="p-3">
+        <div className="flex items-center gap-2 mb-2">
+          {businessLogo ? (
+            <img src={businessLogo} alt={businessName} className="w-7 h-7 rounded-full object-cover border-2 border-border shadow-sm flex-shrink-0" />
+          ) : (
+            <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border-2 border-border shadow-sm flex-shrink-0">
+              {businessName.charAt(0)}
+            </div>
+          )}
+          <span className="text-sm font-semibold text-card-foreground truncate">{businessName}</span>
+        </div>
+        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Your Offer Title"}</h4>
+        {description && (
+          <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{description}</p>
+        )}
+        {(origPrice > 0 || dPrice > 0) && (
+          <div className="flex items-center justify-between mt-2 py-1.5 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg">
+            <div className="flex items-baseline gap-1.5">
+              {dPrice > 0 && (
+                <span className="text-lg font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                  ${dPrice.toFixed(2)}
+                </span>
+              )}
+              {origPrice > 0 && (
+                <span className="text-xs text-muted-foreground line-through">
+                  ${origPrice.toFixed(2)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DetailPopupPreview({
+  imageUrl,
+  title,
+  description,
+  discount,
+  originalPrice,
+  dealPrice,
+  businessName,
+  colorTheme,
+  businessType,
+}: {
+  imageUrl: string | null;
+  title: string;
+  description: string;
+  discount: string;
+  originalPrice: string;
+  dealPrice: string;
+  businessName: string;
+  colorTheme: string;
+  businessType: string;
+}) {
+  const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string; button: string }> = {
+    pink: { gradient: "from-pink-50 to-rose-50 dark:from-pink-950 dark:to-rose-950", border: "border-pink-200 dark:border-pink-800", badge: "bg-pink-100 text-pink-700", text: "text-pink-700 dark:text-pink-300", button: "bg-pink-600 hover:bg-pink-700" },
+    blue: { gradient: "from-blue-50 to-cyan-50 dark:from-blue-950 dark:to-cyan-950", border: "border-blue-200 dark:border-blue-800", badge: "bg-blue-100 text-blue-700", text: "text-blue-700 dark:text-blue-300", button: "bg-blue-600 hover:bg-blue-700" },
+    green: { gradient: "from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950", border: "border-green-200 dark:border-green-800", badge: "bg-green-100 text-green-700", text: "text-green-700 dark:text-green-300", button: "bg-green-600 hover:bg-green-700" },
+    orange: { gradient: "from-orange-50 to-amber-50 dark:from-orange-950 dark:to-amber-950", border: "border-orange-200 dark:border-orange-800", badge: "bg-orange-100 text-orange-700", text: "text-orange-700 dark:text-orange-300", button: "bg-orange-600 hover:bg-orange-700" },
+    purple: { gradient: "from-purple-50 to-violet-50 dark:from-purple-950 dark:to-violet-950", border: "border-purple-200 dark:border-purple-800", badge: "bg-purple-100 text-purple-700", text: "text-purple-700 dark:text-purple-300", button: "bg-purple-600 hover:bg-purple-700" },
+  };
+  const theme = colorThemes[colorTheme] || colorThemes.pink;
+  const origPrice = originalPrice ? parseFloat(originalPrice) : 0;
+  const dPrice = dealPrice ? parseFloat(dealPrice) : 0;
+
+  return (
+    <div className={`max-w-md w-full rounded-lg border overflow-hidden bg-gradient-to-b ${theme.gradient} ${theme.border}`}>
+      {imageUrl && (
+        <div className="relative">
+          <img src={imageUrl} alt={title} className="w-full h-48 object-cover" />
+          {discount && (
+            <Badge className={`absolute top-3 right-3 ${theme.badge} text-sm font-bold px-3 py-1`}>
+              {discount}
+            </Badge>
+          )}
+        </div>
+      )}
+      <div className="p-4 space-y-3">
+        <div>
+          <h2 className={`text-xl font-bold ${theme.text}`}>{title || "Your Offer Title"}</h2>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+            <Store className="w-4 h-4" />
+            <span>{businessName}</span>
+          </div>
+        </div>
+
+        {description && (
+          <p className="text-foreground text-sm">{description}</p>
+        )}
+
+        <div className="flex items-center justify-between py-3 border-t border-b border-border/50">
+          <div>
+            {(origPrice > 0 || dPrice > 0) && (
+              <div className="flex items-center gap-3">
+                {origPrice > 0 && (
+                  <span className="text-lg text-muted-foreground line-through">${origPrice.toFixed(2)}</span>
+                )}
+                {dPrice > 0 && (
+                  <span className="text-2xl font-bold text-green-600 dark:text-green-400">${dPrice.toFixed(2)}</span>
+                )}
+              </div>
+            )}
+          </div>
+          <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
+            <Clock className="w-4 h-4" />
+            <span>Valid until ...</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Button variant="outline" className={`w-full ${theme.border} ${theme.text}`} disabled>
+            <ExternalLink className="w-4 h-4 mr-2" />
+            Visit Page
+          </Button>
+          <div className="flex gap-2">
+            <Button className={`flex-1 ${theme.button} text-white`} disabled>
+              {businessType === "SERVICE" ? (
+                <><Clock className="w-4 h-4 mr-2" /> Check Availability</>
+              ) : (
+                <><ShoppingCart className="w-4 h-4 mr-2" /> Add to Cart</>
+              )}
+            </Button>
+            <Button variant="outline" className={`flex-1 ${theme.border} ${theme.text}`} disabled>
+              <Gift className="w-4 h-4 mr-2" />
+              Send Gift
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PostAdPricingSection({
   postAdType,
   postDurationDays,
   setPostDurationDays,
   walletBalance,
   isSubmitting,
-  onPostAd
+  onPostAd,
+  isSuperAdmin,
+  specialOfferDailyPrice,
+  bannerDailyPrice,
 }: {
   postAdType: "Special Offer" | "Banner Ad";
   postDurationDays: number;
@@ -716,10 +1092,13 @@ function PostAdPricingSection({
   walletBalance: number;
   isSubmitting: boolean;
   onPostAd: () => void;
+  isSuperAdmin: boolean;
+  specialOfferDailyPrice: number;
+  bannerDailyPrice: number;
 }) {
-  const pricePerDay = postAdType === "Special Offer" ? 3.50 : 5.50;
+  const pricePerDay = postAdType === "Special Offer" ? specialOfferDailyPrice : bannerDailyPrice;
   const totalPostCost = postDurationDays * pricePerDay;
-  const canAffordPost = walletBalance >= totalPostCost;
+  const canAffordPost = isSuperAdmin || walletBalance >= totalPostCost;
 
   return (
     <>
@@ -745,26 +1124,32 @@ function PostAdPricingSection({
 
         <div className="flex items-center justify-between py-2 px-3 rounded-md bg-white dark:bg-background">
           <span className="text-sm font-medium">Total Cost</span>
-          <span className="text-lg font-bold text-violet-600 dark:text-violet-400">${totalPostCost.toFixed(2)}</span>
-        </div>
-        <p className="text-[11px] text-muted-foreground">
-          ${pricePerDay.toFixed(2)} per day × {postDurationDays} day{postDurationDays > 1 ? "s" : ""}
-        </p>
-
-        <div className="flex items-center justify-between pt-1 border-t border-violet-200/50 dark:border-violet-800/50">
-          <div className="flex items-center gap-1.5 text-sm">
-            <Wallet className="h-4 w-4 text-violet-500" />
-            <span className="font-medium">inWallet Balance</span>
-          </div>
-          <span className={cn("text-sm font-semibold", canAffordPost ? "text-green-600 dark:text-green-400" : "text-red-500")}>
-            ${walletBalance.toFixed(2)}
+          <span className="text-lg font-bold text-violet-600 dark:text-violet-400">
+            {isSuperAdmin ? "Free" : `$${totalPostCost.toFixed(2)}`}
           </span>
         </div>
+        {!isSuperAdmin && (
+          <p className="text-[11px] text-muted-foreground">
+            ${pricePerDay.toFixed(2)} per day × {postDurationDays} day{postDurationDays > 1 ? "s" : ""}
+          </p>
+        )}
+
+        {!isSuperAdmin && (
+          <div className="flex items-center justify-between pt-1 border-t border-violet-200/50 dark:border-violet-800/50">
+            <div className="flex items-center gap-1.5 text-sm">
+              <Wallet className="h-4 w-4 text-violet-500" />
+              <span className="font-medium">inWallet Balance</span>
+            </div>
+            <span className={cn("text-sm font-semibold", canAffordPost ? "text-green-600 dark:text-green-400" : "text-red-500")}>
+              ${walletBalance.toFixed(2)}
+            </span>
+          </div>
+        )}
 
         {!canAffordPost && (
           <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Insufficient balance. Please add funds to your wallet.</span>
+            <span>Insufficient balance. Please add funds to your inWallet to continue.</span>
           </div>
         )}
       </div>
@@ -782,7 +1167,7 @@ function PostAdPricingSection({
         ) : (
           <>
             <Send className="h-5 w-5" />
-            Post Ad Now
+            {isSuperAdmin ? "Post Ad (Free)" : "Post Ad Now"}
           </>
         )}
       </Button>
