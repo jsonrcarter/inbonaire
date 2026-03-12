@@ -20,10 +20,20 @@ export function initializeFirebase() {
       return;
     }
 
-    // Initialize Firebase Admin SDK with credentials from environment variables
-    const app = initializeApp({
-      projectId: process.env.VITE_FIREBASE_PROJECT_ID,
-    });
+    // Initialize Firebase Admin SDK with service account credentials
+    let appConfig: any = { projectId: process.env.VITE_FIREBASE_PROJECT_ID };
+    
+    const serviceAccountJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    if (serviceAccountJson) {
+      try {
+        const serviceAccount = JSON.parse(serviceAccountJson);
+        appConfig = { credential: cert(serviceAccount) };
+      } catch (e) {
+        logger.warn('Failed to parse GOOGLE_APPLICATION_CREDENTIALS_JSON, using default credentials');
+      }
+    }
+    
+    const app = initializeApp(appConfig);
 
     firebaseInitialized = true;
     logger.info('Firebase Admin SDK initialized successfully');
