@@ -47,13 +47,16 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const [activeTab, setActiveTab] = useState("overview");
   const [showBannerDialog, setShowBannerDialog] = useState(false);
   const [bannerPaymentMethod, setBannerPaymentMethod] = useState<'card' | 'wallet'>('card');
+  const [selectedBannerTier, setSelectedBannerTier] = useState<'daily' | '15' | '30'>('30');
   const [showBuyCreditsDialog, setShowBuyCreditsDialog] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState("10");
 
-  const { data: adPricingData } = useQuery<{ promotionalBanner: number }>({
+  const { data: adPricingData } = useQuery<any>({
     queryKey: ['/api/config/ad-pricing'],
   });
-  const PROMOTIONAL_BANNER_PRICE = adPricingData?.promotionalBanner ?? 80;
+  const PROMOTIONAL_BANNER_DAILY = adPricingData?.promotionalBannerDaily ?? 3.50;
+  const PROMOTIONAL_BANNER_15 = adPricingData?.promotionalBanner15 ?? 40;
+  const PROMOTIONAL_BANNER_30 = adPricingData?.promotionalBanner30 ?? 80;
 
   const purchaseCreditsMutation = useMutation({
     mutationFn: async (amount: string) => {
@@ -236,7 +239,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{activeBannerAds}</div>
-                <p className="text-xs text-muted-foreground mt-1">${PROMOTIONAL_BANNER_PRICE} for 30 days</p>
+                <p className="text-xs text-muted-foreground mt-1">${PROMOTIONAL_BANNER_DAILY}/day, ${PROMOTIONAL_BANNER_15}/15d, ${PROMOTIONAL_BANNER_30}/30d</p>
                 <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("promotional-banners")}>
                   View Banners →
                 </Button>
@@ -425,17 +428,46 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           <DialogHeader>
             <DialogTitle>Purchase Promotional Banner</DialogTitle>
             <DialogDescription>
-              Activate a 30-day promotional banner for ${PROMOTIONAL_BANNER_PRICE}. Choose your payment method below.
+              Choose a promotional banner plan. Activate your banner and boost visibility.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Select Plan</Label>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  variant={selectedBannerTier === 'daily' ? 'default' : 'outline'}
+                  className="flex-col gap-1 h-auto py-3"
+                  onClick={() => setSelectedBannerTier('daily')}
+                >
+                  <span className="text-sm font-semibold">${PROMOTIONAL_BANNER_DAILY.toFixed(2)}</span>
+                  <span className="text-xs">Per Day</span>
+                </Button>
+                <Button
+                  variant={selectedBannerTier === '15' ? 'default' : 'outline'}
+                  className="flex-col gap-1 h-auto py-3"
+                  onClick={() => setSelectedBannerTier('15')}
+                >
+                  <span className="text-sm font-semibold">${PROMOTIONAL_BANNER_15.toFixed(2)}</span>
+                  <span className="text-xs">15 Days</span>
+                </Button>
+                <Button
+                  variant={selectedBannerTier === '30' ? 'default' : 'outline'}
+                  className="flex-col gap-1 h-auto py-3"
+                  onClick={() => setSelectedBannerTier('30')}
+                >
+                  <span className="text-sm font-semibold">${PROMOTIONAL_BANNER_30.toFixed(2)}</span>
+                  <span className="text-xs">30 Days</span>
+                </Button>
+              </div>
+            </div>
             <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
               <div className="space-y-1">
                 <p className="text-sm font-medium">Banner Cost</p>
-                <p className="text-2xl font-bold text-primary">${PROMOTIONAL_BANNER_PRICE.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">30 days</p>
+                <p className="text-2xl font-bold text-primary">${(selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30).toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">{selectedBannerTier === 'daily' ? '1 day' : selectedBannerTier === '15' ? '15 days' : '30 days'}</p>
               </div>
-              <Badge className="bg-blue-100 text-blue-700 border-blue-200">30-Day Plan</Badge>
+              <Badge className="bg-blue-100 text-blue-700 border-blue-200">{selectedBannerTier === 'daily' ? 'Daily' : selectedBannerTier === '15' ? '15-Day' : '30-Day'} Plan</Badge>
             </div>
 
             <div className="space-y-3">
@@ -467,25 +499,25 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                 </p>
                 <CardPaymentForm
                   onToken={(token) => handleBannerCardPayment(token)}
-                  buttonLabel={`Pay $${PROMOTIONAL_BANNER_PRICE} — Activate Banner`}
+                  buttonLabel={`Pay $${(selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30).toFixed(2)} — Activate Banner`}
                   isPending={activateBannerMutation.isPending}
                 />
               </div>
             ) : (
               <div className="space-y-3">
-                {balance < PROMOTIONAL_BANNER_PRICE && (
+                {balance < (selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30) && (
                   <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
-                    <p>Insufficient advertisement credits. You need ${(PROMOTIONAL_BANNER_PRICE - Number(balance)).toFixed(2)} more.</p>
+                    <p>Insufficient advertisement credits. You need ${((selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30) - Number(balance)).toFixed(2)} more.</p>
                   </div>
                 )}
                 <Button
                   className="w-full"
-                  disabled={balance < PROMOTIONAL_BANNER_PRICE || activateBannerMutation.isPending}
+                  disabled={balance < (selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30) || activateBannerMutation.isPending}
                   onClick={handleBannerWalletPayment}
                 >
                   {activateBannerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   <DollarSign className="h-4 w-4 mr-1" />
-                  Pay from Credits — ${PROMOTIONAL_BANNER_PRICE}
+                  Pay from Credits — ${(selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30).toFixed(2)}
                 </Button>
               </div>
             )}

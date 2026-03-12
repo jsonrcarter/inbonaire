@@ -38,15 +38,17 @@ async function getPricingValue(key: string, fallback: string): Promise<number> {
 }
 
 async function getAdPricing() {
-  const [specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting] = await Promise.all([
+  const [specialOfferDaily, specialOfferFlat30, promotionalBannerDaily, promotionalBanner15, promotionalBanner30, tourListing, rentalAccess, eventPosting] = await Promise.all([
     getPricingValue('pricing_special_offer_daily', '3.50'),
     getPricingValue('pricing_special_offer_flat30', '75'),
-    getPricingValue('pricing_promotional_banner', '80'),
+    getPricingValue('pricing_promotional_banner_daily', '3.50'),
+    getPricingValue('pricing_promotional_banner_15', '40'),
+    getPricingValue('pricing_promotional_banner_30', '80'),
     getPricingValue('pricing_tour_listing', '80'),
     getPricingValue('pricing_rental_access', '80'),
-    getPricingValue('pricing_event_posting', '20'),
+    getPricingValue('pricing_event_posting', '0'),
   ]);
-  return { specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting };
+  return { specialOfferDaily, specialOfferFlat30, promotionalBannerDaily, promotionalBanner15, promotionalBanner30, tourListing, rentalAccess, eventPosting };
 }
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
@@ -957,11 +959,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/admin/pricing-config", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const { specialOfferDaily, specialOfferFlat30, promotionalBanner, tourListing, rentalAccess, eventPosting } = req.body;
+      const { specialOfferDaily, specialOfferFlat30, promotionalBannerDaily, promotionalBanner15, promotionalBanner30, tourListing, rentalAccess, eventPosting } = req.body;
       const updates: { key: string; value: string }[] = [
         { key: 'pricing_special_offer_daily', value: String(specialOfferDaily) },
         { key: 'pricing_special_offer_flat30', value: String(specialOfferFlat30) },
-        { key: 'pricing_promotional_banner', value: String(promotionalBanner) },
+        { key: 'pricing_promotional_banner_daily', value: String(promotionalBannerDaily) },
+        { key: 'pricing_promotional_banner_15', value: String(promotionalBanner15) },
+        { key: 'pricing_promotional_banner_30', value: String(promotionalBanner30) },
         { key: 'pricing_tour_listing', value: String(tourListing) },
         { key: 'pricing_rental_access', value: String(rentalAccess) },
         { key: 'pricing_event_posting', value: String(eventPosting) },
