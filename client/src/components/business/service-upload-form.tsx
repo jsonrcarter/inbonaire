@@ -2,6 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { uploadToFirebase } from "@/lib/firebase";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -205,23 +206,11 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('businessId', businessId.toString());
-
       try {
-        const response = await fetch('/api/upload/service', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include',
-        });
-
-        if (!response.ok) {
-          throw new Error('Upload failed');
-        }
-
-        const data = await response.json();
-        form.setValue("imageUrl", data.url);
+        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const fileName = `services/${businessId}-${Date.now()}.${ext}`;
+        const url = await uploadToFirebase(file, fileName);
+        form.setValue("imageUrl", url);
         setImageUploadKey(prev => prev + 1);
         toast({
           title: "Image Uploaded",

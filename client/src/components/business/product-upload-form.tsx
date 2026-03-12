@@ -2,6 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { uploadToFirebase } from "@/lib/firebase";
 import {
   Form,
   FormControl,
@@ -206,24 +207,12 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('businessId', businessId.toString());
-
       try {
-        const response = await fetch('/api/upload/product', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include',
-        });
-
-        if (!response.ok) {
-          throw new Error('Upload failed');
-        }
-
-        const data = await response.json();
+        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const fileName = `products/${businessId}-${Date.now()}.${ext}`;
+        const url = await uploadToFirebase(file, fileName);
         const currentImages = form.getValues("images");
-        form.setValue("images", [...currentImages, data.url]);
+        form.setValue("images", [...currentImages, url]);
         setImageUploadKey(prev => prev + 1);
         toast({
           title: "Image Uploaded",

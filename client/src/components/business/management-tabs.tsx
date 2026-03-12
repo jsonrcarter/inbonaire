@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
+import { uploadToFirebase } from "@/lib/firebase";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -66,19 +67,24 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     if (!files || files.length === 0 || !business?.id) return;
     setIsUploadingPhoto(true);
     let successCount = 0;
+    const uploadedUrls: string[] = [];
     for (let i = 0; i < files.length; i++) {
       try {
-        const formData = new FormData();
-        formData.append("file", files[i]);
-        formData.append("businessId", business.id.toString());
-        const response = await fetch("/api/upload/gallery", { method: "POST", body: formData, credentials: "include" });
-        if (!response.ok) throw new Error("Upload failed");
+        const file = files[i];
+        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const fileName = `gallery/${business.id}-${Date.now()}-${i}.${ext}`;
+        const url = await uploadToFirebase(file, fileName);
+        uploadedUrls.push(url);
         successCount++;
       } catch {
         toast({ title: t('common.error', 'Error'), description: `Failed to upload ${files[i].name}`, variant: 'destructive' });
       }
     }
-    if (successCount > 0) {
+    if (successCount > 0 && uploadedUrls.length > 0) {
+      const currentImages = (business as any).galleryImages || [];
+      await import('@/lib/queryClient').then(({ apiRequest }) =>
+        apiRequest('PATCH', `/api/businesses/${business.id}`, { galleryImages: [...currentImages, ...uploadedUrls] })
+      );
       toast({ title: t('business.management.photosUploaded', 'Photos Uploaded'), description: `${successCount} photo(s) uploaded successfully` });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });

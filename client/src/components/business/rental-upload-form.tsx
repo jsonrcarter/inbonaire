@@ -2,6 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { uploadToFirebase } from "@/lib/firebase";
 import {
   Form,
   FormControl,
@@ -172,24 +173,14 @@ export function RentalUploadForm({ businessId, initialData, onSuccess }: RentalU
     if (!file) return;
 
     setUploadingSlot(slotIndex);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('businessId', businessId.toString());
-
     try {
-      const response = await fetch('/api/upload/rental', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-
-      if (!response.ok) throw new Error('Upload failed');
-      const data = await response.json();
-      if (data.success === false) throw new Error(data.message || 'Upload failed');
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `rentals/${businessId}-${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(file, fileName);
 
       setPhotos(prev => {
         const updated = [...prev];
-        updated[slotIndex] = data.url;
+        updated[slotIndex] = url;
         return updated;
       });
       toast({

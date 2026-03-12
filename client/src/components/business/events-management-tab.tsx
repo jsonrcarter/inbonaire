@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { uploadToFirebase } from "@/lib/firebase";
 import {
   Card,
   CardContent,
@@ -232,22 +233,11 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     }
     setIsUploadingImage(true);
     try {
-      const fd = new FormData();
-      fd.append("image", file);
-      const res = await fetch("/api/upload/gallery", {
-        method: "POST",
-        body: fd,
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const data = await res.json();
-      const url = data.url || data.imageUrl || data.urls?.[0];
-      if (url) {
-        setFormData((prev) => ({ ...prev, imageUrl: url }));
-        toast({ title: "Image uploaded successfully" });
-      } else {
-        throw new Error("No URL returned");
-      }
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `events/${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(file, fileName);
+      setFormData((prev) => ({ ...prev, imageUrl: url }));
+      toast({ title: "Image uploaded successfully" });
     } catch {
       toast({ title: "Failed to upload image", variant: "destructive" });
     } finally {

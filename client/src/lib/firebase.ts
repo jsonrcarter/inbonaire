@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail, signInAnonymously } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -78,6 +78,7 @@ export async function deleteUserProfile(userId: string): Promise<void> {
 // Firebase Storage helper functions
 export async function uploadImage(file: File, userId: string): Promise<string> {
   if (!storage) throw new Error("Firebase Storage not initialized");
+  await ensureFirebaseAuth();
   const storageRef = ref(storage, `uploads/${userId}/${file.name}`);
   await uploadBytes(storageRef, file);
   return await getDownloadURL(storageRef);
@@ -85,8 +86,9 @@ export async function uploadImage(file: File, userId: string): Promise<string> {
 
 export async function uploadFile(file: File, path: string): Promise<string> {
   if (!storage) throw new Error("Firebase Storage not initialized");
+  await ensureFirebaseAuth();
   const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file);
+  await uploadBytes(storageRef, file, { contentType: file.type || "application/octet-stream" });
   return await getDownloadURL(storageRef);
 }
 
@@ -99,6 +101,26 @@ export async function deleteFile(path: string): Promise<void> {
 export async function getFileUrl(path: string): Promise<string> {
   if (!storage) throw new Error("Firebase Storage not initialized");
   const storageRef = ref(storage, path);
+  return await getDownloadURL(storageRef);
+}
+
+// Ensure Firebase is authenticated (signs in anonymously if needed) before storage operations
+export async function ensureFirebaseAuth(): Promise<void> {
+  if (!auth) return;
+  if (auth.currentUser) return;
+  try {
+    await signInAnonymously(auth);
+  } catch (e) {
+    console.warn("Firebase anonymous auth failed:", e);
+  }
+}
+
+// Upload a file to Firebase Storage with automatic auth
+export async function uploadToFirebase(file: File, path: string): Promise<string> {
+  if (!storage) throw new Error("Firebase Storage not initialized");
+  await ensureFirebaseAuth();
+  const storageRef = ref(storage, path);
+  await uploadBytes(storageRef, file, { contentType: file.type || "application/octet-stream" });
   return await getDownloadURL(storageRef);
 }
 

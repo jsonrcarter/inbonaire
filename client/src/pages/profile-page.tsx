@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
+import { uploadToFirebase } from "@/lib/firebase";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/hooks/use-language";
@@ -805,22 +806,13 @@ export default function ProfilePage() {
 
     setIsUploadingBanner(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('businessId', `banner-${user?.id}`);
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `banner-images/${user?.id}-${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(file, fileName);
 
-      const uploadRes = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-
-      if (!uploadRes.ok) throw new Error('Upload failed');
-      const { url } = await uploadRes.json();
-
-    const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
-    if (res.status === 401) throw new Error('Unauthorized');
-    if (!res.ok) throw new Error('Failed to save banner');
+      const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
+      if (res.status === 401) throw new Error('Unauthorized');
+      if (!res.ok) throw new Error('Failed to save banner');
 
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });
       toast({ title: "Banner updated" });

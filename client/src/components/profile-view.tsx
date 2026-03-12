@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { uploadToFirebase } from "@/lib/firebase";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,24 +94,17 @@ export function ProfileView({
     }
   });
 
-  // File upload mutation
+  // File upload mutation - uses Firebase Storage directly
   const uploadFileMutation = useMutation({
     mutationFn: async ({ file, type }: { file: File; type: 'banner' | 'profile' }) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("type", type === 'banner' ? 'banner' : 'profile_picture');
-      
-      const res = await fetch("/api/upload/profile-image", {
-        method: "POST",
-        body: formData,
-        credentials: "include"
-      });
-      
-      if (!res.ok) throw new Error("Upload failed");
-      return res.json();
+      const folder = type === 'banner' ? 'banner-images' : 'profile-pictures';
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `${folder}/${userId}-${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(file, fileName);
+      return { url, type };
     },
-    onSuccess: (data, variables) => {
-      if (variables.type === 'banner') {
+    onSuccess: (data) => {
+      if (data.type === 'banner') {
         updateProfileMutation.mutate({ bannerImage: data.url });
         setShowBannerDialog(false);
       } else {
@@ -118,8 +112,8 @@ export function ProfileView({
         setShowPhotoDialog(false);
       }
     },
-    onError: () => {
-      toast({ title: "Failed to upload image", variant: "destructive" });
+    onError: (err: any) => {
+      toast({ title: "Failed to upload image", description: err?.message, variant: "destructive" });
     }
   });
 

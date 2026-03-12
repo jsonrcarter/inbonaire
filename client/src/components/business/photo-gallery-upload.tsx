@@ -8,6 +8,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, ImageIcon, Trash2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { queryClient } from "@/lib/queryClient";
+import { uploadToFirebase } from "@/lib/firebase";
 
 interface PhotoGalleryUploadProps {
   businessId: number;
@@ -38,23 +39,9 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
   };
 
   const uploadSingle = async (file: File): Promise<string> => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("businessId", businessId.toString());
-
-    const response = await fetch("/api/upload/gallery", {
-      method: "POST",
-      body: formData,
-      credentials: "include",
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.message || "Upload failed");
-    }
-
-    const data = await response.json();
-    return data.url;
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `gallery/${businessId}-${Date.now()}.${ext}`;
+    return await uploadToFirebase(file, fileName);
   };
 
   const handleUploadAll = async () => {

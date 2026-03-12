@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { uploadToFirebase } from "@/lib/firebase";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
@@ -608,14 +609,11 @@ export default function BusinessDashboardPage() {
     if (!business?.id) return;
     setLoading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('businessId', String(business.id));
-      formData.append('type', field === 'logoUrl' ? 'logo' : field === 'coverImageUrl' ? 'cover' : 'chef');
-      const res = await fetch('/api/upload', { method: 'POST', body: formData, credentials: 'include' });
-      const data = await res.json();
-      if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed');
-      await apiRequest('PATCH', `/api/businesses/${business.id}`, { [field]: data.url });
+      const folder = field === 'logoUrl' ? 'business-logos' : field === 'coverImageUrl' ? 'business-covers' : 'chef-photos';
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `${folder}/${business.id}-${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(file, fileName);
+      await apiRequest('PATCH', `/api/businesses/${business.id}`, { [field]: url });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
       toast({ title: t('business.dashboard.uploadSuccess', 'Photo updated successfully!') });

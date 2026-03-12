@@ -2,6 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { uploadToFirebase } from "@/lib/firebase";
 import {
   Form,
   FormControl,
@@ -191,29 +192,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
   const handleImageUpload = async () => {
     if (!imageFile) return null;
-
-    const formData = new FormData();
-    formData.append('file', imageFile);
-    formData.append('businessId', businessId.toString());
-
-    try {
-      const response = await fetch('/api/upload/menu-item', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || t('business.menu.uploadFailed', 'Upload failed'));
-      }
-
-      const data = await response.json();
-      return data.url;
-    } catch (error) {
-      console.error('Image upload error:', error);
-      throw error;
-    }
+    const ext = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `menu-items/${businessId}-${Date.now()}.${ext}`;
+    return await uploadToFirebase(imageFile, fileName);
   };
 
   const handleSubmit = async (values: z.infer<typeof menuItemSchema>) => {
