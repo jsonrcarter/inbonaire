@@ -13438,8 +13438,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   };
 
-  // Run 30 seconds after startup (allow DB + Firestore to fully init), then every 6 hours
-  setTimeout(runFirestoreSync, 30 * 1000);
+  // Run every 6 hours only — no startup sync to avoid hammering the server on cold start
   setInterval(runFirestoreSync, 6 * 60 * 60 * 1000);
 
   console.log('[FirestoreSync] Background sync job started — runs every 6 hours');

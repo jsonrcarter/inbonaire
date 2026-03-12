@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useState, useEffect, Component } from 'react';
+import { lazy, Suspense, useState, useEffect, Component } from 'react';
 import { Router, Route, Switch, useLocation, Redirect } from 'wouter';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
@@ -46,7 +46,7 @@ class GlobalErrorBoundary extends Component<
   }
 }
 
-// Import providers
+// Import providers (kept eager — small hooks, needed immediately)
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/hooks/use-theme-minimal';
 import { LanguageProvider } from '@/hooks/use-language';
@@ -58,59 +58,55 @@ import { NotificationProvider as SlideInNotificationProvider, useBookingReminder
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 
-// Import pages
-import HomePage from '@/pages/home-page';
-import FoodPage from '@/pages/food-page';
-import ShoppingPage from '@/pages/shopping-page';
-import ServicesPage from '@/pages/services-page';
-import EventsPage from '@/pages/events-page';
-import AuthPage from '@/pages/auth-page';
-import ProfilePage from '@/pages/profile-page';
-import PublicProfilePage from '@/pages/public-profile-page';
-import BusinessSetupPage from '@/pages/business-setup-page';
-import BusinessDashboardPage from '@/pages/business-dashboard-page';
-import BusinessDetailPage from '@/pages/business-detail-page';
-import ThemeSettingsPage from '@/pages/theme-settings-page';
-import LanguageSettingsPage from '@/pages/language-settings-page';
-import LocationSettingsPage from '@/pages/location-settings-page';
-import NotificationSettingsPage from '@/pages/notification-settings-page';
-import NotFound from '@/pages/not-found';
-
-// Import additional pages
-import ChallengesRedesigned from '@/pages/challenges-redesigned';
-import ChallengeBoardPage from '@/pages/challenge-board-page';
-import ForgotPasswordPage from '@/pages/forgot-password-page';
-import PricingPage from '@/pages/pricing-page';
-import ResetPasswordPage from '@/pages/reset-password-page';
-import SubscriptionSuccessPage from '@/pages/subscription-success-page';
-import OrdersPage from "@/pages/orders-page";
-import BusinessAnalyticsPage from "@/pages/business-analytics-page";
-import ChatPage from "@/pages/chat-page";
-
-import BankPaymentReturnPage from "@/pages/bank-payment-return-page";
-import AdminCreditsPage from "@/pages/admin-credits-page";
-import SupportDashboardPage from "@/pages/support-dashboard-page";
-import AdminDashboardPage from "@/pages/admin-dashboard-page";
-import TeamsDashboardPage from "@/pages/teams-dashboard-page";
-import LeaderboardPage from "@/pages/leaderboard-page";
-
-import MyPeoplePage from '@/pages/my-people-page';
-import BusinessProfilePage from '@/pages/business-profile-page';
-import StartTabPage from '@/pages/start-tab-page';
-import WishlistPage from '@/pages/wishlist-page';
-import PoolJoinPage from '@/pages/pool-join-page';
-import InWallet from '@/components/inwallet';
-import SearchPage from '@/pages/search-page';
-
-// Import Teams components
+// Global persistent UI (kept eager — rendered on every route)
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
 import { OrderNotificationBanner } from '@/components/order-notifications';
 import { PoolFloatingButton } from '@/components/business/pool-floating-button';
 
-// Import route protection components
+// Route protection (kept eager — tiny, required before any page renders)
 import { ProtectedRoute } from "@/lib/protected-route";
 import { AdminRoute } from "@/lib/admin-route";
 import { BusinessRoute } from "@/lib/business-route";
+
+// Lazy-loaded pages — each loads only when its route is first visited
+const HomePage = lazy(() => import('@/pages/home-page'));
+const FoodPage = lazy(() => import('@/pages/food-page'));
+const ShoppingPage = lazy(() => import('@/pages/shopping-page'));
+const ServicesPage = lazy(() => import('@/pages/services-page'));
+const EventsPage = lazy(() => import('@/pages/events-page'));
+const AuthPage = lazy(() => import('@/pages/auth-page'));
+const ProfilePage = lazy(() => import('@/pages/profile-page'));
+const PublicProfilePage = lazy(() => import('@/pages/public-profile-page'));
+const BusinessSetupPage = lazy(() => import('@/pages/business-setup-page'));
+const BusinessDashboardPage = lazy(() => import('@/pages/business-dashboard-page'));
+const BusinessDetailPage = lazy(() => import('@/pages/business-detail-page'));
+const ThemeSettingsPage = lazy(() => import('@/pages/theme-settings-page'));
+const LanguageSettingsPage = lazy(() => import('@/pages/language-settings-page'));
+const LocationSettingsPage = lazy(() => import('@/pages/location-settings-page'));
+const NotificationSettingsPage = lazy(() => import('@/pages/notification-settings-page'));
+const NotFound = lazy(() => import('@/pages/not-found'));
+const ChallengesRedesigned = lazy(() => import('@/pages/challenges-redesigned'));
+const ChallengeBoardPage = lazy(() => import('@/pages/challenge-board-page'));
+const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password-page'));
+const PricingPage = lazy(() => import('@/pages/pricing-page'));
+const ResetPasswordPage = lazy(() => import('@/pages/reset-password-page'));
+const SubscriptionSuccessPage = lazy(() => import('@/pages/subscription-success-page'));
+const OrdersPage = lazy(() => import('@/pages/orders-page'));
+const BusinessAnalyticsPage = lazy(() => import('@/pages/business-analytics-page'));
+const ChatPage = lazy(() => import('@/pages/chat-page'));
+const BankPaymentReturnPage = lazy(() => import('@/pages/bank-payment-return-page'));
+const AdminCreditsPage = lazy(() => import('@/pages/admin-credits-page'));
+const SupportDashboardPage = lazy(() => import('@/pages/support-dashboard-page'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard-page'));
+const TeamsDashboardPage = lazy(() => import('@/pages/teams-dashboard-page'));
+const LeaderboardPage = lazy(() => import('@/pages/leaderboard-page'));
+const MyPeoplePage = lazy(() => import('@/pages/my-people-page'));
+const BusinessProfilePage = lazy(() => import('@/pages/business-profile-page'));
+const StartTabPage = lazy(() => import('@/pages/start-tab-page'));
+const WishlistPage = lazy(() => import('@/pages/wishlist-page'));
+const PoolJoinPage = lazy(() => import('@/pages/pool-join-page'));
+const InWallet = lazy(() => import('@/components/inwallet'));
+const SearchPage = lazy(() => import('@/pages/search-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -151,7 +147,7 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsInitialLoading(false);
-    }, 2500);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, []);
@@ -176,6 +172,7 @@ export default function App() {
                           <WebSocketOrderListener />
                           <Router>
                             <div className="min-h-screen bg-background text-foreground">
+                              <Suspense fallback={<AnimatedLoadingScreen />}>
                               <Switch>
                               <Route path="/" component={FoodPage} />
                               <Route path="/home" component={HomePage} />
@@ -221,6 +218,7 @@ export default function App() {
                               <BusinessRoute path="/teams" component={TeamsDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
+                            </Suspense>
                             <BottomNavigation />
                             <TeamsWrapper />
                             <OrderNotificationBanner />
