@@ -1148,29 +1148,7 @@ export default function ProfilePage() {
               backgroundSize: 'cover',
               backgroundPosition: 'center'
             } : undefined}
-          >
-            <input
-              ref={bannerInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleBannerUpload}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              className="absolute bottom-2 right-2 gap-2"
-              onClick={() => bannerInputRef.current?.click()}
-              disabled={isUploadingBanner}
-            >
-              {isUploadingBanner ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Camera className="h-4 w-4" />
-              )}
-              {(user as any)?.bannerImage ? t('profile.changeBanner', 'Change Banner') : t('profile.changeBanner', 'Add Banner')}
-            </Button>
-          </div>
+          />
         </div>
 
         {/* Profile Header */}

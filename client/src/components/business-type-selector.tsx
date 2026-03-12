@@ -220,6 +220,7 @@ export function SubCategorySelector({ businessType, selectedCategory, onSelect }
           return (
             <Button
               key={category.value}
+              type="button"
               variant={isSelected ? "default" : "outline"}
               className="justify-start h-auto p-4"
               onClick={() => onSelect(category.value)}

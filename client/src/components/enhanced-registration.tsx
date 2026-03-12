@@ -385,9 +385,13 @@ export default function EnhancedRegistration({
         }
         break;
       case 4:
-        isValid = await step4Form.trigger();
-        if (isValid) {
-          stepData = step4Form.getValues();
+        if (accountType === 'user') {
+          isValid = true; // Optional step for consumers — no validation required
+        } else {
+          isValid = await step4Form.trigger();
+          if (isValid) {
+            stepData = step4Form.getValues();
+          }
         }
         break;
       case 5:
@@ -933,7 +937,68 @@ export default function EnhancedRegistration({
           </Form>
         );
 
-      case 4:
+      case 4: {
+        if (accountType === 'user') {
+          return (
+            <div className="space-y-6">
+              <div className="text-center space-y-2">
+                <CreditCard className="h-12 w-12 mx-auto text-primary" />
+                <h3 className="text-lg font-semibold">Payment Setup</h3>
+                <p className="text-sm text-muted-foreground">
+                  Add a payment method or top up your inWallet to pay for orders and services on Bonaire.
+                </p>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 text-xs font-medium">
+                  <Sparkles className="h-3 w-3" />
+                  Optional — set this up later from your profile
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
+                <Card className="border-border/60">
+                  <CardContent className="p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/20 shrink-0">
+                        <CreditCard className="h-5 w-5 text-blue-500" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-sm mb-1">Add a Payment Card</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Pay for orders and services with your bank card. Supports <strong>Pay by Card</strong> (Visa/Mastercard) and <strong>Pay by Local Bank</strong> (Sentoo).
+                        </p>
+                        <p className="text-xs text-primary mt-2 font-medium">Available after registration in your Wallet settings</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-border/60">
+                  <CardContent className="p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 shrink-0">
+                        <Package className="h-5 w-5 text-emerald-500" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-sm mb-1">Top Up inWallet Balance</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Load funds into your inWallet to pay instantly at any participating business on Bonaire. Fast, secure, and local.
+                        </p>
+                        <p className="text-xs text-primary mt-2 font-medium">Available after registration in your inWallet tab</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="bg-muted/30 p-4 rounded-lg flex items-start gap-3 border border-border/50">
+                <Shield className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <p className="text-xs text-muted-foreground">
+                  Your payment information is kept secure and encrypted. You can add or change payment methods at any time from your profile.
+                </p>
+              </div>
+            </div>
+          );
+        }
+
         const plans = [
           {
             id: "BUSINESS_ACCOUNT",
@@ -1052,6 +1117,7 @@ export default function EnhancedRegistration({
             </form>
           </Form>
         );
+      }
 
       case 5:
         return (
