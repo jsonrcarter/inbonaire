@@ -56,7 +56,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Zap,
-  Wallet
+  Wallet,
+  Clock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -104,12 +105,17 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const [revisedPrompt, setRevisedPrompt] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [postAdType, setPostAdType] = useState<"Special Offer" | "Banner Ad">("Special Offer");
+  const [postDurationDays, setPostDurationDays] = useState(7);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaidConfirm, setShowPaidConfirm] = useState(false);
   const [pendingValues, setPendingValues] = useState<PosterFormValues | null>(null);
 
   const { data: usageData, refetch: refetchUsage } = useQuery<PosterUsageData>({
     queryKey: ['/api/poster-usage'],
+  });
+
+  const { data: userData } = useQuery<any>({
+    queryKey: ['/api/user'],
   });
 
   const form = useForm<PosterFormValues>({
@@ -259,7 +265,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
           imageUrl,
           originalPrice: "0",
           dealPrice: "0",
-          durationDays: 7,
+          durationDays: postDurationDays,
           isActive: false,
           paymentStatus: 'PENDING'
         });
@@ -272,7 +278,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
       } else {
         const startDate = new Date();
         const endDate = new Date();
-        endDate.setDate(startDate.getDate() + 7);
+        endDate.setDate(startDate.getDate() + postDurationDays);
 
         await apiRequest("POST", "/api/advertisements", {
           businessId,
@@ -281,7 +287,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
           category: businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES",
           startDate: startDate.toISOString(),
           endDate: endDate.toISOString(),
-          durationDays: 7,
+          durationDays: postDurationDays,
           isActive: true,
           paymentStatus: 'PAID'
         });
@@ -663,7 +669,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     >
                       <Tag className="mb-3 h-6 w-6" />
                       <span className="text-sm font-medium">Special Offer</span>
-                      <span className="text-xs text-muted-foreground mt-1">$3.00 / day</span>
+                      <span className="text-xs text-muted-foreground mt-1">$3.50 / day</span>
                     </Label>
                   </div>
                   <div>
@@ -679,39 +685,108 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                   </div>
                 </RadioGroup>
 
-                <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 text-primary mt-0.5" />
-                  <div className="text-sm">
-                    <p className="font-medium">Ready to publish?</p>
-                    <p className="text-muted-foreground">
-                      Posting for 7 days. Total cost will be deducted from your business wallet.
-                    </p>
-                  </div>
-                </div>
-
-                <Button 
-                  className="w-full h-12 gap-2 text-lg font-bold"
-                  onClick={handlePostAd}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Publishing...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-5 w-5" />
-                      Post Ad Now
-                    </>
-                  )}
-                </Button>
+                <PostAdPricingSection
+                  postAdType={postAdType}
+                  postDurationDays={postDurationDays}
+                  setPostDurationDays={setPostDurationDays}
+                  walletBalance={parseFloat(userData?.walletBalance || '0')}
+                  isSubmitting={isSubmitting}
+                  onPostAd={handlePostAd}
+                />
               </div>
             </CardFooter>
           </Card>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function PostAdPricingSection({
+  postAdType,
+  postDurationDays,
+  setPostDurationDays,
+  walletBalance,
+  isSubmitting,
+  onPostAd
+}: {
+  postAdType: "Special Offer" | "Banner Ad";
+  postDurationDays: number;
+  setPostDurationDays: (d: number) => void;
+  walletBalance: number;
+  isSubmitting: boolean;
+  onPostAd: () => void;
+}) {
+  const pricePerDay = postAdType === "Special Offer" ? 3.50 : 5.50;
+  const totalPostCost = postDurationDays * pricePerDay;
+  const canAffordPost = walletBalance >= totalPostCost;
+
+  return (
+    <>
+      <div className="p-4 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20 space-y-3">
+        <div className="space-y-2">
+          <Label className="flex items-center gap-2 text-xs font-medium">
+            <Clock className="w-3 h-3" />
+            Duration
+          </Label>
+          <Select value={postDurationDays.toString()} onValueChange={(v) => setPostDurationDays(parseInt(v))}>
+            <SelectTrigger className="h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 3, 7, 14, 30].map(days => (
+                <SelectItem key={days} value={days.toString()}>
+                  {days} day{days > 1 ? "s" : ""} — ${(days * pricePerDay).toFixed(2)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center justify-between py-2 px-3 rounded-md bg-white dark:bg-background">
+          <span className="text-sm font-medium">Total Cost</span>
+          <span className="text-lg font-bold text-violet-600 dark:text-violet-400">${totalPostCost.toFixed(2)}</span>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          ${pricePerDay.toFixed(2)} per day × {postDurationDays} day{postDurationDays > 1 ? "s" : ""}
+        </p>
+
+        <div className="flex items-center justify-between pt-1 border-t border-violet-200/50 dark:border-violet-800/50">
+          <div className="flex items-center gap-1.5 text-sm">
+            <Wallet className="h-4 w-4 text-violet-500" />
+            <span className="font-medium">inWallet Balance</span>
+          </div>
+          <span className={cn("text-sm font-semibold", canAffordPost ? "text-green-600 dark:text-green-400" : "text-red-500")}>
+            ${walletBalance.toFixed(2)}
+          </span>
+        </div>
+
+        {!canAffordPost && (
+          <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>Insufficient balance. Please add funds to your wallet.</span>
+          </div>
+        )}
+      </div>
+
+      <Button
+        className="w-full h-12 gap-2 text-lg font-bold bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700"
+        onClick={onPostAd}
+        disabled={isSubmitting || !canAffordPost}
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" />
+            Publishing...
+          </>
+        ) : (
+          <>
+            <Send className="h-5 w-5" />
+            Post Ad Now
+          </>
+        )}
+      </Button>
+    </>
   );
 }
 
