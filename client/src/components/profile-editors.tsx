@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { uploadToFirebase } from "@/lib/firebase";
+import { ImageUploadDialog } from "@/components/image-upload-dialog";
 import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package } from "lucide-react";
 
 interface AboutEditorProps {
@@ -634,57 +636,29 @@ export function HeroImageEditor({
   const { toast } = useToast();
   const [heroImage, setHeroImage] = useState(currentHeroImage);
   const [profileImage, setProfileImage] = useState(currentProfileImage);
+  const [showHeroUpload, setShowHeroUpload] = useState(false);
+  const [showProfileUpload, setShowProfileUpload] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const heroInputRef = { current: null as HTMLInputElement | null };
-  const profileInputRef = { current: null as HTMLInputElement | null };
-
-  const { uploadFile: uploadHeroFile, isUploading: isUploadingHero } = useUpload({
-    onSuccess: (response) => {
-      setHeroImage(response.objectPath);
-      toast({ title: "Hero image uploaded" });
-    },
-    onError: (error) => {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
-    }
-  });
-
-  const { uploadFile: uploadProfileFile, isUploading: isUploadingProfile } = useUpload({
-    onSuccess: (response) => {
-      setProfileImage(response.objectPath);
-      toast({ title: "Profile photo uploaded" });
-    },
-    onError: (error) => {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
-    }
-  });
 
   useEffect(() => {
     setHeroImage(currentHeroImage);
     setProfileImage(currentProfileImage);
   }, [currentHeroImage, currentProfileImage, open]);
 
-  const handleHeroUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast({ title: "Please select an image file", variant: "destructive" });
-        return;
-      }
-      await uploadHeroFile(file);
-    }
-    if (e.target) e.target.value = '';
+  const handleHeroSave = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `business-covers/${businessId}-${Date.now()}.${ext}`;
+    const url = await uploadToFirebase(file, fileName);
+    setHeroImage(url);
+    toast({ title: "Hero image ready — click Save Changes to apply" });
   };
 
-  const handleProfileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast({ title: "Please select an image file", variant: "destructive" });
-        return;
-      }
-      await uploadProfileFile(file);
-    }
-    if (e.target) e.target.value = '';
+  const handleProfileSave = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `business-logos/${businessId}-${Date.now()}.${ext}`;
+    const url = await uploadToFirebase(file, fileName);
+    setProfileImage(url);
+    toast({ title: "Profile photo ready — click Save Changes to apply" });
   };
 
   const handleSave = async () => {
@@ -707,96 +681,92 @@ export function HeroImageEditor({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Edit Hero & Profile Images</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-6 py-4">
-          <div>
-            <Label>Hero Banner Image</Label>
-            <p className="text-sm text-muted-foreground mb-2">This is the large banner image at the top of your profile</p>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleHeroUpload}
-              className="hidden"
-              id="hero-image-upload"
-              ref={(el) => { heroInputRef.current = el; }}
-            />
-            <Button
-              variant="outline"
-              onClick={() => heroInputRef.current?.click()}
-              disabled={isUploadingHero}
-              className="w-full mb-2"
-              size="sm"
-            >
-              {isUploadingHero ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading...
-                </>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Hero & Profile Images</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-6 py-4">
+            <div>
+              <Label>Hero Banner Image</Label>
+              <p className="text-sm text-muted-foreground mb-2">The large banner image at the top of your profile</p>
+              {heroImage ? (
+                <div className="relative h-32 rounded-lg overflow-hidden mb-2 group cursor-pointer" onClick={() => setShowHeroUpload(true)}>
+                  <img src={heroImage} alt="Hero preview" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="text-white text-sm font-medium flex items-center gap-2">
+                      <Camera className="h-4 w-4" /> Change Image
+                    </span>
+                  </div>
+                </div>
               ) : (
-                <>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowHeroUpload(true)}
+                  className="w-full mb-2"
+                  size="sm"
+                >
                   <Upload className="mr-2 h-4 w-4" />
                   Upload Hero Image
-                </>
+                </Button>
               )}
-            </Button>
-            {heroImage && (
-              <div className="relative h-32 rounded-lg overflow-hidden">
-                <img src={heroImage} alt="Hero preview" className="w-full h-full object-cover" />
-              </div>
-            )}
-          </div>
-          <div>
-            <Label>Profile Photo</Label>
-            <p className="text-sm text-muted-foreground mb-2">This circular photo appears in the center of your hero</p>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleProfileUpload}
-              className="hidden"
-              id="profile-image-upload"
-              ref={(el) => { profileInputRef.current = el; }}
-            />
-            <Button
-              variant="outline"
-              onClick={() => profileInputRef.current?.click()}
-              disabled={isUploadingProfile}
-              className="w-full mb-2"
-              size="sm"
-            >
-              {isUploadingProfile ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading...
-                </>
+            </div>
+            <div>
+              <Label>Profile Photo</Label>
+              <p className="text-sm text-muted-foreground mb-2">The circular photo on your profile</p>
+              {profileImage ? (
+                <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-background shadow-lg mx-auto group cursor-pointer relative" onClick={() => setShowProfileUpload(true)}>
+                  <img src={profileImage} alt="Profile preview" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-full">
+                    <Camera className="h-5 w-5 text-white" />
+                  </div>
+                </div>
               ) : (
-                <>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowProfileUpload(true)}
+                  className="w-full mb-2"
+                  size="sm"
+                >
                   <Upload className="mr-2 h-4 w-4" />
                   Upload Profile Photo
-                </>
+                </Button>
               )}
-            </Button>
-            {profileImage && (
-              <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-white shadow-lg mx-auto">
-                <img src={profileImage} alt="Profile preview" className="w-full h-full object-cover" />
-              </div>
-            )}
+            </div>
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
-            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save Changes
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={isSaving}>
+              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ImageUploadDialog
+        open={showHeroUpload}
+        onOpenChange={setShowHeroUpload}
+        title="Upload Hero Banner"
+        description="Upload a wide image for your business banner"
+        currentImageUrl={heroImage}
+        aspectHint="banner"
+        onSave={handleHeroSave}
+      />
+
+      <ImageUploadDialog
+        open={showProfileUpload}
+        onOpenChange={setShowProfileUpload}
+        title="Upload Profile Photo"
+        description="Upload your business profile photo or logo"
+        currentImageUrl={profileImage}
+        aspectHint="profile"
+        onSave={handleProfileSave}
+      />
+    </>
   );
 }
 

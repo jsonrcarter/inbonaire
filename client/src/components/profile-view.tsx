@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { uploadToFirebase } from "@/lib/firebase";
+import { ImageUploadDialog } from "@/components/image-upload-dialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,28 +95,25 @@ export function ProfileView({
     }
   });
 
-  // File upload mutation - uses Firebase Storage directly
-  const uploadFileMutation = useMutation({
-    mutationFn: async ({ file, type }: { file: File; type: 'banner' | 'profile' }) => {
-      const folder = type === 'banner' ? 'banner-images' : 'profile-pictures';
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `${folder}/${userId}-${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(file, fileName);
-      return { url, type };
-    },
-    onSuccess: (data) => {
-      if (data.type === 'banner') {
-        updateProfileMutation.mutate({ bannerImage: data.url });
-        setShowBannerDialog(false);
-      } else {
-        updateProfileMutation.mutate({ profilePicture: data.url });
-        setShowPhotoDialog(false);
-      }
-    },
-    onError: (err: any) => {
-      toast({ title: "Failed to upload image", description: err?.message, variant: "destructive" });
-    }
-  });
+  const handleBannerSave = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `banner-images/${userId}-${Date.now()}.${ext}`;
+    const url = await uploadToFirebase(file, fileName);
+    await apiRequest("PATCH", "/api/user/profile", { bannerImage: url });
+    queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+    toast({ title: "Banner photo updated" });
+    onProfileUpdate?.();
+  };
+
+  const handleProfilePhotoSave = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `profile-pictures/${userId}-${Date.now()}.${ext}`;
+    const url = await uploadToFirebase(file, fileName);
+    await apiRequest("PATCH", "/api/user/profile", { profilePicture: url });
+    queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+    toast({ title: "Profile photo updated" });
+    onProfileUpdate?.();
+  };
 
   const handleSaveProfile = () => {
     updateProfileMutation.mutate({ 
@@ -128,19 +126,6 @@ export function ProfileView({
     });
   };
 
-  const handleBannerFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      uploadFileMutation.mutate({ file, type: 'banner' });
-    }
-  };
-
-  const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      uploadFileMutation.mutate({ file, type: 'profile' });
-    }
-  };
 
 
   return (
@@ -344,47 +329,25 @@ export function ProfileView({
         </DialogContent>
       </Dialog>
 
-      {/* Banner Upload Dialog */}
-      <Dialog open={showBannerDialog} onOpenChange={setShowBannerDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change Banner Photo</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Upload from device</Label>
-              <Input
-                type="file"
-                accept="image/*"
-                onChange={handleBannerFileChange}
-                disabled={uploadFileMutation.isPending}
-                data-testid="input-banner-file"
-              />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ImageUploadDialog
+        open={showBannerDialog}
+        onOpenChange={setShowBannerDialog}
+        title="Change Banner Photo"
+        description="Upload a wide image for your profile banner"
+        currentImageUrl={bannerImage}
+        aspectHint="banner"
+        onSave={handleBannerSave}
+      />
 
-      {/* Profile Photo Upload Dialog */}
-      <Dialog open={showPhotoDialog} onOpenChange={setShowPhotoDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change Profile Photo</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Upload from device</Label>
-              <Input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoFileChange}
-                disabled={uploadFileMutation.isPending}
-                data-testid="input-photo-file"
-              />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ImageUploadDialog
+        open={showPhotoDialog}
+        onOpenChange={setShowPhotoDialog}
+        title="Change Profile Photo"
+        description="Upload a photo of yourself"
+        currentImageUrl={profilePicture}
+        aspectHint="profile"
+        onSave={handleProfilePhotoSave}
+      />
     </div>
   );
 }
