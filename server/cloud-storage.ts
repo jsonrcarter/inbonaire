@@ -1,96 +1,44 @@
 
-import { Storage } from '@google-cloud/storage';
 import { logger } from './logger';
-import * as fs from 'fs';
-import * as path from 'path';
+import { objectStorageClient } from './replit_integrations/object_storage/objectStorage';
 
-let storage: Storage | null = null;
-const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME || 'inbonaire-v2-1.firebasestorage.app';
+let bucketName: string | null = null;
 
-// Initialize Google Cloud Storage
 try {
-  let credentials: any = null;
-  
-  // Try to read from environment variable first
-  if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
-    try {
-      credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
-    } catch (e) {
-      // Not valid JSON, try file path
-    }
-  }
-  
-  // Try to read from attached credentials file
-  if (!credentials) {
-    const credentialsFiles = [
-      'attached_assets/inbonaire-v2-1-firebase-adminsdk-fbsvc-4c4741e678_1764965217786.json',
-      'attached_assets/Pasted--type-service-account-project-id-inbonaire-v2-1-private_1764965497186.txt'
-    ];
-    
-    for (const filePath of credentialsFiles) {
-      try {
-        const fullPath = path.join(process.cwd(), filePath);
-        if (fs.existsSync(fullPath)) {
-          const fileContent = fs.readFileSync(fullPath, 'utf8');
-          credentials = JSON.parse(fileContent);
-          break;
-        }
-      } catch (e) {
-        // Continue to next file
-      }
-    }
-  }
-  
-  if (credentials) {
-    storage = new Storage({
-      projectId: credentials.project_id,
-      credentials: credentials
-    });
-    logger.info('Google Cloud Storage initialized successfully');
+  const privateDir = process.env.PRIVATE_OBJECT_DIR || '';
+  if (privateDir) {
+    bucketName = privateDir.split('/').filter(Boolean)[0];
+    logger.info(`Replit Object Storage initialized: bucket=${bucketName}`);
   } else {
-    logger.warn('Google Cloud Storage credentials not found, using local storage');
+    logger.warn('PRIVATE_OBJECT_DIR not set — file uploads will fail');
   }
 } catch (error) {
-  logger.error('Failed to initialize Google Cloud Storage:', error);
+  logger.error('Failed to initialize Replit Object Storage:', error);
 }
 
-// Upload file to Google Cloud Storage
-export const uploadFile = async (filePath: string, buffer: Buffer) => {
+export const uploadFile = async (filePath: string, buffer: Buffer): Promise<string> => {
   try {
-    if (storage && bucketName) {
-      const bucket = storage.bucket(bucketName);
-      const file = bucket.file(filePath);
-      
-      await file.save(buffer, {
-        resumable: false,
-        validation: false
-      });
-      
-      // Make file publicly accessible (optional)
-      await file.makePublic();
-      
-      // Return the public URL
-      return `https://storage.googleapis.com/${bucketName}/${filePath}`;
-    } else {
-      // Fallback to local storage
-      const fs = require('fs');
-      const path = require('path');
-      
-      const dir = path.dirname(filePath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      
-      fs.writeFileSync(filePath, buffer);
-      return filePath;
+    if (!bucketName) {
+      throw new Error('Object storage not configured: PRIVATE_OBJECT_DIR not set');
     }
+
+    const objectName = `.private/uploads/${filePath}`;
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+
+    await file.save(buffer, {
+      resumable: false,
+      validation: false,
+    });
+
+    logger.info(`File uploaded to Replit Object Storage: ${objectName}`);
+    return `/objects/uploads/${filePath}`;
   } catch (error: any) {
     logger.error(`Error uploading file to ${filePath}: ${error}`);
     throw new Error(`File upload failed: ${error.message}`);
   }
 };
 
-// Save to Firestore (keeping existing implementation)
 export const saveToFirestore = async (collection: string, document: any) => {
   try {
     const fs = require('fs');

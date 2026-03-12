@@ -9716,10 +9716,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
       }
       
-      // Validate file size (max 5MB)
-      const maxSize = 5 * 1024 * 1024;
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
       if (file.size > maxSize) {
-        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -9761,10 +9761,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
       }
       
-      // Validate file size (max 5MB)
-      const maxSize = 5 * 1024 * 1024;
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
       if (file.size > maxSize) {
-        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -9928,10 +9928,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
       }
       
-      // Validate file size (max 5MB)
-      const maxSize = 5 * 1024 * 1024;
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
       if (file.size > maxSize) {
-        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -10004,8 +10004,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed." });
       }
 
-      if (file.size > 5 * 1024 * 1024) {
-        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+      if (file.size > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
       }
 
       // Verify ownership

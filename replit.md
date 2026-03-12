@@ -23,7 +23,7 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Database Schema**: Comprehensive schema with TypeScript + Zod, repository pattern for CRUD, role-based security, and composite indexes.
 -   **Support System**: Support tickets, knowledge base, real-time chat with an agent dashboard, and dedicated tech support accounts.
 -   **Bookings System**: Full CRUD functionality for bookings, business services, and settings.
--   **Google Cloud Integration**: Data migration from PostgreSQL to Firestore, admin interface, and Google Cloud Storage for media.
+-   **File Storage**: Image/media uploads use Replit Object Storage (bucket derived from PRIVATE_OBJECT_DIR env var). Files stored at `.private/uploads/<path>` and served via `/objects/uploads/<path>` route. File size limit: 10MB for profile/banner images, 50MB for videos. The old GCS/Firebase Storage bucket is no longer used.
 -   **InWallet Module**: Enhanced personal banking features including overview, transactions, auto top-up, and payment method management.
 -   **Secure QR Token System**: Backend-validated QR codes for various transaction types with cryptographic token generation.
 -   **Staff Management System**: Employee CRUD, time tracking with QR code validation, scheduling, and password-protected schedule editing.
