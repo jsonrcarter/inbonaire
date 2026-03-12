@@ -42,7 +42,9 @@ import {
   Loader2,
   Download,
   ChevronRight,
-  BarChart3
+  BarChart3,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import { format } from "date-fns";
 import { SecureQRCode } from "@/components/secure-qr-code";
@@ -115,6 +117,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isQRDialogOpen, setIsQRDialogOpen] = useState(false);
   const [isParticipantsDialogOpen, setIsParticipantsDialogOpen] = useState(false);
+  const [isPosterDialogOpen, setIsPosterDialogOpen] = useState(false);
+  const [challengeForPoster, setChallengeForPoster] = useState<CommunityChallenge | null>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<CommunityChallenge | null>(null);
   const [selectedSteps, setSelectedSteps] = useState<ChallengeStep[]>([]);
 
@@ -256,6 +260,11 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
     setIsParticipantsDialogOpen(true);
   };
 
+  const handleGeneratePoster = (challenge: CommunityChallenge) => {
+    setChallengeForPoster(challenge);
+    setIsPosterDialogOpen(true);
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "ACTIVE":
@@ -381,6 +390,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             onViewQR={handleViewQRCodes}
             onViewParticipants={handleViewParticipants}
             onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            onGeneratePoster={handleGeneratePoster}
             getStatusBadge={getStatusBadge}
             getTypeIcon={getTypeIcon}
           />
@@ -393,6 +403,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             onViewQR={handleViewQRCodes}
             onViewParticipants={handleViewParticipants}
             onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            onGeneratePoster={handleGeneratePoster}
             getStatusBadge={getStatusBadge}
             getTypeIcon={getTypeIcon}
           />
@@ -405,6 +416,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             onViewQR={handleViewQRCodes}
             onViewParticipants={handleViewParticipants}
             onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            onGeneratePoster={handleGeneratePoster}
             getStatusBadge={getStatusBadge}
             getTypeIcon={getTypeIcon}
           />
@@ -531,6 +543,16 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
         </DialogContent>
       </Dialog>
 
+      {/* Challenge Poster Dialog */}
+      {challengeForPoster && (
+        <ChallengePosterDialog
+          open={isPosterDialogOpen}
+          onOpenChange={setIsPosterDialogOpen}
+          challenge={challengeForPoster}
+          businessName={businessName}
+        />
+      )}
+
       {/* Participants Dialog */}
       <Dialog open={isParticipantsDialogOpen} onOpenChange={setIsParticipantsDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -564,25 +586,41 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
                             <div>
                               <p className="font-medium">{participant.userName || `User #${participant.userId}`}</p>
                               <p className="text-sm text-muted-foreground">
-                                {t('business.challenges.joined', 'Joined')} {format(new Date(participant.joinedAt), "MMM d, yyyy")}
+                                {t('business.challenges.steps', 'Steps')}: {participant.completedSteps}/{participant.totalSteps}
                               </p>
+                              {participant.userEmail && (
+                                <p className="text-xs text-muted-foreground">{participant.userEmail}</p>
+                              )}
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="flex items-center gap-2">
-                              <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-primary transition-all"
-                                  style={{ width: `${(participant.completedSteps / 8) * 100}%` }}
-                                />
-                              </div>
-                              <span className="text-sm font-medium">{participant.completedSteps}/8</span>
-                            </div>
-                            <Badge variant={participant.status === "COMPLETED" ? "default" : "secondary"} className="mt-1">
+                            <Badge variant={participant.status === 'COMPLETED' ? 'default' : 'secondary'}>
                               {participant.status}
                             </Badge>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {t('business.challenges.joined', 'Joined')}: {format(new Date(participant.joinedAt), "MMM d")}
+                            </p>
+                            {participant.completedAt && (
+                              <p className="text-xs text-green-600">
+                                ✓ {format(new Date(participant.completedAt), "MMM d")}
+                              </p>
+                            )}
                           </div>
                         </div>
+                        {participant.completedSteps > 0 && (
+                          <div className="mt-3">
+                            <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                              <span>{t('business.challenges.progress', 'Progress')}</span>
+                              <span>{Math.round((participant.completedSteps / participant.totalSteps) * 100)}%</span>
+                            </div>
+                            <div className="w-full bg-muted rounded-full h-2">
+                              <div
+                                className="bg-primary rounded-full h-2 transition-all"
+                                style={{ width: `${(participant.completedSteps / participant.totalSteps) * 100}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   ))}
@@ -590,6 +628,11 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               </ScrollArea>
             )}
           </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsParticipantsDialogOpen(false)}>
+              {t('common.close', 'Close')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -602,16 +645,18 @@ interface ChallengesListProps {
   onViewQR: (challenge: CommunityChallenge) => void;
   onViewParticipants: (challenge: CommunityChallenge) => void;
   onDelete: (id: number) => void;
+  onGeneratePoster: (challenge: CommunityChallenge) => void;
   getStatusBadge: (status: string) => React.ReactNode;
   getTypeIcon: (type: string) => React.ReactNode;
 }
 
-function ChallengesList({ 
-  challenges, 
-  onEdit, 
-  onViewQR, 
-  onViewParticipants, 
+function ChallengesList({
+  challenges,
+  onEdit,
+  onViewQR,
+  onViewParticipants,
   onDelete,
+  onGeneratePoster,
   getStatusBadge,
   getTypeIcon
 }: ChallengesListProps) {
@@ -638,8 +683,8 @@ function ChallengesList({
             <div className="flex">
               {challenge.imageUrl && (
                 <div className="w-32 h-32 flex-shrink-0">
-                  <img 
-                    src={challenge.imageUrl} 
+                  <img
+                    src={challenge.imageUrl}
                     alt={challenge.title}
                     className="w-full h-full object-cover"
                   />
@@ -672,6 +717,15 @@ function ChallengesList({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 ml-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-purple-600 hover:bg-purple-50 border-purple-200"
+                      onClick={() => onGeneratePoster(challenge)}
+                      title="Generate AI Poster"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => onViewQR(challenge)}>
                       <QrCode className="h-4 w-4" />
                     </Button>
@@ -681,9 +735,9 @@ function ChallengesList({
                     <Button variant="outline" size="sm" onClick={() => onEdit(challenge)}>
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
+                    <Button
+                      variant="outline"
+                      size="sm"
                       className="text-destructive hover:bg-destructive/10"
                       onClick={() => onDelete(challenge.id)}
                     >
@@ -737,7 +791,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
   const updateStep = (stepNumber: number, description: string) => {
     setFormData({
       ...formData,
-      steps: formData.steps.map(s => 
+      steps: formData.steps.map(s =>
         s.stepNumber === stepNumber ? { ...s, description } : s
       )
     });
@@ -887,9 +941,9 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
             <QrCode className="h-5 w-5 text-primary" />
             <span className="font-medium">{t('business.challenges.challengeSteps', 'Challenge Steps (Max 8)')}</span>
           </div>
-          <Button 
-            type="button" 
-            variant="outline" 
+          <Button
+            type="button"
+            variant="outline"
             size="sm"
             onClick={addStep}
             disabled={formData.steps.length >= 8}
@@ -898,7 +952,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
             {t('business.challenges.addStep', 'Add Step')}
           </Button>
         </div>
-        
+
         <p className="text-sm text-muted-foreground">
           {t('business.challenges.addStepsDescription', 'Add steps that participants need to complete. Each step will automatically generate a unique QR code.')}
         </p>
@@ -916,7 +970,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                 <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
                   <span className="text-sm font-medium text-primary">{step.stepNumber}</span>
                 </div>
-                
+
                 <div className="flex-1 min-w-0">
                   <Textarea
                     value={step.description}
@@ -926,7 +980,7 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                     className="text-sm"
                   />
                 </div>
-                
+
                 {/* QR Code Thumbnail - only show when step has description AND editing existing challenge */}
                 {step.description.trim() && challengeId ? (
                   <div id={`step-qr-${step.stepNumber}`} className="flex-shrink-0 flex flex-col items-center gap-1">
@@ -939,10 +993,10 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                       showDownload={false}
                       className="border rounded"
                     />
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       className="h-6 px-2 text-xs"
                       onClick={() => downloadQRCode(step.stepNumber)}
                     >
@@ -954,10 +1008,10 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
                     <QrCode className="h-5 w-5 text-muted-foreground/50" />
                   </div>
                 ) : null}
-                
-                <Button 
-                  type="button" 
-                  variant="ghost" 
+
+                <Button
+                  type="button"
+                  variant="ghost"
                   size="sm"
                   className="flex-shrink-0 text-destructive hover:bg-destructive/10"
                   onClick={() => removeStep(step.stepNumber)}
@@ -977,5 +1031,231 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         </Button>
       </DialogFooter>
     </div>
+  );
+}
+
+interface ChallengePosterDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  challenge: CommunityChallenge;
+  businessName: string;
+}
+
+function ChallengePosterDialog({ open, onOpenChange, challenge, businessName }: ChallengePosterDialogProps) {
+  const { toast } = useToast();
+  const { t } = useLanguage();
+
+  const buildDefaultPromoText = (c: CommunityChallenge) => {
+    let text = c.description;
+    if (c.prizeDescription) text += ` | Prize: ${c.prizeDescription}`;
+    if (c.prizeValue) text += ` (valued at $${c.prizeValue})`;
+    const start = c.startDate ? format(new Date(c.startDate), "MMM d") : "";
+    const end = c.endDate ? format(new Date(c.endDate), "MMM d, yyyy") : "";
+    if (start && end) text += ` | ${start} – ${end}`;
+    return text;
+  };
+
+  const [posterTitle, setPosterTitle] = useState(challenge.title);
+  const [promoText, setPromoText] = useState(buildDefaultPromoText(challenge));
+  const [visualStyle, setVisualStyle] = useState("vibrant tropical island vibe");
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleGenerate = async () => {
+    if (!posterTitle.trim() || !promoText.trim()) {
+      toast({ title: "Please fill in the title and promo text", variant: "destructive" });
+      return;
+    }
+    setIsGenerating(true);
+    setErrorMsg(null);
+    setGeneratedUrl(null);
+    try {
+      const res = await fetch("/api/ads/generate-poster", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          adType: "Community Challenge Poster",
+          title: posterTitle,
+          promoText,
+          businessName,
+          visualStyle,
+          concept: `Community challenge with QR code steps. Challenge type: ${challenge.type.replace(/_/g, " ").toLowerCase()}.`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.message || "Failed to generate poster");
+        return;
+      }
+      if (!data.imageUrl) {
+        setErrorMsg("No image returned. AI service may not be configured.");
+        return;
+      }
+      setGeneratedUrl(data.imageUrl);
+      toast({
+        title: "Challenge poster generated!",
+        description: data.wasPaid ? "Deducted from your inWallet." : "Generated for free.",
+      });
+    } catch (e: any) {
+      setErrorMsg(e.message || "Network error");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!generatedUrl) return;
+    const filename = `challenge-poster-${challenge.id}.png`;
+    if (generatedUrl.startsWith("data:")) {
+      const link = document.createElement("a");
+      link.href = generatedUrl;
+      link.download = filename;
+      link.click();
+      return;
+    }
+    try {
+      const res = await fetch(generatedUrl);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      window.open(generatedUrl, "_blank");
+      toast({ title: "Tip: Right-click the image to save it" });
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        onOpenChange(v);
+        if (!v) {
+          setGeneratedUrl(null);
+          setErrorMsg(null);
+        }
+      }}
+    >
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-purple-500" />
+            {t('business.challenges.generateChallengePoster', 'Generate Challenge Poster')}
+          </DialogTitle>
+          <DialogDescription>
+            {t('business.challenges.aiPosterDescription', 'Use AI to create a promotional poster for this community challenge')}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          {!generatedUrl && (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="posterTitle">{t('business.challenges.posterHeadline', 'Poster Headline')}</Label>
+                <Input
+                  id="posterTitle"
+                  value={posterTitle}
+                  onChange={(e) => setPosterTitle(e.target.value)}
+                  placeholder="e.g., Island Explorer Challenge"
+                />
+              </div>
+              <div>
+                <Label htmlFor="posterPromo">{t('business.challenges.promoText', 'Promotional Text')}</Label>
+                <Textarea
+                  id="posterPromo"
+                  value={promoText}
+                  onChange={(e) => setPromoText(e.target.value)}
+                  rows={3}
+                  placeholder="Describe what participants win and how to enter..."
+                />
+              </div>
+              <div>
+                <Label htmlFor="visualStyle">{t('business.challenges.visualStyle', 'Visual Style')}</Label>
+                <Input
+                  id="visualStyle"
+                  value={visualStyle}
+                  onChange={(e) => setVisualStyle(e.target.value)}
+                  placeholder="e.g., vibrant tropical island, modern minimalist..."
+                />
+              </div>
+
+              {errorMsg && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+                  <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <Button
+                onClick={handleGenerate}
+                disabled={isGenerating}
+                className="w-full gap-2 bg-purple-600 hover:bg-purple-700"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t('business.challenges.generatingPoster', 'Generating your challenge poster…')}
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    {t('business.challenges.generatePoster', 'Generate AI Poster')}
+                  </>
+                )}
+              </Button>
+
+              {isGenerating && (
+                <p className="text-center text-sm text-muted-foreground">
+                  {t('business.challenges.aiWorking', 'AI is designing your poster — this takes about 10–20 seconds...')}
+                </p>
+              )}
+            </div>
+          )}
+
+          {generatedUrl && (
+            <div className="space-y-4">
+              <div className="rounded-lg overflow-hidden border shadow-sm">
+                <img
+                  src={generatedUrl}
+                  alt={posterTitle}
+                  className="w-full object-contain max-h-[400px]"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button onClick={handleDownload} className="flex-1 gap-2">
+                  <Download className="h-4 w-4" />
+                  {t('business.challenges.downloadPoster', 'Download Poster')}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setGeneratedUrl(null);
+                    setErrorMsg(null);
+                  }}
+                  className="gap-2"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t('business.challenges.regenerate', 'Regenerate')}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground text-center">
+                {t('business.challenges.posterNote', 'Tip: Print this poster and display it at your location to promote the challenge!')}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common.close', 'Close')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

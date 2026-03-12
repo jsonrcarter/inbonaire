@@ -3028,19 +3028,9 @@ app.post("/api/business/setup", async (req, res) => {
         return res.json({ configured: false, message: "OpenAI not configured" });
       }
 
-      const { openai } = await import('./replit_integrations/image/client');
+      const { generateImageBuffer } = await import('./replit_integrations/image/client');
 
-      // DALL-E 3 size mapping
-      const sizeMap: Record<string, "1792x1024" | "1024x1792" | "1024x1024"> = {
-        'Ad Banner': "1792x1024",
-        'Sale Announcement': "1792x1024",
-        'Event Poster': "1024x1792",
-        'Happy Hours Club Poster': "1024x1792",
-      };
-
-      const mappedSize = sizeMap[adType] || "1024x1024";
-
-      // Prompt construction
+      // Prompt construction (gpt-image-1 via Replit AI Integrations, always 1024x1024)
       const prompt = `Create a high-quality professional ${adType} poster for ${businessName}.
 Headline: "${title}". Promotional text: "${promoText}".
 ${concept ? "Concept and theme: " + concept : ""}
@@ -3049,17 +3039,10 @@ ${visualStyle ? "Visual style: " + visualStyle : ""}
 ${referenceNote ? "Visual reference description: " + referenceNote : ""}
 The poster must be print-ready and commercially polished. Do not include any spelling errors. Text should be clearly readable.`;
 
-      const response = await openai.images.generate({
-        model: "dall-e-3",
-        prompt,
-        n: 1,
-        size: mappedSize,
-        quality: "standard",
-        response_format: "url"
-      });
-
-      const imageUrl = response.data?.[0]?.url;
-      const revisedPrompt = response.data?.[0]?.revised_prompt;
+      const imageBuffer = await generateImageBuffer(prompt, "1024x1024");
+      const base64 = imageBuffer.toString('base64');
+      const imageUrl = `data:image/png;base64,${base64}`;
+      const revisedPrompt = undefined;
 
       if (!isSuperAdmin) {
         // Increment count and charge if needed (skip entirely for SUPERADMIN)
@@ -9120,11 +9103,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
       
-      // Verify ownership - only business owner can view their challenges
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-      if (!businessAccount || businessAccount.businessId !== businessId) {
-        return res.status(403).json({ error: 'Not authorized to view challenges for this business' });
+      // Verify ownership (superadmin can view any business's challenges)
+      if (!isSuperAdmin) {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || businessAccount.businessId !== businessId) {
+          return res.status(403).json({ error: 'Not authorized to view challenges for this business' });
+        }
       }
 
       const challenges = await storage.getChallengesByBusiness(businessId);
@@ -9140,11 +9126,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
       
-      // Verify ownership
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-      if (!businessAccount || businessAccount.businessId !== businessId) {
-        return res.status(403).json({ error: 'Not authorized to create challenges for this business' });
+      // Verify ownership (superadmin can create for any business)
+      if (!isSuperAdmin) {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || businessAccount.businessId !== businessId) {
+          return res.status(403).json({ error: 'Not authorized to create challenges for this business' });
+        }
       }
 
       // Validate request body with Zod schema
