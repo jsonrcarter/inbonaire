@@ -1,112 +1,105 @@
-
-import { Storage } from '@google-cloud/storage';
 import { logger } from './logger';
-import * as fs from 'fs';
-import * as path from 'path';
+import { objectStorageClient } from './replit_integrations/object_storage/objectStorage';
+import { randomUUID } from 'crypto';
 
-let storage: Storage | null = null;
-const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME || 'inbonaire-v2-1.firebasestorage.app';
+const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
-// Initialize Google Cloud Storage
-try {
-  let credentials: any = null;
-  
-  // Try to read from environment variable first
-  if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
-    try {
-      credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
-    } catch (e) {
-      // Not valid JSON, try file path
-    }
-  }
-  
-  // Try to read from attached credentials file
-  if (!credentials) {
-    const credentialsFiles = [
-      'attached_assets/inbonaire-v2-1-firebase-adminsdk-fbsvc-4c4741e678_1764965217786.json',
-      'attached_assets/Pasted--type-service-account-project-id-inbonaire-v2-1-private_1764965497186.txt'
-    ];
-    
-    for (const filePath of credentialsFiles) {
-      try {
-        const fullPath = path.join(process.cwd(), filePath);
-        if (fs.existsSync(fullPath)) {
-          const fileContent = fs.readFileSync(fullPath, 'utf8');
-          credentials = JSON.parse(fileContent);
-          break;
-        }
-      } catch (e) {
-        // Continue to next file
-      }
-    }
-  }
-  
-  if (credentials) {
-    storage = new Storage({
-      projectId: credentials.project_id,
-      credentials: credentials
-    });
-    logger.info(`Google Cloud Storage initialized: bucket=${bucketName}`);
-    
-    // Grant public read access on the bucket (idempotent)
-    ensureBucketPublicRead(bucketName).catch(e => {
-      logger.warn(`Could not ensure bucket public read: ${e.message}`);
-    });
-  } else {
-    logger.warn('Google Cloud Storage credentials not found, uploads will fail');
-  }
-} catch (error) {
-  logger.error('Failed to initialize Google Cloud Storage:', error);
-}
-
-// Grant allUsers public read access on the bucket
-async function ensureBucketPublicRead(bucket: string) {
-  if (!storage) return;
-  
-  try {
-    const bucketObj = storage.bucket(bucket);
-    const [policy] = await bucketObj.iam.getPolicy({ requestedPolicyVersion: 3 });
-    
-    // Check if allUsers already has objectViewer role
-    const alreadyPublic = policy.bindings?.some(
-      b => b.role === 'roles/storage.objectViewer' && b.members?.includes('allUsers')
+// Get the private object directory from environment
+function getPrivateObjectDir(): string {
+  const dir = process.env.PRIVATE_OBJECT_DIR || "";
+  if (!dir) {
+    throw new Error(
+      "PRIVATE_OBJECT_DIR not set. Object storage is not initialized."
     );
-    
-    if (!alreadyPublic) {
-      policy.bindings = policy.bindings || [];
-      policy.bindings.push({
-        role: 'roles/storage.objectViewer',
-        members: ['allUsers']
-      });
-      await bucketObj.iam.setPolicy(policy);
-      logger.info('GCS bucket public read access granted to allUsers');
-    }
-  } catch (error: any) {
-    logger.warn(`Could not set bucket public policy: ${error.message}`);
   }
+  return dir;
 }
 
-// Upload file to Google Cloud Storage
+// Parse object path into bucket and object name
+function parseObjectPath(path: string): {
+  bucketName: string;
+  objectName: string;
+} {
+  if (!path.startsWith("/")) {
+    path = `/${path}`;
+  }
+  const pathParts = path.split("/");
+  if (pathParts.length < 3) {
+    throw new Error("Invalid path: must contain at least a bucket name");
+  }
+
+  const bucketName = pathParts[1];
+  const objectName = pathParts.slice(2).join("/");
+
+  return {
+    bucketName,
+    objectName,
+  };
+}
+
+// Sign a URL for object storage
+async function signObjectURL({
+  bucketName,
+  objectName,
+  method,
+  ttlSec,
+}: {
+  bucketName: string;
+  objectName: string;
+  method: "GET" | "PUT" | "DELETE" | "HEAD";
+  ttlSec: number;
+}): Promise<string> {
+  const request = {
+    bucket_name: bucketName,
+    object_name: objectName,
+    method,
+    expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
+  };
+  const response = await fetch(
+    `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(request),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Failed to sign object URL: ${response.status}`
+    );
+  }
+
+  const { signed_url: signedURL } = await response.json();
+  return signedURL;
+}
+
+// Upload file to Replit Object Storage
 export const uploadFile = async (filePath: string, buffer: Buffer): Promise<string> => {
   try {
-    if (!storage || !bucketName) {
-      throw new Error('Google Cloud Storage not configured');
-    }
-
-    const bucket = storage.bucket(bucketName);
-    const file = bucket.file(filePath);
+    const privateObjectDir = getPrivateObjectDir();
     
+    // Construct the full path in the bucket
+    const fullPath = `${privateObjectDir}/uploads/${filePath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    
+    // Upload the file
     await file.save(buffer, {
       resumable: false,
       validation: false
     });
     
-    logger.info(`File uploaded to GCS: ${filePath}`);
+    logger.info(`File uploaded to Replit Storage: ${filePath}`);
     
-    // Return the public URL
-    return `https://storage.googleapis.com/${bucketName}/${filePath}`;
+    // Return a path that the app can use to access the file
+    // This path will be served by the /objects route handler
+    return `/objects/uploads/${filePath}`;
   } catch (error: any) {
-    logger.error(`Error uploading file to ${filePath}: ${error}`);
+    logger.error(`Error uploading file to ${filePath}: ${error.message}`);
     throw new Error(`File upload failed: ${error.message}`);
   }
 };
