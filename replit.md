@@ -23,7 +23,7 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Database Schema**: Comprehensive schema with TypeScript + Zod, repository pattern for CRUD, role-based security, and composite indexes.
 -   **Support System**: Support tickets, knowledge base, real-time chat with an agent dashboard, and dedicated tech support accounts.
 -   **Bookings System**: Full CRUD functionality for bookings, business services, and settings.
--   **File Storage**: Image/media uploads use Replit Object Storage (bucket derived from PRIVATE_OBJECT_DIR env var). Files stored at `.private/uploads/<path>` and served via `/objects/uploads/<path>` route. File size limit: 10MB for profile/banner images, 50MB for videos. The old GCS/Firebase Storage bucket is no longer used.
+-   **File Storage**: Image/media uploads use Google Cloud Storage / Firebase Storage bucket `inbonaire-v2-1.firebasestorage.app`. Files served directly from Google's CDN at `https://storage.googleapis.com/<bucket>/<path>`. File size limit: 10MB for profile/banner images, 50MB for videos. Requires Firebase Storage to be enabled in the Firebase console.
 -   **InWallet Module**: Enhanced personal banking features including overview, transactions, auto top-up, and payment method management.
 -   **Secure QR Token System**: Backend-validated QR codes for various transaction types with cryptographic token generation.
 -   **Staff Management System**: Employee CRUD, time tracking with QR code validation, scheduling, and password-protected schedule editing.
