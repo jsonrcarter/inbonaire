@@ -493,7 +493,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Ad Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select what to create" />
@@ -573,7 +573,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>Style</FormLabel>
-                              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger>
                                     <SelectValue />
