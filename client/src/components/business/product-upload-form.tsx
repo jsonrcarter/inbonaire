@@ -95,7 +95,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
 
   const deleteProductMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/products/${id}`);
+      await apiRequest("DELETE", `/api/business/${businessId}/products/${id}`);
     },
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
@@ -141,10 +141,10 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       };
       
       const url = editingItem?.id 
-        ? `/api/products/${editingItem.id}`
+        ? `/api/business/${businessId}/products/${editingItem.id}`
         : `/api/business/${businessId}/products`;
       
-      return apiRequest(editingItem?.id ? "PATCH" : "POST", url, productData);
+      return apiRequest(editingItem?.id ? "PUT" : "POST", url, productData);
     },
     onSuccess: () => {
       toast({
