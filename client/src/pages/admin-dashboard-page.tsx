@@ -3351,6 +3351,7 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
   const [dailyRate, setDailyRate] = useState("");
   const [weeklyRate, setWeeklyRate] = useState("");
   const [businessId, setBusinessId] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
 
   const { data: recentRentals = [] } = useQuery<any[]>({
     queryKey: ['/api/admin/rental-listings'],
@@ -3365,7 +3366,7 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
     onSuccess: () => {
       toast({ title: "Rental listing posted successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/rental-listings'] });
-      setName(""); setDescription(""); setDailyRate(""); setWeeklyRate(""); setBusinessId("");
+      setName(""); setDescription(""); setDailyRate(""); setWeeklyRate(""); setBusinessId(""); setImageUrl("");
     },
     onError: (err: any) => {
       toast({ title: "Failed to post rental", description: err.message, variant: "destructive" });
@@ -3384,6 +3385,7 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
       dailyRate,
       weeklyRate: weeklyRate || undefined,
       businessId: parseInt(businessId),
+      imageUrl: imageUrl || undefined,
     });
   };
 
@@ -3444,6 +3446,15 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
               <Label>Description</Label>
               <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Rental item description..." rows={3} />
             </div>
+            <div>
+              <Label>Image</Label>
+              <ContentHubImageUpload
+                value={imageUrl}
+                onChange={setImageUrl}
+                folder="content-hub/rentals"
+                label="Upload Rental Image"
+              />
+            </div>
             <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Rental Listing
@@ -3452,9 +3463,13 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
             <Card className="mt-2 overflow-hidden">
-              <div className="h-24 bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950 dark:to-orange-900 flex items-center justify-center">
-                <Car className="h-8 w-8 text-orange-300" />
-              </div>
+              {imageUrl ? (
+                <img src={imageUrl} alt={name} className="h-24 w-full object-cover" />
+              ) : (
+                <div className="h-24 bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950 dark:to-orange-900 flex items-center justify-center">
+                  <Car className="h-8 w-8 text-orange-300" />
+                </div>
+              )}
               <CardContent className="p-3">
                 <p className="font-semibold text-sm truncate">{name || "Rental Item"}</p>
                 <Badge variant="secondary" className="text-[10px] mt-1">{category}</Badge>

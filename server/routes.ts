@@ -3061,37 +3061,41 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const imageUrl = response.data?.[0]?.url;
       const revisedPrompt = response.data?.[0]?.revised_prompt;
 
-      // Successful generation — increment count and charge if needed (skip billing for SUPERADMIN)
-      const newUsed = used + 1;
-      const wasPaid = !isFree && !isSuperAdmin;
-      const newPaid = (usage?.paidGenerations ?? 0) + (wasPaid ? 1 : 0);
-      const newCost = parseFloat(usage?.totalGenerationCost ?? '0') + (wasPaid ? price : 0);
+      if (!isSuperAdmin) {
+        // Increment count and charge if needed (skip entirely for SUPERADMIN)
+        const newUsed = used + 1;
+        const wasPaid = !isFree;
+        const newPaid = (usage?.paidGenerations ?? 0) + (wasPaid ? 1 : 0);
+        const newCost = parseFloat(usage?.totalGenerationCost ?? '0') + (wasPaid ? price : 0);
 
-      await storage.upsertPosterUsage(req.user!.id, monthYear, {
-        generationsUsed: newUsed,
-        paidGenerations: newPaid,
-        totalGenerationCost: newCost.toFixed(2),
-      });
+        await storage.upsertPosterUsage(req.user!.id, monthYear, {
+          generationsUsed: newUsed,
+          paidGenerations: newPaid,
+          totalGenerationCost: newCost.toFixed(2),
+        });
 
-      // Deduct from wallet if this was a paid generation
-      if (wasPaid) {
-        const user = await storage.getUser(req.user!.id);
-        if (user) {
-          const currentBalance = parseFloat(user.walletBalance || '0');
-          const newBalance = currentBalance - price;
-          await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
-          await storage.createWalletTransaction({
-            userId: req.user!.id,
-            type: 'DEBIT',
-            amount: price.toFixed(2),
-            balanceBefore: currentBalance.toFixed(2),
-            balanceAfter: newBalance.toFixed(2),
-            description: `AI Poster generation (${monthYear}, #${newUsed})`,
-          });
+        // Deduct from wallet if this was a paid generation
+        if (wasPaid) {
+          const user = await storage.getUser(req.user!.id);
+          if (user) {
+            const currentBalance = parseFloat(user.walletBalance || '0');
+            const newBalance = currentBalance - price;
+            await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
+            await storage.createWalletTransaction({
+              userId: req.user!.id,
+              type: 'DEBIT',
+              amount: price.toFixed(2),
+              balanceBefore: currentBalance.toFixed(2),
+              balanceAfter: newBalance.toFixed(2),
+              description: `AI Poster generation (${monthYear}, #${newUsed})`,
+            });
+          }
         }
-      }
 
-      res.json({ imageUrl, revisedPrompt, generationsUsed: newUsed, wasPaid });
+        res.json({ imageUrl, revisedPrompt, generationsUsed: newUsed, wasPaid });
+      } else {
+        res.json({ imageUrl, revisedPrompt, generationsUsed: 0, wasPaid: false });
+      }
     } catch (error: any) {
       console.error("Error generating poster:", error);
       res.status(500).json({ 
