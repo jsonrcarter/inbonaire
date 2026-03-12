@@ -265,7 +265,7 @@ export function SpecialOfferEditorModal({
       businessId,
       title,
       description,
-      imageUrl: imageUrl || imagePreview || "",
+      imageUrl: imageUrl || "",
       discount,
       originalPrice: originalPrice ? parseFloat(originalPrice) : null,
       dealPrice: dealPrice ? parseFloat(dealPrice) : null,
@@ -290,7 +290,7 @@ export function SpecialOfferEditorModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <div className="p-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-500">
@@ -306,7 +306,7 @@ export function SpecialOfferEditorModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 py-4">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 py-4">
           <div className="lg:col-span-3 space-y-5">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-sm font-medium">
@@ -472,7 +472,7 @@ export function SpecialOfferEditorModal({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {[1, 3, 7, 14, 30].map(days => (
+                        {[1, 3, 7, 14].map(days => (
                           <SelectItem key={days} value={days.toString()}>
                             {days} day{days > 1 ? "s" : ""} — ${(days * PRICE_PER_DAY).toFixed(2)}
                           </SelectItem>

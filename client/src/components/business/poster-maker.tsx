@@ -734,7 +734,7 @@ function PostAdPricingSection({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[1, 3, 7, 14, 30].map(days => (
+              {[1, 3, 7, 14].map(days => (
                 <SelectItem key={days} value={days.toString()}>
                   {days} day{days > 1 ? "s" : ""} — ${(days * pricePerDay).toFixed(2)}
                 </SelectItem>
