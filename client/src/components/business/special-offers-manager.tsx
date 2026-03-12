@@ -83,6 +83,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [pendingDeal, setPendingDeal] = useState<Deal | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
 
   const form = useForm<CreateOfferForm>({
     resolver: zodResolver(createOfferSchema),
@@ -145,6 +146,37 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
       toast({
         title: "Error",
         description: error.message || "Failed to create special offer",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const updateDealMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: CreateOfferForm }) => {
+      const res = await apiRequest("PUT", `/api/deals/${id}`, {
+        businessId,
+        title: data.title,
+        description: data.description,
+        originalPrice: data.originalPrice,
+        dealPrice: data.dealPrice,
+        durationDays: data.durationDays,
+        colorTheme: data.colorTheme,
+        isFlashSale: data.isFlashSale,
+        discount: data.discount || `${Math.round((1 - parseFloat(data.dealPrice) / parseFloat(data.originalPrice)) * 100)}% OFF`,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Offer updated", description: "Special offer has been updated" });
+      setIsCreateDialogOpen(false);
+      setEditingDeal(null);
+      form.reset();
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update offer",
         variant: "destructive"
       });
     }
@@ -245,9 +277,12 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
             Create promotional offers displayed on your profile and the shopping page
           </p>
         </div>
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+          setIsCreateDialogOpen(open);
+          if (!open) { setEditingDeal(null); form.reset(); }
+        }}>
           <DialogTrigger asChild>
-            <Button className="gap-2" disabled={activeDeals.length >= 4}>
+            <Button className="gap-2" disabled={activeDeals.length >= 4} onClick={() => { setEditingDeal(null); form.reset(); }}>
               <Plus className="h-4 w-4" />
               Create Offer
             </Button>
@@ -256,7 +291,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-violet-500" />
-                Create Special Offer
+                {editingDeal ? "Edit Special Offer" : "Create Special Offer"}
               </DialogTitle>
               <DialogDescription>
                 Create a promotional offer for ${pricePerDay}/day (or $75 flat for 30 days). Your offer will be displayed on your business profile and the shopping page.
@@ -264,7 +299,13 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
             </DialogHeader>
             
             <Form {...form}>
-              <form onSubmit={form.handleSubmit((data) => createDealMutation.mutate(data))} className="space-y-4">
+              <form onSubmit={form.handleSubmit((data) => {
+                if (editingDeal) {
+                  updateDealMutation.mutate({ id: editingDeal.id, data });
+                } else {
+                  createDealMutation.mutate(data);
+                }
+              })} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="title"
@@ -417,12 +458,17 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   <Button 
                     type="submit" 
                     className="w-full gap-2"
-                    disabled={createDealMutation.isPending}
+                    disabled={createDealMutation.isPending || updateDealMutation.isPending}
                   >
-                    {createDealMutation.isPending ? (
+                    {(createDealMutation.isPending || updateDealMutation.isPending) ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Creating...
+                        {editingDeal ? "Updating..." : "Creating..."}
+                      </>
+                    ) : editingDeal ? (
+                      <>
+                        <Edit className="h-4 w-4" />
+                        Update Offer
                       </>
                     ) : (
                       <>
@@ -544,6 +590,26 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                       Pay ${((deal.durationDays || 1) === 30 ? flatRate30 : (deal.durationDays || 1) * pricePerDay).toFixed(2)}
                     </Button>
                   )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingDeal(deal);
+                      form.reset({
+                        title: deal.title,
+                        description: deal.description || "",
+                        originalPrice: deal.originalPrice || "",
+                        dealPrice: deal.dealPrice || "",
+                        durationDays: deal.durationDays || 7,
+                        colorTheme: deal.colorTheme || "pink",
+                        isFlashSale: deal.isFlashSale || false,
+                        discount: deal.discount || ""
+                      });
+                      setIsCreateDialogOpen(true);
+                    }}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
                   <Button 
                     size="sm" 
                     variant="ghost" 

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Pencil, Plus, Save, Eye, MoreVertical, Trash, Loader2 } from "lucide-react";
+import { Pencil, Plus, Save, Eye, MoreVertical, Trash, Loader2, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -58,6 +58,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
   const [showReviews, setShowReviews] = useState(() => getStoredSetting('showReviews', true));
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isDeletingPhoto, setIsDeletingPhoto] = useState<string | null>(null);
   const galleryFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleGalleryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -84,6 +85,24 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     }
     setIsUploadingPhoto(false);
     e.target.value = "";
+  };
+
+  const handleDeleteGalleryPhoto = async (imageUrl: string) => {
+    if (!business?.id) return;
+    if (!confirm(t('business.management.confirmDeletePhoto', 'Are you sure you want to remove this photo?'))) return;
+    setIsDeletingPhoto(imageUrl);
+    try {
+      const res = await apiRequest('DELETE', `/api/business/${business.id}/gallery`, { imageUrl });
+      if (res.ok) {
+        toast({ title: t('business.management.photoDeleted', 'Photo Removed'), description: t('business.management.photoDeletedDesc', 'Gallery photo has been removed.') });
+        queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
+        queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      }
+    } catch {
+      toast({ title: t('common.error', 'Error'), description: t('business.management.failedDeletePhoto', 'Failed to remove photo'), variant: 'destructive' });
+    } finally {
+      setIsDeletingPhoto(null);
+    }
   };
 
   const handleSaveFrontPageSettings = async () => {
@@ -258,28 +277,28 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
               <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('business.management.displaySettings', 'Display Settings')}</h3>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="show-menu" className="flex items-center gap-2">
+                  <Label htmlFor="show-menu-detail" className="flex items-center gap-2">
                     {t('business.management.menuItems', 'Menu Items')}
                   </Label>
-                  <Switch id="show-menu" defaultChecked />
+                  <Switch id="show-menu-detail" checked={showMenu} onCheckedChange={setShowMenu} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="show-prices" className="flex items-center gap-2">
+                  <Label htmlFor="show-prices-detail" className="flex items-center gap-2">
                     {t('business.management.prices', 'Prices')}
                   </Label>
-                  <Switch id="show-prices" defaultChecked />
+                  <Switch id="show-prices-detail" checked={showPrices} onCheckedChange={setShowPrices} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="show-hours" className="flex items-center gap-2">
+                  <Label htmlFor="show-hours-detail" className="flex items-center gap-2">
                     {t('business.management.businessHours', 'Business Hours')}
                   </Label>
-                  <Switch id="show-hours" defaultChecked />
+                  <Switch id="show-hours-detail" checked={showHours} onCheckedChange={setShowHours} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="show-reviews" className="flex items-center gap-2">
+                  <Label htmlFor="show-reviews-detail" className="flex items-center gap-2">
                     {t('business.management.customerReviews', 'Customer Reviews')}
                   </Label>
-                  <Switch id="show-reviews" defaultChecked />
+                  <Switch id="show-reviews-detail" checked={showReviews} onCheckedChange={setShowReviews} />
                 </div>
               </div>
             </div>
@@ -359,12 +378,20 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         <div className="grid grid-cols-3 gap-2">
           {business?.galleryImages && business.galleryImages.length > 0 ? (
             business.galleryImages.map((img: string, idx: number) => (
-              <div key={idx} className="aspect-square bg-gray-200 rounded-md">
+              <div key={idx} className="aspect-square bg-gray-200 rounded-md relative group">
                 <img 
                   src={img} 
                   alt={t('business.management.galleryImage', 'Gallery')}
                   className="w-full h-full object-cover rounded-md"
                 />
+                <button
+                  onClick={() => handleDeleteGalleryPhoto(img)}
+                  disabled={isDeletingPhoto === img}
+                  className="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  aria-label={t('business.management.removePhoto', 'Remove photo')}
+                >
+                  {isDeletingPhoto === img ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                </button>
               </div>
             ))
           ) : (

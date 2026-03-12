@@ -1581,6 +1581,9 @@ function FinancialOversightTab() {
 
 function SystemMonitoringTab() {
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [broadcastMsg, setBroadcastMsg] = useState("");
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
     refetchInterval: 30000,
@@ -1589,6 +1592,20 @@ function SystemMonitoringTab() {
   const { data: metrics, isLoading: metricsLoading } = useQuery<SystemMetrics>({
     queryKey: ['/api/admin/system/metrics'],
     refetchInterval: 30000,
+  });
+
+  const broadcastMutation = useMutation({
+    mutationFn: async (message: string) => {
+      return await apiRequest('POST', '/api/admin/messages/broadcast', { message });
+    },
+    onSuccess: async (res) => {
+      const data = await res.json();
+      toast({ title: t('admin.broadcastSent', 'Broadcast Sent'), description: `Message delivered to ${data.results?.successful || 0} business owners.` });
+      setBroadcastMsg("");
+    },
+    onError: () => {
+      toast({ title: t('common.error', 'Error'), description: t('admin.broadcastFailed', 'Failed to send broadcast'), variant: 'destructive' });
+    }
   });
 
   const formatUptime = (seconds: number) => {
@@ -1679,32 +1696,33 @@ function SystemMonitoringTab() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {user?.role === 'SUPERADMIN' && (
         <Card>
           <CardHeader>
             <CardTitle>{t('admin.systemBroadcast', 'System Broadcast')}</CardTitle>
-            <CardDescription>{t('admin.systemBroadcastDesc', 'Send a real-time broadcast to all connected users')}</CardDescription>
+            <CardDescription>{t('admin.systemBroadcastDesc', 'Send a message to all business owners')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Alert>
-              <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Notice</AlertTitle>
-              <AlertDescription>
-                System-wide real-time broadcasts require WebSocket infrastructure not yet available. To reach all users, use Ads &rarr; Broadcast Credits.
-              </AlertDescription>
-            </Alert>
             <div className="space-y-2">
               <Label>{t('admin.broadcastMessage', 'Message')}</Label>
               <Textarea 
-                placeholder={t('admin.enterBroadcastMessage', 'Enter message to broadcast...')}
-                disabled
+                placeholder={t('admin.enterBroadcastMessage', 'Enter message to broadcast to all business owners...')}
+                value={broadcastMsg}
+                onChange={(e) => setBroadcastMsg(e.target.value)}
+                maxLength={500}
               />
             </div>
-            <Button disabled className="w-full">
-              <Send className="h-4 w-4 mr-2" />
-              {t('admin.sendBroadcast', 'Send Broadcast')}
+            <Button 
+              className="w-full" 
+              disabled={!broadcastMsg.trim() || broadcastMutation.isPending}
+              onClick={() => broadcastMutation.mutate(broadcastMsg.trim())}
+            >
+              {broadcastMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+              {broadcastMutation.isPending ? t('admin.sending', 'Sending...') : t('admin.sendBroadcast', 'Send Broadcast')}
             </Button>
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader>
