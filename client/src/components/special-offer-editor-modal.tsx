@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,7 +126,6 @@ export function SpecialOfferEditorModal({
   const [selectedDietaryTags, setSelectedDietaryTags] = useState<string[]>([]);
   const [colorTheme, setColorTheme] = useState("pink");
   const [paymentMethod, setPaymentMethod] = useState<"wallet" | "adcredit">("wallet");
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -163,7 +162,6 @@ export function SpecialOfferEditorModal({
     setSelectedDietaryTags([]);
     setColorTheme("pink");
     setPaymentMethod("wallet");
-    setImageFile(null);
     setImagePreview(null);
     setIsUploadingImage(false);
     setUploadProgress(0);
@@ -184,7 +182,6 @@ export function SpecialOfferEditorModal({
       toast({ title: "File too large", description: "Image must be under 10 MB", variant: "destructive" });
       return;
     }
-    setImageFile(file);
     const reader = new FileReader();
     reader.onloadend = () => setImagePreview(reader.result as string);
     reader.readAsDataURL(file);
@@ -225,7 +222,6 @@ export function SpecialOfferEditorModal({
   }, [handleFile]);
 
   const handleRemoveImage = () => {
-    setImageFile(null);
     setImagePreview(null);
     setImageUrl("");
   };

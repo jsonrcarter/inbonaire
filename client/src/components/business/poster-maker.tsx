@@ -8,6 +8,7 @@ import {
   Card, 
   CardContent, 
   CardDescription, 
+  CardFooter,
   CardHeader, 
   CardTitle 
 } from "@/components/ui/card";
@@ -39,7 +40,6 @@ import {
   DialogFooter, 
   DialogDescription 
 } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { uploadToFirebase } from "@/lib/firebase";
@@ -283,12 +283,23 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
   const handleDownload = async () => {
     if (!generatedImageUrl) return;
-    const link = document.createElement('a');
-    link.href = generatedImageUrl;
-    link.download = `poster-${Date.now()}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      const response = await fetch(generatedImageUrl);
+      if (!response.ok) throw new Error("Fetch failed");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `inbonaire-poster-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+      toast({ title: "Downloaded!", description: "Your poster has been saved." });
+    } catch {
+      window.open(generatedImageUrl, '_blank');
+      toast({ title: "Opened in new tab", description: "Right-click the image and choose 'Save Image As' to download." });
+    }
   };
 
   const handlePostAd = async () => {
@@ -369,7 +380,6 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
     );
   }
 
-  const currentPostTheme = COLOR_THEMES.find(t => t.id === postColorTheme) || COLOR_THEMES[0];
   const formValues = form.watch();
 
   return (
@@ -1175,10 +1185,3 @@ function PostAdPricingSection({
   );
 }
 
-function CardFooter({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("flex items-center p-6 pt-0", className)} {...props}>
-      {children}
-    </div>
-  );
-}
