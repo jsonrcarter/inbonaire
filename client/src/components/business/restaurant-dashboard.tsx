@@ -31,6 +31,7 @@ import {
   Home,
   Utensils,
   Calendar,
+  ClipboardList,
   Clock,
   Users,
   Image,
@@ -409,6 +410,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             <TabsTrigger value="floorplan" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
               Floor Plan
+            </TabsTrigger>
+            <TabsTrigger value="reservations" className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" />
+              Reservations
             </TabsTrigger>
             <TabsTrigger value="analytics" className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />

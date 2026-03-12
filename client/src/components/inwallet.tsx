@@ -485,6 +485,11 @@ export default function InWallet() {
       toast({ title: "Invalid Amount", description: "Please enter an amount of at least $1", variant: "destructive" });
       return;
     }
+
+    if (autoTopUpEnabled && paymentMethods.length === 0) {
+      toast({ title: "No Payment Method", description: "Please add a card before enabling Auto Top-Up.", variant: "destructive" });
+      return;
+    }
     
     saveAutoTopUpMutation.mutate({
       enabled: autoTopUpEnabled,

@@ -72,6 +72,7 @@ export function WalletIntegration({
   const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
   const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
   const [isWaitingForBank, setIsWaitingForBank] = useState(false);
+  const [activeWalletTab, setActiveWalletTab] = useState('overview');
   
   // Quick top-up amounts
   const quickAmounts = [25, 50, 100, 200];
@@ -329,7 +330,7 @@ export function WalletIntegration({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="overview" className="w-full">
+        <Tabs value={activeWalletTab} onValueChange={setActiveWalletTab} className="w-full">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="topup">Top Up</TabsTrigger>
@@ -369,17 +370,11 @@ export function WalletIntegration({
 
             {/* Quick Actions */}
             <div className="grid grid-cols-2 gap-3">
-              <Button className="h-12" onClick={() => {
-                const topupTab = document.querySelector('[data-value="topup"]') as HTMLElement;
-                topupTab?.click();
-              }}>
+              <Button className="h-12" onClick={() => setActiveWalletTab('topup')}>
                 <Plus className="w-4 h-4 mr-2" />
                 Add Funds
               </Button>
-              <Button variant="outline" className="h-12" onClick={() => {
-                const transferTab = document.querySelector('[data-value="transfer"]') as HTMLElement;
-                transferTab?.click();
-              }}>
+              <Button variant="outline" className="h-12" onClick={() => setActiveWalletTab('transfer')}>
                 <ArrowUpRight className="w-4 h-4 mr-2" />
                 Send Money
               </Button>

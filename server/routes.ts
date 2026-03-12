@@ -3836,50 +3836,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Create payment intent for event posting ($20 fee)
   // Create charge for event (replaces Stripe create-payment-intent)
   app.post("/api/events/create-charge", authMiddleware, async (req, res) => {
-    try {
-      const user = req.user!;
-      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
-
-      if (isAdmin) {
-        return res.json({ skipPayment: true });
-      }
-
-      const bizAccount = await storage.getBusinessAccountByUserId(user.id);
-      if (!bizAccount) return res.status(403).json({ message: "Business account required" });
-      const biz = await storage.getBusiness(bizAccount.businessId);
-      if (!biz) {
-        return res.status(403).json({ message: "Business not found" });
-      }
-
-      const { paymentToken } = req.body;
-      if (!paymentToken) {
-        return res.status(400).json({ message: "Payment token is required" });
-      }
-
-      const chargeResult = await createCharge(20, paymentToken, `Event posting fee - ${biz.name}`);
-
-      if (!chargeResult.configured) {
-        return res.status(503).json({ configured: false, message: chargeResult.message });
-      }
-
-      if (!chargeResult.success) {
-        return res.status(400).json({ error: chargeResult.error });
-      }
-
-      res.json({
-        success: true,
-        transactionId: chargeResult.transactionId,
-        amount: 20,
-        skipPayment: false
-      });
-    } catch (error) {
-      console.error("Error creating event charge:", error);
-      res.status(500).json({ message: "Failed to process event charge" });
-    }
+    // Event posting is now free for all users
+    return res.json({ skipPayment: true, amount: 0 });
   });
 
   // Create event (auth required, SERVICE business owner or SUPERADMIN/ADMIN)
-  // Requires transactionId for non-admin users
+  // Event posting is free — no payment required
   app.post("/api/events", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -3893,11 +3855,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const biz = await storage.getBusiness(bizAccount.businessId);
         if (!biz) {
           return res.status(403).json({ message: "Business not found" });
-        }
-
-        const { transactionId } = req.body;
-        if (!transactionId) {
-          return res.status(400).json({ message: "Payment is required to post an event ($20)" });
         }
       }
 

@@ -86,9 +86,12 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const activateBannerMutation = useMutation({
     mutationFn: async (opts: { paymentMethod: 'card' | 'wallet'; paymentToken?: string }) => {
       const category = businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES";
+      const durationDays = selectedBannerTier === 'daily' ? 1 : selectedBannerTier === '15' ? 15 : 30;
+      const planId = selectedBannerTier === 'daily' ? 'promotional_banner_daily' : selectedBannerTier === '15' ? 'promotional_banner_15' : 'promotional_banner_30';
       const res = await apiRequest("POST", "/api/ads/banner", {
         businessId,
-        planId: "promotional_banner",
+        planId,
+        durationDays,
         category,
         paymentMethod: opts.paymentMethod,
         paymentToken: opts.paymentToken,
@@ -98,9 +101,10 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/credits", businessId] });
       queryClient.invalidateQueries({ queryKey: ["/api/advertisements", { businessId }] });
+      const label = selectedBannerTier === 'daily' ? '1 day' : selectedBannerTier === '15' ? '15 days' : '30 days';
       toast({
         title: "Promotional Banner Activated",
-        description: "Your promotional banner has been successfully activated for 30 days.",
+        description: `Your promotional banner has been successfully activated for ${label}.`,
       });
       setShowBannerDialog(false);
     },
@@ -352,47 +356,42 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           <div className="space-y-6">
             <div>
               <h3 className="text-lg font-semibold">Promotional Banners</h3>
-              <p className="text-sm text-muted-foreground">High-visibility banner ads displayed across the platform — ${PROMOTIONAL_BANNER_PRICE} for 30 days</p>
+              <p className="text-sm text-muted-foreground">High-visibility banner ads — ${PROMOTIONAL_BANNER_DAILY}/day, ${PROMOTIONAL_BANNER_15}/15 days, ${PROMOTIONAL_BANNER_30}/30 days</p>
             </div>
 
-            <Card className="relative overflow-hidden">
-              <CardHeader>
-                <CardTitle className="text-base">Promotional Banner</CardTitle>
-                <div className="mt-2">
-                  <span className="text-3xl font-bold">${PROMOTIONAL_BANNER_PRICE.toFixed(2)}</span>
-                  <span className="text-sm text-muted-foreground ml-1">/ 30 days</span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Get maximum visibility with a banner ad displayed across the home page, category pages, and more for a full 30 days.
-                </p>
-                <ul className="text-sm space-y-2">
-                  <li className="flex items-center gap-2">
-                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                    Home page placement
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                    Category page placement
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                    Click tracking & analytics
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center">✓</Badge>
-                    Performance reporting
-                  </li>
-                </ul>
-              </CardContent>
-              <div className="p-6 pt-0">
-                <Button className="w-full" onClick={() => setShowBannerDialog(true)}>
-                  <CreditCard className="h-4 w-4 mr-2" />
-                  Purchase Promotional Banner — ${PROMOTIONAL_BANNER_PRICE}
-                </Button>
-              </div>
-            </Card>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { tier: 'daily' as const, price: PROMOTIONAL_BANNER_DAILY, label: 'Daily', desc: '1 day' },
+                { tier: '15' as const, price: PROMOTIONAL_BANNER_15, label: '15 Days', desc: 'Best value for short runs' },
+                { tier: '30' as const, price: PROMOTIONAL_BANNER_30, label: '30 Days', desc: 'Maximum exposure' },
+              ].map(({ tier, price, label, desc }) => (
+                <Card key={tier} className={`relative overflow-hidden cursor-pointer transition-all ${selectedBannerTier === tier ? 'ring-2 ring-primary' : ''}`} onClick={() => { setSelectedBannerTier(tier); setShowBannerDialog(true); }}>
+                  <CardHeader>
+                    <CardTitle className="text-base">{label} Plan</CardTitle>
+                    <div className="mt-1">
+                      <span className="text-3xl font-bold">${price.toFixed(2)}</span>
+                      <span className="text-sm text-muted-foreground ml-1">/ {desc}</span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <ul className="text-sm space-y-1.5">
+                      {['Home page placement', 'Category page placement', 'Click tracking & analytics', 'Performance reporting'].map(f => (
+                        <li key={f} className="flex items-center gap-2">
+                          <Badge variant="secondary" className="bg-green-100 text-green-700 h-5 w-5 rounded-full p-0 flex items-center justify-center text-[10px]">✓</Badge>
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                  <div className="p-6 pt-0">
+                    <Button className="w-full" onClick={(e) => { e.stopPropagation(); setSelectedBannerTier(tier); setShowBannerDialog(true); }}>
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      Buy — ${price.toFixed(2)}
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
 
             {activeBannerAds > 0 && (
               <Card>

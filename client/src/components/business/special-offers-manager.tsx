@@ -51,7 +51,10 @@ const createOfferSchema = z.object({
   colorTheme: z.string().default("pink"),
   isFlashSale: z.boolean().default(false),
   discount: z.string().optional()
-});
+}).refine(
+  (data) => parseFloat(data.dealPrice) < parseFloat(data.originalPrice),
+  { message: "Deal price must be lower than the original price", path: ["dealPrice"] }
+);
 
 type CreateOfferForm = z.infer<typeof createOfferSchema>;
 

@@ -554,29 +554,35 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
         <div className="mt-4">
           <h2 className="text-lg font-medium mb-3">{t('business.management.realtimePreview', 'Real-time Preview')}</h2>
           <Card>
-            <CardContent className="p-4">
-              <div className="bg-gray-100 rounded-md h-64 flex items-center justify-center">
-                <div className="text-center">
-                  <Eye className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                  <p className="text-sm text-gray-500">{t('business.management.previewAppearHere', 'Preview of your front page will appear here')}</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-2"
-                    onClick={() => {
-                      if (business?.slug) {
-                        window.open(`/business/${business.slug}`, '_blank');
-                      } else if (business?.id) {
-                        window.open(`/business/${business.id}`, '_blank');
-                      } else {
-                        toast({ title: t('business.management.previewUnavailable', 'Preview Unavailable'), description: t('business.management.previewUnavailableDesc', 'Business page is not yet available for preview.'), variant: "destructive" });
-                      }
-                    }}
-                  >
-                    {t('business.management.viewFullPreview', 'View Full Preview')}
-                  </Button>
+            <CardContent className="p-0 overflow-hidden rounded-lg">
+              {(business?.slug || business?.id) ? (
+                <div className="relative">
+                  <iframe
+                    src={`/business/${business.slug || business.id}`}
+                    className="w-full h-72 border-0"
+                    title="Business page preview"
+                    sandbox="allow-scripts allow-same-origin"
+                    loading="lazy"
+                  />
+                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-background/90 to-transparent p-3 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => window.open(`/business/${business.slug || business.id}`, '_blank')}
+                    >
+                      <Eye className="h-3.5 w-3.5 mr-1.5" />
+                      {t('business.management.viewFullPreview', 'Open Full Preview')}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-muted rounded-lg h-72 flex items-center justify-center">
+                  <div className="text-center">
+                    <Eye className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">{t('business.management.previewAppearHere', 'Preview will appear once your profile is set up')}</p>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

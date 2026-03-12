@@ -554,7 +554,20 @@ export function AdminAdsManagement() {
                 </div>
                 <div className="space-y-2">
                   <Label>Amount ($)</Label>
-                  <Input type="number" placeholder="0.00" value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={creditAmount}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "" || parseFloat(val) >= 0) setCreditAmount(val);
+                    }}
+                  />
+                  {creditAmount && parseFloat(creditAmount) <= 0 && (
+                    <p className="text-xs text-destructive">Amount must be greater than $0</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Reason / Message</Label>
@@ -562,14 +575,14 @@ export function AdminAdsManagement() {
                 </div>
                 <div className="flex flex-col gap-2 pt-2">
                   <Button
-                    disabled={!selectedBusinessId || !creditAmount || sendCreditsMutation.isPending}
+                    disabled={!selectedBusinessId || !creditAmount || parseFloat(creditAmount) <= 0 || sendCreditsMutation.isPending}
                     onClick={() => sendCreditsMutation.mutate({ businessId: parseInt(selectedBusinessId), amount: parseFloat(creditAmount), message: creditReason })}
                   >
                     {sendCreditsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Send Credits
                   </Button>
                   <Button
                     variant="outline"
-                    disabled={!creditAmount || broadcastCreditsMutation.isPending}
+                    disabled={!creditAmount || parseFloat(creditAmount) <= 0 || broadcastCreditsMutation.isPending}
                     onClick={() => broadcastCreditsMutation.mutate({ amount: parseFloat(creditAmount), message: creditReason })}
                   >
                     {broadcastCreditsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Broadcast to All Businesses
