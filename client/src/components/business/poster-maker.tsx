@@ -81,6 +81,7 @@ interface PosterMakerProps {
   businessId: number;
   businessType: "RESTAURANT" | "SHOP" | "SERVICE";
   businessAccount: any;
+  isSuperAdmin?: boolean;
 }
 
 type PosterMakerState = 'form' | 'generating' | 'preview' | 'posting' | 'success';
@@ -95,7 +96,7 @@ interface PosterUsageData {
   maxSafetyLimit: number;
 }
 
-export function PosterMaker({ businessId, businessType, businessAccount }: PosterMakerProps) {
+export function PosterMaker({ businessId, businessType, businessAccount, isSuperAdmin = false }: PosterMakerProps) {
   const { toast } = useToast();
   const { uploadFile } = useUpload();
   const [state, setState] = useState<PosterMakerState>('form');
@@ -157,6 +158,10 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
   const usagePercent = Math.min((used / freeLimit) * 100, 100);
 
   const handleGenerate = async (values: PosterFormValues) => {
+    if (isSuperAdmin) {
+      await doGenerate(values);
+      return;
+    }
     try {
       const checkRes = await apiRequest("POST", "/api/poster-usage/check", {});
       const check = await checkRes.json();
@@ -328,35 +333,48 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Usage indicator */}
-      <Card className="border-violet-200 dark:border-violet-800 bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/30">
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-              <span className="text-sm font-medium">AI Poster Generations</span>
-            </div>
-            <Badge variant={isFree ? "secondary" : "destructive"} className="text-xs">
-              {isFree ? `${used} / ${freeLimit} Free` : `${used - freeLimit} Extra (Paid)`}
-            </Badge>
-          </div>
-          <Progress value={usagePercent} className="h-2 mb-2" />
-          <div className="flex justify-between items-center">
-            <p className="text-xs text-muted-foreground">
-              {isFree 
-                ? `${freeLimit - used} free generation${freeLimit - used !== 1 ? 's' : ''} remaining this month` 
-                : `Free limit reached — each generation costs $${pricePerGen.toFixed(2)} from inWallet`
-              }
-            </p>
-            {!isFree && (
-              <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
-                <Wallet className="h-3 w-3" />
-                <span>${(usageData?.totalGenerationCost ?? '0.00')}</span>
+      {!isSuperAdmin && (
+        <Card className="border-violet-200 dark:border-violet-800 bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/30">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                <span className="text-sm font-medium">AI Poster Generations</span>
               </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              <Badge variant={isFree ? "secondary" : "destructive"} className="text-xs">
+                {isFree ? `${used} / ${freeLimit} Free` : `${used - freeLimit} Extra (Paid)`}
+              </Badge>
+            </div>
+            <Progress value={usagePercent} className="h-2 mb-2" />
+            <div className="flex justify-between items-center">
+              <p className="text-xs text-muted-foreground">
+                {isFree 
+                  ? `${freeLimit - used} free generation${freeLimit - used !== 1 ? 's' : ''} remaining this month` 
+                  : `Free limit reached — each generation costs $${pricePerGen.toFixed(2)} from inWallet`
+                }
+              </p>
+              {!isFree && (
+                <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                  <Wallet className="h-3 w-3" />
+                  <span>${(usageData?.totalGenerationCost ?? '0.00')}</span>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isSuperAdmin && (
+        <Alert className="border-green-200 bg-green-50 dark:bg-green-950/20">
+          <AlertTitle className="flex items-center gap-2 text-green-700 dark:text-green-400">
+            <Zap className="h-4 w-4" />
+            Unlimited Access
+          </AlertTitle>
+          <AlertDescription className="text-green-600 dark:text-green-400">
+            As Super Admin, you have unlimited free poster generations with no billing.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Paid generation confirmation dialog */}
       <Dialog open={showPaidConfirm} onOpenChange={setShowPaidConfirm}>
@@ -575,7 +593,7 @@ export function PosterMaker({ businessId, businessType, businessAccount }: Poste
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      {isFree ? 'Generate Poster (Free)' : `Generate Poster ($${pricePerGen.toFixed(2)})`}
+                      {isSuperAdmin ? 'Generate Poster (Unlimited)' : isFree ? 'Generate Poster (Free)' : `Generate Poster ($${pricePerGen.toFixed(2)})`}
                     </>
                   )}
                 </Button>

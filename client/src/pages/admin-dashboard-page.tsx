@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -59,6 +59,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
+import { PosterMaker } from "@/components/business/poster-maker";
 
 interface AdminUser {
   id: number;
@@ -2887,8 +2888,72 @@ function AdminPosterUsageTab() {
   );
 }
 
+function ContentHubImageUpload({ imageUrl, onImageChange, label = "Image" }: { imageUrl: string; onImageChange: (url: string) => void; label?: string }) {
+  const { toast } = useToast();
+  const [uploading, setUploading] = useState(false);
+  const fileRef = React.useRef<HTMLInputElement>(null);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: "Please select an image file", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Image must be under 10 MB", variant: "destructive" });
+      return;
+    }
+    setUploading(true);
+    try {
+      const { uploadToFirebase } = await import("@/lib/firebase");
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `admin-content/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const url = await uploadToFirebase(file, path);
+      onImageChange(url);
+      toast({ title: "Image uploaded" });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (e.target) e.target.value = "";
+    }
+  };
+
+  return (
+    <div>
+      <Label>{label}</Label>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+      {imageUrl ? (
+        <div className="relative mt-1 rounded-lg overflow-hidden border bg-muted h-24 group cursor-pointer" onClick={() => fileRef.current?.click()}>
+          <img src={imageUrl} alt="Uploaded" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <span className="text-white text-xs font-medium flex items-center gap-1">
+              {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Image className="h-3 w-3" />}
+              {uploading ? "Uploading..." : "Change Image"}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full mt-1 gap-2"
+          disabled={uploading}
+          onClick={() => fileRef.current?.click()}
+        >
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Image className="h-4 w-4" />}
+          {uploading ? "Uploading..." : "Upload Image"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function AdminContentHub() {
   const { toast } = useToast();
+  const [activeSection, setActiveSection] = useState("events");
   const { data: allBusinesses = [] } = useQuery<any[]>({
     queryKey: ['/api/admin/businesses'],
     select: (data: any) => {
@@ -2898,6 +2963,15 @@ function AdminContentHub() {
     }
   });
 
+  const sections = [
+    { id: "events", label: "Events", icon: Calendar, color: "text-blue-500" },
+    { id: "tours", label: "Tours & Attractions", icon: MapPin, color: "text-green-500" },
+    { id: "rentals", label: "Rental Listings", icon: Car, color: "text-orange-500" },
+    { id: "banners", label: "Banner Ads", icon: Image, color: "text-purple-500" },
+    { id: "challenges", label: "Challenges", icon: Trophy, color: "text-amber-500" },
+    { id: "poster", label: "AI Poster Maker", icon: Sparkles, color: "text-violet-500" },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-2">
@@ -2906,21 +2980,100 @@ function AdminContentHub() {
         <Badge variant="secondary">SuperAdmin</Badge>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
-        Post events, tours, rental listings, banner ads, and community challenges — all for free.
+        Create and manage platform content — events, tours, rental listings, banner ads, challenges, and AI posters. All free for super admins.
       </p>
 
-      <ContentHubEventForm />
-      <ContentHubTourForm businesses={allBusinesses} />
-      <ContentHubRentalForm businesses={allBusinesses.filter((b: any) => b.businessType === 'RENTAL')} />
-      <ContentHubBannerForm businesses={allBusinesses} />
-      <ContentHubChallengeForm businesses={allBusinesses} />
+      <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-6">
+        {sections.map(s => {
+          const Icon = s.icon;
+          return (
+            <Button
+              key={s.id}
+              variant={activeSection === s.id ? "default" : "outline"}
+              size="sm"
+              className="flex-col gap-1 h-auto py-3"
+              onClick={() => setActiveSection(s.id)}
+            >
+              <Icon className={`h-4 w-4 ${activeSection === s.id ? '' : s.color}`} />
+              <span className="text-xs">{s.label}</span>
+            </Button>
+          );
+        })}
+      </div>
+
+      {activeSection === "events" && <ContentHubEventForm />}
+      {activeSection === "tours" && <ContentHubTourForm businesses={allBusinesses} />}
+      {activeSection === "rentals" && <ContentHubRentalForm businesses={allBusinesses.filter((b: any) => b.businessType === 'RENTAL' || b.mainCategory === 'RENTAL')} />}
+      {activeSection === "banners" && <ContentHubBannerForm businesses={allBusinesses} />}
+      {activeSection === "challenges" && <ContentHubChallengeForm businesses={allBusinesses} />}
+      {activeSection === "poster" && <ContentHubPosterSection />}
+    </div>
+  );
+}
+
+function ContentHubPosterSection() {
+  const { data: businesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses'],
+    select: (data: any) => {
+      const list = Array.isArray(data) ? data : data?.businesses || [];
+      return list;
+    }
+  });
+  const [selectedBiz, setSelectedBiz] = useState("");
+  const selected = businesses.find((b: any) => String(b.id) === selectedBiz);
+
+  if (!selectedBiz || !selected) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-violet-500" />
+            AI Poster Generator
+          </CardTitle>
+          <CardDescription>Generate professional marketing posters for any business on the platform — unlimited and free.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Select a Business</Label>
+            <Select value={selectedBiz} onValueChange={setSelectedBiz}>
+              <SelectTrigger><SelectValue placeholder="Choose a business to create a poster for" /></SelectTrigger>
+              <SelectContent>
+                {businesses.map((b: any) => (
+                  <SelectItem key={b.id} value={String(b.id)}>{b.name} ({b.businessType})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const bizType = selected.businessType || "SERVICE";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-violet-500" />
+          <h3 className="font-semibold">Poster for: {selected.name}</h3>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setSelectedBiz("")}>
+          Change Business
+        </Button>
+      </div>
+      <PosterMaker
+        businessId={selected.id}
+        businessType={bizType}
+        businessAccount={selected}
+        isSuperAdmin={true}
+      />
     </div>
   );
 }
 
 function ContentHubEventForm() {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
@@ -2968,22 +3121,18 @@ function ContentHubEventForm() {
   };
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Calendar className="h-4 w-4 text-blue-500" />
-                Events
-                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
-              </CardTitle>
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Calendar className="h-4 w-4 text-blue-500" />
+          Post Event
+          <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+        </CardTitle>
+        <CardDescription>Create community events, concerts, festivals, and more.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>Title *</Label>
@@ -3012,10 +3161,7 @@ function ContentHubEventForm() {
                 <Label>Location</Label>
                 <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="Bonaire, Kralendijk..." />
               </div>
-              <div>
-                <Label>Image URL</Label>
-                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." />
-              </div>
+              <ContentHubImageUpload imageUrl={imageUrl} onImageChange={setImageUrl} label="Event Image" />
             </div>
             <div>
               <Label>Description</Label>
@@ -3025,30 +3171,52 @@ function ContentHubEventForm() {
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Event
             </Button>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
+            <Card className="mt-2 overflow-hidden">
+              {imageUrl ? (
+                <div className="h-32 overflow-hidden">
+                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="h-32 bg-gradient-to-br from-blue-100 to-blue-50 dark:from-blue-950 dark:to-blue-900 flex items-center justify-center">
+                  <Calendar className="h-8 w-8 text-blue-300" />
+                </div>
+              )}
+              <CardContent className="p-3">
+                <p className="font-semibold text-sm truncate">{title || "Event Title"}</p>
+                <div className="flex items-center gap-1 mt-1">
+                  <Badge variant="secondary" className="text-[10px]">{category}</Badge>
+                </div>
+                {startDate && <p className="text-xs text-muted-foreground mt-1">{new Date(startDate).toLocaleDateString()}</p>}
+                {location && <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3" />{location}</p>}
+                {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+              </CardContent>
+            </Card>
 
             {recentEvents.length > 0 && (
-              <div className="mt-4 border-t pt-3">
+              <div className="mt-4">
                 <p className="text-xs font-medium text-muted-foreground mb-2">Recent Events</p>
                 <div className="space-y-1">
                   {recentEvents.map((e: any) => (
                     <div key={e.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
-                      <span className="truncate">{e.title}</span>
-                      <Badge variant="outline" className="text-xs ml-2">{e.category || 'N/A'}</Badge>
+                      <span className="truncate text-xs">{e.title}</span>
+                      <Badge variant="outline" className="text-[10px] ml-2">{e.category || 'N/A'}</Badge>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function ContentHubTourForm({ businesses }: { businesses: any[] }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [listingType, setListingType] = useState("TOURISTIC_ATTRACTIONS");
@@ -3092,22 +3260,18 @@ function ContentHubTourForm({ businesses }: { businesses: any[] }) {
   };
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <MapPin className="h-4 w-4 text-green-500" />
-                Tours & Attractions
-                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
-              </CardTitle>
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <MapPin className="h-4 w-4 text-green-500" />
+          Post Tour / Attraction
+          <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+        </CardTitle>
+        <CardDescription>Add tours, dive sites, beaches, monuments, and island attractions.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>Title *</Label>
@@ -3128,10 +3292,7 @@ function ContentHubTourForm({ businesses }: { businesses: any[] }) {
                 <Label>Location</Label>
                 <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="Bonaire, Lac Bay..." />
               </div>
-              <div>
-                <Label>Thumbnail URL</Label>
-                <Input value={thumbnail} onChange={e => setThumbnail(e.target.value)} placeholder="https://..." />
-              </div>
+              <ContentHubImageUpload imageUrl={thumbnail} onImageChange={setThumbnail} label="Thumbnail Image" />
             </div>
             <div>
               <Label>Description *</Label>
@@ -3141,30 +3302,49 @@ function ContentHubTourForm({ businesses }: { businesses: any[] }) {
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Tour / Attraction
             </Button>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
+            <Card className="mt-2 overflow-hidden">
+              {thumbnail ? (
+                <div className="h-32 overflow-hidden">
+                  <img src={thumbnail} alt="Preview" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="h-32 bg-gradient-to-br from-green-100 to-green-50 dark:from-green-950 dark:to-green-900 flex items-center justify-center">
+                  <MapPin className="h-8 w-8 text-green-300" />
+                </div>
+              )}
+              <CardContent className="p-3">
+                <p className="font-semibold text-sm truncate">{title || "Tour / Attraction"}</p>
+                <Badge variant="secondary" className="text-[10px] mt-1">{listingType.replace(/_/g, ' ')}</Badge>
+                {location && <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1"><MapPin className="h-3 w-3" />{location}</p>}
+                {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+              </CardContent>
+            </Card>
 
             {recentTours.length > 0 && (
-              <div className="mt-4 border-t pt-3">
-                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Tours & Attractions</p>
+              <div className="mt-4">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Tours</p>
                 <div className="space-y-1">
                   {recentTours.map((t: any) => (
                     <div key={t.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
-                      <span className="truncate">{t.title}</span>
-                      <Badge variant="outline" className="text-xs ml-2">{(t.listingType || 'N/A').replace(/_/g, ' ')}</Badge>
+                      <span className="truncate text-xs">{t.title}</span>
+                      <Badge variant="outline" className="text-[10px] ml-2">{(t.listingType || 'N/A').replace(/_/g, ' ')}</Badge>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("CAR");
@@ -3208,22 +3388,18 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
   };
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Car className="h-4 w-4 text-orange-500" />
-                Rental Listings
-                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
-              </CardTitle>
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Car className="h-4 w-4 text-orange-500" />
+          Post Rental Listing
+          <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+        </CardTitle>
+        <CardDescription>Add cars, scooters, boats, equipment, and other rental items.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>Name *</Label>
@@ -3272,30 +3448,44 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Rental Listing
             </Button>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
+            <Card className="mt-2 overflow-hidden">
+              <div className="h-24 bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950 dark:to-orange-900 flex items-center justify-center">
+                <Car className="h-8 w-8 text-orange-300" />
+              </div>
+              <CardContent className="p-3">
+                <p className="font-semibold text-sm truncate">{name || "Rental Item"}</p>
+                <Badge variant="secondary" className="text-[10px] mt-1">{category}</Badge>
+                {dailyRate && <p className="text-sm font-bold text-primary mt-1">${dailyRate}/day</p>}
+                {weeklyRate && <p className="text-xs text-muted-foreground">${weeklyRate}/week</p>}
+                {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+              </CardContent>
+            </Card>
 
             {recentRentals.length > 0 && (
-              <div className="mt-4 border-t pt-3">
-                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Rental Listings</p>
+              <div className="mt-4">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Recent Rentals</p>
                 <div className="space-y-1">
                   {recentRentals.map((r: any) => (
                     <div key={r.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
-                      <span className="truncate">{r.name}</span>
+                      <span className="truncate text-xs">{r.name}</span>
                       <span className="text-xs text-muted-foreground">${r.dailyRate}/day</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -3322,7 +3512,7 @@ function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
 
   const handleSubmit = () => {
     if (!title || !imageUrl || !businessId) {
-      toast({ title: "Title, image URL, and business are required", variant: "destructive" });
+      toast({ title: "Title, image, and business are required", variant: "destructive" });
       return;
     }
     mutation.mutate({
@@ -3337,22 +3527,18 @@ function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
   };
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Image className="h-4 w-4 text-purple-500" />
-                Banner Advertisements
-                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
-              </CardTitle>
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Image className="h-4 w-4 text-purple-500" />
+          Post Banner Advertisement
+          <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+        </CardTitle>
+        <CardDescription>Create promotional banner ads for any business on the platform.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>Title *</Label>
@@ -3369,10 +3555,7 @@ function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Image URL *</Label>
-                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." />
-              </div>
+              <ContentHubImageUpload imageUrl={imageUrl} onImageChange={setImageUrl} label="Banner Image *" />
               <div>
                 <Label>Target Link</Label>
                 <Input value={link} onChange={e => setLink(e.target.value)} placeholder="/business/123 or https://..." />
@@ -3410,16 +3593,37 @@ function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Banner Ad
             </Button>
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
+            <Card className="mt-2 overflow-hidden">
+              {imageUrl ? (
+                <div className="h-32 overflow-hidden">
+                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="h-32 bg-gradient-to-br from-purple-100 to-purple-50 dark:from-purple-950 dark:to-purple-900 flex items-center justify-center">
+                  <Image className="h-8 w-8 text-purple-300" />
+                </div>
+              )}
+              <CardContent className="p-3">
+                <p className="font-semibold text-sm truncate">{title || "Banner Ad Title"}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="secondary" className="text-[10px]">{category}</Badge>
+                  <Badge variant="outline" className="text-[10px]">{durationDays} days</Badge>
+                </div>
+                {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState("SOCIAL");
@@ -3466,22 +3670,18 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
   };
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Trophy className="h-4 w-4 text-amber-500" />
-                Community Challenges
-                <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
-              </CardTitle>
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Trophy className="h-4 w-4 text-amber-500" />
+          Post Community Challenge
+          <Badge variant="outline" className="ml-2 text-xs">Free</Badge>
+        </CardTitle>
+        <CardDescription>Create QR challenges and community engagement activities.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>Title *</Label>
@@ -3530,23 +3730,44 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Challenge
             </Button>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
+            <Card className="mt-2 overflow-hidden">
+              <div className="h-24 bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-950 dark:to-amber-900 flex items-center justify-center">
+                <Trophy className="h-8 w-8 text-amber-300" />
+              </div>
+              <CardContent className="p-3">
+                <p className="font-semibold text-sm truncate">{title || "Challenge Title"}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="secondary" className="text-[10px]">{type}</Badge>
+                </div>
+                {startDate && endDate && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {new Date(startDate).toLocaleDateString()} - {new Date(endDate).toLocaleDateString()}
+                  </p>
+                )}
+                {prizeDescription && <p className="text-xs font-medium text-amber-600 mt-1 flex items-center gap-1"><Gift className="h-3 w-3" />{prizeDescription}</p>}
+                {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+              </CardContent>
+            </Card>
 
             {recentChallenges.length > 0 && (
-              <div className="mt-4 border-t pt-3">
+              <div className="mt-4">
                 <p className="text-xs font-medium text-muted-foreground mb-2">Recent Challenges</p>
                 <div className="space-y-1">
                   {recentChallenges.map((c: any) => (
                     <div key={c.id} className="flex items-center justify-between text-sm py-1 px-2 rounded bg-muted/30">
-                      <span className="truncate">{c.title}</span>
-                      <Badge variant="outline" className="text-xs ml-2">{c.type || c.status || 'N/A'}</Badge>
+                      <span className="truncate text-xs">{c.title}</span>
+                      <Badge variant="outline" className="text-[10px] ml-2">{c.type || c.status || 'N/A'}</Badge>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

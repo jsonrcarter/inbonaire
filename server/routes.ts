@@ -2898,13 +2898,14 @@ app.post("/api/business/setup", async (req, res) => {
   app.post("/api/poster-usage/check", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
       const now = new Date();
       const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const usage = await storage.getPosterUsage(req.user!.id, monthYear);
       const settings = await storage.getPosterSettings();
       const used = usage?.generationsUsed ?? 0;
-      const isFree = used < settings.freeMonthlyLimit;
-      const atSafetyLimit = used >= settings.maxSafetyLimit;
+      const isFree = isSuperAdmin || used < settings.freeMonthlyLimit;
+      const atSafetyLimit = !isSuperAdmin && used >= settings.maxSafetyLimit;
       let canGenerate = true;
       let reason = '';
 
@@ -2922,7 +2923,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json({
         canGenerate,
-        isFree,
+        isFree: isSuperAdmin || isFree,
         used,
         freeLimit: settings.freeMonthlyLimit,
         pricePerGeneration: settings.pricePerGeneration,
@@ -2997,20 +2998,22 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ message: "Missing required fields: adType, title, promoText, businessName" });
       }
 
-      // Check usage limits before proceeding
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+
+      // Check usage limits before proceeding (skip for SUPERADMIN)
       const now = new Date();
       const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const usage = await storage.getPosterUsage(req.user!.id, monthYear);
       const settings = await storage.getPosterSettings();
       const used = usage?.generationsUsed ?? 0;
-      const isFree = used < settings.freeMonthlyLimit;
+      const isFree = isSuperAdmin || used < settings.freeMonthlyLimit;
       const price = parseFloat(settings.pricePerGeneration || '0.20');
 
-      if (used >= settings.maxSafetyLimit) {
+      if (!isSuperAdmin && used >= settings.maxSafetyLimit) {
         return res.status(429).json({ message: `Monthly safety limit of ${settings.maxSafetyLimit} generations reached.` });
       }
 
-      if (!isFree) {
+      if (!isSuperAdmin && !isFree) {
         const balance = await storage.getUserAvailableBalance(req.user!.id);
         if (balance < price) {
           return res.status(402).json({
@@ -3058,9 +3061,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const imageUrl = response.data?.[0]?.url;
       const revisedPrompt = response.data?.[0]?.revised_prompt;
 
-      // Successful generation — increment count and charge if needed
+      // Successful generation — increment count and charge if needed (skip billing for SUPERADMIN)
       const newUsed = used + 1;
-      const wasPaid = !isFree;
+      const wasPaid = !isFree && !isSuperAdmin;
       const newPaid = (usage?.paidGenerations ?? 0) + (wasPaid ? 1 : 0);
       const newCost = parseFloat(usage?.totalGenerationCost ?? '0') + (wasPaid ? price : 0);
 
