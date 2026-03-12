@@ -3449,9 +3449,8 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
             <div>
               <Label>Image</Label>
               <ContentHubImageUpload
-                value={imageUrl}
-                onChange={setImageUrl}
-                folder="content-hub/rentals"
+                imageUrl={imageUrl}
+                onImageChange={setImageUrl}
                 label="Upload Rental Image"
               />
             </div>
