@@ -248,7 +248,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
       const res = await apiRequest("POST", "/api/ads/generate-poster", {
         ...values,
-        businessName: businessAccount.name,
+        businessName: isSuperAdmin ? "inBonaire" : businessAccount.name,
         brandColors: [values.primaryColor, values.secondaryColor, values.accentColor]
       });
       
@@ -741,7 +741,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                       discount={postDiscount}
                       originalPrice={postOriginalPrice}
                       dealPrice={postDealPrice}
-                      businessName={businessAccount?.name || "Your Business"}
+                      businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
                       businessLogo={businessAccount?.logo}
                       colorTheme={postColorTheme}
                     />
@@ -759,7 +759,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     discount={postDiscount}
                     originalPrice={postOriginalPrice}
                     dealPrice={postDealPrice}
-                    businessName={businessAccount?.name || "Your Business"}
+                    businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
                     colorTheme={postColorTheme}
                     businessType={businessType}
                   />

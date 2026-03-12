@@ -3011,6 +3011,8 @@ function AdminContentHub() {
   );
 }
 
+const INBONAIRE_PLATFORM = { id: 0, name: "inBonaire", businessType: "SERVICE" };
+
 function ContentHubPosterSection() {
   const { data: businesses = [] } = useQuery<any[]>({
     queryKey: ['/api/admin/businesses'],
@@ -3019,25 +3021,29 @@ function ContentHubPosterSection() {
       return list;
     }
   });
-  const [selectedBiz, setSelectedBiz] = useState("");
-  const selected = businesses.find((b: any) => String(b.id) === selectedBiz);
+  const [selectedBiz, setSelectedBiz] = useState("inbonaire-platform");
 
-  if (!selectedBiz || !selected) {
-    return (
+  const isPlatform = selectedBiz === "inbonaire-platform";
+  const selected = isPlatform ? INBONAIRE_PLATFORM : businesses.find((b: any) => String(b.id) === selectedBiz);
+  const bizType = (selected as any)?.businessType || "SERVICE";
+
+  return (
+    <div className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-violet-500" />
             AI Poster Generator
           </CardTitle>
-          <CardDescription>Generate professional marketing posters for any business on the platform — unlimited and free.</CardDescription>
+          <CardDescription>Generate professional marketing posters — unlimited and free. Posters are branded as inBonaire.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
           <div>
-            <Label>Select a Business</Label>
+            <Label>Create poster for</Label>
             <Select value={selectedBiz} onValueChange={setSelectedBiz}>
-              <SelectTrigger><SelectValue placeholder="Choose a business to create a poster for" /></SelectTrigger>
+              <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="inbonaire-platform">inBonaire Platform (no specific business)</SelectItem>
                 {businesses.map((b: any) => (
                   <SelectItem key={b.id} value={String(b.id)}>{b.name} ({b.businessType})</SelectItem>
                 ))}
@@ -3046,28 +3052,14 @@ function ContentHubPosterSection() {
           </div>
         </CardContent>
       </Card>
-    );
-  }
-
-  const bizType = selected.businessType || "SERVICE";
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-violet-500" />
-          <h3 className="font-semibold">Poster for: {selected.name}</h3>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setSelectedBiz("")}>
-          Change Business
-        </Button>
-      </div>
-      <PosterMaker
-        businessId={selected.id}
-        businessType={bizType}
-        businessAccount={selected}
-        isSuperAdmin={true}
-      />
+      {selected && (
+        <PosterMaker
+          businessId={(selected as any).id}
+          businessType={bizType as any}
+          businessAccount={selected}
+          isSuperAdmin={true}
+        />
+      )}
     </div>
   );
 }
