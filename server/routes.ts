@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -8735,12 +8735,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
       const merchantAmount = orderSubtotal - platformFee;
 
-      const activeHolds = await storage.getActiveWalletHolds(req.user!.id);
-      const totalHeld = activeHolds.reduce((sum: number, h: any) => sum + parseFloat(h.amount || '0'), 0);
-
       await db.transaction(async (tx) => {
         const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
         if (!lockedUser) throw new Error('User not found');
+
+        const activeHoldRows = await tx.select().from(walletHolds)
+          .where(and(eq(walletHolds.userId, req.user!.id), eq(walletHolds.status, 'ACTIVE')));
+        const totalHeld = activeHoldRows.reduce((sum: number, h: any) => sum + parseFloat(h.amount || '0'), 0);
 
         const walletBalance = parseFloat(lockedUser.walletBalance || '0');
         const availableBalance = walletBalance - totalHeld;
@@ -11675,9 +11676,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
 
-        if (pendingTx && pendingTx.balanceBefore === pendingTx.balanceAfter) {
+        if (pendingTx) {
           const topUpAmount = parseFloat(pendingTx.amount || '0');
           await db.transaction(async (tx) => {
+            const [lockedTx] = await tx.select().from(walletTransactions)
+              .where(eq(walletTransactions.id, pendingTx.id)).for('update');
+            if (!lockedTx || lockedTx.balanceBefore !== lockedTx.balanceAfter) {
+              logger.info(`Sentoo webhook: transaction ${pendingTx.id} already credited, skipping`);
+              return;
+            }
+
             const [lockedUser] = await tx.select().from(users).where(eq(users.id, pendingTx.userId)).for('update');
             if (!lockedUser) return;
 
@@ -11690,7 +11698,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
             await tx.update(walletTransactions)
               .set({ balanceAfter: newBalance.toFixed(2) })
-              .where(eq(walletTransactions.id, pendingTx.id));
+              .where(and(eq(walletTransactions.id, pendingTx.id), sql`${walletTransactions.balanceBefore} = ${walletTransactions.balanceAfter}`));
 
             logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${pendingTx.userId} (new balance: $${newBalance})`);
           });
@@ -11748,17 +11756,31 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json({ status: 'Pending', configured: false });
       }
 
-      // If Sentoo reports success, credit the wallet now (polling confirm path)
       if (sentooStatus.status === 'Success' && localTx) {
-        const user = await storage.getUser(req.user!.id);
-        if (user) {
-          const currentBalance = parseFloat(user.walletBalance || '0');
-          const topUpAmount = parseFloat(localTx.amount || '0');
+        const topUpAmount = parseFloat(localTx.amount || '0');
+        await db.transaction(async (tx) => {
+          const [lockedTx] = await tx.select().from(walletTransactions)
+            .where(eq(walletTransactions.id, localTx.id)).for('update');
+          if (!lockedTx || lockedTx.balanceBefore !== lockedTx.balanceAfter) {
+            return;
+          }
+
+          const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
+          if (!lockedUser) return;
+
+          const currentBalance = parseFloat(lockedUser.walletBalance || '0');
           const newBalance = currentBalance + topUpAmount;
-          await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
-          await storage.updateWalletTransactionBalance(localTx.id, localTx.balanceBefore, newBalance.toFixed(2));
-          logger.info(`Bank status poll: credited $${topUpAmount} to user ${user.id}`);
-        }
+
+          await tx.update(users)
+            .set({ walletBalance: newBalance.toFixed(2) })
+            .where(eq(users.id, req.user!.id));
+
+          await tx.update(walletTransactions)
+            .set({ balanceAfter: newBalance.toFixed(2) })
+            .where(and(eq(walletTransactions.id, localTx.id), sql`${walletTransactions.balanceBefore} = ${walletTransactions.balanceAfter}`));
+
+          logger.info(`Bank status poll: credited $${topUpAmount} to user ${req.user!.id}`);
+        });
       }
 
       res.json({ status: sentooStatus.status || 'Pending', configured: true });
