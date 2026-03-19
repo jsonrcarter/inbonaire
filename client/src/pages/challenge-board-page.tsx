@@ -24,7 +24,6 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import ChallengesGrid from "@/components/challenges-grid";
 import type { CommunityChallenge, ChallengeParticipation } from "@shared/schema";
 
 interface ChallengeCardProps {
