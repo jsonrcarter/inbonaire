@@ -24,6 +24,8 @@ import {
   Receipt,
 } from "lucide-react";
 import { format } from "date-fns";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const DOWNGRADE_LOST_FEATURES: Record<string, string[]> = {
   INBONAIRE_TEAMS: [
@@ -98,6 +100,17 @@ export function SubscriptionManagementTab({ businessId }: Props) {
       if (!businessId) return null;
       const res = await fetch(`/api/subscriptions/${businessId}`, { credentials: "include" });
       if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const { data: billingTransactions = [] } = useQuery<any[]>({
+    queryKey: ["/api/business/credits", businessId, "transactions"],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/credits/${businessId}/transactions?limit=20`, { credentials: "include" });
+      if (!res.ok) return [];
       return res.json();
     },
     enabled: !!businessId,
@@ -333,38 +346,49 @@ export function SubscriptionManagementTab({ businessId }: Props) {
           <CardDescription className="text-xs">Recent billing activity for your subscription</CardDescription>
         </CardHeader>
         <CardContent>
-          {currentPlan && subscription ? (
-            <div className="space-y-2">
-              {isInTrial && subscription.trialEndsAt ? (
-                <div className="flex items-center justify-between py-2 px-3 rounded-md bg-muted/40 text-sm">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Free trial — {PLAN_META[currentPlan].label}</span>
-                  </div>
-                  <Badge variant="secondary">Trial</Badge>
-                </div>
-              ) : null}
-              {subscription.nextBillingDate ? (
-                <div className="flex items-center justify-between py-2 px-3 rounded-md bg-muted/40 text-sm">
-                  <div className="flex items-center gap-2">
-                    <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Next charge — ${PLAN_META[currentPlan].cost}/month</span>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {format(new Date(subscription.nextBillingDate), "MMM d, yyyy")}
-                  </span>
-                </div>
-              ) : null}
-              <p className="text-xs text-muted-foreground text-center pt-1">
-                Detailed billing receipts are sent to your registered email address.
-              </p>
-            </div>
-          ) : (
+          {billingTransactions.length === 0 ? (
             <div className="text-center py-6 text-muted-foreground">
               <Receipt className="h-8 w-8 mx-auto mb-2 opacity-40" />
               <p className="text-sm">No billing history yet</p>
               <p className="text-xs mt-1">Charges will appear here once your subscription begins.</p>
             </div>
+          ) : (
+            <ScrollArea className="h-[220px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Type</TableHead>
+                    <TableHead className="text-xs">Amount</TableHead>
+                    <TableHead className="text-xs">Description</TableHead>
+                    <TableHead className="text-xs">Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {billingTransactions.map((tx: any) => {
+                    const amt = parseFloat(tx.amount || 0);
+                    const isCredit = amt >= 0;
+                    return (
+                      <TableRow key={tx.id}>
+                        <TableCell>
+                          <Badge variant="outline" className="text-[10px] font-normal">
+                            {tx.transactionType || 'charge'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className={`text-sm font-semibold ${isCredit ? 'text-green-600' : 'text-red-600'}`}>
+                          {isCredit ? '+' : ''}{amt.toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground max-w-[160px] truncate">
+                          {tx.description || '-'}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {tx.createdAt ? format(new Date(tx.createdAt), 'MMM d, yyyy') : '-'}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </ScrollArea>
           )}
         </CardContent>
       </Card>

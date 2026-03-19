@@ -426,7 +426,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           )}
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                           <Button 
                             variant="outline" 
                             size="sm"
@@ -442,6 +442,18 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               disabled={updateStatusMutation.isPending}
                             >
                               {getNextStatusLabel(nextStatus)}
+                            </Button>
+                          )}
+
+                          {order.status === 'READY' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleStatusChange(order.id, 'PREPARING')}
+                              disabled={updateStatusMutation.isPending}
+                            >
+                              <ChefHat className="h-3 w-3 mr-1" />
+                              {t("business.orders.actions.revertToPreparing", "Back to Preparing")}
                             </Button>
                           )}
                           

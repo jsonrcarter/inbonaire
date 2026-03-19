@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, ImageIcon, Trash2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { uploadToFirebase, deleteFromFirebase } from "@/lib/firebase";
 
 interface PhotoGalleryUploadProps {
@@ -59,15 +59,31 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
     if (pendingFiles.length === 0) return;
 
     let successCount = 0;
+    const uploadedUrls: string[] = [];
     for (let i = 0; i < pendingFiles.length; i++) {
       setUploadingIndex(i);
       try {
-        await uploadSingle(pendingFiles[i].file);
+        const url = await uploadSingle(pendingFiles[i].file);
+        uploadedUrls.push(url);
         successCount++;
       } catch (err: any) {
         toast({
           title: t("photoGallery.uploadFailed", "Upload failed"),
           description: err.message,
+          variant: "destructive",
+        });
+      }
+    }
+
+    // Persist the new URLs to the business gallery
+    if (uploadedUrls.length > 0) {
+      try {
+        const newGallery = [...existingPhotos, ...uploadedUrls];
+        await apiRequest("PATCH", `/api/businesses/${businessId}`, { galleryImages: newGallery });
+      } catch (err: any) {
+        toast({
+          title: t("photoGallery.saveFailed", "Save failed"),
+          description: err.message || "Could not save gallery changes.",
           variant: "destructive",
         });
       }

@@ -261,22 +261,24 @@ export default function BusinessAnalyticsPage() {
     const businessName = business?.name || "Business";
     const generatedDate = new Date().toLocaleDateString();
 
-    sections.push([`${businessName} — Financial Report`]);
-    sections.push([`Generated: ${generatedDate}`]);
-    sections.push([`Period: ${financialPeriod === 'this-month' ? 'This Month' : financialPeriod === 'last-month' ? 'Last Month' : financialPeriod === 'this-quarter' ? 'This Quarter' : 'All Time'}`]);
+    const periodLabel = financialPeriod === 'this-month' ? 'This Month' : financialPeriod === 'last-month' ? 'Last Month' : financialPeriod === 'this-quarter' ? 'This Quarter' : 'All Time';
+
+    sections.push([escapeCSV(`${businessName} — Financial Report`)]);
+    sections.push([escapeCSV(`Generated: ${generatedDate}`)]);
+    sections.push([escapeCSV(`Period: ${periodLabel}`)]);
     sections.push([]);
 
-    sections.push(['FINANCIAL SUMMARY']);
-    sections.push(['Metric', 'Amount (USD)']);
-    sections.push(['Gross Sales (subtotal of items)', financialTotals.grossSales.toFixed(2)]);
-    sections.push(['Tax Collected (Bonaire expenditure tax)', financialTotals.taxCollected.toFixed(2)]);
-    sections.push(['Platform Fees Paid', financialTotals.platformFees.toFixed(2)]);
-    sections.push(['Net Earnings', financialTotals.netEarnings.toFixed(2)]);
-    sections.push(['Total Orders (period)', financialOrders.length]);
+    sections.push([escapeCSV('FINANCIAL SUMMARY')]);
+    sections.push([escapeCSV('Metric'), escapeCSV('Amount (USD)')]);
+    sections.push([escapeCSV('Gross Sales (subtotal of items)'), escapeCSV(financialTotals.grossSales.toFixed(2))]);
+    sections.push([escapeCSV('Tax Collected (Bonaire expenditure tax)'), escapeCSV(financialTotals.taxCollected.toFixed(2))]);
+    sections.push([escapeCSV('Platform Fees Paid'), escapeCSV(financialTotals.platformFees.toFixed(2))]);
+    sections.push([escapeCSV('Net Earnings'), escapeCSV(financialTotals.netEarnings.toFixed(2))]);
+    sections.push([escapeCSV('Total Orders (period)'), escapeCSV(financialOrders.length)]);
     sections.push([]);
 
-    sections.push(['MONTHLY TAX SUMMARY']);
-    sections.push(['Month', 'Orders', 'Gross Sales', 'Tax Collected', 'Platform Fees', 'Net Earnings']);
+    sections.push([escapeCSV('MONTHLY TAX SUMMARY')]);
+    sections.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax Collected'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
     monthlyTaxSummary.forEach(row => {
       sections.push([
         escapeCSV(row.month),
@@ -289,8 +291,8 @@ export default function BusinessAnalyticsPage() {
     });
     sections.push([]);
 
-    sections.push(['ORDER TRANSACTIONS (selected period)']);
-    sections.push(['Date', 'Order ID', 'Gross Sales', 'Tax Amount', 'Platform Fee (%)', 'Net Earnings', 'Payment Method', 'Type', 'Items']);
+    sections.push([escapeCSV('ORDER TRANSACTIONS (selected period)')]);
+    sections.push([escapeCSV('Date'), escapeCSV('Order ID'), escapeCSV('Gross Sales'), escapeCSV('Tax Amount'), escapeCSV('Platform Fee (%)'), escapeCSV('Net Earnings'), escapeCSV('Payment Method'), escapeCSV('Type'), escapeCSV('Items')]);
     financialOrders.forEach(order => {
       const { grossSales, taxAmount, feePercent, platformFee, netEarnings } = getOrderFinancials(order);
       sections.push([
@@ -307,8 +309,8 @@ export default function BusinessAnalyticsPage() {
     });
     sections.push([]);
 
-    sections.push(['BOOKINGS']);
-    sections.push(['Date', 'Booking ID', 'Customer', 'Service', 'Status']);
+    sections.push([escapeCSV('BOOKINGS')]);
+    sections.push([escapeCSV('Date'), escapeCSV('Booking ID'), escapeCSV('Customer'), escapeCSV('Service'), escapeCSV('Status')]);
     bookings.forEach(booking => {
       sections.push([
         escapeCSV(new Date(booking.startTime).toLocaleDateString()),
@@ -320,7 +322,7 @@ export default function BusinessAnalyticsPage() {
     });
     sections.push([]);
 
-    sections.push(['NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.']);
+    sections.push([escapeCSV('NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.')]);
 
     const csvContent = sections.map(row => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
