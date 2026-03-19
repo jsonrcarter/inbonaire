@@ -11506,13 +11506,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
-      if (amount > 1000) {
-        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
-      }
-
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
+      }
+
+      const isBusinessAccount = user.role === 'BUSINESS' || user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      const maxTopUp = isBusinessAccount ? 70000 : 35000;
+      if (amount > maxTopUp) {
+        return res.status(400).json({ error: `Maximum top-up amount is $${maxTopUp.toLocaleString()}` });
       }
 
       let vaultId = user.cxpayVaultId;
@@ -11606,13 +11608,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
-      if (amount > 1000) {
-        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
-      }
-
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
+      }
+
+      const isBusinessAccount = user.role === 'BUSINESS' || user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      const maxTopUp = isBusinessAccount ? 70000 : 35000;
+      if (amount > maxTopUp) {
+        return res.status(400).json({ error: `Maximum top-up amount is $${maxTopUp.toLocaleString()}` });
       }
 
       if (user.preferredPaymentMethod !== 'bank') {
@@ -11840,13 +11844,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
-      if (amount > 1000) {
-        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
-      }
-
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
+      }
+
+      const isBusinessAccount = user.role === 'BUSINESS' || user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      const maxTopUp = isBusinessAccount ? 70000 : 35000;
+      if (amount > maxTopUp) {
+        return res.status(400).json({ error: `Maximum top-up amount is $${maxTopUp.toLocaleString()}` });
       }
 
       let newBalance = 0;

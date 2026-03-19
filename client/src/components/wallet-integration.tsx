@@ -75,7 +75,8 @@ export function WalletIntegration({
   const [activeWalletTab, setActiveWalletTab] = useState('overview');
   
   // Quick top-up amounts
-  const quickAmounts = [25, 50, 100, 200];
+  const isBusinessAccount = user?.role === 'BUSINESS' || user?.role === 'MANAGER' || user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const quickAmounts = isBusinessAccount ? [500, 1000, 5000, 10000] : [25, 50, 100, 500];
 
   // Fetch wallet balance
   const { data: walletData, isLoading: isLoadingWallet } = useQuery({
@@ -224,10 +225,12 @@ export function WalletIntegration({
       return;
     }
 
-    if (amount > 1000) {
+    const isBusinessAccount = user?.role === 'BUSINESS' || user?.role === 'MANAGER' || user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+    const maxTopUp = isBusinessAccount ? 70000 : 35000;
+    if (amount > maxTopUp) {
       toast({
         title: "Amount Too Large",
-        description: "Maximum top-up amount is $1,000",
+        description: `Maximum top-up amount is $${maxTopUp.toLocaleString()}`,
         variant: "destructive"
       });
       return;
@@ -450,6 +453,13 @@ export function WalletIntegration({
                     ? "Add funds to your wallet with funds from your linked payment methods"
                     : "How would you like to pay securely?"}
                 </CardDescription>
+                {!isBusinessAccount && (
+                  <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                    <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                      Funds added to your wallet are non-refundable and can only be used for purchases within the inBonaire app.
+                    </p>
+                  </div>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 {isWaitingForBank ? (
