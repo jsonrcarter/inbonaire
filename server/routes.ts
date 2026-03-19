@@ -2837,6 +2837,31 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Dedicated logo update endpoint — minimal DB touch, only updates logoUrl
+  app.patch("/api/businesses/:id/logo", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const { logoUrl } = req.body;
+      if (typeof logoUrl !== 'string') return res.status(400).json({ message: "logoUrl is required and must be a string" });
+
+      // Authorization: must be business owner or admin
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isAdmin && (!businessAccount || businessAccount.businessId !== id)) {
+        return res.status(403).json({ message: "Not authorized to update this business logo" });
+      }
+
+      const updatedBusiness = await storage.updateBusiness(id, { logoUrl });
+      res.json({ id: updatedBusiness.id, logoUrl: updatedBusiness.logoUrl });
+    } catch (error) {
+      console.error("Error updating business logo:", error);
+      res.status(500).json({ message: "Failed to update business logo" });
+    }
+  });
+
   // Deals routes
   app.get("/api/deals", async (req, res) => {
     try {

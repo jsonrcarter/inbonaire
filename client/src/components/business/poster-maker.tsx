@@ -136,8 +136,6 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const [showPaidConfirm, setShowPaidConfirm] = useState(false);
   const [pendingValues, setPendingValues] = useState<PosterFormValues | null>(null);
   const [showInlineTopUp, setShowInlineTopUp] = useState(false);
-  const [topUpAmount, setTopUpAmount] = useState('10');
-  const [isTopUpLoading, setIsTopUpLoading] = useState(false);
   const [generationStep, setGenerationStep] = useState("");
   const [previewTab, setPreviewTab] = useState<"poster" | "card" | "popup">("poster");
 
@@ -458,52 +456,38 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
           )}
           {showInlineTopUp && (
             <div className="border rounded-lg p-3 bg-muted/40 space-y-2">
-              <p className="text-sm font-medium">Add funds to your wallet</p>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">$</span>
-                <Input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={topUpAmount}
-                  onChange={e => setTopUpAmount(e.target.value)}
-                  className="w-28 h-8 text-sm"
-                />
+              <p className="text-sm font-medium flex items-center gap-1.5">
+                <Wallet className="h-4 w-4 text-violet-600" />
+                Top up your inWallet
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Open the inWallet page in a new tab to add funds securely via card or bank transfer. 
+                Once topped up, return here and try again — your balance updates automatically.
+              </p>
+              <div className="flex gap-2">
                 <Button
                   size="sm"
-                  disabled={isTopUpLoading}
-                  onClick={async () => {
-                    const amt = parseFloat(topUpAmount);
-                    if (isNaN(amt) || amt < 1) {
-                      toast({ title: 'Invalid amount', description: 'Enter at least $1', variant: 'destructive' });
-                      return;
-                    }
-                    setIsTopUpLoading(true);
-                    try {
-                      const res = await apiRequest('POST', '/api/wallet/topup', { amount: amt });
-                      if (!res.ok) throw new Error('Top-up failed');
-                      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
-                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
-                      toast({ title: 'Wallet topped up!', description: `$${amt.toFixed(2)} added to your wallet.` });
-                      setShowInlineTopUp(false);
-                    } catch (e: any) {
-                      toast({ title: 'Top-up failed', description: e.message, variant: 'destructive' });
-                    } finally {
-                      setIsTopUpLoading(false);
-                    }
-                  }}
                   className="bg-violet-600 hover:bg-violet-700 text-white"
+                  onClick={() => {
+                    window.open('/wallet', '_blank');
+                    setShowInlineTopUp(false);
+                  }}
                 >
-                  {isTopUpLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Add Funds'}
+                  <ExternalLink className="h-3 w-3 mr-1" />
+                  Open inWallet
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+                    setShowInlineTopUp(false);
+                    toast({ title: 'Balance refreshed', description: 'Your wallet balance has been updated.' });
+                  }}
+                >
+                  Refresh Balance
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setShowInlineTopUp(false)}>Cancel</Button>
-              </div>
-              <div className="flex gap-1">
-                {[5, 10, 20, 50].map(v => (
-                  <Button key={v} size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => setTopUpAmount(String(v))}>
-                    ${v}
-                  </Button>
-                ))}
               </div>
             </div>
           )}

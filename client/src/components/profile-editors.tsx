@@ -1838,8 +1838,9 @@ export function LogoEditor({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await apiRequest("PATCH", `/api/businesses/${businessId}`, { logoUrl });
+      await apiRequest("PATCH", `/api/businesses/${businessId}/logo`, { logoUrl });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
       toast({ title: "Business logo updated" });
       onOpenChange(false);
       onSaved?.();
