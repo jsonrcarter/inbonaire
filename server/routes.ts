@@ -2038,20 +2038,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create menu category
-  app.post("/api/business/menu-categories", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
+  app.post("/api/business/menu-categories", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      const user = req.user!;
 
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
+      // Admins/superadmins can pass businessId directly; owners resolve from their account
+      let businessId: number;
+      if ((user.role === 'ADMIN' || user.role === 'SUPERADMIN') && req.body.businessId) {
+        businessId = parseInt(req.body.businessId);
+        if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      } else {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount) {
+          return res.status(404).json({ message: "Business account not found" });
+        }
+        businessId = businessAccount.businessId;
       }
 
+      const { businessId: _omit, ...categoryData } = req.body;
       const category = await storage.createMenuCategory({
-        ...req.body,
-        businessId: businessAccount.businessId
+        ...categoryData,
+        businessId
       });
 
       res.status(201).json(category);
@@ -2062,22 +2070,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update menu category
-  app.put("/api/business/menu-categories/:id", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
+  app.put("/api/business/menu-categories/:id", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const userId = req.user!.id;
+      const user = req.user!;
       const categoryId = parseInt(req.params.id);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
-      }
 
       const category = await storage.getMenuCategory(categoryId);
-      if (!category || category.businessId !== businessAccount.businessId) {
-        return res.status(404).json({ message: "Category not found" });
+      if (!category) return res.status(404).json({ message: "Category not found" });
+
+      // Admins/superadmins bypass ownership check
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || category.businessId !== businessAccount.businessId) {
+          return res.status(403).json({ message: "You do not own this business" });
+        }
       }
 
       const updatedCategory = await storage.updateMenuCategory(categoryId, req.body);
@@ -2089,22 +2097,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete menu category
-  app.delete("/api/business/menu-categories/:id", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
+  app.delete("/api/business/menu-categories/:id", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const userId = req.user!.id;
+      const user = req.user!;
       const categoryId = parseInt(req.params.id);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
-      }
 
       const category = await storage.getMenuCategory(categoryId);
-      if (!category || category.businessId !== businessAccount.businessId) {
-        return res.status(404).json({ message: "Category not found" });
+      if (!category) return res.status(404).json({ message: "Category not found" });
+
+      // Admins/superadmins bypass ownership check
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || category.businessId !== businessAccount.businessId) {
+          return res.status(403).json({ message: "You do not own this business" });
+        }
       }
 
       await storage.deleteMenuCategory(categoryId);

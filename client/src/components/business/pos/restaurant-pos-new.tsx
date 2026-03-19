@@ -1123,8 +1123,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     },
     onSuccess: (data, variables) => {
       const orderId = data.id;
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       if (orderType === 'dine-in' && selectedTable) {
         generateInviteCodes(orderId);
         setShowInviteDialog(true);
