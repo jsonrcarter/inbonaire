@@ -1181,7 +1181,7 @@
       "addStep": "添加步骤",
       "addStepsDescription": "添加参与者需要完成的步骤。每个步骤将自动生成唯一的二维码。",
       "noStepsYet": "还没有添加步骤",
-      "clickAddStep": "点击"添加步骤"以创建带二维码的挑战步骤",
+      "clickAddStep": "点击「添加步骤」以创建带二维码的挑战步骤",
       "stepDescriptionPlaceholder": "描述参与者在步骤中需要做什么",
       "qrAfterSaving": "保存后将生成二维码"
     },
