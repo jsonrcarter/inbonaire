@@ -69,7 +69,6 @@ import { AdminRoute } from "@/lib/admin-route";
 import { BusinessRoute } from "@/lib/business-route";
 
 // Lazy-loaded pages — each loads only when its route is first visited
-const HomePage = lazy(() => import('@/pages/home-page'));
 const FoodPage = lazy(() => import('@/pages/food-page'));
 const ShoppingPage = lazy(() => import('@/pages/shopping-page'));
 const ServicesPage = lazy(() => import('@/pages/services-page'));
@@ -174,7 +173,7 @@ export default function App() {
                               <Suspense fallback={<AnimatedLoadingScreen />}>
                               <Switch>
                               <Route path="/" component={FoodPage} />
-                              <Route path="/home" component={HomePage} />
+                              <Route path="/home"><Redirect to="/food" /></Route>
                               <Route path="/food" component={FoodPage} />
                               <Route path="/shopping" component={ShoppingPage} />
                               <Route path="/services" component={ServicesPage} />
