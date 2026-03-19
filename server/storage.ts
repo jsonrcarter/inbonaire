@@ -8182,13 +8182,15 @@ export class DatabaseStorage {
       .where(eq(walletHolds.id, id))
       .returning();
 
-    // Create release transaction for audit trail
+    const user = await this.getUser(hold.userId);
+    const currentBalance = user ? parseFloat(user.walletBalance || '0') : 0;
+
     await this.createWalletTransaction({
       userId: hold.userId,
       type: 'RELEASE',
       amount: hold.amount,
-      balanceBefore: '0', // Will be calculated properly in full implementation
-      balanceAfter: '0',
+      balanceBefore: currentBalance.toFixed(2),
+      balanceAfter: currentBalance.toFixed(2),
       description: 'Wallet hold released',
       holdId: id,
       giftId: hold.giftId

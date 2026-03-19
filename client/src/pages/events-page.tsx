@@ -319,7 +319,7 @@ export default function EventsPage() {
 
     // Fetch current wallet balance
     try {
-      const walletResponse = await fetch(`/api/wallet/${user?.id}`, {
+      const walletResponse = await fetch(`/api/wallet/user/${user?.id}`, {
         credentials: 'include'
       });
       const walletData = await walletResponse.json();

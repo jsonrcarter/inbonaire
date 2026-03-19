@@ -671,8 +671,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      if (order.status !== 'COMPLETED') {
-        return res.status(400).json({ message: "Only completed orders can be refunded" });
+      if (order.status === 'REFUNDED') {
+        return res.status(400).json({ message: "This order has already been refunded" });
+      }
+
+      if (order.status !== 'COMPLETED' && order.paymentStatus !== 'PAID') {
+        return res.status(400).json({ message: "Only completed/paid orders can be refunded" });
       }
 
       const user = await storage.getUser(order.userId);
@@ -680,12 +684,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const currentBalance = parseFloat(user.walletBalance || "0");
       const refundAmount = parseFloat(order.totalAmount || "0");
-      const newBalance = (currentBalance + refundAmount).toString();
+      const newBalance = currentBalance + refundAmount;
 
-      await storage.updateUser(user.id, { walletBalance: newBalance });
-      await storage.updateOrder(orderId, { status: 'CANCELLED' }); // Mark as cancelled/refunded
+      await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
+      await storage.updateOrder(orderId, { status: 'REFUNDED', paymentStatus: 'REFUNDED' });
 
-      res.json({ success: true, newBalance });
+      await storage.createWalletTransaction({
+        userId: user.id,
+        type: 'REFUND',
+        amount: refundAmount.toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2),
+        description: `Refund for order #${order.orderNumber || orderId}`
+      });
+
+      res.json({ success: true, newBalance: newBalance.toFixed(2) });
     } catch (error) {
       console.error("Error refunding order:", error);
       res.status(500).json({ message: "Failed to refund order" });
@@ -3626,8 +3639,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const durationDays = deal.durationDays || 1;
       const totalCost = durationDays === 30 ? pricing.specialOfferFlat30 : durationDays * pricing.specialOfferDaily;
 
-      const user = await storage.getUser(req.user!.id);
-      const walletBalance = parseFloat(user?.walletBalance || '0');
+      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
 
       await storage.updateDeal(deal.id, {
         totalCost: totalCost.toString(),
@@ -3638,8 +3650,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
         paymentIntentId: `wallet_preview_${deal.id}`,
         amount: totalCost,
         durationDays,
-        walletBalance,
-        sufficient: walletBalance >= totalCost
+        walletBalance: availableBalance,
+        sufficient: availableBalance >= totalCost
       });
     } catch (error) {
       console.error("Error creating special offer payment preview:", error);
@@ -3673,13 +3685,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const user = await storage.getUser(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance || '0');
-      if (walletBalance < totalCost) {
+      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+      if (availableBalance < totalCost) {
         return res.status(400).json({ 
-          error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${walletBalance.toFixed(2)}.`
+          error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${availableBalance.toFixed(2)} available.`
         });
       }
 
-      // Deduct from wallet
       const newBalance = walletBalance - totalCost;
       await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
@@ -3765,11 +3777,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const totalCost = durationDays * pricePerDay;
 
       if (!isSuperAdmin) {
-        const user = await storage.getUser(req.user!.id);
-        const walletBalance = parseFloat(user?.walletBalance || '0');
-        if (walletBalance < totalCost) {
+        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+        if (availableBalance < totalCost) {
           return res.status(400).json({
-            error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${walletBalance.toFixed(2)}.`
+            error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${availableBalance.toFixed(2)} available.`
           });
         }
       }
@@ -3907,12 +3918,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         let discountAmount = 0;
         if (promoCode.type === 'PERCENTAGE') {
           discountAmount = orderSubtotal * (Number(promoCode.value) / 100);
-          // Apply max discount cap if set
           if (promoCode.maxDiscount && discountAmount > Number(promoCode.maxDiscount)) {
             discountAmount = Number(promoCode.maxDiscount);
           }
         } else {
-          discountAmount = Number(promoCode.value);
+          discountAmount = Math.min(Number(promoCode.value), orderSubtotal);
         }
 
         return res.json({
@@ -3927,11 +3937,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
       }
 
-      // Fallback: Look up deals for this business that match the promo code (legacy support)
       const deals = await storage.getDealsByBusiness(parseInt(businessId));
+      const now = new Date();
       const matchingDeal = deals.find(d => 
         d.isActive !== false && 
         d.discount && 
+        (!d.validUntil || new Date(d.validUntil) >= now) &&
+        (!d.validFrom || new Date(d.validFrom) <= now) &&
         (d.title?.toUpperCase().includes(normalizedCode) || 
          d.discount.toUpperCase().includes(normalizedCode))
       );
@@ -3950,7 +3962,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         discountAmount = orderSubtotal * (percent / 100);
         discountType = 'percent';
       } else {
-        discountAmount = parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0;
+        discountAmount = Math.min(parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0, orderSubtotal);
       }
 
       res.json({
@@ -5879,12 +5891,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ message: "You must join the pool first" });
       }
 
-      // Get user wallet balance
       const user = await storage.getUser(req.user!.id);
+      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
       const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
       const contributionAmount = parseFloat(amount);
 
-      if (walletBalance < contributionAmount) {
+      if (availableBalance < contributionAmount) {
         return res.status(400).json({ message: "Insufficient wallet balance" });
       }
 
@@ -8437,7 +8449,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee;
 
-      // Handle wallet payment validation and deduction
       let walletPaymentProcessed = false;
       if (paymentMethod === 'wallet') {
         const user = await storage.getUser(req.user!.id);
@@ -8446,16 +8457,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         
         const walletBalance = parseFloat(user.walletBalance || '0');
-        if (walletBalance < totalAmount) {
+        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+        if (availableBalance < totalAmount) {
           return res.status(400).json({ 
             error: 'Insufficient wallet balance',
-            currentBalance: walletBalance,
+            currentBalance: availableBalance,
             requiredAmount: totalAmount,
-            shortfall: totalAmount - walletBalance
+            shortfall: totalAmount - availableBalance
           });
         }
         
-        // Deduct from wallet
         const newBalance = walletBalance - totalAmount;
         await storage.updateUser(req.user!.id, { 
           walletBalance: newBalance.toFixed(2) 
@@ -8606,14 +8617,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      const user = await storage.getUser(req.user!.id);
-      const walletBalance = parseFloat(user?.walletBalance || '0');
+      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
       const orderTotal = parseFloat(order.totalAmount || '0');
 
       res.json({
-        walletBalance,
+        walletBalance: availableBalance,
         orderTotal,
-        sufficient: walletBalance >= orderTotal,
+        sufficient: availableBalance >= orderTotal,
         paymentMethod: 'wallet'
       });
     } catch (error) {
@@ -8641,18 +8651,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json({ success: true, order });
       }
 
-      // Check wallet balance
       const user = await storage.getUser(req.user!.id);
-      const walletBalance = parseFloat(user?.walletBalance || '0');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      const walletBalance = parseFloat(user.walletBalance || '0');
+      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
       const orderTotal = parseFloat(order.totalAmount || '0');
 
-      if (walletBalance < orderTotal) {
+      if (availableBalance < orderTotal) {
         return res.status(400).json({
-          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${walletBalance.toFixed(2)}. Please top up your wallet.`
+          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${availableBalance.toFixed(2)} available. Please top up your wallet.`
         });
       }
 
-      // Deduct from wallet
       const newBalance = walletBalance - orderTotal;
       await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
@@ -11249,8 +11261,35 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Wallet Balance API
-  app.get('/api/wallet/:userId', authMiddleware, async (req, res) => {
+  app.get('/api/wallet/balance', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const user = await storage.getUser(userId);
+      const availableBalance = await storage.getUserAvailableBalance(userId);
+      const activeHolds = await storage.getActiveWalletHolds(userId);
+
+      const totalBalance = parseFloat(user?.walletBalance || '0') || 0;
+      const heldAmount = activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0);
+
+      res.json({
+        balance: totalBalance,
+        totalBalance,
+        availableBalance: availableBalance || 0,
+        heldAmount,
+        activeHolds,
+        hasAutoTopUp: !!(user as any)?.autoTopUpEnabled
+      });
+    } catch (error) {
+      console.error('Get wallet balance error:', error);
+      res.status(500).json({ error: 'Failed to get wallet balance' });
+    }
+  });
+
+  app.get('/api/wallet/user/:userId', authMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       
@@ -11343,6 +11382,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
+      if (amount > 1000) {
+        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
+      }
+
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
@@ -11429,12 +11472,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
+      if (amount > 1000) {
+        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
+      }
+
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      // Set preferred method on first use
       if (user.preferredPaymentMethod !== 'bank') {
         await storage.updateUser(userId, { preferredPaymentMethod: 'bank' });
       }
@@ -12935,34 +12981,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get user's available wallet balance
-  app.get('/api/wallet/balance', authMiddleware, async (req, res) => {
-    try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-
-      const user = await storage.getUser(userId);
-      const availableBalance = await storage.getUserAvailableBalance(userId);
-      const activeHolds = await storage.getActiveWalletHolds(userId);
-
-      const totalBalance = parseFloat(user?.walletBalance || '0') || 0;
-      const heldAmount = activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0);
-
-      res.json({
-        balance: totalBalance,
-        totalBalance,
-        availableBalance: availableBalance || 0,
-        heldAmount,
-        activeHolds,
-        hasAutoTopUp: !!(user as any)?.autoTopUpEnabled
-      });
-    } catch (error) {
-      console.error('Get wallet balance error:', error);
-      res.status(500).json({ error: 'Failed to get wallet balance' });
-    }
-  });
 
   // Get user's friends for recipient selection
   app.get('/api/friends', authMiddleware, async (req, res) => {

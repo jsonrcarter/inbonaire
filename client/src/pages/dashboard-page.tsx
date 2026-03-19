@@ -347,7 +347,7 @@ export default function DashboardPage() {
       return res.json();
     },
     onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: [`/api/wallet/${user?.id}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/wallet/user/${user?.id}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/wallet/transactions/${user?.id}`] });
       setShowWithdrawDialog(false);
       setWithdrawAmount("");

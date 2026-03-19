@@ -46,3 +46,10 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **CXPay**: Card payments, wallet top-ups, subscriptions, POS card terminals, and Cybersource REST API integration for payment processing.
 -   **Sentoo**: Local bank-to-bank payments and POS SoftPOS.
 -   **jsPDF**: Client-side PDF generation for financial reports and pricing guides.
+
+## Payment System Notes
+-   **Wallet Balance Checks**: All wallet deduction points use `getUserAvailableBalance()` which subtracts active wallet holds from the total balance. This prevents spending frozen/held funds.
+-   **Refund Protection**: The refund endpoint prevents double refunds (checks for `REFUNDED` status) and creates a wallet transaction record for audit trails.
+-   **Discount Caps**: Fixed-amount discounts are capped at the order subtotal to prevent negative totals. Legacy deal fallback also validates expiry dates.
+-   **Top-Up Limits**: Both card and bank top-ups enforce a $1,000 maximum.
+-   **Route Ordering**: `/api/wallet/balance` is registered before `/api/wallet/user/:userId` to prevent Express route shadowing. The user-specific wallet route uses `/api/wallet/user/:userId` (not `/api/wallet/:userId`).
