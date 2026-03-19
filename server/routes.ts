@@ -8449,7 +8449,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -8498,6 +8498,58 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const taxRate = business?.type === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * taxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
+
+      let promoDiscountAmount = 0;
+      let validatedPromoCodeId: number | null = null;
+      if (promoCodeId && promoCodeStr) {
+        const promoCode = await storage.getPromoCodeById(promoCodeId);
+        if (promoCode && promoCode.isActive && promoCode.code.toUpperCase() === String(promoCodeStr).toUpperCase()) {
+          const now = new Date();
+          const validFrom = promoCode.validFrom ? new Date(promoCode.validFrom) : null;
+          const validUntil = promoCode.validUntil ? new Date(promoCode.validUntil) : null;
+          const withinDates = (!validFrom || validFrom <= now) && (!validUntil || validUntil >= now);
+          const withinUsageLimit = !promoCode.usageLimit || promoCode.usageCount < promoCode.usageLimit;
+          const matchesBusiness = !promoCode.businessId || promoCode.businessId === businessId;
+          const meetsMinOrder = !promoCode.minOrderAmount || subtotal >= Number(promoCode.minOrderAmount);
+
+          let withinPerUserLimit = true;
+          if (promoCode.perUserLimit) {
+            const userUsageCount = await storage.getPromoCodeUserUsageCount(promoCode.id, req.user!.id);
+            if (userUsageCount >= promoCode.perUserLimit) {
+              withinPerUserLimit = false;
+            }
+          }
+
+          if (withinDates && withinUsageLimit && matchesBusiness && meetsMinOrder && withinPerUserLimit) {
+            if (promoCode.type === 'PERCENTAGE') {
+              promoDiscountAmount = subtotal * (Number(promoCode.value) / 100);
+              if (promoCode.maxDiscount && promoDiscountAmount > Number(promoCode.maxDiscount)) {
+                promoDiscountAmount = Number(promoCode.maxDiscount);
+              }
+            } else {
+              promoDiscountAmount = Math.min(Number(promoCode.value), subtotal);
+            }
+            validatedPromoCodeId = promoCode.id;
+          }
+        }
+      } else if (promoDealId && promoCodeStr) {
+        const deals = await storage.getDealsByBusiness(businessId);
+        const deal = deals.find((d: any) => d.id === promoDealId && d.isActive !== false);
+        if (deal && deal.discount) {
+          const now = new Date();
+          const validUntil = deal.validUntil ? new Date(deal.validUntil) : null;
+          const validFrom = deal.validFrom ? new Date(deal.validFrom) : null;
+          if ((!validUntil || validUntil >= now) && (!validFrom || validFrom <= now)) {
+            const discountStr = deal.discount || '';
+            if (discountStr.includes('%')) {
+              const percent = parseFloat(discountStr.replace(/[^0-9.]/g, ''));
+              promoDiscountAmount = subtotal * (percent / 100);
+            } else {
+              promoDiscountAmount = Math.min(parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0, subtotal);
+            }
+          }
+        }
+      }
       
       // Calculate fees using tiered pricing model
       const isInPersonPayment = paymentMethod === 'cash';
@@ -8516,7 +8568,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         transactionFee = 0;
       }
       
-      const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee;
+      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount);
 
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
@@ -8678,6 +8730,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
             });
             addedUserIds.add(member.linkedUserId);
           }
+        }
+      }
+
+      if (validatedPromoCodeId && promoDiscountAmount > 0) {
+        try {
+          await storage.incrementPromoCodeUsage(validatedPromoCodeId);
+          await storage.recordPromoCodeUsage({
+            promoCodeId: validatedPromoCodeId,
+            userId: req.user!.id,
+            orderId: order.id,
+            discountApplied: promoDiscountAmount.toFixed(2)
+          });
+        } catch (promoErr) {
+          logger.warn('Failed to record promo code usage:', promoErr);
         }
       }
 

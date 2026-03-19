@@ -232,7 +232,8 @@ export function CheckoutWizard({
     discountAmount: number;
     discountType: string;
     message: string;
-    promoCodeId?: number; // For usage tracking on order placement
+    promoCodeId?: number;
+    dealId?: number;
   } | null>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -431,7 +432,8 @@ export function CheckoutWizard({
           discountAmount: result.discountAmount,
           discountType: result.discountType,
           message: result.message,
-          promoCodeId: result.promoCodeId // Store for usage tracking
+          promoCodeId: result.promoCodeId,
+          dealId: result.dealId
         });
         setPromoError(null);
         setPromoCode('');
@@ -819,7 +821,10 @@ export function CheckoutWizard({
           isGift: true,
           giftRecipientId: giftRecipient?.id,
           giftRecipientName: giftRecipient?.displayName || recipientName,
-          giftMessage: giftMessage
+          giftMessage: giftMessage,
+          promoCodeId: promoCodeApplied?.promoCodeId,
+          promoDealId: promoCodeApplied?.dealId,
+          promoCodeStr: promoCodeApplied?.code
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);
@@ -851,7 +856,10 @@ export function CheckoutWizard({
             paymentMethod: m.paymentMethod
           })) : undefined,
           isGroupOrder: false,
-          priority: 'NORMAL'
+          priority: 'NORMAL',
+          promoCodeId: promoCodeApplied?.promoCodeId,
+          promoDealId: promoCodeApplied?.dealId,
+          promoCodeStr: promoCodeApplied?.code
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);

@@ -199,6 +199,7 @@ export const useCartStore = create<CartStore>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         items: state.items,
+        currentBusinessId: state.currentBusinessId,
         hasActivePoolPayment: state.hasActivePoolPayment
       }),
     }
