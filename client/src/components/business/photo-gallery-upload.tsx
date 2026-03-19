@@ -113,7 +113,9 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
         const err = await response.json();
         throw new Error(err.message || "Delete failed");
       }
-      await deleteFromFirebase(imageUrl).catch(() => {});
+      await deleteFromFirebase(imageUrl).catch((err) => {
+        console.warn('[Gallery] Firebase storage delete failed (orphan may remain):', err?.message || err);
+      });
       return response.json();
     },
     onSuccess: () => {

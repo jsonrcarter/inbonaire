@@ -433,7 +433,10 @@ export function SubscriptionManagementTab({ businessId }: Props) {
                 : ""}
             </DialogDescription>
           </DialogHeader>
-          {confirmDialog.action === "switch" && confirmDialog.targetPlan && currentPlan && DOWNGRADE_LOST_FEATURES[currentPlan] && (
+          {confirmDialog.action === "switch" && confirmDialog.targetPlan && currentPlan && 
+           confirmDialog.targetPlan !== currentPlan &&
+           DOWNGRADE_LOST_FEATURES[currentPlan] && 
+           !DOWNGRADE_LOST_FEATURES[confirmDialog.targetPlan] && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4">
               <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-medium text-sm mb-2">
                 <AlertTriangle className="h-4 w-4" />
