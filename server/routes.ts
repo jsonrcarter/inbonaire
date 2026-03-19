@@ -8518,15 +8518,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee;
 
+      const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+      const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
+
       let walletPaymentProcessed = false;
+      let order: any;
+
       if (paymentMethod === 'wallet') {
-        await db.transaction(async (tx) => {
+        order = await db.transaction(async (tx) => {
           const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
           if (!lockedUser) throw new Error('USER_NOT_FOUND');
 
+          const activeHoldRows = await tx.select().from(walletHolds)
+            .where(and(eq(walletHolds.userId, req.user!.id), eq(walletHolds.status, 'ACTIVE')));
+          const totalHeld = activeHoldRows.reduce((s: number, h: any) => s + parseFloat(h.amount || '0'), 0);
+
           const walletBalance = parseFloat(lockedUser.walletBalance || '0');
-          if (walletBalance < totalAmount) {
-            throw new Error(`INSUFFICIENT_BALANCE:${walletBalance}`);
+          const availableBalance = walletBalance - totalHeld;
+          if (availableBalance < totalAmount) {
+            throw new Error(`INSUFFICIENT_BALANCE:${availableBalance}`);
           }
 
           const newBalance = walletBalance - totalAmount;
@@ -8543,40 +8553,57 @@ The poster must be print-ready and commercially polished. Do not include any spe
             balanceAfter: newBalance.toFixed(2),
             createdAt: new Date()
           });
+
+          const [createdOrder] = await tx.insert(newOrders).values({
+            userId: req.user!.id,
+            businessId,
+            orderNumber,
+            serviceType: serviceType as any,
+            subtotal: subtotal.toFixed(2),
+            taxAmount: taxAmount.toFixed(2),
+            deliveryFee: deliveryFee.toFixed(2),
+            transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
+            totalAmount: totalAmount.toFixed(2),
+            paymentMethod: paymentMethod || 'wallet',
+            specialInstructions,
+            deliveryAddress,
+            isGroupOrder: !!isGroupOrder,
+            groupOrderToken,
+            maxGroupSize: maxGroupSize || 10,
+            isRush: priority === 'RUSH',
+            tableId: tableId || null,
+            status: 'PENDING',
+            paymentStatus: 'PAID',
+            items: items
+          } as any).returning();
+
+          return createdOrder;
         });
-        
         walletPaymentProcessed = true;
+      } else {
+        const orderData = {
+          userId: req.user!.id,
+          businessId,
+          orderNumber,
+          serviceType,
+          subtotal: subtotal.toFixed(2),
+          taxAmount: taxAmount.toFixed(2),
+          deliveryFee: deliveryFee.toFixed(2),
+          transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
+          totalAmount: totalAmount.toFixed(2),
+          paymentMethod: paymentMethod || 'wallet',
+          specialInstructions,
+          deliveryAddress,
+          isGroupOrder: !!isGroupOrder,
+          groupOrderToken,
+          maxGroupSize: maxGroupSize || 10,
+          isRush: priority === 'RUSH',
+          tableId: tableId || null,
+          status: 'PENDING',
+          paymentStatus: 'PENDING'
+        };
+        order = await storage.createOrder(orderData);
       }
-
-      // Generate unique order number
-      const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-      
-      // Generate group order token if it's a group order
-      const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
-
-      const orderData = {
-        userId: req.user!.id,
-        businessId,
-        orderNumber,
-        serviceType,
-        subtotal: subtotal.toFixed(2),
-        taxAmount: taxAmount.toFixed(2),
-        deliveryFee: deliveryFee.toFixed(2),
-        transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
-        totalAmount: totalAmount.toFixed(2),
-        paymentMethod: paymentMethod || 'wallet',
-        specialInstructions,
-        deliveryAddress,
-        isGroupOrder: !!isGroupOrder,
-        groupOrderToken,
-        maxGroupSize: maxGroupSize || 10,
-        isRush: priority === 'RUSH',
-        tableId: tableId || null,
-        status: 'PENDING',
-        paymentStatus: walletPaymentProcessed ? 'PAID' : 'PENDING'
-      };
-
-      const order = await storage.createOrder(orderData);
       
       // Create order items and track order counts for Popular tag
       for (const item of items) {
