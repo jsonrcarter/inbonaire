@@ -20,8 +20,21 @@ import {
   Package,
   AlertTriangle,
   Info,
+  XCircle,
+  Receipt,
 } from "lucide-react";
 import { format } from "date-fns";
+
+const DOWNGRADE_LOST_FEATURES: Record<string, string[]> = {
+  INBONAIRE_TEAMS: [
+    "Point-of-sale (POS) order management",
+    "Staff clock-in/out QR codes & time tracking",
+    "Employee schedule management",
+    "Real-time order status updates for customers",
+    "Inventory management",
+    "inBonaire Teams portal access for staff",
+  ],
+};
 
 interface SubscriptionDetails {
   subscriptionType: "BUSINESS_ACCOUNT" | "INBONAIRE_TEAMS" | "HAPPY_HOUR_CLUB" | null;
@@ -310,6 +323,52 @@ export function SubscriptionManagementTab({ businessId }: Props) {
         </CardContent>
       </Card>
 
+      {/* Billing History Section */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Receipt className="h-4 w-4" />
+            Billing History
+          </CardTitle>
+          <CardDescription className="text-xs">Recent billing activity for your subscription</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {currentPlan && subscription ? (
+            <div className="space-y-2">
+              {isInTrial && subscription.trialEndsAt ? (
+                <div className="flex items-center justify-between py-2 px-3 rounded-md bg-muted/40 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>Free trial — {PLAN_META[currentPlan].label}</span>
+                  </div>
+                  <Badge variant="secondary">Trial</Badge>
+                </div>
+              ) : null}
+              {subscription.nextBillingDate ? (
+                <div className="flex items-center justify-between py-2 px-3 rounded-md bg-muted/40 text-sm">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>Next charge — ${PLAN_META[currentPlan].cost}/month</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {format(new Date(subscription.nextBillingDate), "MMM d, yyyy")}
+                  </span>
+                </div>
+              ) : null}
+              <p className="text-xs text-muted-foreground text-center pt-1">
+                Detailed billing receipts are sent to your registered email address.
+              </p>
+            </div>
+          ) : (
+            <div className="text-center py-6 text-muted-foreground">
+              <Receipt className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No billing history yet</p>
+              <p className="text-xs mt-1">Charges will appear here once your subscription begins.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Cancel Section */}
       {currentPlan && isActive && (
         <Card className="border-destructive/30">
@@ -337,7 +396,7 @@ export function SubscriptionManagementTab({ businessId }: Props) {
 
       {/* Confirm Dialog */}
       <Dialog open={confirmDialog.open} onOpenChange={(v) => !isPending && setConfirmDialog((d) => ({ ...d, open: v }))}>
-        <DialogContent className="sm:max-w-[420px]">
+        <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
             <DialogTitle>
               {confirmDialog.action === "cancel" ? "Cancel Subscription?" : `Switch to ${confirmDialog.targetPlan ? PLAN_META[confirmDialog.targetPlan].label : ""}?`}
@@ -346,17 +405,38 @@ export function SubscriptionManagementTab({ businessId }: Props) {
               {confirmDialog.action === "cancel"
                 ? "Your subscription will remain active until the end of your current billing period, then your listing and features will be deactivated."
                 : confirmDialog.targetPlan
-                ? `You will be switched to the ${PLAN_META[confirmDialog.targetPlan].label} plan ($${PLAN_META[confirmDialog.targetPlan].cost}/month). This takes effect immediately and your next billing date will be updated.`
+                ? `You will be switched to the ${PLAN_META[confirmDialog.targetPlan].label} plan ($${PLAN_META[confirmDialog.targetPlan].cost}/month). This takes effect immediately.`
                 : ""}
             </DialogDescription>
           </DialogHeader>
+          {confirmDialog.action === "switch" && confirmDialog.targetPlan && currentPlan && DOWNGRADE_LOST_FEATURES[currentPlan] && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4">
+              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-medium text-sm mb-2">
+                <AlertTriangle className="h-4 w-4" />
+                Features you will lose access to:
+              </div>
+              <ul className="space-y-1">
+                {DOWNGRADE_LOST_FEATURES[currentPlan].map((feature) => (
+                  <li key={feature} className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+                    <XCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <Separator />
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirmDialog((d) => ({ ...d, open: false }))} disabled={isPending}>
               Keep Current Plan
             </Button>
             <Button
-              variant={confirmDialog.action === "cancel" ? "destructive" : "default"}
+              variant={
+                confirmDialog.action === "cancel" ||
+                (confirmDialog.action === "switch" && !!currentPlan && !!DOWNGRADE_LOST_FEATURES[currentPlan])
+                  ? "destructive"
+                  : "default"
+              }
               onClick={handleConfirm}
               disabled={isPending}
             >

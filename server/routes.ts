@@ -17845,16 +17845,37 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Helper function to generate deterministic clock QR codes with 25-day rotation
+  // Per-business QR rotation offsets (in-memory, resets on server restart)
+  const clockQrOffsets = new Map<number, number>();
+
   function generateDeterministicClockQR(businessId: number, type: 'CLOCK_IN' | 'CLOCK_OUT'): string {
     const now = new Date();
     const startOfYear = new Date(now.getFullYear(), 0, 1);
     const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
-    const cycleNumber = Math.floor(dayOfYear / 25); // Rotates every 25 days
+    const baseCycle = Math.floor(dayOfYear / 25); // Rotates every 25 days
+    const offset = clockQrOffsets.get(businessId) || 0;
+    const cycleNumber = baseCycle + offset;
     const year = now.getFullYear();
     
     // Create deterministic token: INBONAIRE-{TYPE}-{BUSINESS_ID}-{YEAR}-{CYCLE}
     return `INBONAIRE-${type}-${businessId}-${year}-${cycleNumber}`;
   }
+
+  // Force-regenerate clock QR codes for a business (increments rotation offset)
+  app.post('/api/business/clock-qr/regenerate', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      const current = clockQrOffsets.get(business.id) || 0;
+      clockQrOffsets.set(business.id, current + 1);
+      res.json({ success: true, message: 'QR codes regenerated' });
+    } catch (error: any) {
+      logger.error('Error regenerating clock QR:', error);
+      res.status(500).json({ error: 'Failed to regenerate QR codes' });
+    }
+  });
 
   // Get permanent clock-in and clock-out QR codes for business (always available, no generation needed)
   app.get('/api/business/clock-qr', authMiddleware, async (req, res) => {

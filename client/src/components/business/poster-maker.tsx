@@ -438,19 +438,44 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
               You've used all {freeLimit} free generations this month. This generation will cost <strong>${pricePerGen.toFixed(2)}</strong> from your inWallet balance.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/40">
+            <div className="flex items-center gap-2 text-sm">
+              <Wallet className="h-4 w-4 text-violet-500" />
+              <span className="font-medium">inWallet Balance</span>
+            </div>
+            <span className={cn("text-sm font-semibold", walletBalance >= pricePerGen ? "text-green-600 dark:text-green-400" : "text-red-500")}>
+              ${walletBalance.toFixed(2)}
+            </span>
+          </div>
+          {walletBalance < pricePerGen && (
+            <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Insufficient balance. Add funds to your inWallet to continue.</span>
+            </div>
+          )}
+          <DialogFooter className="gap-2 flex-col sm:flex-row">
             <Button variant="outline" onClick={() => { setShowPaidConfirm(false); setPendingValues(null); }}>
               Cancel
             </Button>
-            <Button onClick={() => {
-              setShowPaidConfirm(false);
-              if (pendingValues) {
-                doGenerate(pendingValues);
-                setPendingValues(null);
-              }
-            }}>
-              Generate for ${pricePerGen.toFixed(2)}
-            </Button>
+            {walletBalance < pricePerGen ? (
+              <Button
+                onClick={() => { setShowPaidConfirm(false); setPendingValues(null); navigate("/wallet"); }}
+                className="bg-violet-600 hover:bg-violet-700"
+              >
+                <Wallet className="h-4 w-4 mr-2" />
+                Top Up Wallet
+              </Button>
+            ) : (
+              <Button onClick={() => {
+                setShowPaidConfirm(false);
+                if (pendingValues) {
+                  doGenerate(pendingValues);
+                  setPendingValues(null);
+                }
+              }}>
+                Generate for ${pricePerGen.toFixed(2)}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1157,9 +1182,14 @@ function PostAdPricingSection({
         )}
 
         {!canAffordPost && (
-          <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Insufficient balance. Please add funds to your inWallet to continue.</span>
+          <div className="flex items-center justify-between gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
+            <div className="flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Insufficient balance. Add funds to continue.</span>
+            </div>
+            <a href="/wallet" className="shrink-0 underline font-semibold text-destructive hover:text-destructive/80">
+              Top Up
+            </a>
           </div>
         )}
       </div>

@@ -124,6 +124,26 @@ export async function uploadToFirebase(file: File, path: string): Promise<string
   return await getDownloadURL(storageRef);
 }
 
+// Delete a file from Firebase Storage by its download URL or storage path
+export async function deleteFromFirebase(urlOrPath: string): Promise<void> {
+  if (!storage) return;
+  try {
+    let storageRef;
+    if (urlOrPath.startsWith('http')) {
+      const url = new URL(urlOrPath);
+      const pathMatch = url.pathname.match(/\/o\/(.+?)(\?|$)/);
+      if (!pathMatch) return;
+      const decodedPath = decodeURIComponent(pathMatch[1]);
+      storageRef = ref(storage, decodedPath);
+    } else {
+      storageRef = ref(storage, urlOrPath);
+    }
+    await deleteObject(storageRef);
+  } catch (e) {
+    console.warn("Firebase delete failed (may already be gone):", e);
+  }
+}
+
 export { auth, db, storage, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment, ref, uploadBytes, getDownloadURL, deleteObject };
 
 // Password reset function

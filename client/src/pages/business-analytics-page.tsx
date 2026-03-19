@@ -22,7 +22,7 @@ import { PieChart, Pie, Cell, AreaChart, Area } from "recharts";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { getPlatformFeePercent } from "@shared/pricing";
 
-const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+const COLORS = ['#8884d8', '#82ca9d', '#f97316', '#ff8042', '#0088FE', '#00C49F', '#a855f7', '#ef4444'];
 
 const generateSalesByItem = (orders: any[] = []) => {
   const itemSales: Record<string, { name: string; quantity: number; revenue: number }> = {};

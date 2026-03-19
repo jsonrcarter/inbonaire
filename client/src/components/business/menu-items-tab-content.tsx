@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { queryClient, apiRequest } from '@/lib/queryClient';
+import { uploadToFirebase } from '@/lib/firebase';
 import { 
   Search, 
   Plus, 
@@ -302,27 +303,22 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     }
   };
 
+  const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+
   const uploadImage = async (): Promise<string | null> => {
     if (!imageFile) return null;
-    
+
+    if (imageFile.size > MAX_IMAGE_SIZE) {
+      toast({ title: t('common.error', 'Error'), description: t('business.menu.fileTooLarge', 'Image must be under 5MB'), variant: "destructive" });
+      return null;
+    }
+
     setIsUploadingImage(true);
-    const formData = new FormData();
-    formData.append('file', imageFile);
-    formData.append('businessId', businessAccount?.id?.toString() || '');
-
     try {
-      const response = await fetch('/api/upload/menu-item', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        throw new Error('Upload failed');
-      }
-
-      const data = await response.json();
-      return data.url;
+      const ext = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `menu-items/${businessAccount?.id ?? 0}-${Date.now()}.${ext}`;
+      const url = await uploadToFirebase(imageFile, path);
+      return url;
     } catch (error) {
       console.error('Image upload error:', error);
       toast({ title: t('common.error', 'Error'), description: t('business.menu.uploadFailed', 'Failed to upload image'), variant: "destructive" });

@@ -144,6 +144,18 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     queryKey: ["/api/business/clock-qr"],
   });
 
+  const regenerateQrMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/business/clock-qr/regenerate", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/clock-qr"] });
+      toast({ title: "QR codes regenerated", description: "New codes are now active for your staff." });
+    },
+    onError: (error: any) => toast({ title: error.message || "Failed to regenerate QR codes", variant: "destructive" }),
+  });
+
   const addEmployeeMutation = useMutation({
     mutationFn: async (data: typeof newEmployeeData) => {
       const res = await apiRequest("POST", `/api/business/${effectiveBusinessId}/employees`, data);
@@ -279,18 +291,36 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
       {activeSection === "clock" && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <QrCode className="h-5 w-5" />
-              Staff Clock In/Out QR Codes
-            </CardTitle>
-            <CardDescription>
-              Display these QR codes for employees to scan when clocking in or out.
-              {clockQr && (
-                <span className="block mt-1 text-xs">
-                  Codes rotate automatically every {clockQr.rotationCycle} days. Next rotation in {clockQr.daysUntilRotation} days.
-                </span>
-              )}
-            </CardDescription>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <QrCode className="h-5 w-5" />
+                  Staff Clock In/Out QR Codes
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Display these QR codes for employees to scan when clocking in or out.
+                  {clockQr && (
+                    <span className="block mt-1 text-xs">
+                      Codes rotate automatically every {clockQr.rotationCycle} days. Next rotation in {clockQr.daysUntilRotation} days.
+                    </span>
+                  )}
+                </CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5"
+                onClick={() => regenerateQrMutation.mutate()}
+                disabled={regenerateQrMutation.isPending}
+              >
+                {regenerateQrMutation.isPending ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Regenerate Now
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {clockQr ? (

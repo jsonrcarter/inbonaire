@@ -255,9 +255,10 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
   };
 
   const addRequirement = () => {
-    if (newRequirement) {
+    const trimmed = newRequirement.trim();
+    if (trimmed) {
       const currentRequirements = form.getValues("requirements");
-      form.setValue("requirements", [...currentRequirements, newRequirement]);
+      form.setValue("requirements", [...currentRequirements, trimmed]);
       setNewRequirement("");
     }
   };
@@ -268,9 +269,10 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
   };
 
   const addEquipment = () => {
-    if (newEquipment) {
+    const trimmed = newEquipment.trim();
+    if (trimmed) {
       const currentEquipment = form.getValues("equipment");
-      form.setValue("equipment", [...currentEquipment, newEquipment]);
+      form.setValue("equipment", [...currentEquipment, trimmed]);
       setNewEquipment("");
     }
   };

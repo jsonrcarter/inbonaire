@@ -8,7 +8,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, ImageIcon, Trash2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { queryClient } from "@/lib/queryClient";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToFirebase, deleteFromFirebase } from "@/lib/firebase";
 
 interface PhotoGalleryUploadProps {
   businessId: number;
@@ -26,9 +26,20 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
 
   const existingPhotos: string[] = (business?.galleryImages as string[]) || [];
 
+  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    files.forEach(file => {
+    const oversized = files.filter(f => f.size > MAX_FILE_SIZE);
+    if (oversized.length > 0) {
+      toast({
+        title: t("photoGallery.fileTooLarge", "File too large"),
+        description: `${oversized.map(f => f.name).join(", ")} exceed${oversized.length === 1 ? 's' : ''} the 5MB limit.`,
+        variant: "destructive",
+      });
+    }
+    const validFiles = files.filter(f => f.size <= MAX_FILE_SIZE);
+    validFiles.forEach(file => {
       const reader = new FileReader();
       reader.onloadend = () => {
         setPendingFiles(prev => [...prev, { preview: reader.result as string, file }]);
@@ -86,6 +97,7 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
         const err = await response.json();
         throw new Error(err.message || "Delete failed");
       }
+      await deleteFromFirebase(imageUrl).catch(() => {});
       return response.json();
     },
     onSuccess: () => {
