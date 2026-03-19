@@ -689,8 +689,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "This order has already been refunded" });
       }
 
-      if (order.status !== 'COMPLETED' && order.paymentStatus !== 'PAID') {
-        return res.status(400).json({ message: "Only completed/paid orders can be refunded" });
+      if (order.paymentStatus !== 'PAID') {
+        return res.status(400).json({ message: "Only paid orders can be refunded" });
       }
 
       const refundAmount = parseFloat(order.totalAmount || "0");
@@ -8735,13 +8735,17 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
       const merchantAmount = orderSubtotal - platformFee;
 
+      const activeHolds = await storage.getActiveWalletHolds(req.user!.id);
+      const totalHeld = activeHolds.reduce((sum: number, h: any) => sum + parseFloat(h.amount || '0'), 0);
+
       await db.transaction(async (tx) => {
         const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
         if (!lockedUser) throw new Error('User not found');
 
         const walletBalance = parseFloat(lockedUser.walletBalance || '0');
-        if (walletBalance < orderTotal) {
-          throw new Error(`INSUFFICIENT_BALANCE:${walletBalance}`);
+        const availableBalance = walletBalance - totalHeld;
+        if (availableBalance < orderTotal) {
+          throw new Error(`INSUFFICIENT_BALANCE:${availableBalance}:${orderTotal}`);
         }
 
         const newBalance = walletBalance - orderTotal;
@@ -8782,9 +8786,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
     } catch (error: any) {
       if (error?.message?.startsWith('INSUFFICIENT_BALANCE:')) {
-        const balance = error.message.split(':')[1];
+        const parts = error.message.split(':');
+        const balance = parts[1];
+        const needed = parts[2];
         return res.status(400).json({
-          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${parseFloat(balance).toFixed(2)} available. Please top up your wallet.`
+          error: `Insufficient wallet balance. You need $${parseFloat(needed).toFixed(2)} but have $${parseFloat(balance).toFixed(2)} available. Please top up your wallet.`
         });
       }
       logger.error('Error confirming order payment:', error);
