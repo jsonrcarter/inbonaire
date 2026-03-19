@@ -8534,18 +8534,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         
         const newBalance = walletBalance - totalAmount;
-        await storage.updateUser(req.user!.id, { 
-          walletBalance: newBalance.toFixed(2) 
-        });
-        
-        // Log wallet transaction
-        await storage.createWalletTransaction({
-          userId: req.user!.id,
-          type: 'PAYMENT',
-          amount: (-totalAmount).toFixed(2),
-          description: `Order payment - ${businessId}`,
-          balanceBefore: walletBalance.toFixed(2),
-          balanceAfter: newBalance.toFixed(2)
+        await db.transaction(async (tx) => {
+          await tx.update(users)
+            .set({ walletBalance: newBalance.toFixed(2) })
+            .where(eq(users.id, req.user!.id));
+
+          await tx.insert(walletTransactions).values({
+            userId: req.user!.id,
+            type: 'PAYMENT',
+            amount: totalAmount.toFixed(2),
+            description: `Order payment - ${businessId}`,
+            balanceBefore: walletBalance.toFixed(2),
+            balanceAfter: newBalance.toFixed(2),
+            createdAt: new Date()
+          });
         });
         
         walletPaymentProcessed = true;

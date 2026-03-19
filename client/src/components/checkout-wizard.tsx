@@ -354,8 +354,8 @@ export function CheckoutWizard({
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
-    return calculateTransactionFee(subtotal + tipAmount + bookingFee - discountAmount);
-  }, [subtotal, tipAmount, bookingFee, discountAmount, isBusinessPOS]);
+    return calculateTransactionFee(subtotal);
+  }, [subtotal, isBusinessPOS]);
   
   const total = useMemo(() => 
     Math.max(0, subtotal + tipAmount + bookingFee + transactionFee + taxAmount - discountAmount),
