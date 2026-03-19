@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -685,7 +685,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      if (order.status === 'REFUNDED') {
+      if (order.paymentStatus === 'REFUNDED') {
         return res.status(400).json({ message: "This order has already been refunded" });
       }
 
@@ -700,16 +700,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const refundAmount = parseFloat(order.totalAmount || "0");
       const newBalance = currentBalance + refundAmount;
 
-      await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
-      await storage.updateOrder(orderId, { status: 'REFUNDED', paymentStatus: 'REFUNDED' });
+      await db.transaction(async (tx) => {
+        await tx.update(users)
+          .set({ walletBalance: newBalance.toFixed(2) })
+          .where(eq(users.id, user.id));
 
-      await storage.createWalletTransaction({
-        userId: user.id,
-        type: 'REFUND',
-        amount: refundAmount.toFixed(2),
-        balanceBefore: currentBalance.toFixed(2),
-        balanceAfter: newBalance.toFixed(2),
-        description: `Refund for order #${order.orderNumber || orderId}`
+        await tx.update(newOrders)
+          .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })
+          .where(eq(newOrders.id, orderId));
+
+        await tx.insert(walletTransactions).values({
+          userId: user.id,
+          type: 'REFUND',
+          amount: refundAmount.toFixed(2),
+          balanceBefore: currentBalance.toFixed(2),
+          balanceAfter: newBalance.toFixed(2),
+          description: `Refund for order #${order.orderNumber || orderId}`,
+          createdAt: new Date()
+        });
       });
 
       res.json({ success: true, newBalance: newBalance.toFixed(2) });
@@ -8728,33 +8736,38 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const newBalance = walletBalance - orderTotal;
-      await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
-      await storage.createWalletTransaction({
-        userId: req.user!.id,
-        type: 'PAYMENT',
-        amount: orderTotal.toFixed(2),
-        description: `Order payment #${order.orderNumber}`,
-        balanceBefore: walletBalance.toFixed(2),
-        balanceAfter: newBalance.toFixed(2)
-      });
-
-      await storage.updateOrder(order.id, {
-        status: 'CONFIRMED',
-        paymentStatus: 'PAID'
-      });
-
       const orderSubtotal = parseFloat(order.subtotal || '0');
       const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
       const merchantAmount = orderSubtotal - platformFee;
 
-      await storage.createPayment({
-        orderId: order.id,
-        amount: order.totalAmount,
-        platformFee: platformFee.toFixed(2),
-        merchantAmount: merchantAmount.toFixed(2),
-        paymentMethod: 'wallet',
-        transactionId: `wallet_${order.id}_${Date.now()}`,
-        status: 'PAID'
+      await db.transaction(async (tx) => {
+        await tx.update(users)
+          .set({ walletBalance: newBalance.toFixed(2) })
+          .where(eq(users.id, req.user!.id));
+
+        await tx.insert(walletTransactions).values({
+          userId: req.user!.id,
+          type: 'PAYMENT',
+          amount: orderTotal.toFixed(2),
+          description: `Order payment #${order.orderNumber}`,
+          balanceBefore: walletBalance.toFixed(2),
+          balanceAfter: newBalance.toFixed(2),
+          createdAt: new Date()
+        });
+
+        await tx.update(newOrders)
+          .set({ status: 'CONFIRMED', paymentStatus: 'PAID' })
+          .where(eq(newOrders.id, order.id));
+
+        await tx.insert(payments).values({
+          orderId: order.id,
+          amount: order.totalAmount,
+          platformFee: platformFee.toFixed(2),
+          merchantAmount: merchantAmount.toFixed(2),
+          paymentMethod: 'wallet',
+          transactionId: `wallet_${order.id}_${Date.now()}`,
+          status: 'PAID'
+        });
       });
 
       logger.info(`Order ${order.id} paid via wallet by user ${req.user!.id}`);
@@ -11497,15 +11510,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const currentBalance = parseFloat(user.walletBalance || '0');
       const newBalance = currentBalance + amount;
 
-      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+      await db.transaction(async (tx) => {
+        await tx.update(users)
+          .set({ walletBalance: newBalance.toFixed(2) })
+          .where(eq(users.id, userId));
 
-      await storage.createWalletTransaction({
-        userId,
-        type: 'TOP_UP',
-        amount: amount.toFixed(2),
-        balanceBefore: currentBalance.toFixed(2),
-        balanceAfter: newBalance.toFixed(2),
-        description: 'Wallet top-up via Card'
+        await tx.insert(walletTransactions).values({
+          userId,
+          type: 'TOP_UP',
+          amount: amount.toFixed(2),
+          balanceBefore: currentBalance.toFixed(2),
+          balanceAfter: newBalance.toFixed(2),
+          description: 'Wallet top-up via Card',
+          createdAt: new Date()
+        });
       });
 
       res.json({
