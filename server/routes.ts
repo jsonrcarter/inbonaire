@@ -693,34 +693,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Only completed/paid orders can be refunded" });
       }
 
-      const user = await storage.getUser(order.userId);
-      if (!user) return res.status(404).json({ message: "User not found" });
-
-      const currentBalance = parseFloat(user.walletBalance || "0");
       const refundAmount = parseFloat(order.totalAmount || "0");
-      const newBalance = currentBalance + refundAmount;
 
+      let finalBalance = '0';
       await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, order.userId)).for('update');
+        if (!lockedUser) throw new Error('User not found');
+
+        const currentBalance = parseFloat(lockedUser.walletBalance || "0");
+        const newBalance = currentBalance + refundAmount;
+        finalBalance = newBalance.toFixed(2);
+
         await tx.update(users)
-          .set({ walletBalance: newBalance.toFixed(2) })
-          .where(eq(users.id, user.id));
+          .set({ walletBalance: finalBalance })
+          .where(eq(users.id, order.userId));
 
         await tx.update(newOrders)
           .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })
           .where(eq(newOrders.id, orderId));
 
         await tx.insert(walletTransactions).values({
-          userId: user.id,
+          userId: order.userId,
           type: 'REFUND',
           amount: refundAmount.toFixed(2),
           balanceBefore: currentBalance.toFixed(2),
-          balanceAfter: newBalance.toFixed(2),
+          balanceAfter: finalBalance,
           description: `Refund for order #${order.orderNumber || orderId}`,
           createdAt: new Date()
         });
       });
 
-      res.json({ success: true, newBalance: newBalance.toFixed(2) });
+      res.json({ success: true, newBalance: finalBalance });
     } catch (error) {
       console.error("Error refunding order:", error);
       res.status(500).json({ message: "Failed to refund order" });
@@ -8517,24 +8520,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       let walletPaymentProcessed = false;
       if (paymentMethod === 'wallet') {
-        const user = await storage.getUser(req.user!.id);
-        if (!user) {
-          return res.status(404).json({ error: 'User not found' });
-        }
-        
-        const walletBalance = parseFloat(user.walletBalance || '0');
-        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
-        if (availableBalance < totalAmount) {
-          return res.status(400).json({ 
-            error: 'Insufficient wallet balance',
-            currentBalance: availableBalance,
-            requiredAmount: totalAmount,
-            shortfall: totalAmount - availableBalance
-          });
-        }
-        
-        const newBalance = walletBalance - totalAmount;
         await db.transaction(async (tx) => {
+          const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
+          if (!lockedUser) throw new Error('USER_NOT_FOUND');
+
+          const walletBalance = parseFloat(lockedUser.walletBalance || '0');
+          if (walletBalance < totalAmount) {
+            throw new Error(`INSUFFICIENT_BALANCE:${walletBalance}`);
+          }
+
+          const newBalance = walletBalance - totalAmount;
           await tx.update(users)
             .set({ walletBalance: newBalance.toFixed(2) })
             .where(eq(users.id, req.user!.id));
@@ -8664,7 +8659,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
         groupOrderToken: groupOrderToken,
         poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
       });
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.message === 'USER_NOT_FOUND') {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      if (error?.message?.startsWith('INSUFFICIENT_BALANCE:')) {
+        const balance = error.message.split(':')[1];
+        return res.status(400).json({
+          error: 'Insufficient wallet balance',
+          currentBalance: parseFloat(balance),
+          requiredAmount: totalAmount,
+          shortfall: totalAmount - parseFloat(balance)
+        });
+      }
       logger.error('Error creating order:', error);
       res.status(500).json({ error: 'Failed to create order' });
     }
@@ -8723,26 +8730,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.json({ success: true, order });
       }
 
-      const user = await storage.getUser(req.user!.id);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-      const walletBalance = parseFloat(user.walletBalance || '0');
-      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
       const orderTotal = parseFloat(order.totalAmount || '0');
-
-      if (availableBalance < orderTotal) {
-        return res.status(400).json({
-          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${availableBalance.toFixed(2)} available. Please top up your wallet.`
-        });
-      }
-
-      const newBalance = walletBalance - orderTotal;
       const orderSubtotal = parseFloat(order.subtotal || '0');
       const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
       const merchantAmount = orderSubtotal - platformFee;
 
       await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
+        if (!lockedUser) throw new Error('User not found');
+
+        const walletBalance = parseFloat(lockedUser.walletBalance || '0');
+        if (walletBalance < orderTotal) {
+          throw new Error(`INSUFFICIENT_BALANCE:${walletBalance}`);
+        }
+
+        const newBalance = walletBalance - orderTotal;
         await tx.update(users)
           .set({ walletBalance: newBalance.toFixed(2) })
           .where(eq(users.id, req.user!.id));
@@ -8778,7 +8780,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         success: true,
         order: await storage.getOrder(order.id)
       });
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.message?.startsWith('INSUFFICIENT_BALANCE:')) {
+        const balance = error.message.split(':')[1];
+        return res.status(400).json({
+          error: `Insufficient wallet balance. You need $${orderTotal.toFixed(2)} but have $${parseFloat(balance).toFixed(2)} available. Please top up your wallet.`
+        });
+      }
       logger.error('Error confirming order payment:', error);
       res.status(500).json({ error: 'Failed to process payment' });
     } finally {
@@ -11509,10 +11517,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: chargeResult.error });
       }
 
-      const currentBalance = parseFloat(user.walletBalance || '0');
-      const newBalance = currentBalance + amount;
-
+      let newBalance = 0;
       await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+        if (!lockedUser) throw new Error('User not found');
+
+        const currentBalance = parseFloat(lockedUser.walletBalance || '0');
+        newBalance = currentBalance + amount;
+
         await tx.update(users)
           .set({ walletBalance: newBalance.toFixed(2) })
           .where(eq(users.id, userId));
@@ -11658,15 +11670,24 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
 
         if (pendingTx && pendingTx.balanceBefore === pendingTx.balanceAfter) {
-          const user = await storage.getUser(pendingTx.userId);
-          if (user) {
-            const currentBalance = parseFloat(user.walletBalance || '0');
-            const topUpAmount = parseFloat(pendingTx.amount || '0');
+          const topUpAmount = parseFloat(pendingTx.amount || '0');
+          await db.transaction(async (tx) => {
+            const [lockedUser] = await tx.select().from(users).where(eq(users.id, pendingTx.userId)).for('update');
+            if (!lockedUser) return;
+
+            const currentBalance = parseFloat(lockedUser.walletBalance || '0');
             const newBalance = currentBalance + topUpAmount;
-            await storage.updateUser(user.id, { walletBalance: newBalance.toFixed(2) });
-            await storage.updateWalletTransactionBalance(pendingTx.id, pendingTx.balanceBefore, newBalance.toFixed(2));
-            logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${user.id} (new balance: $${newBalance})`);
-          }
+
+            await tx.update(users)
+              .set({ walletBalance: newBalance.toFixed(2) })
+              .where(eq(users.id, pendingTx.userId));
+
+            await tx.update(walletTransactions)
+              .set({ balanceAfter: newBalance.toFixed(2) })
+              .where(eq(walletTransactions.id, pendingTx.id));
+
+            logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${pendingTx.userId} (new balance: $${newBalance})`);
+          });
         }
       } else if (status === 'Cancelled' || status === 'Failed') {
         // Handle cancelled/failed Sentoo payments for orders
@@ -11773,10 +11794,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'User not found' });
       }
 
-      const currentBalance = parseFloat(user.walletBalance || '0');
-      const newBalance = currentBalance + amount;
-
+      let newBalance = 0;
       await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+        if (!lockedUser) throw new Error('User not found');
+
+        const currentBalance = parseFloat(lockedUser.walletBalance || '0');
+        newBalance = currentBalance + amount;
+
         await tx.update(users)
           .set({ walletBalance: newBalance.toFixed(2) })
           .where(eq(users.id, userId));
