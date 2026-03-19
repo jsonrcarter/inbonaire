@@ -562,7 +562,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setCustomerName("");
       setCustomerPhone("");
       setCustomerAddress("");
-      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
       toast({ title: t('pos.orderCompletedSuccessfully', 'Order completed successfully!') });
     },
     onError: () => {
@@ -607,7 +607,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     onSuccess: async () => {
       setShowReceipt(false);
       setLastOrder(null);
-      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
       toast({ title: t('pos.orderVoided', 'Order voided'), description: t('pos.orderCancelled', 'The order has been cancelled.') });
     },
     onError: () => {

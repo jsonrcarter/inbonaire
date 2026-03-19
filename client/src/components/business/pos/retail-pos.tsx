@@ -180,7 +180,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       setAmountReceived("");
       setCustomerName("");
       setCustomerPhone("");
-      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
       toast({ title: t('pos.saleCompleted', 'Sale completed successfully!') });
     },
     onError: () => {

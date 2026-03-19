@@ -267,7 +267,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setCustomerName("");
       setCustomerPhone("");
       setCustomerEmail("");
-      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
       toast({ title: t('pos.ticketsSoldSuccessfully', 'Tickets sold successfully!') });
     },
     onError: () => {
