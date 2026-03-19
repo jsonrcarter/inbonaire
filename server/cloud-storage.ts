@@ -75,6 +75,29 @@ async function signObjectURL({
   return signedURL;
 }
 
+// Delete a file from Replit Object Storage by its served path (/objects/uploads/...)
+// Returns true if deleted, false/throws if not found or not an object-storage path.
+export const deleteObjectStorageFile = async (servedPath: string): Promise<void> => {
+  const prefix = '/objects/uploads/';
+  if (!servedPath || !servedPath.startsWith(prefix)) {
+    return; // Not an object-storage path — skip
+  }
+
+  try {
+    const privateObjectDir = getPrivateObjectDir();
+    const relPath = servedPath.slice(prefix.length); // strip /objects/uploads/
+    const fullPath = `${privateObjectDir}/uploads/${relPath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    await file.delete({ ignoreNotFound: true });
+    logger.info(`[ObjectStorage] Deleted file: ${objectName} from bucket: ${bucketName}`);
+  } catch (error: any) {
+    logger.warn(`[ObjectStorage] Failed to delete file: ${servedPath}`, error?.message);
+  }
+};
+
 // Upload file to Replit Object Storage
 export const uploadFile = async (filePath: string, buffer: Buffer): Promise<string> => {
   try {

@@ -17,7 +17,7 @@ import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insert
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
-import { uploadFile } from './cloud-storage';
+import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
 import { sendEmail, sendPasswordResetEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
@@ -7887,9 +7887,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const existing = await storage.getBusinessService(id);
       await storage.deleteBusinessService(id);
       res.status(204).send();
-      // Clean up associated image from Firebase Storage (best-effort, after response)
+      // Clean up associated image from cloud storage (best-effort, after response)
       if (existing?.imageUrl) {
         deleteFirebaseStorageFile(existing.imageUrl).catch(() => {});
+        deleteObjectStorageFile(existing.imageUrl).catch(() => {});
       }
     } catch (error) {
       logger.error("Error deleting service:", error);
@@ -19134,9 +19135,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const photos = existing.photos || [];
       await storage.deleteRentalListing(id);
       res.json({ success: true });
-      // Clean up associated photos from Firebase Storage (best-effort, after response)
+      // Clean up associated photos from cloud storage (best-effort, after response)
       for (const photoUrl of photos) {
         deleteFirebaseStorageFile(photoUrl).catch(() => {});
+        deleteObjectStorageFile(photoUrl).catch(() => {});
       }
     } catch (error) {
       logger.error('Error deleting rental listing:', error);

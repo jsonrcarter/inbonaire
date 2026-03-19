@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { insertProductSchema, insertProductCategorySchema } from '@shared/schema';
 import { syncManager } from '../sync-manager';
 import { deleteFirebaseStorageFile } from '../firebase';
+import { deleteObjectStorageFile } from '../cloud-storage';
 
 // Product Category validation schema
 const productCategorySchema = z.object({
@@ -259,7 +260,7 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
     
     res.status(204).send();
 
-    // Clean up associated images from Firebase Storage (best-effort, after response)
+    // Clean up associated images from cloud storage (best-effort, after response)
     if (existing) {
       const imageUrls: string[] = [];
       if (existing.imageUrl) imageUrls.push(existing.imageUrl);
@@ -269,6 +270,7 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
       }
       for (const url of imageUrls) {
         deleteFirebaseStorageFile(url).catch(() => {});
+        deleteObjectStorageFile(url).catch(() => {});
       }
     }
   } catch (error) {
