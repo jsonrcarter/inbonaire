@@ -23,12 +23,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Camera, Loader2, Plus, X, Image as ImageIcon, Video, Play } from "lucide-react";
+import { Camera, Loader2, Plus, X, Image as ImageIcon, Video, Play, ScanLine } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { BarcodeScannerTool } from "@/components/inventory/barcode-scanner-tool";
+import { type BarcodeData } from "@/components/barcode-scanner";
 
 // Form validation schema factory
 const createMenuItemUploadSchema = (t: (key: string, fallback: string) => string) => z.object({
@@ -109,6 +111,33 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(editItem?.imageUrl || null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
+
+  const handleBarcodeScan = async (data: BarcodeData) => {
+    setShowScanner(false);
+    setIsLookingUpBarcode(true);
+    try {
+      const response = await fetch(`/api/barcode/lookup/${data.code}`, { credentials: 'include' });
+      const result = await response.json();
+      if (result.found) {
+        if (result.name) form.setValue("name", result.name);
+        if (result.description) form.setValue("description", result.description);
+        if (result.category) form.setValue("category", result.category);
+        if (result.imageUrl) {
+          form.setValue("imageUrl", result.imageUrl);
+          setImagePreview(result.imageUrl);
+        }
+        toast({ title: t('business.menu.productFound', 'Item found!'), description: `Details filled in from database. Set your price.` });
+      } else {
+        toast({ title: t('business.menu.barcodeNotFound', 'Barcode not found'), description: `${data.code} — fill in the details manually.` });
+      }
+    } catch {
+      toast({ title: t('business.menu.lookupFailed', 'Lookup failed'), description: "Fill in the details manually." });
+    } finally {
+      setIsLookingUpBarcode(false);
+    }
+  };
 
   const menuItemSchema = createMenuItemUploadSchema(t);
   const form = useForm<z.infer<typeof menuItemSchema>>({
@@ -253,8 +282,39 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
   };
 
   return (
+    <>
+    {/* Barcode Scanner Dialog */}
+    <BarcodeScannerTool
+      open={showScanner}
+      onOpenChange={setShowScanner}
+      onScan={handleBarcodeScan}
+      onError={(err) => toast({ title: t('business.menu.scannerError', 'Scanner error'), description: err, variant: "destructive" })}
+    />
+
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Scan Barcode Banner */}
+        {!isEditing && (
+          <div className="flex items-center gap-3 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+            <ScanLine className="h-5 w-5 text-orange-600 flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-orange-800">{t('business.menu.scanTip', 'Scan barcode to auto-fill')}</p>
+              <p className="text-xs text-orange-600">{t('business.menu.scanTipDesc', 'Point your camera at a product barcode to look up name, description, and image')}</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowScanner(true)}
+              disabled={isLookingUpBarcode}
+              className="border-orange-300 text-orange-700 hover:bg-orange-100 flex-shrink-0"
+            >
+              {isLookingUpBarcode ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
+              <span className="ml-1">{isLookingUpBarcode ? t('business.menu.lookingUp', 'Looking up...') : t('business.menu.scanBarcode', 'Scan Barcode')}</span>
+            </Button>
+          </div>
+        )}
+
         {/* Image Upload Section */}
         <div className="space-y-3">
           <FormLabel>{t('business.menu.itemImage', 'Item Image')}</FormLabel>
@@ -878,5 +938,6 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         </div>
       </form>
     </Form>
+    </>
   );
 }

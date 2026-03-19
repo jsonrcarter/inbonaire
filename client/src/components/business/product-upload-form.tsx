@@ -35,10 +35,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Plus, X, Pencil, Trash2, Package } from "lucide-react";
+import { Loader2, Plus, X, Pencil, Trash2, Package, ScanLine } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { BarcodeScannerTool } from "@/components/inventory/barcode-scanner-tool";
+import { type BarcodeData } from "@/components/barcode-scanner";
 
 // Form validation schema based on our products table
 const productSchema = z.object({
@@ -85,8 +87,35 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   const [newSpecValue, setNewSpecValue] = useState("");
   const [editingItem, setEditingItem] = useState<any>(initialData || null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const handleBarcodeScan = async (data: BarcodeData) => {
+    setShowScanner(false);
+    setIsLookingUpBarcode(true);
+    try {
+      const response = await fetch(`/api/barcode/lookup/${data.code}`, { credentials: 'include' });
+      const result = await response.json();
+      if (result.found) {
+        if (result.name) form.setValue("name", result.name);
+        if (result.description) form.setValue("description", result.description);
+        if (result.category) form.setValue("category", result.category);
+        if (result.imageUrl) form.setValue("images", [result.imageUrl]);
+        if (result.sku) form.setValue("sku", result.sku);
+        toast({ title: "Product found!", description: `Details filled in from ${result.source === 'openfoodfacts' ? 'Open Food Facts' : 'product database'}. Set your price and stock.` });
+      } else {
+        toast({ title: "Barcode not found", description: `Barcode ${data.code} saved to SKU field. Fill in the rest manually.`, variant: "default" });
+        form.setValue("sku", data.code);
+      }
+    } catch {
+      toast({ title: "Lookup failed", description: `Barcode ${data.code} saved to SKU. Fill in details manually.`, variant: "default" });
+      form.setValue("sku", data.code);
+    } finally {
+      setIsLookingUpBarcode(false);
+    }
+  };
 
   const { data: existingProducts = [] } = useQuery<any[]>({
     queryKey: ["/api/business", businessId, "products"],
@@ -335,8 +364,36 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
         </AlertDialogContent>
       </AlertDialog>
 
+    {/* Barcode Scanner Dialog */}
+    <BarcodeScannerTool
+      open={showScanner}
+      onOpenChange={setShowScanner}
+      onScan={handleBarcodeScan}
+      onError={(err) => toast({ title: "Scanner error", description: err, variant: "destructive" })}
+    />
+
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Scan Barcode Banner */}
+        <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <ScanLine className="h-5 w-5 text-blue-600 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-blue-800">Scan barcode to auto-fill</p>
+            <p className="text-xs text-blue-600">Point your camera at a product barcode to look up its name, description, and image</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowScanner(true)}
+            disabled={isLookingUpBarcode}
+            className="border-blue-300 text-blue-700 hover:bg-blue-100 flex-shrink-0"
+          >
+            {isLookingUpBarcode ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
+            <span className="ml-1">{isLookingUpBarcode ? "Looking up..." : "Scan Barcode"}</span>
+          </Button>
+        </div>
+
         {editingItem && (
           <div className="flex items-center justify-between p-3 bg-primary/5 border border-primary rounded-lg">
             <p className="text-sm font-medium">Editing: <span className="text-primary">{editingItem.name}</span></p>

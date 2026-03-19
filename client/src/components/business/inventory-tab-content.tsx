@@ -58,6 +58,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { CSVColumnMapper, type MappedRow, type ImportResult, type TargetField } from './csv-column-mapper';
 
 
 // Item form schema factory
@@ -207,7 +208,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     return [];
   }, [rawInventoryItems]);
 
-  const handleScan = (data: BarcodeData) => {
+  const handleScan = async (data: BarcodeData) => {
     // Add to scanned items history
     setScannedItems(prev => [data, ...prev]);
 
@@ -241,14 +242,33 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           });
         }
       } else {
-        // Item not found
+        // Item not found in local inventory — try public barcode database
         if (addItemMethod === 'scan' && showAddItemDialog) {
-          // Pre-fill just the barcode in add item form
+          // Always pre-fill the barcode field
           addItemForm.setValue('barcode', data.code);
-          toast({
-            title: t('business.inventory.newItem', 'New Item'),
-            description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
-          });
+
+          try {
+            const response = await fetch(`/api/barcode/lookup/${data.code}`, { credentials: 'include' });
+            const result = await response.json();
+            if (result.found) {
+              if (result.name) addItemForm.setValue('name', result.name);
+              if (result.category) addItemForm.setValue('category', result.category);
+              toast({
+                title: t('business.inventory.newItem', 'New Item Found'),
+                description: `${result.name || data.code} ${t('business.inventory.detailsLoaded', 'details loaded into form')}. Set quantity and price.`,
+              });
+            } else {
+              toast({
+                title: t('business.inventory.newItem', 'New Item'),
+                description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
+              });
+            }
+          } catch {
+            toast({
+              title: t('business.inventory.newItem', 'New Item'),
+              description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
+            });
+          }
         } else {
           toast({
             title: t('business.inventory.itemNotFound', 'Item Not Found'),
@@ -1630,171 +1650,61 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
       {/* Bulk Upload Dialog */}
       <Dialog open={showBulkUploadDialog} onOpenChange={setShowBulkUploadDialog}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5" />
               {t('business.inventory.bulkImport', 'Bulk Inventory Import')}
             </DialogTitle>
             <DialogDescription>
-              {t('business.inventory.bulkImportDesc', 'Upload a CSV file to add multiple inventory items at once')}
+              Upload any CSV — from any POS or your own format. Columns are mapped in the next step.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={downloadInventoryTemplate}>
-                <Download className="h-4 w-4 mr-2" />
-                {t('business.inventory.downloadTemplate', 'Download Template')}
-              </Button>
-              <div className="flex-1">
-                <Input
-                  type="file"
-                  accept=".csv"
-                  onChange={handleInventoryFileUpload}
-                  className="cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {parsedInventoryItems.length > 0 && (
-              <>
-                <div className="flex items-center gap-4 p-3 bg-muted rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                    <span className="text-sm">{parsedInventoryItems.filter(i => i.valid).length} {t('business.inventory.valid', 'valid')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4 text-red-600" />
-                    <span className="text-sm">{parsedInventoryItems.filter(i => !i.valid).length} {t('business.inventory.errors', 'errors')}</span>
-                  </div>
-                </div>
-
-                <div className="border rounded-lg max-h-64 overflow-y-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-8">{t('business.inventory.status', 'Status')}</TableHead>
-                        <TableHead>{t('business.inventory.name', 'Name')}</TableHead>
-                        <TableHead>{t('business.inventory.category', 'Category')}</TableHead>
-                        <TableHead>{t('business.inventory.stock', 'Stock')}</TableHead>
-                        <TableHead>{t('business.inventory.threshold', 'Threshold')}</TableHead>
-                        <TableHead>{t('business.inventory.price', 'Price')}</TableHead>
-                        <TableHead>{t('business.inventory.supplier', 'Supplier')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {parsedInventoryItems.map((item, index) => (
-                        <TableRow key={index} className={!item.valid ? 'bg-red-50' : ''}>
-                          <TableCell>
-                            {item.valid ? (
-                              <CheckCircle2 className="h-4 w-4 text-green-600" />
-                            ) : (
-                              <AlertCircle className="h-4 w-4 text-red-600" aria-label={item.error} />
-                            )}
-                          </TableCell>
-                          <TableCell className="font-medium">{item.name || '-'}</TableCell>
-                          <TableCell>{item.category}</TableCell>
-                          <TableCell>{item.currentStock}</TableCell>
-                          <TableCell>{item.minStockThreshold}</TableCell>
-                          <TableCell>${item.price.toFixed(2)}</TableCell>
-                          <TableCell>{item.supplier || '-'}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                {bulkImportResults && (
-                  <div className={`p-4 rounded-lg border ${bulkImportResults.failCount > 0 ? 'bg-amber-50 border-amber-200' : 'bg-green-50 border-green-200'}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2 font-medium">
-                        {bulkImportResults.failCount > 0 ? (
-                          <AlertTriangle className="h-5 w-5 text-amber-600" />
-                        ) : (
-                          <CheckCircle2 className="h-5 w-5 text-green-600" />
-                        )}
-                        {t('business.inventory.importResults', 'Import Results')}
-                      </div>
-                      <div className="text-sm">
-                        <span className="text-green-700 font-semibold">{bulkImportResults.successCount} {t('business.inventory.success', 'success')}</span>
-                        {bulkImportResults.failCount > 0 && (
-                          <span className="ml-2 text-red-700 font-semibold">{bulkImportResults.failCount} {t('business.inventory.failed', 'failed')}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {bulkImportResults.failCount > 0 && (
-                      <div className="mt-3 space-y-2">
-                        <p className="text-sm text-amber-800 font-medium">{t('business.inventory.failedItemsList', 'Failed items:')}</p>
-                        <div className="max-h-32 overflow-y-auto border rounded bg-white p-2">
-                          {bulkImportResults.failedItems.map((fail, idx) => (
-                            <div key={idx} className="text-xs py-1 border-b last:border-0 flex justify-between items-start gap-2">
-                              <div>
-                                <span className="font-semibold">{fail.name}:</span> {fail.error}
-                              </div>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="h-5 px-1 text-[10px]"
-                                onClick={() => submitBulkInventory([fail.data])}
-                                disabled={isProcessingBulk}
-                              >
-                                {t('common.retry', 'Retry')}
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="w-full mt-2 border-amber-300 hover:bg-amber-100"
-                          onClick={() => submitBulkInventory(bulkImportResults.failedItems.map(f => f.data))}
-                          disabled={isProcessingBulk}
-                        >
-                          {t('business.inventory.retryAllFailed', 'Retry All Failed')}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {isProcessingBulk && (
-                  <div className="space-y-2">
-                    <Progress value={uploadProgress} />
-                    <p className="text-sm text-center text-muted-foreground">
-                      {t('business.inventory.uploading', 'Uploading...')} {uploadProgress}%
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowBulkUploadDialog(false);
-              setParsedInventoryItems([]);
-            }}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button 
-              onClick={() => submitBulkInventory()} 
-              disabled={parsedInventoryItems.filter(i => i.valid).length === 0 || isProcessingBulk}
-            >
-              {isProcessingBulk ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {t('business.inventory.uploading', 'Uploading...')}
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4 mr-2" />
-                  {t('business.inventory.importItems', 'Import')} {parsedInventoryItems.filter(i => i.valid).length} {t('business.inventory.items', 'Items')}
-                </>
-              )}
-            </Button>
-          </DialogFooter>
+          <CSVColumnMapper
+            targetFields={[
+              { key: "name", label: "Name", required: true },
+              { key: "category", label: "Category", required: true },
+              { key: "currentStock", label: "Current Stock", required: false },
+              { key: "stockQuantity", label: "Stock Quantity (POS)", required: false },
+              { key: "minStockThreshold", label: "Min Stock Threshold", required: false },
+              { key: "price", label: "Price", required: true },
+              { key: "supplier", label: "Supplier", required: false },
+              { key: "sku", label: "SKU", required: false },
+              { key: "unit", label: "Unit", required: false },
+            ]}
+            onImport={async (rows: MappedRow[]): Promise<ImportResult> => {
+              let successCount = 0;
+              const skippedRows: ImportResult["skippedRows"] = [];
+              for (const row of rows) {
+                try {
+                  const category = String(row.category || "OTHER").toUpperCase();
+                  const validCategories = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'ALCOHOL', 'EQUIPMENT', 'OTHER'];
+                  const finalCategory = validCategories.includes(category) ? category : 'OTHER';
+                  const stockValue = row.currentStock ?? row.stockQuantity ?? 0;
+                  await apiRequest('POST', '/api/business/inventory', {
+                    businessId,
+                    name: row.name,
+                    category: finalCategory,
+                    currentStock: parseInt(String(stockValue)),
+                    minStockThreshold: parseInt(String(row.minStockThreshold || 5)),
+                    supplier: row.supplier || '',
+                    sku: row.sku || '',
+                    price: String(parseFloat(String(row.price)) || 0),
+                    unit: row.unit || 'units',
+                  });
+                  successCount++;
+                } catch (err: unknown) {
+                  const message = err instanceof Error ? err.message : "API error";
+                  skippedRows.push({ name: String(row.name || "Unknown"), reason: message, data: row._original });
+                }
+              }
+              queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+              return { successCount, skippedCount: skippedRows.length, skippedRows };
+            }}
+            itemTypeName={t('business.inventory.items', 'inventory items')}
+            downloadTemplateFn={downloadInventoryTemplate}
+          />
         </DialogContent>
       </Dialog>
     </div>

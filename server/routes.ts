@@ -15317,6 +15317,85 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  // PUBLIC PRODUCT BARCODE LOOKUP — proxies UPCitemdb + Open Food Facts (free tier)
+  // In-memory cache to avoid repeated lookups
+  const barcodeLookupCache = new Map<string, { data: any; cachedAt: number }>();
+  const BARCODE_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+
+  app.get('/api/barcode/lookup/:barcode', authMiddleware, async (req, res) => {
+    const { barcode } = req.params;
+    if (!barcode || !/^\d{6,14}$/.test(barcode)) {
+      return res.status(400).json({ error: 'Invalid barcode format' });
+    }
+
+    // Check cache
+    const cached = barcodeLookupCache.get(barcode);
+    if (cached && Date.now() - cached.cachedAt < BARCODE_CACHE_TTL) {
+      return res.json(cached.data);
+    }
+
+    let result: any = null;
+
+    // Try UPCitemdb first
+    try {
+      const upcRes = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (upcRes.ok) {
+        const upcData = await upcRes.json();
+        if (upcData.items && upcData.items.length > 0) {
+          const item = upcData.items[0];
+          result = {
+            found: true,
+            source: 'upcitemdb',
+            barcode,
+            name: item.title || '',
+            description: item.description || '',
+            brand: item.brand || '',
+            category: item.category || '',
+            imageUrl: item.images?.[0] || '',
+          };
+        }
+      }
+    } catch (err) {
+      logger.warn('UPCitemdb lookup failed:', err);
+    }
+
+    // Fall back to Open Food Facts
+    if (!result) {
+      try {
+        const offRes = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+        if (offRes.ok) {
+          const offData = await offRes.json();
+          if (offData.status === 1 && offData.product) {
+            const prod = offData.product;
+            result = {
+              found: true,
+              source: 'openfoodfacts',
+              barcode,
+              name: prod.product_name || prod.product_name_en || '',
+              description: prod.ingredients_text || '',
+              brand: prod.brands || '',
+              category: prod.categories_tags?.[0]?.replace('en:', '') || prod.food_groups_tags?.[0]?.replace('en:', '') || '',
+              imageUrl: prod.image_url || prod.image_front_url || '',
+            };
+          }
+        }
+      } catch (err) {
+        logger.warn('Open Food Facts lookup failed:', err);
+      }
+    }
+
+    if (!result) {
+      result = { found: false, barcode };
+    }
+
+    // Cache the result
+    barcodeLookupCache.set(barcode, { data: result, cachedAt: Date.now() });
+
+    res.json(result);
+  });
+
   // 7. INVENTORY ENHANCEMENTS
   // Barcode lookup
   app.get('/api/inventory/barcode/:barcode', authMiddleware, async (req, res) => {
