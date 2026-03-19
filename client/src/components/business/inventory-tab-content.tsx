@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useRef } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { BarcodeScanner, BarcodeData } from '@/components/barcode-scanner';
 import { PasscodeDialog } from '@/components/passcode-dialog';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
@@ -53,7 +55,9 @@ import {
   AlertCircle,
   Loader2,
   Pencil,
-  Trash2
+  Trash2,
+  ImagePlus,
+  ShoppingBag
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
@@ -198,6 +202,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         barcode: item.barcode || '',
         reorderPoint: item.minStockThreshold || 5,
         imageUrl: item.imageUrl,
+        sellable: item.sellable || false,
         lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
         consumptionRate: 0,
         trend: 'stable' as const,
@@ -735,11 +740,12 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
               {/* Inventory Items Table */}
               <div className="border rounded-md">
-                <div className="grid grid-cols-5 gap-4 p-4 bg-muted/50 font-medium">
+                <div className="grid grid-cols-6 gap-4 p-4 bg-muted/50 font-medium">
                   <div>{t('business.inventory.item', 'Item')}</div>
                   <div>{t('business.inventory.category', 'Category')}</div>
                   <div>{t('business.inventory.quantity', 'Quantity')}</div>
                   <div>{t('business.inventory.supplier', 'Supplier')}</div>
+                  <div>Sellable</div>
                   <div>{t('business.inventory.actions', 'Actions')}</div>
                 </div>
                 <Separator />
@@ -752,8 +758,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 ) : (
                   <div className="divide-y">
                     {sortedItems.map((item) => (
-                      <div key={item.id} className="grid grid-cols-5 gap-4 p-4 items-center">
-                        <div className="font-medium">{item.name}</div>
+                      <div key={item.id} className="grid grid-cols-6 gap-4 p-4 items-center">
+                        <div className="flex items-center gap-2">
+                          {item.imageUrl && (
+                            <img src={item.imageUrl} alt={item.name} className="w-8 h-8 rounded object-cover" />
+                          )}
+                          <span className="font-medium">{item.name}</span>
+                        </div>
                         <div>{item.category}</div>
                         <div className="flex items-center">
                           <span className={item.quantity <= item.reorderPoint ? "text-red-500 font-medium" : ""}>
@@ -766,6 +777,21 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           )}
                         </div>
                         <div>{item.supplier || "—"}</div>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={item.sellable}
+                            onCheckedChange={async (checked) => {
+                              try {
+                                await apiRequest('PUT', `/api/business/${businessId}/inventory/${item.id}`, { sellable: checked });
+                                queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                                toast({ title: checked ? 'Item marked as sellable' : 'Item no longer sellable' });
+                              } catch {
+                                toast({ title: 'Failed to update', variant: 'destructive' });
+                              }
+                            }}
+                          />
+                          {item.sellable && <ShoppingBag className="h-3 w-3 text-primary" />}
+                        </div>
                         <div className="flex items-center gap-1">
                           <Button 
                             variant="outline" 
@@ -776,6 +802,41 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                             }}
                           >
                             {t('business.inventory.details', 'Details')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            title="Upload photo"
+                            onClick={() => {
+                              const input = document.createElement('input');
+                              input.type = 'file';
+                              input.accept = 'image/*';
+                              input.onchange = async (e) => {
+                                const file = (e.target as HTMLInputElement).files?.[0];
+                                if (!file) return;
+                                const formData = new FormData();
+                                formData.append('photo', file);
+                                try {
+                                  const res = await fetch(`/api/business/${businessId}/inventory/${item.id}/photo`, {
+                                    method: 'POST',
+                                    credentials: 'include',
+                                    body: formData,
+                                  });
+                                  if (res.ok) {
+                                    queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                                    toast({ title: 'Photo uploaded' });
+                                  } else {
+                                    toast({ title: 'Upload failed', variant: 'destructive' });
+                                  }
+                                } catch {
+                                  toast({ title: 'Upload failed', variant: 'destructive' });
+                                }
+                              };
+                              input.click();
+                            }}
+                          >
+                            <ImagePlus className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"

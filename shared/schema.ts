@@ -2208,6 +2208,7 @@ export const inventoryItems = pgTable("inventory_items", {
   sku: text("sku"),
   barcode: text("barcode"),
   imageUrl: text("image_url"),
+  sellable: boolean("sellable").default(false),
   lastRestockDate: timestamp("last_restock_date"),
   price: decimal("price", { precision: 10, scale: 2 }),
   notes: text("notes"),

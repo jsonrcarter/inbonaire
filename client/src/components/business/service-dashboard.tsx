@@ -90,7 +90,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Car, Ticket, Key, Megaphone } from "lucide-react";
+import { ShoppingCart, Car, Ticket, Key, Megaphone, ShoppingBag } from "lucide-react";
+import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
@@ -499,6 +500,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
             <TabsTrigger value="events" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
               Events
+            </TabsTrigger>
+            <TabsTrigger value="quicksell" className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" />
+              Quick Sell
             </TabsTrigger>
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
@@ -911,6 +916,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="inventory">
           <InventoryTabContent businessAccount={businessAccount} />
+        </TabsContent>
+
+        <TabsContent value="quicksell">
+          {business?.id && <QuickSellDashboard businessId={business.id} />}
         </TabsContent>
 
         <TabsContent value="ads">

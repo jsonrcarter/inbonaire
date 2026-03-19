@@ -63,13 +63,15 @@ import {
   DollarSign,
   Home,
   Loader2,
-  QrCode
+  QrCode,
+  ShoppingBag
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import { QuickSellGrid } from "./quick-sell-grid";
 
 interface ServicesPOSProps {
   businessAccount: any;
@@ -100,6 +102,7 @@ interface ServiceCartItem {
   mobileExtraCost: number;
   notes?: string;
   addOns: AddOn[];
+  isInventoryItem?: boolean;
 }
 
 interface AddOn {
@@ -135,7 +138,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [activeSection, setActiveSection] = useState<"services" | "bookings">("services");
+  const [activeSection, setActiveSection] = useState<"services" | "bookings" | "shop">("services");
   const [showCheckout, setShowCheckout] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
   const [promoCode, setPromoCode] = useState("");
@@ -238,6 +241,11 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       setLastOrder(order);
       setShowCheckout(false);
       setShowReceipt(true);
+      const hadInventoryItems = cart.some((item) => item.isInventoryItem);
+      if (hadInventoryItems) {
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
+      }
       setCart([]);
       setAmountReceived("");
       resetCustomerForm();
@@ -360,14 +368,18 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
 
   const canCheckout = () => {
     if (cart.length === 0) return false;
-    if (!customerName || !customerPhone) return false;
-    if (cart.some(item => item.isMobile) && !customerAddress) return false;
+    const allInventoryItems = cart.every(item => item.isInventoryItem);
+    if (!allInventoryItems) {
+      if (!customerName || !customerPhone) return false;
+      if (cart.some(item => item.isMobile) && !customerAddress) return false;
+    }
     return true;
   };
 
   const handleCheckout = () => {
     if (!canCheckout()) {
-      if (!customerName || !customerPhone) {
+      const allInventoryItems = cart.every(item => item.isInventoryItem);
+      if (!allInventoryItems && (!customerName || !customerPhone)) {
         toast({ title: "Please enter customer information", variant: "destructive" });
       } else if (cart.some(item => item.isMobile) && !customerAddress) {
         toast({ title: "Please enter address for mobile service", variant: "destructive" });
@@ -395,20 +407,21 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
         isMobile: item.isMobile,
         mobileExtraCost: item.mobileExtraCost,
         addOns: item.addOns,
-        notes: item.notes
+        notes: item.notes,
+        inventoryItemId: item.isInventoryItem ? item.id : undefined,
       })),
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
       totalAmount: total.toFixed(2),
       paymentMethod,
       orderType: 'SERVICE',
-      customerName,
-      customerPhone,
+      customerName: customerName || (cart.every(item => item.isInventoryItem) ? 'Walk-in' : ''),
+      customerPhone: customerPhone || null,
       customerEmail: customerEmail || null,
       customerAddress: cart.some(item => item.isMobile) ? customerAddress : null,
       appointmentDate: appointmentDate || null,
       appointmentTime: appointmentTime || null,
-      status: 'CONFIRMED'
+      status: cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED'
     };
 
     createOrderMutation.mutate(orderData);
@@ -444,6 +457,10 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
           <TabsTrigger value="bookings" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             Today's Appointments
+          </TabsTrigger>
+          <TabsTrigger value="shop" className="flex items-center gap-2">
+            <ShoppingBag className="h-4 w-4" />
+            Shop Items
           </TabsTrigger>
         </TabsList>
 
@@ -542,6 +559,91 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="shop" className="mt-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2">
+              <Card className="h-[calc(100vh-300px)] min-h-[400px]">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2">
+                    <ShoppingBag className="h-5 w-5" />
+                    Shop Items
+                  </CardTitle>
+                  <CardDescription>Sellable inventory items</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[calc(100%-80px)]">
+                  <QuickSellGrid
+                    businessId={business?.id}
+                    onAddToCart={(item) => {
+                      const cartItem: ServiceCartItem = {
+                        id: item.inventoryItemId,
+                        name: item.name,
+                        price: item.price,
+                        duration: 0,
+                        quantity: item.quantity,
+                        isMobile: false,
+                        mobileExtraCost: 0,
+                        addOns: [],
+                        isInventoryItem: true,
+                      };
+                      setCart(prev => {
+                        const existing = prev.find(i => i.id === item.inventoryItemId && i.isInventoryItem);
+                        if (existing) {
+                          return prev.map(i =>
+                            i.id === item.inventoryItemId && i.isInventoryItem ? { ...i, quantity: i.quantity + item.quantity } : i
+                          );
+                        }
+                        return [...prev, cartItem];
+                      });
+                      toast({ title: `Added ${item.name} to cart` });
+                    }}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+            <Card className="flex flex-col">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5" />
+                  Cart ({cart.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 overflow-auto">
+                {cart.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">Cart is empty</p>
+                ) : (
+                  <div className="space-y-2">
+                    {cart.map((item, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 border rounded">
+                        <div>
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} × {item.quantity}</p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <p className="font-semibold text-sm mr-2">${(getItemTotal(item)).toFixed(2)}</p>
+                          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => removeFromCart(index)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+              {cart.length > 0 && (
+                <CardFooter className="flex-col gap-2 border-t pt-4">
+                  <div className="w-full flex justify-between font-semibold">
+                    <span>Total</span>
+                    <span>${total.toFixed(2)}</span>
+                  </div>
+                  <Button className="w-full" onClick={handleCheckout}>
+                    Checkout
+                  </Button>
+                </CardFooter>
+              )}
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="services" className="mt-4">

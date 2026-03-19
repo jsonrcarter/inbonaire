@@ -93,7 +93,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone } from "lucide-react";
+import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag } from "lucide-react";
+import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 
 interface RestaurantDashboardProps {
@@ -419,6 +420,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <TrendingUp className="h-4 w-4" />
               Analytics
             </TabsTrigger>
+            <TabsTrigger value="quicksell" className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" />
+              Quick Sell
+            </TabsTrigger>
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos
@@ -565,6 +570,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         <TabsContent value="inventory">
           <InventoryTabContent businessAccount={businessAccount} />
+        </TabsContent>
+
+        <TabsContent value="quicksell">
+          {business?.id && <QuickSellDashboard businessId={business.id} />}
         </TabsContent>
 
         <TabsContent value="reservations">

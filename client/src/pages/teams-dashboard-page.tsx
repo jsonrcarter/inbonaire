@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ShoppingCart,
+  ShoppingBag,
   ClipboardList,
   Package,
   Users,
@@ -28,6 +29,7 @@ import {
   Timer,
   ChevronLeft
 } from "lucide-react";
+import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
@@ -352,6 +354,10 @@ export default function TeamsDashboardPage() {
               <Truck className="h-4 w-4" />
               Deliveries
             </TabsTrigger>
+            <TabsTrigger value="quicksell" className="flex items-center gap-2 py-3 px-4">
+              <ShoppingBag className="h-4 w-4" />
+              Quick Sell
+            </TabsTrigger>
             <TabsTrigger value="team" className="flex items-center gap-2 py-3 px-4">
               <Users className="h-4 w-4" />
               My Team
@@ -630,6 +636,10 @@ export default function TeamsDashboardPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="quicksell" className="space-y-4">
+            {portalData?.business?.id && <QuickSellDashboard businessId={portalData.business.id} />}
           </TabsContent>
 
           <TabsContent value="deliveries" className="space-y-4">

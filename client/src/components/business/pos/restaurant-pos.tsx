@@ -76,6 +76,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { QuickSellGrid } from "./quick-sell-grid";
 
 interface RestaurantPOSProps {
   businessAccount: any;
@@ -100,8 +101,9 @@ interface CartItem {
   size?: SizeOption;
   sizeLabel?: string;
   modifiers?: SelectedModifier[];
-  cartItemKey?: string; // Unique key for identifying cart items with different modifiers
-  tabItemId?: string; // ID in pool payment tab for sync
+  cartItemKey?: string;
+  tabItemId?: string;
+  isInventoryItem?: boolean;
 }
 
 interface MenuItem {
@@ -556,6 +558,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setLastOrder(order);
       setShowCheckout(false);
       setShowReceipt(true);
+      const hadInventoryItems = cart.some((item) => item.isInventoryItem);
+      if (hadInventoryItems) {
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
+      }
       setCart([]);
       setAmountReceived("");
       setSelectedTable(null);
@@ -969,6 +976,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         notes: item.notes,
         size: item.size,
         sizeLabel: item.sizeLabel,
+        inventoryItemId: item.isInventoryItem ? item.id : undefined,
         modifiers: item.modifiers?.map(m => ({
           id: m.id,
           name: m.name,
@@ -1184,10 +1192,44 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       {cat.name}
                     </Button>
                   ))}
+                  <Button
+                    variant={selectedCategory === "shop-items" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSelectedCategory("shop-items")}
+                  >
+                    <span className="mr-1">🛍️</span>
+                    Shop Items
+                  </Button>
                 </div>
               </ScrollArea>
             </CardHeader>
             <CardContent className="flex-1 overflow-hidden">
+              {selectedCategory === "shop-items" ? (
+                <QuickSellGrid
+                  businessId={business?.id}
+                  onAddToCart={(item) => {
+                    const cartItemKey = `shop-${item.inventoryItemId}`;
+                    setCart(prev => {
+                      const existing = prev.find(i => i.cartItemKey === cartItemKey);
+                      if (existing) {
+                        return prev.map(i =>
+                          i.cartItemKey === cartItemKey ? { ...i, quantity: i.quantity + item.quantity } : i
+                        );
+                      }
+                      return [...prev, {
+                        id: item.inventoryItemId,
+                        name: item.name,
+                        price: item.price,
+                        quantity: item.quantity,
+                        imageUrl: item.imageUrl || undefined,
+                        cartItemKey,
+                        isInventoryItem: true,
+                      }];
+                    });
+                    toast({ title: `Added ${item.name} to cart` });
+                  }}
+                />
+              ) : (
               <ScrollArea className="h-full">
                 {isLoading ? (
                   <div className="flex items-center justify-center h-40">
@@ -1243,6 +1285,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </div>
                 )}
               </ScrollArea>
+              )}
             </CardContent>
           </Card>
         </div>

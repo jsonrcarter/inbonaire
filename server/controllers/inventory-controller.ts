@@ -16,6 +16,7 @@ const inventoryItemSchema = z.object({
   sku: z.string().optional().nullable(),
   barcode: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
+  sellable: z.boolean().optional().default(false),
   price: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   lastRestockDate: z.date().optional().nullable()

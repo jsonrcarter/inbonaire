@@ -8449,7 +8449,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -8457,11 +8457,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Validate stock availability before accepting order
       for (const item of items) {
+        if (item.inventoryItemId) {
+          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+          if (!invItem) {
+            return res.status(400).json({ error: `Inventory item ${item.inventoryItemId} not found` });
+          }
+          if (invItem.currentStock !== null && invItem.currentStock !== undefined && invItem.currentStock < item.quantity) {
+            return res.status(400).json({
+              error: `Insufficient stock for "${invItem.itemName}". Only ${invItem.currentStock} available.`,
+              code: 'INSUFFICIENT_STOCK',
+              itemId: item.inventoryItemId,
+              available: invItem.currentStock,
+              requested: item.quantity
+            });
+          }
+          continue;
+        }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
         }
-        // Check stock if item has stock tracking enabled
         if (menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
           if (menuItem.availableQuantity < item.quantity) {
             return res.status(400).json({ 
@@ -8478,6 +8493,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Calculate totals
       let subtotal = 0;
       for (const item of items) {
+        if (item.inventoryItemId) {
+          subtotal += parseFloat(item.price || '0') * item.quantity;
+          continue;
+        }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
@@ -8624,9 +8643,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
             maxGroupSize: maxGroupSize || 10,
             isRush: priority === 'RUSH',
             tableId: tableId || null,
-            status: 'PENDING',
+            status: (() => {
+              if (!requestedStatus) return 'PENDING';
+              if (requestedStatus === 'COMPLETED') {
+                const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE'].includes((req.user as any).role));
+                return isBusinessActor ? 'COMPLETED' : 'PENDING';
+              }
+              return requestedStatus;
+            })(),
             paymentStatus: 'PAID',
-            items: items
+            items: items.map((item: any) => ({
+              itemId: item.id || item.itemId,
+              name: item.name,
+              price: item.price,
+              quantity: item.quantity,
+              inventoryItemId: item.inventoryItemId || null,
+            }))
           } as any).returning();
 
           return createdOrder;
@@ -8651,7 +8683,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
           maxGroupSize: maxGroupSize || 10,
           isRush: priority === 'RUSH',
           tableId: tableId || null,
-          status: 'PENDING',
+          items: items.map((item: any) => ({
+            itemId: item.id || item.itemId,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            inventoryItemId: item.inventoryItemId || null,
+          })),
+          status: (() => {
+            if (!requestedStatus) return 'PENDING';
+            if (requestedStatus === 'COMPLETED') {
+              const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE'].includes((req.user as any).role));
+              return isBusinessActor ? 'COMPLETED' : 'PENDING';
+            }
+            return requestedStatus;
+          })(),
           paymentStatus: 'PENDING'
         };
         order = await storage.createOrder(orderData);
@@ -8661,12 +8707,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       for (const item of items) {
         await storage.createOrderItem({
           orderId: order.id,
-          menuItemId: item.id,
+          menuItemId: item.inventoryItemId ? null : item.id,
           quantity: item.quantity,
           price: item.price,
           specialInstructions: item.specialInstructions
         });
         
+        if (item.inventoryItemId) {
+          continue;
+        }
+
         // Increment the order count for this menu item (for automatic Popular tag calculation)
         await storage.incrementMenuItemOrderCount(item.id, item.quantity);
         
@@ -8685,6 +8735,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       }
       
+      const orderStatus = order.status || 'PENDING';
+      if (orderStatus === 'COMPLETED') {
+        for (const item of items) {
+          if (item.inventoryItemId) {
+            try {
+              const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+              if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
+                const newStock = Math.max(0, (invItem.currentStock || 0) - (item.quantity || 1));
+                await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+              }
+            } catch (invError) {
+              logger.warn(`Failed to decrement inventory stock for item ${item.inventoryItemId}:`, invError);
+            }
+          }
+        }
+      }
+
       // Recalculate which item is "Popular" for this business (max 1 per business)
       await storage.recalculatePopularItems(businessId);
 
@@ -10601,6 +10668,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
     inventoryController.getInventoryItems
   );
   
+  // Get sellable inventory items for a business (for Quick Sell grid)
+  app.get('/api/business/:businessId/inventory/sellable',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']),
+    async (req: any, res: any) => {
+      try {
+        const businessId = Number(req.params.businessId);
+        if (isNaN(businessId)) {
+          return res.status(400).json({ error: 'Invalid business ID' });
+        }
+        const items = await storage.getInventoryItems(businessId);
+        const sellableItems = (items || []).filter((item: any) => item.sellable === true && (item.currentStock || 0) > 0);
+        res.json(sellableItems);
+      } catch (error) {
+        console.error('Error fetching sellable items:', error);
+        res.status(500).json({ error: 'Failed to fetch sellable items' });
+      }
+    }
+  );
+
   // Get inventory item details
   app.get('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
@@ -10655,6 +10742,74 @@ The poster must be print-ready and commercially polished. Do not include any spe
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
     inventoryController.getInventoryStats
+  );
+
+  // Upload inventory item photo
+  const inventoryPhotoUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: (req: any, file: any, cb: any) => {
+      if (!file.mimetype.startsWith('image/')) {
+        cb(new Error('Only image files are allowed'));
+        return;
+      }
+      cb(null, true);
+    },
+  });
+
+  app.post('/api/business/:businessId/inventory/:itemId/decrement-stock',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']),
+    async (req: any, res: any) => {
+      try {
+        const businessId = Number(req.params.businessId);
+        const itemId = Number(req.params.itemId);
+        const { quantity } = req.body;
+        if (isNaN(businessId) || isNaN(itemId) || !quantity || quantity < 1) {
+          return res.status(400).json({ error: 'Invalid parameters' });
+        }
+        const item = await storage.getInventoryItem(businessId, itemId);
+        if (!item) {
+          return res.status(404).json({ error: 'Inventory item not found' });
+        }
+        const currentStock = item.currentStock || 0;
+        const newStock = Math.max(0, currentStock - quantity);
+        await storage.updateInventoryItem(itemId, { currentStock: newStock });
+        res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
+      } catch (error) {
+        console.error('Error decrementing stock:', error);
+        res.status(500).json({ error: 'Failed to decrement stock' });
+      }
+    }
+  );
+
+  app.post('/api/business/:businessId/inventory/:itemId/photo',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
+    inventoryPhotoUpload.single('photo'),
+    async (req, res) => {
+      try {
+        const businessId = Number(req.params.businessId);
+        const itemId = Number(req.params.itemId);
+        if (isNaN(businessId) || isNaN(itemId)) {
+          return res.status(400).json({ error: 'Invalid ID parameters' });
+        }
+        const item = await storage.getInventoryItem(businessId, itemId);
+        if (!item) {
+          return res.status(404).json({ error: 'Inventory item not found' });
+        }
+        if (!req.file) {
+          return res.status(400).json({ error: 'No photo file provided' });
+        }
+        const filePath = `inventory/${businessId}/${itemId}-${Date.now()}-${req.file.originalname}`;
+        const fileUrl = await uploadFile(filePath, req.file.buffer);
+        await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
+        res.json({ imageUrl: fileUrl });
+      } catch (error) {
+        console.error('Error uploading inventory photo:', error);
+        res.status(500).json({ error: 'Failed to upload photo' });
+      }
+    }
   );
 
   // ===== Product Management API Routes =====
@@ -12380,6 +12535,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       // Update order status in storage
       const updatedOrder = await storage.updateOrder(orderId, { status });
+
+      if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
+        const orderItemsJson = (currentOrder as any).items;
+        if (Array.isArray(orderItemsJson)) {
+          for (const item of orderItemsJson) {
+            if (item.inventoryItemId) {
+              try {
+                const invItem = await storage.getInventoryItem(currentOrder.businessId, item.inventoryItemId);
+                if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
+                  const newStock = Math.max(0, (invItem.currentStock || 0) - (item.quantity || 1));
+                  await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+                }
+              } catch (invError) {
+                logger.warn(`Failed to decrement inventory stock for item ${item.inventoryItemId} on completion:`, invError);
+              }
+            }
+          }
+        }
+      }
 
       // Broadcast status update via WebSocket to connected clients
       wss.clients.forEach(client => {
