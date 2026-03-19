@@ -171,6 +171,15 @@ export default function AdminDashboardPage() {
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("users");
 
+  React.useEffect(() => {
+    const handler = (e: Event) => {
+      const tab = (e as CustomEvent).detail as string;
+      if (tab) setActiveTab(tab);
+    };
+    document.addEventListener('navigate-admin-tab', handler);
+    return () => document.removeEventListener('navigate-admin-tab', handler);
+  }, []);
+
   const { data: usersOverview } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
     queryKey: ['/api/admin/users'],
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
@@ -685,7 +694,7 @@ function UserManagementTab() {
             <DialogHeader>
               <DialogTitle>{t('admin.passwordReset', 'Password Reset')}</DialogTitle>
               <DialogDescription>
-                {t('admin.tempPassSecure', 'Temporary password (copy and share securely):')}
+                An email with the temporary password has been sent to {selectedUser?.email}. You can also copy it below to share manually.
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center space-x-2 py-4">
@@ -3534,18 +3543,37 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
               </div>
               <div className="md:col-span-2">
                 <Label>Business *</Label>
-                <Select value={businessId} onValueChange={setBusinessId}>
-                  <SelectTrigger><SelectValue placeholder="Select a rental business" /></SelectTrigger>
-                  <SelectContent>
-                    {businesses.length === 0 ? (
-                      <SelectItem value="none" disabled>No rental businesses found</SelectItem>
-                    ) : (
-                      businesses.map((b: any) => (
+                {businesses.length === 0 ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-3 mt-1">
+                    <p className="text-sm text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1.5">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      No rental businesses found
+                    </p>
+                    <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">
+                      A rental listing must be linked to a business. Go to the Businesses tab and create a new business with type "RENTAL", or verify that an existing rental business is set up.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-400"
+                      onClick={() => {
+                        const event = new CustomEvent('navigate-admin-tab', { detail: 'businesses' });
+                        document.dispatchEvent(event);
+                      }}
+                    >
+                      Go to Business Management
+                    </Button>
+                  </div>
+                ) : (
+                  <Select value={businessId} onValueChange={setBusinessId}>
+                    <SelectTrigger><SelectValue placeholder="Select a rental business" /></SelectTrigger>
+                    <SelectContent>
+                      {businesses.map((b: any) => (
                         <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </div>
             <div>
