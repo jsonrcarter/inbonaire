@@ -21,7 +21,7 @@ import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
 import { sendEmail, sendPasswordResetEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
-import { initializeFirebase, verifyFirebaseToken } from "./firebase";
+import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
@@ -7876,8 +7876,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const existing = await storage.getBusinessService(id);
       await storage.deleteBusinessService(id);
       res.status(204).send();
+      // Clean up associated image from Firebase Storage (best-effort, after response)
+      if (existing?.imageUrl) {
+        deleteFirebaseStorageFile(existing.imageUrl).catch(() => {});
+      }
     } catch (error) {
       logger.error("Error deleting service:", error);
       res.status(500).json({ message: "Failed to delete service" });
@@ -19118,8 +19123,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
       }
 
+      const photos = existing.photos || [];
       await storage.deleteRentalListing(id);
       res.json({ success: true });
+      // Clean up associated photos from Firebase Storage (best-effort, after response)
+      for (const photoUrl of photos) {
+        deleteFirebaseStorageFile(photoUrl).catch(() => {});
+      }
     } catch (error) {
       logger.error('Error deleting rental listing:', error);
       res.status(500).json({ error: "Failed to delete rental listing" });

@@ -4,6 +4,7 @@ import { logger } from '../logger';
 import { z } from 'zod';
 import { insertProductSchema, insertProductCategorySchema } from '@shared/schema';
 import { syncManager } from '../sync-manager';
+import { deleteFirebaseStorageFile } from '../firebase';
 
 // Product Category validation schema
 const productCategorySchema = z.object({
@@ -244,6 +245,9 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
       return;
     }
     
+    // Fetch before deleting so we can clean up storage files
+    const existing = await storage.getProduct(businessId, productId);
+    
     const success = await storage.deleteProduct(businessId, productId);
     
     if (!success) {
@@ -254,6 +258,19 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
     logger.info(`Product deleted: ID ${productId} from business ${businessId}`);
     
     res.status(204).send();
+
+    // Clean up associated images from Firebase Storage (best-effort, after response)
+    if (existing) {
+      const imageUrls: string[] = [];
+      if (existing.imageUrl) imageUrls.push(existing.imageUrl);
+      const variants = existing.variants as any;
+      if (variants?.imageUrls && Array.isArray(variants.imageUrls)) {
+        imageUrls.push(...variants.imageUrls);
+      }
+      for (const url of imageUrls) {
+        deleteFirebaseStorageFile(url).catch(() => {});
+      }
+    }
   } catch (error) {
     logger.error('Error deleting product:', error);
     res.status(500).json({ error: 'Failed to delete product' });

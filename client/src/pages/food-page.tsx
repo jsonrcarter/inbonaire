@@ -357,8 +357,7 @@ export default function FoodPage() {
   });
 
   return (
-    <div className="overflow-x-hidden">
-      <div className="pb-nav-safe bg-background text-foreground">
+    <div className="pb-nav-safe bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="w-full max-w-[100vw] mx-auto px-4">
@@ -432,8 +431,8 @@ export default function FoodPage() {
               <h2 className="text-lg font-bold">{t('food.specialOffers')}</h2>
             </div>
 
-            <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+            <div className="overflow-x-auto pb-2">
+              <div className="flex space-x-3 w-max">
                 {dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
                     {t('food.loadingDeals')}
@@ -592,8 +591,8 @@ export default function FoodPage() {
                   {budgetDeals.length > 0 ? (
                     <section className="mb-6">
                       <h2 className="text-lg font-bold mb-3">Special Offers Under ${budgetLimit}</h2>
-                  <div className="overflow-x-auto pb-2 -mx-4 px-4">
-                    <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                  <div className="overflow-x-auto pb-2">
+                    <div className="flex space-x-3 w-max">
                       {budgetDeals.map((deal: any) => (
                         <DealCard key={deal.id} deal={deal} />
                       ))}
@@ -1114,7 +1113,6 @@ export default function FoodPage() {
             </div>
           </DialogContent>
         </Dialog>
-      </div>
 
       {/* User Tour */}
       <UserTour
