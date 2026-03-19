@@ -67,4 +67,4 @@ CXPAY_TOKENIZATION_KEY = "36ac1174-9156-4ae1-90f6-fafc02bd8c9f"
 
 [postMerge]
 path = "scripts/post-merge.sh"
-timeoutMs = 20000
+timeoutMs = 60000
