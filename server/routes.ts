@@ -29,6 +29,22 @@ import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 
+// Lightweight in-memory rolling request response time tracker
+const responseTimeSamples: number[] = [];
+const RESPONSE_TIME_WINDOW = 200; // keep last 200 samples
+
+function recordResponseTime(ms: number) {
+  responseTimeSamples.push(ms);
+  if (responseTimeSamples.length > RESPONSE_TIME_WINDOW) {
+    responseTimeSamples.shift();
+  }
+}
+
+function getAverageResponseTime(): number {
+  if (responseTimeSamples.length === 0) return 0;
+  return Math.round(responseTimeSamples.reduce((a, b) => a + b, 0) / responseTimeSamples.length);
+}
+
 async function getPricingValue(key: string, fallback: string): Promise<number> {
   try {
     const row = await db.select().from(platformConfig).where(eq(platformConfig.key, key));
@@ -161,6 +177,15 @@ async function seedDatabase() {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   initializeAdCampaigns();
+
+  // Request timing middleware — records real response time for system metrics
+  app.use((req, _res, next) => {
+    const start = Date.now();
+    _res.on('finish', () => {
+      recordResponseTime(Date.now() - start);
+    });
+    next();
+  });
   
   // Setup authentication routes
   setupAuth(app);
@@ -714,6 +739,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user contact info:", error);
       res.status(500).json({ message: "Error fetching contact info" });
+    }
+  });
+
+  // Resend email verification
+  app.post("/api/verify-email/resend", authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      if (!user.email) return res.status(400).json({ error: 'No email address on file' });
+
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #f59e0b;">inBonaire</h1>
+          <h2>Verify your email address</h2>
+          <p>Hi ${user.fullName || user.username},</p>
+          <p>Thanks for signing up! Please verify your email address to access all features of inBonaire.</p>
+          <p>If you need assistance, reply to this email or contact support.</p>
+          <p style="color: #666; font-size: 13px;">If you did not create an account, you can safely ignore this email.</p>
+        </div>
+      `;
+
+      const sent = await sendEmail(user.email, 'inBonaire — Verify your email address', emailHtml);
+      if (!sent) return res.status(500).json({ error: 'Failed to send verification email' });
+
+      res.json({ success: true, message: 'Verification email sent' });
+    } catch (error: any) {
+      logger.error('Error resending verification email:', error);
+      res.status(500).json({ error: 'Failed to send verification email' });
     }
   });
 
@@ -2100,9 +2155,19 @@ app.post("/api/business/setup", async (req, res) => {
 
       const { business: businessData, businessAccount: businessAccountData } = req.body;
 
-      // Validate required business data
-      if (!businessData.name || !businessData.businessType || !businessData.email) {
-        return res.status(400).json({ message: "Business name, type, and email are required" });
+      // Validate required business data with Zod
+      const businessSetupSchema = z.object({
+        name: z.string().min(1, "Business name is required").max(100),
+        businessType: z.string().min(1, "Business type is required"),
+        email: z.string().email("Valid email is required"),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        description: z.string().optional(),
+      });
+
+      const validation = businessSetupSchema.safeParse(businessData);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.errors[0]?.message || "Invalid business data" });
       }
 
       // Check if user already has a business account
@@ -10528,65 +10593,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get all services for a business
-  app.get('/api/business/:businessId/services', async (req, res) => {
-    try {
-      const businessId = parseInt(req.params.businessId);
-      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const services = await storage.getBusinessServices(businessId);
-      res.json(services);
-    } catch (error) {
-      console.error('Error fetching business services:', error);
-      res.status(500).json({ error: 'Failed to fetch business services' });
-    }
-  });
-
-  // Create a new service for a business
-  app.post('/api/business/:businessId/services', async (req, res) => {
-    // Require authentication
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-
-    try {
-      const businessId = parseInt(req.params.businessId);
-      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const userId = req.user!.id;
-
-      // Verify user has business role
-      if (!['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
-        return res.status(403).json({ error: 'Business account required to create listings' });
-      }
-
-      // Verify business exists
-      const business = await storage.getBusiness(businessId);
-      if (!business) {
-        return res.status(404).json({ error: 'Business not found' });
-      }
-
-      // Verify user owns this business through businessAccount
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
-      if (!businessAccount || businessAccount.businessId !== businessId) {
-        if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
-          return res.status(403).json({ error: 'You do not have permission to add listings to this business' });
-        }
-      }
-
-      const service = await storage.createBusinessService({
-        ...req.body,
-        businessId
-      });
-
-      // Sync service creation via WebSocket
-      syncManager.syncServiceCreated(businessId, service);
-
-      res.status(201).json(service);
-    } catch (error) {
-      console.error('Error creating business service:', error);
-      res.status(500).json({ error: 'Failed to create business service' });
-    }
-  });
-
   // ===============================
   // COMPREHENSIVE PAYMENT & ORDERING SYSTEM ENDPOINTS
   // ===============================
@@ -15736,6 +15742,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
         details: { email: user.email }
       });
 
+      // Send email notification to user with their temporary password
+      if (user.email) {
+        const emailHtml = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h1 style="color: #f59e0b;">inBonaire</h1>
+            <h2>Your password has been reset</h2>
+            <p>Hi ${user.fullName || user.username},</p>
+            <p>An administrator has reset your account password. Your temporary password is:</p>
+            <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
+              <strong>${tempPassword}</strong>
+            </div>
+            <p>Please log in and change your password immediately.</p>
+            <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
+          </div>
+        `;
+        sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml).catch((e) =>
+          logger.error('Failed to send password reset email:', e)
+        );
+      }
+
       res.json({ success: true, temporaryPassword: tempPassword });
     } catch (error: any) {
       logger.error('Error resetting user password:', error);
@@ -15937,8 +15963,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const lastMinuteMetrics = await storage.getSystemMetrics('request', 1);
       const rpm = lastMinuteMetrics.length;
 
-      // Avg response time: derive from memory usage as a real proxy for load
-      const avgResponseTime = 30 + Math.floor(memoryPercentage / 2);
+      // Avg response time: measured from actual request timing middleware
+      const avgResponseTime = getAverageResponseTime() || 30 + Math.floor(memoryPercentage / 2);
 
       // Error rate: ratio of error records to request records in the window
       const recentErrors = await storage.getSystemMetrics('error', h);

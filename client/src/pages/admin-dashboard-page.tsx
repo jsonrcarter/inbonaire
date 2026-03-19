@@ -56,7 +56,7 @@ import {
   Trash2
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -338,6 +338,12 @@ export default function AdminDashboardPage() {
                   <span className="hidden sm:inline">Content Hub</span>
                 </TabsTrigger>
               )}
+              {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="platform-settings" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Settings className="h-4 w-4" />
+                  <span className="hidden sm:inline">Pricing & Settings</span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -386,6 +392,12 @@ export default function AdminDashboardPage() {
               <AdminContentHub />
             </TabsContent>
           )}
+
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="platform-settings">
+              <PlatformPricingSettings />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </div>
@@ -395,6 +407,8 @@ export default function AdminDashboardPage() {
 function UserManagementTab() {
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
+  const isSuperAdmin = currentUser?.role === 'SUPERADMIN';
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
@@ -638,9 +652,17 @@ function UserManagementTab() {
                   <SelectContent>
                     <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
                     <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
-                    <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
+                    {isSuperAdmin && (
+                      <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
+                    )}
+                    {isSuperAdmin && (
+                      <SelectItem value="SUPPORT">Support</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
+                {!isSuperAdmin && (
+                  <p className="text-xs text-muted-foreground">SuperAdmin access required to assign Admin or Support roles.</p>
+                )}
               </div>
             </div>
             <DialogFooter>
@@ -1821,11 +1843,24 @@ function DisputeResolutionTab() {
   const [resolution, setResolution] = useState("");
   const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
   const [newAssigneeId, setNewAssigneeId] = useState("");
+  const [assigneeSearch, setAssigneeSearch] = useState("");
 
   const { data: disputes = [], isLoading, refetch } = useQuery<Dispute[]>({
     queryKey: ['/api/admin/disputes'],
     select: (data: any) => Array.isArray(data) ? data : (data?.disputes ?? [])
   });
+
+  const { data: adminUsersData } = useQuery<{ users: AdminUser[] } | AdminUser[]>({
+    queryKey: ['/api/admin/users'],
+    staleTime: 60000,
+  });
+  const allAdminUsers: AdminUser[] = Array.isArray(adminUsersData) ? adminUsersData : (adminUsersData?.users || []);
+  const staffUsers = allAdminUsers.filter(u => ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(u.role));
+  const filteredStaff = staffUsers.filter(u =>
+    assigneeSearch === '' ||
+    u.username.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+    u.email.toLowerCase().includes(assigneeSearch.toLowerCase())
+  );
 
   const assignMutation = useMutation({
     mutationFn: async (disputeId: number) => {
@@ -2028,24 +2063,44 @@ function DisputeResolutionTab() {
           </ScrollArea>
         )}
 
-        <Dialog open={reassignDialogOpen} onOpenChange={setReassignDialogOpen}>
+        <Dialog open={reassignDialogOpen} onOpenChange={(v) => { setReassignDialogOpen(v); if (!v) { setAssigneeSearch(""); setNewAssigneeId(""); } }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{t('admin.reassignDispute', 'Reassign Dispute')}</DialogTitle>
               <DialogDescription>
-                {t('admin.enterAdminId', 'Enter the User ID of the admin to assign this dispute to.')}
+                Select an admin or support user to reassign this dispute to.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>{t('admin.adminId', 'Admin User ID')}</Label>
+                <Label>Search staff</Label>
                 <Input
-                  type="number"
-                  placeholder="e.g. 1"
-                  value={newAssigneeId}
-                  onChange={(e) => setNewAssigneeId(e.target.value)}
+                  placeholder="Search by username or email..."
+                  value={assigneeSearch}
+                  onChange={(e) => setAssigneeSearch(e.target.value)}
                 />
               </div>
+              <div className="border rounded-md max-h-48 overflow-y-auto">
+                {filteredStaff.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No staff users found</p>
+                ) : (
+                  filteredStaff.map((u) => (
+                    <button
+                      key={u.id}
+                      className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-accent text-left transition-colors ${newAssigneeId === String(u.id) ? 'bg-accent font-medium' : ''}`}
+                      onClick={() => setNewAssigneeId(String(u.id))}
+                    >
+                      <span>{u.username}</span>
+                      <Badge variant="outline" className="text-xs">{u.role}</Badge>
+                    </button>
+                  ))
+                )}
+              </div>
+              {newAssigneeId && (
+                <p className="text-xs text-muted-foreground">
+                  Selected: {staffUsers.find(u => String(u.id) === newAssigneeId)?.username}
+                </p>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setReassignDialogOpen(false)}>
@@ -2059,6 +2114,8 @@ function DisputeResolutionTab() {
                       adminId: parseInt(newAssigneeId) 
                     });
                     setReassignDialogOpen(false);
+                    setAssigneeSearch("");
+                    setNewAssigneeId("");
                   }
                 }}
                 disabled={reassignMutation.isPending || !newAssigneeId}
@@ -3775,5 +3832,103 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function PlatformPricingSettings() {
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+  const [localFields, setLocalFields] = useState<Record<string, string>>({});
+
+  const { data: config, isLoading } = useQuery<any>({
+    queryKey: ['/api/admin/pricing-config'],
+  });
+
+  const field = (key: string) => localFields[key] ?? (config ? config[key] : '');
+  const setField = (key: string, val: string) => setLocalFields(f => ({ ...f, [key]: val }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await apiRequest('PUT', '/api/admin/pricing-config', {
+        specialOfferDaily: field('specialOfferDaily'),
+        specialOfferFlat30: field('specialOfferFlat30'),
+        promotionalBannerDaily: field('promotionalBannerDaily'),
+        promotionalBanner15: field('promotionalBanner15'),
+        promotionalBanner30: field('promotionalBanner30'),
+        tourListing: field('tourListing'),
+        rentalAccess: field('rentalAccess'),
+        eventPosting: field('eventPosting'),
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/pricing-config'] });
+      toast({ title: 'Pricing updated', description: 'Platform pricing saved successfully.' });
+    } catch (e: any) {
+      toast({ title: 'Failed to save', description: e.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pricingFields = [
+    { key: 'specialOfferDaily', label: 'Special Offer (daily)', description: 'Per-day price for special offer ads' },
+    { key: 'specialOfferFlat30', label: 'Special Offer (30-day flat)', description: 'Flat rate for 30-day special offer package' },
+    { key: 'promotionalBannerDaily', label: 'Promotional Banner (daily)', description: 'Per-day price for promotional banner ads' },
+    { key: 'promotionalBanner15', label: 'Promotional Banner (15 days)', description: 'Flat rate for 15-day banner package' },
+    { key: 'promotionalBanner30', label: 'Promotional Banner (30 days)', description: 'Flat rate for 30-day banner package' },
+    { key: 'tourListing', label: 'Tour Listing (monthly)', description: 'Monthly subscription for tour operators' },
+    { key: 'rentalAccess', label: 'Rental Access (monthly)', description: 'Monthly fee for rental business listing' },
+    { key: 'eventPosting', label: 'Event Posting', description: 'Price per event post (0 = free)' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold">Platform Pricing & Settings</h2>
+        <p className="text-sm text-muted-foreground mt-1">Configure platform-wide pricing for ads, listings, and subscriptions.</p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5 text-green-500" />
+            Ad & Subscription Pricing
+          </CardTitle>
+          <CardDescription>These prices are charged to business owners for ad placements and monthly subscriptions.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pricingFields.map(({ key, label, description }) => (
+                <div key={key} className="space-y-1">
+                  <Label className="text-sm font-medium">{label}</Label>
+                  <p className="text-xs text-muted-foreground">{description}</p>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="pl-7"
+                      value={field(key)}
+                      onChange={e => setField(key, e.target.value)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-6 flex justify-end">
+            <Button onClick={handleSave} disabled={saving || isLoading} className="gap-2">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Save Pricing
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

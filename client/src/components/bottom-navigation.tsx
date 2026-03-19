@@ -54,7 +54,7 @@ export function BottomNavigation() {
     const isServiceBusiness = business?.businessType === "SERVICE";
 
     return (
-      <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
+      <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-background/90 dark:bg-background/95">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
           {/* 1. Profile - Business profile management */}
           <Link
@@ -129,7 +129,7 @@ export function BottomNavigation() {
   // LOGGED OUT USER or LOGGED IN USER - CONSUMER ACCOUNT
   // Both show: Food, Shopping, Events, Services
   return (
-    <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
+    <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-background/90 dark:bg-background/95">
       <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
         {/* 1. Food */}
         <Link

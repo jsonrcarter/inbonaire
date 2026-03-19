@@ -413,4 +413,9 @@
     min-height: calc(100vh - var(--bottom-nav-height));
     min-height: calc(100dvh - var(--bottom-nav-height));
   }
+
+  /* Bottom margin safe for modals and dialogs on mobile */
+  .mb-safe {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }

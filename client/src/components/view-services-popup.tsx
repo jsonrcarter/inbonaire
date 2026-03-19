@@ -45,7 +45,7 @@ export function ViewServicesPopup({
     queryKey: ['/api/business', business?.id, 'services'],
     queryFn: async () => {
       if (!business?.id) return [];
-      const res = await fetch(`/api/businesses/${business.id}/services`);
+      const res = await fetch(`/api/business/${business.id}/services`);
       if (!res.ok) return [];
       return res.json();
     },
@@ -72,7 +72,7 @@ export function ViewServicesPopup({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-lg max-h-[80dvh] overflow-hidden flex flex-col mb-safe">
         <DialogHeader className="pb-4 border-b">
           <div className="flex items-center gap-3">
             {business.imageUrl && (

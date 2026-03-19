@@ -161,6 +161,12 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+      if (file.size > MAX_SIZE) {
+        toast({ title: "File too large", description: "Photos must be under 10 MB. Please choose a smaller image.", variant: "destructive" });
+        if (e.target) e.target.value = '';
+        return;
+      }
       setUploadFileState(file);
       const reader = new FileReader();
       reader.onload = (ev) => setUploadPreview(ev.target?.result as string);

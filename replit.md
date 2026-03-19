@@ -28,7 +28,7 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Order Management**: Order status tracker with push notifications, item modification, stock validation, and full support for order rejection. POS systems for restaurant, events, services, rental, and retail with real payment API calls.
 -   **Product Discovery & Offers**: Flash sale timer, low stock badges, product share buttons, recently viewed products, price filter, enhanced sort options, special offers system, and product Q&A. Menu item availability toggle for restaurants.
 -   **Localization**: Multi-currency support (USD, EUR, ANG), Tourist Mode with localized tips, and language-aware search (English, Spanish, Dutch, Papiamento).
--   **Admin Features**: SuperAdmin dashboard for platform-wide ad and credit management, activity feed with deep-links, and dispute resolution tools.
+-   **Admin Features**: SuperAdmin dashboard for platform-wide ad and credit management, activity feed with deep-links, dispute resolution tools with searchable staff reassignment, and Platform Pricing & Settings tab for managing ad/subscription pricing via the `platformConfig` table.
 -   **Analytics & Reporting**: Financial Reports tab with gross sales, tax collected, platform fees, net earnings, period selector, monthly tax summary, and per-order transaction table with CSV/PDF export. Revenue calculation corrected to use business subtotal.
 -   **Security Hardening**: Enforced CUSTOMER role for registration, Admin/BusinessRoute protection, business ownership verification, and removal of demo login bypass endpoints. Robust password verification and account deletion flows.
 -   **AI Integration**: AI Poster Maker for promotional posters using OpenAI DALL-E 3.

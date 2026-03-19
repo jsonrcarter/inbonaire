@@ -31,10 +31,9 @@ export function AnimatedLoadingScreen() {
   }, []);
 
   useEffect(() => {
-    // Ensure loading screen displays for minimum 3.5 seconds
     const timer = setTimeout(() => {
       setMinLoadTime(false);
-    }, 3500);
+    }, 1000);
     
     return () => clearTimeout(timer);
   }, []);

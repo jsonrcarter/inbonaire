@@ -136,14 +136,26 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                   )}
                 </div>
 
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  onClick={handleExternalClick}
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {onToggleFavorite && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleFavoriteClick}
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                    >
+                      <Heart className={cn("h-4 w-4 transition-colors", isFavorite ? "fill-red-500 text-red-500" : "")} />
+                    </Button>
+                  )}
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={handleExternalClick}
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
 
               {business.categories && (
@@ -197,11 +209,11 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             variant="ghost"
             size="sm"
             onClick={handleFavoriteClick}
-            className="absolute top-2 left-2 h-8 w-8 p-0 bg-black/40 backdrop-blur-sm hover:bg-black/50 rounded-full border border-white/30 transition-all z-10"
+            className="absolute top-2 left-2 h-9 w-9 p-0 bg-black/60 backdrop-blur-sm hover:bg-black/75 rounded-full border border-white/50 shadow-md transition-all z-10"
           >
             <Heart 
               className={cn(
-                "h-5 w-5 transition-colors",
+                "h-5 w-5 transition-colors drop-shadow",
                 isFavorite ? "fill-red-500 text-red-500" : "text-white"
               )} 
             />

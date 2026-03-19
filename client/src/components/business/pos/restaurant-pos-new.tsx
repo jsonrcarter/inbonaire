@@ -23,7 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { TRANSACTION_FEES } from "@shared/pricing";
 import { 
   CreditCard, 
@@ -1123,6 +1123,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     },
     onSuccess: (data, variables) => {
       const orderId = data.id;
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
       if (orderType === 'dine-in' && selectedTable) {
         generateInviteCodes(orderId);
         setShowInviteDialog(true);
