@@ -39,12 +39,15 @@ const DOWNGRADE_LOST_FEATURES: Record<string, string[]> = {
 };
 
 interface SubscriptionDetails {
-  subscriptionType: "BUSINESS_ACCOUNT" | "INBONAIRE_TEAMS" | "HAPPY_HOUR_CLUB" | null;
+  subscriptionType: "BUSINESS_ACCOUNT" | "INBONAIRE_TEAMS" | null;
   isFreeTrial: boolean;
   trialEndsAt: string | null;
   nextBillingDate: string | null;
   monthlyAmount: number;
   status: string;
+  happyHourClubActive?: boolean;
+  happyHourClubCost?: number;
+  totalMonthlyAmount?: number;
 }
 
 const PLAN_META = {
@@ -68,25 +71,16 @@ const PLAN_META = {
     features: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.features,
     description: "Full POS system, order management, staff tools & everything in Business Account",
   },
-  HAPPY_HOUR_CLUB: {
-    label: "Happy Hour Club",
-    icon: Zap,
-    color: "text-orange-600",
-    bg: "bg-orange-50 border-orange-200",
-    badgeVariant: "outline" as const,
-    cost: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost,
-    features: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.features,
-    description: "Premium promotional listing in the Happy Hour Club section",
-  },
 };
 
 type PlanKey = keyof typeof PLAN_META;
 
 interface Props {
   businessId?: number;
+  businessType?: string;
 }
 
-export function SubscriptionManagementTab({ businessId }: Props) {
+export function SubscriptionManagementTab({ businessId, businessType }: Props) {
   const { toast } = useToast();
   const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; targetPlan: PlanKey | null; action: "switch" | "cancel" }>({
     open: false,
@@ -148,9 +142,39 @@ export function SubscriptionManagementTab({ businessId }: Props) {
     },
   });
 
+  const joinHappyHourMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/subscriptions/${businessId}/happy-hour-club/join`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions", businessId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business-accounts"] });
+      toast({ title: "Joined Happy Hour Club", description: "Happy Hour Club add-on is now active." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to join", description: err?.message || "Could not join Happy Hour Club.", variant: "destructive" });
+    },
+  });
+
+  const cancelHappyHourMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/subscriptions/${businessId}/happy-hour-club/cancel`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions", businessId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business-accounts"] });
+      toast({ title: "Happy Hour Club canceled", description: "Happy Hour Club add-on has been deactivated." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Cancel failed", description: err?.message || "Could not cancel Happy Hour Club.", variant: "destructive" });
+    },
+  });
+
   const currentPlan = subscription?.subscriptionType as PlanKey | null | undefined;
   const isActive = subscription?.status === "active";
   const isInTrial = subscription?.isFreeTrial;
+  const happyHourActive = subscription?.happyHourClubActive || false;
+  const isRestaurant = businessType === "RESTAURANT";
 
   const handleConfirm = () => {
     if (confirmDialog.action === "cancel") {
@@ -161,6 +185,9 @@ export function SubscriptionManagementTab({ businessId }: Props) {
   };
 
   const isPending = switchMutation.isPending || cancelMutation.isPending;
+  const isHappyHourPending = joinHappyHourMutation.isPending || cancelHappyHourMutation.isPending;
+
+  const displayedMonthlyCost = subscription?.totalMonthlyAmount ?? subscription?.monthlyAmount ?? 0;
 
   if (isLoading) {
     return (
@@ -199,13 +226,24 @@ export function SubscriptionManagementTab({ businessId }: Props) {
                       <Badge variant={isActive ? "default" : "destructive"} className="text-xs capitalize">
                         {subscription?.status || "unknown"}
                       </Badge>
+                      {happyHourActive && (
+                        <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-300">
+                          <Zap className="h-3 w-3 mr-1" />
+                          Happy Hour Club
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground mt-0.5">{PLAN_META[currentPlan].description}</p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-2xl font-bold">${PLAN_META[currentPlan].cost}</p>
-                  <p className="text-xs text-muted-foreground">/month</p>
+                  <p className="text-2xl font-bold">${displayedMonthlyCost}</p>
+                  <p className="text-xs text-muted-foreground">/month{happyHourActive ? " (incl. Happy Hour Club)" : ""}</p>
+                  {happyHourActive && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      ${PLAN_META[currentPlan].cost} base + ${PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost} add-on
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -239,7 +277,7 @@ export function SubscriptionManagementTab({ businessId }: Props) {
       {/* Plan Options */}
       <div>
         <h3 className="text-base font-semibold mb-4">Available Plans</h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {(Object.keys(PLAN_META) as PlanKey[]).map((planKey) => {
             const meta = PLAN_META[planKey];
             const Icon = meta.icon;
@@ -266,9 +304,7 @@ export function SubscriptionManagementTab({ businessId }: Props) {
                     <span className="text-3xl font-bold">${meta.cost}</span>
                     <span className="text-sm text-muted-foreground">/month</span>
                   </div>
-                  {planKey !== "HAPPY_HOUR_CLUB" && (
-                    <p className="text-xs text-green-600 font-medium">First month free</p>
-                  )}
+                  <p className="text-xs text-green-600 font-medium">First month free</p>
                   <CardDescription className="text-xs mt-1">{meta.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
@@ -308,6 +344,79 @@ export function SubscriptionManagementTab({ businessId }: Props) {
           })}
         </div>
       </div>
+
+      {/* Happy Hour Club Add-On (Restaurant only) */}
+      {isRestaurant && (
+        <Card className="border-orange-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-orange-500" />
+              Happy Hour Club Add-On
+            </CardTitle>
+            <CardDescription>
+              Premium promotional visibility in the Happy Hour Club section — available exclusively for restaurants
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className={`rounded-lg border p-5 ${happyHourActive ? "bg-orange-50 border-orange-300" : "bg-muted/30 border-muted"}`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-bold">Happy Hour Club</h3>
+                    {happyHourActive && (
+                      <Badge variant="outline" className="text-xs bg-orange-100 text-orange-700 border-orange-300">
+                        Active
+                      </Badge>
+                    )}
+                  </div>
+                  <ul className="space-y-1.5 mb-3">
+                    {PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-sm">
+                        <CheckCircle className="h-3.5 w-3.5 text-green-500 mt-0.5 shrink-0" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {happyHourActive && currentPlan && PLAN_META[currentPlan] && (
+                    <p className="text-sm text-muted-foreground">
+                      Monthly total: ${PLAN_META[currentPlan].cost} (base) + ${PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost} (add-on) = <strong>${displayedMonthlyCost}/mo</strong>
+                    </p>
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-2xl font-bold text-orange-600">+${PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost}</p>
+                  <p className="text-xs text-muted-foreground">/month add-on</p>
+                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t">
+                {happyHourActive ? (
+                  <Button
+                    variant="outline"
+                    className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                    disabled={isHappyHourPending || !isActive}
+                    onClick={() => cancelHappyHourMutation.mutate()}
+                  >
+                    {isHappyHourPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+                    Cancel Happy Hour Club
+                  </Button>
+                ) : (
+                  <Button
+                    className="bg-orange-500 hover:bg-orange-600 text-white"
+                    disabled={isHappyHourPending || !isActive || !currentPlan}
+                    onClick={() => joinHappyHourMutation.mutate()}
+                  >
+                    {isHappyHourPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Zap className="h-4 w-4 mr-2" />}
+                    Join Happy Hour Club
+                  </Button>
+                )}
+                {!isActive && !currentPlan && (
+                  <p className="text-xs text-muted-foreground mt-2">You need an active subscription to join Happy Hour Club.</p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pricing Reference */}
       <Card>

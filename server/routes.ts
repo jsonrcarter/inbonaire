@@ -2340,7 +2340,7 @@ app.post("/api/business/setup", async (req, res) => {
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const { subscriptionType } = req.body;
 
-      if (!subscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(subscriptionType)) {
+      if (!subscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'].includes(subscriptionType)) {
         return res.status(400).json({ message: "Invalid subscription type" });
       }
 
@@ -2391,7 +2391,7 @@ app.post("/api/business/setup", async (req, res) => {
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { newSubscriptionType } = req.body;
 
-      if (!newSubscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(newSubscriptionType)) {
+      if (!newSubscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'].includes(newSubscriptionType)) {
         return res.status(400).json({ message: "Invalid subscription type" });
       }
 
@@ -2400,6 +2400,46 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       console.error("Error upgrading subscription:", error);
       res.status(500).json({ message: error.message || "Failed to upgrade subscription" });
+    }
+  });
+
+  app.post("/api/subscriptions/:businessId/happy-hour-club/join", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      await subscriptionService.joinHappyHourClub(businessId);
+      res.json({ success: true, message: "Successfully joined Happy Hour Club" });
+    } catch (error: any) {
+      console.error("Error joining Happy Hour Club:", error);
+      res.status(400).json({ message: error.message || "Failed to join Happy Hour Club" });
+    }
+  });
+
+  app.post("/api/subscriptions/:businessId/happy-hour-club/cancel", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      await subscriptionService.cancelHappyHourClub(businessId);
+      res.json({ success: true, message: "Successfully canceled Happy Hour Club" });
+    } catch (error: any) {
+      console.error("Error canceling Happy Hour Club:", error);
+      res.status(400).json({ message: error.message || "Failed to cancel Happy Hour Club" });
     }
   });
 

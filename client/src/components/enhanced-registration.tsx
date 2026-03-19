@@ -115,7 +115,7 @@ const step3BusinessSchema = z.object({
 });
 
 const step4PaymentSchema = z.object({
-  selectedPlan: z.enum(["BUSINESS_ACCOUNT", "INBONAIRE_TEAMS", "HAPPY_HOUR_CLUB"]).default("BUSINESS_ACCOUNT"),
+  selectedPlan: z.enum(["BUSINESS_ACCOUNT", "INBONAIRE_TEAMS"]).default("BUSINESS_ACCOUNT"),
 });
 
 const step5AgreementsSchema = z.object({
@@ -1022,17 +1022,6 @@ export default function EnhancedRegistration({
             bgColor: "bg-purple-50 dark:bg-purple-900/20",
             trial: true
           },
-          {
-            id: "HAPPY_HOUR_CLUB",
-            name: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.name,
-            price: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost,
-            description: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.description,
-            features: PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.features,
-            icon: Utensils,
-            color: "text-orange-500",
-            bgColor: "bg-orange-50 dark:bg-orange-900/20",
-            trial: false
-          }
         ];
 
         return (
@@ -1302,17 +1291,14 @@ export default function EnhancedRegistration({
                       <div className="flex items-center gap-2">
                         {allData.selectedPlan === 'BUSINESS_ACCOUNT' && <Store className="h-4 w-4 text-blue-500" />}
                         {allData.selectedPlan === 'INBONAIRE_TEAMS' && <Users className="h-4 w-4 text-purple-500" />}
-                        {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && <Utensils className="h-4 w-4 text-orange-500" />}
                         <span className="font-medium">
                           {allData.selectedPlan === 'BUSINESS_ACCOUNT' && PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.name}
                           {allData.selectedPlan === 'INBONAIRE_TEAMS' && PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.name}
-                          {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.name}
                         </span>
                       </div>
                       <span className="font-bold">
                         {allData.selectedPlan === 'BUSINESS_ACCOUNT' && `$${PRICING.SUBSCRIPTIONS.BUSINESS_ACCOUNT.monthlyCost}/mo`}
                         {allData.selectedPlan === 'INBONAIRE_TEAMS' && `$${PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.monthlyCost}/mo`}
-                        {allData.selectedPlan === 'HAPPY_HOUR_CLUB' && `$${PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost}/mo`}
                       </span>
                     </div>
                   ) : (

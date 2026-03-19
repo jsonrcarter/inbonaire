@@ -1470,7 +1470,7 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="subscription">
-                    <SubscriptionManagementTab businessId={businessAccount?.id} />
+                    <SubscriptionManagementTab businessId={businessAccount?.id} businessType={business?.businessType} />
                   </TabsContent>
                 </Tabs>
               </TabsContent>

@@ -269,6 +269,7 @@ export const businesses = pgTable("businesses", {
   nextBillingDate: timestamp("next_billing_date"),
   isInFreeTrial: boolean("is_in_free_trial").default(false),
   trialEndsAt: timestamp("trial_ends_at"),
+  happyHourClubActive: boolean("happy_hour_club_active").default(false),
   
   // Stripe integration
   stripeCustomerId: text("stripe_customer_id"),
