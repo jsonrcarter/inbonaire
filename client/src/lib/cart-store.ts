@@ -119,7 +119,7 @@ export const useCartStore = create<CartStore>()(
       },
       
       clearCart: () => {
-        set({ items: [] });
+        set({ items: [], currentBusinessId: null });
       },
       
       clearBusinessItems: (businessId) => {
