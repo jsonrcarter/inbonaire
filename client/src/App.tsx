@@ -204,7 +204,7 @@ export default function App() {
                               <Route path="/settings/location" component={LocationSettingsPage} />
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
                               <Route path="/challenges" component={ChallengeBoardPage} />
-                              <Route path="/challenge-board" component={ChallengeBoardPage} />
+                              <Route path="/challenge-board"><Redirect to="/challenges" /></Route>
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={InWallet} />

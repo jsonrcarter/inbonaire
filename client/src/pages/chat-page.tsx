@@ -162,8 +162,9 @@ export default function ChatPage() {
       if (context?.recipientOffline) {
         try {
           const data = await response.json();
-          if (data?.id) {
-            setNotDeliveredMessageIds(prev => new Set(prev).add(data.id));
+          const msgId = data?.message?.id ?? data?.id;
+          if (msgId) {
+            setNotDeliveredMessageIds(prev => new Set(prev).add(msgId));
           }
         } catch {
         }
