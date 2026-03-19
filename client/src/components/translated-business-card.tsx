@@ -207,7 +207,7 @@ export default function TranslatedBusinessCard({
                   <span>•</span>
                   <div className="flex items-center gap-1">
                     <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                    <span>{business.rating.toFixed(1)}</span>
+                    <span>{Number(business.rating || 0).toFixed(1)}</span>
                     {business.reviewCount && (
                       <span className="text-muted-foreground">({business.reviewCount})</span>
                     )}

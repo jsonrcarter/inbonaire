@@ -257,14 +257,14 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 key={star}
                 className="h-4 w-4"
                 style={{
-                  fill: (business.rating || 0) >= star ? '#FFD216' : '#9ca3af',
-                  color: (business.rating || 0) >= star ? '#FFD216' : '#9ca3af'
+                  fill: Number(business.rating || 0) >= star ? '#FFD216' : '#9ca3af',
+                  color: Number(business.rating || 0) >= star ? '#FFD216' : '#9ca3af'
                 }}
               />
             ))}
           </div>
           <span className="text-sm font-medium text-foreground">
-            {(business.rating || 0).toFixed(1)}
+            {Number(business.rating || 0).toFixed(1)}
           </span>
           <span className="text-xs text-muted-foreground">
             ({business.reviewCount || 0})

@@ -391,7 +391,7 @@ export function SpecialOfferSection({
         userWalletBalance={userWalletBalance}
         userAdCredit={userAdCredit}
         onSuccess={() => refetch()}
-        businessName={businessName}
+        businessName={propBusinessName}
       />
 
       <AlertDialog open={showCartSwitchDialog} onOpenChange={setShowCartSwitchDialog}>

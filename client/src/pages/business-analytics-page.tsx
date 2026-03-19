@@ -188,20 +188,24 @@ export default function BusinessAnalyticsPage() {
   const [comparisonPeriod, setComparisonPeriod] = useState<string>("week");
   const [financialPeriod, setFinancialPeriod] = useState<string>("this-month");
 
-  const { data: orders = [] } = useQuery<any[]>({
+  const { data: rawOrders = [] } = useQuery<any[]>({
     queryKey: ['/api/business', business?.id, 'orders'],
     enabled: !!business?.id,
   });
 
-  const { data: bookings = [] } = useQuery<any[]>({
+  const { data: rawBookings = [] } = useQuery<any[]>({
     queryKey: ['/api/bookings/business', business?.id],
     enabled: !!business?.id,
   });
 
-  const { data: reviews = [] } = useQuery<any[]>({
+  const { data: rawReviews = [] } = useQuery<any[]>({
     queryKey: [`/api/businesses/${business?.id}/reviews`],
     enabled: !!business?.id,
   });
+
+  const orders = Array.isArray(rawOrders) ? rawOrders : [];
+  const bookings = Array.isArray(rawBookings) ? rawBookings : [];
+  const reviews = Array.isArray(rawReviews) ? rawReviews : [];
 
   const { weeklyData, monthlyData } = generateComparisonData(orders);
   const salesByItem = generateSalesByItem(orders);
@@ -245,7 +249,7 @@ export default function BusinessAnalyticsPage() {
 
   const uniqueCustomers = new Set(orders.map(order => order.userId).filter(Boolean)).size;
   const avgRating = reviews.length > 0
-    ? (reviews.reduce((sum, review) => sum + (review.rating || 0), 0) / reviews.length).toFixed(1)
+    ? (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length).toFixed(1)
     : "--";
 
   const escapeCSV = (value: any): string => {
