@@ -11743,15 +11743,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Wallet Top-up API (Legacy/Generic - Now uses Card by default if amount provided)
   app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const lockKey = `topup-legacy-${userId}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ error: 'Top-up already in progress' });
+    }
+
     try {
       const { amount, paymentIntentId, transactionId } = req.body;
-      const userId = req.user?.id;
 
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-
-      // Security check: require either paymentIntentId (CXPay) or transactionId (Sentoo)
       if (!paymentIntentId && !transactionId) {
         return res.status(400).json({ error: "Missing payment verification" });
       }
@@ -11764,7 +11768,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
       }
 
-      // Get current user balance from database
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
@@ -11773,17 +11776,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const currentBalance = parseFloat(user.walletBalance || '0');
       const newBalance = currentBalance + amount;
 
-      // Update user's wallet balance in database
-      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+      await db.transaction(async (tx) => {
+        await tx.update(users)
+          .set({ walletBalance: newBalance.toFixed(2) })
+          .where(eq(users.id, userId));
 
-      // Create wallet transaction record with balance tracking
-      await storage.createWalletTransaction({
-        userId,
-        type: 'TOP_UP',
-        amount: amount.toFixed(2),
-        balanceBefore: currentBalance.toFixed(2),
-        balanceAfter: newBalance.toFixed(2),
-        description: 'Wallet top-up via credit card'
+        await tx.insert(walletTransactions).values({
+          userId,
+          type: 'TOP_UP',
+          amount: amount.toFixed(2),
+          balanceBefore: currentBalance.toFixed(2),
+          balanceAfter: newBalance.toFixed(2),
+          description: 'Wallet top-up via credit card',
+          createdAt: new Date()
+        });
       });
       
       const transaction = {
@@ -11798,6 +11804,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error('Wallet top-up error:', error);
       res.status(500).json({ error: 'Failed to process top-up' });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 
