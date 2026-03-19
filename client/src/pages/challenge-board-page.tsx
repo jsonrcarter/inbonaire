@@ -229,7 +229,7 @@ export default function ChallengeBoardPage() {
 
   if (selectedChallenge) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-nav-safe">
         {/* Challenge Detail View */}
         <div className="sticky top-0 z-10 bg-background border-b border-border p-4">
           <div className="flex items-center space-x-4">
@@ -355,7 +355,7 @@ export default function ChallengeBoardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-nav-safe">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background border-b border-border">
         <div className="p-4">

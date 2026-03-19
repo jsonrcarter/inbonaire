@@ -84,7 +84,7 @@ export default function StartTabPage() {
 
   if (!business) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col bg-background pb-nav-safe">
         <AppHeader />
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="max-w-md w-full">
@@ -106,7 +106,7 @@ export default function StartTabPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen flex flex-col bg-background pb-nav-safe">
       <AppHeader />
       <div className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
