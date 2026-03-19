@@ -84,7 +84,7 @@ export default function ChatPage() {
   const { friends } = useFriends();
   const { t } = useLanguage();
   const { toast } = useToast();
-  const { connectionStatus, subscribe } = useWebSocket();
+  const { connectionStatus, subscribe, sendMessage, isConnected } = useWebSocket();
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -102,11 +102,39 @@ export default function ChatPage() {
   });
 
   React.useEffect(() => {
+    if (isConnected && user?.id) {
+      sendMessage({ type: 'USER_IDENTIFY', userId: user.id });
+    }
+  }, [isConnected, user?.id, sendMessage]);
+
+  React.useEffect(() => {
     const unsubscribe = subscribe('NEW_MESSAGE', () => {
       queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
     });
     return unsubscribe;
   }, [subscribe]);
+
+  const recipientIds = React.useMemo(() => {
+    if (!selectedChat) return '';
+    return String(selectedChat);
+  }, [selectedChat]);
+
+  const { data: presenceData } = useQuery<Record<string, boolean>>({
+    queryKey: ['/api/users/presence', recipientIds],
+    queryFn: async () => {
+      if (!recipientIds) return {};
+      const res = await fetch(`/api/users/presence?ids=${recipientIds}`);
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: !!selectedChat && !!user,
+    refetchInterval: 30000,
+  });
+
+  const isRecipientOnline = React.useMemo(() => {
+    if (!selectedChat || !presenceData) return null;
+    return presenceData[selectedChat] ?? null;
+  }, [selectedChat, presenceData]);
 
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { content: string; recipientId: number }) => {
@@ -640,7 +668,9 @@ export default function ChatPage() {
                         {isMe && !msg.failed && (
                           msg.isRead
                             ? <CheckCheck className="h-3 w-3 text-primary" />
-                            : <Check className="h-3 w-3 text-muted-foreground" />
+                            : isRecipientOnline === false
+                              ? <span className="text-[10px] text-amber-500 font-medium">Offline</span>
+                              : <Check className="h-3 w-3 text-muted-foreground" />
                         )}
                         {isMe && msg.failed && (
                           <span className="text-[10px] text-destructive font-medium">Not delivered</span>

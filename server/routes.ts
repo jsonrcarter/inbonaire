@@ -62,6 +62,8 @@ import { translateText, detectLanguage, getTranslationCacheStats, clearTranslati
 
 // Module-level WebSocket server reference for broadcasting from route handlers
 let globalWss: WebSocketServer | null = null;
+// Module-level user presence set (userId → online)
+const onlineUserIds = new Set<number>();
 
 // In-memory password reset token store (tokens expire in 1 hour)
 const passwordResetTokens = new Map<string, { userId: number; email: string; expiresAt: Date }>();
@@ -1206,6 +1208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (typeof bio === 'string') updates.bio = bio.slice(0, 200);
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
+      else if (profilePicture === null) updates.profilePicture = null;
       if (typeof dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) updates.dateOfBirth = dateOfBirth;
 
       if (Object.keys(updates).length === 0) {
@@ -9332,6 +9335,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // Messages API Routes
+  // User presence endpoint — returns which of the given userIds are currently online
+  app.get('/api/users/presence', authMiddleware, (req, res) => {
+    const ids = (req.query.ids as string || '').split(',').map(Number).filter(Boolean);
+    const result: Record<number, boolean> = {};
+    for (const id of ids) {
+      result[id] = onlineUserIds.has(id);
+    }
+    res.json(result);
+  });
+
   app.get('/api/messages', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
@@ -13378,6 +13391,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         // NOTE: User-scoped WebSocket messaging removed for security
         // Gift notifications now use authenticated HTTP polling (/api/gifts/notifications)
 
+        // Track user presence for delivery indicators
+        if (data.type === 'USER_IDENTIFY' && typeof data.userId === 'number') {
+          const client = connectedClients.get(clientId);
+          if (client) {
+            client.userId = data.userId;
+            onlineUserIds.add(data.userId);
+          }
+        }
+
         // Handle Teams sync messages
         if (data.type === 'CONNECT_TO_TEAMS') {
           const client = connectedClients.get(clientId);
@@ -13485,6 +13507,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
           if (teamClients.size === 0) {
             teamsConnections.delete(client.teamCode);
           }
+        }
+      }
+      
+      // Remove from online presence if no other connections for this user
+      if (client?.userId) {
+        const stillConnected = Array.from(connectedClients.values()).some(
+          c => c !== client && c.userId === client.userId
+        );
+        if (!stillConnected) {
+          onlineUserIds.delete(client.userId);
         }
       }
       
