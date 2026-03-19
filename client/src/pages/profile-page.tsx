@@ -1187,7 +1187,7 @@ export default function ProfilePage() {
                   onClick={() => updateProfileMutation.mutate({ profilePicture: null })}
                   disabled={updateProfileMutation.isPending}
                   title="Remove profile photo"
-                  className="absolute -top-1 -right-1 h-5 w-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                  className="absolute -top-1 -right-1 h-5 w-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center shadow-md"
                   data-testid="button-remove-profile-photo"
                 >
                   <XCircle className="h-3.5 w-3.5" />
