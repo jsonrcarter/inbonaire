@@ -109,6 +109,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
       setCart([]);
       setAmountReceived("");
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: t("business.dashboard.pos.saleComplete") });
     },
     onError: () => {

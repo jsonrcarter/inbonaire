@@ -242,6 +242,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       setAmountReceived("");
       resetCustomerForm();
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: "Service booked successfully!" });
     },
     onError: () => {

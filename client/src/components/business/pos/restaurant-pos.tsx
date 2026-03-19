@@ -471,9 +471,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const { data: menuItems = [], isLoading } = useQuery<MenuItem[]>({
-    queryKey: ['/api/business', business?.id, 'menu-items'],
+    queryKey: ['/api/business/menu-items', business?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/business/${business?.id}/menu-items`, { credentials: 'include' });
+      const res = await fetch('/api/business/menu-items', { credentials: 'include' });
       if (!res.ok) {
         return [];
       }
@@ -563,6 +563,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setCustomerPhone("");
       setCustomerAddress("");
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: t('pos.orderCompletedSuccessfully', 'Order completed successfully!') });
     },
     onError: () => {
@@ -608,6 +609,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setShowReceipt(false);
       setLastOrder(null);
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: t('pos.orderVoided', 'Order voided'), description: t('pos.orderCancelled', 'The order has been cancelled.') });
     },
     onError: () => {

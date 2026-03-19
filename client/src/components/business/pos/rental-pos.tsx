@@ -212,6 +212,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       setCustomerEmail("");
       setCustomerID("");
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: t('pos.rentalBookedSuccessfully', 'Rental booked successfully!') });
     },
     onError: () => {
