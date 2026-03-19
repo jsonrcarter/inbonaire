@@ -2,9 +2,10 @@ import enTranslations from './en.json';
 import nlTranslations from './nl.json';
 import esTranslations from './es.json';
 import papTranslations from './pap.json';
+import zhTranslations from './zh.json';
 
 // Define available languages
-export type Language = 'en' | 'nl' | 'es' | 'pap';
+export type Language = 'en' | 'nl' | 'es' | 'pap' | 'zh';
 
 // Define language option interface for the language selection dropdown
 export interface LanguageOption {
@@ -19,7 +20,8 @@ export const languages: LanguageOption[] = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
   { code: 'nl', name: 'Dutch', nativeName: 'Nederlands', flag: '🇳🇱' },
   { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },
-  { code: 'pap', name: 'Papiamentu', nativeName: 'Papiamentu', flag: '🇨🇼' }
+  { code: 'pap', name: 'Papiamentu', nativeName: 'Papiamentu', flag: '🇨🇼' },
+  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文 (普通话)', flag: '🇨🇳' }
 ];
 
 // Load translations based on language code
@@ -27,7 +29,8 @@ export const translations = {
   en: enTranslations,
   nl: nlTranslations,
   es: esTranslations,
-  pap: papTranslations
+  pap: papTranslations,
+  zh: zhTranslations
 };
 
 // Get the default language from local storage or use browser's language
