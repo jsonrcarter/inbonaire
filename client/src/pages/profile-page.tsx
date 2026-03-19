@@ -214,6 +214,9 @@ export default function ProfilePage() {
   const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
   const [showTicketConversationDialog, setShowTicketConversationDialog] = React.useState(false);
   const [ticketReply, setTicketReply] = React.useState('');
+  const [ticketAttachmentUrl, setTicketAttachmentUrl] = React.useState('');
+  const [isUploadingTicketAttachment, setIsUploadingTicketAttachment] = React.useState(false);
+  const ticketAttachmentInputRef = React.useRef<HTMLInputElement>(null);
   
   const { data: ticketMessages = [], refetch: refetchTicketMessages, isLoading: loadingTicketMessages } = useQuery<any[]>({
     queryKey: ["/api/support/tickets", selectedTicket?.id, "messages"],
@@ -221,13 +224,16 @@ export default function ProfilePage() {
   });
 
   const sendTicketReplyMutation = useMutation({
-    mutationFn: async (message: string) => {
+    mutationFn: async ({ message, attachmentUrl }: { message: string; attachmentUrl?: string }) => {
       if (!selectedTicket) return;
-      const res = await apiRequest('POST', `/api/support/tickets/${selectedTicket.id}/messages`, { message });
+      const payload: any = { message };
+      if (attachmentUrl) payload.attachmentUrl = attachmentUrl;
+      const res = await apiRequest('POST', `/api/support/tickets/${selectedTicket.id}/messages`, payload);
       return res.json();
     },
     onSuccess: () => {
       setTicketReply('');
+      setTicketAttachmentUrl('');
       refetchTicketMessages();
       toast({ title: t('support.replySent', 'Reply Sent'), description: t('support.replySentDesc', 'Your reply has been sent to our support team.') });
     },
@@ -235,6 +241,26 @@ export default function ProfilePage() {
       toast({ title: t('common.error', 'Error'), description: t('support.replyError', 'Failed to send reply. Please try again.'), variant: "destructive" });
     }
   });
+
+  const handleTicketAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: t('common.error', 'Error'), description: 'Only image files are supported.', variant: 'destructive' });
+      return;
+    }
+    setIsUploadingTicketAttachment(true);
+    try {
+      const url = await uploadToFirebase(file, `support-attachments/${Date.now()}-${file.name}`);
+      setTicketAttachmentUrl(url);
+      toast({ title: t('support.photoAttached', 'Photo Attached'), description: t('support.photoAttachedDesc', 'Your photo will be sent with the next reply.') });
+    } catch {
+      toast({ title: t('common.error', 'Error'), description: 'Failed to upload photo. Please try again.', variant: 'destructive' });
+    } finally {
+      setIsUploadingTicketAttachment(false);
+      if (e.target) e.target.value = '';
+    }
+  };
 
   const [ticketQrExpanded, setTicketQrExpanded] = React.useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
@@ -1146,7 +1172,7 @@ export default function ProfilePage() {
         {/* Profile Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <div className="relative">
+            <div className="relative group">
               <Avatar className="h-16 w-16 ring-2 ring-primary">
                 {user?.profilePicture ? (
                   <AvatarImage src={user.profilePicture} alt={(user as any).displayName || user.fullName || user.username} />
@@ -1156,6 +1182,17 @@ export default function ProfilePage() {
                   </AvatarFallback>
                 )}
               </Avatar>
+              {user?.profilePicture && (
+                <button
+                  onClick={() => updateProfileMutation.mutate({ profilePicture: null })}
+                  disabled={updateProfileMutation.isPending}
+                  title="Remove profile photo"
+                  className="absolute -top-1 -right-1 h-5 w-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                  data-testid="button-remove-profile-photo"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
             <div>
               <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
@@ -2671,6 +2708,9 @@ export default function ProfilePage() {
                                 {msg.senderRole === 'AGENT' || msg.senderRole === 'SUPPORT' ? t('support.agent', 'Support Agent') : (user?.fullName || user?.username)}
                               </p>
                               <p className="text-sm">{msg.message}</p>
+                              {msg.attachmentUrl && (
+                                <img src={msg.attachmentUrl} alt="attachment" className="mt-2 max-h-40 rounded-lg object-cover cursor-pointer" onClick={() => window.open(msg.attachmentUrl, '_blank')} />
+                              )}
                               <p className="text-[10px] opacity-70 mt-1 text-right">
                                 {format(new Date(msg.createdAt), 'h:mm a')}
                               </p>
@@ -2689,9 +2729,37 @@ export default function ProfilePage() {
                         onChange={(e) => setTicketReply(e.target.value)}
                         className="min-h-[80px] resize-none"
                       />
-                      <div className="flex justify-end">
+                      {ticketAttachmentUrl && (
+                        <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
+                          <img src={ticketAttachmentUrl} alt="attachment" className="h-10 w-10 object-cover rounded" />
+                          <p className="text-xs text-muted-foreground flex-1 truncate">Photo attached</p>
+                          <button onClick={() => setTicketAttachmentUrl('')} className="text-destructive hover:text-destructive/80">
+                            <XCircle className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <input
+                            ref={ticketAttachmentInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleTicketAttachmentUpload}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => ticketAttachmentInputRef.current?.click()}
+                            disabled={isUploadingTicketAttachment}
+                            className="text-muted-foreground"
+                          >
+                            {isUploadingTicketAttachment ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Camera className="h-4 w-4 mr-1" />}
+                            {t('support.attachPhoto', 'Attach Photo')}
+                          </Button>
+                        </div>
                         <Button 
-                          onClick={() => sendTicketReplyMutation.mutate(ticketReply)}
+                          onClick={() => sendTicketReplyMutation.mutate({ message: ticketReply, attachmentUrl: ticketAttachmentUrl || undefined })}
                           disabled={!ticketReply.trim() || sendTicketReplyMutation.isPending}
                           size="sm"
                         >

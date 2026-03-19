@@ -2104,6 +2104,7 @@ export const supportChatMessages = pgTable("support_chat_messages", {
   senderId: integer("sender_id").references(() => users.id).notNull(),
   senderRole: text("sender_role").notNull(), // 'CUSTOMER', 'AGENT', 'SYSTEM'
   message: text("message").notNull(),
+  attachmentUrl: text("attachment_url"),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });

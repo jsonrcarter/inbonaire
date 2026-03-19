@@ -8118,12 +8118,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const senderRole = isAdmin ? 'AGENT' : 'CUSTOMER';
       
-      const messageData = {
+      const messageData: any = {
         ticketId,
         senderId: req.user!.id,
         senderRole,
         message: req.body.message
       };
+      if (req.body.attachmentUrl) {
+        messageData.attachmentUrl = req.body.attachmentUrl;
+      }
       
       const message = await storage.createSupportChatMessage(messageData);
       

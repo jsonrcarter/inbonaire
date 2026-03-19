@@ -49,6 +49,10 @@ export default function OrdersPage() {
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [editNotes, setEditNotes] = useState("");
   
+  // Cancellation request state
+  const [cancelRequestOrder, setCancelRequestOrder] = useState<any | null>(null);
+  const [cancelRequestReason, setCancelRequestReason] = useState("");
+
   // Order rating state
   const [ratingOrder, setRatingOrder] = useState<any | null>(null);
   const [ratingValue, setRatingValue] = useState(0);
@@ -74,7 +78,7 @@ export default function OrdersPage() {
       setRatingOrder(null);
       setRatingValue(0);
       setRatingComment("");
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/my'] });
     },
     onError: () => {
       toast({ title: t('common.error', 'Error'), description: t('orders.couldNotSubmitRating', 'Could not submit rating.'), variant: "destructive" });
@@ -87,7 +91,7 @@ export default function OrdersPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/my'] });
       toast({ title: t('orders.orderCancelled', 'Order cancelled'), description: t('orders.orderCancelledDesc', 'Your order has been cancelled successfully.') });
     },
     onError: () => {
@@ -101,7 +105,7 @@ export default function OrdersPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/my'] });
       toast({ title: t('orders.orderUpdated', 'Order updated'), description: t('orders.orderNotesUpdated', 'Your order notes have been updated.') });
       setEditingOrder(null);
       setEditNotes("");
@@ -129,7 +133,7 @@ export default function OrdersPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/my'] });
       toast({ title: t('orders.orderUpdated', 'Order updated'), description: t('orders.orderItemsModified', 'Your order items have been modified.') });
       setModifyingItemsOrder(null);
       setModifiedItems([]);
@@ -138,6 +142,32 @@ export default function OrdersPage() {
       toast({ title: t('common.error', 'Error'), description: t('orders.couldNotModifyItems', 'Could not modify order items. It may be too late to make changes.'), variant: "destructive" });
     }
   });
+
+  const requestCancellationMutation = useMutation({
+    mutationFn: async ({ orderId, reason }: { orderId: number; reason: string }) => {
+      const res = await apiRequest('POST', '/api/support/tickets', {
+        subject: `Cancellation Request — Order #${orderId}`,
+        category: 'ORDER',
+        message: reason || `I would like to cancel Order #${orderId}. Please process this cancellation as soon as possible.`,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: t('orders.cancellationRequested', 'Cancellation Requested'), description: t('orders.cancellationRequestedDesc', 'Your cancellation request has been sent to support. We\'ll process it as soon as possible.') });
+      setCancelRequestOrder(null);
+      setCancelRequestReason("");
+    },
+    onError: () => {
+      toast({ title: t('common.error', 'Error'), description: t('orders.couldNotRequestCancellation', 'Could not send cancellation request. Please contact support.'), variant: "destructive" });
+    }
+  });
+
+  const canRequestCancellation = (order: any) => {
+    if (order.status === 'CANCELLED' || order.status === 'COMPLETED' || order.status === 'READY') return false;
+    const createdAt = new Date(order.createdAt);
+    const diffMinutes = (Date.now() - createdAt.getTime()) / 1000 / 60;
+    return diffMinutes > 5;
+  };
 
   const openEditDialog = (order: any) => {
     setEditingOrder(order);
@@ -247,7 +277,7 @@ export default function OrdersPage() {
   };
 
   const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
-    queryKey: ['/api/orders'],
+    queryKey: ['/api/orders/my'],
     enabled: !!user,
   });
 
@@ -498,6 +528,17 @@ export default function OrdersPage() {
                         {t('common.cancel', 'Cancel')}
                       </Button>
                     </>
+                  )}
+                  {canRequestCancellation(order) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => { setCancelRequestOrder(order); setCancelRequestReason(""); }}
+                      className="flex-1 border-orange-400 text-orange-600 hover:bg-orange-50"
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      {t('orders.requestCancellation', 'Request Cancellation')}
+                    </Button>
                   )}
                 </div>
               </div>
@@ -1014,6 +1055,47 @@ export default function OrdersPage() {
               disabled={modifyOrderMutation.isPending}
             >
               {modifyOrderMutation.isPending ? t('orders.saving', 'Saving...') : t('orders.saveChanges', 'Save Changes')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancellation Request Dialog */}
+      <Dialog open={!!cancelRequestOrder} onOpenChange={(open) => !open && setCancelRequestOrder(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('orders.requestCancellation', 'Request Cancellation')}</DialogTitle>
+            <DialogDescription>
+              {t('orders.cancellationRequestDesc', 'The 5-minute instant cancellation window has passed. We\'ll submit a cancellation request to our support team on your behalf.')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {cancelRequestOrder && (
+              <div className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+                <p className="font-medium">{t('orders.order', 'Order')} #{cancelRequestOrder.id}</p>
+                <p>{cancelRequestOrder.businessName} · {cancelRequestOrder.items?.length || 0} {t('orders.items', 'items')}</p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label>{t('orders.reasonForCancellation', 'Reason for Cancellation')} ({t('common.optional', 'optional')})</Label>
+              <Textarea
+                value={cancelRequestReason}
+                onChange={(e) => setCancelRequestReason(e.target.value)}
+                placeholder={t('orders.cancellationReasonPlaceholder', 'E.g., ordered by mistake, changed my mind...')}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelRequestOrder(null)}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => cancelRequestOrder && requestCancellationMutation.mutate({ orderId: cancelRequestOrder.id, reason: cancelRequestReason })}
+              disabled={requestCancellationMutation.isPending}
+            >
+              {requestCancellationMutation.isPending ? t('common.sending', 'Sending...') : t('orders.sendRequest', 'Send Request')}
             </Button>
           </DialogFooter>
         </DialogContent>

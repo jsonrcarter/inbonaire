@@ -116,8 +116,14 @@ export default function ChatPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
       setMessage('');
     },
-    onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    onError: (_error: Error, vars) => {
+      const failedItem = {
+        id: `failed-${Date.now()}-${Math.random()}`,
+        text: vars.content,
+        recipientId: vars.recipientId,
+        timestamp: new Date(),
+      };
+      setFailedMessageItems(prev => [...prev, failedItem]);
     },
   });
 
@@ -166,26 +172,43 @@ export default function ChatPage() {
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
   }, [messagesData, user]);
 
+  const [failedMessageItems, setFailedMessageItems] = React.useState<Array<{ id: string; text: string; recipientId: number; timestamp: Date }>>([]);
+
   const currentMessages = React.useMemo(() => {
-    if (!messagesData || !Array.isArray(messagesData) || !selectedChat || !user) return [];
-    const currentChat = chats.find(chat => chat.recipientId === selectedChat);
-    const isGroup = currentChat?.type === 'group';
-    return messagesData
-      .filter((msg: APIMessage) => {
-        if (isGroup) return msg.recipientId === selectedChat && msg.messageType === 'GROUP';
-        return (msg.senderId === selectedChat && msg.recipientId === user.id) ||
-               (msg.recipientId === selectedChat && msg.senderId === user.id);
-      })
-      .map((msg: APIMessage) => ({
-        id: msg.id,
-        text: msg.content,
-        sender: msg.senderId === user.id ? 'me' as const : 'other' as const,
-        timestamp: new Date(msg.createdAt),
-        messageType: msg.messageType || 'TEXT',
-        isRead: msg.isRead,
-      }))
+    if (!selectedChat || !user) return [];
+    const serverMessages = (!messagesData || !Array.isArray(messagesData)) ? [] : (() => {
+      const currentChat = chats.find(chat => chat.recipientId === selectedChat);
+      const isGroup = currentChat?.type === 'group';
+      return messagesData
+        .filter((msg: APIMessage) => {
+          if (isGroup) return msg.recipientId === selectedChat && msg.messageType === 'GROUP';
+          return (msg.senderId === selectedChat && msg.recipientId === user.id) ||
+                 (msg.recipientId === selectedChat && msg.senderId === user.id);
+        })
+        .map((msg: APIMessage) => ({
+          id: msg.id as any,
+          text: msg.content,
+          sender: msg.senderId === user.id ? 'me' as const : 'other' as const,
+          timestamp: new Date(msg.createdAt),
+          messageType: msg.messageType || 'TEXT',
+          isRead: msg.isRead,
+          failed: false,
+        }));
+    })();
+    const failedItems = failedMessageItems
+      .filter(f => f.recipientId === selectedChat)
+      .map(f => ({
+        id: f.id as any,
+        text: f.text,
+        sender: 'me' as const,
+        timestamp: f.timestamp,
+        messageType: 'TEXT',
+        isRead: false,
+        failed: true,
+      }));
+    return [...serverMessages, ...failedItems]
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-  }, [messagesData, selectedChat, user, chats]);
+  }, [messagesData, selectedChat, user, chats, failedMessageItems]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -602,7 +625,9 @@ export default function ChatPage() {
                         className={cn(
                           "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
                           isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
-                            ? "bg-primary text-primary-foreground rounded-br-sm"
+                            ? msg.failed
+                              ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
+                              : "bg-primary text-primary-foreground rounded-br-sm"
                             : "bg-card text-foreground border rounded-bl-sm"
                         )}
                       >
@@ -612,10 +637,13 @@ export default function ChatPage() {
                         <span className="text-[10px] text-muted-foreground">
                           {format(msg.timestamp, 'HH:mm')}
                         </span>
-                        {isMe && (
+                        {isMe && !msg.failed && (
                           msg.isRead
                             ? <CheckCheck className="h-3 w-3 text-primary" />
                             : <Check className="h-3 w-3 text-muted-foreground" />
+                        )}
+                        {isMe && msg.failed && (
+                          <span className="text-[10px] text-destructive font-medium">Not delivered</span>
                         )}
                       </div>
                     </div>

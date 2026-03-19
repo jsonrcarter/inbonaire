@@ -85,7 +85,6 @@ const LanguageSettingsPage = lazy(() => import('@/pages/language-settings-page')
 const LocationSettingsPage = lazy(() => import('@/pages/location-settings-page'));
 const NotificationSettingsPage = lazy(() => import('@/pages/notification-settings-page'));
 const NotFound = lazy(() => import('@/pages/not-found'));
-const ChallengesRedesigned = lazy(() => import('@/pages/challenges-redesigned'));
 const ChallengeBoardPage = lazy(() => import('@/pages/challenge-board-page'));
 const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password-page'));
 const PricingPage = lazy(() => import('@/pages/pricing-page'));
@@ -205,7 +204,7 @@ export default function App() {
                               <Route path="/settings/language" component={LanguageSettingsPage} />
                               <Route path="/settings/location" component={LocationSettingsPage} />
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
-                              <Route path="/challenges" component={ChallengesRedesigned} />
+                              <Route path="/challenges" component={ChallengeBoardPage} />
                               <Route path="/challenge-board" component={ChallengeBoardPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />

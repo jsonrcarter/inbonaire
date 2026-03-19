@@ -569,6 +569,22 @@ export default function FoodPage() {
             </div>
           </section>
 
+          {/* Clear All Filters — visible whenever any filter is active */}
+          {(veganFilterActive || glutenFreeFilterActive || healthyChoiceFilterActive || budgetFilterActive || searchQuery || selectedCategory !== "ALL") && (
+            <div className="flex justify-end mb-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAllFilters}
+                className="gap-1.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/5"
+                data-testid="button-clear-all-filters"
+              >
+                <X className="h-3.5 w-3.5" />
+                {t('common.clearFilters', 'Clear All Filters')}
+              </Button>
+            </div>
+          )}
+
               {/* Budget Mode: Show menu items and special offers */}
               {budgetFilterActive ? (
                 <>
