@@ -46,6 +46,17 @@ interface APIMessage {
   messageType?: string;
 }
 
+interface ChatMessage {
+  id: number | string;
+  text: string;
+  sender: 'me' | 'other';
+  timestamp: Date;
+  messageType: string;
+  isRead: boolean;
+  failed: boolean;
+  notDelivered?: boolean;
+}
+
 interface ConversationChat {
   id: number;
   recipientId: number;
@@ -136,13 +147,27 @@ export default function ChatPage() {
     return presenceData[selectedChat] ?? null;
   }, [selectedChat, presenceData]);
 
+  const [notDeliveredMessageIds, setNotDeliveredMessageIds] = React.useState<Set<number>>(new Set());
+
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { content: string; recipientId: number }) => {
       return await apiRequest('POST', '/api/messages', data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    onMutate: () => {
+      return { recipientOffline: isRecipientOnline === false };
+    },
+    onSuccess: async (response, _vars, context) => {
       setMessage('');
+      await queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+      if (context?.recipientOffline) {
+        try {
+          const data = await response.json();
+          if (data?.id) {
+            setNotDeliveredMessageIds(prev => new Set(prev).add(data.id));
+          }
+        } catch {
+        }
+      }
     },
     onError: (_error: Error, vars) => {
       const failedItem = {
@@ -213,30 +238,32 @@ export default function ChatPage() {
           return (msg.senderId === selectedChat && msg.recipientId === user.id) ||
                  (msg.recipientId === selectedChat && msg.senderId === user.id);
         })
-        .map((msg: APIMessage) => ({
-          id: msg.id as any,
+        .map((msg: APIMessage): ChatMessage => ({
+          id: msg.id,
           text: msg.content,
-          sender: msg.senderId === user.id ? 'me' as const : 'other' as const,
+          sender: msg.senderId === user.id ? 'me' : 'other',
           timestamp: new Date(msg.createdAt),
           messageType: msg.messageType || 'TEXT',
           isRead: msg.isRead,
           failed: false,
+          notDelivered: notDeliveredMessageIds.has(msg.id),
         }));
     })();
-    const failedItems = failedMessageItems
+    const failedItems: ChatMessage[] = failedMessageItems
       .filter(f => f.recipientId === selectedChat)
       .map(f => ({
-        id: f.id as any,
+        id: f.id,
         text: f.text,
         sender: 'me' as const,
         timestamp: f.timestamp,
         messageType: 'TEXT',
         isRead: false,
         failed: true,
+        notDelivered: true,
       }));
     return [...serverMessages, ...failedItems]
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-  }, [messagesData, selectedChat, user, chats, failedMessageItems]);
+  }, [messagesData, selectedChat, user, chats, failedMessageItems, notDeliveredMessageIds]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -653,7 +680,7 @@ export default function ChatPage() {
                         className={cn(
                           "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
                           isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
-                            ? msg.failed
+                            ? (msg.failed || msg.notDelivered)
                               ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
                               : "bg-primary text-primary-foreground rounded-br-sm"
                             : "bg-card text-foreground border rounded-bl-sm"
@@ -665,14 +692,12 @@ export default function ChatPage() {
                         <span className="text-[10px] text-muted-foreground">
                           {format(msg.timestamp, 'HH:mm')}
                         </span>
-                        {isMe && !msg.failed && (
+                        {isMe && !msg.failed && !msg.notDelivered && (
                           msg.isRead
                             ? <CheckCheck className="h-3 w-3 text-primary" />
-                            : isRecipientOnline === false
-                              ? <span className="text-[10px] text-amber-500 font-medium">Offline</span>
-                              : <Check className="h-3 w-3 text-muted-foreground" />
+                            : <Check className="h-3 w-3 text-muted-foreground" />
                         )}
-                        {isMe && msg.failed && (
+                        {isMe && (msg.failed || msg.notDelivered) && (
                           <span className="text-[10px] text-destructive font-medium">Not delivered</span>
                         )}
                       </div>
