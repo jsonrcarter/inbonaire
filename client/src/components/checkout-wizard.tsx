@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
+
+function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE'): number {
+  return businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+}
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -337,6 +341,16 @@ export function CheckoutWizard({
     promoCodeApplied?.discountAmount || 0,
     [promoCodeApplied]
   );
+
+  const taxRate = useMemo(() => 
+    isBusinessPOS ? 0 : getTaxRate(capabilities.businessType),
+    [isBusinessPOS, capabilities.businessType]
+  );
+  
+  const taxAmount = useMemo(() => {
+    if (isBusinessPOS) return 0;
+    return parseFloat((subtotal * taxRate).toFixed(2));
+  }, [subtotal, taxRate, isBusinessPOS]);
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
@@ -344,8 +358,8 @@ export function CheckoutWizard({
   }, [subtotal, tipAmount, bookingFee, discountAmount, isBusinessPOS]);
   
   const total = useMemo(() => 
-    Math.max(0, subtotal + tipAmount + bookingFee + transactionFee - discountAmount),
-    [subtotal, tipAmount, bookingFee, transactionFee, discountAmount]
+    Math.max(0, subtotal + tipAmount + bookingFee + transactionFee + taxAmount - discountAmount),
+    [subtotal, tipAmount, bookingFee, transactionFee, taxAmount, discountAmount]
   );
   
   const totalPoolContributions = useMemo(() =>
@@ -1015,6 +1029,7 @@ export function CheckoutWizard({
             <div><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
             ${tipAmount > 0 ? `<div><span>Tip</span><span>${formatCurrency(tipAmount)}</span></div>` : ''}
             ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
+            ${!isBusinessPOS && taxAmount > 0 ? `<div><span>Tax (${(taxRate * 100).toFixed(0)}%)</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
             ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
             <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
           </div>
@@ -1454,6 +1469,12 @@ export function CheckoutWizard({
                       <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
                         <span>{t('checkout.discount', 'Discount')}</span>
                         <span>-{formatCurrency(discountAmount)}</span>
+                      </div>
+                    )}
+                    {!isBusinessPOS && taxAmount > 0 && (
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>{t('checkout.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
+                        <span>{formatCurrency(taxAmount)}</span>
                       </div>
                     )}
                     {!isBusinessPOS && transactionFee > 0 && (
@@ -2926,6 +2947,12 @@ export function CheckoutWizard({
                           <div className="flex justify-between">
                             <span>{t('checkout.bookingFee', 'Booking Fee')}</span>
                             <span>{formatCurrency(bookingFee)}</span>
+                          </div>
+                        )}
+                        {!isBusinessPOS && taxAmount > 0 && (
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>{t('checkout.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
+                            <span>{formatCurrency(taxAmount)}</span>
                           </div>
                         )}
                         {!isBusinessPOS && transactionFee > 0 && (

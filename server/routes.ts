@@ -7,6 +7,16 @@ import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import type { User as SchemaUser } from "../shared/schema";
 
+const activePaymentOps = new Set<string>();
+function acquirePaymentLock(key: string): boolean {
+  if (activePaymentOps.has(key)) return false;
+  activePaymentOps.add(key);
+  return true;
+}
+function releasePaymentLock(key: string): void {
+  activePaymentOps.delete(key);
+}
+
 declare global {
   namespace Express {
     interface User extends SchemaUser {}
@@ -664,6 +674,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Support actions: Refund order
   app.post("/api/support/orders/:id/refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    const lockKey = `refund-${req.params.id}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ message: "Refund already in progress for this order" });
+    }
     try {
       const orderId = parseInt(req.params.id);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
@@ -702,6 +716,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error refunding order:", error);
       res.status(500).json({ message: "Failed to refund order" });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 
@@ -8467,7 +8483,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
       }
 
-      const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
+      const business = await storage.getBusiness(businessId);
+      const taxRate = business?.type === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+      const taxAmount = subtotal * taxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
       
       // Calculate fees using tiered pricing model
@@ -8674,6 +8692,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Pay for order — deducts from consumer's inWallet balance (wallet-only for consumers)
   app.post('/api/orders/:orderId/confirm-payment', authMiddleware, async (req, res) => {
+    const lockKey = `confirm-payment-${req.params.orderId}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ error: 'Payment confirmation already in progress' });
+    }
     try {
       const orderId = parseInt(req.params.orderId);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
@@ -8716,13 +8738,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         balanceAfter: newBalance.toFixed(2)
       });
 
-      // Update order status
       await storage.updateOrder(order.id, {
         status: 'CONFIRMED',
         paymentStatus: 'PAID'
       });
 
-      // Create payment record using tiered platform fee
       const orderSubtotal = parseFloat(order.subtotal || '0');
       const { amount: platformFee } = calculatePlatformFee(orderSubtotal);
       const merchantAmount = orderSubtotal - platformFee;
@@ -8746,6 +8766,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       logger.error('Error confirming order payment:', error);
       res.status(500).json({ error: 'Failed to process payment' });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 
@@ -8780,7 +8802,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
         subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
       }
 
-      const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
+      const groupBusiness = await storage.getBusiness(mainOrder.businessId);
+      const groupTaxRate = groupBusiness?.type === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+      const taxAmount = subtotal * groupTaxRate;
       const groupServiceFee = calculateConsumerServiceFee(subtotal);
       const userTotal = subtotal + taxAmount + groupServiceFee;
 
@@ -11410,13 +11434,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Wallet Top-up API (Card)
   app.post('/api/wallet/top-up/card', authMiddleware, async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    const lockKey = `topup-card-${userId}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ error: 'Top-up already in progress. Please wait.' });
+    }
     try {
       const { amount, paymentToken, saveCard } = req.body;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -11434,7 +11461,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
       let vaultId = user.cxpayVaultId;
       let chargeResult;
 
-      // 1. Handle Card Saving / Vaulting
       if (saveCard && paymentToken) {
         const vaultResponse = await createCustomerVault(paymentToken);
         if (!vaultResponse.configured) {
@@ -11449,11 +11475,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
           preferredPaymentMethod: 'card'
         });
       } else if (!user.preferredPaymentMethod) {
-        // Set as preferred on first use even if not saving (for this session/flow)
         await storage.updateUser(userId, { preferredPaymentMethod: 'card' });
       }
 
-      // 2. Process Charge
       if (vaultId) {
         chargeResult = await chargeVault(vaultId, amount, 'Wallet top-up (Saved Card)');
       } else if (paymentToken) {
@@ -11470,7 +11494,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: chargeResult.error });
       }
 
-      // 3. Update Balance and Record Transaction
       const currentBalance = parseFloat(user.walletBalance || '0');
       const newBalance = currentBalance + amount;
 
@@ -11495,18 +11518,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error('Wallet top-up card error:', error);
       res.status(500).json({ error: 'Failed to process card top-up' });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 
   // Wallet Top-up API (Bank)
   app.post('/api/wallet/top-up/bank', authMiddleware, async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    const lockKey = `topup-bank-${userId}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ error: 'Bank top-up already in progress. Please wait.' });
+    }
     try {
       const { amount } = req.body;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -11553,6 +11581,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       console.error('Wallet top-up bank error:', error);
       res.status(500).json({ error: 'Failed to initiate bank top-up' });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 
@@ -11560,7 +11590,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/webhooks/sentoo', async (req, res) => {
     try {
       const webhookSecret = process.env.SENTOO_WEBHOOK_SECRET;
-      if (webhookSecret) {
+      if (!webhookSecret) {
+        if (process.env.NODE_ENV === 'production' || process.env.REPL_SLUG) {
+          logger.error('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — rejecting request');
+          return res.status(503).json({ error: 'Webhook verification not configured' });
+        }
+        logger.warn('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — accepting in dev mode only');
+      } else {
         const signature = req.headers['x-sentoo-signature'];
         if (!signature || signature !== webhookSecret) {
           logger.warn('Sentoo webhook: invalid signature');
@@ -14651,7 +14687,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // 3. GIFT REJECTION - Explicit endpoint alias
+  // 3. GIFT REJECTION - Explicit endpoint alias (delegates to /respond logic)
   app.post('/api/gifts/:giftId/reject', authMiddleware, async (req, res) => {
     try {
       const { giftId } = req.params;
@@ -14664,6 +14700,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const giftOrder = await storage.getGiftOrder(parseInt(giftId));
       if (!giftOrder) {
         return res.status(404).json({ error: 'Gift not found' });
+      }
+
+      if (giftOrder.recipientUserId !== userId) {
+        return res.status(403).json({ error: 'Not authorized - you are not the recipient' });
+      }
+
+      if (giftOrder.status !== 'PENDING_RECIPIENT') {
+        return res.status(400).json({ error: 'Gift cannot be rejected - not in pending state' });
       }
 
       // Release frozen funds
