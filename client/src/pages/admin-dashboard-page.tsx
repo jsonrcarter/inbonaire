@@ -2442,6 +2442,10 @@ function SubscriptionManagementTab() {
     queryKey: ['/api/admin/subscriptions/overview'],
   });
 
+  const { data: billingHistory = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/subscriptions/billing-history'],
+  });
+
   const sendBreakMutation = useMutation({
     mutationFn: async (data: any) => {
       const res = await apiRequest('POST', '/api/admin/subscriptions/break', data);
@@ -2773,6 +2777,59 @@ function SubscriptionManagementTab() {
                             <XCircle className="h-3 w-3" />
                           </Button>
                         </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5 text-green-500" />
+            Billing History
+          </CardTitle>
+          <CardDescription>Recent credit transactions and invoice events across all businesses</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {billingHistory.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <DollarSign className="h-10 w-10 mx-auto mb-3 opacity-30" />
+              <p>No billing transactions yet</p>
+            </div>
+          ) : (
+            <ScrollArea className="h-[320px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Business</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {billingHistory.map((tx: any) => (
+                    <TableRow key={tx.id}>
+                      <TableCell className="font-medium text-sm">{tx.businessName}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px]">
+                          {tx.transactionType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className={`font-semibold text-sm ${parseFloat(tx.amount) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {parseFloat(tx.amount) >= 0 ? '+' : ''}{parseFloat(tx.amount).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">{tx.description || '-'}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{tx.reference || '-'}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {tx.createdAt ? format(new Date(tx.createdAt), 'MMM d, yyyy HH:mm') : '-'}
                       </TableCell>
                     </TableRow>
                   ))}

@@ -135,6 +135,9 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaidConfirm, setShowPaidConfirm] = useState(false);
   const [pendingValues, setPendingValues] = useState<PosterFormValues | null>(null);
+  const [showInlineTopUp, setShowInlineTopUp] = useState(false);
+  const [topUpAmount, setTopUpAmount] = useState('10');
+  const [isTopUpLoading, setIsTopUpLoading] = useState(false);
   const [generationStep, setGenerationStep] = useState("");
   const [previewTab, setPreviewTab] = useState<"poster" | "card" | "popup">("poster");
 
@@ -447,20 +450,72 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
               ${walletBalance.toFixed(2)}
             </span>
           </div>
-          {walletBalance < pricePerGen && (
+          {walletBalance < pricePerGen && !showInlineTopUp && (
             <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Insufficient balance. Add funds to your inWallet to continue.</span>
+              <span>Insufficient balance. Top up your wallet to continue.</span>
+            </div>
+          )}
+          {showInlineTopUp && (
+            <div className="border rounded-lg p-3 bg-muted/40 space-y-2">
+              <p className="text-sm font-medium">Add funds to your wallet</p>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">$</span>
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={topUpAmount}
+                  onChange={e => setTopUpAmount(e.target.value)}
+                  className="w-28 h-8 text-sm"
+                />
+                <Button
+                  size="sm"
+                  disabled={isTopUpLoading}
+                  onClick={async () => {
+                    const amt = parseFloat(topUpAmount);
+                    if (isNaN(amt) || amt < 1) {
+                      toast({ title: 'Invalid amount', description: 'Enter at least $1', variant: 'destructive' });
+                      return;
+                    }
+                    setIsTopUpLoading(true);
+                    try {
+                      const res = await apiRequest('POST', '/api/wallet/topup', { amount: amt });
+                      if (!res.ok) throw new Error('Top-up failed');
+                      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+                      toast({ title: 'Wallet topped up!', description: `$${amt.toFixed(2)} added to your wallet.` });
+                      setShowInlineTopUp(false);
+                    } catch (e: any) {
+                      toast({ title: 'Top-up failed', description: e.message, variant: 'destructive' });
+                    } finally {
+                      setIsTopUpLoading(false);
+                    }
+                  }}
+                  className="bg-violet-600 hover:bg-violet-700 text-white"
+                >
+                  {isTopUpLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Add Funds'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowInlineTopUp(false)}>Cancel</Button>
+              </div>
+              <div className="flex gap-1">
+                {[5, 10, 20, 50].map(v => (
+                  <Button key={v} size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => setTopUpAmount(String(v))}>
+                    ${v}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
           <DialogFooter className="gap-2 flex-col sm:flex-row">
-            <Button variant="outline" onClick={() => { setShowPaidConfirm(false); setPendingValues(null); }}>
+            <Button variant="outline" onClick={() => { setShowPaidConfirm(false); setPendingValues(null); setShowInlineTopUp(false); }}>
               Cancel
             </Button>
             {walletBalance < pricePerGen ? (
               <Button
-                onClick={() => { setShowPaidConfirm(false); setPendingValues(null); navigate("/wallet"); }}
+                onClick={() => setShowInlineTopUp(true)}
                 className="bg-violet-600 hover:bg-violet-700"
+                disabled={showInlineTopUp}
               >
                 <Wallet className="h-4 w-4 mr-2" />
                 Top Up Wallet
@@ -468,6 +523,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
             ) : (
               <Button onClick={() => {
                 setShowPaidConfirm(false);
+                setShowInlineTopUp(false);
                 if (pendingValues) {
                   doGenerate(pendingValues);
                   setPendingValues(null);

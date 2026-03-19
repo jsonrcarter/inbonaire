@@ -12307,6 +12307,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'Order not found' });
       }
 
+      // Authorization: order owner, business staff, or admin/superadmin
+      const requestingUserId = req.user!.id;
+      const requestingUserRole = req.user!.role;
+      const isAdmin = requestingUserRole === 'ADMIN' || requestingUserRole === 'SUPERADMIN';
+      const isOrderOwner = existingOrder.userId === requestingUserId || existingOrder.customerId === requestingUserId;
+      let isBusinessStaff = false;
+      if (!isOrderOwner && !isAdmin) {
+        const businessAccount = await storage.getBusinessAccountByUserId(requestingUserId);
+        if (businessAccount && businessAccount.businessId === existingOrder.businessId) {
+          isBusinessStaff = true;
+        }
+      }
+      if (!isOrderOwner && !isBusinessStaff && !isAdmin) {
+        return res.status(403).json({ error: 'Not authorized to modify this order' });
+      }
+
       // Only allow modification of orders in certain statuses
       const modifiableStatuses = ['PENDING', 'CONFIRMED', 'PREPARING'];
       if (!modifiableStatuses.includes(existingOrder.status)) {
@@ -14220,6 +14236,39 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logger.error('Error revoking subscription:', error);
       res.status(500).json({ error: 'Failed to revoke subscription' });
+    }
+  });
+
+  // Billing history for admin subscription management
+  app.get('/api/admin/subscriptions/billing-history', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const transactions = await db.select({
+        id: businessCreditTransactions.id,
+        businessId: businessCreditTransactions.businessId,
+        amount: businessCreditTransactions.amount,
+        transactionType: businessCreditTransactions.transactionType,
+        description: businessCreditTransactions.description,
+        reference: businessCreditTransactions.reference,
+        createdAt: businessCreditTransactions.createdAt,
+      })
+        .from(businessCreditTransactions)
+        .orderBy(desc(businessCreditTransactions.createdAt))
+        .limit(limit);
+
+      // Attach business names
+      const allBusinesses = await storage.getBusinesses();
+      const businessMap = new Map(allBusinesses.map(b => [b.id, b.name]));
+
+      const enriched = transactions.map(t => ({
+        ...t,
+        businessName: businessMap.get(t.businessId) || `Business #${t.businessId}`,
+      }));
+
+      res.json(enriched);
+    } catch (error: any) {
+      logger.error('Error fetching billing history:', error);
+      res.status(500).json({ error: 'Failed to fetch billing history' });
     }
   });
 
