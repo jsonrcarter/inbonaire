@@ -16038,7 +16038,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const rpm = lastMinuteMetrics.length;
 
       // Avg response time: measured from actual request timing middleware
-      const avgResponseTime = getAverageResponseTime() || 30 + Math.floor(memoryPercentage / 2);
+      // Returns 0 when the tracker is still warming up (no samples yet)
+      const avgResponseTime = getAverageResponseTime();
 
       // Error rate: ratio of error records to request records in the window
       const recentErrors = await storage.getSystemMetrics('error', h);

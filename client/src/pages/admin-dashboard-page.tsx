@@ -667,10 +667,13 @@ function UserManagementTab() {
                     {isSuperAdmin && (
                       <SelectItem value="SUPPORT">Support</SelectItem>
                     )}
+                    {isSuperAdmin && (
+                      <SelectItem value="SUPERADMIN">SuperAdmin</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
                 {!isSuperAdmin && (
-                  <p className="text-xs text-muted-foreground">SuperAdmin access required to assign Admin or Support roles.</p>
+                  <p className="text-xs text-muted-foreground">SuperAdmin access required to assign Admin, Support, or SuperAdmin roles.</p>
                 )}
               </div>
             </div>
