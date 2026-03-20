@@ -1,10 +1,10 @@
-CREATE TYPE "public"."ad_campaign_status" AS ENUM('DRAFT', 'ACTIVE', 'PAUSED', 'EXPIRED', 'CANCELLED');--> statement-breakpoint
+CREATE TYPE "public"."ad_campaign_status" AS ENUM('DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED', 'EXPIRED');--> statement-breakpoint
 CREATE TYPE "public"."advertisement_category" AS ENUM('FOOD', 'SHOPPING', 'SERVICES', 'EVENTS');--> statement-breakpoint
-CREATE TYPE "public"."album_status" AS ENUM('UPCOMING', 'LIVE', 'ARCHIVED');--> statement-breakpoint
-CREATE TYPE "public"."album_visibility" AS ENUM('PUBLIC', 'HIDDEN');--> statement-breakpoint
+CREATE TYPE "public"."album_status" AS ENUM('DRAFT', 'LIVE', 'ARCHIVED', 'DELETED', 'UPCOMING');--> statement-breakpoint
+CREATE TYPE "public"."album_visibility" AS ENUM('PUBLIC', 'PRIVATE', 'FRIENDS_ONLY', 'HIDDEN');--> statement-breakpoint
 CREATE TYPE "public"."auth_provider" AS ENUM('LOCAL', 'GOOGLE', 'FACEBOOK');--> statement-breakpoint
 CREATE TYPE "public"."availability_status" AS ENUM('AVAILABLE', 'BOOKED', 'UNAVAILABLE', 'BLOCKED');--> statement-breakpoint
-CREATE TYPE "public"."booking_status" AS ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW');--> statement-breakpoint
+CREATE TYPE "public"."booking_status" AS ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS');--> statement-breakpoint
 CREATE TYPE "public"."business_category" AS ENUM('LOCAL_CUISINE', 'DINING', 'FAST_FOOD', 'INTERNATIONAL', 'VEGAN', 'FOOD_TRUCK', 'HOME_KITCHEN', 'BAKERY', 'CLOTHING', 'SOUVENIRS', 'GROCERIES', 'ART', 'JEWELRY', 'PRODUCTS', 'SERVICES', 'OTHER', 'SPA_WELLNESS', 'MASSAGE', 'YOGA', 'BEAUTY', 'FITNESS', 'DIVE_SHOPS', 'TOUR_GUIDES', 'RENTAL', 'EQUIPMENT_RENTAL', 'EVENT_SPACE', 'COMMERCIAL_GEAR', 'CAR_RENTAL', 'REPAIR', 'MECHANICS', 'CONTRACTORS', 'ELECTRICIANS', 'PLUMBING', 'ELECTRONICS', 'OTHER_SERVICES', 'TAILORING', 'CHILDCARE', 'PETCARE', 'PHOTOGRAPHY', 'HOME_DECOR', 'CLEANING', 'DIGITAL');--> statement-breakpoint
 CREATE TYPE "public"."business_type" AS ENUM('RESTAURANT', 'SHOP', 'SERVICE');--> statement-breakpoint
 CREATE TYPE "public"."challenge_status" AS ENUM('DRAFT', 'ACTIVE', 'COMPLETED', 'UPCOMING', 'CANCELLED');--> statement-breakpoint
@@ -12,10 +12,10 @@ CREATE TYPE "public"."challenge_type" AS ENUM('PHOTO_CONTEST', 'CHECK_IN', 'PURC
 CREATE TYPE "public"."credit_origin" AS ENUM('SIGNUP_BONUS', 'PROMOTION', 'REFUND', 'MANUAL');--> statement-breakpoint
 CREATE TYPE "public"."credit_transaction_type" AS ENUM('CREDIT', 'DEBIT');--> statement-breakpoint
 CREATE TYPE "public"."credit_type" AS ENUM('AD_ONLY', 'GENERAL');--> statement-breakpoint
-CREATE TYPE "public"."delivery_status" AS ENUM('PENDING', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED');--> statement-breakpoint
+CREATE TYPE "public"."delivery_status" AS ENUM('PENDING', 'ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'FAILED', 'CANCELLED');--> statement-breakpoint
 CREATE TYPE "public"."dietary_tag" AS ENUM('VEGAN', 'VEGETARIAN', 'GLUTEN_FREE', 'DAIRY_FREE', 'NUT_FREE', 'HALAL', 'KOSHER', 'SPICY', 'ORGANIC', 'LOCAL', 'PESCATARIAN', 'HEALTHY');--> statement-breakpoint
 CREATE TYPE "public"."dine_in_waitlist_status" AS ENUM('WAITING', 'NOTIFIED', 'SEATED', 'CANCELLED', 'NO_SHOW');--> statement-breakpoint
-CREATE TYPE "public"."dispute_status" AS ENUM('OPEN', 'ASSIGNED', 'UNDER_INVESTIGATION', 'PENDING_RESPONSE', 'RESOLVED', 'CLOSED', 'ESCALATED');--> statement-breakpoint
+CREATE TYPE "public"."dispute_status" AS ENUM('OPEN', 'IN_PROGRESS', 'AWAITING_RESPONSE', 'ESCALATED', 'RESOLVED', 'CLOSED', 'CANCELLED');--> statement-breakpoint
 CREATE TYPE "public"."dispute_type" AS ENUM('ORDER_ISSUE', 'PAYMENT_DISPUTE', 'REFUND_REQUEST', 'SERVICE_COMPLAINT', 'BUSINESS_MISCONDUCT', 'USER_COMPLAINT', 'OTHER');--> statement-breakpoint
 CREATE TYPE "public"."employee_status" AS ENUM('ACTIVE', 'INACTIVE', 'ON_LEAVE', 'TERMINATED');--> statement-breakpoint
 CREATE TYPE "public"."flag_reason" AS ENUM('INAPPROPRIATE', 'SPAM', 'COPYRIGHT', 'OTHER');--> statement-breakpoint
@@ -26,16 +26,16 @@ CREATE TYPE "public"."friendship_status" AS ENUM('PENDING', 'ACCEPTED', 'BLOCKED
 CREATE TYPE "public"."gift_order_status" AS ENUM('INITIATED', 'PENDING_RECIPIENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED');--> statement-breakpoint
 CREATE TYPE "public"."happy_hour_status" AS ENUM('active', 'paused', 'expired');--> statement-breakpoint
 CREATE TYPE "public"."held_order_status" AS ENUM('PARKED', 'RESUMED', 'CANCELLED');--> statement-breakpoint
-CREATE TYPE "public"."inventory_category" AS ENUM('COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'OFFICE', 'INGREDIENTS', 'EQUIPMENT', 'PACKAGING', 'OTHER');--> statement-breakpoint
+CREATE TYPE "public"."inventory_category" AS ENUM('COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'SUPPLIES', 'EQUIPMENT', 'OTHER', 'OFFICE', 'INGREDIENTS', 'PACKAGING');--> statement-breakpoint
 CREATE TYPE "public"."media_status" AS ENUM('PENDING', 'APPROVED', 'REJECTED');--> statement-breakpoint
 CREATE TYPE "public"."media_type" AS ENUM('JPEG', 'PNG', 'GIF', 'WEBP', 'PDF');--> statement-breakpoint
 CREATE TYPE "public"."menu_item_type" AS ENUM('MEAL', 'DRINK', 'DESSERT', 'APPETIZER', 'SIDE');--> statement-breakpoint
 CREATE TYPE "public"."message_type" AS ENUM('TEXT', 'IMAGE', 'FILE', 'SYSTEM', 'LOCATION');--> statement-breakpoint
 CREATE TYPE "public"."modifier_selection_type" AS ENUM('SINGLE', 'MULTIPLE');--> statement-breakpoint
-CREATE TYPE "public"."new_order_status" AS ENUM('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED', 'REJECTED');--> statement-breakpoint
-CREATE TYPE "public"."new_payment_status" AS ENUM('PENDING', 'PAID', 'FAILED', 'REFUNDED');--> statement-breakpoint
+CREATE TYPE "public"."new_order_status" AS ENUM('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'REJECTED');--> statement-breakpoint
+CREATE TYPE "public"."new_payment_status" AS ENUM('PENDING', 'PAID', 'FAILED', 'REFUNDED', 'PARTIAL');--> statement-breakpoint
 CREATE TYPE "public"."payment_pool_status" AS ENUM('OPEN', 'CLOSED', 'PAID', 'CANCELLED');--> statement-breakpoint
-CREATE TYPE "public"."payment_status" AS ENUM('PENDING', 'PAID', 'FAILED', 'REFUNDED');--> statement-breakpoint
+CREATE TYPE "public"."payment_status" AS ENUM('PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'PAID');--> statement-breakpoint
 CREATE TYPE "public"."permission_type" AS ENUM('READ', 'WRITE', 'DELETE', 'MANAGE');--> statement-breakpoint
 CREATE TYPE "public"."photo_hidden_reason" AS ENUM('FLAGGED', 'MANUAL', 'EXPIRED');--> statement-breakpoint
 CREATE TYPE "public"."pool_invite_status" AS ENUM('PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED');--> statement-breakpoint
@@ -60,10 +60,10 @@ CREATE TYPE "public"."ticket_type" AS ENUM('EARLY_BIRD', 'GENERAL', 'VIP');--> s
 CREATE TYPE "public"."time_record_type" AS ENUM('CLOCK_IN', 'CLOCK_OUT');--> statement-breakpoint
 CREATE TYPE "public"."tip_allocation_method" AS ENUM('INDIVIDUAL', 'POOL_EQUAL', 'POOL_HOURS', 'POOL_MANUAL');--> statement-breakpoint
 CREATE TYPE "public"."tour_listing_type" AS ENUM('TOURS', 'ISLAND_TOURS', 'DIVE_SITES', 'LOCAL_MONUMENTS', 'BEACHES', 'PARKS', 'TOURISTIC_ATTRACTIONS', 'OTHER_EXPERIENCES');--> statement-breakpoint
-CREATE TYPE "public"."trading_item_status" AS ENUM('PENDING', 'ACCEPTED', 'SOLD', 'EXPIRED', 'CANCELLED');--> statement-breakpoint
+CREATE TYPE "public"."trading_item_status" AS ENUM('PENDING', 'ACTIVE', 'SOLD', 'RESERVED', 'EXPIRED', 'REMOVED');--> statement-breakpoint
 CREATE TYPE "public"."user_role" AS ENUM('CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT');--> statement-breakpoint
 CREATE TYPE "public"."verification_status" AS ENUM('PENDING', 'VERIFIED', 'REJECTED');--> statement-breakpoint
-CREATE TYPE "public"."wallet_hold_status" AS ENUM('ACTIVE', 'RELEASED', 'DEDUCTED');--> statement-breakpoint
+CREATE TYPE "public"."wallet_hold_status" AS ENUM('ACTIVE', 'RELEASED', 'APPLIED', 'EXPIRED');--> statement-breakpoint
 CREATE TYPE "public"."wallet_transaction_type" AS ENUM('CREDIT', 'DEBIT', 'HOLD', 'RELEASE', 'GIFT_SENT', 'GIFT_RECEIVED');--> statement-breakpoint
 CREATE TABLE "account_deletion_requests" (
 	"id" serial PRIMARY KEY NOT NULL,
@@ -180,6 +180,7 @@ CREATE TABLE "business_accounts" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
 	"business_id" integer NOT NULL,
+	"business_type" text,
 	"bank_name" text,
 	"account_number" text,
 	"routing_number" text,
@@ -370,6 +371,7 @@ CREATE TABLE "business_vacation_mode" (
 --> statement-breakpoint
 CREATE TABLE "businesses" (
 	"id" serial PRIMARY KEY NOT NULL,
+	"owner_id" integer,
 	"name" text NOT NULL,
 	"description" text,
 	"address" text,
@@ -409,22 +411,42 @@ CREATE TABLE "businesses" (
 	"manager_name" text,
 	"manager_bio" text,
 	"manager_photo_url" text,
+	"chef_name" text,
+	"chef_bio" text,
+	"chef_photo_url" text,
+	"cuisine_categories" text[],
 	"gallery_images" text[],
 	"operating_hours" json,
 	"layout_style" text,
 	"display_mode" text DEFAULT 'grid',
+	"tax_rate" numeric(5, 4) DEFAULT '0.0600',
 	"video_enabled" boolean DEFAULT false,
 	"video_url" text,
 	"subscription_type" "subscription_type" DEFAULT 'NONE',
+	"subscription_status" text DEFAULT 'inactive',
+	"subscription_plan" text,
 	"subscription_start_date" timestamp,
 	"next_billing_date" timestamp,
 	"is_in_free_trial" boolean DEFAULT false,
 	"trial_ends_at" timestamp,
+	"happy_hour_club_active" boolean DEFAULT false,
 	"stripe_customer_id" text,
 	"stripe_subscription_id" text,
 	"stripe_subscription_status" text,
 	"stripe_subscription_plan" text,
-	"stripe_subscription_period_end" timestamp
+	"stripe_subscription_period_end" timestamp,
+	"payout_connected" boolean DEFAULT false,
+	"account_number" text,
+	"average_rating" numeric(3, 2) DEFAULT '0',
+	"delivery_radius" integer DEFAULT 5,
+	"estimated_pickup_time" integer DEFAULT 15,
+	"estimated_delivery_time" integer DEFAULT 30,
+	"minimum_order_amount" numeric(10, 2) DEFAULT '0',
+	"max_orders_per_hour" integer DEFAULT 20,
+	"auto_accept_orders" boolean DEFAULT false,
+	"show_on_map" boolean DEFAULT true,
+	"rental_access_paid" boolean DEFAULT false,
+	"rental_access_paid_at" timestamp
 );
 --> statement-breakpoint
 CREATE TABLE "challenge_comments" (
@@ -458,18 +480,6 @@ CREATE TABLE "challenge_likes" (
 	"created_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "challenge_participants" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"challenge_id" integer NOT NULL,
-	"user_id" integer NOT NULL,
-	"joined_at" timestamp DEFAULT now(),
-	"completed_at" timestamp,
-	"progress" integer DEFAULT 0,
-	"submission_data" json,
-	"is_completed" boolean DEFAULT false,
-	"notes" text
-);
---> statement-breakpoint
 CREATE TABLE "challenge_participations" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"challenge_id" integer NOT NULL,
@@ -496,24 +506,6 @@ CREATE TABLE "challenge_steps" (
 	"location" text,
 	"created_at" timestamp DEFAULT now(),
 	CONSTRAINT "challenge_steps_qr_code_unique" UNIQUE("qr_code")
-);
---> statement-breakpoint
-CREATE TABLE "challenges" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"business_id" integer NOT NULL,
-	"title" text NOT NULL,
-	"description" text NOT NULL,
-	"type" "challenge_type" NOT NULL,
-	"status" "challenge_status" DEFAULT 'DRAFT',
-	"start_date" timestamp NOT NULL,
-	"end_date" timestamp NOT NULL,
-	"prize" text NOT NULL,
-	"image_url" text,
-	"requirements" text,
-	"max_participants" integer,
-	"participant_count" integer DEFAULT 0,
-	"created_at" timestamp DEFAULT now(),
-	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
 CREATE TABLE "community_challenges" (
@@ -933,6 +925,7 @@ CREATE TABLE "inventory_items" (
 	"sku" text,
 	"barcode" text,
 	"image_url" text,
+	"sellable" boolean DEFAULT false,
 	"last_restock_date" timestamp,
 	"price" numeric(10, 2),
 	"notes" text,
@@ -1130,6 +1123,7 @@ CREATE TABLE "new_orders" (
 	"is_rush" boolean DEFAULT false,
 	"rating" integer,
 	"rating_comment" text,
+	"items" json DEFAULT '[]'::json NOT NULL,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now(),
 	CONSTRAINT "new_orders_order_number_unique" UNIQUE("order_number")
@@ -1146,6 +1140,8 @@ CREATE TABLE "notification_preferences" (
 	"order_status" boolean DEFAULT true,
 	"push_enabled" boolean DEFAULT true,
 	"email_enabled" boolean DEFAULT true,
+	"calls_enabled" boolean DEFAULT true,
+	"video_calls_enabled" boolean DEFAULT true,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now(),
 	CONSTRAINT "notification_preferences_user_id_unique" UNIQUE("user_id")
@@ -1333,6 +1329,14 @@ CREATE TABLE "platform_analytics" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
+CREATE TABLE "platform_config" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"key" text NOT NULL,
+	"value" text NOT NULL,
+	"updated_at" timestamp DEFAULT now(),
+	CONSTRAINT "platform_config_key_unique" UNIQUE("key")
+);
+--> statement-breakpoint
 CREATE TABLE "pool_invites" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"pool_id" integer NOT NULL,
@@ -1407,6 +1411,23 @@ CREATE TABLE "pos_transactions" (
 	"receipt_printed" boolean DEFAULT false,
 	"created_at" timestamp DEFAULT now(),
 	CONSTRAINT "pos_transactions_transaction_number_unique" UNIQUE("transaction_number")
+);
+--> statement-breakpoint
+CREATE TABLE "poster_generation_settings" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"free_monthly_limit" integer DEFAULT 15 NOT NULL,
+	"price_per_generation" numeric(10, 2) DEFAULT '0.20' NOT NULL,
+	"max_safety_limit" integer DEFAULT 200 NOT NULL,
+	"updated_at" timestamp DEFAULT now()
+);
+--> statement-breakpoint
+CREATE TABLE "poster_generation_usage" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"month_year" text NOT NULL,
+	"generations_used" integer DEFAULT 0 NOT NULL,
+	"paid_generations" integer DEFAULT 0 NOT NULL,
+	"total_generation_cost" numeric(10, 2) DEFAULT '0.00' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "product_categories" (
@@ -1660,6 +1681,7 @@ CREATE TABLE "support_chat_messages" (
 	"sender_id" integer NOT NULL,
 	"sender_role" text NOT NULL,
 	"message" text NOT NULL,
+	"attachment_url" text,
 	"is_read" boolean DEFAULT false,
 	"created_at" timestamp DEFAULT now()
 );
@@ -1675,19 +1697,6 @@ CREATE TABLE "support_tickets" (
 	"status" text DEFAULT 'OPEN' NOT NULL,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
-);
---> statement-breakpoint
-CREATE TABLE "system_health" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"timestamp" timestamp DEFAULT now(),
-	"cpu_usage" numeric(5, 2),
-	"memory_usage" numeric(5, 2),
-	"active_users" integer,
-	"response_time" integer,
-	"error_rate" numeric(5, 2),
-	"db_connections" integer,
-	"api_requests" integer,
-	"status" text DEFAULT 'healthy'
 );
 --> statement-breakpoint
 CREATE TABLE "system_health_metrics" (
@@ -1763,11 +1772,11 @@ CREATE TABLE "tour_listings" (
 	"linked_business_id" integer,
 	"is_active" boolean DEFAULT true,
 	"is_paused" boolean DEFAULT false,
-	"cost_per_day" numeric(10, 2) DEFAULT '0.20',
+	"cost_per_day" numeric(10, 2) DEFAULT '0.00',
 	"total_cost" numeric(10, 2) DEFAULT '0.00',
 	"last_billed_at" timestamp,
 	"stripe_payment_intent_id" text,
-	"monthly_fee" numeric(10, 2) DEFAULT '0.00',
+	"monthly_fee" numeric(10, 2) DEFAULT '80.00',
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
 );
@@ -1963,6 +1972,7 @@ CREATE UNIQUE INDEX "unique_event_live_album" ON "event_albums" USING btree ("ev
 CREATE UNIQUE INDEX "unique_event_rating" ON "event_ratings" USING btree ("event_id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "unique_friendship" ON "friendships" USING btree ("requester_id","addressee_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "unique_photo_like" ON "photo_likes" USING btree ("photo_id","user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "poster_usage_user_month_idx" ON "poster_generation_usage" USING btree ("user_id","month_year");--> statement-breakpoint
 CREATE UNIQUE INDEX "qr_token_unique_idx" ON "qr_tokens" USING btree ("token");--> statement-breakpoint
 CREATE UNIQUE INDEX "qr_type_ref_idx" ON "qr_tokens" USING btree ("qr_type","reference_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "unique_user_step_progress" ON "user_challenge_progress" USING btree ("challenge_id","user_id","step_id");
