@@ -47,7 +47,6 @@ import {
   // RBAC and System types
   permissions, Permission, InsertPermission,
   adminBiometrics, AdminBiometric, InsertAdminBiometric,
-  systemHealth, SystemHealth, InsertSystemHealth,
   financialSummaries, FinancialSummary, InsertFinancialSummary,
   // Superadmin analytics and financial tracking
   platformAnalytics, PlatformAnalytic, InsertPlatformAnalytic,
@@ -481,9 +480,9 @@ export interface IStorage {
   verifyBiometric(userId: number, fingerprintHash: string): Promise<boolean>;
 
   // System Health methods
-  getSystemHealth(limit?: number): Promise<SystemHealth[]>;
-  createSystemHealthMetric(metric: InsertSystemHealth): Promise<SystemHealth>;
-  getLatestSystemHealth(): Promise<SystemHealth | undefined>;
+  getSystemHealth(limit?: number): Promise<SystemHealthMetric[]>;
+  createSystemHealthMetric(metric: InsertSystemHealthMetric): Promise<SystemHealthMetric>;
+  getLatestSystemHealth(): Promise<SystemHealthMetric | undefined>;
 
   // Financial Summary methods
   getFinancialSummaryById(id: number): Promise<FinancialSummary | undefined>;
@@ -1029,7 +1028,7 @@ export class MemStorage {
   // RBAC and System tables
   private permissions: Map<number, Permission>;
   private adminBiometrics: Map<number, AdminBiometric>;
-  private systemHealth: Map<number, SystemHealth>;
+  private systemHealthMap: Map<number, SystemHealthMetric>;
   private financialSummaries: Map<number, FinancialSummary>;
   // Superadmin analytics and financial tracking
   private platformAnalytics: Map<number, PlatformAnalytic>;
@@ -1187,7 +1186,7 @@ export class MemStorage {
     // RBAC and System maps
     this.permissions = new Map();
     this.adminBiometrics = new Map();
-    this.systemHealth = new Map();
+    this.systemHealthMap = new Map();
     this.financialSummaries = new Map();
     // Superadmin analytics and financial tracking maps
     this.platformAnalytics = new Map();
@@ -1343,7 +1342,7 @@ export class MemStorage {
     this.mediaAnalytics = new Map();
     this.permissions = new Map();
     this.adminBiometrics = new Map();
-    this.systemHealth = new Map();
+    this.systemHealthMap = new Map();
     this.financialSummaries = new Map();
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
@@ -3762,27 +3761,27 @@ export class MemStorage {
   }
 
   // System Health methods
-  async getSystemHealth(limit: number = 24): Promise<SystemHealth[]> {
-    return Array.from(this.systemHealth.values())
-      .sort((a: any, b: any) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0))
+  async getSystemHealth(limit: number = 24): Promise<SystemHealthMetric[]> {
+    return Array.from(this.systemHealthMap.values())
+      .sort((a: any, b: any) => (b.recordedAt?.getTime() ?? 0) - (a.recordedAt?.getTime() ?? 0))
       .slice(0, limit);
   }
 
-  async createSystemHealthMetric(metric: InsertSystemHealth): Promise<SystemHealth> {
+  async createSystemHealthMetric(metric: InsertSystemHealthMetric): Promise<SystemHealthMetric> {
     const id = this.systemHealthCurrentId++;
     const now = new Date();
     const newMetric = {
       ...metric,
       id,
-      timestamp: now
+      recordedAt: now
     } as any;
-    this.systemHealth.set(id, newMetric);
+    this.systemHealthMap.set(id, newMetric);
     return newMetric;
   }
 
-  async getLatestSystemHealth(): Promise<SystemHealth | undefined> {
-    return Array.from(this.systemHealth.values())
-      .sort((a: any, b: any) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0))[0];
+  async getLatestSystemHealth(): Promise<SystemHealthMetric | undefined> {
+    return Array.from(this.systemHealthMap.values())
+      .sort((a: any, b: any) => (b.recordedAt?.getTime() ?? 0) - (a.recordedAt?.getTime() ?? 0))[0];
   }
 
   // Financial Summary methods

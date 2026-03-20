@@ -857,50 +857,6 @@ export const insertBusinessCreditTransactionSchema = createInsertSchema(business
 export type BusinessCreditTransaction = typeof businessCreditTransactions.$inferSelect;
 export type InsertBusinessCreditTransaction = z.infer<typeof insertBusinessCreditTransactionSchema>;
 
-// Challenges schema
-export const challenges = pgTable("challenges", {
-  id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull(),
-  title: text("title").notNull(),
-  description: text("description").notNull(),
-  type: challengeTypeEnum("type").notNull(),
-  status: challengeStatusEnum("status").default('DRAFT'),
-  startDate: timestamp("start_date").notNull(),
-  endDate: timestamp("end_date").notNull(),
-  prize: text("prize").notNull(),
-  imageUrl: text("image_url"),
-  requirements: text("requirements"),
-  maxParticipants: integer("max_participants"),
-  participantCount: integer("participant_count").default(0),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertChallengeSchema = createInsertSchema(challenges).omit({
-  id: true,
-  participantCount: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// Challenge participants schema
-export const challengeParticipants = pgTable("challenge_participants", {
-  id: serial("id").primaryKey(),
-  challengeId: integer("challenge_id").notNull(),
-  userId: integer("user_id").notNull(),
-  joinedAt: timestamp("joined_at").defaultNow(),
-  completedAt: timestamp("completed_at"),
-  progress: integer("progress").default(0), // Percentage 0-100
-  submissionData: json("submission_data"), // Challenge-specific submission data
-  isCompleted: boolean("is_completed").default(false),
-  notes: text("notes"),
-});
-
-export const insertChallengeParticipantSchema = createInsertSchema(challengeParticipants).omit({
-  id: true,
-  joinedAt: true,
-});
-
 // Business Services for booking system
 export const businessServices = pgTable("business_services", {
   id: serial("id").primaryKey(),
@@ -1449,25 +1405,6 @@ export const insertAdminBiometricSchema = createInsertSchema(adminBiometrics).om
   id: true,
   createdAt: true,
   updatedAt: true,
-});
-
-// System health metrics
-export const systemHealth = pgTable("system_health", {
-  id: serial("id").primaryKey(),
-  timestamp: timestamp("timestamp").defaultNow(),
-  cpuUsage: decimal("cpu_usage", { precision: 5, scale: 2 }),
-  memoryUsage: decimal("memory_usage", { precision: 5, scale: 2 }),
-  activeUsers: integer("active_users"),
-  responseTime: integer("response_time"), // in ms
-  errorRate: decimal("error_rate", { precision: 5, scale: 2 }),
-  dbConnections: integer("db_connections"),
-  apiRequests: integer("api_requests"),
-  status: text("status").default('healthy'), // healthy, warning, critical
-});
-
-export const insertSystemHealthSchema = createInsertSchema(systemHealth).omit({
-  id: true,
-  timestamp: true,
 });
 
 // Monthly financial summaries
@@ -2121,9 +2058,6 @@ export type InsertSupportChatMessage = z.infer<typeof insertSupportChatMessageSc
 
 export type AdminBiometric = typeof adminBiometrics.$inferSelect;
 export type InsertAdminBiometric = z.infer<typeof insertAdminBiometricSchema>;
-
-export type SystemHealth = typeof systemHealth.$inferSelect;
-export type InsertSystemHealth = z.infer<typeof insertSystemHealthSchema>;
 
 export type FinancialSummary = typeof financialSummaries.$inferSelect;
 export type InsertFinancialSummary = z.infer<typeof insertFinancialSummarySchema>;
