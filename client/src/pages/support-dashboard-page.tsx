@@ -467,10 +467,23 @@ export default function SupportDashboardPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/support/user', selectedUserDetail, 'details'] });
       setIsOrderDetailOpen(false);
       setSelectedOrder(null);
-      toast({ title: "Order refunded successfully" });
+      toast({ title: "Refund approved and processed successfully" });
     },
     onError: () => {
-      toast({ title: "Failed to refund order", variant: "destructive" });
+      toast({ title: "Failed to process refund", variant: "destructive" });
+    }
+  });
+
+  const rejectRefundMutation = useMutation({
+    mutationFn: async ({ orderId, reason }: { orderId: number; reason: string }) => {
+      return await apiRequest('POST', `/api/support/orders/${orderId}/reject-refund`, { reason });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/orders'] });
+      toast({ title: "Refund request rejected" });
+    },
+    onError: () => {
+      toast({ title: "Failed to reject refund request", variant: "destructive" });
     }
   });
 
@@ -1188,16 +1201,16 @@ export default function SupportDashboardPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                              <DollarSign className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                            <div className="w-10 h-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
+                              <Clock className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Refunded Orders</p>
-                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length}</p>
+                              <p className="text-sm text-muted-foreground">Pending Review</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED').length}</p>
                             </div>
                           </div>
                         </CardContent>
@@ -1209,10 +1222,8 @@ export default function SupportDashboardPage() {
                               <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Total Refund Amount</p>
-                              <p className="text-2xl font-bold">
-                                ${allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').reduce((sum: number, o: any) => sum + parseFloat(o.totalAmount || '0'), 0).toFixed(2)}
-                              </p>
+                              <p className="text-sm text-muted-foreground">Approved (Refunded)</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length}</p>
                             </div>
                           </div>
                         </CardContent>
@@ -1220,12 +1231,27 @@ export default function SupportDashboardPage() {
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
-                              <Clock className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
+                            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                              <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Eligible for Refund</p>
-                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID').length}</p>
+                              <p className="text-sm text-muted-foreground">Rejected</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.disputeStatus === 'REJECTED').length}</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                              <DollarSign className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Total Refunded</p>
+                              <p className="text-2xl font-bold">
+                                ${allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').reduce((sum: number, o: any) => sum + parseFloat(o.totalAmount || '0'), 0).toFixed(2)}
+                              </p>
                             </div>
                           </div>
                         </CardContent>
@@ -1236,17 +1262,17 @@ export default function SupportDashboardPage() {
                       <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-orange-500" />
-                          Completed Orders Eligible for Refund
+                          Pending Refund Review
                         </CardTitle>
                         <CardDescription>
-                          Only completed, paid orders can be refunded. Review each order and decide whether to issue a refund to the customer's wallet.
+                          Completed paid orders pending admin review. Approve to issue a refund to the customer's wallet, or reject with a reason.
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        {allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID').length === 0 ? (
+                        {allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED').length === 0 ? (
                           <div className="text-center py-8 text-muted-foreground">
                             <CheckCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                            <p>No eligible orders for refund</p>
+                            <p>No orders pending refund review</p>
                           </div>
                         ) : (
                           <div className="overflow-x-auto">
@@ -1258,12 +1284,12 @@ export default function SupportDashboardPage() {
                                   <th className="p-3 text-left">Amount</th>
                                   <th className="p-3 text-left">Date</th>
                                   <th className="p-3 text-left">Items</th>
-                                  <th className="p-3 text-left">Actions</th>
+                                  <th className="p-3 text-left">Decision</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {allOrdersForRefunds
-                                  .filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID')
+                                  .filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED')
                                   .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                                   .map((order: any) => (
                                     <tr key={order.id} className="border-b hover:bg-muted/50">
@@ -1281,24 +1307,23 @@ export default function SupportDashboardPage() {
                                             size="sm"
                                             onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}
                                           >
-                                            <Eye className="w-4 h-4 mr-1" />
-                                            View
+                                            <Eye className="w-4 h-4" />
                                           </Button>
                                           <AlertDialog>
                                             <AlertDialogTrigger asChild>
                                               <Button
                                                 variant="outline"
                                                 size="sm"
-                                                className="text-orange-600 border-orange-200 hover:bg-orange-50"
+                                                className="text-green-600 border-green-200 hover:bg-green-50"
                                                 disabled={refundOrderMutation.isPending}
                                               >
-                                                <DollarSign className="w-4 h-4 mr-1" />
-                                                Refund
+                                                <CheckCircle className="w-4 h-4 mr-1" />
+                                                Approve
                                               </Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                               <AlertDialogHeader>
-                                                <AlertDialogTitle>Issue Refund for Order #{order.orderNumber || order.id}</AlertDialogTitle>
+                                                <AlertDialogTitle>Approve Refund for Order #{order.orderNumber || order.id}</AlertDialogTitle>
                                                 <AlertDialogDescription>
                                                   This will refund <strong>${parseFloat(order.totalAmount || '0').toFixed(2)}</strong> to the customer's inWallet.
                                                   The order status will be updated to CANCELLED and payment status to REFUNDED.
@@ -1309,12 +1334,47 @@ export default function SupportDashboardPage() {
                                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                                                 <AlertDialogAction
                                                   onClick={() => refundOrderMutation.mutate(order.id)}
-                                                  className="bg-orange-500 hover:bg-orange-600"
+                                                  className="bg-green-600 hover:bg-green-700"
                                                 >
                                                   {refundOrderMutation.isPending ? (
                                                     <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> Processing...</>
                                                   ) : (
-                                                    <>Issue Refund</>
+                                                    <>Approve Refund</>
+                                                  )}
+                                                </AlertDialogAction>
+                                              </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                          </AlertDialog>
+                                          <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                              <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="text-red-600 border-red-200 hover:bg-red-50"
+                                                disabled={rejectRefundMutation.isPending}
+                                              >
+                                                <XCircle className="w-4 h-4 mr-1" />
+                                                Reject
+                                              </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                              <AlertDialogHeader>
+                                                <AlertDialogTitle>Reject Refund for Order #{order.orderNumber || order.id}</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                  This order will be marked as rejected for refund. The customer will not receive a refund.
+                                                  You can still approve a refund later if needed.
+                                                </AlertDialogDescription>
+                                              </AlertDialogHeader>
+                                              <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                  onClick={() => rejectRefundMutation.mutate({ orderId: order.id, reason: 'Refund request rejected by support' })}
+                                                  className="bg-red-600 hover:bg-red-700"
+                                                >
+                                                  {rejectRefundMutation.isPending ? (
+                                                    <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> Processing...</>
+                                                  ) : (
+                                                    <>Reject Refund</>
                                                   )}
                                                 </AlertDialogAction>
                                               </AlertDialogFooter>
@@ -1380,6 +1440,50 @@ export default function SupportDashboardPage() {
                         )}
                       </CardContent>
                     </Card>
+                    {allOrdersForRefunds.filter(o => o.disputeStatus === 'REJECTED').length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-base flex items-center gap-2">
+                            <XCircle className="w-4 h-4 text-red-500" />
+                            Rejected Refund Requests
+                          </CardTitle>
+                          <CardDescription>
+                            Orders where refund requests were reviewed and rejected.
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead>
+                                <tr className="border-b text-sm text-muted-foreground">
+                                  <th className="p-3 text-left">Order #</th>
+                                  <th className="p-3 text-left">Customer</th>
+                                  <th className="p-3 text-left">Amount</th>
+                                  <th className="p-3 text-left">Reason</th>
+                                  <th className="p-3 text-left">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {allOrdersForRefunds
+                                  .filter(o => o.disputeStatus === 'REJECTED')
+                                  .sort((a: any, b: any) => new Date(b.disputeResolvedAt || b.createdAt).getTime() - new Date(a.disputeResolvedAt || a.createdAt).getTime())
+                                  .map((order: any) => (
+                                    <tr key={order.id} className="border-b hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
+                                      <td className="p-3 font-medium">#{order.orderNumber || order.id}</td>
+                                      <td className="p-3 text-sm">{order.customerName || `User #${order.userId}`}</td>
+                                      <td className="p-3 text-sm">${parseFloat(order.totalAmount || '0').toFixed(2)}</td>
+                                      <td className="p-3 text-sm text-muted-foreground">{order.disputeReason || '-'}</td>
+                                      <td className="p-3">
+                                        <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300">Rejected</Badge>
+                                      </td>
+                                    </tr>
+                                  ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
                   </>
                 )}
               </TabsContent>

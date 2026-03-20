@@ -732,6 +732,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/support/orders/:id/reject-refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
+
+      const { reason } = req.body;
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      if (order.paymentStatus === 'REFUNDED') {
+        return res.status(400).json({ message: "This order has already been refunded" });
+      }
+
+      await db.update(newOrders)
+        .set({
+          disputeStatus: 'REJECTED',
+          disputeReason: reason || 'Refund request rejected by support',
+          disputeResolvedAt: new Date()
+        })
+        .where(eq(newOrders.id, orderId));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error rejecting refund:", error);
+      res.status(500).json({ message: "Failed to reject refund request" });
+    }
+  });
+
   // Knowledge Base: Update article with tags
   app.patch("/api/knowledge-base/articles/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
