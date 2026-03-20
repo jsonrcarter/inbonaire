@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import { ErrorFallback } from "@/components/loading-skeleton";
+import LoadingFallback from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
@@ -116,7 +116,7 @@ export default function ShoppingPage() {
     queryKey: ["/api/deals", { businessType: "SHOP" }],
     queryFn: async () => {
       const res = await fetch("/api/deals?businessType=SHOP");
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("Failed to fetch deals");
       const deals = await res.json();
       // Filter to only active, paid deals
       return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
@@ -346,9 +346,10 @@ export default function ShoppingPage() {
 
           <div className="mb-12">
             {shopsError ? (
-              <ErrorFallback
+              <LoadingFallback
+                type="error"
                 title="Unable to load shops"
-                message="Please check your connection and try again."
+                description="Please check your connection and try again."
                 onRetry={() => refetchShops()}
               />
             ) : (

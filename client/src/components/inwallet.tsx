@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -252,7 +253,7 @@ export default function InWallet() {
     onError: (error: Error) => {
       toast({
         title: "Top-up Failed",
-        description: error.message || "Failed to process card top-up",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -267,14 +268,13 @@ export default function InWallet() {
     onSuccess: (data) => {
       if (data.paymentUrl) {
         setIsWaitingForBank(true);
-        // Redirect to bank URL
         window.location.href = data.paymentUrl;
       }
     },
     onError: (error: Error) => {
       toast({
         title: "Bank Top-up Failed",
-        description: error.message || "Failed to initiate bank top-up",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -376,7 +376,7 @@ export default function InWallet() {
     onError: (error: Error) => {
       toast({
         title: "Failed to Add Card",
-        description: error.message || "Card verification failed. Please check your details.",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -398,7 +398,7 @@ export default function InWallet() {
     onError: (error: Error) => {
       toast({
         title: "Failed to Remove Card",
-        description: error.message || "Could not remove payment method",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -423,7 +423,7 @@ export default function InWallet() {
     onError: (error: Error) => {
       toast({
         title: "Failed to Save Settings",
-        description: error.message || "Could not save auto top-up settings",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }

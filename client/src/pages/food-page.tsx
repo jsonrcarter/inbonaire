@@ -8,6 +8,7 @@ import { DealCard } from "@/components/deal-card";
 import { DietaryFilters } from "@/components/dietary-filters";
 
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
+import LoadingFallback from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
@@ -104,7 +105,7 @@ export default function FoodPage() {
     queryFn: async () => {
       if (!selectedRestaurant?.id) return [];
       const res = await fetch(`/api/menu-items/${selectedRestaurant.id}`);
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("Failed to load menu items");
       return res.json();
     },
     enabled: !!selectedRestaurant?.id
@@ -352,7 +353,7 @@ export default function FoodPage() {
     queryKey: ["/api/advertisements", { type: "BANNER", businessType: "RESTAURANT" }],
     queryFn: async () => {
       const res = await fetch("/api/advertisements?type=BANNER&businessType=RESTAURANT");
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("Failed to load advertisements");
       return res.json();
     }
   });
@@ -685,9 +686,10 @@ export default function FoodPage() {
               </div>
 
               {restaurantsError ? (
-                <ErrorFallback
+                <LoadingFallback
+                  type="error"
                   title="Unable to load restaurants"
-                  message="Please check your connection and try again."
+                  description="Please check your connection and try again."
                   onRetry={() => refetchRestaurants()}
                 />
               ) : <PaginatedGrid

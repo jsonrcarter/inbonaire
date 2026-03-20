@@ -61,6 +61,7 @@ import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { calculateOnlineFee } from "@shared/pricing";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
+import LoadingFallback from "@/components/loading-fallback";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { RestaurantMap } from "@/components/restaurant-map";
@@ -1454,12 +1455,13 @@ export default function EventsPage() {
               {/* Events Grid */}
               <div className="grid grid-cols-1 gap-4">
                 {eventsError ? (
-                  <div className="col-span-full text-center py-8">
-                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-6 max-w-sm mx-auto">
-                      <h3 className="font-medium text-destructive mb-2">Unable to load events</h3>
-                      <p className="text-sm text-muted-foreground mb-4">Please check your connection and try again.</p>
-                      <button onClick={() => refetchEvents()} className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded text-sm transition-colors">Try Again</button>
-                    </div>
+                  <div className="col-span-full">
+                    <LoadingFallback
+                      type="error"
+                      title="Unable to load events"
+                      description="Please check your connection and try again."
+                      onRetry={() => refetchEvents()}
+                    />
                   </div>
                 ) : filteredEvents.length > 0 ? (
                   filteredEvents.map((event) => (

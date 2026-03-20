@@ -5,7 +5,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import { ErrorFallback } from "@/components/loading-skeleton";
+import LoadingFallback from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
@@ -666,9 +666,10 @@ export default function ServicesPage() {
                 {/* Services Grid */}
                 <div className="mb-12">
                   {servicesError ? (
-                    <ErrorFallback
+                    <LoadingFallback
+                      type="error"
                       title="Unable to load services"
-                      message="Please check your connection and try again."
+                      description="Please check your connection and try again."
                       onRetry={() => refetchServices()}
                     />
                   ) : <PaginatedGrid

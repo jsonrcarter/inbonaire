@@ -954,8 +954,8 @@ export function CheckoutWizard({
       setCurrentTab('receipt');
     } catch (error: any) {
       console.error('Order placement error:', error);
-      const errorMsg = error.message || '';
-      if (errorMsg.toLowerCase().includes('insufficient') || errorMsg.toLowerCase().includes('wallet balance')) {
+      const friendlyMsg = getUserFriendlyErrorMessage(error);
+      if (friendlyMsg.toLowerCase().includes('insufficient') || friendlyMsg.toLowerCase().includes('wallet')) {
         toast({ 
           title: "Insufficient Balance", 
           description: "Your wallet balance is too low. Please top up your wallet and try again.", 
@@ -964,7 +964,7 @@ export function CheckoutWizard({
       } else {
         toast({ 
           title: "Order Failed", 
-          description: errorMsg || "Failed to place order. Please try again.", 
+          description: friendlyMsg, 
           variant: "destructive" 
         });
       }

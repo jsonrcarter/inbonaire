@@ -30,6 +30,7 @@ import { EventsPOS } from "@/components/business/pos/events-pos";
 import { OrderManagement } from "@/components/business/order-management";
 import { OrderStatusTracker } from "@/components/order-status-tracker";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
+import LoadingFallback from "@/components/loading-fallback";
 import { SecureQRCode } from "@/components/secure-qr-code";
 import { QrCode } from "lucide-react";
 
@@ -291,7 +292,7 @@ export default function OrdersPage() {
     queryKey: ['/api/rental-bookings/my'],
     queryFn: async () => {
       const res = await fetch('/api/rental-bookings/my', { credentials: 'include' });
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("Failed to load rental bookings");
       return res.json();
     },
     enabled: !!user,
@@ -837,13 +838,12 @@ export default function OrdersPage() {
           
           <TabsContent value="orders">
             {purchasesError ? (
-              <div className="text-center py-8">
-                <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-6 max-w-sm mx-auto">
-                  <h3 className="font-medium text-destructive mb-2">Unable to load orders</h3>
-                  <p className="text-sm text-muted-foreground mb-4">Please check your connection and try again.</p>
-                  <Button variant="outline" size="sm" onClick={() => refetchPurchases()}>Try Again</Button>
-                </div>
-              </div>
+              <LoadingFallback
+                type="error"
+                title="Unable to load orders"
+                description="Please check your connection and try again."
+                onRetry={() => refetchPurchases()}
+              />
             ) : (
               <OrdersList 
                 orders={myPurchases} 
