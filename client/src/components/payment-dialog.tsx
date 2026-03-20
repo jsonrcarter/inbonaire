@@ -329,8 +329,8 @@ export function PaymentDialog({
 
   const handleWalletQRScan = useCallback((result: any) => {
     if (result?.valid !== false) {
-      const scannedData = result?.referenceId?.toString() || result?.orderId?.toString() || '';
-      if (scannedData) {
+      const scannedData = result?.rawData || result?.referenceId?.toString() || result?.orderId?.toString() || '';
+      if (scannedData && scannedData !== '0') {
         setConsumerProfileId(scannedData);
         lookupConsumerByAccountNumber(scannedData);
         setWalletLookupMode('id');

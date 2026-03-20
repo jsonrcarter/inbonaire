@@ -189,13 +189,13 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
 
   const handleChallengeScan = useCallback((result: any) => {
     if (scanningStepId && result?.valid !== false) {
-      const step = challenge.steps.find(s => s.id === scanningStepId);
-      if (step) {
-        completeStepMutation.mutate({ stepId: scanningStepId, scannedData: step.qrCode });
+      const scannedData = result?.rawData || '';
+      if (scannedData) {
+        completeStepMutation.mutate({ stepId: scanningStepId, scannedData });
         stopScanner();
       }
     }
-  }, [scanningStepId, challenge.steps, completeStepMutation]);
+  }, [scanningStepId, completeStepMutation]);
 
 
   const isParticipating = !!challenge.userProgress;

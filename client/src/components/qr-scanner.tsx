@@ -22,6 +22,7 @@ interface ScanResult {
   valid: boolean;
   qrType?: ScanResultType;
   referenceId?: number;
+  rawData?: string;
   error?: string;
   ticketId?: number;
   ticketNumber?: string;
@@ -157,7 +158,7 @@ export function QRScanner({
           code.data.startsWith('gif_'))) {
         validateMutation.mutate(code.data);
       } else if (!autoValidate) {
-        onScanSuccess?.({ valid: true, referenceId: 0 });
+        onScanSuccess?.({ valid: true, rawData: code.data, referenceId: 0 });
       }
     }
 
