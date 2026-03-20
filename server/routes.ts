@@ -8588,6 +8588,31 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       }
 
+      for (const item of items) {
+        if (item.inventoryItemId) {
+          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+          if (invItem && invItem.ageRestricted) {
+            if (!item.ageVerified) {
+              return res.status(400).json({
+                error: `Age verification required for "${invItem.itemName}". This item is restricted to ${invItem.minimumAge || 18}+ customers.`,
+                code: 'AGE_VERIFICATION_REQUIRED',
+                itemId: item.inventoryItemId,
+                minimumAge: invItem.minimumAge || 18
+              });
+            }
+            const staffUserId = req.user!.id;
+            const bizOwner = await storage.getBusinessByUserId(staffUserId);
+            const isStaff = bizOwner?.id === businessId || await storage.getBusinessEmployeeByUserId(businessId, staffUserId);
+            if (!isStaff) {
+              return res.status(403).json({
+                error: 'Only authorized staff can verify age-restricted items',
+                code: 'AGE_VERIFICATION_UNAUTHORIZED'
+              });
+            }
+          }
+        }
+      }
+
       // Calculate totals
       let subtotal = 0;
       for (const item of items) {

@@ -143,19 +143,6 @@ export function ProfileView({
           <div className="w-full h-full bg-gradient-to-r from-blue-500 to-purple-600" />
         )}
         
-        {/* Banner edit overlay - only for owners */}
-        {isOwner && (
-          <button
-            onClick={() => setShowBannerDialog(true)}
-            className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 hover:opacity-100 transition-opacity cursor-pointer"
-            data-testid="button-edit-banner"
-          >
-            <div className="flex items-center gap-2 text-white bg-black/50 px-4 py-2 rounded-full">
-              <Camera className="h-5 w-5" />
-              <span className="text-sm font-medium">Change Banner</span>
-            </div>
-          </button>
-        )}
       </div>
 
       {/* Profile Photo & Info Section */}
