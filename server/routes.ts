@@ -11013,6 +11013,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
+          if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
       const { supplierId, items, notes, expectedDelivery } = req.body;
       if (!items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Items are required' });
@@ -11052,6 +11059,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
+          if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
       const pos = await storage.getPurchaseOrdersByBusiness(businessId);
       res.json(pos);
     } catch (error) {
@@ -11068,7 +11082,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!po) return res.status(404).json({ error: 'Purchase order not found' });
       if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
       const items = await storage.getPurchaseOrderItems(poId);
-      res.json({ ...po, items });
+      const enrichedItems = await Promise.all(items.map(async (item: any) => {
+        const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+        return { ...item, itemName: invItem?.name || `Item #${item.inventoryItemId}` };
+      }));
+      res.json({ ...po, items: enrichedItems });
     } catch (error) {
       logRouteError('Error fetching purchase order', error, req);
       res.status(500).json({ error: 'Failed to fetch purchase order' });
@@ -11119,10 +11137,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.patch('/api/business/:businessId/employees/:employeeId/pos-role', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
+      const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
       const { posRole } = req.body;
       if (!['CASHIER', 'SUPERVISOR', 'MANAGER', 'OWNER'].includes(posRole)) {
         return res.status(400).json({ error: 'Invalid POS role' });
+      }
+      const employee = await storage.getBusinessEmployee(employeeId);
+      if (!employee || employee.businessId !== businessId) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
       }
       const [updated] = await db.update(businessEmployees).set({ posRole }).where(eq(businessEmployees.id, employeeId)).returning();
       if (!updated) return res.status(404).json({ error: 'Employee not found' });
@@ -11157,27 +11186,133 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.get('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
+          if (!emp) return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const employees = await storage.getBusinessEmployees(businessId);
+      const enrichedEmployees = await Promise.all(employees.map(async (emp) => {
+        const user = await storage.getUser(emp.userId);
+        return {
+          ...emp,
+          user: user ? {
+            id: user.id,
+            username: user.username,
+            fullName: user.fullName,
+            profileNumber: user.profileNumber,
+            profilePicture: user.profilePicture
+          } : null
+        };
+      }));
+      res.json(enrichedEmployees);
+    } catch (error) {
+      logRouteError('Error fetching employees', error, req);
+      res.status(500).json({ error: 'Failed to fetch employees' });
+    }
+  });
+
+  app.post('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const { profileNumber, position, hourlyRate, notes, posRole } = req.body;
+      const user = await storage.getUserByProfileNumber(profileNumber);
+      if (!user) return res.status(404).json({ error: 'User not found with that profile number' });
+      const existing = await storage.getBusinessEmployeeByUserId(businessId, user.id);
+      if (existing) return res.status(400).json({ error: 'User is already an employee' });
+      const employee = await storage.createBusinessEmployee({
+        businessId,
+        userId: user.id,
+        position,
+        hourlyRate,
+        notes,
+        posRole: posRole || 'CASHIER',
+        status: 'ACTIVE'
+      });
+      res.status(201).json({
+        ...employee,
+        user: { id: user.id, username: user.username, fullName: user.fullName, profileNumber: user.profileNumber, profilePicture: user.profilePicture }
+      });
+    } catch (error) {
+      logRouteError('Error creating employee', error, req);
+      res.status(500).json({ error: 'Failed to create employee' });
+    }
+  });
+
+  app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const employeeId = Number(req.params.employeeId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const employee = await storage.getBusinessEmployee(employeeId);
+      if (!employee || employee.businessId !== businessId) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+      await storage.deleteBusinessEmployee(employeeId);
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error deleting employee', error, req);
+      res.status(500).json({ error: 'Failed to delete employee' });
+    }
+  });
+
   app.post('/api/business/:businessId/verify-staff-pin', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const { pin } = req.body;
       if (!pin) return res.status(400).json({ error: 'PIN required' });
       const pinStr = String(pin);
-      const managerEmps = await db.select().from(businessEmployees)
-        .where(and(eq(businessEmployees.businessId, businessId), or(eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))));
-      if (managerEmps.length > 0) {
-        return res.json({ valid: pinStr === '1134', role: 'MANAGER' });
+
+      const business = await storage.getBusiness(businessId);
+      const businessPin = business?.managerOverridePin || '1134';
+
+      if (pinStr === businessPin) {
+        const managerEmps = await db.select().from(businessEmployees)
+          .where(and(eq(businessEmployees.businessId, businessId), or(eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))));
+        return res.json({ valid: true, role: managerEmps.length > 0 ? 'MANAGER' : 'OWNER' });
       }
-      const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
-      if (businessAccount) {
-        if (pinStr === '1134') {
-          return res.json({ valid: true, role: 'OWNER' });
-        }
-      }
+
       return res.json({ valid: false });
     } catch (error) {
       logRouteError('Error verifying staff PIN', error, req);
       res.status(500).json({ error: 'Failed to verify PIN' });
+    }
+  });
+
+  app.patch('/api/business/:businessId/manager-pin', authMiddleware, rbacMiddleware(['BUSINESS', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const { pin } = req.body;
+      if (!pin || String(pin).length < 4 || String(pin).length > 8) {
+        return res.status(400).json({ error: 'PIN must be 4-8 digits' });
+      }
+      const business = await storage.getBusinessByUserId(req.user!.id);
+      if (!business || business.id !== businessId) {
+        if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      await storage.updateBusiness(businessId, { managerOverridePin: String(pin) });
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error updating manager PIN', error, req);
+      res.status(500).json({ error: 'Failed to update PIN' });
     }
   });
 

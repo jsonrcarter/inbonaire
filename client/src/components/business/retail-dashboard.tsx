@@ -476,7 +476,7 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
               {(selectedPO.items || []).map((item: any) => (
                 <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg">
                   <div>
-                    <p className="text-sm font-medium">Item #{item.inventoryItemId}</p>
+                    <p className="text-sm font-medium">{item.itemName || `Item #${item.inventoryItemId}`}</p>
                     <p className="text-xs text-muted-foreground">Ordered: {item.quantity} | Received: {item.receivedQuantity || 0}</p>
                   </div>
                   <div className="text-right">

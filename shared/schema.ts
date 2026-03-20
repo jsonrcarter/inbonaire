@@ -235,6 +235,7 @@ export const businesses = pgTable("businesses", {
   managerName: text("manager_name"),
   managerBio: text("manager_bio"),
   managerPhotoUrl: text("manager_photo_url"),
+  managerOverridePin: text("manager_override_pin"),
 
   // Chef info (restaurant-specific)
   chefName: text("chef_name"),
