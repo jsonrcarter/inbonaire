@@ -63,6 +63,7 @@ import { TeamsWrapper } from '@/components/teams/teams-wrapper';
 import { OrderNotificationBanner } from '@/components/order-notifications';
 import { PoolFloatingButton } from '@/components/business/pool-floating-button';
 import { SectionErrorBoundary } from '@/components/section-error-boundary';
+import { OfflineIndicator } from '@/components/offline-indicator';
 
 // Route protection (kept eager — tiny, required before any page renders)
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -171,6 +172,7 @@ export default function App() {
                           <WebSocketOrderListener />
                           <Router>
                             <div className="min-h-screen bg-background text-foreground">
+                              <OfflineIndicator />
                               <Suspense fallback={<AnimatedLoadingScreen />}>
                               <Switch>
                               <Route path="/" component={FoodPage} />

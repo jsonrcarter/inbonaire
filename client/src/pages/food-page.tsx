@@ -111,7 +111,7 @@ export default function FoodPage() {
   });
 
   // Fetch restaurants
-  const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
+  const { data: restaurants = [], isLoading: restaurantsLoading, isError: restaurantsError, refetch: refetchRestaurants } = useQuery({
     queryKey: ["/api/businesses", { type: "RESTAURANT" }], 
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=RESTAURANT");
@@ -121,7 +121,7 @@ export default function FoodPage() {
   });
 
   // Fetch deals (filtered by RESTAURANT type)
-  const { data: deals = [], isLoading: dealsLoading } = useQuery({
+  const { data: deals = [], isLoading: dealsLoading, isError: dealsError, refetch: refetchDeals } = useQuery({
     queryKey: ["/api/deals", { businessType: "RESTAURANT" }],
     queryFn: async () => {
       const res = await fetch("/api/deals?businessType=RESTAURANT");
@@ -684,7 +684,13 @@ export default function FoodPage() {
                 <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
               </div>
 
-              <PaginatedGrid
+              {restaurantsError ? (
+                <ErrorFallback
+                  title="Unable to load restaurants"
+                  message="Please check your connection and try again."
+                  onRetry={() => refetchRestaurants()}
+                />
+              ) : <PaginatedGrid
                 items={filteredRestaurants}
                 renderItem={(restaurant: any) => (
                   <BusinessCard 
@@ -719,7 +725,7 @@ export default function FoodPage() {
                     </Button>
                   </div>
                 }
-              />
+              />}
             </section>
           )}
 

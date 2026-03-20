@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
+import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 
 function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE'): number {
   return businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
@@ -315,7 +316,7 @@ export function CheckoutWizard({
     onError: (error: Error) => {
       // Mark as failed to prevent infinite retry loop
       setPoolCreationFailed(true);
-      toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
+      toast({ title: "Failed to create pool", description: getUserFriendlyErrorMessage(error), variant: "destructive" });
     }
   });
   
@@ -446,7 +447,7 @@ export function CheckoutWizard({
         setPromoCodeApplied(null);
       }
     } catch (error: any) {
-      setPromoError(error.message || 'Failed to validate promo code');
+      setPromoError(getUserFriendlyErrorMessage(error));
       setPromoCodeApplied(null);
     } finally {
       setIsValidatingPromo(false);

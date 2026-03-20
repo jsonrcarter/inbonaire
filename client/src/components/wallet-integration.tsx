@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import {
   Dialog,
   DialogContent,
@@ -115,7 +116,7 @@ export function WalletIntegration({
     onError: (error: Error) => {
       toast({
         title: "Top-Up Failed",
-        description: error.message || "Unable to add funds to your wallet. Please try again.",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -136,7 +137,7 @@ export function WalletIntegration({
     onError: (error: Error) => {
       toast({
         title: "Bank Top-Up Failed",
-        description: error.message || "Unable to initiate bank top-up",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }

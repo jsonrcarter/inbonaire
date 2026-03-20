@@ -5,6 +5,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
+import { ErrorFallback } from "@/components/loading-skeleton";
 import { useState, useMemo, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
@@ -59,6 +60,7 @@ import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
+import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import { ViewServicesPopup } from "@/components/view-services-popup";
 
 export default function ServicesPage() {
@@ -142,7 +144,7 @@ export default function ServicesPage() {
   };
 
   // Fetch services
-  const { data: services = [], isLoading } = useQuery({
+  const { data: services = [], isLoading, isError: servicesError, refetch: refetchServices } = useQuery({
     queryKey: ["/api/businesses", { type: "SERVICE" }],
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=SERVICE");
@@ -443,7 +445,7 @@ export default function ServicesPage() {
     onError: (error: Error) => {
       toast({
         title: t('common.error'),
-        description: error.message || "Failed to contact provider",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
     },
@@ -663,7 +665,13 @@ export default function ServicesPage() {
 
                 {/* Services Grid */}
                 <div className="mb-12">
-                  <PaginatedGrid
+                  {servicesError ? (
+                    <ErrorFallback
+                      title="Unable to load services"
+                      message="Please check your connection and try again."
+                      onRetry={() => refetchServices()}
+                    />
+                  ) : <PaginatedGrid
                     items={filteredServices}
                     renderItem={(service: any) => (
                       <Card 
@@ -826,7 +834,7 @@ export default function ServicesPage() {
                       </div>
                     }
                     emptyMessage={t('services.noServicesFound', 'No services found in this category')}
-                  />
+                  />}
                 </div>
               </TabsContent>
 

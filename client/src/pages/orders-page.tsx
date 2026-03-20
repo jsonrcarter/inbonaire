@@ -29,6 +29,7 @@ import { RentalPOS } from "@/components/business/pos/rental-pos";
 import { EventsPOS } from "@/components/business/pos/events-pos";
 import { OrderManagement } from "@/components/business/order-management";
 import { OrderStatusTracker } from "@/components/order-status-tracker";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { SecureQRCode } from "@/components/secure-qr-code";
 import { QrCode } from "lucide-react";
 
@@ -276,7 +277,7 @@ export default function OrdersPage() {
     navigate(`/business/${order.businessId}`);
   };
 
-  const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
+  const { data: myPurchases = [], isLoading: loadingPurchases, isError: purchasesError, refetch: refetchPurchases } = useQuery<any[]>({
     queryKey: ['/api/orders/my'],
     enabled: !!user,
   });
@@ -584,10 +585,10 @@ export default function OrdersPage() {
             <OrderManagement businessId={business.id} businessType="restaurant" />
           </TabsContent>
           <TabsContent value="restaurant-pos" className="mt-4">
-            <RestaurantPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><RestaurantPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
           <TabsContent value="retail-pos" className="mt-4">
-            <RetailPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><RetailPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
         </Tabs>
       );
@@ -610,7 +611,7 @@ export default function OrdersPage() {
             <OrderManagement businessId={business.id} businessType="retail" />
           </TabsContent>
           <TabsContent value="retail-pos" className="mt-4">
-            <RetailPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><RetailPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
         </Tabs>
       );
@@ -641,13 +642,13 @@ export default function OrdersPage() {
             <OrderManagement businessId={business.id} businessType="service" />
           </TabsContent>
           <TabsContent value="services-pos" className="mt-4">
-            <ServicesPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><ServicesPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
           <TabsContent value="rental-pos" className="mt-4">
-            <RentalPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><RentalPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
           <TabsContent value="events-pos" className="mt-4">
-            <EventsPOS businessAccount={businessAccount} business={business} />
+            <SectionErrorBoundary fallbackTitle="POS error"><EventsPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
           </TabsContent>
         </Tabs>
       );
@@ -666,7 +667,7 @@ export default function OrdersPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="retail-pos" className="mt-4">
-          <RetailPOS businessAccount={businessAccount} business={business} />
+          <SectionErrorBoundary fallbackTitle="POS error"><RetailPOS businessAccount={businessAccount} business={business} /></SectionErrorBoundary>
         </TabsContent>
         <TabsContent value="orders" className="mt-4">
           <OrderManagement businessId={business.id} businessType="retail" />
@@ -835,11 +836,21 @@ export default function OrdersPage() {
           </TabsList>
           
           <TabsContent value="orders">
-            <OrdersList 
-              orders={myPurchases} 
-              loading={loadingPurchases}
-              emptyMessage={t('orders.noOrdersExplore')}
-            />
+            {purchasesError ? (
+              <div className="text-center py-8">
+                <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-6 max-w-sm mx-auto">
+                  <h3 className="font-medium text-destructive mb-2">Unable to load orders</h3>
+                  <p className="text-sm text-muted-foreground mb-4">Please check your connection and try again.</p>
+                  <Button variant="outline" size="sm" onClick={() => refetchPurchases()}>Try Again</Button>
+                </div>
+              </div>
+            ) : (
+              <OrdersList 
+                orders={myPurchases} 
+                loading={loadingPurchases}
+                emptyMessage={t('orders.noOrdersExplore')}
+              />
+            )}
           </TabsContent>
           
           <TabsContent value="bookings">

@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
+import { ErrorFallback } from "@/components/loading-skeleton";
 import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
@@ -101,7 +102,7 @@ export default function ShoppingPage() {
   });
 
   // Fetch shops
-  const { data: shops = [], isLoading } = useQuery({
+  const { data: shops = [], isLoading, isError: shopsError, refetch: refetchShops } = useQuery({
     queryKey: ["/api/businesses", { type: "SHOP" }],
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=SHOP");
@@ -344,30 +345,38 @@ export default function ShoppingPage() {
           </div>
 
           <div className="mb-12">
-            <PaginatedGrid
-              items={filteredShops}
-              renderItem={(shop: any) => (
-                <BusinessCard
-                  key={shop.id}
-                  business={{
-                    ...shop,
-                    businessType: 'SHOP'
-                  }}
-                  isFavorite={favoriteShops.some((fav: any) => fav.id === shop.id)}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              )}
-              isLoading={isLoading}
-              itemsPerPage={20}
-              loadingSkeleton={
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {Array.from({ length: 20 }).map((_, i) => (
-                    <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
-                  ))}
-                </div>
-              }
-              emptyMessage={t('shopping.noShopsFound', 'No shops found in this category')}
-            />
+            {shopsError ? (
+              <ErrorFallback
+                title="Unable to load shops"
+                message="Please check your connection and try again."
+                onRetry={() => refetchShops()}
+              />
+            ) : (
+              <PaginatedGrid
+                items={filteredShops}
+                renderItem={(shop: any) => (
+                  <BusinessCard
+                    key={shop.id}
+                    business={{
+                      ...shop,
+                      businessType: 'SHOP'
+                    }}
+                    isFavorite={favoriteShops.some((fav: any) => fav.id === shop.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                )}
+                isLoading={isLoading}
+                itemsPerPage={20}
+                loadingSkeleton={
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {Array.from({ length: 20 }).map((_, i) => (
+                      <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
+                    ))}
+                  </div>
+                }
+                emptyMessage={t('shopping.noShopsFound', 'No shops found in this category')}
+              />
+            )}
           </div>
 
           {/* Favorites Section - Visible only to logged-in users */}
