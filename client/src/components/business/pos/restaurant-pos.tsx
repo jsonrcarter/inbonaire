@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useMemo } from "react";
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -67,7 +68,8 @@ import {
   Flame, 
   Check, 
   Settings2, 
-  Loader2 
+  Loader2,
+  WifiOff
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Switch } from "@/components/ui/switch";
@@ -289,7 +291,8 @@ function FloorPlanView({
 export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
-  
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'restaurant');
+
   const { data: menuCategories = [] } = useQuery<any[]>({
     queryKey: [`/api/business/${business?.id}/menu-categories`],
     enabled: !!business?.id
@@ -1000,6 +1003,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       priority: isRushOrder ? 'RUSH' : 'NORMAL'
     };
 
+    if (!isOnline) {
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastOrder(offlineOrder);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      setIsRushOrder(false);
+      setTipPercentage(null);
+      setCustomTip("");
+      setSplitBillEnabled(false);
+      setSplitPayments([]);
+      return;
+    }
     createOrderMutation.mutate(orderData);
     setIsRushOrder(false);
     setTipPercentage(null);
@@ -1020,6 +1039,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4 flex-wrap">
+        {!isOnline && (
+          <Badge variant="destructive" className="flex items-center gap-1">
+            <WifiOff className="h-3 w-3" />
+            Offline
+          </Badge>
+        )}
+        {offlineQueue.length > 0 && (
+          <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+            {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+          </Badge>
+        )}
         {/* Order type selection moved to checkout popup */}
         
         {/* Table selection - always show for restaurant POS */}

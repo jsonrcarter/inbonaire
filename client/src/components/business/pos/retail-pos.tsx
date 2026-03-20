@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -180,56 +181,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [overrideError, setOverrideError] = useState("");
 
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [offlineQueue, setOfflineQueue] = useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(`pos_offline_queue_${business?.id}`) || '[]');
-    } catch { return []; }
-  });
-  const [syncingOffline, setSyncingOffline] = useState(false);
-
-  const saveOfflineQueue = useCallback((queue: any[]) => {
-    setOfflineQueue(queue);
-    localStorage.setItem(`pos_offline_queue_${business?.id}`, JSON.stringify(queue));
-  }, [business?.id]);
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  const syncOfflineQueue = useCallback(async () => {
-    if (!isOnline || offlineQueue.length === 0 || syncingOffline) return;
-    setSyncingOffline(true);
-    const remaining: any[] = [];
-    for (const item of offlineQueue) {
-      try {
-        await apiRequest("POST", "/api/orders", item);
-      } catch {
-        remaining.push(item);
-      }
-    }
-    saveOfflineQueue(remaining);
-    setSyncingOffline(false);
-    if (remaining.length === 0) {
-      toast({ title: `All ${offlineQueue.length} offline transactions synced` });
-      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
-    } else {
-      toast({ title: `${offlineQueue.length - remaining.length} synced, ${remaining.length} still pending`, variant: "destructive" });
-    }
-  }, [isOnline, offlineQueue, syncingOffline, saveOfflineQueue, toast, business?.id]);
-
-  useEffect(() => {
-    if (isOnline && offlineQueue.length > 0) {
-      syncOfflineQueue();
-    }
-  }, [isOnline]);
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'retail');
 
   const { data: posRoleData } = useQuery<{ posRole: PosRole; isOwner: boolean }>({
     queryKey: ['/api/business', business?.id, 'my-pos-role'],
@@ -534,16 +486,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED'
     };
     if (!isOnline) {
-      const offlineOrder = { ...orderData, offlineId: `offline_${Date.now()}_${Math.random().toString(36).slice(2)}`, offlineTimestamp: new Date().toISOString() };
-      saveOfflineQueue([...offlineQueue, offlineOrder]);
-      setLastOrder({ ...offlineOrder, id: offlineOrder.offlineId, orderNumber: `OFFLINE-${offlineQueue.length + 1}` });
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastOrder(offlineOrder);
       setShowCheckout(false);
       setShowReceipt(true);
       setCart([]);
       setAmountReceived("");
       setCustomerName("");
       setCustomerPhone("");
-      toast({ title: "Sale saved offline — will sync when connection returns" });
       return;
     }
     createOrderMutation.mutate(orderData);

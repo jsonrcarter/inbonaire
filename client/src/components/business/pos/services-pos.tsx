@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useMemo } from "react";
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -64,7 +65,8 @@ import {
   Home,
   Loader2,
   QrCode,
-  ShoppingBag
+  ShoppingBag,
+  WifiOff
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -127,7 +129,8 @@ interface Booking {
 export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
-  
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'services');
+
   const { data: commonAddOns = [] } = useQuery<AddOn[]>({
     queryKey: [`/api/business/${business?.id}/addons`],
     enabled: !!business?.id,
@@ -424,6 +427,17 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       status: cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED'
     };
 
+    if (!isOnline) {
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastOrder(offlineOrder);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      return;
+    }
     createOrderMutation.mutate(orderData);
   };
 
@@ -448,6 +462,21 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      {(!isOnline || offlineQueue.length > 0) && (
+        <div className="flex items-center gap-2">
+          {!isOnline && (
+            <Badge variant="destructive" className="flex items-center gap-1">
+              <WifiOff className="h-3 w-3" />
+              Offline
+            </Badge>
+          )}
+          {offlineQueue.length > 0 && (
+            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            </Badge>
+          )}
+        </div>
+      )}
       <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as any)}>
         <TabsList>
           <TabsTrigger value="services" className="flex items-center gap-2">

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingBag, ShoppingCart, Trash2, CreditCard, Banknote, Wallet, CheckCircle, Loader2 } from "lucide-react";
+import { ShoppingBag, ShoppingCart, Trash2, CreditCard, Banknote, Wallet, CheckCircle, Loader2, WifiOff } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { QuickSellGrid } from "./quick-sell-grid";
@@ -23,6 +25,7 @@ interface QuickSellDashboardProps {
 }
 
 export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(businessId, 'quicksell');
   const { toast } = useToast();
   const [cart, setCart] = useState<QuickSellCartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<string>("cash");
@@ -102,6 +105,15 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
       status: "COMPLETED",
     };
 
+    if (!isOnline) {
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastOrder(offlineOrder);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      return;
+    }
     createOrderMutation.mutate(orderData);
   };
 
@@ -130,6 +142,22 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
   }
 
   return (
+    <div className="space-y-4">
+      {(!isOnline || offlineQueue.length > 0) && (
+        <div className="flex items-center gap-2">
+          {!isOnline && (
+            <Badge variant="destructive" className="flex items-center gap-1">
+              <WifiOff className="h-3 w-3" />
+              Offline
+            </Badge>
+          )}
+          {offlineQueue.length > 0 && (
+            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            </Badge>
+          )}
+        </div>
+      )}
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2">
         <Card className="h-[calc(100vh-350px)] min-h-[400px]">
@@ -264,6 +292,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
           </CardFooter>
         )}
       </Card>
+    </div>
     </div>
   );
 }

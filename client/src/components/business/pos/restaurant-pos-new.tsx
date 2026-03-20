@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,8 @@ import {
   Plus,
   Minus,
   Loader2,
-  Printer
+  Printer,
+  WifiOff
 } from "lucide-react";
 
 // ============================================================================
@@ -912,7 +914,8 @@ function PaymentDialog({
 export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
-  
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'restaurant-new');
+
   const { data: menuCategories = [] } = useQuery<any[]>({
     queryKey: [`/api/business/${business?.id}/menu-categories`],
     enabled: !!business?.id
@@ -1177,6 +1180,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       status: 'COMPLETED'
     };
 
+    if (!isOnline) {
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      toast({ title: t('pos.orderCompleted', 'Order Completed'), description: `Offline order saved — will sync when connection returns` });
+      resetOrder();
+      return;
+    }
     createOrderMutation.mutate(orderData);
   };
 
@@ -1197,9 +1206,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     <div className="space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('pos.pointOfSale', 'Point of Sale')}</h1>
-          <p className="text-sm text-muted-foreground">{t('pos.processOrdersAndPayments', 'Process orders and payments')}</p>
+        <div className="flex items-center gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">{t('pos.pointOfSale', 'Point of Sale')}</h1>
+            <p className="text-sm text-muted-foreground">{t('pos.processOrdersAndPayments', 'Process orders and payments')}</p>
+          </div>
+          {!isOnline && (
+            <Badge variant="destructive" className="flex items-center gap-1">
+              <WifiOff className="h-3 w-3" />
+              Offline
+            </Badge>
+          )}
+          {offlineQueue.length > 0 && (
+            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            </Badge>
+          )}
         </div>
         <Button variant="outline" onClick={() => setShowReservationDialog(true)}>
           <Calendar className="w-4 h-4 mr-2" />

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useMemo } from "react";
+import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -64,7 +65,8 @@ import {
   PartyPopper,
   Check,
   X,
-  Loader2
+  Loader2,
+  WifiOff
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -120,6 +122,7 @@ interface ScannedTicket {
 
 
 export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
+  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'events');
   const { toast } = useToast();
   const { t } = useLanguage();
 
@@ -406,6 +409,17 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       status: 'COMPLETED'
     };
 
+    if (!isOnline) {
+      const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastOrder(offlineOrder);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      return;
+    }
     createOrderMutation.mutate(orderData);
   };
 
@@ -511,6 +525,21 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      {(!isOnline || offlineQueue.length > 0) && (
+        <div className="flex items-center gap-2">
+          {!isOnline && (
+            <Badge variant="destructive" className="flex items-center gap-1">
+              <WifiOff className="h-3 w-3" />
+              Offline
+            </Badge>
+          )}
+          {offlineQueue.length > 0 && (
+            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            </Badge>
+          )}
+        </div>
+      )}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="sell" className="flex items-center gap-2">
