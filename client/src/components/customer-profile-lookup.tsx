@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { QRScanner } from "@/components/qr-scanner";
 import { 
   QrCode, 
   Hash, 
@@ -281,12 +282,19 @@ export function CustomerProfileLookup({
             </DialogDescription>
           </DialogHeader>
           
-          <div className="aspect-square bg-muted rounded-lg flex flex-col items-center justify-center gap-4">
-            <Camera className="h-16 w-16 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground text-center px-4">
-              Camera access required. Position the QR code within the frame.
-            </p>
-          </div>
+          <QRScanner
+            onScanSuccess={(result) => {
+              const scannedData = result?.rawData || '';
+              if (scannedData) {
+                handleQRResult(scannedData);
+              }
+            }}
+            onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
+            onClose={() => setShowQRScanner(false)}
+            title="Scan Profile QR"
+            autoValidate={false}
+            showFeedback={false}
+          />
           
           <div className="text-center">
             <p className="text-xs text-muted-foreground">
