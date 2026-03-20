@@ -88,7 +88,13 @@ app.use('/api/forgot-password', authLimiter);
 app.use('/api/reset-password', authLimiter);
 app.use('/api', apiLimiter);
 
-app.use(express.json());
+app.use(express.json({
+  verify: (req: any, _res, buf) => {
+    if (req.url === '/api/webhooks/sentoo') {
+      req.rawBody = buf.toString('utf8');
+    }
+  }
+}));
 app.use(express.urlencoded({ extended: false }));
 app.use(sanitizeMiddleware);
 app.use(fileUpload({

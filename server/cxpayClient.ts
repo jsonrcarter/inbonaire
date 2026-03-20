@@ -26,11 +26,78 @@ export interface CXPayResponse {
 }
 
 const CYBERSOURCE_HOST = 'api.cybersource.com';
+const REQUEST_TIMEOUT_MS = 30000;
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 1000;
+
+export function ensureDollarAmount(amount: number): number {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error('Invalid payment amount');
+  }
+  if (amount > 100000) {
+    throw new Error('Payment amount exceeds maximum allowed ($100,000)');
+  }
+  return Math.round(amount * 100) / 100;
+}
 
 interface CybersourceCredentials {
   merchantId: string;
   keyId: string;
   sharedSecret: string;
+}
+
+const CYBERSOURCE_ERROR_MAP: Record<string, string> = {
+  INVALID_ACCOUNT: 'The card number is invalid. Please check and try again.',
+  EXPIRED_CARD: 'This card has expired. Please use a different card.',
+  INSUFFICIENT_FUND: 'Insufficient funds. Please use a different payment method.',
+  STOLEN_LOST_CARD: 'This card cannot be used. Please contact your bank.',
+  PROCESSOR_DECLINED: 'Your card was declined. Please try a different card.',
+  INVALID_MERCHANT_CONFIGURATION: 'Payment system configuration error. Please try again later.',
+  SYSTEM_ERROR: 'A temporary system error occurred. Please try again.',
+  SERVER_TIMEOUT: 'The payment processor is temporarily unavailable. Please try again.',
+  SERVICE_UNAVAILABLE: 'Payment service is temporarily unavailable. Please try again shortly.',
+  INVALID_DATA: 'Invalid payment information. Please check your card details.',
+  DUPLICATE_REQUEST: 'This payment was already processed. Please check your transaction history.',
+  CVN_NOT_MATCH: 'The security code (CVV) does not match. Please check and try again.',
+  CONTACT_PROCESSOR: 'Please contact your bank to authorize this transaction.',
+  EXCEEDS_CREDIT_LIMIT: 'This transaction exceeds your credit limit. Please use a different card.',
+  NOT_SUPPORTED: 'This card type is not supported. Please use a Visa, Mastercard, or Amex.',
+  UNAUTHORIZED_CARD: 'This card is not authorized for online transactions. Please contact your bank.',
+};
+
+function mapCybersourceError(reason?: string, message?: string): string {
+  if (reason && CYBERSOURCE_ERROR_MAP[reason]) {
+    return CYBERSOURCE_ERROR_MAP[reason];
+  }
+  if (message && !message.includes('Cybersource') && !message.includes('NMI') && message.length < 200) {
+    return message;
+  }
+  return 'Your payment could not be processed. Please try again or use a different payment method.';
+}
+
+const NMI_RESPONSE_MAP: Record<string, string> = {
+  'DECLINE': 'Your card was declined. Please try a different card.',
+  'INVALID CARD': 'The card number is invalid. Please check and try again.',
+  'EXPIRED CARD': 'This card has expired. Please use a different card.',
+  'INSUFFICIENT FUNDS': 'Insufficient funds. Please use a different payment method.',
+  'CVV MISMATCH': 'The security code (CVV) does not match. Please check and try again.',
+  'DO NOT HONOR': 'Your card was declined. Please contact your bank or try a different card.',
+};
+
+function mapNmiError(responseText?: string): string {
+  if (!responseText) return 'Your payment could not be processed. Please try again.';
+  const upper = responseText.toUpperCase();
+  for (const [key, message] of Object.entries(NMI_RESPONSE_MAP)) {
+    if (upper.includes(key)) return message;
+  }
+  if (responseText.length < 150 && !responseText.includes('security_key') && !responseText.includes('api')) {
+    return responseText;
+  }
+  return 'Your payment could not be processed. Please try again or use a different payment method.';
+}
+
+function isTransientError(status: number): boolean {
+  return status === 408 || status === 429 || status === 502 || status === 503 || status === 504;
 }
 
 function getCybersourceCredentials(useBackup = false): CybersourceCredentials | null {
@@ -100,22 +167,34 @@ async function cybersourceRequest(
     headers['Digest'] = digest;
   }
 
-  const url = `https://${CYBERSOURCE_HOST}${resource}`;
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: body ? payload : undefined,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const responseText = await response.text();
-  let responseData: any;
   try {
-    responseData = JSON.parse(responseText);
-  } catch {
-    responseData = { rawResponse: responseText };
-  }
+    const url = `https://${CYBERSOURCE_HOST}${resource}`;
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body ? payload : undefined,
+      signal: controller.signal,
+    });
 
-  return { status: response.status, data: responseData };
+    const responseText = await response.text();
+    let responseData: any;
+    try {
+      responseData = JSON.parse(responseText);
+    } catch {
+      responseData = { rawResponse: responseText };
+    }
+
+    return { status: response.status, data: responseData };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function cybersourceRequestWithFallback(
@@ -125,14 +204,30 @@ async function cybersourceRequestWithFallback(
 ): Promise<{ status: number; data: any } | null> {
   const primaryCreds = getCybersourceCredentials(false);
   if (primaryCreds) {
-    try {
-      const result = await cybersourceRequest(method, resource, body, primaryCreds);
-      if (result.status !== 401 && result.status !== 403) {
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const result = await cybersourceRequest(method, resource, body, primaryCreds);
+        if (result.status === 401 || result.status === 403) {
+          console.warn('CXPay: Primary key auth failed, trying backup...');
+          break;
+        }
+        if (isTransientError(result.status) && attempt < MAX_RETRIES) {
+          console.warn(`CXPay: Transient error (${result.status}), retrying in ${RETRY_DELAY_MS}ms...`);
+          await sleep(RETRY_DELAY_MS * (attempt + 1));
+          continue;
+        }
         return result;
+      } catch (error: any) {
+        if (error.name === 'AbortError') {
+          console.warn(`CXPay: Request timed out (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
+          if (attempt < MAX_RETRIES) {
+            await sleep(RETRY_DELAY_MS * (attempt + 1));
+            continue;
+          }
+        }
+        console.warn('CXPay: Primary key request failed, trying backup...', error);
+        break;
       }
-      console.warn('CXPay: Primary key auth failed, trying backup...');
-    } catch (error) {
-      console.warn('CXPay: Primary key request failed, trying backup...', error);
     }
   }
 
@@ -158,69 +253,94 @@ function hasLegacyKey(): boolean {
 
 async function legacyCreateCharge(amount: number, token: string, description: string): Promise<CXPayResponse> {
   const apiKey = process.env.CXPAY_API_KEY!;
-  const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      security_key: apiKey,
-      type: 'sale',
-      amount: amount.toFixed(2),
-      payment_token: token,
-      order_description: description,
-    }).toString(),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const text = await response.text();
-  const params = new URLSearchParams(text);
-  if (params.get('response') === '1') {
-    return { configured: true, success: true, transactionId: params.get('transactionid') || undefined };
+  try {
+    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        security_key: apiKey,
+        type: 'sale',
+        amount: amount.toFixed(2),
+        payment_token: token,
+        order_description: description,
+      }).toString(),
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    const params = new URLSearchParams(text);
+    if (params.get('response') === '1') {
+      return { configured: true, success: true, transactionId: params.get('transactionid') || undefined };
+    }
+    return { configured: true, success: false, error: mapNmiError(params.get('responsetext') || undefined) };
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return { configured: true, success: false, error: params.get('responsetext') || 'Transaction failed' };
 }
 
 async function legacyCreateCustomerVault(token: string): Promise<CXPayResponse> {
   const apiKey = process.env.CXPAY_API_KEY!;
-  const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      security_key: apiKey,
-      type: 'add_customer',
-      payment_token: token,
-    }).toString(),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const text = await response.text();
-  const params = new URLSearchParams(text);
-  if (params.get('response') === '1') {
-    return { configured: true, success: true, vaultId: params.get('customer_vault_id') || undefined };
+  try {
+    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        security_key: apiKey,
+        type: 'add_customer',
+        payment_token: token,
+      }).toString(),
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    const params = new URLSearchParams(text);
+    if (params.get('response') === '1') {
+      return { configured: true, success: true, vaultId: params.get('customer_vault_id') || undefined };
+    }
+    return { configured: true, success: false, error: mapNmiError(params.get('responsetext') || undefined) };
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return { configured: true, success: false, error: params.get('responsetext') || 'Failed to create vault' };
 }
 
 async function legacyChargeVault(vaultId: string, amount: number, description: string): Promise<CXPayResponse> {
   const apiKey = process.env.CXPAY_API_KEY!;
-  const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      security_key: apiKey,
-      type: 'sale',
-      amount: amount.toFixed(2),
-      customer_vault_id: vaultId,
-      order_description: description,
-    }).toString(),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const text = await response.text();
-  const params = new URLSearchParams(text);
-  if (params.get('response') === '1') {
-    return { configured: true, success: true, transactionId: params.get('transactionid') || undefined };
+  try {
+    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        security_key: apiKey,
+        type: 'sale',
+        amount: amount.toFixed(2),
+        customer_vault_id: vaultId,
+        order_description: description,
+      }).toString(),
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    const params = new URLSearchParams(text);
+    if (params.get('response') === '1') {
+      return { configured: true, success: true, transactionId: params.get('transactionid') || undefined };
+    }
+    return { configured: true, success: false, error: mapNmiError(params.get('responsetext') || undefined) };
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return { configured: true, success: false, error: params.get('responsetext') || 'Transaction failed' };
 }
 
-export async function createCharge(amount: number, token: string, description: string): Promise<CXPayResponse> {
+export async function createCharge(rawAmount: number, token: string, description: string): Promise<CXPayResponse> {
+  const amount = ensureDollarAmount(rawAmount);
   if (hasRestCredentials()) {
     try {
       const body = {
@@ -256,10 +376,14 @@ export async function createCharge(amount: number, token: string, description: s
         return {
           configured: true,
           success: false,
-          error: data.message || data.reason || data.status || 'Payment failed'
+          error: mapCybersourceError(data.reason, data.message)
         };
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.error('CXPay REST createCharge timed out');
+        return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+      }
       console.error('CXPay REST createCharge error:', error);
     }
   }
@@ -267,9 +391,13 @@ export async function createCharge(amount: number, token: string, description: s
   if (hasLegacyKey()) {
     try {
       return await legacyCreateCharge(amount, token, description);
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.error('CXPay legacy createCharge timed out');
+        return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+      }
       console.error('CXPay legacy createCharge error:', error);
-      return { configured: true, success: false, error: 'Internal connection error' };
+      return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
 
@@ -306,10 +434,13 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
         return {
           configured: true,
           success: false,
-          error: data.message || data.reason || 'Failed to create vault'
+          error: mapCybersourceError(data.reason, data.message)
         };
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        return { configured: true, success: false, error: 'Request timed out. Please try again.' };
+      }
       console.error('CXPay REST createCustomerVault error:', error);
     }
   }
@@ -317,9 +448,12 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
   if (hasLegacyKey()) {
     try {
       return await legacyCreateCustomerVault(token);
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        return { configured: true, success: false, error: 'Request timed out. Please try again.' };
+      }
       console.error('CXPay legacy createCustomerVault error:', error);
-      return { configured: true, success: false, error: 'Internal connection error' };
+      return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
 
@@ -329,7 +463,8 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
   };
 }
 
-export async function chargeVault(vaultId: string, amount: number, description: string): Promise<CXPayResponse> {
+export async function chargeVault(vaultId: string, rawAmount: number, description: string): Promise<CXPayResponse> {
+  const amount = ensureDollarAmount(rawAmount);
   if (hasRestCredentials()) {
     try {
       const body = {
@@ -365,10 +500,13 @@ export async function chargeVault(vaultId: string, amount: number, description: 
         return {
           configured: true,
           success: false,
-          error: data.message || data.reason || data.status || 'Transaction failed'
+          error: mapCybersourceError(data.reason, data.message)
         };
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+      }
       console.error('CXPay REST chargeVault error:', error);
     }
   }
@@ -376,9 +514,12 @@ export async function chargeVault(vaultId: string, amount: number, description: 
   if (hasLegacyKey()) {
     try {
       return await legacyChargeVault(vaultId, amount, description);
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+      }
       console.error('CXPay legacy chargeVault error:', error);
-      return { configured: true, success: false, error: 'Internal connection error' };
+      return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
 

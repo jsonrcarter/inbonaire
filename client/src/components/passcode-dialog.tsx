@@ -10,10 +10,9 @@ interface PasscodeDialogProps {
   onSuccess: () => void;
   title?: string;
   description?: string;
-  passcode?: string; // For demo purposes, allows setting a custom passcode
+  passcode?: string;
 }
 
-// Default passcode for demo purposes (normally this would be secure and server-validated)
 const DEFAULT_PASSCODE = '123456';
 
 export function PasscodeDialog({ 

@@ -40,7 +40,6 @@ import {
   Timer,
   TrendingUp
 } from "lucide-react";
-// Demo data imports removed - using real API data only
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { PoolWindow } from "./pool-window";
@@ -266,7 +265,7 @@ export function EnhancedFloorPlan({
     return null;
   }, [apiOrders]);
   
-  // Merge real order data with demo tables
+  // Merge real order data with tables
   const tablesWithOrderStatus = React.useMemo(() => {
     if (!businessId || apiOrders.length === 0) return tables;
     

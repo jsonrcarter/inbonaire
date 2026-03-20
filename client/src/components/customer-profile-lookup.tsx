@@ -286,14 +286,6 @@ export function CustomerProfileLookup({
             <p className="text-sm text-muted-foreground text-center px-4">
               Camera access required. Position the QR code within the frame.
             </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                handleQRResult("IB-2024-00147");
-              }}
-            >
-              Simulate Scan (Demo)
-            </Button>
           </div>
           
           <div className="text-center">

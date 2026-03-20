@@ -1867,7 +1867,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </td>
                       </tr>
                       
-                      {/* Kids Size - Show with demo fallback */}
+                      {/* Kids Size */}
                       {(selectedMenuItem.sizeKidsAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'kids' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
@@ -1885,7 +1885,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </tr>
                       )}
                       
-                      {/* Small Size - Show with demo fallback */}
+                      {/* Small Size */}
                       {(selectedMenuItem.sizeSmallAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'small' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
@@ -1903,7 +1903,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </tr>
                       )}
                       
-                      {/* Large Size - Show with demo fallback */}
+                      {/* Large Size */}
                       {(selectedMenuItem.sizeLargeAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'large' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">

@@ -78,8 +78,8 @@ async function getAdPricing() {
 }
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
-import { createCharge, createCustomerVault, chargeVault } from './cxpayClient';
-import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus } from './sentooClient';
+import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount } from './cxpayClient';
+import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from './sentooClient';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
@@ -11721,7 +11721,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       return res.status(429).json({ error: 'Top-up already in progress. Please wait.' });
     }
     try {
-      const { amount, paymentToken, saveCard } = req.body;
+      const { paymentToken, saveCard } = req.body;
+      const amount = ensureDollarAmount(Number(req.body.amount));
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -11823,7 +11824,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       return res.status(429).json({ error: 'Bank top-up already in progress. Please wait.' });
     }
     try {
-      const { amount } = req.body;
+      const amount = ensureDollarAmount(Number(req.body.amount));
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -11888,8 +11889,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         logger.warn('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — accepting in dev mode only');
       } else {
-        const signature = req.headers['x-sentoo-signature'];
-        if (!signature || signature !== webhookSecret) {
+        const signature = req.headers['x-sentoo-signature'] as string | undefined;
+        if (!signature) {
+          logger.warn('Sentoo webhook: missing signature header');
+          return res.status(401).json({ error: 'Missing signature' });
+        }
+        const rawBody = (req as any).rawBody || JSON.stringify(req.body);
+        if (!verifySentooSignature(rawBody, signature, webhookSecret)) {
           logger.warn('Sentoo webhook: invalid signature');
           return res.status(401).json({ error: 'Invalid signature' });
         }
@@ -12426,20 +12432,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
         description
       } = req.body;
 
-      if (!paymentMethod || !amount || amount <= 0) {
+      if (!paymentMethod || !amount || Number(amount) <= 0) {
         return res.status(400).json({ error: 'Invalid payment data' });
       }
 
+      const normalizedAmount = ensureDollarAmount(Number(amount));
       const userId = req.user!.id;
       let transactionId: string;
       let status = 'COMPLETED';
+      let paymentUrl: string | null = null;
 
       if (paymentMethod === 'wallet' || paymentMethod === 'inWallet') {
         const userRecord = await storage.getUser(userId);
         if (!userRecord) return res.status(404).json({ error: 'Wallet not found' });
         const balance = parseFloat(userRecord.walletBalance?.toString() || '0');
-        if (balance < amount) return res.status(400).json({ error: 'Insufficient wallet balance' });
-        await storage.updateUser(userId, { walletBalance: (balance - amount).toString() });
+        if (balance < normalizedAmount) return res.status(400).json({ error: 'Insufficient wallet balance' });
+        await storage.updateUser(userId, { walletBalance: (balance - normalizedAmount).toString() });
         transactionId = `wallet_${Date.now()}_${userId}`;
 
       } else if (paymentMethod === 'card' || paymentMethod === 'cxpay') {
@@ -12448,9 +12456,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         let result;
         if (vaultId) {
-          result = await chargeVault(vaultId, amount, description || `Order #${orderId}`);
+          result = await chargeVault(vaultId, normalizedAmount, description || `Order #${orderId}`);
         } else {
-          result = await createCharge(amount, cardToken, description || `Order #${orderId}`);
+          result = await createCharge(normalizedAmount, cardToken, description || `Order #${orderId}`);
+        }
+        if (!result.configured) {
+          return res.status(503).json({ configured: false, message: result.message });
         }
         if (!result.success) {
           return res.status(402).json({ error: result.error || 'Card payment declined' });
@@ -12458,9 +12469,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
         transactionId = result.transactionId || `cxpay_${Date.now()}`;
 
       } else if (paymentMethod === 'sentoo' || paymentMethod === 'bank') {
-        const sentooResult = await createSentooTransaction(amount, description || `Order #${orderId}`);
+        const sentooResult = await createSentooTransaction(normalizedAmount, description || `Order #${orderId}`);
+        if (!sentooResult.configured) {
+          return res.status(503).json({ configured: false, message: sentooResult.message });
+        }
+        if (!sentooResult.success) {
+          return res.status(400).json({ error: sentooResult.error || 'Bank payment could not be initiated' });
+        }
         transactionId = sentooResult.transactionId || `sentoo_${Date.now()}`;
         status = 'PENDING';
+        paymentUrl = sentooResult.paymentUrl || null;
 
       } else if (paymentMethod === 'cash') {
         transactionId = `cash_${Date.now()}_${userId}`;
@@ -12472,18 +12490,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const payment = await storage.createPayment({
         userId,
         orderId: orderId || null,
-        amount: amount.toString(),
+        amount: normalizedAmount.toString(),
         paymentMethod,
         status,
         transactionId,
         description: description || `Payment for order #${orderId}`
       });
 
-      res.json({
+      const response: any = {
         ...payment,
         transactionId,
         receiptUrl: `https://receipts.inbonaire.com/${payment.id}`
-      });
+      };
+      if (paymentUrl) {
+        response.paymentUrl = paymentUrl;
+      }
+      res.json(response);
     } catch (error) {
       console.error('Payment processing error:', error);
       res.status(500).json({ error: 'Failed to process payment' });

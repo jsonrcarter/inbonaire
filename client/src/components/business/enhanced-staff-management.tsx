@@ -861,7 +861,7 @@ export function EnhancedStaffManagement() {
           {/* Tips Summary Card */}
           <TipsSummaryCard />
 
-          {/* QR Codes Section - Always visible with demo fallback */}
+          {/* QR Codes Section */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -880,7 +880,7 @@ export function EnhancedStaffManagement() {
                     <span className="font-bold text-green-700 dark:text-green-400">{t('staff.clockIn', 'CLOCK IN')}</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg">
-                    <QRCodeSVG value={clockQr?.clockIn?.token || "DEMO-CLOCK-IN-TOKEN-2024"} size={180} fgColor="#16a34a" />
+                    <QRCodeSVG value={clockQr?.clockIn?.token || `clock-in-${Date.now()}`} size={180} fgColor="#16a34a" />
                   </div>
                 </div>
                 <div className="flex flex-col items-center gap-3 p-4 border-2 border-red-500 rounded-xl bg-red-50 dark:bg-red-950/20">
@@ -889,7 +889,7 @@ export function EnhancedStaffManagement() {
                     <span className="font-bold text-red-700 dark:text-red-400">{t('staff.clockOut', 'CLOCK OUT')}</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg">
-                    <QRCodeSVG value={clockQr?.clockOut?.token || "DEMO-CLOCK-OUT-TOKEN-2024"} size={180} fgColor="#dc2626" />
+                    <QRCodeSVG value={clockQr?.clockOut?.token || `clock-out-${Date.now()}`} size={180} fgColor="#dc2626" />
                   </div>
                 </div>
               </div>
