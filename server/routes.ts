@@ -11961,20 +11961,51 @@ The poster must be print-ready and commercially polished. Do not include any spe
             logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${pendingTx.userId} (new balance: $${newBalance})`);
           });
         }
-      } else if (status === 'Cancelled' || status === 'Failed') {
-        // Handle cancelled/failed Sentoo payments for orders
-        const { newOrders } = await import('@shared/schema');
-        const { eq, and } = await import('drizzle-orm');
-        
-        // Find order associated with this Sentoo transaction
+
+        const { newOrders, payments } = await import('@shared/schema');
         const orderId = req.body.orderId;
         if (orderId) {
           const order = await storage.getOrder(parseInt(orderId));
           if (order && order.paymentStatus === 'PENDING') {
-            await db.update(newOrders)
-              .set({ paymentStatus: 'FAILED', status: 'CANCELLED' })
-              .where(eq(newOrders.id, order.id));
-            logger.info(`Sentoo webhook: marked order #${order.id} as FAILED/CANCELLED due to ${status} status`);
+            await db.transaction(async (tx) => {
+              const [lockedOrder] = await tx.select().from(newOrders)
+                .where(eq(newOrders.id, order.id)).for('update');
+              if (!lockedOrder || lockedOrder.paymentStatus !== 'PENDING') {
+                logger.info(`Sentoo webhook: order #${order.id} already updated, skipping`);
+                return;
+              }
+              await tx.update(newOrders)
+                .set({ paymentStatus: 'PAID' })
+                .where(eq(newOrders.id, order.id));
+              await tx.update(payments)
+                .set({ status: 'COMPLETED' })
+                .where(and(
+                  eq(payments.transactionId, transactionId),
+                  eq(payments.status, 'PENDING')
+                ));
+              logger.info(`Sentoo webhook: marked order #${order.id} as PAID and payment as COMPLETED`);
+            });
+          }
+        }
+      } else if (status === 'Cancelled' || status === 'Failed') {
+        const { newOrders, payments } = await import('@shared/schema');
+
+        const orderId = req.body.orderId;
+        if (orderId) {
+          const order = await storage.getOrder(parseInt(orderId));
+          if (order && order.paymentStatus === 'PENDING') {
+            await db.transaction(async (tx) => {
+              await tx.update(newOrders)
+                .set({ paymentStatus: 'FAILED', status: 'CANCELLED' })
+                .where(eq(newOrders.id, order.id));
+              await tx.update(payments)
+                .set({ status: 'FAILED' })
+                .where(and(
+                  eq(payments.transactionId, transactionId),
+                  eq(payments.status, 'PENDING')
+                ));
+              logger.info(`Sentoo webhook: marked order #${order.id} as FAILED/CANCELLED due to ${status} status`);
+            });
           }
         }
       }
