@@ -10,13 +10,35 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { sanitizeMiddleware } from './sanitize';
 
+let isShuttingDown = false;
+
+function gracefulShutdown(reason: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.error(`[SHUTDOWN] Initiating graceful shutdown: ${reason}`);
+  const forceExit = setTimeout(() => {
+    console.error('[SHUTDOWN] Forced exit after timeout');
+    process.exit(1);
+  }, 5000);
+  forceExit.unref();
+  if (typeof (globalThis as any).__httpServer?.close === 'function') {
+    (globalThis as any).__httpServer.close(() => {
+      console.error('[SHUTDOWN] HTTP server closed');
+      process.exit(1);
+    });
+  } else {
+    process.exit(1);
+  }
+}
+
 process.on('uncaughtException', (error) => {
   console.error('[FATAL] Uncaught Exception:', error);
-  setTimeout(() => process.exit(1), 1000);
+  gracefulShutdown('uncaughtException');
 });
 
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason) => {
   console.error('[FATAL] Unhandled Promise Rejection:', reason);
+  gracefulShutdown('unhandledRejection');
 });
 
 const app = express();
@@ -28,7 +50,7 @@ app.use(helmet({
   contentSecurityPolicy: isProduction ? {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.firebaseapp.com", "https://*.googleapis.com", "https://js.stripe.com", "https://maps.googleapis.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://*.firebaseapp.com", "https://*.googleapis.com", "https://js.stripe.com", "https://maps.googleapis.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
@@ -127,8 +149,8 @@ app.use((req, res, next) => {
     res.status(status).json({ message });
   });
 
-  // Create HTTP server before Vite setup
   const httpServer = createServer(app);
+  (globalThis as any).__httpServer = httpServer;
 
   // Detect environment: use NODE_ENV if explicitly set. Otherwise, check if
   // we're running a .ts source file (dev via tsx) or a compiled .js bundle.

@@ -3,6 +3,7 @@ import * as React from "react";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import {
   Card,
   CardContent,
@@ -573,7 +574,9 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </TabsContent>
 
         <TabsContent value="quicksell">
+          <SectionErrorBoundary fallbackTitle="POS error">
           {business?.id && <QuickSellDashboard businessId={business.id} />}
+          </SectionErrorBoundary>
         </TabsContent>
 
         <TabsContent value="reservations">

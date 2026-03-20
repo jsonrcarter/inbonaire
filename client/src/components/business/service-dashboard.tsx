@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import {
   Card,
   CardContent,
@@ -919,7 +920,9 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </TabsContent>
 
         <TabsContent value="quicksell">
+          <SectionErrorBoundary fallbackTitle="POS error">
           {business?.id && <QuickSellDashboard businessId={business.id} />}
+          </SectionErrorBoundary>
         </TabsContent>
 
         <TabsContent value="ads">
