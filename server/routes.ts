@@ -10915,9 +10915,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        const business = await storage.getBusinessByUserId(userId);
+        if (!business || business.id !== businessId) {
+          const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!employee) {
+            return res.status(403).json({ error: 'Not authorized for this business' });
+          }
+        }
+      }
+
       const { originalOrderId, items, reason, refundAmount, refundMethod, restockItems } = req.body;
       if (!originalOrderId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Original order ID and items are required' });
+      }
+
+      if (refundMethod === 'cash') {
+        return res.status(400).json({ error: 'Cash refunds are not supported. Use wallet refund instead.' });
       }
 
       const order = await storage.getOrder(originalOrderId);
@@ -10970,6 +10987,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        const business = await storage.getBusinessByUserId(userId);
+        if (!business || business.id !== businessId) {
+          const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!employee) {
+            return res.status(403).json({ error: 'Not authorized for this business' });
+          }
+        }
+      }
+
       const returns = await storage.getPosReturnsByBusiness(businessId);
       res.json(returns);
     } catch (error) {

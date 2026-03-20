@@ -167,7 +167,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [returnOrder, setReturnOrder] = useState<any>(null);
   const [returnItems, setReturnItems] = useState<Record<number, { selected: boolean; quantity: number }>>({});
   const [returnReason, setReturnReason] = useState("");
-  const [returnRefundMethod, setReturnRefundMethod] = useState<"wallet" | "cash">("wallet");
+  const [returnRefundMethod, setReturnRefundMethod] = useState<"wallet">("wallet");
   const [restockReturnItems, setRestockReturnItems] = useState(true);
   const [showReturnConfirm, setShowReturnConfirm] = useState(false);
   const [showReturnReceipt, setShowReturnReceipt] = useState(false);
@@ -984,15 +984,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               </div>
               <div className="space-y-2">
                 <Label>Refund Method</Label>
-                <Select value={returnRefundMethod} onValueChange={(v: any) => setReturnRefundMethod(v)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="wallet">InWallet Credit</SelectItem>
-                    <SelectItem value="cash">Cash</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="p-2 bg-muted rounded text-sm flex items-center gap-2">
+                  <Wallet className="h-4 w-4" />
+                  InWallet Credit
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -1106,7 +1101,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Return</AlertDialogTitle>
             <AlertDialogDescription>
-              Process a refund of <span className="font-bold">${calculateReturnTotal().toFixed(2)}</span> via {returnRefundMethod === 'wallet' ? 'InWallet credit' : 'cash'}?
+              Process a refund of <span className="font-bold">${calculateReturnTotal().toFixed(2)}</span> via InWallet credit?
               {restockReturnItems && " Items will be restocked to inventory."}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1142,7 +1137,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                     <span>${lastReturn.refundAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Refunded via {lastReturn.refundMethod === 'wallet' ? 'InWallet' : 'Cash'}
+                    Refunded via InWallet
                   </p>
                 </>
               )}
