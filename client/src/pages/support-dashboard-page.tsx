@@ -54,6 +54,7 @@ import {
   Loader2
 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import LoadingFallback from "@/components/loading-fallback";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { format } from "date-fns";
 
@@ -260,6 +261,16 @@ export default function SupportDashboardPage() {
       if (orderSearchQuery) params.set('search', orderSearchQuery);
       const res = await fetch(`/api/support/orders?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch orders');
+      return res.json();
+    },
+    enabled: hasAccess
+  });
+
+  const { data: allOrdersForRefunds = [], isLoading: refundsLoading, isError: refundsError } = useQuery<any[]>({
+    queryKey: ['/api/support/orders', '__refunds_all__'],
+    queryFn: async () => {
+      const res = await fetch(`/api/support/orders`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch orders for refund review');
       return res.json();
     },
     enabled: hasAccess
@@ -690,10 +701,11 @@ export default function SupportDashboardPage() {
           ) : (
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <div className="border-b px-4">
-                <TabsList className="h-12 grid grid-cols-7 w-full">
+                <TabsList className="h-12 grid grid-cols-8 w-full">
                   <TabsTrigger value="overview" data-testid="tab-overview">{t('support.overview', 'Overview')}</TabsTrigger>
                   <TabsTrigger value="users" data-testid="tab-users">{t('support.users', 'Users')}</TabsTrigger>
                   <TabsTrigger value="orders" data-testid="tab-orders">{t('support.orders', 'Orders')}</TabsTrigger>
+                  <TabsTrigger value="refunds" data-testid="tab-refunds">{t('support.refunds', 'Refunds')}</TabsTrigger>
                   <TabsTrigger value="businesses" data-testid="tab-businesses">{t('support.businesses', 'Businesses')}</TabsTrigger>
                   <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
                   <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
@@ -1117,7 +1129,7 @@ export default function SupportDashboardPage() {
                                       <XCircle className="w-4 h-4" />
                                     </Button>
                                   )}
-                                  {order.status === 'COMPLETED' && (
+                                  {order.status === 'COMPLETED' && order.paymentStatus === 'PAID' && (
                                     <AlertDialog>
                                       <AlertDialogTrigger asChild>
                                         <Button
@@ -1159,6 +1171,216 @@ export default function SupportDashboardPage() {
                       </tbody>
                     </table>
                   </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="refunds" className="flex-1 p-6 overflow-auto">
+                <div className="flex items-center gap-2 mb-6">
+                  <DollarSign className="w-5 h-5" />
+                  <h2 className="text-xl font-semibold">{t('support.refundReview', 'Refund Review')}</h2>
+                </div>
+
+                {refundsError ? (
+                  <LoadingFallback type="error" message="Failed to load refund data. Please try again." />
+                ) : refundsLoading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                              <DollarSign className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Refunded Orders</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length}</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Total Refund Amount</p>
+                              <p className="text-2xl font-bold">
+                                ${allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').reduce((sum: number, o: any) => sum + parseFloat(o.totalAmount || '0'), 0).toFixed(2)}
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
+                              <Clock className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Eligible for Refund</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID').length}</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    <Card className="mb-6">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-orange-500" />
+                          Completed Orders Eligible for Refund
+                        </CardTitle>
+                        <CardDescription>
+                          Only completed, paid orders can be refunded. Review each order and decide whether to issue a refund to the customer's wallet.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID').length === 0 ? (
+                          <div className="text-center py-8 text-muted-foreground">
+                            <CheckCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                            <p>No eligible orders for refund</p>
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead>
+                                <tr className="border-b text-sm text-muted-foreground">
+                                  <th className="p-3 text-left">Order #</th>
+                                  <th className="p-3 text-left">Customer</th>
+                                  <th className="p-3 text-left">Amount</th>
+                                  <th className="p-3 text-left">Date</th>
+                                  <th className="p-3 text-left">Items</th>
+                                  <th className="p-3 text-left">Actions</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {allOrdersForRefunds
+                                  .filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID')
+                                  .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                                  .map((order: any) => (
+                                    <tr key={order.id} className="border-b hover:bg-muted/50">
+                                      <td className="p-3 font-medium">#{order.orderNumber || order.id}</td>
+                                      <td className="p-3 text-sm">{order.customerName || `User #${order.userId}`}</td>
+                                      <td className="p-3 font-semibold">${parseFloat(order.totalAmount || '0').toFixed(2)}</td>
+                                      <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy HH:mm') : '-'}</td>
+                                      <td className="p-3 text-sm text-muted-foreground">
+                                        {order.items?.length || 0} item(s)
+                                      </td>
+                                      <td className="p-3">
+                                        <div className="flex gap-2">
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}
+                                          >
+                                            <Eye className="w-4 h-4 mr-1" />
+                                            View
+                                          </Button>
+                                          <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                              <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="text-orange-600 border-orange-200 hover:bg-orange-50"
+                                                disabled={refundOrderMutation.isPending}
+                                              >
+                                                <DollarSign className="w-4 h-4 mr-1" />
+                                                Refund
+                                              </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                              <AlertDialogHeader>
+                                                <AlertDialogTitle>Issue Refund for Order #{order.orderNumber || order.id}</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                  This will refund <strong>${parseFloat(order.totalAmount || '0').toFixed(2)}</strong> to the customer's inWallet.
+                                                  The order status will be updated to CANCELLED and payment status to REFUNDED.
+                                                  This action cannot be undone.
+                                                </AlertDialogDescription>
+                                              </AlertDialogHeader>
+                                              <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                  onClick={() => refundOrderMutation.mutate(order.id)}
+                                                  className="bg-orange-500 hover:bg-orange-600"
+                                                >
+                                                  {refundOrderMutation.isPending ? (
+                                                    <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> Processing...</>
+                                                  ) : (
+                                                    <>Issue Refund</>
+                                                  )}
+                                                </AlertDialogAction>
+                                              </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                          </AlertDialog>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          Processed Refunds
+                        </CardTitle>
+                        <CardDescription>
+                          History of all refunds issued. Amounts have been credited back to customers' wallets.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length === 0 ? (
+                          <div className="text-center py-8 text-muted-foreground">
+                            <DollarSign className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                            <p>No refunds have been processed yet</p>
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead>
+                                <tr className="border-b text-sm text-muted-foreground">
+                                  <th className="p-3 text-left">Order #</th>
+                                  <th className="p-3 text-left">Customer</th>
+                                  <th className="p-3 text-left">Refund Amount</th>
+                                  <th className="p-3 text-left">Original Date</th>
+                                  <th className="p-3 text-left">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {allOrdersForRefunds
+                                  .filter(o => o.paymentStatus === 'REFUNDED')
+                                  .sort((a: any, b: any) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime())
+                                  .map((order: any) => (
+                                    <tr key={order.id} className="border-b hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
+                                      <td className="p-3 font-medium">#{order.orderNumber || order.id}</td>
+                                      <td className="p-3 text-sm">{order.customerName || `User #${order.userId}`}</td>
+                                      <td className="p-3 font-semibold text-orange-600">${parseFloat(order.totalAmount || '0').toFixed(2)}</td>
+                                      <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
+                                      <td className="p-3">
+                                        <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300">Refunded</Badge>
+                                      </td>
+                                    </tr>
+                                  ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </>
                 )}
               </TabsContent>
 
