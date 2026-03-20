@@ -673,6 +673,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Support actions: Refund order
+  app.post("/api/orders/:id/request-refund", authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
+
+      const { reason } = req.body;
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      if (order.userId !== (req as any).user.id) {
+        return res.status(403).json({ message: "You can only request refunds for your own orders" });
+      }
+
+      if (order.paymentStatus !== 'PAID') {
+        return res.status(400).json({ message: "Only paid orders can be refunded" });
+      }
+
+      if (order.status !== 'COMPLETED') {
+        return res.status(400).json({ message: "Only completed orders can be refunded" });
+      }
+
+      if (order.disputeStatus) {
+        return res.status(400).json({ message: `Cannot request refund: dispute is already ${order.disputeStatus}` });
+      }
+
+      if (order.paymentStatus === 'REFUNDED') {
+        return res.status(400).json({ message: "This order has already been refunded" });
+      }
+
+      await db.update(newOrders)
+        .set({
+          isDisputed: true,
+          disputeStatus: 'PENDING',
+          disputeReason: reason || 'Customer requested refund'
+        })
+        .where(eq(newOrders.id, orderId));
+
+      res.json({ success: true, message: "Refund request submitted for review" });
+    } catch (error) {
+      console.error("Error requesting refund:", error);
+      res.status(500).json({ message: "Failed to submit refund request" });
+    }
+  });
+
   app.post("/api/support/orders/:id/refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     const lockKey = `refund-${req.params.id}`;
     if (!acquirePaymentLock(lockKey)) {
@@ -684,6 +729,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
+
+      if (order.disputeStatus !== 'PENDING') {
+        return res.status(400).json({ message: "Only orders with a pending refund request can be approved" });
+      }
 
       if (order.paymentStatus === 'REFUNDED') {
         return res.status(400).json({ message: "This order has already been refunded" });
@@ -709,7 +758,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .where(eq(users.id, order.userId));
 
         await tx.update(newOrders)
-          .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })
+          .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED', disputeStatus: 'APPROVED', disputeResolvedAt: new Date() })
           .where(eq(newOrders.id, orderId));
 
         await tx.insert(walletTransactions).values({
@@ -742,8 +791,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      if (order.paymentStatus === 'REFUNDED') {
-        return res.status(400).json({ message: "This order has already been refunded" });
+      if (order.disputeStatus !== 'PENDING') {
+        return res.status(400).json({ message: "Only orders with a pending refund request can be rejected" });
       }
 
       await db.update(newOrders)

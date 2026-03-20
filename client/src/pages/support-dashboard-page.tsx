@@ -1210,7 +1210,7 @@ export default function SupportDashboardPage() {
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Pending Review</p>
-                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED').length}</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.disputeStatus === 'PENDING').length}</p>
                             </div>
                           </div>
                         </CardContent>
@@ -1262,17 +1262,17 @@ export default function SupportDashboardPage() {
                       <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-orange-500" />
-                          Pending Refund Review
+                          Pending Refund Requests
                         </CardTitle>
                         <CardDescription>
-                          Completed paid orders pending admin review. Approve to issue a refund to the customer's wallet, or reject with a reason.
+                          Customers have requested refunds for these orders. Review each request and approve or reject it.
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        {allOrdersForRefunds.filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED').length === 0 ? (
+                        {allOrdersForRefunds.filter(o => o.disputeStatus === 'PENDING').length === 0 ? (
                           <div className="text-center py-8 text-muted-foreground">
                             <CheckCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                            <p>No orders pending refund review</p>
+                            <p>No pending refund requests</p>
                           </div>
                         ) : (
                           <div className="overflow-x-auto">
@@ -1283,13 +1283,13 @@ export default function SupportDashboardPage() {
                                   <th className="p-3 text-left">Customer</th>
                                   <th className="p-3 text-left">Amount</th>
                                   <th className="p-3 text-left">Date</th>
-                                  <th className="p-3 text-left">Items</th>
+                                  <th className="p-3 text-left">Reason</th>
                                   <th className="p-3 text-left">Decision</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {allOrdersForRefunds
-                                  .filter(o => o.status === 'COMPLETED' && o.paymentStatus === 'PAID' && o.disputeStatus !== 'REJECTED')
+                                  .filter(o => o.disputeStatus === 'PENDING')
                                   .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                                   .map((order: any) => (
                                     <tr key={order.id} className="border-b hover:bg-muted/50">
@@ -1298,7 +1298,7 @@ export default function SupportDashboardPage() {
                                       <td className="p-3 font-semibold">${parseFloat(order.totalAmount || '0').toFixed(2)}</td>
                                       <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy HH:mm') : '-'}</td>
                                       <td className="p-3 text-sm text-muted-foreground">
-                                        {order.items?.length || 0} item(s)
+                                        {order.disputeReason || '-'}
                                       </td>
                                       <td className="p-3">
                                         <div className="flex gap-2">
@@ -1362,7 +1362,7 @@ export default function SupportDashboardPage() {
                                                 <AlertDialogTitle>Reject Refund for Order #{order.orderNumber || order.id}</AlertDialogTitle>
                                                 <AlertDialogDescription>
                                                   This order will be marked as rejected for refund. The customer will not receive a refund.
-                                                  You can still approve a refund later if needed.
+                                                  This decision is final and the customer will not be able to re-request a refund.
                                                 </AlertDialogDescription>
                                               </AlertDialogHeader>
                                               <AlertDialogFooter>

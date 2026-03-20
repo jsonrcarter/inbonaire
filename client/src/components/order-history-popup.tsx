@@ -1,6 +1,8 @@
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { format, getMonth, getYear } from "date-fns";
 import {
   Dialog,
@@ -40,6 +42,7 @@ import {
   Calendar,
   AlertCircle,
   LogIn,
+  Loader2,
 } from "lucide-react";
 
 interface OrderHistoryPopupProps {
@@ -61,6 +64,8 @@ interface Order {
   id: number;
   createdAt: string;
   status: string;
+  paymentStatus?: string;
+  disputeStatus?: string | null;
   totalAmount: number;
   businessId?: number;
   businessName?: string;
@@ -133,10 +138,11 @@ const getStatusText = (status: string) => {
   }
 };
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, onRequestRefund, isRefunding }: { order: Order; onRequestRefund?: (orderId: number) => void; isRefunding?: boolean }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const items = order.items || order.orderItems || [];
   const itemCount = items.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const canRequestRefund = order.status === 'COMPLETED' && order.paymentStatus === 'PAID' && !order.disputeStatus;
 
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
@@ -197,6 +203,48 @@ function OrderCard({ order }: { order: Order }) {
               </CollapsibleTrigger>
             )}
           </div>
+
+          {canRequestRefund && onRequestRefund && (
+            <div className="mt-2 pt-2 border-t">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-orange-600 border-orange-200 hover:bg-orange-50"
+                onClick={() => onRequestRefund(order.id)}
+                disabled={isRefunding}
+              >
+                {isRefunding ? (
+                  <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Submitting...</>
+                ) : (
+                  'Request Refund'
+                )}
+              </Button>
+            </div>
+          )}
+
+          {order.disputeStatus === 'PENDING' && (
+            <div className="mt-2">
+              <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs">
+                Refund Request Pending
+              </Badge>
+            </div>
+          )}
+
+          {order.disputeStatus === 'APPROVED' && (
+            <div className="mt-2">
+              <Badge className="bg-green-100 text-green-800 border-green-200 text-xs">
+                Refund Approved
+              </Badge>
+            </div>
+          )}
+
+          {order.disputeStatus === 'REJECTED' && (
+            <div className="mt-2">
+              <Badge className="bg-red-100 text-red-800 border-red-200 text-xs">
+                Refund Rejected
+              </Badge>
+            </div>
+          )}
 
           <CollapsibleContent>
             <div className="mt-3 pt-3 border-t space-y-2">
@@ -318,6 +366,8 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
 
 export function OrderHistoryPopup({ open, onOpenChange }: OrderHistoryPopupProps) {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [refundingOrderId, setRefundingOrderId] = useState<number | null>(null);
   const currentYear = getYear(new Date());
   const years = [
     String(currentYear),
@@ -333,6 +383,23 @@ export function OrderHistoryPopup({ open, onOpenChange }: OrderHistoryPopupProps
     queryKey: ["/api/orders/my"],
     enabled: open && !!user,
     retry: false,
+  });
+
+  const requestRefundMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      setRefundingOrderId(orderId);
+      const res = await apiRequest("POST", `/api/orders/${orderId}/request-refund`, { reason: "Customer requested refund" });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Refund Requested", description: "Your refund request has been submitted for review." });
+      queryClient.invalidateQueries({ queryKey: ["/api/orders/my"] });
+      setRefundingOrderId(null);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to submit refund request", variant: "destructive" });
+      setRefundingOrderId(null);
+    },
   });
 
   const filteredOrders = useMemo(() => {
@@ -416,7 +483,11 @@ export function OrderHistoryPopup({ open, onOpenChange }: OrderHistoryPopupProps
               className="pb-4"
               renderItem={(order) => (
                 <div key={order.id} className="col-span-2 md:col-span-3 lg:col-span-4">
-                  <OrderCard order={order} />
+                  <OrderCard
+                    order={order}
+                    onRequestRefund={(id) => requestRefundMutation.mutate(id)}
+                    isRefunding={refundingOrderId === order.id && requestRefundMutation.isPending}
+                  />
                 </div>
               )}
               loadingSkeleton={<LoadingSkeleton />}
