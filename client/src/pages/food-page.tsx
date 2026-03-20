@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { DealCard } from "@/components/deal-card";
 import { DietaryFilters } from "@/components/dietary-filters";
 
@@ -1124,6 +1125,7 @@ export default function FoodPage() {
 
       {/* Checkout Wizard Dialog */}
       {showCheckout && (
+        <SectionErrorBoundary fallbackTitle="Checkout error">
         <CheckoutWizard
           open={showCheckout}
           onClose={() => setShowCheckout(false)}
@@ -1163,6 +1165,7 @@ export default function FoodPage() {
             });
           }}
         />
+        </SectionErrorBoundary>
       )}
     </div>
   );

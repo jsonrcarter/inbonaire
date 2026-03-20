@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -839,6 +840,7 @@ export default function BusinessDetailPage() {
 
       {/* Checkout Wizard for Shop and Service businesses */}
       {business && (business.businessType === 'SHOP' || business.businessType === 'SERVICE') && (
+        <SectionErrorBoundary fallbackTitle="Checkout error">
         <CheckoutWizard
           open={showCheckout}
           onClose={() => setShowCheckout(false)}
@@ -849,6 +851,7 @@ export default function BusinessDetailPage() {
           businessId={business.id}
           capabilities={getBusinessCapabilities()}
         />
+        </SectionErrorBoundary>
       )}
     </div>
   );

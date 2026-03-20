@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/hooks/use-translation';
+import { sanitizePlainText } from '@/lib/sanitize';
 import { useLanguage } from '@/hooks/use-language';
 import { 
   Star, 
@@ -236,7 +237,7 @@ export default function TranslatedBusinessCard({
         {/* Business Description */}
         {displayDescription && (
           <p className="text-sm text-muted-foreground leading-relaxed">
-            {displayDescription}
+            {sanitizePlainText(displayDescription)}
           </p>
         )}
 

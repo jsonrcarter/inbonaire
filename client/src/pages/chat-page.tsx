@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'wouter';
+import { sanitizePlainText } from '@/lib/sanitize';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -687,7 +688,7 @@ export default function ChatPage() {
                             : "bg-card text-foreground border rounded-bl-sm"
                         )}
                       >
-                        {msg.text}
+                        {sanitizePlainText(msg.text)}
                       </div>
                       <div className={cn("flex items-center gap-1", isMe ? "flex-row-reverse" : "flex-row")}>
                         <span className="text-[10px] text-muted-foreground">

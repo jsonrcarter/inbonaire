@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useCartStore } from "@/lib/cart-store";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -2233,6 +2234,7 @@ export function RestaurantLayout({
       </Dialog>
 
       {/* Checkout Wizard with 4-Tab Structure */}
+      <SectionErrorBoundary fallbackTitle="Checkout error">
       <CheckoutWizard
         open={isOrderPopupOpen}
         onClose={() => setIsOrderPopupOpen(false)}
@@ -2268,6 +2270,7 @@ export function RestaurantLayout({
         isBusinessPOS={false}
         userWalletBalance={typeof user?.walletBalance === 'string' ? parseFloat(user.walletBalance) : (user?.walletBalance ?? 0)}
       />
+      </SectionErrorBoundary>
 
       {/* Password Verification Modal for Quick Edit */}
       <PasswordVerificationModal

@@ -1,3 +1,4 @@
+import { sanitizePlainText } from '@/lib/sanitize';
 import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Store, ShoppingBag, Calendar, Wrench, Gift } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -244,7 +245,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"
             )}>
-              {business.description && <TranslatableText text={business.description} context="business description" />}
+              {business.description && <TranslatableText text={sanitizePlainText(business.description)} context="business description" />}
             </p>
           </div>
         </div>

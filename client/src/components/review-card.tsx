@@ -4,6 +4,7 @@ import { InbonaireRating } from "./inbonaire-rating";
 import { formatDistanceToNow } from "date-fns";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
+import { sanitizePlainText } from "@/lib/sanitize";
 
 interface ReviewCardProps {
   review: {
@@ -48,7 +49,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
           {formatDistanceToNow(new Date(review.createdAt), { addSuffix: true })}
         </span>
       </div>
-      <p className="text-sm"><TranslatableText text={review.comment} context="customer review" /></p>
+      <p className="text-sm"><TranslatableText text={sanitizePlainText(review.comment)} context="customer review" /></p>
     </div>
   );
 }
