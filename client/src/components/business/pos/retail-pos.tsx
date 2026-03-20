@@ -287,7 +287,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       const res = await apiRequest("GET", `/api/business/${business?.id}/products`);
       if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data) ? data : [];
+      const items = Array.isArray(data) ? data : [];
+      return items.map((p: any) => ({
+        ...p,
+        ageRestricted: p.isAgeRestricted || p.ageRestricted || false,
+        minimumAge: p.minimumAge || 18,
+      }));
     },
     enabled: !!business?.id
   });
@@ -468,9 +473,11 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     const weight = parseFloat(weightValue);
     const totalPrice = weight * (selectedProduct.pricePerUnit || selectedProduct.price);
     setCart(prev => [...prev, {
-      id: crypto.randomUUID(), name: selectedProduct.name, price: totalPrice, quantity: 1,
+      id: `${selectedProduct.id}_w_${Date.now()}`, name: selectedProduct.name, price: totalPrice, quantity: 1,
       sku: selectedProduct.sku, isWeighted: true, weight,
-      unitPrice: selectedProduct.pricePerUnit || selectedProduct.price, unit: selectedProduct.unit
+      unitPrice: selectedProduct.pricePerUnit || selectedProduct.price, unit: selectedProduct.unit,
+      ageVerified: selectedProduct.ageRestricted || false,
+      inventoryItemId: selectedProduct.inventoryItemId ? Number(selectedProduct.inventoryItemId) : undefined,
     }]);
     setShowWeightDialog(false);
     setSelectedProduct(null);
@@ -532,9 +539,11 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     const orderData = {
       businessId: business.id, customerId: null,
       items: cart.map(item => ({
-        itemId: item.id, name: item.name, price: item.price.toString(), quantity: item.quantity,
+        itemId: item.isWeighted ? item.id.split('_w_')[0] : item.id,
+        name: item.name, price: item.price.toString(), quantity: item.quantity,
         sku: item.sku, isWeighted: item.isWeighted, weight: item.weight, unit: item.unit,
         inventoryItemId: item.inventoryItemId || null,
+        ageVerified: item.ageVerified || false,
       })),
       subtotal: subtotal.toFixed(2), tax: tax.toFixed(2), totalAmount: total.toFixed(2),
       paymentMethod: !isOnline ? 'cash' : paymentMethod, orderType: 'RETAIL_POS',

@@ -8620,6 +8620,29 @@ The poster must be print-ready and commercially polished. Do not include any spe
             }
           }
         }
+
+        if (item.itemId && orderType === 'RETAIL_POS') {
+          const product = await storage.getProduct(businessId, Number(item.itemId));
+          if (product && product.isAgeRestricted) {
+            if (!item.ageVerified) {
+              return res.status(400).json({
+                error: `Age verification required for "${product.name}". This item is restricted to ${product.minimumAge || 18}+ customers.`,
+                code: 'AGE_VERIFICATION_REQUIRED',
+                itemId: item.itemId,
+                minimumAge: product.minimumAge || 18
+              });
+            }
+            const staffUserId = req.user!.id;
+            const bizOwner = await storage.getBusinessByUserId(staffUserId);
+            const isStaff = bizOwner?.id === businessId || await storage.getBusinessEmployeeByUserId(businessId, staffUserId);
+            if (!isStaff) {
+              return res.status(403).json({
+                error: 'Only authorized staff can verify age-restricted items',
+                code: 'AGE_VERIFICATION_UNAUTHORIZED'
+              });
+            }
+          }
+        }
       }
 
       // Calculate totals
@@ -8790,6 +8813,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
               price: item.price,
               quantity: item.quantity,
               inventoryItemId: item.inventoryItemId || null,
+              ageVerified: item.ageVerified || false,
             })),
             idempotencyKey: idempotencyKey || null,
           } as any).returning();
@@ -8822,6 +8846,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             price: item.price,
             quantity: item.quantity,
             inventoryItemId: item.inventoryItemId || null,
+            ageVerified: item.ageVerified || false,
           })),
           status: (() => {
             if (!requestedStatus) return 'PENDING';

@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Plus, X, Pencil, Trash2, Package, ScanLine } from "lucide-react";
+import { Loader2, Plus, X, Pencil, Trash2, Package, ScanLine, ShieldAlert } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -62,6 +62,9 @@ const productSchema = z.object({
   weight: z.string().optional(),
   dimensions: z.string().optional(),
   specifications: z.record(z.string()).default({}),
+  isAgeRestricted: z.boolean().default(false),
+  minimumAge: z.coerce.number().int().min(1).max(99).default(18),
+  productCategoryId: z.coerce.number().int().nullable().optional().default(null),
 });
 
 const PRODUCT_CATEGORIES = [
@@ -90,6 +93,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
+  const [ageRestrictionTouched, setAgeRestrictionTouched] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -120,6 +124,16 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
 
   const { data: existingProducts = [] } = useQuery<any[]>({
     queryKey: ["/api/business", businessId, "products"],
+    enabled: !!businessId,
+  });
+
+  const { data: productCategories = [] } = useQuery<{ id: number; name: string; isAgeRestricted?: boolean; minimumAge?: number }[]>({
+    queryKey: ["/api/business", businessId, "product-categories"],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/product-categories`);
+      if (!res.ok) return [];
+      return res.json();
+    },
     enabled: !!businessId,
   });
 
@@ -156,19 +170,29 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       weight: "",
       dimensions: "",
       specifications: {},
+      isAgeRestricted: false,
+      minimumAge: 18,
+      productCategoryId: null,
     },
   });
 
   const createProductMutation = useMutation({
     mutationFn: async (data: z.infer<typeof productSchema>) => {
-      const productData = {
-        ...data,
+      const { isAgeRestricted, minimumAge, productCategoryId, ...rest } = data;
+      const productData: Record<string, unknown> = {
+        ...rest,
         businessId,
         displayOrder: 0,
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        productCategoryId: productCategoryId || null,
       };
+      
+      if (ageRestrictionTouched || editingItem?.id) {
+        productData.isAgeRestricted = isAgeRestricted;
+        productData.minimumAge = minimumAge;
+      }
       
       const url = editingItem?.id 
         ? `/api/business/${businessId}/products/${editingItem.id}`
@@ -182,7 +206,8 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
         description: `Your product has been successfully ${editingItem?.id ? 'updated' : 'added'} to your shop.`,
       });
       setEditingItem(null);
-      form.reset({ name: "", description: "", basePrice: 0, category: "", images: [], inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "", weight: "", dimensions: "", specifications: {} });
+      setAgeRestrictionTouched(false);
+      form.reset({ name: "", description: "", basePrice: 0, category: "", images: [], inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "", weight: "", dimensions: "", specifications: {}, isAgeRestricted: false, minimumAge: 18, productCategoryId: null });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
       if (onSuccess) onSuccess();
     },
@@ -207,6 +232,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
 
   const handleEdit = (product: any) => {
     setEditingItem(product);
+    setAgeRestrictionTouched(true);
     form.reset({
       name: product.name || "",
       description: product.description || "",
@@ -221,15 +247,20 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       weight: product.weight || "",
       dimensions: product.dimensions || "",
       specifications: product.specifications || {},
+      isAgeRestricted: product.isAgeRestricted || false,
+      minimumAge: product.minimumAge || 18,
+      productCategoryId: product.productCategoryId || null,
     });
   };
 
   const handleCancelEdit = () => {
     setEditingItem(null);
+    setAgeRestrictionTouched(false);
     form.reset({
       name: "", description: "", basePrice: 0, category: "", images: [],
       inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "",
       weight: "", dimensions: "", specifications: {},
+      isAgeRestricted: false, minimumAge: 18, productCategoryId: null,
     });
   };
 
@@ -442,6 +473,36 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
               </FormItem>
             )}
           />
+          {productCategories.length > 0 && (
+            <FormField
+              control={form.control}
+              name="productCategoryId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Shop Category</FormLabel>
+                  <Select
+                    onValueChange={(val) => field.onChange(val === "none" ? null : Number(val))}
+                    value={field.value ? String(field.value) : "none"}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select shop category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {productCategories.map((cat) => (
+                        <SelectItem key={cat.id} value={String(cat.id)}>
+                          {cat.name}{cat.isAgeRestricted ? ' 🔞' : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
         </div>
 
         <FormField
@@ -669,6 +730,59 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
             </FormItem>
           )}
         />
+
+        {/* Age Restriction Toggle */}
+        <FormField
+          control={form.control}
+          name="isAgeRestricted"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+              <div className="space-y-0.5">
+                <FormLabel className="text-base flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-amber-500" />
+                  Age Restricted
+                </FormLabel>
+                <div className="text-sm text-muted-foreground">
+                  Require age verification at point of sale (e.g., alcohol, tobacco)
+                </div>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={(checked) => {
+                    setAgeRestrictionTouched(true);
+                    field.onChange(checked);
+                  }}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        {form.watch("isAgeRestricted") && (
+          <FormField
+            control={form.control}
+            name="minimumAge"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Minimum Age</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={99}
+                    {...field}
+                    placeholder="18"
+                  />
+                </FormControl>
+                <div className="text-sm text-muted-foreground">
+                  Customers must be at least this age to purchase
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
         {/* Submit Button */}
         <div className="flex gap-4">

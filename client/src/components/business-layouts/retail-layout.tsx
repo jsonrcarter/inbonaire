@@ -45,7 +45,8 @@ import {
   ShoppingBag,
   Gift,
   X,
-  Trash2
+  Trash2,
+  ShieldAlert
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -62,6 +63,8 @@ interface ProductCategory {
   businessId: number;
   name: string;
   displayOrder: number;
+  isAgeRestricted: boolean;
+  minimumAge: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -264,15 +267,16 @@ export function RetailLayout({
 
   // Update category mutation
   const updateCategoryMutation = useMutation({
-    mutationFn: async ({ id, name }: { id: number; name: string }) => {
-      const res = await apiRequest('PUT', `/api/business/${business.id}/product-categories/${id}`, { name });
+    mutationFn: async (data: { id: number; name?: string; isAgeRestricted?: boolean; minimumAge?: number }) => {
+      const { id, ...payload } = data;
+      const res = await apiRequest('PUT', `/api/business/${business.id}/product-categories/${id}`, payload);
       return res;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'product-categories'] });
       setEditingCategoryId(null);
       setEditingCategoryName("");
-      toast({ title: "Category updated", description: "Category name updated successfully" });
+      toast({ title: "Category updated" });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update category", variant: "destructive" });
@@ -667,16 +671,32 @@ export function RetailLayout({
                         <button
                           onClick={() => setSelectedCategory(`cat_${cat.id}`)}
                           type="button"
-                          className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                          className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1 ${
                             selectedCategory === `cat_${cat.id}`
                             ? "bg-yellow-500 text-white"
                             : "bg-white text-gray-700 hover:bg-yellow-50"
                           }`}
                         >
                           {cat.name}
+                          {cat.isAgeRestricted && (
+                            <ShieldAlert className="h-3 w-3 text-amber-500" />
+                          )}
                         </button>
                         {isOwner && (
                           <div className="flex items-center pr-1 bg-white border-l">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={`h-8 w-8 p-0 ${cat.isAgeRestricted ? 'text-amber-500' : 'text-muted-foreground hover:text-amber-500'}`}
+                              title={cat.isAgeRestricted ? `Age restricted (${cat.minimumAge || 18}+) - click to remove` : 'Mark as age-restricted category'}
+                              onClick={() => updateCategoryMutation.mutate({ 
+                                id: cat.id, 
+                                isAgeRestricted: !cat.isAgeRestricted,
+                                minimumAge: cat.minimumAge || 18
+                              })}
+                            >
+                              <ShieldAlert className="h-3 w-3" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"

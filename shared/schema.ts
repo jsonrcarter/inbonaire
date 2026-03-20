@@ -1763,6 +1763,8 @@ export const products = pgTable("products", {
   isActive: boolean("is_active").default(true),
   displayOrder: integer("display_order").default(999),
   productCategoryId: integer("product_category_id"), // Reference to product_categories table
+  isAgeRestricted: boolean("is_age_restricted").default(false),
+  minimumAge: integer("minimum_age").default(18),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1779,6 +1781,8 @@ export const productCategories = pgTable("product_categories", {
   businessId: integer("business_id").notNull(),
   name: text("name").notNull(),
   displayOrder: integer("display_order").default(0),
+  isAgeRestricted: boolean("is_age_restricted").default(false),
+  minimumAge: integer("minimum_age").default(18),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

@@ -12,6 +12,8 @@ const productCategorySchema = z.object({
   businessId: z.number(),
   name: z.string().min(1, "Category name is required").max(50, "Category name must be 50 characters or less"),
   displayOrder: z.number().int().optional().default(0),
+  isAgeRestricted: z.boolean().optional().default(false),
+  minimumAge: z.number().int().min(1).max(99).optional().default(18),
 });
 
 // Max categories per business
@@ -47,6 +49,8 @@ const productSchema = z.object({
   ]).optional(),
   isActive: z.boolean().default(true),
   displayOrder: z.number().int().optional().default(999),
+  isAgeRestricted: z.boolean().default(false),
+  minimumAge: z.number().int().min(1).max(99).optional().default(18),
   createInventoryItem: z.boolean().optional().default(false)
 });
 
@@ -113,7 +117,30 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     }
     
     const productData = validationResult.data;
-    const { createInventoryItem: shouldCreateInventory, imageUrls, ...productFields } = productData;
+    const { createInventoryItem: shouldCreateInventory, imageUrls, isAgeRestricted, minimumAge, ...productFields } = productData;
+    
+    let resolvedAgeRestricted = isAgeRestricted || false;
+    let resolvedMinimumAge = minimumAge || 18;
+    
+    // Apply category-level age restriction defaults only when isAgeRestricted
+    // was not explicitly provided in the request body
+    if (req.body.isAgeRestricted === undefined && productFields.productCategoryId) {
+      try {
+        const categories = await storage.getProductCategories(productFields.businessId);
+        const category = categories.find(c => c.id === productFields.productCategoryId);
+        if (category?.isAgeRestricted) {
+          resolvedAgeRestricted = true;
+          resolvedMinimumAge = category.minimumAge || 18;
+        }
+      } catch {
+        // Continue without category defaults
+      }
+    }
+    
+    const ageRestrictionFields = {
+      isAgeRestricted: resolvedAgeRestricted,
+      minimumAge: resolvedAgeRestricted ? resolvedMinimumAge : 18,
+    };
     
     // Handle imageUrls: store in variants object, use first as primary imageUrl
     if (imageUrls && imageUrls.length > 0) {
@@ -160,9 +187,9 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
       }
     }
     
-    // Create product with linked inventory item ID if created
     const newProduct = await storage.createProduct({
       ...productFields,
+      ...ageRestrictionFields,
       inventoryItemId,
     });
     
@@ -205,21 +232,28 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
       return;
     }
     
-    const { imageUrls: updateImageUrls, ...updateFields } = validationResult.data;
+    const { imageUrls: updateImageUrls, ...rawUpdateFields } = validationResult.data;
+    
+    const updatePayload: Record<string, unknown> = { ...rawUpdateFields };
+    
+    if (rawUpdateFields.isAgeRestricted !== undefined) {
+      updatePayload.isAgeRestricted = rawUpdateFields.isAgeRestricted;
+      updatePayload.minimumAge = rawUpdateFields.isAgeRestricted ? (rawUpdateFields.minimumAge || 18) : 18;
+    }
     
     // Handle imageUrls for update
     if (updateImageUrls && updateImageUrls.length > 0) {
-      updateFields.imageUrl = updateFields.imageUrl || updateImageUrls[0];
-      const existingVariants = (updateFields.variants && typeof updateFields.variants === 'object' && !Array.isArray(updateFields.variants)) 
-        ? updateFields.variants 
+      updatePayload.imageUrl = updatePayload.imageUrl || updateImageUrls[0];
+      const existingVariants = (updatePayload.variants && typeof updatePayload.variants === 'object' && !Array.isArray(updatePayload.variants)) 
+        ? updatePayload.variants 
         : ((existingProduct as any).variants && typeof (existingProduct as any).variants === 'object' && !Array.isArray((existingProduct as any).variants))
           ? (existingProduct as any).variants
           : {};
-      updateFields.variants = { ...existingVariants, imageUrls: updateImageUrls.slice(0, 4) } as any;
+      updatePayload.variants = { ...(existingVariants as object), imageUrls: updateImageUrls.slice(0, 4) };
     }
     
     // Update the product
-    const updatedProduct = await storage.updateProduct(productId, updateFields);
+    const updatedProduct = await storage.updateProduct(productId, updatePayload);
     
     logger.info(`Product updated: ${updatedProduct.name} (ID: ${productId})`);
     
@@ -424,7 +458,7 @@ export const updateProductCategory = async (req: Request, res: Response): Promis
       return;
     }
     
-    const { name, displayOrder } = req.body;
+    const { name, displayOrder, isAgeRestricted, minimumAge } = req.body;
     
     if (name !== undefined && (typeof name !== 'string' || name.trim().length === 0)) {
       res.status(400).json({ error: 'Category name cannot be empty' });
@@ -443,10 +477,15 @@ export const updateProductCategory = async (req: Request, res: Response): Promis
       }
     }
     
-    const updatedCategory = await storage.updateProductCategory(categoryId, businessId, {
-      name: name?.trim(),
-      displayOrder
-    });
+    const updateData: Record<string, unknown> = {};
+    if (name !== undefined) updateData.name = name.trim();
+    if (displayOrder !== undefined) updateData.displayOrder = displayOrder;
+    if (isAgeRestricted !== undefined) {
+      updateData.isAgeRestricted = isAgeRestricted;
+      updateData.minimumAge = isAgeRestricted ? (minimumAge || 18) : 18;
+    }
+    
+    const updatedCategory = await storage.updateProductCategory(categoryId, businessId, updateData);
     
     if (!updatedCategory) {
       res.status(404).json({ error: 'Product category not found' });
