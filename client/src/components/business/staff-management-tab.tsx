@@ -111,7 +111,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     profileNumber: "",
     position: "",
     hourlyRate: "",
-    notes: ""
+    notes: "",
+    posRole: "CASHIER"
   });
 
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
@@ -164,7 +165,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
+      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "", posRole: "CASHIER" });
       toast({ title: "Employee added successfully" });
     },
     onError: (error: any) => toast({ title: error.message || "Failed to add employee", variant: "destructive" })
@@ -629,6 +630,11 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                       <Badge variant={emp.status === "ACTIVE" ? "default" : "secondary"}>
                         {emp.status}
                       </Badge>
+                      {(emp as any).posRole && (
+                        <Badge variant="outline" className="text-xs">
+                          {(emp as any).posRole === 'OWNER' ? 'Full Access' : (emp as any).posRole === 'MANAGER' ? 'Manager' : (emp as any).posRole === 'SUPERVISOR' ? 'Supervisor' : 'Cashier'}
+                        </Badge>
+                      )}
                       {emp.hourlyRate && (
                         <Badge variant="outline">${emp.hourlyRate}/hr</Badge>
                       )}
@@ -648,7 +654,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                             profileNumber: emp.user?.profileNumber || "",
                             position: emp.position,
                             hourlyRate: emp.hourlyRate || "",
-                            notes: emp.notes || ""
+                            notes: emp.notes || "",
+                            posRole: (emp as any).posRole || "CASHIER"
                           });
                           setShowAddEmployee(true);
                         }}
@@ -699,6 +706,23 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                 value={newEmployeeData.position}
                 onChange={(e) => setNewEmployeeData({ ...newEmployeeData, position: e.target.value })}
               />
+            </div>
+            <div className="space-y-2">
+              <Label>POS Permission Level</Label>
+              <Select
+                value={newEmployeeData.posRole}
+                onValueChange={(value) => setNewEmployeeData({ ...newEmployeeData, posRole: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select permission level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASHIER">Cashier — Ring up sales, accept payments</SelectItem>
+                  <SelectItem value="SUPERVISOR">Supervisor — + Voids, discounts, returns</SelectItem>
+                  <SelectItem value="MANAGER">Manager — + Reports, price overrides</SelectItem>
+                  <SelectItem value="OWNER">Full Access — All permissions</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>Hourly Rate (optional)</Label>

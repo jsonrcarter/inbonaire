@@ -82,7 +82,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone } from "lucide-react";
+import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle } from "lucide-react";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -233,6 +233,85 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
     setPoItems(prev => [...prev, { inventoryItemId: 0, itemName: '', quantity: 1, unitCost: '0' }]);
   };
 
+  const getLowStockItems = () => {
+    return inventoryItems.filter((item: any) => {
+      const stock = item.currentStock ?? item.quantity ?? 0;
+      const minStock = item.minimumStock ?? item.reorderPoint ?? 5;
+      return stock <= minStock;
+    });
+  };
+
+  const suggestReorderItems = () => {
+    const lowStock = getLowStockItems();
+    const newItems = lowStock
+      .filter((item: any) => !poItems.some(p => p.inventoryItemId === item.id))
+      .map((item: any) => ({
+        inventoryItemId: item.id,
+        itemName: item.name,
+        quantity: Math.max((item.minimumStock ?? item.reorderPoint ?? 10) - (item.currentStock ?? item.quantity ?? 0), 1),
+        unitCost: item.costPrice || item.price || '0',
+      }));
+    if (newItems.length > 0) {
+      setPoItems(prev => [...prev, ...newItems]);
+      toast({ title: `Added ${newItems.length} low-stock items` });
+    } else {
+      toast({ title: "No low-stock items to suggest", description: "All inventory is above minimum thresholds" });
+    }
+  };
+
+  const exportPOToPDF = async (po: any) => {
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text('Purchase Order', 14, 20);
+    doc.setFontSize(11);
+    doc.text(`PO Number: ${po.poNumber}`, 14, 32);
+    doc.text(`Status: ${po.status}`, 14, 39);
+    doc.text(`Date: ${po.createdAt ? new Date(po.createdAt).toLocaleDateString() : 'N/A'}`, 14, 46);
+    if (po.expectedDelivery) {
+      doc.text(`Expected Delivery: ${new Date(po.expectedDelivery).toLocaleDateString()}`, 14, 53);
+    }
+    if (po.notes) {
+      doc.text(`Notes: ${po.notes}`, 14, 60);
+    }
+    let y = 75;
+    doc.setFontSize(12);
+    doc.text('Items', 14, y);
+    y += 8;
+    doc.setFontSize(9);
+    doc.text('Item', 14, y);
+    doc.text('Qty', 100, y);
+    doc.text('Unit Cost', 130, y);
+    doc.text('Total', 170, y);
+    y += 2;
+    doc.line(14, y, 196, y);
+    y += 6;
+    let grandTotal = 0;
+    (po.items || []).forEach((item: any) => {
+      const name = item.itemName || `Item #${item.inventoryItemId}`;
+      const qty = item.quantity || 0;
+      const cost = parseFloat(item.unitCost || '0');
+      const total = qty * cost;
+      grandTotal += total;
+      doc.text(name.substring(0, 40), 14, y);
+      doc.text(String(qty), 100, y);
+      doc.text(`$${cost.toFixed(2)}`, 130, y);
+      doc.text(`$${total.toFixed(2)}`, 170, y);
+      y += 7;
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+    });
+    y += 3;
+    doc.line(14, y, 196, y);
+    y += 8;
+    doc.setFontSize(11);
+    doc.text(`Grand Total: $${grandTotal.toFixed(2)}`, 130, y);
+    doc.save(`PO_${po.poNumber}.pdf`);
+    toast({ title: "PDF exported", description: `PO_${po.poNumber}.pdf downloaded` });
+  };
+
   const poStatusColors: Record<string, string> = {
     DRAFT: 'bg-gray-100 text-gray-800',
     SUBMITTED: 'bg-blue-100 text-blue-800',
@@ -345,10 +424,16 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
                   </Button>
                 </div>
               ))}
-              <Button variant="outline" size="sm" onClick={addPOItem}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Item
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={addPOItem}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Item
+                </Button>
+                <Button variant="outline" size="sm" onClick={suggestReorderItems}>
+                  <AlertTriangle className="h-4 w-4 mr-2" />
+                  Suggest Low Stock
+                </Button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -410,7 +495,7 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
                 </div>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {selectedPO.status === 'DRAFT' && (
                 <Button size="sm" onClick={() => submitPOMutation.mutate(selectedPO.id)}>Submit to Supplier</Button>
               )}
@@ -422,6 +507,10 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
                   {receivePOMutation.isPending ? 'Receiving...' : 'Confirm Receipt'}
                 </Button>
               )}
+              <Button size="sm" variant="outline" onClick={() => exportPOToPDF(selectedPO)}>
+                <FileDown className="h-4 w-4 mr-1" />
+                Export PDF
+              </Button>
               {['DRAFT', 'SUBMITTED'].includes(selectedPO.status) && (
                 <Button size="sm" variant="destructive" onClick={() => cancelPOMutation.mutate(selectedPO.id)}>Cancel PO</Button>
               )}
