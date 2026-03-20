@@ -64,7 +64,7 @@ export default function ShoppingPage() {
 
   useCartVisibility({ isBusinessPage: false });
 
-  const { data: favoriteShops = [], isLoading: favoritesLoading } = useQuery<any[]>({
+  const { data: favoriteShops = [], isLoading: favoritesLoading, isError: favoritesError } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user,
   });
