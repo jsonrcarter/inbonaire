@@ -10912,7 +10912,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // ===== POS Returns API Routes =====
 
-  app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
+  app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE', 'SUPPORT']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const userId = req.user!.id;
@@ -10984,7 +10984,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
+  app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE', 'SUPPORT']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const userId = req.user!.id;
