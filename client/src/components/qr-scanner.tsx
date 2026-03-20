@@ -151,10 +151,10 @@ export function QRScanner({
     if (code && code.data && code.data !== lastScannedCode) {
       setLastScannedCode(code.data);
       
-      if (autoValidate && code.data.startsWith('qr_') || code.data.startsWith('eve_') || 
+      if (autoValidate && (code.data.startsWith('qr_') || code.data.startsWith('eve_') || 
           code.data.startsWith('poo_') || code.data.startsWith('cha_') || 
           code.data.startsWith('ord_') || code.data.startsWith('pro_') || 
-          code.data.startsWith('gif_')) {
+          code.data.startsWith('gif_'))) {
         validateMutation.mutate(code.data);
       } else if (!autoValidate) {
         onScanSuccess?.({ valid: true, referenceId: 0 });
