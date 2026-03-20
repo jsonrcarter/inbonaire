@@ -42,6 +42,7 @@ interface Product {
   description: string;
   basePrice: number;
   images: string[];
+  imageUrl?: string | null;
   category: string;
   inStock: boolean;
   stockQuantity: number;
@@ -115,8 +116,8 @@ export function ProductDetailsPopup({
   if (!product) return null;
   
   const isLoggedIn = !!user;
-  const images = (product as any).images && (product as any).images.length > 0 
-    ? (product as any).images 
+  const images: string[] = product.images && product.images.length > 0 
+    ? product.images 
     : (product.imageUrl ? [product.imageUrl] : []);
 
   const currentPrice = selectedSize 

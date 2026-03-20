@@ -9164,7 +9164,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const groupBusiness = await storage.getBusiness(mainOrder.businessId);
-      const groupTaxRate = groupBusiness?.type === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+      const groupTaxRate = groupBusiness?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * groupTaxRate;
       const groupServiceFee = calculateConsumerServiceFee(subtotal);
       const userTotal = subtotal + taxAmount + groupServiceFee;
