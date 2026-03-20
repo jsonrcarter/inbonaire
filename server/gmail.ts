@@ -90,10 +90,44 @@ const gmailProvider: EmailProvider = {
   }
 };
 
+const sendgridProvider: EmailProvider = {
+  name: 'sendgrid',
+  async send(to: string, subject: string, htmlBody: string): Promise<boolean> {
+    const apiKey = process.env.SENDGRID_API_KEY!;
+    const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@inbonaire.com';
+    const fromName = process.env.SENDGRID_FROM_NAME || 'inBonaire';
+
+    const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        personalizations: [{ to: [{ email: to }] }],
+        from: { email: fromEmail, name: fromName },
+        subject,
+        content: [{ type: 'text/html', value: htmlBody }],
+      }),
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(`SendGrid API error ${response.status}: ${body}`);
+    }
+
+    const messageId = response.headers.get('x-message-id');
+    logger.info(`Email sent via sendgrid to=${to} messageId=${messageId || 'unknown'}`);
+    return true;
+  }
+};
+
 function getEmailProvider(): EmailProvider {
   if (process.env.SENDGRID_API_KEY) {
-    logger.info('Email provider: SendGrid (transactional) — not yet implemented, falling back to Gmail');
+    logger.info('Email provider selected: SendGrid (transactional)');
+    return sendgridProvider;
   }
+  logger.info('Email provider selected: Gmail (connector)');
   return gmailProvider;
 }
 

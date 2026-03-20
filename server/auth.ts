@@ -361,7 +361,7 @@ export function setupAuth(app: Express) {
         business
       });
     } catch (error) {
-      console.error("Error fetching business account:", error);
+      logger.error("Error fetching business account", { error, method: req.method, path: req.originalUrl, userId: (req as any).user?.id });
       res.status(500).json({ message: "Error fetching business account" });
     }
   });

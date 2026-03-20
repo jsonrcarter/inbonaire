@@ -1,3 +1,4 @@
+import { logger } from "./logger";
 import { storage } from './storage';
 import webpush from 'web-push';
 
@@ -47,7 +48,7 @@ export async function sendNotificationToUser(
     
     return true;
   } catch (error) {
-    console.error('Error sending push notification:', error);
+    logger.error('Error sending push notification:', error);
     return false;
   }
 }
@@ -59,13 +60,13 @@ export async function sendNewDealNotification(dealId: number) {
   try {
     const deal = await storage.getDeal(dealId);
     if (!deal) {
-      console.error(`Deal ${dealId} not found`);
+      logger.error(`Deal ${dealId} not found`);
       return false;
     }
     
     const business = await storage.getBusiness(deal.businessId);
     if (!business) {
-      console.error(`Business ${deal.businessId} not found`);
+      logger.error(`Business ${deal.businessId} not found`);
       return false;
     }
     
@@ -92,7 +93,7 @@ export async function sendNewDealNotification(dealId: number) {
     
     return true;
   } catch (error) {
-    console.error('Error sending deal notifications:', error);
+    logger.error('Error sending deal notifications:', error);
     return false;
   }
 }
@@ -104,7 +105,7 @@ export async function sendNewEventNotification(eventId: number) {
   try {
     const event = await storage.getEvent(eventId);
     if (!event) {
-      console.error(`Event ${eventId} not found`);
+      logger.error(`Event ${eventId} not found`);
       return false;
     }
     
@@ -140,7 +141,7 @@ export async function sendNewEventNotification(eventId: number) {
     
     return true;
   } catch (error) {
-    console.error('Error sending event notifications:', error);
+    logger.error('Error sending event notifications:', error);
     return false;
   }
 }
@@ -194,7 +195,7 @@ export async function sendOrderStatusNotification(
       url
     );
   } catch (error) {
-    console.error('Error sending order status notification:', error);
+    logger.error('Error sending order status notification:', error);
     return false;
   }
 }

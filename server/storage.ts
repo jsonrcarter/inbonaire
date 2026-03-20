@@ -1,3 +1,4 @@
+import { logger } from "./logger";
 import crypto from 'crypto';
 import {
   users, User, InsertUser, isProfileNumberReserved,
@@ -5211,7 +5212,7 @@ export class MemStorage {
       const { uploadFile } = require('./cloud-storage');
       return await uploadFile(filePath, buffer);
     } catch (error: any) {
-      console.error(`Error in storage.uploadFile: ${error.message}`);
+      logger.error(`Error in storage.uploadFile: ${error.message}`);
       throw new Error(`File upload failed: ${error.message}`);
     }
   }
@@ -7265,7 +7266,7 @@ export class DatabaseStorage {
         const existing = await db.select().from(payments).where(eq(payments.orderId, payment.orderId)).limit(1);
         if (existing.length > 0) return existing[0];
       }
-      console.error('createPayment failed:', error);
+      logger.error('createPayment failed:', error);
       throw new Error(`Failed to create payment for order ${payment.orderId}: ${error.message}`);
     }
   }

@@ -1,3 +1,4 @@
+import { logger } from "./logger";
 /**
  * cxpayClient.ts — CXPay payment integration via Cybersource REST API
  *
@@ -236,7 +237,7 @@ async function cybersourceRequestWithFallback(
     try {
       return await cybersourceRequest(method, resource, body, backupCreds);
     } catch (error) {
-      console.error('CXPay: Backup key request also failed:', error);
+      logger.error('CXPay: Backup key request also failed:', error);
     }
   }
 
@@ -381,10 +382,10 @@ export async function createCharge(rawAmount: number, token: string, description
       }
     } catch (error: any) {
       if (error.name === 'AbortError') {
-        console.error('CXPay REST createCharge timed out');
+        logger.error('CXPay REST createCharge timed out');
         return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
       }
-      console.error('CXPay REST createCharge error:', error);
+      logger.error('CXPay REST createCharge error:', error);
     }
   }
 
@@ -393,10 +394,10 @@ export async function createCharge(rawAmount: number, token: string, description
       return await legacyCreateCharge(amount, token, description);
     } catch (error: any) {
       if (error.name === 'AbortError') {
-        console.error('CXPay legacy createCharge timed out');
+        logger.error('CXPay legacy createCharge timed out');
         return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
       }
-      console.error('CXPay legacy createCharge error:', error);
+      logger.error('CXPay legacy createCharge error:', error);
       return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
@@ -441,7 +442,7 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
       if (error.name === 'AbortError') {
         return { configured: true, success: false, error: 'Request timed out. Please try again.' };
       }
-      console.error('CXPay REST createCustomerVault error:', error);
+      logger.error('CXPay REST createCustomerVault error:', error);
     }
   }
 
@@ -452,7 +453,7 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
       if (error.name === 'AbortError') {
         return { configured: true, success: false, error: 'Request timed out. Please try again.' };
       }
-      console.error('CXPay legacy createCustomerVault error:', error);
+      logger.error('CXPay legacy createCustomerVault error:', error);
       return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
@@ -507,7 +508,7 @@ export async function chargeVault(vaultId: string, rawAmount: number, descriptio
       if (error.name === 'AbortError') {
         return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
       }
-      console.error('CXPay REST chargeVault error:', error);
+      logger.error('CXPay REST chargeVault error:', error);
     }
   }
 
@@ -518,7 +519,7 @@ export async function chargeVault(vaultId: string, rawAmount: number, descriptio
       if (error.name === 'AbortError') {
         return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
       }
-      console.error('CXPay legacy chargeVault error:', error);
+      logger.error('CXPay legacy chargeVault error:', error);
       return { configured: true, success: false, error: 'Unable to connect to payment processor. Please try again.' };
     }
   }
