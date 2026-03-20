@@ -1,6 +1,11 @@
 import { google } from 'googleapis';
 import { logger } from './logger';
 
+export interface EmailProvider {
+  send(to: string, subject: string, htmlBody: string): Promise<boolean>;
+  name: string;
+}
+
 let connectionSettings: any;
 
 async function getAccessToken() {
@@ -37,9 +42,6 @@ async function getAccessToken() {
   return accessToken;
 }
 
-// WARNING: Never cache this client.
-// Access tokens expire, so a new client must be created each time.
-// Always call this function again to get a fresh client.
 export async function getUncachableGmailClient() {
   const accessToken = await getAccessToken();
 
@@ -51,8 +53,6 @@ export async function getUncachableGmailClient() {
   return google.gmail({ version: 'v1', auth: oauth2Client });
 }
 
-// Helper function to create a proper email message for Gmail API
-// Note: Gmail API will automatically set the From header to the authenticated account
 function createEmailMessage(to: string, subject: string, htmlBody: string): string {
   const emailLines = [
     `To: ${to}`,
@@ -65,7 +65,6 @@ function createEmailMessage(to: string, subject: string, htmlBody: string): stri
 
   const email = emailLines.join('\r\n');
   
-  // Base64url encode the email
   return Buffer.from(email)
     .toString('base64')
     .replace(/\+/g, '-')
@@ -73,27 +72,41 @@ function createEmailMessage(to: string, subject: string, htmlBody: string): stri
     .replace(/=+$/, '');
 }
 
-// Send an email using the Gmail API
+const gmailProvider: EmailProvider = {
+  name: 'gmail',
+  async send(to: string, subject: string, htmlBody: string): Promise<boolean> {
+    const gmail = await getUncachableGmailClient();
+    const rawMessage = createEmailMessage(to, subject, htmlBody);
+
+    const response = await gmail.users.messages.send({
+      userId: 'me',
+      requestBody: { raw: rawMessage },
+    });
+
+    if (response.data.id) {
+      logger.info(`Email sent via ${this.name} to=${to} messageId=${response.data.id}`);
+    }
+    return true;
+  }
+};
+
+function getEmailProvider(): EmailProvider {
+  if (process.env.SENDGRID_API_KEY) {
+    logger.info('Email provider: SendGrid (transactional) — not yet implemented, falling back to Gmail');
+  }
+  return gmailProvider;
+}
+
+const emailProvider = getEmailProvider();
+
 export async function sendEmail(to: string, subject: string, htmlBody: string, maxRetries = 2): Promise<boolean> {
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
     try {
-      const gmail = await getUncachableGmailClient();
-      const rawMessage = createEmailMessage(to, subject, htmlBody);
-
-      const response = await gmail.users.messages.send({
-        userId: 'me',
-        requestBody: {
-          raw: rawMessage,
-        },
-      });
-
-      if (response.data.id) {
-        logger.info(`Email sent to=${to} subject="${subject}" messageId=${response.data.id} attempt=${attempt}`);
-      }
-
+      await emailProvider.send(to, subject, htmlBody);
+      logger.info(`Email delivered via ${emailProvider.name} to=${to} subject="${subject}" attempt=${attempt}`);
       return true;
     } catch (error: any) {
-      logger.error(`Failed to send email to=${to} subject="${subject}" attempt=${attempt}/${maxRetries + 1}`, {
+      logger.error(`Email delivery failed via ${emailProvider.name} to=${to} subject="${subject}" attempt=${attempt}/${maxRetries + 1}`, {
         error: error.message,
         code: error.code,
         status: error.status,
@@ -108,7 +121,6 @@ export async function sendEmail(to: string, subject: string, htmlBody: string, m
   return false;
 }
 
-// Send password reset email
 export async function sendPasswordResetEmail(to: string, resetUrl: string, username: string): Promise<boolean> {
   const subject = 'Reset Your inBonaire Password';
   

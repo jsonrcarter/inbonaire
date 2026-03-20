@@ -1,5 +1,4 @@
-// server/routes.ts
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
@@ -15,6 +14,20 @@ function acquirePaymentLock(key: string): boolean {
 }
 function releasePaymentLock(key: string): void {
   activePaymentOps.delete(key);
+}
+
+function logRouteError(context: string, error: unknown, req?: Request): void {
+  const meta: Record<string, unknown> = { context };
+  if (req) {
+    meta.method = req.method;
+    meta.path = req.originalUrl || req.path;
+    meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
+  }
+  if (error instanceof Error) {
+    meta.message = error.message;
+    meta.stack = error.stack;
+  }
+  logger.error(`[Route] ${context}`, meta);
 }
 
 declare global {
@@ -181,7 +194,7 @@ async function seedDatabase() {
 
     console.log("Database seeded with superadmin and support accounts.");
   } catch (error) {
-    logger.error("Error seeding database:", error);
+    logRouteError('Error seeding database', error, req);
   }
 }
 
@@ -223,7 +236,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
     } catch (error: any) {
-      logger.error("Error syncing pool shares:", error);
+      logRouteError('Error syncing pool shares', error, req);
       res.status(500).json({ synced: false, message: "Failed to sync pool shares", error: error.message });
     }
   });
@@ -324,7 +337,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(ad);
     } catch (error: any) {
-      logger.error("Error creating banner ad:", error);
+      logRouteError('Error creating banner ad', error, req);
       res.status(500).json({ message: error.message || "Failed to create banner ad" });
     }
   });
@@ -367,7 +380,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(transaction);
     } catch (error: any) {
-      logger.error("Error purchasing credits:", error);
+      logRouteError('Error purchasing credits', error, req);
       res.status(500).json({ message: error.message || "Failed to purchase credits" });
     }
   });
@@ -434,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Payout account completed. $40 in ad credits have been added." });
     } catch (error: any) {
-      logger.error("Error completing payout account:", error);
+      logRouteError('Error completing payout account', error, req);
       res.status(500).json({ message: error.message || "Failed to complete payout account" });
     }
   });
@@ -572,7 +585,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(slots);
     } catch (error) {
-      logger.error("Error fetching available slots:", error);
+      logRouteError('Error fetching available slots', error, req);
       res.status(500).json({ message: "Failed to fetch available slots" });
     }
   });
@@ -592,7 +605,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const uniqueTags = Array.from(new Set(tags.map(t => t.tag)));
       res.json(uniqueTags);
     } catch (error) {
-      logger.error("Error fetching dietary tags:", error);
+      logRouteError('Error fetching dietary tags', error, req);
       res.status(500).json({ message: "Failed to fetch dietary tags" });
     }
   });
@@ -633,23 +646,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const translatedText = await translateText(text, targetLanguage, detectedSource, context);
       res.json({ translatedText, sourceLanguage: detectedSource, targetLanguage });
     } catch (error) {
+      logRouteError("Translation failed", error, req);
       res.status(500).json({ message: "Translation failed" });
     }
   });
 
-  app.get("/api/translation/stats", async (_req, res) => {
+  app.get("/api/translation/stats", async (req, res) => {
     try {
       const stats = getTranslationCacheStats();
       res.json({ cacheSize: stats.size, supportedLanguages: stats.languages });
     } catch (error) {
+      logRouteError("Failed to get translation stats", error, req);
       res.status(500).json({ message: "Failed to get translation stats" });
     }
   });
 
-  app.get("/api/translation/languages", (_req, res) => {
+  app.get("/api/translation/languages", (req, res) => {
     try {
       res.json(SUPPORTED_LANGUAGES);
     } catch (error) {
+      logRouteError("Failed to get supported languages", error, req);
       res.status(500).json({ message: "Failed to get supported languages" });
     }
   });
@@ -667,7 +683,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ success: true, tempPassword });
     } catch (error) {
-      logger.error("Error resetting user password:", error);
+      logRouteError('Error resetting user password', error, req);
       res.status(500).json({ message: "Failed to reset password" });
     }
   });
@@ -713,7 +729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Refund request submitted for review" });
     } catch (error) {
-      logger.error("Error requesting refund:", error);
+      logRouteError('Error requesting refund', error, req);
       res.status(500).json({ message: "Failed to submit refund request" });
     }
   });
@@ -774,7 +790,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, newBalance: finalBalance });
     } catch (error) {
-      logger.error("Error refunding order:", error);
+      logRouteError('Error refunding order', error, req);
       res.status(500).json({ message: "Failed to refund order" });
     } finally {
       releasePaymentLock(lockKey);
@@ -805,7 +821,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error rejecting refund:", error);
+      logRouteError('Error rejecting refund', error, req);
       res.status(500).json({ message: "Failed to reject refund request" });
     }
   });
@@ -828,7 +844,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updatedArticle = await storage.updateKnowledgeBaseArticle(articleId, updates);
       res.json(updatedArticle);
     } catch (error) {
-      logger.error("Error updating KB article:", error);
+      logRouteError('Error updating KB article', error, req);
       res.status(500).json({ message: "Failed to update article" });
     }
   });
@@ -855,7 +871,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(contactInfo);
     } catch (error) {
-      logger.error("Error fetching user contact info:", error);
+      logRouteError('Error fetching user contact info', error, req);
       res.status(500).json({ message: "Error fetching contact info" });
     }
   });
@@ -885,7 +901,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: 'Verification email sent' });
     } catch (error: any) {
-      logger.error('Error resending verification email:', error);
+      logRouteError('Error resending verification email', error, req);
       res.status(500).json({ error: 'Failed to send verification email' });
     }
   });
@@ -920,7 +936,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.updateUser(userId, updates);
       res.json({ success: true, message: "Privacy settings updated" });
     } catch (error) {
-      logger.error("Error updating privacy settings:", error);
+      logRouteError('Error updating privacy settings', error, req);
       res.status(500).json({ message: "Error updating privacy settings" });
     }
   });
@@ -983,7 +999,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(customerProfile);
     } catch (error) {
-      logger.error("Error looking up customer:", error);
+      logRouteError('Error looking up customer', error, req);
       res.status(500).json({ message: "Error looking up customer" });
     }
   });
@@ -1028,7 +1044,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Combine and return
       res.json([...activeBannerAds, ...activeDeals]);
     } catch (error) {
-      logger.error("Error fetching admin ads:", error);
+      logRouteError('Error fetching admin ads', error, req);
       res.status(500).json({ message: "Error fetching advertisements" });
     }
   });
@@ -1096,7 +1112,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rentalAccessAccounts: rentalAccessCount[0]?.count ?? 0,
       });
     } catch (error) {
-      logger.error("Error fetching admin ads stats:", error);
+      logRouteError('Error fetching admin ads stats', error, req);
       res.status(500).json({ message: "Error fetching advertisement statistics" });
     }
   });
@@ -1131,7 +1147,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         eventPosting: config['pricing_event_posting'] || '0',
       });
     } catch (error) {
-      logger.error("Error fetching pricing config:", error);
+      logRouteError('Error fetching pricing config', error, req);
       res.status(500).json({ message: "Error fetching pricing configuration" });
     }
   });
@@ -1161,7 +1177,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Pricing configuration updated" });
     } catch (error) {
-      logger.error("Error updating pricing config:", error);
+      logRouteError('Error updating pricing config', error, req);
       res.status(500).json({ message: "Error updating pricing configuration" });
     }
   });
@@ -1180,7 +1196,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(businesses.rentalAccessPaid, true));
       res.json(accounts);
     } catch (error) {
-      logger.error("Error fetching rental access accounts:", error);
+      logRouteError('Error fetching rental access accounts', error, req);
       res.status(500).json({ message: "Error fetching rental access accounts" });
     }
   });
@@ -1207,7 +1223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(200);
       res.json(allDeals);
     } catch (error) {
-      logger.error("Error fetching admin deals:", error);
+      logRouteError('Error fetching admin deals', error, req);
       res.status(500).json({ message: "Failed to fetch deals" });
     }
   });
@@ -1219,7 +1235,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await db.delete(deals).where(eq(deals.id, dealId));
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting deal:", error);
+      logRouteError('Error deleting deal', error, req);
       res.status(500).json({ message: "Failed to delete deal" });
     }
   });
@@ -1247,7 +1263,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(200);
       res.json(allHH);
     } catch (error) {
-      logger.error("Error fetching admin happy hours:", error);
+      logRouteError('Error fetching admin happy hours', error, req);
       res.status(500).json({ message: "Failed to fetch happy hours" });
     }
   });
@@ -1259,7 +1275,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await db.delete(happyHourListings).where(eq(happyHourListings.id, hhId));
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting happy hour:", error);
+      logRouteError('Error deleting happy hour', error, req);
       res.status(500).json({ message: "Failed to delete happy hour" });
     }
   });
@@ -1270,7 +1286,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allEvents = await storage.getEvents();
       res.json(allEvents);
     } catch (error) {
-      logger.error("Error fetching admin events:", error);
+      logRouteError('Error fetching admin events', error, req);
       res.status(500).json({ message: "Failed to fetch events" });
     }
   });
@@ -1282,7 +1298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.deleteEvent(eventId);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting event:", error);
+      logRouteError('Error deleting event', error, req);
       res.status(500).json({ message: "Failed to delete event" });
     }
   });
@@ -1324,7 +1340,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } as any);
       res.status(201).json(ad);
     } catch (error) {
-      logger.error("Error creating admin banner ad:", error);
+      logRouteError('Error creating admin banner ad', error, req);
       res.status(500).json({ message: "Failed to create banner ad" });
     }
   });
@@ -1352,7 +1368,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(200);
       res.json(allRentals);
     } catch (error) {
-      logger.error("Error fetching admin rental listings:", error);
+      logRouteError('Error fetching admin rental listings', error, req);
       res.status(500).json({ message: "Failed to fetch rental listings" });
     }
   });
@@ -1364,7 +1380,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const count = await storage.getUnreadMessageCountForUser(userId);
       res.json({ count });
     } catch (error) {
-      logger.error("Error fetching unread message count:", error);
+      logRouteError('Error fetching unread message count', error, req);
       res.status(500).json({ message: "Error fetching unread message count" });
     }
   });
@@ -1391,7 +1407,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updatedUser = await storage.updateUser(userId, updates);
       res.json({ success: true, user: updatedUser });
     } catch (error) {
-      logger.error("Error updating user profile:", error);
+      logRouteError('Error updating user profile', error, req);
       res.status(500).json({ message: "Error updating profile" });
     }
   });
@@ -1423,7 +1439,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Password verified" });
     } catch (error) {
-      logger.error("Error verifying password:", error);
+      logRouteError('Error verifying password', error, req);
       res.status(500).json({ message: "Error verifying password" });
     }
   });
@@ -1489,7 +1505,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Verification code sent to your email" });
     } catch (error) {
-      logger.error("Error sending verification code:", error);
+      logRouteError('Error sending verification code', error, req);
       res.status(500).json({ message: "Error sending verification code" });
     }
   });
@@ -1527,7 +1543,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Code verified - don't delete it yet, keep it for the actual action
       res.json({ success: true, message: "Code verified" });
     } catch (error) {
-      logger.error("Error verifying code:", error);
+      logRouteError('Error verifying code', error, req);
       res.status(500).json({ message: "Error verifying code" });
     }
   });
@@ -1559,7 +1575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
-      logger.error("Error changing password:", error);
+      logRouteError('Error changing password', error, req);
       res.status(500).json({ message: "Error changing password" });
     }
   });
@@ -1590,7 +1606,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ success: true, message: "Account deleted successfully" });
     } catch (error) {
-      logger.error("Error deleting account:", error);
+      logRouteError('Error deleting account', error, req);
       res.status(500).json({ message: "Error deleting account" });
     }
   });
@@ -1644,7 +1660,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(filteredResults.filter(Boolean));
     } catch (error) {
-      logger.error("Error searching users:", error);
+      logRouteError('Error searching users', error, req);
       res.status(500).json({ message: "Error searching users" });
     }
   });
@@ -1674,7 +1690,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(user[0]);
     } catch (error) {
-      logger.error("Error looking up user:", error);
+      logRouteError('Error looking up user', error, req);
       res.status(500).json({ message: "Error looking up user" });
     }
   });
@@ -1688,7 +1704,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const addresses = await storage.getAddressesByUser(userId);
       res.json(addresses);
     } catch (error) {
-      logger.error("Error fetching user addresses:", error);
+      logRouteError('Error fetching user addresses', error, req);
       res.status(500).json({ message: "Error fetching addresses" });
     }
   });
@@ -1702,7 +1718,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const notifications = await storage.getUserNotifications(userId);
       res.json(notifications);
     } catch (error) {
-      logger.error("Error fetching user notifications:", error);
+      logRouteError('Error fetching user notifications', error, req);
       res.status(500).json({ message: "Error fetching notifications" });
     }
   });
@@ -1742,7 +1758,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.status(201).json(notification);
     } catch (error) {
-      logger.error("Error creating notification:", error);
+      logRouteError('Error creating notification', error, req);
       res.status(500).json({ message: "Error creating notification" });
     }
   });
@@ -1758,7 +1774,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const notification = await storage.markNotificationRead(notificationId, userId);
       res.json(notification);
     } catch (error) {
-      logger.error("Error marking notification read:", error);
+      logRouteError('Error marking notification read', error, req);
       res.status(500).json({ message: "Error marking notification read" });
     }
   });
@@ -1771,7 +1787,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.markAllNotificationsRead(userId);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error marking all notifications read:", error);
+      logRouteError('Error marking all notifications read', error, req);
       res.status(500).json({ message: "Error marking notifications read" });
     }
   });
@@ -1847,7 +1863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(publicProfile);
     } catch (error) {
-      logger.error("Error fetching public profile:", error);
+      logRouteError('Error fetching public profile', error, req);
       res.status(500).json({ message: "Error fetching public profile" });
     }
   });
@@ -1881,7 +1897,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(menuItemsWithDetails);
     } catch (error) {
-      logger.error("Error fetching menu items:", error);
+      logRouteError('Error fetching menu items', error, req);
       res.status(500).json({ message: "Failed to fetch menu items" });
     }
   });
@@ -2016,7 +2032,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dietaryTags: tags.map(t => t.tag)
       });
     } catch (error) {
-      logger.error("Error creating menu item:", error);
+      logRouteError('Error creating menu item', error, req);
       res.status(500).json({ message: "Failed to create menu item" });
     }
   });
@@ -2099,7 +2115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dietaryTags: tags.map(t => t.tag)
       });
     } catch (error) {
-      logger.error("Error updating menu item:", error);
+      logRouteError('Error updating menu item', error, req);
       res.status(500).json({ message: "Failed to update menu item" });
     }
   });
@@ -2132,7 +2148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting menu item:", error);
+      logRouteError('Error deleting menu item', error, req);
       res.status(500).json({ message: "Failed to delete menu item" });
     }
   });
@@ -2150,7 +2166,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const categories = await storage.getMenuCategoriesByBusiness(businessAccount.businessId);
       res.json(categories);
     } catch (error) {
-      logger.error("Error fetching menu categories:", error);
+      logRouteError('Error fetching menu categories', error, req);
       res.status(500).json({ message: "Failed to fetch menu categories" });
     }
   });
@@ -2182,7 +2198,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.status(201).json(category);
     } catch (error) {
-      logger.error("Error creating menu category:", error);
+      logRouteError('Error creating menu category', error, req);
       res.status(500).json({ message: "Failed to create menu category" });
     }
   });
@@ -2209,7 +2225,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updatedCategory = await storage.updateMenuCategory(categoryId, req.body);
       res.json(updatedCategory);
     } catch (error) {
-      logger.error("Error updating menu category:", error);
+      logRouteError('Error updating menu category', error, req);
       res.status(500).json({ message: "Failed to update menu category" });
     }
   });
@@ -2236,7 +2252,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.deleteMenuCategory(categoryId);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting menu category:", error);
+      logRouteError('Error deleting menu category', error, req);
       res.status(500).json({ message: "Failed to delete menu category" });
     }
   });
@@ -2263,7 +2279,7 @@ app.post("/api/business/settings/delivery", async (req, res) => {
 
     res.json(updatedAccount);
   } catch (error) {
-    logger.error("Error updating delivery settings:", error);
+    logRouteError('Error updating delivery settings', error, req);
     res.status(500).json({ message: "Failed to update delivery settings" });
   }
 });
@@ -2363,7 +2379,7 @@ app.post("/api/business/setup", async (req, res) => {
         message: existingBusinessAccount ? "Business updated successfully" : "Business created successfully"
       });
     } catch (error) {
-      logger.error("Error setting up business:", error);
+      logRouteError('Error setting up business', error, req);
       res.status(500).json({ 
         message: "Error setting up business",
         error: process.env.NODE_ENV === 'development' ? (error as any).message : undefined
@@ -2406,7 +2422,7 @@ app.post("/api/business/setup", async (req, res) => {
         isExpired
       });
     } catch (error: any) {
-      logger.error("Error getting business credits:", error);
+      logRouteError('Error getting business credits', error, req);
       res.status(500).json({ message: error.message || "Failed to get business credits" });
     }
   });
@@ -2428,7 +2444,7 @@ app.post("/api/business/setup", async (req, res) => {
       const transactions = await storage.getBusinessCreditTransactions(businessId, limit);
       res.json(transactions);
     } catch (error: any) {
-      logger.error("Error getting credit transactions:", error);
+      logRouteError('Error getting credit transactions', error, req);
       res.status(500).json({ message: error.message || "Failed to get credit transactions" });
     }
   });
@@ -2452,7 +2468,7 @@ app.post("/api/business/setup", async (req, res) => {
       const subscription = await subscriptionService.createSubscription(businessId, subscriptionType);
       res.json(subscription);
     } catch (error: any) {
-      logger.error("Error creating subscription:", error);
+      logRouteError('Error creating subscription', error, req);
       res.status(500).json({ message: error.message || "Failed to create subscription" });
     }
   });
@@ -2467,7 +2483,7 @@ app.post("/api/business/setup", async (req, res) => {
       const subscription = await subscriptionService.getSubscriptionDetails(businessId);
       res.json(subscription);
     } catch (error: any) {
-      logger.error("Error getting subscription:", error);
+      logRouteError('Error getting subscription', error, req);
       res.status(500).json({ message: error.message || "Failed to get subscription" });
     }
   });
@@ -2482,7 +2498,7 @@ app.post("/api/business/setup", async (req, res) => {
       await subscriptionService.cancelSubscription(businessId);
       res.json({ success: true, message: "Subscription canceled successfully" });
     } catch (error: any) {
-      logger.error("Error canceling subscription:", error);
+      logRouteError('Error canceling subscription', error, req);
       res.status(500).json({ message: error.message || "Failed to cancel subscription" });
     }
   });
@@ -2503,7 +2519,7 @@ app.post("/api/business/setup", async (req, res) => {
       const subscription = await subscriptionService.upgradeSubscription(businessId, newSubscriptionType);
       res.json(subscription);
     } catch (error: any) {
-      logger.error("Error upgrading subscription:", error);
+      logRouteError('Error upgrading subscription', error, req);
       res.status(500).json({ message: error.message || "Failed to upgrade subscription" });
     }
   });
@@ -2523,7 +2539,7 @@ app.post("/api/business/setup", async (req, res) => {
       await subscriptionService.joinHappyHourClub(businessId);
       res.json({ success: true, message: "Successfully joined Happy Hour Club" });
     } catch (error: any) {
-      logger.error("Error joining Happy Hour Club:", error);
+      logRouteError('Error joining Happy Hour Club', error, req);
       res.status(400).json({ message: error.message || "Failed to join Happy Hour Club" });
     }
   });
@@ -2543,7 +2559,7 @@ app.post("/api/business/setup", async (req, res) => {
       await subscriptionService.cancelHappyHourClub(businessId);
       res.json({ success: true, message: "Successfully canceled Happy Hour Club" });
     } catch (error: any) {
-      logger.error("Error canceling Happy Hour Club:", error);
+      logRouteError('Error canceling Happy Hour Club', error, req);
       res.status(400).json({ message: error.message || "Failed to cancel Happy Hour Club" });
     }
   });
@@ -2558,7 +2574,7 @@ app.post("/api/business/setup", async (req, res) => {
       const isInTrial = await subscriptionService.checkFreeTrial(businessId);
       res.json({ isInFreeTrial: isInTrial });
     } catch (error: any) {
-      logger.error("Error checking trial status:", error);
+      logRouteError('Error checking trial status', error, req);
       res.status(500).json({ message: error.message || "Failed to check trial status" });
     }
   });
@@ -2569,7 +2585,7 @@ app.post("/api/business/setup", async (req, res) => {
       const { PRICING } = await import('../shared/pricing');
       res.json(PRICING);
     } catch (error: any) {
-      logger.error("Error getting pricing:", error);
+      logRouteError('Error getting pricing', error, req);
       res.status(500).json({ message: "Failed to get pricing information" });
     }
   });
@@ -2654,7 +2670,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json({ translations });
     } catch (error: any) {
-      logger.error("Translation error:", error);
+      logRouteError('Translation error', error, req);
       res.status(500).json({ message: "Translation failed", error: error.message });
     }
   });
@@ -2692,7 +2708,7 @@ app.post("/api/business/setup", async (req, res) => {
       activateAdCampaign(businessId);
       res.json({ success: true, message: "Ad campaign activated" });
     } catch (error) {
-      logger.error("Error activating ad campaign:", error);
+      logRouteError('Error activating ad campaign', error, req);
       res.status(500).json({ message: "Failed to activate ad campaign" });
     }
   });
@@ -2704,7 +2720,7 @@ app.post("/api/business/setup", async (req, res) => {
       deactivateAdCampaign(businessId);
       res.json({ success: true, message: "Ad campaign deactivated" });
     } catch (error) {
-      logger.error("Error deactivating ad campaign:", error);
+      logRouteError('Error deactivating ad campaign', error, req);
       res.status(500).json({ message: "Failed to deactivate ad campaign" });
     }
   });
@@ -2714,7 +2730,7 @@ app.post("/api/business/setup", async (req, res) => {
       const premiumBusinesses = await getBusinessesWithPremiumStatus();
       res.json(premiumBusinesses);
     } catch (error) {
-      logger.error("Error fetching premium businesses:", error);
+      logRouteError('Error fetching premium businesses', error, req);
       res.status(500).json({ message: "Failed to fetch premium businesses" });
     }
   });
@@ -2750,7 +2766,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(mapLocations);
     } catch (error) {
-      logger.error("Error fetching map locations:", error);
+      logRouteError('Error fetching map locations', error, req);
       res.status(500).json({ message: "Failed to fetch map locations" });
     }
   });
@@ -2809,7 +2825,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(enhancedBusinesses);
     } catch (error) {
-      logger.error("Error fetching businesses:", error);
+      logRouteError('Error fetching businesses', error, req);
       res.status(500).json({ message: "Failed to fetch businesses" });
     }
   });
@@ -2846,7 +2862,7 @@ app.post("/api/business/setup", async (req, res) => {
       
       res.json(results);
     } catch (error: any) {
-      logger.error('Error searching businesses for suppliers:', error);
+      logRouteError('Error searching businesses for suppliers', error, req);
       res.status(500).json({ message: "Failed to search businesses" });
     }
   });
@@ -2907,7 +2923,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(businessDetails);
     } catch (error) {
-      logger.error("Error fetching business details:", error);
+      logRouteError('Error fetching business details', error, req);
       res.status(500).json({ message: "Failed to fetch business details" });
     }
   });
@@ -2998,7 +3014,7 @@ app.post("/api/business/setup", async (req, res) => {
       const updatedBusiness = await storage.updateBusiness(id, updateData);
       res.json(updatedBusiness);
     } catch (error) {
-      logger.error("Error updating business:", error);
+      logRouteError('Error updating business', error, req);
       res.status(500).json({ message: "Failed to update business" });
     }
   });
@@ -3023,7 +3039,7 @@ app.post("/api/business/setup", async (req, res) => {
       const updatedBusiness = await storage.updateBusiness(id, { logoUrl });
       res.json({ id: updatedBusiness.id, logoUrl: updatedBusiness.logoUrl });
     } catch (error) {
-      logger.error("Error updating business logo:", error);
+      logRouteError('Error updating business logo', error, req);
       res.status(500).json({ message: "Failed to update business logo" });
     }
   });
@@ -3066,7 +3082,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(enhancedDeals);
     } catch (error) {
-      logger.error("Error fetching deals:", error);
+      logRouteError('Error fetching deals', error, req);
       res.status(500).json({ message: "Failed to fetch deals" });
     }
   });
@@ -3079,7 +3095,7 @@ app.post("/api/business/setup", async (req, res) => {
       const deals = await storage.getDealsByBusiness(businessId);
       res.json(deals);
     } catch (error) {
-      logger.error("Error fetching business deals:", error);
+      logRouteError('Error fetching business deals', error, req);
       res.status(500).json({ message: "Failed to fetch business deals" });
     }
   });
@@ -3112,7 +3128,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(enhancedAds);
     } catch (error) {
-      logger.error("Error fetching advertisements:", error);
+      logRouteError('Error fetching advertisements', error, req);
       res.status(500).json({ message: "Failed to fetch advertisements" });
     }
   });
@@ -3125,7 +3141,7 @@ app.post("/api/business/setup", async (req, res) => {
       const ads = await storage.getAdvertisementsByBusiness(businessId);
       res.json(ads);
     } catch (error) {
-      logger.error("Error fetching business advertisements:", error);
+      logRouteError('Error fetching business advertisements', error, req);
       res.status(500).json({ message: "Failed to fetch business advertisements" });
     }
   });
@@ -3339,7 +3355,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         res.json({ imageUrl, revisedPrompt, generationsUsed: 0, wasPaid: false });
       }
     } catch (error: any) {
-      logger.error("Error generating poster:", error);
+      logRouteError('Error generating poster', error, req);
       res.status(500).json({ 
         message: "Failed to generate poster", 
         error: error.message 
@@ -3383,7 +3399,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.status(201).json(ad);
     } catch (error) {
-      logger.error("Error creating advertisement:", error);
+      logRouteError('Error creating advertisement', error, req);
       res.status(500).json({ message: "Failed to create advertisement" });
     }
   });
@@ -3420,7 +3436,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const ad = await storage.updateAdvertisement(id, updateData);
       res.json(ad);
     } catch (error) {
-      logger.error("Error updating advertisement:", error);
+      logRouteError('Error updating advertisement', error, req);
       res.status(500).json({ message: "Failed to update advertisement" });
     }
   });
@@ -3449,7 +3465,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteAdvertisement(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting advertisement:", error);
+      logRouteError('Error deleting advertisement', error, req);
       res.status(500).json({ message: "Failed to delete advertisement" });
     }
   });
@@ -3466,7 +3482,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const isPremium = await storage.checkBusinessPremiumStatus(businessId);
       res.json({ businessId, isPremium });
     } catch (error) {
-      logger.error("Error checking premium status:", error);
+      logRouteError('Error checking premium status', error, req);
       res.status(500).json({ message: "Failed to check premium status" });
     }
   });
@@ -3477,7 +3493,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessIds = await storage.getBusinessesWithActivePaidContent();
       res.json({ premiumBusinessIds: businessIds });
     } catch (error) {
-      logger.error("Error fetching premium businesses:", error);
+      logRouteError('Error fetching premium businesses', error, req);
       res.status(500).json({ message: "Failed to fetch premium businesses" });
     }
   });
@@ -3509,7 +3525,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         autoAcceptOrders: business.autoAcceptOrders ?? false
       });
     } catch (error) {
-      logger.error("Error fetching business order settings:", error);
+      logRouteError('Error fetching business order settings', error, req);
       res.status(500).json({ message: "Failed to fetch business order settings" });
     }
   });
@@ -3562,7 +3578,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         tabsEnabled: updatedBusiness.tabsEnabled ?? false
       });
     } catch (error) {
-      logger.error("Error updating business order settings:", error);
+      logRouteError('Error updating business order settings', error, req);
       res.status(500).json({ message: "Failed to update business order settings" });
     }
   });
@@ -3605,7 +3621,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const deal = await storage.createDeal(validationResult.data);
       res.json(deal);
     } catch (error) {
-      logger.error("Error creating deal:", error);
+      logRouteError('Error creating deal', error, req);
       res.status(500).json({ message: "Failed to create deal" });
     }
   });
@@ -3659,7 +3675,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const deal = await storage.updateDeal(id, validationResult.data);
       res.json(deal);
     } catch (error) {
-      logger.error("Error updating deal:", error);
+      logRouteError('Error updating deal', error, req);
       res.status(500).json({ message: "Failed to update deal" });
     }
   });
@@ -3710,7 +3726,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const deal = await storage.updateDeal(id, validationResult.data);
       res.json(deal);
     } catch (error) {
-      logger.error("Error updating deal:", error);
+      logRouteError('Error updating deal', error, req);
       res.status(500).json({ message: "Failed to update deal" });
     }
   });
@@ -3744,7 +3760,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteDeal(id);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting deal:", error);
+      logRouteError('Error deleting deal', error, req);
       res.status(500).json({ message: "Failed to delete deal" });
     }
   });
@@ -3799,7 +3815,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         sufficient: availableBalance >= totalCost
       });
     } catch (error) {
-      logger.error("Error creating special offer payment preview:", error);
+      logRouteError('Error creating special offer payment preview', error, req);
       res.status(500).json({ error: "Failed to prepare payment" });
     }
   });
@@ -3868,7 +3884,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: `Special offer activated for ${durationDays} day${durationDays > 1 ? 's' : ''}`
       });
     } catch (error) {
-      logger.error("Error confirming special offer payment:", error);
+      logRouteError('Error confirming special offer payment', error, req);
       res.status(500).json({ error: "Failed to process payment" });
     }
   });
@@ -3994,7 +4010,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const type = adType === "Special Offer" ? 'deal' : 'advertisement';
       res.json({ type, id: result.id, [type]: result });
     } catch (error: any) {
-      logger.error("Error posting poster ad:", error);
+      logRouteError('Error posting poster ad', error, req);
       res.status(500).json({ message: error.message || "Failed to post ad" });
     }
   });
@@ -4120,7 +4136,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: `Promo applied: ${matchingDeal.title}`
       });
     } catch (error) {
-      logger.error("Error validating promo code:", error);
+      logRouteError('Error validating promo code', error, req);
       res.status(500).json({ valid: false, message: "Failed to validate promo code" });
     }
   });
@@ -4147,7 +4163,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(filteredEvents);
     } catch (error) {
-      logger.error("Error searching events:", error);
+      logRouteError('Error searching events', error, req);
       res.status(500).json({ message: "Failed to search events" });
     }
   });
@@ -4174,7 +4190,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(filteredEvents);
     } catch (error) {
-      logger.error("Error fetching events:", error);
+      logRouteError('Error fetching events', error, req);
       res.status(500).json({ message: "Failed to fetch events" });
     }
   });
@@ -4187,7 +4203,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const eventsList = await storage.getEventsByBusiness(businessId);
       res.json(eventsList);
     } catch (error) {
-      logger.error("Error fetching events by business:", error);
+      logRouteError('Error fetching events by business', error, req);
       res.status(500).json({ message: "Failed to fetch events" });
     }
   });
@@ -4232,7 +4248,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const newEvent = await storage.createEvent(eventData);
       res.status(201).json(newEvent);
     } catch (error) {
-      logger.error("Error creating event:", error);
+      logRouteError('Error creating event', error, req);
       res.status(500).json({ message: "Failed to create event" });
     }
   });
@@ -4257,7 +4273,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateEvent(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating event:", error);
+      logRouteError('Error updating event', error, req);
       res.status(500).json({ message: "Failed to update event" });
     }
   });
@@ -4282,7 +4298,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteEvent(id);
       res.json({ message: "Event deleted successfully" });
     } catch (error) {
-      logger.error("Error deleting event:", error);
+      logRouteError('Error deleting event', error, req);
       res.status(500).json({ message: "Failed to delete event" });
     }
   });
@@ -4320,7 +4336,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         .where(eq(happyHourListings.status, 'active'));
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching happy hour listings:", error);
+      logRouteError('Error fetching happy hour listings', error, req);
       res.status(500).json({ message: "Failed to fetch happy hour listings" });
     }
   });
@@ -4358,7 +4374,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         .where(eq(happyHourListings.businessId, businessId));
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching happy hour listings for business:", error);
+      logRouteError('Error fetching happy hour listings for business', error, req);
       res.status(500).json({ message: "Failed to fetch happy hour listings" });
     }
   });
@@ -4380,7 +4396,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listings = await storage.getHappyHourListingsByBusiness(bizAccount.businessId);
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching user happy hour listings:", error);
+      logRouteError('Error fetching user happy hour listings', error, req);
       res.status(500).json({ message: "Failed to fetch listings" });
     }
   });
@@ -4395,7 +4411,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }).from(businesses).where(eq(businesses.businessType, 'RESTAURANT'));
       res.json(allBiz);
     } catch (error) {
-      logger.error("Error fetching restaurant businesses:", error);
+      logRouteError('Error fetching restaurant businesses', error, req);
       res.status(500).json({ message: "Failed to fetch restaurants" });
     }
   });
@@ -4426,7 +4442,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const newListing = await storage.createHappyHourListing(listingData);
       res.status(201).json(newListing);
     } catch (error) {
-      logger.error("Error creating happy hour listing:", error);
+      logRouteError('Error creating happy hour listing', error, req);
       res.status(500).json({ message: "Failed to create happy hour listing" });
     }
   });
@@ -4451,7 +4467,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateHappyHourListing(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating happy hour listing:", error);
+      logRouteError('Error updating happy hour listing', error, req);
       res.status(500).json({ message: "Failed to update happy hour listing" });
     }
   });
@@ -4476,7 +4492,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteHappyHourListing(id);
       res.json({ message: "Happy hour listing deleted successfully" });
     } catch (error) {
-      logger.error("Error deleting happy hour listing:", error);
+      logRouteError('Error deleting happy hour listing', error, req);
       res.status(500).json({ message: "Failed to delete happy hour listing" });
     }
   });
@@ -4520,7 +4536,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(ticketTypesWithAvailability);
     } catch (error) {
-      logger.error("Error fetching ticket types:", error);
+      logRouteError('Error fetching ticket types', error, req);
       res.status(500).json({ message: "Failed to fetch ticket types" });
     }
   });
@@ -4572,7 +4588,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         status: "GOING"
       });
     } catch (error) {
-      logger.error("Error joining event:", error);
+      logRouteError('Error joining event', error, req);
       res.status(500).json({ message: "Failed to join event" });
     }
   });
@@ -4596,7 +4612,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ message: "Successfully left event", eventId });
     } catch (error) {
-      logger.error("Error leaving event:", error);
+      logRouteError('Error leaving event', error, req);
       res.status(500).json({ message: "Failed to leave event" });
     }
   });
@@ -4689,7 +4705,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json({ tickets: createdTickets });
     } catch (error) {
-      logger.error("Error purchasing tickets:", error);
+      logRouteError('Error purchasing tickets', error, req);
       res.status(500).json({ message: "Failed to purchase tickets" });
     }
   });
@@ -4714,7 +4730,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enhancedTickets);
     } catch (error) {
-      logger.error("Error fetching user tickets:", error);
+      logRouteError('Error fetching user tickets', error, req);
       res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
@@ -4747,7 +4763,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         event: event || null
       });
     } catch (error) {
-      logger.error("Error fetching ticket:", error);
+      logRouteError('Error fetching ticket', error, req);
       res.status(500).json({ message: "Failed to fetch ticket" });
     }
   });
@@ -4791,7 +4807,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(giftedTicket);
     } catch (error) {
-      logger.error("Error gifting ticket:", error);
+      logRouteError('Error gifting ticket', error, req);
       res.status(500).json({ message: "Failed to gift ticket" });
     }
   });
@@ -4826,7 +4842,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       });
     } catch (error) {
-      logger.error("Error validating QR code:", error);
+      logRouteError('Error validating QR code', error, req);
       res.status(500).json({ message: "Failed to validate QR code" });
     }
   });
@@ -4859,7 +4875,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(usedTicket);
     } catch (error) {
-      logger.error("Error marking ticket as used:", error);
+      logRouteError('Error marking ticket as used', error, req);
       res.status(500).json({ message: "Failed to mark ticket as used" });
     }
   });
@@ -4883,7 +4899,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const albums = await storage.listEventAlbums();
       res.json(albums);
     } catch (error) {
-      logger.error("Error fetching Vibes albums:", error);
+      logRouteError('Error fetching Vibes albums', error, req);
       res.status(500).json({ message: "Failed to fetch Vibes albums" });
     }
   });
@@ -4927,7 +4943,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         photos: photosWithUploader
       });
     } catch (error) {
-      logger.error("Error fetching Vibes album:", error);
+      logRouteError('Error fetching Vibes album', error, req);
       res.status(500).json({ message: "Failed to fetch Vibes album" });
     }
   });
@@ -4942,7 +4958,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
       res.json({ count: result.count, max: MAX_PHOTOS_PER_USER });
     } catch (error) {
-      logger.error("Error fetching photo count:", error);
+      logRouteError('Error fetching photo count', error, req);
       res.status(500).json({ message: "Failed to fetch photo count" });
     }
   });
@@ -4983,7 +4999,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(photo);
     } catch (error) {
-      logger.error("Error uploading photo:", error);
+      logRouteError('Error uploading photo', error, req);
       res.status(500).json({ message: "Failed to upload photo" });
     }
   });
@@ -4999,7 +5015,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const result = await storage.togglePhotoLike(photoId, req.user!.id);
       res.json(result);
     } catch (error) {
-      logger.error("Error toggling photo like:", error);
+      logRouteError('Error toggling photo like', error, req);
       res.status(500).json({ message: "Failed to toggle like" });
     }
   });
@@ -5045,7 +5061,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(flag);
     } catch (error) {
-      logger.error("Error flagging photo:", error);
+      logRouteError('Error flagging photo', error, req);
       res.status(500).json({ message: "Failed to flag photo" });
     }
   });
@@ -5061,7 +5077,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteEventPhoto(photoId, req.user!.id);
       res.json({ message: "Photo deleted successfully" });
     } catch (error: any) {
-      logger.error("Error deleting photo:", error);
+      logRouteError('Error deleting photo', error, req);
       if (error.message?.includes('Unauthorized')) {
         return res.status(403).json({ message: error.message });
       }
@@ -5096,7 +5112,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         success: true 
       });
     } catch (error: any) {
-      logger.error("Error submitting feedback:", error);
+      logRouteError('Error submitting feedback', error, req);
       if (error.name === 'ZodError') {
         return res.status(400).json({ message: "Invalid feedback data", errors: error.errors });
       }
@@ -5115,7 +5131,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const allFeedback = await db.select().from(userFeedback).orderBy(desc(userFeedback.createdAt));
       res.json(allFeedback);
     } catch (error) {
-      logger.error("Error fetching feedback:", error);
+      logRouteError('Error fetching feedback', error, req);
       res.status(500).json({ message: "Failed to fetch feedback" });
     }
   });
@@ -5138,7 +5154,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!updated) return res.status(404).json({ message: "Feedback not found" });
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating feedback:", error);
+      logRouteError('Error updating feedback', error, req);
       res.status(500).json({ message: "Failed to update feedback" });
     }
   });
@@ -5164,7 +5180,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         success: true 
       });
     } catch (error: any) {
-      logger.error("Error submitting support ticket:", error);
+      logRouteError('Error submitting support ticket', error, req);
       if (error.name === 'ZodError') {
         return res.status(400).json({ message: "Invalid ticket data", errors: error.errors });
       }
@@ -5206,7 +5222,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(enhancedReview);
     } catch (error) {
-      logger.error("Error creating review:", error);
+      logRouteError('Error creating review', error, req);
       res.status(500).json({ message: "Failed to create review" });
     }
   });
@@ -5244,7 +5260,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enhancedReviews);
     } catch (error) {
-      logger.error("Error fetching reviews:", error);
+      logRouteError('Error fetching reviews', error, req);
       res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
@@ -5272,7 +5288,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enhancedReviews);
     } catch (error) {
-      logger.error("Error fetching user reviews:", error);
+      logRouteError('Error fetching user reviews', error, req);
       res.status(500).json({ message: "Failed to fetch user reviews" });
     }
   });
@@ -5312,7 +5328,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         media
       });
     } catch (error) {
-      logger.error("Error fetching review:", error);
+      logRouteError('Error fetching review', error, req);
       res.status(500).json({ message: "Failed to fetch review" });
     }
   });
@@ -5341,7 +5357,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedReview);
     } catch (error) {
-      logger.error("Error updating review:", error);
+      logRouteError('Error updating review', error, req);
       res.status(500).json({ message: "Failed to update review" });
     }
   });
@@ -5364,7 +5380,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteReview(reviewId);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting review:", error);
+      logRouteError('Error deleting review', error, req);
       res.status(500).json({ message: "Failed to delete review" });
     }
   });
@@ -5427,7 +5443,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(newMedia);
     } catch (error) {
-      logger.error("Error adding review media:", error);
+      logRouteError('Error adding review media', error, req);
       res.status(500).json({ message: "Failed to add media to review" });
     }
   });
@@ -5461,7 +5477,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error deleting review media:", error);
+      logRouteError('Error deleting review media', error, req);
       res.status(500).json({ message: "Failed to delete media" });
     }
   });
@@ -5492,7 +5508,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enhancedFavorites);
     } catch (error) {
-      logger.error("Error fetching favorites:", error);
+      logRouteError('Error fetching favorites', error, req);
       res.status(500).json({ message: "Failed to fetch favorites" });
     }
   });
@@ -5524,7 +5540,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json({ success: true, favorite: newFavorite });
     } catch (error) {
-      logger.error("Error adding favorite:", error);
+      logRouteError('Error adding favorite', error, req);
       res.status(500).json({ message: "Failed to add favorite" });
     }
   });
@@ -5542,7 +5558,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error removing favorite:", error);
+      logRouteError('Error removing favorite', error, req);
       res.status(500).json({ message: "Failed to remove favorite" });
     }
   });
@@ -5563,7 +5579,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(reels);
     } catch (error) {
-      logger.error("Error fetching favorite reels:", error);
+      logRouteError('Error fetching favorite reels', error, req);
       res.status(500).json({ message: "Failed to fetch favorite reels" });
     }
   });
@@ -5578,7 +5594,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const items = await storage.getWishlistsByUser(req.user!.id);
       res.json(items);
     } catch (error) {
-      logger.error("Error fetching wishlist:", error);
+      logRouteError('Error fetching wishlist', error, req);
       res.status(500).json({ message: "Failed to fetch wishlist" });
     }
   });
@@ -5609,7 +5625,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(newItem);
     } catch (error) {
-      logger.error("Error adding to wishlist:", error);
+      logRouteError('Error adding to wishlist', error, req);
       res.status(500).json({ message: "Failed to add to wishlist" });
     }
   });
@@ -5640,7 +5656,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateWishlistItem(id, updates);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating wishlist item:", error);
+      logRouteError('Error updating wishlist item', error, req);
       res.status(500).json({ message: "Failed to update wishlist item" });
     }
   });
@@ -5656,7 +5672,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteWishlistItem(id, req.user!.id);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error removing from wishlist:", error);
+      logRouteError('Error removing from wishlist', error, req);
       res.status(500).json({ message: "Failed to remove from wishlist" });
     }
   });
@@ -5715,7 +5731,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         hasWallet: parseFloat(consumer.walletBalance?.toString() || '0') > 0
       });
     } catch (error) {
-      logger.error("Error looking up consumer:", error);
+      logRouteError('Error looking up consumer', error, req);
       res.status(500).json({ error: "Failed to lookup consumer" });
     }
   });
@@ -5775,7 +5791,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(enrichedPools);
     } catch (error) {
-      logger.error("Error fetching pool shares:", error);
+      logRouteError('Error fetching pool shares', error, req);
       res.status(500).json({ message: "Failed to fetch pool shares" });
     }
   });
@@ -5836,7 +5852,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         items: itemsWithAddedBy
       });
     } catch (error) {
-      logger.error("Error fetching pool by code:", error);
+      logRouteError('Error fetching pool by code', error, req);
       res.status(500).json({ message: "Failed to fetch pool" });
     }
   });
@@ -5904,7 +5920,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         invites
       });
     } catch (error) {
-      logger.error("Error fetching pool share:", error);
+      logRouteError('Error fetching pool share', error, req);
       res.status(500).json({ message: "Failed to fetch pool share" });
     }
   });
@@ -6010,7 +6026,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         items: poolItems
       });
     } catch (error) {
-      logger.error("Error creating pool share:", error);
+      logRouteError('Error creating pool share', error, req);
       res.status(500).json({ message: "Failed to create pool share" });
     }
   });
@@ -6074,7 +6090,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: "Contribution successful" });
     } catch (error) {
-      logger.error("Error contributing to pool:", error);
+      logRouteError('Error contributing to pool', error, req);
       res.status(500).json({ message: "Failed to contribute to pool" });
     }
   });
@@ -6135,7 +6151,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(participant);
     } catch (error) {
-      logger.error("Error joining pool:", error);
+      logRouteError('Error joining pool', error, req);
       res.status(500).json({ message: "Failed to join pool" });
     }
   });
@@ -6202,7 +6218,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         hasWallet: true
       });
     } catch (error) {
-      logger.error("Error adding participant by account:", error);
+      logRouteError('Error adding participant by account', error, req);
       res.status(500).json({ error: "Failed to add participant" });
     }
   });
@@ -6250,7 +6266,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(invite);
     } catch (error) {
-      logger.error("Error inviting to pool:", error);
+      logRouteError('Error inviting to pool', error, req);
       res.status(500).json({ message: "Failed to invite to pool" });
     }
   });
@@ -6281,7 +6297,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(enrichedInvites);
     } catch (error) {
-      logger.error("Error fetching pool invites:", error);
+      logRouteError('Error fetching pool invites', error, req);
       res.status(500).json({ message: "Failed to fetch pool invites" });
     }
   });
@@ -6318,7 +6334,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
     } catch (error) {
-      logger.error("Error responding to pool invite:", error);
+      logRouteError('Error responding to pool invite', error, req);
       res.status(500).json({ message: "Failed to respond to invite" });
     }
   });
@@ -6472,7 +6488,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         addedByProfilePhoto: addingUser?.profilePicture || null,
       });
     } catch (error) {
-      logger.error("Error adding pool item:", error);
+      logRouteError('Error adding pool item', error, req);
       res.status(500).json({ message: "Failed to add item to pool" });
     }
   });
@@ -6591,7 +6607,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error removing pool item:", error);
+      logRouteError('Error removing pool item', error, req);
       res.status(500).json({ message: "Failed to remove item from pool" });
     }
   });
@@ -6664,7 +6680,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(result);
     } catch (error) {
-      logger.error("Error validating QR code:", error);
+      logRouteError('Error validating QR code', error, req);
       res.status(500).json({ message: "Failed to validate QR code" });
     }
   });
@@ -6710,7 +6726,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(qrToken);
     } catch (error) {
-      logger.error("Error creating QR token:", error);
+      logRouteError('Error creating QR token', error, req);
       res.status(500).json({ message: "Failed to create QR token" });
     }
   });
@@ -6805,7 +6821,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         ...contextData
       });
     } catch (error) {
-      logger.error("Error validating QR token:", error);
+      logRouteError('Error validating QR token', error, req);
       res.status(500).json({ message: "Failed to validate QR token" });
     }
   });
@@ -6828,7 +6844,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         expiresAt: qrToken.expiresAt
       });
     } catch (error) {
-      logger.error("Error fetching QR token:", error);
+      logRouteError('Error fetching QR token', error, req);
       res.status(500).json({ message: "Failed to fetch QR token" });
     }
   });
@@ -6854,7 +6870,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.revokeQrToken(req.params.token);
       res.json({ success: true, message: "QR token revoked" });
     } catch (error) {
-      logger.error("Error revoking QR token:", error);
+      logRouteError('Error revoking QR token', error, req);
       res.status(500).json({ message: "Failed to revoke QR token" });
     }
   });
@@ -6867,7 +6883,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listings = await storage.getTourListings(true);
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching tour listings:", error);
+      logRouteError('Error fetching tour listings', error, req);
       res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
@@ -6878,7 +6894,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listings = await storage.getTourListings(false);
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching all tour listings:", error);
+      logRouteError('Error fetching all tour listings', error, req);
       res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
@@ -6894,7 +6910,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(listing);
     } catch (error) {
-      logger.error("Error fetching tour listing:", error);
+      logRouteError('Error fetching tour listing', error, req);
       res.status(500).json({ message: "Failed to fetch tour listing" });
     }
   });
@@ -6907,7 +6923,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listings = await storage.getTourListingsByBusiness(businessId);
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching business tour listings:", error);
+      logRouteError('Error fetching business tour listings', error, req);
       res.status(500).json({ message: "Failed to fetch business tour listings" });
     }
   });
@@ -6922,7 +6938,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listings = await storage.getTourListingsByUser(req.user!.id);
       res.json(listings);
     } catch (error) {
-      logger.error("Error fetching user tour listings:", error);
+      logRouteError('Error fetching user tour listings', error, req);
       res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
@@ -6971,7 +6987,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         skipPayment: false
       });
     } catch (error) {
-      logger.error("Error creating tour listing charge:", error);
+      logRouteError('Error creating tour listing charge', error, req);
       res.status(500).json({ message: "Failed to process tour listing charge" });
     }
   });
@@ -7031,7 +7047,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(listing);
     } catch (error) {
-      logger.error("Error creating tour listing:", error);
+      logRouteError('Error creating tour listing', error, req);
       res.status(500).json({ message: "Failed to create tour listing" });
     }
   });
@@ -7080,7 +7096,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateTourListing(listingId, updateData);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating tour listing:", error);
+      logRouteError('Error updating tour listing', error, req);
       res.status(500).json({ message: "Failed to update tour listing" });
     }
   });
@@ -7108,7 +7124,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteTourListing(listingId);
       res.json({ success: true, message: "Tour listing deleted" });
     } catch (error) {
-      logger.error("Error deleting tour listing:", error);
+      logRouteError('Error deleting tour listing', error, req);
       res.status(500).json({ message: "Failed to delete tour listing" });
     }
   });
@@ -7134,7 +7150,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(reviewsWithUser);
     } catch (error) {
-      logger.error("Error fetching tour listing reviews:", error);
+      logRouteError('Error fetching tour listing reviews', error, req);
       res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
@@ -7174,7 +7190,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(review);
     } catch (error) {
-      logger.error("Error creating tour listing review:", error);
+      logRouteError('Error creating tour listing review', error, req);
       res.status(500).json({ message: "Failed to create review" });
     }
   });
@@ -7185,7 +7201,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businesses = await storage.getBusinessesByType('SERVICE');
       res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logoUrl })));
     } catch (error) {
-      logger.error("Error fetching service businesses:", error);
+      logRouteError('Error fetching service businesses', error, req);
       res.status(500).json({ message: "Failed to fetch service businesses" });
     }
   });
@@ -7220,7 +7236,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json({ success: true, subscription });
     } catch (error) {
-      logger.error("Error saving notification subscription:", error);
+      logRouteError('Error saving notification subscription', error, req);
       res.status(500).json({ message: "Failed to save notification subscription" });
     }
   });
@@ -7234,7 +7250,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteNotificationSubscription(req.user!.id);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error removing notification subscription:", error);
+      logRouteError('Error removing notification subscription', error, req);
       res.status(500).json({ message: "Failed to remove notification subscription" });
     }
   });
@@ -7255,7 +7271,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(preferences);
     } catch (error) {
-      logger.error("Error fetching notification preferences:", error);
+      logRouteError('Error fetching notification preferences', error, req);
       res.status(500).json({ message: "Failed to fetch notification preferences" });
     }
   });
@@ -7279,7 +7295,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedPreferences);
     } catch (error) {
-      logger.error("Error updating notification preferences:", error);
+      logRouteError('Error updating notification preferences', error, req);
       res.status(500).json({ message: "Failed to update notification preferences" });
     }
   });
@@ -7294,7 +7310,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         videoCallsEnabled: prefs?.videoCallsEnabled ?? true
       });
     } catch (error) {
-      logger.error("Error fetching call availability:", error);
+      logRouteError('Error fetching call availability', error, req);
       res.status(500).json({ error: 'Failed to fetch call availability' });
     }
   });
@@ -7366,7 +7382,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
       });
     } catch (error) {
-      logger.error("Social authentication error:", error);
+      logRouteError('Social authentication error', error, req);
       res.status(500).json({ message: "Authentication failed" });
     }
   });
@@ -7383,7 +7399,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const bookings = await storage.getBookingsByBusiness(businessId);
       res.json(bookings);
     } catch (error) {
-      logger.error("Error fetching business bookings:", error);
+      logRouteError('Error fetching business bookings', error, req);
       res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
@@ -7398,7 +7414,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const bookings = await storage.getBookingsByCustomer(req.user!.id);
       res.json(bookings);
     } catch (error) {
-      logger.error("Error fetching user bookings:", error);
+      logRouteError('Error fetching user bookings', error, req);
       res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
@@ -7416,7 +7432,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(booking);
     } catch (error) {
-      logger.error("Error fetching booking:", error);
+      logRouteError('Error fetching booking', error, req);
       res.status(500).json({ message: "Failed to fetch booking" });
     }
   });
@@ -7453,7 +7469,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.status(201).json(booking);
     } catch (error) {
-      logger.error("Error creating booking:", error);
+      logRouteError('Error creating booking', error, req);
       res.status(500).json({ message: "Failed to create booking" });
     }
   });
@@ -7481,7 +7497,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateBooking(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating booking:", error);
+      logRouteError('Error updating booking', error, req);
       res.status(500).json({ message: "Failed to update booking" });
     }
   });
@@ -7524,7 +7540,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateBookingStatus(id, status);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating booking status:", error);
+      logRouteError('Error updating booking status', error, req);
       res.status(500).json({ message: "Failed to update booking status" });
     }
   });
@@ -7554,7 +7570,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const cancelled = await storage.cancelBooking(id, reason);
       res.json(cancelled);
     } catch (error) {
-      logger.error("Error cancelling booking:", error);
+      logRouteError('Error cancelling booking', error, req);
       res.status(500).json({ message: "Failed to cancel booking" });
     }
   });
@@ -7571,7 +7587,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBooking(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting booking:", error);
+      logRouteError('Error deleting booking', error, req);
       res.status(500).json({ message: "Failed to delete booking" });
     }
   });
@@ -7588,7 +7604,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const waitlist = await storage.getDineInWaitlist(businessId);
       res.json(waitlist);
     } catch (error) {
-      logger.error("Error fetching waitlist:", error);
+      logRouteError('Error fetching waitlist', error, req);
       res.status(500).json({ message: "Failed to fetch waitlist" });
     }
   });
@@ -7609,7 +7625,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const entry = await storage.addToWaitlist(entryData);
       res.status(201).json(entry);
     } catch (error) {
-      logger.error("Error adding to waitlist:", error);
+      logRouteError('Error adding to waitlist', error, req);
       res.status(500).json({ message: "Failed to add to waitlist" });
     }
   });
@@ -7622,7 +7638,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateWaitlistEntry(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating waitlist entry:", error);
+      logRouteError('Error updating waitlist entry', error, req);
       res.status(500).json({ message: "Failed to update waitlist entry" });
     }
   });
@@ -7635,7 +7651,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.removeFromWaitlist(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error removing from waitlist:", error);
+      logRouteError('Error removing from waitlist', error, req);
       res.status(500).json({ message: "Failed to remove from waitlist" });
     }
   });
@@ -7652,7 +7668,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const tables = await storage.getFloorPlanTables(businessId);
       res.json(tables);
     } catch (error) {
-      logger.error("Error fetching floor plan tables:", error);
+      logRouteError('Error fetching floor plan tables', error, req);
       res.status(500).json({ message: "Failed to fetch floor plan tables" });
     }
   });
@@ -7674,7 +7690,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const table = await storage.createFloorPlanTable(tableData);
       res.status(201).json(table);
     } catch (error) {
-      logger.error("Error creating floor plan table:", error);
+      logRouteError('Error creating floor plan table', error, req);
       res.status(500).json({ message: "Failed to create floor plan table" });
     }
   });
@@ -7691,7 +7707,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateFloorPlanTable(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating floor plan table:", error);
+      logRouteError('Error updating floor plan table', error, req);
       res.status(500).json({ message: "Failed to update floor plan table" });
     }
   });
@@ -7705,7 +7721,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateFloorPlanTableStatus(id, status);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating floor plan table status:", error);
+      logRouteError('Error updating floor plan table status', error, req);
       res.status(500).json({ message: "Failed to update table status" });
     }
   });
@@ -7722,7 +7738,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteFloorPlanTable(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting floor plan table:", error);
+      logRouteError('Error deleting floor plan table', error, req);
       res.status(500).json({ message: "Failed to delete floor plan table" });
     }
   });
@@ -7745,7 +7761,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(groupsWithModifiers);
     } catch (error) {
-      logger.error("Error fetching modifier groups:", error);
+      logRouteError('Error fetching modifier groups', error, req);
       res.status(500).json({ message: "Failed to fetch modifier groups" });
     }
   });
@@ -7761,7 +7777,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const group = await storage.createModifierGroup({ ...req.body, businessId });
       res.status(201).json(group);
     } catch (error) {
-      logger.error("Error creating modifier group:", error);
+      logRouteError('Error creating modifier group', error, req);
       res.status(500).json({ message: "Failed to create modifier group" });
     }
   });
@@ -7777,7 +7793,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateModifierGroup(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating modifier group:", error);
+      logRouteError('Error updating modifier group', error, req);
       res.status(500).json({ message: "Failed to update modifier group" });
     }
   });
@@ -7793,7 +7809,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteModifierGroup(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting modifier group:", error);
+      logRouteError('Error deleting modifier group', error, req);
       res.status(500).json({ message: "Failed to delete modifier group" });
     }
   });
@@ -7806,7 +7822,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const modifiers = await storage.getModifiers(groupId);
       res.json(modifiers);
     } catch (error) {
-      logger.error("Error fetching modifiers:", error);
+      logRouteError('Error fetching modifiers', error, req);
       res.status(500).json({ message: "Failed to fetch modifiers" });
     }
   });
@@ -7822,7 +7838,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const modifier = await storage.createModifier({ ...req.body, groupId });
       res.status(201).json(modifier);
     } catch (error) {
-      logger.error("Error creating modifier:", error);
+      logRouteError('Error creating modifier', error, req);
       res.status(500).json({ message: "Failed to create modifier" });
     }
   });
@@ -7838,7 +7854,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateModifier(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating modifier:", error);
+      logRouteError('Error updating modifier', error, req);
       res.status(500).json({ message: "Failed to update modifier" });
     }
   });
@@ -7854,7 +7870,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteModifier(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting modifier:", error);
+      logRouteError('Error deleting modifier', error, req);
       res.status(500).json({ message: "Failed to delete modifier" });
     }
   });
@@ -7871,7 +7887,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const link = await storage.linkModifierGroupToMenuItem(menuItemId, modifierGroupId, sortOrder || 0);
       res.status(201).json(link);
     } catch (error) {
-      logger.error("Error linking modifier group:", error);
+      logRouteError('Error linking modifier group', error, req);
       res.status(500).json({ message: "Failed to link modifier group" });
     }
   });
@@ -7884,7 +7900,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const groups = await storage.getMenuItemModifierGroups(menuItemId);
       res.json(groups);
     } catch (error) {
-      logger.error("Error fetching menu item modifier groups:", error);
+      logRouteError('Error fetching menu item modifier groups', error, req);
       res.status(500).json({ message: "Failed to fetch modifier groups" });
     }
   });
@@ -7902,7 +7918,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.unlinkModifierGroupFromMenuItem(menuItemId, groupId);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error unlinking modifier group:", error);
+      logRouteError('Error unlinking modifier group', error, req);
       res.status(500).json({ message: "Failed to unlink modifier group" });
     }
   });
@@ -7919,7 +7935,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orders = await storage.getHeldOrders(businessId);
       res.json(orders);
     } catch (error) {
-      logger.error("Error fetching held orders:", error);
+      logRouteError('Error fetching held orders', error, req);
       res.status(500).json({ message: "Failed to fetch held orders" });
     }
   });
@@ -7939,7 +7955,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.status(201).json(order);
     } catch (error) {
-      logger.error("Error parking order:", error);
+      logRouteError('Error parking order', error, req);
       res.status(500).json({ message: "Failed to park order" });
     }
   });
@@ -7955,7 +7971,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const order = await storage.resumeHeldOrder(id);
       res.json(order);
     } catch (error) {
-      logger.error("Error resuming held order:", error);
+      logRouteError('Error resuming held order', error, req);
       res.status(500).json({ message: "Failed to resume order" });
     }
   });
@@ -7971,7 +7987,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.cancelHeldOrder(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error cancelling held order:", error);
+      logRouteError('Error cancelling held order', error, req);
       res.status(500).json({ message: "Failed to cancel order" });
     }
   });
@@ -7988,7 +8004,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const services = await storage.getBusinessServices(businessId);
       res.json(services);
     } catch (error) {
-      logger.error("Error fetching business services:", error);
+      logRouteError('Error fetching business services', error, req);
       res.status(500).json({ message: "Failed to fetch services" });
     }
   });
@@ -8010,7 +8026,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const service = await storage.createBusinessService(serviceData);
       res.status(201).json(service);
     } catch (error) {
-      logger.error("Error creating service:", error);
+      logRouteError('Error creating service', error, req);
       res.status(500).json({ message: "Failed to create service" });
     }
   });
@@ -8027,7 +8043,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateBusinessService(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating service:", error);
+      logRouteError('Error updating service', error, req);
       res.status(500).json({ message: "Failed to update service" });
     }
   });
@@ -8050,7 +8066,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         deleteObjectStorageFile(existing.imageUrl).catch(() => {});
       }
     } catch (error) {
-      logger.error("Error deleting service:", error);
+      logRouteError('Error deleting service', error, req);
       res.status(500).json({ message: "Failed to delete service" });
     }
   });
@@ -8067,7 +8083,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const staff = await storage.getBusinessStaff(businessId);
       res.json(staff);
     } catch (error) {
-      logger.error("Error fetching business staff:", error);
+      logRouteError('Error fetching business staff', error, req);
       res.status(500).json({ message: "Failed to fetch staff" });
     }
   });
@@ -8083,7 +8099,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(staff);
     } catch (error) {
-      logger.error("Error fetching staff member:", error);
+      logRouteError('Error fetching staff member', error, req);
       res.status(500).json({ message: "Failed to fetch staff member" });
     }
   });
@@ -8105,7 +8121,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const staff = await storage.createBusinessStaff(staffData);
       res.status(201).json(staff);
     } catch (error) {
-      logger.error("Error creating staff member:", error);
+      logRouteError('Error creating staff member', error, req);
       res.status(500).json({ message: "Failed to create staff member" });
     }
   });
@@ -8122,7 +8138,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateBusinessStaff(id, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating staff member:", error);
+      logRouteError('Error updating staff member', error, req);
       res.status(500).json({ message: "Failed to update staff member" });
     }
   });
@@ -8139,7 +8155,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBusinessStaff(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting staff member:", error);
+      logRouteError('Error deleting staff member', error, req);
       res.status(500).json({ message: "Failed to delete staff member" });
     }
   });
@@ -8156,7 +8172,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const settings = await storage.getBusinessBookingSettings(businessId);
       res.json(settings || { businessId, enableBookings: false });
     } catch (error) {
-      logger.error("Error fetching booking settings:", error);
+      logRouteError('Error fetching booking settings', error, req);
       res.status(500).json({ message: "Failed to fetch booking settings" });
     }
   });
@@ -8173,7 +8189,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const settings = await storage.upsertBusinessBookingSettings(businessId, req.body);
       res.json(settings);
     } catch (error) {
-      logger.error("Error updating booking settings:", error);
+      logRouteError('Error updating booking settings', error, req);
       res.status(500).json({ message: "Failed to update booking settings" });
     }
   });
@@ -8198,7 +8214,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const tickets = await storage.getSupportTickets(status as string);
       res.json(tickets);
     } catch (error) {
-      logger.error("Error fetching support tickets:", error);
+      logRouteError('Error fetching support tickets', error, req);
       res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
@@ -8213,7 +8229,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const tickets = await storage.getSupportTicketsByUser(req.user!.id);
       res.json(tickets);
     } catch (error) {
-      logger.error("Error fetching user tickets:", error);
+      logRouteError('Error fetching user tickets', error, req);
       res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
@@ -8243,7 +8259,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(ticket);
     } catch (error) {
-      logger.error("Error fetching ticket:", error);
+      logRouteError('Error fetching ticket', error, req);
       res.status(500).json({ message: "Failed to fetch ticket" });
     }
   });
@@ -8267,7 +8283,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const ticket = await storage.createSupportTicket(ticketData);
       res.status(201).json(ticket);
     } catch (error) {
-      logger.error("Error creating ticket:", error);
+      logRouteError('Error creating ticket', error, req);
       res.status(500).json({ message: "Failed to create ticket" });
     }
   });
@@ -8295,7 +8311,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateSupportTicketStatus(id, status);
       res.json(updated);
     } catch (error) {
-      logger.error("Error updating ticket status:", error);
+      logRouteError('Error updating ticket status', error, req);
       res.status(500).json({ message: "Failed to update ticket status" });
     }
   });
@@ -8312,7 +8328,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteSupportTicket(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting ticket:", error);
+      logRouteError('Error deleting ticket', error, req);
       res.status(500).json({ message: "Failed to delete ticket" });
     }
   });
@@ -8352,7 +8368,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(messages);
     } catch (error) {
-      logger.error("Error fetching chat messages:", error);
+      logRouteError('Error fetching chat messages', error, req);
       res.status(500).json({ message: "Failed to fetch messages" });
     }
   });
@@ -8401,7 +8417,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.status(201).json(message);
     } catch (error) {
-      logger.error("Error sending chat message:", error);
+      logRouteError('Error sending chat message', error, req);
       res.status(500).json({ message: "Failed to send message" });
     }
   });
@@ -8423,7 +8439,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const articles = await storage.getKnowledgeBaseArticles(category as string, true);
       res.json(articles);
     } catch (error) {
-      logger.error("Error fetching knowledge base articles:", error);
+      logRouteError('Error fetching knowledge base articles', error, req);
       res.status(500).json({ message: "Failed to fetch articles" });
     }
   });
@@ -8439,7 +8455,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const articles = await storage.getKnowledgeBaseArticles(category as string, false);
       res.json(articles);
     } catch (error) {
-      logger.error("Error fetching all articles:", error);
+      logRouteError('Error fetching all articles', error, req);
       res.status(500).json({ message: "Failed to fetch articles" });
     }
   });
@@ -8460,7 +8476,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(article);
     } catch (error) {
-      logger.error("Error fetching article:", error);
+      logRouteError('Error fetching article', error, req);
       res.status(500).json({ message: "Failed to fetch article" });
     }
   });
@@ -8480,7 +8496,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const article = await storage.createKnowledgeBaseArticle(articleData);
       res.status(201).json(article);
     } catch (error) {
-      logger.error("Error creating article:", error);
+      logRouteError('Error creating article', error, req);
       res.status(500).json({ message: "Failed to create article" });
     }
   });
@@ -8497,7 +8513,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteKnowledgeBaseArticle(id);
       res.status(204).send();
     } catch (error) {
-      logger.error("Error deleting article:", error);
+      logRouteError('Error deleting article', error, req);
       res.status(500).json({ message: "Failed to delete article" });
     }
   });
@@ -8516,7 +8532,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.markArticleHelpful(id, helpful);
       res.json({ success: true });
     } catch (error) {
-      logger.error("Error rating article:", error);
+      logRouteError('Error rating article', error, req);
       res.status(500).json({ message: "Failed to rate article" });
     }
   });
@@ -8910,7 +8926,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           shortfall: totalAmount - parseFloat(balance)
         });
       }
-      logger.error('Error creating order:', error);
+      logRouteError('Error creating order', error, req);
       res.status(500).json({ error: 'Failed to create order' });
     }
   });
@@ -8940,7 +8956,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         paymentMethod: 'wallet'
       });
     } catch (error) {
-      logger.error('Error checking wallet balance for order:', error);
+      logRouteError('Error checking wallet balance for order', error, req);
       res.status(500).json({ error: 'Failed to check wallet balance' });
     }
   });
@@ -9032,7 +9048,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           error: `Insufficient wallet balance. You need $${parseFloat(needed).toFixed(2)} but have $${parseFloat(balance).toFixed(2)} available. Please top up your wallet.`
         });
       }
-      logger.error('Error confirming order payment:', error);
+      logRouteError('Error confirming order payment', error, req);
       res.status(500).json({ error: 'Failed to process payment' });
     } finally {
       releasePaymentLock(lockKey);
@@ -9110,7 +9126,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ order });
     } catch (error) {
-      logger.error('Error joining group order:', error);
+      logRouteError('Error joining group order', error, req);
       res.status(500).json({ error: 'Failed to join group order' });
     }
   });
@@ -9135,7 +9151,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         spotsRemaining: mainOrder.maxGroupSize - members.length
       });
     } catch (error) {
-      logger.error('Error fetching group order:', error);
+      logRouteError('Error fetching group order', error, req);
       res.status(500).json({ error: 'Failed to fetch group order details' });
     }
   });
@@ -9146,7 +9162,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orders = await storage.getUserOrders(req.user!.id);
       res.json(orders);
     } catch (error) {
-      logger.error('Error fetching user orders:', error);
+      logRouteError('Error fetching user orders', error, req);
       res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
@@ -9157,7 +9173,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orders = await storage.getUserOrders(req.user!.id);
       res.json(orders);
     } catch (error) {
-      logger.error('Error fetching user orders:', error);
+      logRouteError('Error fetching user orders', error, req);
       res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
@@ -9181,7 +9197,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const messages = await storage.getMessagesByOrder(orderId);
       res.json(messages);
     } catch (error) {
-      logger.error('Error fetching order messages:', error);
+      logRouteError('Error fetching order messages', error, req);
       res.status(500).json({ error: 'Failed to fetch order messages' });
     }
   });
@@ -9194,7 +9210,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const unreadOrderMessages = messages.filter(m => m.orderId && !m.isRead);
       res.json(unreadOrderMessages);
     } catch (error) {
-      logger.error('Error fetching unread order notifications:', error);
+      logRouteError('Error fetching unread order notifications', error, req);
       res.status(500).json({ error: 'Failed to fetch notifications' });
     }
   });
@@ -9216,7 +9232,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.markMessageAsRead(messageId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Error marking message as read:', error);
+      logRouteError('Error marking message as read', error, req);
       res.status(500).json({ error: 'Failed to mark message as read' });
     }
   });
@@ -9237,7 +9253,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orders = await storage.getOrdersByBusinessId(businessId);
       res.json(orders);
     } catch (error) {
-      logger.error('Error fetching business orders:', error);
+      logRouteError('Error fetching business orders', error, req);
       res.status(500).json({ error: 'Failed to fetch business orders' });
     }
   });
@@ -9278,7 +9294,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true, message });
     } catch (error) {
-      logger.error('Error sending order message:', error);
+      logRouteError('Error sending order message', error, req);
       res.status(500).json({ error: 'Failed to send message' });
     }
   });
@@ -9316,7 +9332,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         stats
       });
     } catch (error) {
-      logger.error('Error fetching dashboard overview:', error);
+      logRouteError('Error fetching dashboard overview', error, req);
       res.status(500).json({ error: 'Failed to fetch dashboard data' });
     }
   });
@@ -9328,7 +9344,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const items = await storage.getTradingItems(userId);
       res.json(items);
     } catch (error) {
-      logger.error('Error fetching trading items:', error);
+      logRouteError('Error fetching trading items', error, req);
       res.status(500).json({ error: 'Failed to fetch trading items' });
     }
   });
@@ -9339,7 +9355,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const items = await storage.getTradingItems(userId);
       res.json(items);
     } catch (error) {
-      logger.error('Error fetching user trading items:', error);
+      logRouteError('Error fetching user trading items', error, req);
       res.status(500).json({ error: 'Failed to fetch trading items' });
     }
   });
@@ -9355,7 +9371,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.incrementTradingItemViews(id);
       res.json(item);
     } catch (error) {
-      logger.error('Error fetching trading item:', error);
+      logRouteError('Error fetching trading item', error, req);
       res.status(500).json({ error: 'Failed to fetch trading item' });
     }
   });
@@ -9385,7 +9401,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(newItem);
     } catch (error) {
-      logger.error('Error creating trading item:', error);
+      logRouteError('Error creating trading item', error, req);
       res.status(500).json({ error: 'Failed to create trading item' });
     }
   });
@@ -9422,7 +9438,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error) {
-      logger.error('Error updating trading item:', error);
+      logRouteError('Error updating trading item', error, req);
       res.status(500).json({ error: 'Failed to update trading item' });
     }
   });
@@ -9445,7 +9461,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteTradingItem(id);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Error deleting trading item:', error);
+      logRouteError('Error deleting trading item', error, req);
       res.status(500).json({ error: 'Failed to delete trading item' });
     }
   });
@@ -9463,7 +9479,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.incrementTradingItemInterest(id);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Error expressing interest:', error);
+      logRouteError('Error expressing interest', error, req);
       res.status(500).json({ error: 'Failed to express interest' });
     }
   });
@@ -9480,7 +9496,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         requests: userBookings.filter((b: any) => b.status === 'PENDING')
       });
     } catch (error) {
-      logger.error('Error fetching rental listings:', error);
+      logRouteError('Error fetching rental listings', error, req);
       res.status(500).json({ error: 'Failed to fetch rental listings' });
     }
   });
@@ -9546,7 +9562,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(enrichedBookings);
     } catch (error) {
-      logger.error('Error fetching bookings:', error);
+      logRouteError('Error fetching bookings', error, req);
       res.status(500).json({ error: 'Failed to fetch bookings' });
     }
   });
@@ -9570,7 +9586,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const challenges = await storage.getChallengesByBusiness(businessId);
       res.json(challenges);
     } catch (error) {
-      logger.error('Error fetching business challenges:', error);
+      logRouteError('Error fetching business challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch business challenges' });
     }
   });
@@ -9627,7 +9643,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json({ ...challenge, steps });
     } catch (error) {
-      logger.error('Error creating business challenge:', error);
+      logRouteError('Error creating business challenge', error, req);
       res.status(500).json({ error: 'Failed to create challenge' });
     }
   });
@@ -9673,7 +9689,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedParticipants);
     } catch (error) {
-      logger.error('Error fetching challenge participants:', error);
+      logRouteError('Error fetching challenge participants', error, req);
       res.status(500).json({ error: 'Failed to fetch participants' });
     }
   });
@@ -9684,7 +9700,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const challenges = await storage.getChallenges('ACTIVE');
       res.json(challenges);
     } catch (error) {
-      logger.error('Error fetching active challenges:', error);
+      logRouteError('Error fetching active challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch challenges' });
     }
   });
@@ -9705,7 +9721,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(enhancedParticipations);
     } catch (error) {
-      logger.error('Error fetching user challenges:', error);
+      logRouteError('Error fetching user challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch your challenges' });
     }
   });
@@ -9719,7 +9735,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(challenges);
     } catch (error) {
-      logger.error('Error fetching challenges:', error);
+      logRouteError('Error fetching challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch challenges' });
     }
   });
@@ -9734,7 +9750,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(challenge);
     } catch (error) {
-      logger.error('Error fetching challenge:', error);
+      logRouteError('Error fetching challenge', error, req);
       res.status(500).json({ error: 'Failed to fetch challenge' });
     }
   });
@@ -9751,7 +9767,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const challenge = await storage.createChallenge(req.body);
       res.status(201).json(challenge);
     } catch (error) {
-      logger.error('Error creating challenge:', error);
+      logRouteError('Error creating challenge', error, req);
       res.status(500).json({ error: 'Failed to create challenge' });
     }
   });
@@ -9763,7 +9779,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const notifications = await db.select().from(userNotifications).where(eq(userNotifications.userId, userId));
       res.json(notifications);
     } catch (error) {
-      logger.error('Error fetching notifications:', error);
+      logRouteError('Error fetching notifications', error, req);
       res.status(500).json({ error: 'Failed to fetch notifications' });
     }
   });
@@ -9777,7 +9793,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await db.update(userNotifications).set({ isRead: true }).where(and(eq(userNotifications.id, notificationId), eq(userNotifications.userId, userId)));
       res.json({ success: true });
     } catch (error) {
-      logger.error('Error marking notification as read:', error);
+      logRouteError('Error marking notification as read', error, req);
       res.status(500).json({ error: 'Failed to mark notification as read' });
     }
   });
@@ -9832,7 +9848,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(formattedMessages);
     } catch (error) {
-      logger.error('Error fetching messages:', error);
+      logRouteError('Error fetching messages', error, req);
       res.status(500).json({ error: 'Failed to fetch messages' });
     }
   });
@@ -9858,7 +9874,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true, message: newMessage });
     } catch (error) {
-      logger.error('Error sending message:', error);
+      logRouteError('Error sending message', error, req);
       res.status(500).json({ error: 'Failed to send message' });
     }
   });
@@ -9874,7 +9890,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true });
     } catch (error) {
-      logger.error('Error marking message as read:', error);
+      logRouteError('Error marking message as read', error, req);
       res.status(500).json({ error: 'Failed to mark message as read' });
     }
   });
@@ -9900,7 +9916,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const analytics = await storage.getPlatformAnalytics(start, end);
       res.json(analytics);
     } catch (error) {
-      logger.error('Error fetching platform analytics:', error);
+      logRouteError('Error fetching platform analytics', error, req);
       res.status(500).json({ error: 'Failed to fetch platform analytics' });
     }
   });
@@ -9923,7 +9939,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getBestsellersReport(start, end);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating bestsellers report:', error);
+      logRouteError('Error generating bestsellers report', error, req);
       res.status(500).json({ error: 'Failed to generate bestsellers report' });
     }
   });
@@ -9940,7 +9956,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getTrendingProductsReport(itemLimit);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating trending products report:', error);
+      logRouteError('Error generating trending products report', error, req);
       res.status(500).json({ error: 'Failed to generate trending products report' });
     }
   });
@@ -9968,7 +9984,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getMerchantPerformanceReport(start, end, merchantLimit);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating merchant performance report:', error);
+      logRouteError('Error generating merchant performance report', error, req);
       res.status(500).json({ error: 'Failed to generate merchant performance report' });
     }
   });
@@ -9993,7 +10009,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const analytics = await storage.getPaymentAnalytics(start, end);
       res.json(analytics);
     } catch (error) {
-      logger.error('Error fetching payment analytics:', error);
+      logRouteError('Error fetching payment analytics', error, req);
       res.status(500).json({ error: 'Failed to fetch payment analytics' });
     }
   });
@@ -10003,7 +10019,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getPaymentMethodBreakdown();
       res.json(report);
     } catch (error) {
-      logger.error('Error generating payment method breakdown:', error);
+      logRouteError('Error generating payment method breakdown', error, req);
       res.status(500).json({ error: 'Failed to generate payment method breakdown' });
     }
   });
@@ -10025,7 +10041,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getSubscriptionRevenue(yearValue);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating subscription revenue report:', error);
+      logRouteError('Error generating subscription revenue report', error, req);
       res.status(500).json({ error: 'Failed to generate subscription revenue report' });
     }
   });
@@ -10048,7 +10064,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getTransactionReport(start, end);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating transaction report:', error);
+      logRouteError('Error generating transaction report', error, req);
       res.status(500).json({ error: 'Failed to generate transaction report' });
     }
   });
@@ -10074,7 +10090,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.status(200).json({ message: "Account deletion process initiated" });
     });
   } catch (error) {
-    logger.error("Error initiating account deletion:", error);
+    logRouteError('Error initiating account deletion', error, req);
     res.status(500).json({ message: "Failed to initiate account deletion" });
   }
 });
@@ -10109,7 +10125,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(participation);
     } catch (error) {
-      logger.error("Error joining challenge:", error);
+      logRouteError('Error joining challenge', error, req);
       res.status(500).json({ message: "Failed to join challenge" });
     }
   });
@@ -10131,7 +10147,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: "Successfully left the challenge" });
     } catch (error) {
-      logger.error("Error leaving challenge:", error);
+      logRouteError('Error leaving challenge', error, req);
       res.status(500).json({ message: "Failed to leave challenge" });
     }
   });
@@ -10172,7 +10188,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: "Successfully joined the challenge", participation });
     } catch (error) {
-      logger.error("Error joining challenge:", error);
+      logRouteError('Error joining challenge', error, req);
       res.status(500).json({ message: "Failed to join challenge" });
     }
   });
@@ -10231,7 +10247,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         progress 
       });
     } catch (error) {
-      logger.error("Error completing challenge step:", error);
+      logRouteError('Error completing challenge step', error, req);
       res.status(500).json({ message: "Failed to complete step" });
     }
   });
@@ -10247,7 +10263,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(challenge.steps || []);
     } catch (error) {
-      logger.error("Error fetching challenge steps:", error);
+      logRouteError('Error fetching challenge steps', error, req);
       res.status(500).json({ message: "Failed to fetch challenge steps" });
     }
   });
@@ -10265,7 +10281,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const participation = await storage.getChallengeParticipation(challengeId, userId);
       res.json(participation || { challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
     } catch (error) {
-      logger.error("Error fetching challenge progress:", error);
+      logRouteError('Error fetching challenge progress', error, req);
       res.status(500).json({ message: "Failed to fetch progress" });
     }
   });
@@ -10309,7 +10325,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, url });
     } catch (error) {
-      logger.error("Error uploading profile picture:", error);
+      logRouteError('Error uploading profile picture', error, req);
       res.status(500).json({ message: "Failed to upload profile picture" });
     }
   });
@@ -10357,7 +10373,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, url });
     } catch (error) {
-      logger.error("Error uploading profile image:", error);
+      logRouteError('Error uploading profile image', error, req);
       res.status(500).json({ message: "Failed to upload image" });
     }
   });
@@ -10608,7 +10624,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, url, gallery: updatedGallery });
     } catch (error) {
-      logger.error("Error uploading gallery photo:", error);
+      logRouteError('Error uploading gallery photo', error, req);
       res.status(500).json({ message: "Failed to upload gallery photo" });
     }
   });
@@ -10643,7 +10659,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, gallery: updatedGallery });
     } catch (error) {
-      logger.error("Error deleting gallery photo:", error);
+      logRouteError('Error deleting gallery photo', error, req);
       res.status(500).json({ message: "Failed to delete gallery photo" });
     }
   });
@@ -10709,7 +10725,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await storage.getDisputeReport(start, end);
       res.json(report);
     } catch (error) {
-      logger.error('Error generating dispute report:', error);
+      logRouteError('Error generating dispute report', error, req);
       res.status(500).json({ error: 'Failed to generate dispute report' });
     }
   });
@@ -10721,7 +10737,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const createdAnalytics = await storage.createPlatformAnalytics(analytics);
       res.status(201).json(createdAnalytics);
     } catch (error) {
-      logger.error('Error creating platform analytics:', error);
+      logRouteError('Error creating platform analytics', error, req);
       res.status(500).json({ error: 'Failed to create platform analytics' });
     }
   });
@@ -10733,7 +10749,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const createdAnalytics = await storage.createPaymentAnalytics(analytics);
       res.status(201).json(createdAnalytics);
     } catch (error) {
-      logger.error('Error creating payment analytics:', error);
+      logRouteError('Error creating payment analytics', error, req);
       res.status(500).json({ error: 'Failed to create payment analytics' });
     }
   });
@@ -10760,7 +10776,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const sellableItems = (items || []).filter((item: any) => item.sellable === true && (item.currentStock || 0) > 0);
         res.json(sellableItems);
       } catch (error) {
-        logger.error('Error fetching sellable items:', error);
+        logRouteError('Error fetching sellable items', error, req);
         res.status(500).json({ error: 'Failed to fetch sellable items' });
       }
     }
@@ -10855,7 +10871,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         await storage.updateInventoryItem(itemId, { currentStock: newStock });
         res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
       } catch (error) {
-        logger.error('Error decrementing stock:', error);
+        logRouteError('Error decrementing stock', error, req);
         res.status(500).json({ error: 'Failed to decrement stock' });
       }
     }
@@ -10884,7 +10900,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
         res.json({ imageUrl: fileUrl });
       } catch (error) {
-        logger.error('Error uploading inventory photo:', error);
+        logRouteError('Error uploading inventory photo', error, req);
         res.status(500).json({ error: 'Failed to upload photo' });
       }
     }
@@ -10902,7 +10918,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const products = await db.select().from(productsTable).where(and(eq(productsTable.businessId, businessId), eq(productsTable.isActive, true)));
       res.json(products);
     } catch (error) {
-      logger.error("Error fetching business products:", error);
+      logRouteError('Error fetching business products', error, req);
       res.status(500).json({ error: "Failed to fetch products" });
     }
   });
@@ -11011,7 +11027,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(enrichedBookings);
     } catch (error) {
-      logger.error('Error fetching business bookings:', error);
+      logRouteError('Error fetching business bookings', error, req);
       res.status(500).json({ error: 'Failed to fetch bookings' });
     }
   });
@@ -11024,7 +11040,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const bookings = await storage.getBookingsByCustomer(customerId);
       res.json(bookings);
     } catch (error) {
-      logger.error('Error fetching customer bookings:', error);
+      logRouteError('Error fetching customer bookings', error, req);
       res.status(500).json({ error: 'Failed to fetch customer bookings' });
     }
   });
@@ -11059,7 +11075,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const booking = await storage.updateBookingStatus(id, status);
       res.json(booking);
     } catch (error) {
-      logger.error('Error updating booking status:', error);
+      logRouteError('Error updating booking status', error, req);
       res.status(500).json({ error: 'Failed to update booking status' });
     }
   });
@@ -11117,7 +11133,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(mealItems);
     } catch (error) {
-      logger.error('Error fetching budget menu items:', error);
+      logRouteError('Error fetching budget menu items', error, req);
       res.status(500).json({ error: 'Failed to fetch budget menu items' });
     }
   });
@@ -11202,7 +11218,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(menuItemsWithTags);
     } catch (error) {
-      logger.error('Error fetching menu items:', error);
+      logRouteError('Error fetching menu items', error, req);
       res.status(500).json({ error: 'Failed to fetch menu items' });
     }
   });
@@ -11219,7 +11235,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const methods = await storage.getPaymentMethodsByUser(userId);
       res.json(methods);
     } catch (error) {
-      logger.error('Get payment methods error:', error);
+      logRouteError('Get payment methods error', error, req);
       res.status(500).json({ error: 'Failed to fetch payment methods' });
     }
   });
@@ -11250,7 +11266,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.status(201).json(newMethod);
     } catch (error) {
-      logger.error('Create payment method error:', error);
+      logRouteError('Create payment method error', error, req);
       res.status(500).json({ error: 'Failed to add payment method' });
     }
   });
@@ -11267,7 +11283,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.setDefaultPaymentMethod(methodId, userId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Set default payment method error:', error);
+      logRouteError('Set default payment method error', error, req);
       res.status(500).json({ error: 'Failed to set default payment method' });
     }
   });
@@ -11289,7 +11305,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deletePaymentMethod(methodId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Delete payment method error:', error);
+      logRouteError('Delete payment method error', error, req);
       res.status(500).json({ error: 'Failed to delete payment method' });
     }
   });
@@ -11306,7 +11322,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const carts = await storage.getSavedCartsByUser(userId);
       res.json(carts);
     } catch (error) {
-      logger.error('Get saved carts error:', error);
+      logRouteError('Get saved carts error', error, req);
       res.status(500).json({ error: 'Failed to fetch saved carts' });
     }
   });
@@ -11330,7 +11346,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.status(201).json(savedCart);
     } catch (error) {
-      logger.error('Create saved cart error:', error);
+      logRouteError('Create saved cart error', error, req);
       res.status(500).json({ error: 'Failed to save cart' });
     }
   });
@@ -11353,7 +11369,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(cart);
     } catch (error) {
-      logger.error('Get saved cart error:', error);
+      logRouteError('Get saved cart error', error, req);
       res.status(500).json({ error: 'Failed to fetch saved cart' });
     }
   });
@@ -11378,7 +11394,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateSavedCart(cartId, { name, items });
       res.json(updated);
     } catch (error) {
-      logger.error('Update saved cart error:', error);
+      logRouteError('Update saved cart error', error, req);
       res.status(500).json({ error: 'Failed to update saved cart' });
     }
   });
@@ -11402,7 +11418,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteSavedCart(cartId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Delete saved cart error:', error);
+      logRouteError('Delete saved cart error', error, req);
       res.status(500).json({ error: 'Failed to delete saved cart' });
     }
   });
@@ -11419,7 +11435,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const addrs = await storage.getAddressesByUser(userId);
       res.json(addrs);
     } catch (error) {
-      logger.error('Get addresses error:', error);
+      logRouteError('Get addresses error', error, req);
       res.status(500).json({ error: 'Failed to fetch addresses' });
     }
   });
@@ -11453,7 +11469,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.status(201).json(newAddr);
     } catch (error) {
-      logger.error('Create address error:', error);
+      logRouteError('Create address error', error, req);
       res.status(500).json({ error: 'Failed to add address' });
     }
   });
@@ -11475,7 +11491,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateAddress(addrId, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error('Update address error:', error);
+      logRouteError('Update address error', error, req);
       res.status(500).json({ error: 'Failed to update address' });
     }
   });
@@ -11492,7 +11508,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.setDefaultAddress(addrId, userId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Set default address error:', error);
+      logRouteError('Set default address error', error, req);
       res.status(500).json({ error: 'Failed to set default address' });
     }
   });
@@ -11514,7 +11530,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteAddress(addrId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Delete address error:', error);
+      logRouteError('Delete address error', error, req);
       res.status(500).json({ error: 'Failed to delete address' });
     }
   });
@@ -11531,7 +11547,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const items = await storage.getShoppingCartByUser(userId);
       res.json(items);
     } catch (error) {
-      logger.error('Get cart error:', error);
+      logRouteError('Get cart error', error, req);
       res.status(500).json({ error: 'Failed to fetch cart' });
     }
   });
@@ -11549,7 +11565,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.json(item);
     } catch (error) {
-      logger.error('Add to cart error:', error);
+      logRouteError('Add to cart error', error, req);
       res.status(500).json({ error: 'Failed to add item to cart' });
     }
   });
@@ -11572,7 +11588,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateCartItem(itemId, req.body);
       res.json(updated);
     } catch (error) {
-      logger.error('Update cart error:', error);
+      logRouteError('Update cart error', error, req);
       res.status(500).json({ error: 'Failed to update cart item' });
     }
   });
@@ -11595,7 +11611,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.removeFromCart(itemId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Remove from cart error:', error);
+      logRouteError('Remove from cart error', error, req);
       res.status(500).json({ error: 'Failed to remove item from cart' });
     }
   });
@@ -11610,7 +11626,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.clearCart(userId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Clear cart error:', error);
+      logRouteError('Clear cart error', error, req);
       res.status(500).json({ error: 'Failed to clear cart' });
     }
   });
@@ -11627,7 +11643,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const savedEventsList = await storage.getSavedEventsByUser(userId);
       res.json(savedEventsList);
     } catch (error) {
-      logger.error('Get saved events error:', error);
+      logRouteError('Get saved events error', error, req);
       res.status(500).json({ error: 'Failed to fetch saved events' });
     }
   });
@@ -11659,7 +11675,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.json(savedEvent);
     } catch (error) {
-      logger.error('Save event error:', error);
+      logRouteError('Save event error', error, req);
       res.status(500).json({ error: 'Failed to save event' });
     }
   });
@@ -11676,7 +11692,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteSavedEvent(userId, eventId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Delete saved event error:', error);
+      logRouteError('Delete saved event error', error, req);
       res.status(500).json({ error: 'Failed to remove saved event' });
     }
   });
@@ -11704,7 +11720,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         hasAutoTopUp: !!(user as any)?.autoTopUpEnabled
       });
     } catch (error) {
-      logger.error('Get wallet balance error:', error);
+      logRouteError('Get wallet balance error', error, req);
       res.status(500).json({ error: 'Failed to get wallet balance' });
     }
   });
@@ -11736,7 +11752,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(walletData);
     } catch (error) {
-      logger.error('Wallet balance error:', error);
+      logRouteError('Wallet balance error', error, req);
       res.status(500).json({ error: 'Failed to fetch wallet balance' });
     }
   });
@@ -11768,7 +11784,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(formattedTransactions);
     } catch (error) {
-      logger.error('Wallet transactions error:', error);
+      logRouteError('Wallet transactions error', error, req);
       res.status(500).json({ error: 'Failed to fetch wallet transactions' });
     }
   });
@@ -11884,7 +11900,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         timestamp: new Date()
       });
     } catch (error) {
-      logger.error('Wallet top-up card error:', error);
+      logRouteError('Wallet top-up card error', error, req);
       res.status(500).json({ error: 'Failed to process card top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -11949,7 +11965,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         transactionId: sentooResponse.transactionId
       });
     } catch (error) {
-      logger.error('Wallet top-up bank error:', error);
+      logRouteError('Wallet top-up bank error', error, req);
       res.status(500).json({ error: 'Failed to initiate bank top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -12090,7 +12106,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.sendStatus(200);
     } catch (error) {
-      logger.error('Sentoo webhook error:', error);
+      logRouteError('Sentoo webhook error', error, req);
       res.sendStatus(500);
     }
   });
@@ -12152,7 +12168,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ status: sentooStatus.status || 'Pending', configured: true });
     } catch (error) {
-      logger.error('Error checking bank payment status:', error);
+      logRouteError('Error checking bank payment status', error, req);
       res.status(500).json({ error: 'Failed to check payment status' });
     }
   });
@@ -12224,7 +12240,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(transaction);
     } catch (error) {
-      logger.error('Wallet top-up error:', error);
+      logRouteError('Wallet top-up error', error, req);
       res.status(500).json({ error: 'Failed to process top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -12292,7 +12308,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         status: 'COMPLETED'
       });
     } catch (error) {
-      logger.error('Wallet withdrawal error:', error);
+      logRouteError('Wallet withdrawal error', error, req);
       res.status(500).json({ error: 'Failed to process withdrawal' });
     }
   });
@@ -12459,7 +12475,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: 'Gift request sent successfully. Funds will be deducted when recipient accepts.'
       });
     } catch (error) {
-      logger.error('Error sending gift:', error);
+      logRouteError('Error sending gift', error, req);
       res.status(500).json({ error: 'Failed to send gift' });
     }
   });
@@ -12524,7 +12540,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: 'Gift accepted successfully'
       });
     } catch (error) {
-      logger.error('Error accepting gift:', error);
+      logRouteError('Error accepting gift', error, req);
       res.status(500).json({ error: 'Failed to accept gift' });
     }
   });
@@ -12616,7 +12632,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(response);
     } catch (error) {
-      logger.error('Payment processing error:', error);
+      logRouteError('Payment processing error', error, req);
       res.status(500).json({ error: 'Failed to process payment' });
     }
   });
@@ -12769,7 +12785,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedOrder);
     } catch (error: any) {
-      logger.error('Failed to update order status:', error);
+      logRouteError('Failed to update order status', error, req);
       res.status(500).json({ error: error.message || 'Failed to update order status' });
     }
   });
@@ -12796,7 +12812,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedOrder[0]);
     } catch (error: any) {
-      logger.error('Failed to submit order rating:', error);
+      logRouteError('Failed to submit order rating', error, req);
       res.status(500).json({ error: error.message || 'Failed to submit rating' });
     }
   });
@@ -12868,7 +12884,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await sendEmail(email, `Your Receipt from ${businessName} – Order ${orderNumber}`, emailHtml);
       res.json({ success: true, message: 'Receipt sent successfully' });
     } catch (error: any) {
-      logger.error('Failed to send receipt email:', error);
+      logRouteError('Failed to send receipt email', error, req);
       res.status(500).json({ error: error.message || 'Failed to send receipt' });
     }
   });
@@ -12928,7 +12944,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedOrder);
     } catch (error: any) {
-      logger.error('Failed to update order:', error);
+      logRouteError('Failed to update order', error, req);
       res.status(500).json({ error: error.message || 'Failed to update order' });
     }
   });
@@ -13004,7 +13020,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedOrder);
     } catch (error: any) {
-      logger.error('Failed to modify order items:', error);
+      logRouteError('Failed to modify order items', error, req);
       res.status(500).json({ error: error.message || 'Failed to modify order items' });
     }
   });
@@ -13025,7 +13041,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(tables);
     } catch (error: any) {
-      logger.error('Failed to fetch floor plan tables:', error);
+      logRouteError('Failed to fetch floor plan tables', error, req);
       res.status(500).json({ error: error.message || 'Failed to fetch tables' });
     }
   });
@@ -13052,7 +13068,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(updatedTable);
     } catch (error: any) {
-      logger.error('Failed to update table section:', error);
+      logRouteError('Failed to update table section', error, req);
       res.status(500).json({ error: error.message || 'Failed to update table section' });
     }
   });
@@ -13071,7 +13087,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Failed to delete floor plan table:', error);
+      logRouteError('Failed to delete floor plan table', error, req);
       res.status(500).json({ error: error.message || 'Failed to delete table' });
     }
   });
@@ -13135,7 +13151,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(results);
     } catch (error: any) {
-      logger.error('Failed to save floor plan tables:', error);
+      logRouteError('Failed to save floor plan tables', error, req);
       res.status(500).json({ error: error.message || 'Failed to save tables' });
     }
   });
@@ -13242,7 +13258,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         })
       });
     } catch (error) {
-      logger.error('Gift initiate error:', error);
+      logRouteError('Gift initiate error', error, req);
       res.status(500).json({ error: 'Failed to initiate gift order' });
     }
   });
@@ -13286,7 +13302,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         friends
       });
     } catch (error) {
-      logger.error('Gift claim error:', error);
+      logRouteError('Gift claim error', error, req);
       res.status(500).json({ error: 'Failed to claim gift order' });
     }
   });
@@ -13382,7 +13398,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         expiresAt
       });
     } catch (error) {
-      logger.error('Gift confirm error:', error);
+      logRouteError('Gift confirm error', error, req);
       res.status(500).json({ error: 'Failed to confirm gift' });
     }
   });
@@ -13477,7 +13493,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         res.json({ success: true, status: 'REJECTED' });
       }
     } catch (error) {
-      logger.error('Gift respond error:', error);
+      logRouteError('Gift respond error', error, req);
       res.status(500).json({ error: 'Failed to respond to gift' });
     }
   });
@@ -13493,7 +13509,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const pendingGifts = await storage.getGiftOrdersForRecipient(userId);
       res.json(pendingGifts);
     } catch (error) {
-      logger.error('Get pending gifts error:', error);
+      logRouteError('Get pending gifts error', error, req);
       res.status(500).json({ error: 'Failed to get pending gifts' });
     }
   });
@@ -13509,7 +13525,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const sentGifts = await storage.getGiftOrdersBySender(userId);
       res.json(sentGifts);
     } catch (error) {
-      logger.error('Get sent gifts error:', error);
+      logRouteError('Get sent gifts error', error, req);
       res.status(500).json({ error: 'Failed to get sent gifts' });
     }
   });
@@ -13525,7 +13541,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const notifications = await storage.getGiftNotifications(userId);
       res.json(notifications);
     } catch (error) {
-      logger.error('Get gift notifications error:', error);
+      logRouteError('Get gift notifications error', error, req);
       res.status(500).json({ error: 'Failed to get notifications' });
     }
   });
@@ -13537,7 +13553,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.markGiftNotificationAsRead(parseInt(id));
       res.json(updated);
     } catch (error) {
-      logger.error('Mark notification read error:', error);
+      logRouteError('Mark notification read error', error, req);
       res.status(500).json({ error: 'Failed to update notification' });
     }
   });
@@ -13554,7 +13570,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const friends = await storage.getUserFriends(userId);
       res.json(friends);
     } catch (error) {
-      logger.error('Get friends error:', error);
+      logRouteError('Get friends error', error, req);
       res.status(500).json({ error: 'Failed to get friends list' });
     }
   });
@@ -13570,7 +13586,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const pendingRequests = await storage.getPendingFriendRequests(userId);
       res.json(pendingRequests);
     } catch (error) {
-      logger.error('Get pending friend requests error:', error);
+      logRouteError('Get pending friend requests error', error, req);
       res.status(500).json({ error: 'Failed to get pending friend requests' });
     }
   });
@@ -13586,7 +13602,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const sentRequests = await storage.getSentFriendRequests(userId);
       res.json(sentRequests);
     } catch (error) {
-      logger.error('Get sent friend requests error:', error);
+      logRouteError('Get sent friend requests error', error, req);
       res.status(500).json({ error: 'Failed to get sent friend requests' });
     }
   });
@@ -13602,7 +13618,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const gifts = await storage.getFriendGiftsByReceiver(userId);
       res.json(gifts);
     } catch (error) {
-      logger.error('Get friend gifts error:', error);
+      logRouteError('Get friend gifts error', error, req);
       res.status(500).json({ error: 'Failed to get friend gifts' });
     }
   });
@@ -13656,7 +13672,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, friendship });
     } catch (error) {
-      logger.error('Send friend request error:', error);
+      logRouteError('Send friend request error', error, req);
       res.status(500).json({ error: 'Failed to send friend request' });
     }
   });
@@ -13704,7 +13720,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, friendship: updated });
     } catch (error) {
-      logger.error('Accept friend request error:', error);
+      logRouteError('Accept friend request error', error, req);
       res.status(500).json({ error: 'Failed to accept friend request' });
     }
   });
@@ -13734,7 +13750,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.updateFriendshipStatus(requestId, 'DECLINED');
       res.json({ success: true });
     } catch (error) {
-      logger.error('Decline friend request error:', error);
+      logRouteError('Decline friend request error', error, req);
       res.status(500).json({ error: 'Failed to decline friend request' });
     }
   });
@@ -13752,7 +13768,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.removeFriendship(userId, friendId);
       res.json({ success: true });
     } catch (error) {
-      logger.error('Remove friend error:', error);
+      logRouteError('Remove friend error', error, req);
       res.status(500).json({ error: 'Failed to remove friend' });
     }
   });
@@ -13782,7 +13798,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true });
     } catch (error) {
-      logger.error('Block user error:', error);
+      logRouteError('Block user error', error, req);
       res.status(500).json({ error: 'Failed to block user' });
     }
   });
@@ -13840,7 +13856,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, gift });
     } catch (error) {
-      logger.error('Send gift error:', error);
+      logRouteError('Send gift error', error, req);
       res.status(500).json({ error: 'Failed to send gift' });
     }
   });
@@ -13852,7 +13868,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const gifts = await storage.getGiftOrdersByBusiness(parseInt(businessId));
       res.json(gifts);
     } catch (error) {
-      logger.error('Get business gifts error:', error);
+      logRouteError('Get business gifts error', error, req);
       res.status(500).json({ error: 'Failed to get gift orders' });
     }
   });
@@ -13887,7 +13903,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, processedCount });
     } catch (error) {
-      logger.error('Expire gifts error:', error);
+      logRouteError('Expire gifts error', error, req);
       res.status(500).json({ error: 'Failed to expire stale gifts' });
     }
   });
@@ -13964,7 +13980,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }));
       res.json(ranked);
     } catch (error) {
-      logger.error('Error fetching leaderboard:', error);
+      logRouteError('Error fetching leaderboard', error, req);
       res.status(500).json({ error: 'Failed to fetch leaderboard' });
     }
   });
@@ -13997,7 +14013,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.updateBusiness(businessId, { businessPin: newPin } as any);
       res.json({ success: true, message: 'Business PIN reset successfully' });
     } catch (error) {
-      logger.error('Error resetting business PIN:', error);
+      logRouteError('Error resetting business PIN', error, req);
       res.status(500).json({ error: 'Failed to reset business PIN' });
     }
   });
@@ -14130,7 +14146,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           ws.send(JSON.stringify({ type: 'pong', data }));
         }
       } catch (error) {
-        logger.error('Error processing WebSocket message:', error);
+        logRouteError('Error processing WebSocket message', error, req);
       }
     });
 
@@ -14201,7 +14217,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         console.log(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
       }
     } catch (error) {
-      logger.error('[Gift Expiration Job] Error:', error);
+      logRouteError('[Gift Expiration Job] Error', error, req);
     }
   };
 
@@ -14219,7 +14235,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await runFullMigration();
       logger.info(`[FirestoreSync] Sync complete — ${report.totalMigrated} records synced, ${report.totalErrors} errors, status: ${report.status}`);
     } catch (error) {
-      logger.error('[FirestoreSync] Background sync error:', error);
+      logRouteError('[FirestoreSync] Background sync error', error, req);
     }
   };
 
@@ -14252,7 +14268,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         logger.info(`[OrderCleanup] Cleaned up ${staleOrders.length} abandoned orders`);
       }
     } catch (error) {
-      logger.error('[OrderCleanup] Error during abandoned order cleanup:', error);
+      logRouteError('[OrderCleanup] Error during abandoned order cleanup', error, req);
     }
   };
 
@@ -14269,7 +14285,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const status = await getMigrationStatus();
       res.json(status);
     } catch (error: any) {
-      logger.error('Error getting migration status:', error);
+      logRouteError('Error getting migration status', error, req);
       res.status(500).json({ error: 'Failed to get migration status', message: error.message });
     }
   });
@@ -14285,10 +14301,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       runFullMigration().then(report => {
         logger.info('Full migration completed:', report);
       }).catch(error => {
-        logger.error('Full migration failed:', error);
+        logRouteError('Full migration failed', error, req);
       });
     } catch (error: any) {
-      logger.error('Error starting full migration:', error);
+      logRouteError('Error starting full migration', error, req);
       res.status(500).json({ error: 'Failed to start migration', message: error.message });
     }
   });
@@ -14305,7 +14321,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const result = await migrateCollection(collection);
       res.json(result);
     } catch (error: any) {
-      logger.error('Error migrating collection:', error);
+      logRouteError('Error migrating collection', error, req);
       res.status(500).json({ error: 'Failed to migrate collection', message: error.message });
     }
   });
@@ -14315,7 +14331,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const { COLLECTIONS } = await import('./migration-service');
       res.json(Object.values(COLLECTIONS));
     } catch (error: any) {
-      logger.error('Error getting collections:', error);
+      logRouteError('Error getting collections', error, req);
       res.status(500).json({ error: 'Failed to get collections' });
     }
   });
@@ -14380,7 +14396,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         lastUpdated: now.toISOString()
       });
     } catch (error: any) {
-      logger.error('Error getting revenue summary:', error);
+      logRouteError('Error getting revenue summary', error, req);
       res.status(500).json({ error: 'Failed to get revenue summary', message: error.message });
     }
   });
@@ -14435,7 +14451,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(logs);
     } catch (error: any) {
-      logger.error('Error getting migration logs:', error);
+      logRouteError('Error getting migration logs', error, req);
       res.status(500).json({ error: 'Failed to get migration logs', message: error.message });
     }
   });
@@ -14463,7 +14479,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       };
       res.json(counts);
     } catch (error: any) {
-      logger.error('Error getting source counts:', error);
+      logRouteError('Error getting source counts', error, req);
       res.status(500).json({ error: 'Failed to get source counts', message: error.message });
     }
   });
@@ -14494,7 +14510,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const results = await storage.searchBusinesses(query);
       res.json(results);
     } catch (error: any) {
-      logger.error('Error searching businesses:', error);
+      logRouteError('Error searching businesses', error, req);
       res.status(500).json({ error: 'Failed to search businesses', message: error.message });
     }
   });
@@ -14519,7 +14535,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }));
       res.json(results);
     } catch (error: any) {
-      logger.error('Error getting businesses with credits:', error);
+      logRouteError('Error getting businesses with credits', error, req);
       res.status(500).json({ error: 'Failed to get businesses', message: error.message });
     }
   });
@@ -14574,7 +14590,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         newBalance: updatedCredit?.balance || '0.00'
       });
     } catch (error: any) {
-      logger.error('Error sending credits:', error);
+      logRouteError('Error sending credits', error, req);
       res.status(500).json({ error: 'Failed to send credits', message: error.message });
     }
   });
@@ -14634,7 +14650,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         results
       });
     } catch (error: any) {
-      logger.error('Error broadcasting credits:', error);
+      logRouteError('Error broadcasting credits', error, req);
       res.status(500).json({ error: 'Failed to broadcast credits', message: error.message });
     }
   });
@@ -14691,7 +14707,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         results
       });
     } catch (error: any) {
-      logger.error('Error sending broadcast message:', error);
+      logRouteError('Error sending broadcast message', error, req);
       res.status(500).json({ error: 'Failed to send broadcast message', message: error.message });
     }
   });
@@ -14730,7 +14746,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }))
       });
     } catch (error: any) {
-      logger.error('Error fetching subscription overview:', error);
+      logRouteError('Error fetching subscription overview', error, req);
       res.status(500).json({ error: 'Failed to fetch subscription overview' });
     }
   });
@@ -14814,7 +14830,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         results
       });
     } catch (error: any) {
-      logger.error('Error sending subscription break:', error);
+      logRouteError('Error sending subscription break', error, req);
       res.status(500).json({ error: 'Failed to send subscription break' });
     }
   });
@@ -14835,7 +14851,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: `Free trial granted for ${duration} days` });
     } catch (error: any) {
-      logger.error('Error granting trial:', error);
+      logRouteError('Error granting trial', error, req);
       res.status(500).json({ error: 'Failed to grant trial' });
     }
   });
@@ -14852,7 +14868,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: 'Subscription revoked' });
     } catch (error: any) {
-      logger.error('Error revoking subscription:', error);
+      logRouteError('Error revoking subscription', error, req);
       res.status(500).json({ error: 'Failed to revoke subscription' });
     }
   });
@@ -14885,7 +14901,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enriched);
     } catch (error: any) {
-      logger.error('Error fetching billing history:', error);
+      logRouteError('Error fetching billing history', error, req);
       res.status(500).json({ error: 'Failed to fetch billing history' });
     }
   });
@@ -14934,7 +14950,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         newBalance: updatedCredit?.balance || '0.00'
       });
     } catch (error: any) {
-      logger.error('Error purchasing credits:', error);
+      logRouteError('Error purchasing credits', error, req);
       res.status(500).json({ error: 'Failed to purchase credits', message: error.message });
     }
   });
@@ -14957,7 +14973,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const campaigns = await storage.getAdCampaigns(parseInt(businessId));
       res.json(campaigns);
     } catch (error: any) {
-      logger.error('Error getting campaigns:', error);
+      logRouteError('Error getting campaigns', error, req);
       res.status(500).json({ error: 'Failed to get campaigns' });
     }
   });
@@ -14990,7 +15006,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(campaign);
     } catch (error: any) {
-      logger.error('Error creating campaign:', error);
+      logRouteError('Error creating campaign', error, req);
       res.status(500).json({ error: 'Failed to create campaign' });
     }
   });
@@ -15016,7 +15032,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updatedCampaign = await storage.updateAdCampaign(parseInt(id), updates);
       res.json(updatedCampaign);
     } catch (error: any) {
-      logger.error('Error updating campaign:', error);
+      logRouteError('Error updating campaign', error, req);
       res.status(500).json({ error: 'Failed to update campaign' });
     }
   });
@@ -15041,7 +15057,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteAdCampaign(parseInt(id));
       res.json({ success: true, message: 'Campaign deleted' });
     } catch (error: any) {
-      logger.error('Error deleting campaign:', error);
+      logRouteError('Error deleting campaign', error, req);
       res.status(500).json({ error: 'Failed to delete campaign' });
     }
   });
@@ -15065,7 +15081,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         status: campaign.status
       });
     } catch (error: any) {
-      logger.error('Error getting campaign analytics:', error);
+      logRouteError('Error getting campaign analytics', error, req);
       res.status(500).json({ error: 'Failed to get campaign analytics' });
     }
   });
@@ -15089,7 +15105,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(availability);
     } catch (error: any) {
-      logger.error('Error getting availability:', error);
+      logRouteError('Error getting availability', error, req);
       res.status(500).json({ error: 'Failed to get availability' });
     }
   });
@@ -15122,7 +15138,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(availability);
     } catch (error: any) {
-      logger.error('Error creating availability:', error);
+      logRouteError('Error creating availability', error, req);
       res.status(500).json({ error: 'Failed to create availability' });
     }
   });
@@ -15145,7 +15161,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const availability = await storage.updateBusinessAvailability(parseInt(id), updates);
       res.json(availability);
     } catch (error: any) {
-      logger.error('Error updating availability:', error);
+      logRouteError('Error updating availability', error, req);
       res.status(500).json({ error: 'Failed to update availability' });
     }
   });
@@ -15167,7 +15183,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBusinessAvailability(parseInt(id));
       res.json({ success: true, message: 'Availability slot deleted' });
     } catch (error: any) {
-      logger.error('Error deleting availability:', error);
+      logRouteError('Error deleting availability', error, req);
       res.status(500).json({ error: 'Failed to delete availability' });
     }
   });
@@ -15213,7 +15229,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, status: 'REJECTED' });
     } catch (error: any) {
-      logger.error('Error rejecting gift:', error);
+      logRouteError('Error rejecting gift', error, req);
       res.status(500).json({ error: 'Failed to reject gift' });
     }
   });
@@ -15260,7 +15276,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, request });
     } catch (error: any) {
-      logger.error('Error creating money request:', error);
+      logRouteError('Error creating money request', error, req);
       res.status(500).json({ error: 'Failed to create money request' });
     }
   });
@@ -15291,7 +15307,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json({ success: true, disputeId: dispute.id, status: 'OPEN' });
     } catch (error: any) {
-      logger.error('Error creating dispute:', error);
+      logRouteError('Error creating dispute', error, req);
       res.status(500).json({ error: 'Failed to create dispute' });
     }
   });
@@ -15308,7 +15324,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const disputes = tickets.filter(t => t.subject?.includes('Payment Dispute'));
       res.json(disputes);
     } catch (error: any) {
-      logger.error('Error getting disputes:', error);
+      logRouteError('Error getting disputes', error, req);
       res.status(500).json({ error: 'Failed to get disputes' });
     }
   });
@@ -15339,7 +15355,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.setHeader('Content-Disposition', `attachment; filename=wallet-transactions-${Date.now()}.csv`);
       res.send(csvHeader + csvRows);
     } catch (error: any) {
-      logger.error('Error exporting transactions:', error);
+      logRouteError('Error exporting transactions', error, req);
       res.status(500).json({ error: 'Failed to export transactions' });
     }
   });
@@ -15363,7 +15379,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         dayOfMonth: user.autoTopUpDay ?? 1
       });
     } catch (error: any) {
-      logger.error('Error getting auto top-up settings:', error);
+      logRouteError('Error getting auto top-up settings', error, req);
       res.status(500).json({ error: 'Failed to get auto top-up settings' });
     }
   });
@@ -15404,7 +15420,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           : 'Auto top-up disabled'
       });
     } catch (error: any) {
-      logger.error('Error saving auto top-up settings:', error);
+      logRouteError('Error saving auto top-up settings', error, req);
       res.status(500).json({ error: 'Failed to save auto top-up settings' });
     }
   });
@@ -15432,7 +15448,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessName: business.name
       });
     } catch (error: any) {
-      logger.error('Error getting vacation status:', error);
+      logRouteError('Error getting vacation status', error, req);
       res.status(500).json({ error: 'Failed to get vacation status' });
     }
   });
@@ -15462,7 +15478,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessId: business.id
       });
     } catch (error: any) {
-      logger.error('Error setting vacation mode:', error);
+      logRouteError('Error setting vacation mode', error, req);
       res.status(500).json({ error: 'Failed to set vacation mode' });
     }
   });
@@ -15501,7 +15517,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(transaction);
     } catch (error: any) {
-      logger.error('Error creating POS transaction:', error);
+      logRouteError('Error creating POS transaction', error, req);
       res.status(500).json({ error: 'Failed to create POS transaction' });
     }
   });
@@ -15517,7 +15533,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const transactions = await storage.getPosTransactionsByBusiness(parseInt(businessId));
       res.json(transactions);
     } catch (error: any) {
-      logger.error('Error fetching POS transactions:', error);
+      logRouteError('Error fetching POS transactions', error, req);
       res.status(500).json({ error: 'Failed to fetch POS transactions' });
     }
   });
@@ -15537,7 +15553,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(transaction);
     } catch (error: any) {
-      logger.error('Error fetching POS transaction:', error);
+      logRouteError('Error fetching POS transaction', error, req);
       res.status(500).json({ error: 'Failed to fetch POS transaction' });
     }
   });
@@ -15563,7 +15579,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updatePosTransactionStatus(parseInt(id), status);
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating POS transaction status:', error);
+      logRouteError('Error updating POS transaction status', error, req);
       res.status(500).json({ error: 'Failed to update POS transaction status' });
     }
   });
@@ -15590,7 +15606,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessName: business.name
       });
     } catch (error: any) {
-      logger.error('Error getting QR code:', error);
+      logRouteError('Error getting QR code', error, req);
       res.status(500).json({ error: 'Failed to get QR code' });
     }
   });
@@ -15607,7 +15623,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       });
       res.json(tickets);
     } catch (error: any) {
-      logger.error('Error getting support tickets:', error);
+      logRouteError('Error getting support tickets', error, req);
       res.status(500).json({ error: 'Failed to get tickets' });
     }
   });
@@ -15625,7 +15641,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(ticket);
     } catch (error: any) {
-      logger.error('Error assigning ticket:', error);
+      logRouteError('Error assigning ticket', error, req);
       res.status(500).json({ error: 'Failed to assign ticket' });
     }
   });
@@ -15643,7 +15659,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const ticket = await storage.updateSupportTicket(parseInt(id), { priority } as any);
       res.json(ticket);
     } catch (error: any) {
-      logger.error('Error updating ticket priority:', error);
+      logRouteError('Error updating ticket priority', error, req);
       res.status(500).json({ error: 'Failed to update priority' });
     }
   });
@@ -15654,7 +15670,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const responses = await storage.getCannedResponses();
       res.json(responses);
     } catch (error: any) {
-      logger.error('Error getting canned responses:', error);
+      logRouteError('Error getting canned responses', error, req);
       res.status(500).json({ error: 'Failed to get canned responses' });
     }
   });
@@ -15676,7 +15692,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(response);
     } catch (error: any) {
-      logger.error('Error creating canned response:', error);
+      logRouteError('Error creating canned response', error, req);
       res.status(500).json({ error: 'Failed to create canned response' });
     }
   });
@@ -15693,7 +15709,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating canned response:', error);
+      logRouteError('Error updating canned response', error, req);
       res.status(500).json({ error: 'Failed to update canned response' });
     }
   });
@@ -15709,7 +15725,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating canned response:', error);
+      logRouteError('Error updating canned response', error, req);
       res.status(500).json({ error: 'Failed to update canned response' });
     }
   });
@@ -15722,7 +15738,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteCannedResponse(id);
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error deleting canned response:', error);
+      logRouteError('Error deleting canned response', error, req);
       res.status(500).json({ error: 'Failed to delete canned response' });
     }
   });
@@ -15735,7 +15751,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.incrementCannedResponseUsage(id);
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error incrementing canned response usage:', error);
+      logRouteError('Error incrementing canned response usage', error, req);
       res.status(500).json({ error: 'Failed to increment usage count' });
     }
   });
@@ -15768,7 +15784,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }));
       res.json(results);
     } catch (error: any) {
-      logger.error('Error in user lookup:', error);
+      logRouteError('Error in user lookup', error, req);
       res.status(500).json({ error: 'Failed to search users' });
     }
   });
@@ -15805,7 +15821,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         tickets
       });
     } catch (error: any) {
-      logger.error('Error fetching user details:', error);
+      logRouteError('Error fetching user details', error, req);
       res.status(500).json({ error: 'Failed to fetch user details' });
     }
   });
@@ -15831,7 +15847,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(filtered.slice(0, 50));
     } catch (error: any) {
-      logger.error('Error fetching support orders:', error);
+      logRouteError('Error fetching support orders', error, req);
       res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
@@ -15849,7 +15865,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error cancelling order:', error);
+      logRouteError('Error cancelling order', error, req);
       res.status(500).json({ error: 'Failed to cancel order' });
     }
   });
@@ -15886,7 +15902,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         createdAt: b.createdAt
       })));
     } catch (error: any) {
-      logger.error('Error fetching support businesses:', error);
+      logRouteError('Error fetching support businesses', error, req);
       res.status(500).json({ error: 'Failed to fetch businesses' });
     }
   });
@@ -15899,7 +15915,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const stats = await storage.getSupportStats();
       res.json(stats);
     } catch (error: any) {
-      logger.error('Error fetching support stats:', error);
+      logRouteError('Error fetching support stats', error, req);
       res.status(500).json({ error: 'Failed to fetch stats' });
     }
   });
@@ -15996,7 +16012,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(item);
     } catch (error: any) {
-      logger.error('Error looking up barcode:', error);
+      logRouteError('Error looking up barcode', error, req);
       res.status(500).json({ error: 'Failed to lookup barcode' });
     }
   });
@@ -16008,7 +16024,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const suppliers = await storage.getBusinessSuppliers(parseInt(businessId));
       res.json(suppliers);
     } catch (error: any) {
-      logger.error('Error getting suppliers:', error);
+      logRouteError('Error getting suppliers', error, req);
       res.status(500).json({ error: 'Failed to get suppliers' });
     }
   });
@@ -16036,7 +16052,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(supplier);
     } catch (error: any) {
-      logger.error('Error creating supplier:', error);
+      logRouteError('Error creating supplier', error, req);
       res.status(500).json({ error: 'Failed to create supplier' });
     }
   });
@@ -16055,7 +16071,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const supplier = await storage.updateBusinessSupplier(parseInt(id), updates);
       res.json(supplier);
     } catch (error: any) {
-      logger.error('Error updating supplier:', error);
+      logRouteError('Error updating supplier', error, req);
       res.status(500).json({ error: 'Failed to update supplier' });
     }
   });
@@ -16073,7 +16089,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBusinessSupplier(parseInt(id));
       res.json({ success: true, message: 'Supplier deleted' });
     } catch (error: any) {
-      logger.error('Error deleting supplier:', error);
+      logRouteError('Error deleting supplier', error, req);
       res.status(500).json({ error: 'Failed to delete supplier' });
     }
   });
@@ -16093,7 +16109,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const barcodes = await storage.getInventoryBarcodes(parseInt(businessId));
       res.json(barcodes);
     } catch (error: any) {
-      logger.error('Error getting barcodes:', error);
+      logRouteError('Error getting barcodes', error, req);
       res.status(500).json({ error: 'Failed to get barcodes' });
     }
   });
@@ -16123,7 +16139,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(created);
     } catch (error: any) {
-      logger.error('Error creating barcode:', error);
+      logRouteError('Error creating barcode', error, req);
       res.status(500).json({ error: 'Failed to create barcode' });
     }
   });
@@ -16142,7 +16158,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteInventoryBarcode(parseInt(id));
       res.json({ success: true, message: 'Barcode deleted' });
     } catch (error: any) {
-      logger.error('Error deleting barcode:', error);
+      logRouteError('Error deleting barcode', error, req);
       res.status(500).json({ error: 'Failed to delete barcode' });
     }
   });
@@ -16186,7 +16202,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updatedReview);
     } catch (error: any) {
-      logger.error('Error responding to review:', error);
+      logRouteError('Error responding to review', error, req);
       res.status(500).json({ error: 'Failed to respond to review' });
     }
   });
@@ -16235,7 +16251,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         timestamp: new Date()
       });
     } catch (error: any) {
-      logger.error('Error processing POS transaction:', error);
+      logRouteError('Error processing POS transaction', error, req);
       res.status(500).json({ error: 'Failed to process transaction' });
     }
   });
@@ -16267,7 +16283,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         orderId: order.id
       });
     } catch (error: any) {
-      logger.error('Error getting receipt:', error);
+      logRouteError('Error getting receipt', error, req);
       res.status(500).json({ error: 'Failed to get receipt' });
     }
   });
@@ -16305,7 +16321,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         timestamp: new Date()
       });
     } catch (error: any) {
-      logger.error('Error with cash drawer operation:', error);
+      logRouteError('Error with cash drawer operation', error, req);
       res.status(500).json({ error: 'Failed to perform cash drawer operation' });
     }
   });
@@ -16342,7 +16358,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(summary);
     } catch (error: any) {
-      logger.error('Error getting daily summary:', error);
+      logRouteError('Error getting daily summary', error, req);
       res.status(500).json({ error: 'Failed to get daily summary' });
     }
   });
@@ -16394,7 +16410,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ users: safeUsers, total: count });
     } catch (error: any) {
-      logger.error('Error fetching users:', error);
+      logRouteError('Error fetching users', error, req);
       res.status(500).json({ error: 'Failed to fetch users' });
     }
   });
@@ -16418,7 +16434,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error suspending user:', error);
+      logRouteError('Error suspending user', error, req);
       res.status(500).json({ error: 'Failed to suspend user' });
     }
   });
@@ -16439,7 +16455,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error unsuspending user:', error);
+      logRouteError('Error unsuspending user', error, req);
       res.status(500).json({ error: 'Failed to unsuspend user' });
     }
   });
@@ -16470,7 +16486,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating user role:', error);
+      logRouteError('Error updating user role', error, req);
       res.status(500).json({ error: 'Failed to update user role' });
     }
   });
@@ -16518,7 +16534,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, temporaryPassword: tempPassword });
     } catch (error: any) {
-      logger.error('Error resetting user password:', error);
+      logRouteError('Error resetting user password', error, req);
       res.status(500).json({ error: 'Failed to reset password' });
     }
   });
@@ -16544,7 +16560,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ businesses, total: count });
     } catch (error: any) {
-      logger.error('Error fetching businesses:', error);
+      logRouteError('Error fetching businesses', error, req);
       res.status(500).json({ error: 'Failed to fetch businesses' });
     }
   });
@@ -16565,7 +16581,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error approving business:', error);
+      logRouteError('Error approving business', error, req);
       res.status(500).json({ error: 'Failed to approve business' });
     }
   });
@@ -16588,7 +16604,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error rejecting business:', error);
+      logRouteError('Error rejecting business', error, req);
       res.status(500).json({ error: 'Failed to reject business' });
     }
   });
@@ -16613,7 +16629,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating business:', error);
+      logRouteError('Error updating business', error, req);
       res.status(500).json({ error: 'Failed to update business' });
     }
   });
@@ -16638,7 +16654,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: `Business "${business.name}" has been deleted` });
     } catch (error: any) {
-      logger.error('Error deleting business:', error);
+      logRouteError('Error deleting business', error, req);
       res.status(500).json({ error: 'Failed to delete business' });
     }
   });
@@ -16649,7 +16665,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const summary = await storage.getFinancialSummary();
       res.json(summary);
     } catch (error: any) {
-      logger.error('Error fetching financial summary:', error);
+      logRouteError('Error fetching financial summary', error, req);
       res.status(500).json({ error: 'Failed to fetch financial summary' });
     }
   });
@@ -16663,7 +16679,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(wallets);
     } catch (error: any) {
-      logger.error('Error fetching wallet balances:', error);
+      logRouteError('Error fetching wallet balances', error, req);
       res.status(500).json({ error: 'Failed to fetch wallet balances' });
     }
   });
@@ -16678,7 +16694,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(transactions);
     } catch (error: any) {
-      logger.error('Error fetching transactions:', error);
+      logRouteError('Error fetching transactions', error, req);
       res.status(500).json({ error: 'Failed to fetch transactions' });
     }
   });
@@ -16689,7 +16705,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const health = await storage.getSystemHealth();
       res.json(health);
     } catch (error: any) {
-      logger.error('Error fetching system health:', error);
+      logRouteError('Error fetching system health', error, req);
       res.status(500).json({ error: 'Failed to fetch system health' });
     }
   });
@@ -16739,7 +16755,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }))
       });
     } catch (error: any) {
-      logger.error('Error fetching system metrics:', error);
+      logRouteError('Error fetching system metrics', error, req);
       res.status(500).json({ error: 'Failed to fetch system metrics' });
     }
   });
@@ -16749,7 +16765,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const metric = await storage.recordSystemMetric(req.body);
       res.json(metric);
     } catch (error: any) {
-      logger.error('Error recording system metric:', error);
+      logRouteError('Error recording system metric', error, req);
       res.status(500).json({ error: 'Failed to record metric' });
     }
   });
@@ -16776,7 +16792,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ disputes, total: count });
     } catch (error: any) {
-      logger.error('Error fetching disputes:', error);
+      logRouteError('Error fetching disputes', error, req);
       res.status(500).json({ error: 'Failed to fetch disputes' });
     }
   });
@@ -16802,7 +16818,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         business: business ? { id: business.id, name: business.name } : null
       });
     } catch (error: any) {
-      logger.error('Error fetching dispute:', error);
+      logRouteError('Error fetching dispute', error, req);
       res.status(500).json({ error: 'Failed to fetch dispute' });
     }
   });
@@ -16821,7 +16837,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(dispute);
     } catch (error: any) {
-      logger.error('Error creating dispute:', error);
+      logRouteError('Error creating dispute', error, req);
       res.status(500).json({ error: 'Failed to create dispute' });
     }
   });
@@ -16842,7 +16858,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating dispute:', error);
+      logRouteError('Error updating dispute', error, req);
       res.status(500).json({ error: 'Failed to update dispute' });
     }
   });
@@ -16855,7 +16871,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.unassignDispute(disputeId);
       res.json({ success: true, dispute: updated });
     } catch (error) {
-      logger.error("Error unassigning dispute:", error);
+      logRouteError('Error unassigning dispute', error, req);
       res.status(500).json({ message: "Failed to unassign dispute" });
     }
   });
@@ -16878,7 +16894,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error assigning dispute:', error);
+      logRouteError('Error assigning dispute', error, req);
       res.status(500).json({ error: 'Failed to assign dispute' });
     }
   });
@@ -16901,7 +16917,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error resolving dispute:', error);
+      logRouteError('Error resolving dispute', error, req);
       res.status(500).json({ error: 'Failed to resolve dispute' });
     }
   });
@@ -16921,7 +16937,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(message);
     } catch (error: any) {
-      logger.error('Error creating dispute message:', error);
+      logRouteError('Error creating dispute message', error, req);
       res.status(500).json({ error: 'Failed to create message' });
     }
   });
@@ -16951,7 +16967,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(message);
     } catch (error: any) {
-      logger.error('Error creating dispute message:', error);
+      logRouteError('Error creating dispute message', error, req);
       res.status(500).json({ error: 'Failed to create message' });
     }
   });
@@ -16966,7 +16982,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(log);
     } catch (error: any) {
-      logger.error('Error fetching activity log:', error);
+      logRouteError('Error fetching activity log', error, req);
       res.status(500).json({ error: 'Failed to fetch activity log' });
     }
   });
@@ -17000,7 +17016,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedEmployees);
     } catch (error: any) {
-      logger.error('Error fetching employees:', error);
+      logRouteError('Error fetching employees', error, req);
       res.status(500).json({ error: 'Failed to fetch employees' });
     }
   });
@@ -17047,7 +17063,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       });
     } catch (error: any) {
-      logger.error('Error creating employee:', error);
+      logRouteError('Error creating employee', error, req);
       res.status(500).json({ error: 'Failed to create employee' });
     }
   });
@@ -17071,7 +17087,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateBusinessEmployee(employeeId, req.body);
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating employee:', error);
+      logRouteError('Error updating employee', error, req);
       res.status(500).json({ error: 'Failed to update employee' });
     }
   });
@@ -17095,7 +17111,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBusinessEmployee(employeeId);
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error deleting employee:', error);
+      logRouteError('Error deleting employee', error, req);
       res.status(500).json({ error: 'Failed to delete employee' });
     }
   });
@@ -17127,7 +17143,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedRecords);
     } catch (error: any) {
-      logger.error('Error fetching time records:', error);
+      logRouteError('Error fetching time records', error, req);
       res.status(500).json({ error: 'Failed to fetch time records' });
     }
   });
@@ -17176,7 +17192,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: recordType === 'CLOCK_IN' ? 'Clocked in successfully' : 'Clocked out successfully'
       });
     } catch (error: any) {
-      logger.error('Error clocking in/out:', error);
+      logRouteError('Error clocking in/out', error, req);
       res.status(500).json({ error: 'Failed to clock in/out' });
     }
   });
@@ -17222,7 +17238,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         message: recordType === 'BREAK_START' ? 'Break started' : 'Break ended'
       });
     } catch (error: any) {
-      logger.error('Error clocking in/out:', error);
+      logRouteError('Error clocking in/out', error, req);
       res.status(500).json({ error: 'Failed to clock in/out' });
     }
   });
@@ -17249,7 +17265,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ token: token.token, expiresAt: token.expiresAt });
     } catch (error: any) {
-      logger.error('Error creating clock QR token:', error);
+      logRouteError('Error creating clock QR token', error, req);
       res.status(500).json({ error: 'Failed to create clock QR token' });
     }
   });
@@ -17265,7 +17281,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const schedules = await storage.getEmployeeSchedules(business.id);
       res.json(schedules);
     } catch (error: any) {
-      logger.error('Error fetching schedules:', error);
+      logRouteError('Error fetching schedules', error, req);
       res.status(500).json({ error: 'Failed to fetch schedules' });
     }
   });
@@ -17307,7 +17323,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(schedule);
     } catch (error: any) {
-      logger.error('Error updating schedule:', error);
+      logRouteError('Error updating schedule', error, req);
       res.status(500).json({ error: 'Failed to update schedule' });
     }
   });
@@ -17333,7 +17349,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ valid: isValid, hasPassword: true });
     } catch (error: any) {
-      logger.error('Error verifying password:', error);
+      logRouteError('Error verifying password', error, req);
       res.status(500).json({ error: 'Failed to verify password' });
     }
   });
@@ -17365,7 +17381,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error setting password:', error);
+      logRouteError('Error setting password', error, req);
       res.status(500).json({ error: 'Failed to set password' });
     }
   });
@@ -17381,7 +17397,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const settings = await storage.getBusinessStaffSettings(business.id);
       res.json({ hasPassword: !!settings?.staffEditPassword });
     } catch (error: any) {
-      logger.error('Error checking password status:', error);
+      logRouteError('Error checking password status', error, req);
       res.status(500).json({ error: 'Failed to check password status' });
     }
   });
@@ -17400,7 +17416,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         overtimeMultiplier: settings?.overtimeMultiplier ?? '1.50'
       });
     } catch (error: any) {
-      logger.error('Error fetching staff settings:', error);
+      logRouteError('Error fetching staff settings', error, req);
       res.status(500).json({ error: 'Failed to fetch staff settings' });
     }
   });
@@ -17421,7 +17437,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true });
     } catch (error: any) {
-      logger.error('Error updating staff settings:', error);
+      logRouteError('Error updating staff settings', error, req);
       res.status(500).json({ error: 'Failed to update staff settings' });
     }
   });
@@ -17437,7 +17453,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const tipsSummary = await storage.getBusinessTipsSummary(business.id);
       res.json(tipsSummary);
     } catch (error: any) {
-      logger.error('Error fetching tips summary:', error);
+      logRouteError('Error fetching tips summary', error, req);
       res.status(500).json({ error: 'Failed to fetch tips summary' });
     }
   });
@@ -17453,7 +17469,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const employeeTips = await storage.getEmployeeTipsSummary(business.id);
       res.json(employeeTips);
     } catch (error: any) {
-      logger.error('Error fetching employee tips:', error);
+      logRouteError('Error fetching employee tips', error, req);
       res.status(500).json({ error: 'Failed to fetch employee tips' });
     }
   });
@@ -17489,7 +17505,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(allocation);
     } catch (error: any) {
-      logger.error('Error creating tip allocation:', error);
+      logRouteError('Error creating tip allocation', error, req);
       res.status(500).json({ error: 'Failed to create tip allocation' });
     }
   });
@@ -17505,7 +17521,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const allocations = await storage.getTipAllocations(business.id);
       res.json(allocations);
     } catch (error: any) {
-      logger.error('Error fetching tip allocations:', error);
+      logRouteError('Error fetching tip allocations', error, req);
       res.status(500).json({ error: 'Failed to fetch tip allocations' });
     }
   });
@@ -17565,7 +17581,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedDeliveries);
     } catch (error: any) {
-      logger.error('Error fetching deliveries:', error);
+      logRouteError('Error fetching deliveries', error, req);
       res.status(500).json({ error: 'Failed to fetch deliveries' });
     }
   });
@@ -17622,7 +17638,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(delivery);
     } catch (error: any) {
-      logger.error('Error creating delivery:', error);
+      logRouteError('Error creating delivery', error, req);
       res.status(500).json({ error: 'Failed to create delivery' });
     }
   });
@@ -17717,7 +17733,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         dropoffQrToken: dropoffToken
       });
     } catch (error: any) {
-      logger.error('Error assigning driver:', error);
+      logRouteError('Error assigning driver', error, req);
       res.status(500).json({ error: 'Failed to assign driver' });
     }
   });
@@ -17800,7 +17816,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Invalid QR code type for delivery' });
       }
     } catch (error: any) {
-      logger.error('Error scanning delivery QR:', error);
+      logRouteError('Error scanning delivery QR', error, req);
       res.status(500).json({ error: 'Failed to process QR scan' });
     }
   });
@@ -17842,7 +17858,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         deliveryStatus: delivery.deliveryStatus
       });
     } catch (error: any) {
-      logger.error('Error fetching delivery QR codes:', error);
+      logRouteError('Error fetching delivery QR codes', error, req);
       res.status(500).json({ error: 'Failed to fetch QR codes' });
     }
   });
@@ -17879,7 +17895,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updated = await storage.updateDeliveryStatus(orderId, status);
       res.json(updated);
     } catch (error: any) {
-      logger.error('Error updating delivery status:', error);
+      logRouteError('Error updating delivery status', error, req);
       res.status(500).json({ error: 'Failed to update status' });
     }
   });
@@ -17912,7 +17928,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(drivers);
     } catch (error: any) {
-      logger.error('Error fetching delivery drivers:', error);
+      logRouteError('Error fetching delivery drivers', error, req);
       res.status(500).json({ error: 'Failed to fetch drivers' });
     }
   });
@@ -17951,7 +17967,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       });
     } catch (error: any) {
-      logger.error('Error fetching clock status:', error);
+      logRouteError('Error fetching clock status', error, req);
       res.status(500).json({ error: 'Failed to fetch clock status' });
     }
   });
@@ -18124,7 +18140,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         });
       }
     } catch (error: any) {
-      logger.error('Error processing clock scan:', error);
+      logRouteError('Error processing clock scan', error, req);
       res.status(500).json({ error: 'Failed to process clock scan' });
     }
   });
@@ -18166,7 +18182,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessName: business?.name
       });
     } catch (error: any) {
-      logger.error('Error clocking out:', error);
+      logRouteError('Error clocking out', error, req);
       res.status(500).json({ error: 'Failed to clock out' });
     }
   });
@@ -18237,7 +18253,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       });
     } catch (error: any) {
-      logger.error('Error toggling break:', error);
+      logRouteError('Error toggling break', error, req);
       res.status(500).json({ error: 'Failed to toggle break status' });
     }
   });
@@ -18288,7 +18304,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       });
     } catch (error: any) {
-      logger.error('Error fetching portal data:', error);
+      logRouteError('Error fetching portal data', error, req);
       res.status(500).json({ error: 'Failed to fetch portal data' });
     }
   });
@@ -18306,7 +18322,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const orders = await storage.getOrdersByBusinessId(session.businessId);
       res.json(orders);
     } catch (error: any) {
-      logger.error('Error fetching team orders:', error);
+      logRouteError('Error fetching team orders', error, req);
       res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
@@ -18353,7 +18369,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedDeliveries);
     } catch (error: any) {
-      logger.error('Error fetching team deliveries:', error);
+      logRouteError('Error fetching team deliveries', error, req);
       res.status(500).json({ error: 'Failed to fetch deliveries' });
     }
   });
@@ -18371,7 +18387,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const inventory = await storage.getInventoryItems(session.businessId);
       res.json(inventory);
     } catch (error: any) {
-      logger.error('Error fetching team inventory:', error);
+      logRouteError('Error fetching team inventory', error, req);
       res.status(500).json({ error: 'Failed to fetch inventory' });
     }
   });
@@ -18406,7 +18422,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(members);
     } catch (error: any) {
-      logger.error('Error fetching team members:', error);
+      logRouteError('Error fetching team members', error, req);
       res.status(500).json({ error: 'Failed to fetch team members' });
     }
   });
@@ -18454,7 +18470,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message });
     } catch (error: any) {
-      logger.error('Error sending order message:', error);
+      logRouteError('Error sending order message', error, req);
       res.status(500).json({ error: 'Failed to send message' });
     }
   });
@@ -18546,7 +18562,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json({ success: true, order: updatedOrder });
     } catch (error: any) {
-      logger.error('Error updating order status:', error);
+      logRouteError('Error updating order status', error, req);
       res.status(500).json({ error: 'Failed to update order status' });
     }
   });
@@ -18572,7 +18588,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const messages = await storage.getMessagesByOrder(orderId);
       res.json(messages);
     } catch (error: any) {
-      logger.error('Error fetching order messages:', error);
+      logRouteError('Error fetching order messages', error, req);
       res.status(500).json({ error: 'Failed to fetch messages' });
     }
   });
@@ -18584,7 +18600,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const sessions = await db.select().from(employeeClockSessions).where(eq(employeeClockSessions.userId, userId));
       res.json(sessions || []);
     } catch (error: any) {
-      logger.error('Error fetching clock sessions:', error);
+      logRouteError('Error fetching clock sessions', error, req);
       res.status(500).json({ error: 'Failed to fetch clock sessions' });
     }
   });
@@ -18596,7 +18612,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const schedules = await db.select().from(employeeSchedules).where(eq(employeeSchedules.employeeId, userId));
       res.json(schedules || []);
     } catch (error: any) {
-      logger.error('Error fetching schedule:', error);
+      logRouteError('Error fetching schedule', error, req);
       res.status(500).json({ error: 'Failed to fetch schedule' });
     }
   });
@@ -18620,7 +18636,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         recentSessions: (sessions || []).slice(0, 10)
       });
     } catch (error: any) {
-      logger.error('Error fetching performance:', error);
+      logRouteError('Error fetching performance', error, req);
       res.status(500).json({ error: 'Failed to fetch performance data' });
     }
   });
@@ -18653,7 +18669,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       clockQrOffsets.set(business.id, current + 1);
       res.json({ success: true, message: 'QR codes regenerated' });
     } catch (error: any) {
-      logger.error('Error regenerating clock QR:', error);
+      logRouteError('Error regenerating clock QR', error, req);
       res.status(500).json({ error: 'Failed to regenerate QR codes' });
     }
   });
@@ -18691,7 +18707,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         rotationCycle: 25
       });
     } catch (error: any) {
-      logger.error('Error fetching clock QR:', error);
+      logRouteError('Error fetching clock QR', error, req);
       res.status(500).json({ error: 'Failed to fetch clock QR' });
     }
   });
@@ -18721,7 +18737,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedSessions);
     } catch (error: any) {
-      logger.error('Error fetching clock sessions:', error);
+      logRouteError('Error fetching clock sessions', error, req);
       res.status(500).json({ error: 'Failed to fetch clock sessions' });
     }
   });
@@ -18792,7 +18808,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.status(201).json(intent);
     } catch (error: any) {
-      logger.error('Error creating QR payment intent:', error);
+      logRouteError('Error creating QR payment intent', error, req);
       res.status(500).json({ error: 'Failed to create QR payment intent' });
     }
   });
@@ -18843,7 +18859,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessLogo: business?.logoUrl
       });
     } catch (error: any) {
-      logger.error('Error scanning QR payment:', error);
+      logRouteError('Error scanning QR payment', error, req);
       res.status(500).json({ error: 'Failed to scan QR payment' });
     }
   });
@@ -18883,7 +18899,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         requiresAuth: true // Indicates client must call /scan endpoint with auth
       });
     } catch (error: any) {
-      logger.error('Error fetching QR payment:', error);
+      logRouteError('Error fetching QR payment', error, req);
       res.status(500).json({ error: 'Failed to fetch QR payment' });
     }
   });
@@ -18967,7 +18983,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         res.json(completed);
       }
     } catch (error: any) {
-      logger.error('Error completing QR payment:', error);
+      logRouteError('Error completing QR payment', error, req);
       res.status(500).json({ error: 'Failed to complete QR payment' });
     }
   });
@@ -18996,7 +19012,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const cancelled = await storage.cancelQrPaymentIntent(id);
       res.json(cancelled);
     } catch (error: any) {
-      logger.error('Error cancelling QR payment:', error);
+      logRouteError('Error cancelling QR payment', error, req);
       res.status(500).json({ error: 'Failed to cancel QR payment' });
     }
   });
@@ -19014,7 +19030,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(intents);
     } catch (error: any) {
-      logger.error('Error fetching business QR payments:', error);
+      logRouteError('Error fetching business QR payments', error, req);
       res.status(500).json({ error: 'Failed to fetch QR payments' });
     }
   });
@@ -19042,7 +19058,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         walletBalance: user.walletBalance
       });
     } catch (error: any) {
-      logger.error('Error looking up consumer:', error);
+      logRouteError('Error looking up consumer', error, req);
       res.status(500).json({ error: 'Failed to lookup consumer' });
     }
   });
@@ -19094,7 +19110,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         newBalance: debitResult.newBalance
       });
     } catch (error: any) {
-      logger.error('Error charging wallet:', error);
+      logRouteError('Error charging wallet', error, req);
       res.status(500).json({ error: 'Failed to charge wallet' });
     }
   });
@@ -19156,7 +19172,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         businessLogo: business?.logoUrl
       });
     } catch (error: any) {
-      logger.error('Error creating payment pool:', error);
+      logRouteError('Error creating payment pool', error, req);
       res.status(500).json({ error: 'Failed to create payment pool' });
     }
   });
@@ -19193,7 +19209,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         orders: poolOrders
       });
     } catch (error: any) {
-      logger.error('Error fetching payment pool:', error);
+      logRouteError('Error fetching payment pool', error, req);
       res.status(500).json({ error: 'Failed to fetch payment pool' });
     }
   });
@@ -19219,7 +19235,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedPools);
     } catch (error: any) {
-      logger.error('Error fetching active pools:', error);
+      logRouteError('Error fetching active pools', error, req);
       res.status(500).json({ error: 'Failed to fetch active pools' });
     }
   });
@@ -19241,7 +19257,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedPools);
     } catch (error: any) {
-      logger.error('Error fetching pool history:', error);
+      logRouteError('Error fetching pool history', error, req);
       res.status(500).json({ error: 'Failed to fetch pool history' });
     }
   });
@@ -19279,7 +19295,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         orders: poolOrders
       });
     } catch (error: any) {
-      logger.error('Error adding order to pool:', error);
+      logRouteError('Error adding order to pool', error, req);
       res.status(500).json({ error: 'Failed to add order to pool' });
     }
   });
@@ -19329,7 +19345,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         orders: poolOrders
       });
     } catch (error: any) {
-      logger.error('Error closing payment pool:', error);
+      logRouteError('Error closing payment pool', error, req);
       res.status(500).json({ error: 'Failed to close payment pool' });
     }
   });
@@ -19413,7 +19429,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         orders: poolOrders
       });
     } catch (error: any) {
-      logger.error('Error paying pool:', error);
+      logRouteError('Error paying pool', error, req);
       res.status(500).json({ error: 'Failed to pay pool' });
     }
   });
@@ -19447,7 +19463,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const cancelledPool = await storage.cancelPaymentPool(poolId);
       res.json(cancelledPool);
     } catch (error: any) {
-      logger.error('Error cancelling pool:', error);
+      logRouteError('Error cancelling pool', error, req);
       res.status(500).json({ error: 'Failed to cancel pool' });
     }
   });
@@ -19489,7 +19505,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(activeTabs);
     } catch (error: any) {
-      logger.error('Error fetching user open tabs:', error);
+      logRouteError('Error fetching user open tabs', error, req);
       res.status(500).json({ error: 'Failed to fetch open tabs' });
     }
   });
@@ -19537,7 +19553,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         status: 'active'
       });
     } catch (error: any) {
-      logger.error('Error creating open tab:', error);
+      logRouteError('Error creating open tab', error, req);
       res.status(500).json({ error: 'Failed to create open tab' });
     }
   });
@@ -19562,7 +19578,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const closedPool = await storage.closePaymentPool(tabId);
       res.json({ success: true, pool: closedPool });
     } catch (error: any) {
-      logger.error('Error closing open tab:', error);
+      logRouteError('Error closing open tab', error, req);
       res.status(500).json({ error: 'Failed to close tab' });
     }
   });
@@ -19592,7 +19608,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json(enrichedPools);
     } catch (error: any) {
-      logger.error('Error fetching business pools:', error);
+      logRouteError('Error fetching business pools', error, req);
       res.status(500).json({ error: 'Failed to fetch business pools' });
     }
   });
@@ -19608,7 +19624,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(filtered);
     } catch (error) {
-      logger.error('Error fetching rental listings:', error);
+      logRouteError('Error fetching rental listings', error, req);
       res.status(500).json({ error: "Failed to fetch rental listings" });
     }
   });
@@ -19621,7 +19637,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!listing) return res.status(404).json({ error: "Rental listing not found" });
       res.json(listing);
     } catch (error) {
-      logger.error('Error fetching rental listing:', error);
+      logRouteError('Error fetching rental listing', error, req);
       res.status(500).json({ error: "Failed to fetch rental listing" });
     }
   });
@@ -19690,7 +19706,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       res.json({ success: true, message: "Rental access unlocked! You can now create unlimited rental listings." });
     } catch (error: any) {
-      logger.error('Error purchasing rental access:', error);
+      logRouteError('Error purchasing rental access', error, req);
       res.status(500).json({ error: error.message || "Failed to purchase rental access" });
     }
   });
@@ -19709,7 +19725,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         fee: pricing.rentalAccess
       });
     } catch (error) {
-      logger.error('Error checking rental access:', error);
+      logRouteError('Error checking rental access', error, req);
       res.status(500).json({ error: "Failed to check rental access status" });
     }
   });
@@ -19743,7 +19759,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listing = await storage.createRentalListing(parsed.data);
       res.status(201).json(listing);
     } catch (error) {
-      logger.error('Error creating rental listing:', error);
+      logRouteError('Error creating rental listing', error, req);
       res.status(500).json({ error: "Failed to create rental listing" });
     }
   });
@@ -19772,7 +19788,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const listing = await storage.updateRentalListing(id, req.body);
       res.json(listing);
     } catch (error) {
-      logger.error('Error updating rental listing:', error);
+      logRouteError('Error updating rental listing', error, req);
       res.status(500).json({ error: "Failed to update rental listing" });
     }
   });
@@ -19807,7 +19823,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         deleteObjectStorageFile(photoUrl).catch(() => {});
       }
     } catch (error) {
-      logger.error('Error deleting rental listing:', error);
+      logRouteError('Error deleting rental listing', error, req);
       res.status(500).json({ error: "Failed to delete rental listing" });
     }
   });
@@ -19824,7 +19840,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }));
       res.json(enriched);
     } catch (error) {
-      logger.error('Error fetching my rental bookings:', error);
+      logRouteError('Error fetching my rental bookings', error, req);
       res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
@@ -19856,7 +19872,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       );
       res.json(allBookings);
     } catch (error) {
-      logger.error('Error fetching rental bookings:', error);
+      logRouteError('Error fetching rental bookings', error, req);
       res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
@@ -19879,7 +19895,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.status(201).json(booking);
     } catch (error) {
-      logger.error('Error creating rental booking:', error);
+      logRouteError('Error creating rental booking', error, req);
       res.status(500).json({ error: "Failed to create rental booking" });
     }
   });
@@ -19922,7 +19938,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       
       res.json(booking);
     } catch (error) {
-      logger.error('Error updating rental booking:', error);
+      logRouteError('Error updating rental booking', error, req);
       res.status(500).json({ error: "Failed to update rental booking" });
     }
   });
@@ -19980,7 +19996,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.setHeader('Content-Disposition', 'attachment; filename="inBonaire-Pricing-Costs.csv"');
       res.send(csv);
     } catch (error) {
-      logger.error('Error exporting pricing:', error);
+      logRouteError('Error exporting pricing', error, req);
       res.status(500).json({ error: 'Failed to export pricing' });
     }
   });
