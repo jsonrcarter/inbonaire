@@ -60,6 +60,7 @@ import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Spark
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
+import { ContentModerationTab } from "@/components/admin/content-moderation-tab";
 
 interface AdminUser {
   id: number;
@@ -348,6 +349,12 @@ export default function AdminDashboardPage() {
                 </TabsTrigger>
               )}
               {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="moderation" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Shield className="h-4 w-4" />
+                  <span className="hidden sm:inline">Moderation</span>
+                </TabsTrigger>
+              )}
+              {user?.role === 'SUPERADMIN' && (
                 <TabsTrigger value="platform-settings" className="flex items-center gap-1 text-xs sm:text-sm">
                   <Settings className="h-4 w-4" />
                   <span className="hidden sm:inline">Pricing & Settings</span>
@@ -399,6 +406,12 @@ export default function AdminDashboardPage() {
           {user?.role === 'SUPERADMIN' && (
             <TabsContent value="content-hub">
               <AdminContentHub />
+            </TabsContent>
+          )}
+
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="moderation">
+              <ContentModerationTab />
             </TabsContent>
           )}
 

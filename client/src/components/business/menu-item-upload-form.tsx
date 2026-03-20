@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { parseContentViolationError } from "@/lib/content-moderation";
 import { BarcodeScannerTool } from "@/components/inventory/barcode-scanner-tool";
 import { type BarcodeData } from "@/components/barcode-scanner";
 
@@ -199,9 +200,10 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       onSuccess?.();
     },
     onError: (error: any) => {
+      const cv = parseContentViolationError(error);
       toast({
-        title: t('common.error', 'Error'),
-        description: error.message || t('business.menu.failedSaveItem', 'Failed to save menu item. Please try again.'),
+        title: cv.isContentViolation ? "Content not allowed" : t('common.error', 'Error'),
+        description: cv.isContentViolation ? cv.message : (error.message || t('business.menu.failedSaveItem', 'Failed to save menu item. Please try again.')),
         variant: "destructive",
       });
     },

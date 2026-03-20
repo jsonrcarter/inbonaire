@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { parseContentViolationError } from "@/lib/content-moderation";
 
 interface ReviewFormProps {
   businessId: number;
@@ -116,10 +117,11 @@ export function ReviewForm({
 
     try {
       await onSubmit({ rating, comment, media: mediaFiles });
-    } catch (error) {
+    } catch (error: any) {
+      const cv = parseContentViolationError(error);
       toast({
-        title: t('common.error', 'Error'),
-        description: t('common.error', 'Failed to submit review'),
+        title: cv.isContentViolation ? "Content not allowed" : t('common.error', 'Error'),
+        description: cv.isContentViolation ? cv.message : t('common.error', 'Failed to submit review'),
         variant: "destructive"
       });
     }

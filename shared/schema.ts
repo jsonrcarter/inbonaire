@@ -3703,3 +3703,24 @@ export const insertPosterGenerationSettingsSchema = createInsertSchema(posterGen
 
 export type PosterGenerationSettings = typeof posterGenerationSettings.$inferSelect;
 export type InsertPosterGenerationSettings = z.infer<typeof insertPosterGenerationSettingsSchema>;
+
+// ==================== CONTENT MODERATION LOGS ====================
+
+export const moderationLogs = pgTable("moderation_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  endpoint: text("endpoint").notNull(),
+  method: text("method").notNull(),
+  flaggedContent: text("flagged_content").notNull(),
+  violationCategory: text("violation_category").notNull(),
+  action: text("action").notNull().default('BLOCKED'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertModerationLogSchema = createInsertSchema(moderationLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ModerationLog = typeof moderationLogs.$inferSelect;
+export type InsertModerationLog = z.infer<typeof insertModerationLogSchema>;

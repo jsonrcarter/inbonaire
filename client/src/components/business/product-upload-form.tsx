@@ -39,6 +39,7 @@ import { Loader2, Plus, X, Pencil, Trash2, Package, ScanLine } from "lucide-reac
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { parseContentViolationError } from "@/lib/content-moderation";
 import { BarcodeScannerTool } from "@/components/inventory/barcode-scanner-tool";
 import { type BarcodeData } from "@/components/barcode-scanner";
 
@@ -186,9 +187,10 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
+      const cv = parseContentViolationError(error);
       toast({
-        title: "Error",
-        description: error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} product. Please try again.`,
+        title: cv.isContentViolation ? "Content not allowed" : "Error",
+        description: cv.isContentViolation ? cv.message : (error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} product. Please try again.`),
         variant: "destructive",
       });
     },

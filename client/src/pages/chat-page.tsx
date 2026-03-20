@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { sanitizePlainText } from '@/lib/sanitize';
+import { parseContentViolationError } from '@/lib/content-moderation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -172,6 +173,15 @@ export default function ChatPage() {
       }
     },
     onError: (_error: Error, vars) => {
+      const violation = parseContentViolationError(_error);
+      if (violation.isContentViolation) {
+        toast({
+          title: "Message not sent",
+          description: violation.message,
+          variant: "destructive",
+        });
+        return;
+      }
       const failedItem = {
         id: `failed-${Date.now()}-${Math.random()}`,
         text: vars.content,

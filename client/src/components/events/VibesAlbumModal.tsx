@@ -36,6 +36,7 @@ import { format } from "date-fns";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { parseContentViolationError } from "@/lib/content-moderation";
 
 interface VibesAlbumModalProps {
   open: boolean;
@@ -154,7 +155,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       setUploadPreview(null);
     },
     onError: (error: Error) => {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+      const cv = parseContentViolationError(error);
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Upload failed", description: cv.isContentViolation ? cv.message : error.message, variant: "destructive" });
     }
   });
 

@@ -39,6 +39,7 @@ import { Loader2, Plus, X, Pencil, Trash2, Briefcase } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { parseContentViolationError } from "@/lib/content-moderation";
 
 // Form validation schema for services
 const serviceSchema = z.object({
@@ -157,9 +158,10 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
       if (onSuccess) onSuccess();
     },
     onError: (error: any) => {
+      const cv = parseContentViolationError(error);
       toast({
-        title: "Error",
-        description: error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} service. Please try again.`,
+        title: cv.isContentViolation ? "Content not allowed" : "Error",
+        description: cv.isContentViolation ? cv.message : (error.message || `Failed to ${editingItem?.id ? 'update' : 'add'} service. Please try again.`),
         variant: "destructive",
       });
     },

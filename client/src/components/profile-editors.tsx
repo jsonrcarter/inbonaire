@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { parseContentViolationError } from "@/lib/content-moderation";
 import { uploadToFirebase } from "@/lib/firebase";
 import { ImageUploadDialog } from "@/components/image-upload-dialog";
 import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package } from "lucide-react";
@@ -66,8 +67,9 @@ export function AboutEditor({
       toast({ title: "About section updated" });
       onOpenChange(false);
       onSaved?.();
-    } catch (error) {
-      toast({ title: "Failed to save changes", variant: "destructive" });
+    } catch (error: any) {
+      const cv = parseContentViolationError(error);
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Failed to save changes", description: cv.isContentViolation ? cv.message : undefined, variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -540,8 +542,9 @@ export function ConsumerProfileEditor({
       toast({ title: "Profile updated" });
       onOpenChange(false);
       onSaved?.();
-    } catch (error) {
-      toast({ title: "Failed to save changes", variant: "destructive" });
+    } catch (error: any) {
+      const cv = parseContentViolationError(error);
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Failed to save changes", description: cv.isContentViolation ? cv.message : undefined, variant: "destructive" });
     } finally {
       setIsSaving(false);
     }

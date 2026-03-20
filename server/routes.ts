@@ -2,6 +2,7 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
+import { contentModerationMiddleware } from "./content-moderation";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import type { User as SchemaUser } from "../shared/schema";
@@ -36,7 +37,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -212,6 +213,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Setup authentication routes
   setupAuth(app);
+
+  // Content moderation middleware (after auth so req.user is populated)
+  app.use(contentModerationMiddleware);
 
   // Register Firestore API routes
   app.use('/api/firestore', firestoreRoutes);
@@ -16767,6 +16771,102 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logRouteError('Error recording system metric', error, req);
       res.status(500).json({ error: 'Failed to record metric' });
+    }
+  });
+
+  // CONTENT MODERATION LOGS
+  app.get('/api/admin/moderation-logs', adminMiddleware, async (req, res) => {
+    try {
+      if (req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: 'SuperAdmin access required' });
+      }
+      const { limit: limitParam, offset: offsetParam, category, userId: userIdParam } = req.query;
+      const qLimit = Math.min(Math.max(limitParam ? parseInt(limitParam as string) || 50 : 50, 1), 200);
+      const qOffset = Math.max(offsetParam ? parseInt(offsetParam as string) || 0 : 0, 0);
+
+      const conditions = [];
+      if (category) {
+        conditions.push(ilike(moderationLogs.violationCategory, `%${category}%`));
+      }
+      if (userIdParam) {
+        const uid = parseInt(userIdParam as string);
+        if (!Number.isInteger(uid) || uid <= 0) {
+          return res.status(400).json({ error: 'Invalid userId parameter' });
+        }
+        conditions.push(eq(moderationLogs.userId, uid));
+      }
+
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+      const logsResult = await db.select().from(moderationLogs)
+        .where(whereClause)
+        .orderBy(desc(moderationLogs.createdAt))
+        .limit(qLimit)
+        .offset(qOffset);
+
+      const countResult = await db.select({ count: count() }).from(moderationLogs).where(whereClause);
+      const total = Number(countResult[0].count);
+
+      const allUserIds = new Set<number>();
+      logsResult.forEach((l: any) => { if (l.userId) allUserIds.add(l.userId); });
+
+      const repeatOffendersRaw = await db
+        .select({ userId: moderationLogs.userId, count: count() })
+        .from(moderationLogs)
+        .where(whereClause ? and(sql`${moderationLogs.userId} IS NOT NULL`, whereClause) : sql`${moderationLogs.userId} IS NOT NULL`)
+        .groupBy(moderationLogs.userId)
+        .orderBy(desc(count()))
+        .limit(10);
+
+      repeatOffendersRaw.forEach((r: any) => { if (r.userId) allUserIds.add(r.userId); });
+
+      const userMap: Record<number, string> = {};
+      if (allUserIds.size > 0) {
+        const usersData = await db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, [...allUserIds]));
+        for (const u of usersData) {
+          userMap[u.id] = u.username;
+        }
+      }
+
+      const logsWithUsernames = logsResult.map((l: any) => ({
+        ...l,
+        username: l.userId ? (userMap[l.userId] || `User #${l.userId}`) : 'Anonymous',
+      }));
+
+      const categoryCountsRaw = await db
+        .select({ category: moderationLogs.violationCategory, count: count() })
+        .from(moderationLogs)
+        .where(whereClause)
+        .groupBy(moderationLogs.violationCategory);
+
+      const categoryCounts: Record<string, number> = {};
+      for (const row of categoryCountsRaw) {
+        const cats = row.category.split(', ');
+        for (const c of cats) {
+          categoryCounts[c] = (categoryCounts[c] || 0) + Number(row.count);
+        }
+      }
+
+      const repeatOffenders = [];
+      for (const r of repeatOffendersRaw) {
+        if (r.userId) {
+          repeatOffenders.push({
+            userId: r.userId,
+            username: userMap[r.userId] || `User #${r.userId}`,
+            flagCount: Number(r.count),
+          });
+        }
+      }
+
+      res.json({
+        logs: logsWithUsernames,
+        total,
+        categoryCounts,
+        repeatOffenders,
+      });
+    } catch (error: any) {
+      logger.error('Error fetching moderation logs:', error);
+      res.status(500).json({ error: 'Failed to fetch moderation logs' });
     }
   });
 

@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { parseContentViolationError } from "@/lib/content-moderation";
 import { uploadToFirebase } from "@/lib/firebase";
 import {
   Upload,
@@ -242,7 +243,8 @@ export function SpecialOfferEditorModal({
       resetForm();
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to create special offer", variant: "destructive" });
+      const cv = parseContentViolationError(error);
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Error", description: cv.isContentViolation ? cv.message : (error.message || "Failed to create special offer"), variant: "destructive" });
     }
   });
 
@@ -255,7 +257,8 @@ export function SpecialOfferEditorModal({
       onClose();
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update special offer", variant: "destructive" });
+      const cv = parseContentViolationError(error);
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Error", description: cv.isContentViolation ? cv.message : (error.message || "Failed to update special offer"), variant: "destructive" });
     }
   });
 
