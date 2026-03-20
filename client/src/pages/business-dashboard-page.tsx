@@ -1157,7 +1157,7 @@ export default function BusinessDashboardPage() {
                                     className="text-xs"
                                     onClick={async () => {
                                       try {
-                                        await apiRequest('DELETE', `/api/business/${business.id}/gallery`, { imageUrl: imgUrl });
+                                        await apiRequest('DELETE', `/api/business/${business!.id}/gallery`, { imageUrl: imgUrl });
                                         queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
                                         toast({ title: t('business.dashboard.photoRemoved', 'Photo removed') });
                                       } catch {

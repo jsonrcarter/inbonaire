@@ -135,6 +135,7 @@ interface RestaurantLayoutProps {
     chefName?: string;
     chefBio?: string;
     chefPhotoUrl?: string;
+    managerPhotoUrl?: string;
     cuisineCategories?: string[];
     operatingHours?: Record<string, {open: string, close: string, closed: boolean}>;
     galleryImages?: string[];

@@ -1619,7 +1619,7 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                 <>
                   <Button
                     size="lg"
-                    onClick={() => purchaseAccessMutation.mutate()}
+                    onClick={() => purchaseAccessMutation.mutate({})}
                     disabled={purchaseAccessMutation.isPending}
                     className="gap-2"
                   >

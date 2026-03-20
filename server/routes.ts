@@ -195,7 +195,7 @@ async function seedDatabase() {
 
     console.log("Database seeded with superadmin and support accounts.");
   } catch (error) {
-    logRouteError('Error seeding database', error, req);
+    logRouteError('Error seeding database', error);
   }
 }
 
@@ -287,7 +287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const pricing = await getAdPricing();
       const plans: Record<string, { price: number; duration: number }> = {
-        promotional_banner: { price: pricing.promotionalBanner, duration: 30 },
+        promotional_banner: { price: pricing.promotionalBanner30, duration: 30 },
       };
 
       const plan = plans[planId];
@@ -8610,7 +8610,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
               });
             }
             const staffUserId = req.user!.id;
-            const bizOwner = await storage.getBusinessByUserId(staffUserId);
+            const bizOwner = await storage.getBusinessByOwnerId(staffUserId);
             const isStaff = bizOwner?.id === businessId || await storage.getBusinessEmployeeByUserId(businessId, staffUserId);
             if (!isStaff) {
               return res.status(403).json({
@@ -10830,12 +10830,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get sellable inventory items for a business (for Quick Sell grid)
   app.get('/api/business/:businessId/inventory/sellable',
     authMiddleware,
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']),
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER']),
     async (req: any, res: any) => {
       try {
         const businessId = Number(req.params.businessId);
         if (isNaN(businessId)) {
           return res.status(400).json({ error: 'Invalid business ID' });
+        }
+        const userId = req.user!.id;
+        const userRole = (req.user as any).role;
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+          const biz = await storage.getBusinessByOwnerId(userId);
+          const isOwner = biz && biz.id === businessId;
+          const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!isOwner && !isEmployee) {
+            return res.status(403).json({ error: 'Not authorized to access this business inventory' });
+          }
         }
         const items = await storage.getInventoryItems(businessId);
         const sellableItems = (items || []).filter((item: any) => item.sellable === true && (item.currentStock || 0) > 0);
@@ -10918,7 +10928,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.post('/api/business/:businessId/inventory/:itemId/decrement-stock',
     authMiddleware,
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']),
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER']),
     async (req: any, res: any) => {
       try {
         const businessId = Number(req.params.businessId);
@@ -10926,6 +10936,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const { quantity } = req.body;
         if (isNaN(businessId) || isNaN(itemId) || !quantity || quantity < 1) {
           return res.status(400).json({ error: 'Invalid parameters' });
+        }
+        const userId = req.user!.id;
+        const userRole = (req.user as any).role;
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+          const biz = await storage.getBusinessByOwnerId(userId);
+          const isOwner = biz && biz.id === businessId;
+          const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!isOwner && !isEmployee) {
+            return res.status(403).json({ error: 'Not authorized to modify this business inventory' });
+          }
         }
         const item = await storage.getInventoryItem(businessId, itemId);
         if (!item) {
@@ -11005,14 +11025,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // ===== POS Returns API Routes =====
 
-  app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE', 'SUPPORT']), async (req: any, res: any) => {
+  app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER', 'SUPPORT']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
       if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
-        const business = await storage.getBusinessByUserId(userId);
+        const business = await storage.getBusinessByOwnerId(userId);
         if (!business || business.id !== businessId) {
           const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
           if (!employee) {
@@ -11082,14 +11102,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE', 'SUPPORT']), async (req: any, res: any) => {
+  app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER', 'SUPPORT']), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
       if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
-        const business = await storage.getBusinessByUserId(userId);
+        const business = await storage.getBusinessByOwnerId(userId);
         if (!business || business.id !== businessId) {
           const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
           if (!employee) {
@@ -11112,7 +11132,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
           if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
@@ -11158,7 +11178,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
           if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
@@ -11246,7 +11266,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ error: 'Employee not found' });
       }
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           return res.status(403).json({ error: 'Not authorized' });
         }
@@ -11288,7 +11308,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           const emp = await storage.getBusinessEmployeeByUserId(businessId, req.user!.id);
           if (!emp) return res.status(403).json({ error: 'Not authorized' });
@@ -11319,7 +11339,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           return res.status(403).json({ error: 'Not authorized' });
         }
@@ -11443,7 +11463,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           return res.status(403).json({ error: 'Not authorized' });
         }
@@ -11495,7 +11515,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!pin || String(pin).length < 4 || String(pin).length > 8) {
         return res.status(400).json({ error: 'PIN must be 4-8 digits' });
       }
-      const business = await storage.getBusinessByUserId(req.user!.id);
+      const business = await storage.getBusinessByOwnerId(req.user!.id);
       if (!business || business.id !== businessId) {
         if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
           return res.status(403).json({ error: 'Not authorized' });
@@ -14763,7 +14783,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           ws.send(JSON.stringify({ type: 'pong', data }));
         }
       } catch (error) {
-        logRouteError('Error processing WebSocket message', error, req);
+        logRouteError('Error processing WebSocket message', error);
       }
     });
 
@@ -14834,7 +14854,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         console.log(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
       }
     } catch (error) {
-      logRouteError('[Gift Expiration Job] Error', error, req);
+      logRouteError('[Gift Expiration Job] Error', error);
     }
   };
 
@@ -14852,7 +14872,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const report = await runFullMigration();
       logger.info(`[FirestoreSync] Sync complete — ${report.totalMigrated} records synced, ${report.totalErrors} errors, status: ${report.status}`);
     } catch (error) {
-      logRouteError('[FirestoreSync] Background sync error', error, req);
+      logRouteError('[FirestoreSync] Background sync error', error);
     }
   };
 
@@ -14885,7 +14905,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         logger.info(`[OrderCleanup] Cleaned up ${staleOrders.length} abandoned orders`);
       }
     } catch (error) {
-      logRouteError('[OrderCleanup] Error during abandoned order cleanup', error, req);
+      logRouteError('[OrderCleanup] Error during abandoned order cleanup', error);
     }
   };
 

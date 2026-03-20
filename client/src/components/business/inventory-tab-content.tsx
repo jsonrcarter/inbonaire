@@ -206,7 +206,9 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
         consumptionRate: 0,
         trend: 'stable' as const,
-        price: parseFloat(item.price) || 0
+        price: parseFloat(item.price) || 0,
+        ageRestricted: item.ageRestricted || false,
+        minimumAge: item.minimumAge || 0
       }));
     }
     // Return empty array when no real inventory exists

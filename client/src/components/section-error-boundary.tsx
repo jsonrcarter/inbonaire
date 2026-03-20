@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 interface Props {
   children: ReactNode;
   fallbackTitle?: string;
+  sectionName?: string;
 }
 
 interface State {
@@ -27,7 +28,7 @@ export class SectionErrorBoundary extends Component<Props, State> {
         <div className="flex flex-col items-center justify-center p-8 min-h-[200px] text-center">
           <AlertTriangle className="h-10 w-10 text-muted-foreground mb-3" />
           <h3 className="text-base font-medium mb-1">
-            {this.props.fallbackTitle || 'Something went wrong'}
+            {this.props.fallbackTitle || this.props.sectionName || 'Something went wrong'}
           </h3>
           <p className="text-sm text-muted-foreground mb-4">
             This section encountered an error. The rest of the app still works.
