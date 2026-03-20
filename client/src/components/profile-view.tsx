@@ -26,7 +26,6 @@ import {
   Check,
   X,
   Loader2,
-  ImagePlus,
   Cake
 } from "lucide-react";
 
@@ -67,7 +66,6 @@ export function ProfileView({
   
   // Edit states
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
-  const [showBannerDialog, setShowBannerDialog] = React.useState(false);
   const [showPhotoDialog, setShowPhotoDialog] = React.useState(false);
   
   // Form values
@@ -94,16 +92,6 @@ export function ProfileView({
       toast({ title: "Failed to update profile", description: error?.message, variant: "destructive" });
     }
   });
-
-  const handleBannerSave = async (file: File) => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `banner-images/${userId}-${Date.now()}.${ext}`;
-    const url = await uploadToFirebase(file, fileName);
-    await apiRequest("PATCH", "/api/user/profile", { bannerImage: url });
-    queryClient.invalidateQueries({ queryKey: ["/api/user"] });
-    toast({ title: "Banner photo updated" });
-    onProfileUpdate?.();
-  };
 
   const handleProfilePhotoSave = async (file: File) => {
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -315,16 +303,6 @@ export function ProfileView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ImageUploadDialog
-        open={showBannerDialog}
-        onOpenChange={setShowBannerDialog}
-        title="Change Banner Photo"
-        description="Upload a wide image for your profile banner"
-        currentImageUrl={bannerImage}
-        aspectHint="banner"
-        onSave={handleBannerSave}
-      />
 
       <ImageUploadDialog
         open={showPhotoDialog}
