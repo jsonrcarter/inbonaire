@@ -1194,7 +1194,7 @@ export default function SupportDashboardPage() {
                 </div>
 
                 {refundsError ? (
-                  <LoadingFallback type="error" message="Failed to load refund data. Please try again." />
+                  <LoadingFallback type="error" title="Failed to load refund data" description="Please try again." />
                 ) : refundsLoading ? (
                   <div className="flex justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />

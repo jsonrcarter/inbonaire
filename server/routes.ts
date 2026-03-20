@@ -723,12 +723,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "This order has already been refunded" });
       }
 
+      const payment = await db.select().from(payments).where(eq(payments.orderId, orderId)).then(r => r[0]);
+      if (payment) {
+        await db.update(payments)
+          .set({
+            isDisputed: true,
+            disputeStatus: 'PENDING',
+            disputeReason: reason || 'Customer requested refund'
+          })
+          .where(eq(payments.id, payment.id));
+      }
       await db.update(newOrders)
-        .set({
-          isDisputed: true,
-          disputeStatus: 'PENDING',
-          disputeReason: reason || 'Customer requested refund'
-        })
+        .set({ status: 'CANCELLED' })
         .where(eq(newOrders.id, orderId));
 
       res.json({ success: true, message: "Refund request submitted for review" });
@@ -778,12 +784,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .where(eq(users.id, order.userId));
 
         await tx.update(newOrders)
-          .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED', disputeStatus: 'APPROVED', disputeResolvedAt: new Date() })
+          .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })
           .where(eq(newOrders.id, orderId));
+
+        const paymentRecord = await tx.select().from(payments).where(eq(payments.orderId, orderId)).then(r => r[0]);
+        if (paymentRecord) {
+          await tx.update(payments)
+            .set({ disputeStatus: 'APPROVED', disputeResolvedAt: new Date() })
+            .where(eq(payments.id, paymentRecord.id));
+        }
 
         await tx.insert(walletTransactions).values({
           userId: order.userId,
-          type: 'REFUND',
+          type: 'CREDIT',
           amount: refundAmount.toFixed(2),
           balanceBefore: currentBalance.toFixed(2),
           balanceAfter: finalBalance,
@@ -811,17 +824,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      if (order.disputeStatus !== 'PENDING') {
+      const paymentRecord = await db.select().from(payments).where(eq(payments.orderId, orderId)).then(r => r[0]);
+      if (paymentRecord?.disputeStatus !== 'PENDING') {
         return res.status(400).json({ message: "Only orders with a pending refund request can be rejected" });
       }
 
-      await db.update(newOrders)
-        .set({
-          disputeStatus: 'REJECTED',
-          disputeReason: reason || 'Refund request rejected by support',
-          disputeResolvedAt: new Date()
-        })
-        .where(eq(newOrders.id, orderId));
+      if (paymentRecord) {
+        await db.update(payments)
+          .set({
+            disputeStatus: 'REJECTED',
+            disputeReason: reason || 'Refund request rejected by support',
+            disputeResolvedAt: new Date()
+          })
+          .where(eq(payments.id, paymentRecord.id));
+      }
 
       res.json({ success: true });
     } catch (error) {
@@ -3861,7 +3877,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
       await storage.createWalletTransaction({
         userId: req.user!.id,
-        type: 'PAYMENT',
+        type: 'DEBIT',
         amount: totalCost.toFixed(2),
         description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
         status: 'COMPLETED',
@@ -4003,7 +4019,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
         await storage.createWalletTransaction({
           userId: req.user!.id,
-          type: 'PAYMENT',
+          type: 'DEBIT',
           amount: totalCost.toFixed(2),
           description: `${adType}: ${title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
           status: 'COMPLETED',
@@ -4108,7 +4124,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         d.isActive !== false && 
         d.discount && 
         (!d.validUntil || new Date(d.validUntil) >= now) &&
-        (!d.validFrom || new Date(d.validFrom) <= now) &&
         (d.title?.toUpperCase().includes(normalizedCode) || 
          d.discount.toUpperCase().includes(normalizedCode))
       );
@@ -6524,7 +6539,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const business = await storage.getBusiness(pool.businessId);
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       const isBusinessOwner = businessAccount?.businessId === pool.businessId;
-      const isEmployee = ['EMPLOYEE', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
+      const isEmployee = ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
       const isBusinessOrEmployee = isBusinessOwner || isEmployee;
       
       // Only the person who added it, pool creator, or business users can remove
@@ -8065,9 +8080,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       await storage.deleteBusinessService(id);
       res.status(204).send();
       // Clean up associated image from cloud storage (best-effort, after response)
-      if (existing?.imageUrl) {
-        deleteFirebaseStorageFile(existing.imageUrl).catch(() => {});
-        deleteObjectStorageFile(existing.imageUrl).catch(() => {});
+      if ((existing as any)?.imageUrl) {
+        deleteFirebaseStorageFile((existing as any).imageUrl).catch(() => {});
+        deleteObjectStorageFile((existing as any).imageUrl).catch(() => {});
       }
     } catch (error) {
       logRouteError('Error deleting service', error, req);
@@ -8571,7 +8586,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
           if (invItem.currentStock !== null && invItem.currentStock !== undefined && invItem.currentStock < item.quantity) {
             return res.status(400).json({
-              error: `Insufficient stock for "${invItem.itemName}". Only ${invItem.currentStock} available.`,
+              error: `Insufficient stock for "${invItem.name}". Only ${invItem.currentStock} available.`,
               code: 'INSUFFICIENT_STOCK',
               itemId: item.inventoryItemId,
               available: invItem.currentStock,
@@ -8603,7 +8618,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           if (invItem && invItem.ageRestricted) {
             if (!item.ageVerified) {
               return res.status(400).json({
-                error: `Age verification required for "${invItem.itemName}". This item is restricted to ${invItem.minimumAge || 18}+ customers.`,
+                error: `Age verification required for "${invItem.name}". This item is restricted to ${invItem.minimumAge || 18}+ customers.`,
                 code: 'AGE_VERIFICATION_REQUIRED',
                 itemId: item.inventoryItemId,
                 minimumAge: invItem.minimumAge || 18
@@ -8633,7 +8648,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
               });
             }
             const staffUserId = req.user!.id;
-            const bizOwner = await storage.getBusinessByUserId(staffUserId);
+            const bizOwner = await storage.getBusinessByOwnerId(staffUserId);
             const isStaff = bizOwner?.id === businessId || await storage.getBusinessEmployeeByUserId(businessId, staffUserId);
             if (!isStaff) {
               return res.status(403).json({
@@ -8669,7 +8684,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const business = await storage.getBusiness(businessId);
-      const taxRate = business?.type === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+      const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * taxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
 
@@ -8712,8 +8727,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (deal && deal.discount) {
           const now = new Date();
           const validUntil = deal.validUntil ? new Date(deal.validUntil) : null;
-          const validFrom = deal.validFrom ? new Date(deal.validFrom) : null;
-          if ((!validUntil || validUntil >= now) && (!validFrom || validFrom <= now)) {
+          if (!validUntil || validUntil >= now) {
             const discountStr = deal.discount || '';
             if (discountStr.includes('%')) {
               const percent = parseFloat(discountStr.replace(/[^0-9.]/g, ''));
@@ -8772,7 +8786,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
           await tx.insert(walletTransactions).values({
             userId: req.user!.id,
-            type: 'PAYMENT',
+            type: 'DEBIT',
             amount: totalAmount.toFixed(2),
             description: `Order payment - ${businessId}`,
             balanceBefore: walletBalance.toFixed(2),
@@ -8801,7 +8815,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             status: (() => {
               if (!requestedStatus) return 'PENDING';
               if (requestedStatus === 'COMPLETED') {
-                const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE'].includes((req.user as any).role));
+                const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any).role));
                 return isBusinessActor ? 'COMPLETED' : 'PENDING';
               }
               return requestedStatus;
@@ -8851,7 +8865,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           status: (() => {
             if (!requestedStatus) return 'PENDING';
             if (requestedStatus === 'COMPLETED') {
-              const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE'].includes((req.user as any).role));
+              const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any).role));
               return isBusinessActor ? 'COMPLETED' : 'PENDING';
             }
             return requestedStatus;
@@ -8987,8 +9001,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({
           error: 'Insufficient wallet balance',
           currentBalance: parseFloat(balance),
-          requiredAmount: totalAmount,
-          shortfall: totalAmount - parseFloat(balance)
         });
       }
       logRouteError('Error creating order', error, req);
@@ -9075,7 +9087,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
         await tx.insert(walletTransactions).values({
           userId: req.user!.id,
-          type: 'PAYMENT',
+          type: 'DEBIT',
           amount: orderTotal.toFixed(2),
           description: `Order payment #${order.orderNumber}`,
           balanceBefore: walletBalance.toFixed(2),
@@ -11373,7 +11385,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-        const biz = await storage.getBusinessByUserId(req.user!.id);
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
           return res.status(403).json({ error: 'Not authorized' });
         }
@@ -11443,7 +11455,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           sql`${newOrders.createdAt} >= ${today}`
         ));
       const completedOrders = orders.filter(o => o.status === 'COMPLETED');
-      const returnOrders = orders.filter(o => o.status === 'RETURNED' || o.status === 'REFUNDED');
+      const returnOrders = orders.filter(o => o.status === 'CANCELLED' && o.paymentStatus === 'REFUNDED');
       const totalSales = completedOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
       const totalRefunds = returnOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
       res.json({
@@ -12520,7 +12532,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
         await tx.insert(walletTransactions).values({
           userId,
-          type: 'TOP_UP',
+          type: 'CREDIT',
           amount: amount.toFixed(2),
           balanceBefore: currentBalance.toFixed(2),
           balanceAfter: newBalance.toFixed(2),
@@ -12589,7 +12601,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const currentBalance = parseFloat(user.walletBalance || '0');
       await storage.createWalletTransaction({
         userId,
-        type: 'TOP_UP',
+        type: 'CREDIT',
         amount: amount.toFixed(2),
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: currentBalance.toFixed(2), // Same until confirmed
@@ -12709,12 +12721,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
                 .set({ paymentStatus: 'PAID' })
                 .where(eq(newOrders.id, order.id));
               await tx.update(payments)
-                .set({ status: 'COMPLETED' })
+                .set({ status: 'PAID' })
                 .where(and(
                   eq(payments.transactionId, transactionId),
                   eq(payments.status, 'PENDING')
                 ));
-              logger.info(`Sentoo webhook: marked order #${order.id} as PAID and payment as COMPLETED`);
+              logger.info(`Sentoo webhook: marked order #${order.id} as PAID and payment as PAID`);
             });
           }
         }
@@ -12858,7 +12870,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
         await tx.insert(walletTransactions).values({
           userId,
-          type: 'TOP_UP',
+          type: 'CREDIT',
           amount: amount.toFixed(2),
           balanceBefore: currentBalance.toFixed(2),
           balanceAfter: newBalance.toFixed(2),
@@ -12930,7 +12942,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       await storage.createWalletTransaction({
         userId,
-        type: 'PAYMENT',
+        type: 'DEBIT',
         amount: amount.toFixed(2),
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: newBalance.toFixed(2),
@@ -15520,7 +15532,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         amount: businessCreditTransactions.amount,
         transactionType: businessCreditTransactions.transactionType,
         description: businessCreditTransactions.description,
-        reference: businessCreditTransactions.reference,
+        referenceId: businessCreditTransactions.referenceId,
         createdAt: businessCreditTransactions.createdAt,
       })
         .from(businessCreditTransactions)
@@ -18366,7 +18378,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         customerPhone,
         estimatedDeliveryTime,
         deliveryNotes,
-        deliveryStatus: 'PREPARING'
+        deliveryStatus: 'PENDING'
       });
 
       res.json(delivery);
@@ -18423,7 +18435,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           orderId,
           businessId: business.id,
           customerId: order.userId,
-          deliveryStatus: 'PREPARING'
+          deliveryStatus: 'PENDING'
         });
       }
 
@@ -19688,7 +19700,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           const business = await storage.getBusiness(intent.businessId);
           await storage.createWalletTransaction({
             userId: req.user!.id,
-            type: 'PAYMENT',
+            type: 'DEBIT',
             amount: intent.total,
             description: `QR Payment to ${business?.name || 'business'}`,
             status: 'COMPLETED',
@@ -19830,7 +19842,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       // Create wallet transaction record
       const transaction = await storage.createWalletTransaction({
         userId: consumerId,
-        type: 'PAYMENT',
+        type: 'DEBIT',
         amount: chargeAmount.toFixed(2),
         description: description || `Payment to ${business.name}`,
         status: 'COMPLETED',
@@ -20140,7 +20152,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         const business = await storage.getBusiness(pool.businessId);
         await storage.createWalletTransaction({
           userId: req.user!.id,
-          type: 'PAYMENT',
+          type: 'DEBIT',
           amount: grandTotal.toFixed(2),
           description: `Tab payment at ${business?.name || 'business'}`,
           status: 'COMPLETED',
@@ -20405,7 +20417,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         await storage.createWalletTransaction({
           userId: req.user!.id,
-          type: 'PAYMENT',
+          type: 'DEBIT',
           amount: RENTAL_ACCESS_FEE.toFixed(2),
           description: `Rental access fee (card) - ${business.name}`,
           status: 'COMPLETED',
@@ -20425,7 +20437,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
         await storage.createWalletTransaction({
           userId: req.user!.id,
-          type: 'PAYMENT',
+          type: 'DEBIT',
           amount: RENTAL_ACCESS_FEE.toFixed(2),
           description: `Rental access fee - ${business.name}`,
           status: 'COMPLETED',

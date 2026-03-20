@@ -294,7 +294,7 @@ export interface IStorage {
   getActivePoolsCreatedByUser(userId: number): Promise<PoolShare[]>;
   countActivePoolParticipation(userId: number): Promise<number>;
   createPoolShare(pool: InsertPoolShare): Promise<PoolShare>;
-  updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare>;
+  updatePoolShare(id: number, data: Partial<InsertPoolShare> & { collectedAmount?: string }): Promise<PoolShare>;
   
   // Pool Participant methods
   getPoolParticipants(poolId: number): Promise<PoolParticipant[]>;
@@ -2273,7 +2273,7 @@ export class MemStorage {
     return newPool;
   }
 
-  async updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare> {
+  async updatePoolShare(id: number, data: Partial<InsertPoolShare> & { collectedAmount?: string }): Promise<PoolShare> {
     const existing = this.poolShares.get(id);
     if (!existing) throw new Error('Pool not found');
     const updated = { ...existing, ...data, updatedAt: new Date() };
@@ -4326,6 +4326,8 @@ export class MemStorage {
       businessId: category.businessId,
       name: category.name,
       displayOrder: category.displayOrder ?? 0,
+      isAgeRestricted: category.isAgeRestricted ?? false,
+      minimumAge: category.minimumAge ?? 18,
       createdAt: now,
       updatedAt: now,
     };
@@ -6508,7 +6510,7 @@ export class DatabaseStorage {
     return newPool;
   }
 
-  async updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare> {
+  async updatePoolShare(id: number, data: Partial<InsertPoolShare> & { collectedAmount?: string }): Promise<PoolShare> {
     const [updated] = await db.update(poolShares)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(poolShares.id, id))
@@ -8251,7 +8253,7 @@ export class DatabaseStorage {
 
     // Update hold status
     const [updated] = await db.update(walletHolds)
-      .set({ status: 'DEDUCTED', releasedAt: new Date() })
+      .set({ status: 'APPLIED', releasedAt: new Date() })
       .where(eq(walletHolds.id, id))
       .returning();
 
@@ -9604,7 +9606,7 @@ export class DatabaseStorage {
   async assignDispute(disputeId: number, adminId: number): Promise<any> {
     const [updated] = await db.update(disputes).set({
       assignedTo: adminId,
-      status: 'ASSIGNED',
+      status: 'IN_PROGRESS',
       updatedAt: new Date()
     }).where(eq(disputes.id, disputeId)).returning();
     return updated;

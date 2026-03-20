@@ -115,9 +115,9 @@ export function ProductDetailsPopup({
   if (!product) return null;
   
   const isLoggedIn = !!user;
-  const images = product.images && product.images.length > 0 
-    ? product.images 
-    : [];
+  const images = (product as any).images && (product as any).images.length > 0 
+    ? (product as any).images 
+    : (product.imageUrl ? [product.imageUrl] : []);
 
   const currentPrice = selectedSize 
     ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)

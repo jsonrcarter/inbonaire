@@ -1,7 +1,7 @@
 import xss from 'xss';
 import type { Request, Response, NextFunction } from 'express';
 
-const xssFilter = new xss.FilterXSS({
+const xssFilter = new (xss as any).FilterXSS({
   whiteList: {},
   stripIgnoreTag: true,
   stripIgnoreTagBody: ['script', 'style'],
