@@ -33,6 +33,7 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Security Hardening**: Enforced CUSTOMER role for registration, Admin/BusinessRoute protection, business ownership verification, and removal of demo login bypass endpoints. Robust password verification and account deletion flows. XSS sanitization middleware on all API inputs (skips auth/payment paths). Helmet CSP enabled in production. Process crash handlers for uncaught exceptions. CXPay amount conversion fixed (dollars, not cents).
 -   **AI Integration**: AI Poster Maker for promotional posters using OpenAI DALL-E 3.
 -   **Performance**: Global error boundary plus local `SectionErrorBoundary` on critical routes (dashboard, admin, wallet, orders, teams) for graceful degradation. Optimized queries and caching strategies.
+-   **Production Infrastructure**: Structured Winston logging throughout all route handlers (replaced console.error). Email delivery with exponential backoff retry (up to 3 attempts). Payment-specific rate limiter (10 req/min) on wallet/refund/payment endpoints. Database connection pooling with production-tuned settings (20 max connections, 30s idle timeout, 10s connection timeout). Health check endpoint at `/api/health` verifying DB connectivity, uptime, and memory usage.
 
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.

@@ -1,6 +1,5 @@
-// Gmail integration using Replit connector
-// Reference: google-mail connector integration
 import { google } from 'googleapis';
+import { logger } from './logger';
 
 let connectionSettings: any;
 
@@ -75,30 +74,38 @@ function createEmailMessage(to: string, subject: string, htmlBody: string): stri
 }
 
 // Send an email using the Gmail API
-export async function sendEmail(to: string, subject: string, htmlBody: string): Promise<boolean> {
-  try {
-    const gmail = await getUncachableGmailClient();
-    
-    // Gmail API will automatically use the authenticated account's email as the sender
-    const rawMessage = createEmailMessage(to, subject, htmlBody);
-    
-    const response = await gmail.users.messages.send({
-      userId: 'me',
-      requestBody: {
-        raw: rawMessage,
-      },
-    });
-    
-    // Log the message ID for tracking
-    if (response.data.id) {
-      console.log(`Gmail message sent successfully, ID: ${response.data.id}`);
+export async function sendEmail(to: string, subject: string, htmlBody: string, maxRetries = 2): Promise<boolean> {
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    try {
+      const gmail = await getUncachableGmailClient();
+      const rawMessage = createEmailMessage(to, subject, htmlBody);
+
+      const response = await gmail.users.messages.send({
+        userId: 'me',
+        requestBody: {
+          raw: rawMessage,
+        },
+      });
+
+      if (response.data.id) {
+        logger.info(`Email sent to=${to} subject="${subject}" messageId=${response.data.id} attempt=${attempt}`);
+      }
+
+      return true;
+    } catch (error: any) {
+      logger.error(`Failed to send email to=${to} subject="${subject}" attempt=${attempt}/${maxRetries + 1}`, {
+        error: error.message,
+        code: error.code,
+        status: error.status,
+      });
+
+      if (attempt <= maxRetries) {
+        const delay = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
+        await new Promise(r => setTimeout(r, delay));
+      }
     }
-    
-    return true;
-  } catch (error) {
-    console.error('Failed to send email via Gmail:', error);
-    return false;
   }
+  return false;
 }
 
 // Send password reset email

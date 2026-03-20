@@ -11,5 +11,18 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const isProduction = process.env.NODE_ENV === 'production' ||
+  !(process.argv[1]?.endsWith('.ts') || (typeof import.meta !== 'undefined' && import.meta.url?.endsWith('.ts')));
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: isProduction ? 20 : 5,
+  idleTimeoutMillis: isProduction ? 30000 : 10000,
+  connectionTimeoutMillis: isProduction ? 10000 : 5000,
+});
+
+pool.on('error', (err) => {
+  console.error('[DB Pool] Unexpected error on idle client:', err.message);
+});
+
 export const db = drizzle({ client: pool, schema });

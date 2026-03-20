@@ -9,21 +9,22 @@ import { startBillingJobs } from './billing-jobs';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { sanitizeMiddleware } from './sanitize';
+import { logger } from './logger';
 
 let isShuttingDown = false;
 
 function gracefulShutdown(reason: string) {
   if (isShuttingDown) return;
   isShuttingDown = true;
-  console.error(`[SHUTDOWN] Initiating graceful shutdown: ${reason}`);
+  logger.error(`[SHUTDOWN] Initiating graceful shutdown: ${reason}`);
   const forceExit = setTimeout(() => {
-    console.error('[SHUTDOWN] Forced exit after timeout');
+    logger.error('[SHUTDOWN] Forced exit after timeout');
     process.exit(1);
   }, 5000);
   forceExit.unref();
   if (typeof (globalThis as any).__httpServer?.close === 'function') {
     (globalThis as any).__httpServer.close(() => {
-      console.error('[SHUTDOWN] HTTP server closed');
+      logger.error('[SHUTDOWN] HTTP server closed');
       process.exit(1);
     });
   } else {
@@ -32,12 +33,12 @@ function gracefulShutdown(reason: string) {
 }
 
 process.on('uncaughtException', (error) => {
-  console.error('[FATAL] Uncaught Exception:', error);
+  logger.error('[FATAL] Uncaught Exception:', error);
   gracefulShutdown('uncaughtException');
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[FATAL] Unhandled Promise Rejection:', reason);
+  logger.error('[FATAL] Unhandled Promise Rejection:', reason);
   gracefulShutdown('unhandledRejection');
 });
 
@@ -74,18 +75,37 @@ const authLimiter = rateLimit({
 });
 
 const apiLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute
+  windowMs: 1 * 60 * 1000,
   max: 200,
   message: { error: 'Too many requests, please slow down.' },
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path.startsWith('/api/firestore'), // Skip internal sync
+  skip: (req) => req.path.startsWith('/api/firestore'),
+});
+
+const paymentLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many payment requests, please try again shortly.' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
 app.use('/api/login', authLimiter);
 app.use('/api/register', authLimiter);
 app.use('/api/forgot-password', authLimiter);
 app.use('/api/reset-password', authLimiter);
+app.use('/api/wallet/top-up', paymentLimiter);
+app.use('/api/wallet/withdraw', paymentLimiter);
+app.use('/api/wallet/transfer', paymentLimiter);
+app.use('/api/wallet/charge', paymentLimiter);
+app.use('/api/wallet/auto-topup', paymentLimiter);
+app.use('/api/payments', paymentLimiter);
+app.use('/api/support/orders', paymentLimiter);
+app.post('/api/orders', paymentLimiter);
+app.post('/api/orders/:id/request-refund', paymentLimiter);
+app.post('/api/orders/:orderId/payment-intent', paymentLimiter);
+app.post('/api/orders/:orderId/confirm-payment', paymentLimiter);
 app.use('/api', apiLimiter);
 
 app.use(express.json({
@@ -133,9 +153,36 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  const { pool } = await import('./db');
+
+  app.get('/api/health', async (_req, res) => {
+    const start = Date.now();
+    try {
+      const result = await pool.query('SELECT 1');
+      const dbLatency = Date.now() - start;
+      res.json({
+        status: 'healthy',
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString(),
+        database: { connected: true, latencyMs: dbLatency },
+        memory: {
+          heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+          rssUsedMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        },
+      });
+    } catch (error: any) {
+      logger.error('Health check failed - database unreachable:', error.message);
+      res.status(503).json({
+        status: 'unhealthy',
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString(),
+        database: { connected: false, error: error.message },
+      });
+    }
+  });
+
   await registerRoutes(app);
 
-  // Start background billing jobs (auto top-up via CXPay vault)
   startBillingJobs();
 
   // Firestore routes
@@ -144,12 +191,18 @@ app.use((req, res, next) => {
   // File upload routes
   app.use('/api', uploadRoutes);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
     if (status >= 500) {
-      console.error('[Express] Server error:', err.stack || err);
+      logger.error(`[Express] Server error on ${req.method} ${req.path}`, {
+        status,
+        message: err.message,
+        stack: err.stack,
+        userId: (req as any).user?.id || req.session?.userId || 'anonymous',
+        route: `${req.method} ${req.originalUrl}`,
+      });
     }
 
     res.status(status).json({ message });
@@ -184,10 +237,10 @@ app.use((req, res, next) => {
   // Proper error handling for the server
   httpServer.on('error', (error: any) => {
     if (error.code === 'EADDRINUSE') {
-      console.error(`Port ${PORT} is already in use. Please kill existing processes or use a different port.`);
+      logger.error(`Port ${PORT} is already in use. Please kill existing processes or use a different port.`);
       process.exit(1);
     } else {
-      console.error('Server error:', error);
+      logger.error('Server error:', error);
       process.exit(1);
     }
   });
