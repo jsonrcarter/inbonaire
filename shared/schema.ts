@@ -2143,6 +2143,8 @@ export const inventoryItems = pgTable("inventory_items", {
   barcode: text("barcode"),
   imageUrl: text("image_url"),
   sellable: boolean("sellable").default(false),
+  ageRestricted: boolean("age_restricted").default(false),
+  minimumAge: integer("minimum_age").default(18),
   lastRestockDate: timestamp("last_restock_date"),
   price: decimal("price", { precision: 10, scale: 2 }),
   notes: text("notes"),
@@ -3186,11 +3188,14 @@ export type InsertTourListingReview = z.infer<typeof insertTourListingReviewSche
 export const employeeStatusEnum = pgEnum('employee_status', ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'TERMINATED']);
 
 // Business Employees - linking users to businesses with position
+export const posRoleEnum = pgEnum('pos_role', ['CASHIER', 'SUPERVISOR', 'MANAGER', 'OWNER']);
+
 export const businessEmployees = pgTable("business_employees", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
-  userId: integer("user_id").notNull(), // Links to users table (their inBonaire account)
-  position: text("position").notNull(), // Job title
+  userId: integer("user_id").notNull(),
+  position: text("position").notNull(),
+  posRole: posRoleEnum("pos_role").default('CASHIER'),
   status: employeeStatusEnum("status").default('ACTIVE'),
   hireDate: timestamp("hire_date").defaultNow(),
   hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
@@ -3724,3 +3729,76 @@ export const insertModerationLogSchema = createInsertSchema(moderationLogs).omit
 
 export type ModerationLog = typeof moderationLogs.$inferSelect;
 export type InsertModerationLog = z.infer<typeof insertModerationLogSchema>;
+
+// ==================== POS RETURNS ====================
+
+export const posReturnStatusEnum = pgEnum('pos_return_status', ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED']);
+
+export const posReturns = pgTable("pos_returns", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  originalOrderId: integer("original_order_id").notNull(),
+  returnNumber: text("return_number").notNull().unique(),
+  items: json("items").notNull().default([]),
+  reason: text("reason"),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).notNull(),
+  refundMethod: text("refund_method").notNull().default('wallet'),
+  status: posReturnStatusEnum("status").default('COMPLETED'),
+  processedBy: integer("processed_by").notNull(),
+  restockItems: boolean("restock_items").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPosReturnSchema = createInsertSchema(posReturns).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PosReturn = typeof posReturns.$inferSelect;
+export type InsertPosReturn = z.infer<typeof insertPosReturnSchema>;
+
+// ==================== PURCHASE ORDERS ====================
+
+export const poStatusEnum = pgEnum('po_status', ['DRAFT', 'SUBMITTED', 'PARTIAL', 'RECEIVED', 'CANCELLED']);
+
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  supplierId: integer("supplier_id"),
+  poNumber: text("po_number").notNull().unique(),
+  status: poStatusEnum("status").default('DRAFT'),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).default('0'),
+  notes: text("notes"),
+  expectedDelivery: timestamp("expected_delivery"),
+  receivedAt: timestamp("received_at"),
+  createdBy: integer("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
+
+export const purchaseOrderItems = pgTable("purchase_order_items", {
+  id: serial("id").primaryKey(),
+  purchaseOrderId: integer("purchase_order_id").notNull(),
+  inventoryItemId: integer("inventory_item_id").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitCost: decimal("unit_cost", { precision: 10, scale: 2 }).notNull(),
+  receivedQuantity: integer("received_quantity").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;

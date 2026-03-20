@@ -791,6 +791,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                             }}
                           />
                           {item.sellable && <ShoppingBag className="h-3 w-3 text-primary" />}
+                          {item.ageRestricted && <span className="text-xs text-amber-600 font-medium">{item.minimumAge || 18}+</span>}
                         </div>
                         <div className="flex items-center gap-1">
                           <Button 
@@ -1221,6 +1222,29 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">{t('business.inventory.lastRestocked', 'Last Restocked')}</p>
                   <p>{formatTimestamp(selectedItem.lastRestocked)}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Age Restricted</p>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={selectedItem.ageRestricted || false}
+                      onCheckedChange={async (checked) => {
+                        try {
+                          await apiRequest('PUT', `/api/business/${businessId}/inventory/${selectedItem.id}`, {
+                            ageRestricted: checked,
+                            minimumAge: checked ? (selectedItem.minimumAge || 18) : null,
+                          });
+                          queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                          toast({ title: checked ? 'Item marked as age-restricted' : 'Age restriction removed' });
+                        } catch {
+                          toast({ title: 'Failed to update', variant: 'destructive' });
+                        }
+                      }}
+                    />
+                    {selectedItem.ageRestricted && (
+                      <span className="text-amber-600 text-sm font-medium">{selectedItem.minimumAge || 18}+</span>
+                    )}
+                  </div>
                 </div>
               </div>
 

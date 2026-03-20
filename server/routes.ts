@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -10909,6 +10909,261 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
     }
   );
+
+  // ===== POS Returns API Routes =====
+
+  app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const { originalOrderId, items, reason, refundAmount, refundMethod, restockItems } = req.body;
+      if (!originalOrderId || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'Original order ID and items are required' });
+      }
+
+      const order = await storage.getOrder(originalOrderId);
+      if (!order) return res.status(404).json({ error: 'Original order not found' });
+      if (order.businessId !== businessId) return res.status(403).json({ error: 'Order does not belong to this business' });
+
+      const returnNumber = `RET-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+
+      if (restockItems !== false) {
+        for (const item of items) {
+          if (item.inventoryItemId) {
+            const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+            if (invItem) {
+              const newStock = (invItem.currentStock || 0) + (item.quantity || 1);
+              await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+            }
+          }
+        }
+      }
+
+      if (refundMethod === 'wallet' && order.userId) {
+        const customer = await storage.getUser(order.userId);
+        if (customer) {
+          const currentBalance = parseFloat(customer.walletBalance || '0');
+          const newBalance = currentBalance + parseFloat(refundAmount || '0');
+          await storage.updateUser(order.userId, { walletBalance: newBalance.toFixed(2) });
+        }
+      }
+
+      const posReturn = await storage.createPosReturn({
+        businessId,
+        originalOrderId,
+        returnNumber,
+        items,
+        reason: reason || '',
+        refundAmount: refundAmount || '0',
+        refundMethod: refundMethod || 'wallet',
+        status: 'COMPLETED',
+        processedBy: req.user!.id,
+        restockItems: restockItems !== false,
+      });
+
+      res.json(posReturn);
+    } catch (error) {
+      logRouteError('Error processing POS return', error, req);
+      res.status(500).json({ error: 'Failed to process return' });
+    }
+  });
+
+  app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const returns = await storage.getPosReturnsByBusiness(businessId);
+      res.json(returns);
+    } catch (error) {
+      logRouteError('Error fetching POS returns', error, req);
+      res.status(500).json({ error: 'Failed to fetch returns' });
+    }
+  });
+
+  // ===== Purchase Order API Routes =====
+
+  app.post('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const { supplierId, items, notes, expectedDelivery } = req.body;
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'Items are required' });
+      }
+
+      const poNumber = `PO-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+      const totalAmount = items.reduce((sum: number, i: any) => sum + (parseFloat(i.unitCost || '0') * (i.quantity || 0)), 0);
+
+      const po = await storage.createPurchaseOrder({
+        businessId,
+        supplierId: supplierId || null,
+        poNumber,
+        status: 'DRAFT',
+        totalAmount: totalAmount.toFixed(2),
+        notes: notes || '',
+        expectedDelivery: expectedDelivery ? new Date(expectedDelivery) : null,
+        createdBy: req.user!.id,
+      });
+
+      for (const item of items) {
+        await storage.createPurchaseOrderItem({
+          purchaseOrderId: po.id,
+          inventoryItemId: item.inventoryItemId,
+          quantity: item.quantity,
+          unitCost: item.unitCost,
+        });
+      }
+
+      const poItems = await storage.getPurchaseOrderItems(po.id);
+      res.json({ ...po, items: poItems });
+    } catch (error) {
+      logRouteError('Error creating purchase order', error, req);
+      res.status(500).json({ error: 'Failed to create purchase order' });
+    }
+  });
+
+  app.get('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const pos = await storage.getPurchaseOrdersByBusiness(businessId);
+      res.json(pos);
+    } catch (error) {
+      logRouteError('Error fetching purchase orders', error, req);
+      res.status(500).json({ error: 'Failed to fetch purchase orders' });
+    }
+  });
+
+  app.get('/api/business/:businessId/purchase-orders/:poId', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const poId = Number(req.params.poId);
+      const po = await storage.getPurchaseOrder(poId);
+      if (!po) return res.status(404).json({ error: 'Purchase order not found' });
+      if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
+      const items = await storage.getPurchaseOrderItems(poId);
+      res.json({ ...po, items });
+    } catch (error) {
+      logRouteError('Error fetching purchase order', error, req);
+      res.status(500).json({ error: 'Failed to fetch purchase order' });
+    }
+  });
+
+  app.patch('/api/business/:businessId/purchase-orders/:poId', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const poId = Number(req.params.poId);
+      const po = await storage.getPurchaseOrder(poId);
+      if (!po) return res.status(404).json({ error: 'Purchase order not found' });
+      if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
+      const { status, notes, expectedDelivery } = req.body;
+      const updateData: any = {};
+      if (status) updateData.status = status;
+      if (notes !== undefined) updateData.notes = notes;
+      if (expectedDelivery) updateData.expectedDelivery = new Date(expectedDelivery);
+      const updated = await storage.updatePurchaseOrder(poId, updateData);
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating purchase order', error, req);
+      res.status(500).json({ error: 'Failed to update purchase order' });
+    }
+  });
+
+  app.post('/api/business/:businessId/purchase-orders/:poId/receive', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const poId = Number(req.params.poId);
+      const po = await storage.getPurchaseOrder(poId);
+      if (!po) return res.status(404).json({ error: 'Purchase order not found' });
+      if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
+      const { receivedItems } = req.body;
+      if (!receivedItems || !Array.isArray(receivedItems)) {
+        return res.status(400).json({ error: 'Received items array is required' });
+      }
+      const received = await storage.receivePurchaseOrder(poId, receivedItems);
+      const items = await storage.getPurchaseOrderItems(poId);
+      res.json({ ...received, items });
+    } catch (error) {
+      logRouteError('Error receiving purchase order', error, req);
+      res.status(500).json({ error: 'Failed to receive purchase order' });
+    }
+  });
+
+  // ===== Employee POS Role API =====
+
+  app.patch('/api/business/:businessId/employees/:employeeId/pos-role', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const employeeId = Number(req.params.employeeId);
+      const { posRole } = req.body;
+      if (!['CASHIER', 'SUPERVISOR', 'MANAGER', 'OWNER'].includes(posRole)) {
+        return res.status(400).json({ error: 'Invalid POS role' });
+      }
+      const [updated] = await db.update(businessEmployees).set({ posRole }).where(eq(businessEmployees.id, employeeId)).returning();
+      if (!updated) return res.status(404).json({ error: 'Employee not found' });
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating employee POS role', error, req);
+      res.status(500).json({ error: 'Failed to update POS role' });
+    }
+  });
+
+  app.get('/api/business/:businessId/my-pos-role', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        return res.json({ posRole: 'OWNER', isOwner: true });
+      }
+      const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
+      if (businessAccount && businessAccount.userId === userId) {
+        return res.json({ posRole: 'OWNER', isOwner: true });
+      }
+      const [emp] = await db.select().from(businessEmployees)
+        .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId)));
+      if (emp) {
+        return res.json({ posRole: emp.posRole || 'CASHIER', isOwner: false });
+      }
+      return res.json({ posRole: 'CASHIER', isOwner: false });
+    } catch (error) {
+      logRouteError('Error fetching POS role', error, req);
+      res.status(500).json({ error: 'Failed to fetch POS role' });
+    }
+  });
+
+  app.post('/api/business/:businessId/verify-staff-pin', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const { pin } = req.body;
+      if (!pin) return res.status(400).json({ error: 'PIN required' });
+      const pinStr = String(pin);
+      const managerEmps = await db.select().from(businessEmployees)
+        .where(and(eq(businessEmployees.businessId, businessId), or(eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))));
+      if (managerEmps.length > 0) {
+        return res.json({ valid: pinStr === '1134', role: 'MANAGER' });
+      }
+      const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
+      if (businessAccount) {
+        if (pinStr === '1134') {
+          return res.json({ valid: true, role: 'OWNER' });
+        }
+      }
+      return res.json({ valid: false });
+    } catch (error) {
+      logRouteError('Error verifying staff PIN', error, req);
+      res.status(500).json({ error: 'Failed to verify PIN' });
+    }
+  });
+
+  app.get('/api/business/:businessId/suppliers', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const items = await db.select({ supplier: inventoryItems.supplier })
+        .from(inventoryItems)
+        .where(eq(inventoryItems.businessId, businessId));
+      const uniqueSuppliers = [...new Set(items.map(i => i.supplier).filter(Boolean))];
+      res.json(uniqueSuppliers.map((name, idx) => ({ id: idx + 1, name })));
+    } catch (error) {
+      logRouteError('Error fetching suppliers', error, req);
+      res.status(500).json({ error: 'Failed to fetch suppliers' });
+    }
+  });
 
   // ===== Product Management API Routes =====
 

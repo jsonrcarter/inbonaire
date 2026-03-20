@@ -155,6 +155,9 @@ import {
   rentalBookings, RentalBooking, InsertRentalBooking,
   posterGenerationUsage, PosterGenerationUsage, InsertPosterGenerationUsage,
   posterGenerationSettings, PosterGenerationSettings, InsertPosterGenerationSettings,
+  posReturns, PosReturn, InsertPosReturn,
+  purchaseOrders, PurchaseOrder, InsertPurchaseOrder,
+  purchaseOrderItems, PurchaseOrderItem, InsertPurchaseOrderItem,
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -424,6 +427,21 @@ export interface IStorage {
   getRentalBooking(id: number): Promise<RentalBooking | undefined>;
   createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking>;
   updateRentalBooking(id: number, data: Partial<InsertRentalBooking>): Promise<RentalBooking>;
+
+  // POS Returns
+  createPosReturn(data: InsertPosReturn): Promise<PosReturn>;
+  getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]>;
+  getPosReturn(id: number): Promise<PosReturn | undefined>;
+
+  // Purchase Orders
+  createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder>;
+  getPurchaseOrdersByBusiness(businessId: number): Promise<PurchaseOrder[]>;
+  getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
+  updatePurchaseOrder(id: number, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder>;
+  createPurchaseOrderItem(data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem>;
+  getPurchaseOrderItems(poId: number): Promise<PurchaseOrderItem[]>;
+  updatePurchaseOrderItem(id: number, data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem>;
+  receivePurchaseOrder(poId: number, receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder>;
 
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
@@ -5808,6 +5826,18 @@ export class MemStorage {
   async getUserFavorites(userId: number): Promise<Favorite[]> {
     return this.getFavoritesByUser(userId);
   }
+
+  async createPosReturn(_data: InsertPosReturn): Promise<PosReturn> { throw new Error("Not implemented"); }
+  async getPosReturnsByBusiness(_businessId: number): Promise<PosReturn[]> { return []; }
+  async getPosReturn(_id: number): Promise<PosReturn | undefined> { return undefined; }
+  async createPurchaseOrder(_data: InsertPurchaseOrder): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
+  async getPurchaseOrdersByBusiness(_businessId: number): Promise<PurchaseOrder[]> { return []; }
+  async getPurchaseOrder(_id: number): Promise<PurchaseOrder | undefined> { return undefined; }
+  async updatePurchaseOrder(_id: number, _data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
+  async createPurchaseOrderItem(_data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> { throw new Error("Not implemented"); }
+  async getPurchaseOrderItems(_poId: number): Promise<PurchaseOrderItem[]> { return []; }
+  async updatePurchaseOrderItem(_id: number, _data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> { throw new Error("Not implemented"); }
+  async receivePurchaseOrder(_poId: number, _receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
 }
 
 import session from "express-session";
@@ -11167,6 +11197,103 @@ export class DatabaseStorage {
         updatedAt: new Date(),
       })
       .where(eq(posterGenerationSettings.id, current.id))
+      .returning();
+    return updated;
+  }
+
+  async createPosReturn(data: InsertPosReturn): Promise<PosReturn> {
+    const [created] = await db.insert(posReturns).values(data).returning();
+    return created;
+  }
+
+  async getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]> {
+    return await db.select().from(posReturns)
+      .where(eq(posReturns.businessId, businessId))
+      .orderBy(desc(posReturns.createdAt));
+  }
+
+  async getPosReturn(id: number): Promise<PosReturn | undefined> {
+    const [result] = await db.select().from(posReturns).where(eq(posReturns.id, id));
+    return result;
+  }
+
+  async createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder> {
+    const [created] = await db.insert(purchaseOrders).values(data).returning();
+    return created;
+  }
+
+  async getPurchaseOrdersByBusiness(businessId: number): Promise<PurchaseOrder[]> {
+    return await db.select().from(purchaseOrders)
+      .where(eq(purchaseOrders.businessId, businessId))
+      .orderBy(desc(purchaseOrders.createdAt));
+  }
+
+  async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
+    const [result] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id));
+    return result;
+  }
+
+  async updatePurchaseOrder(id: number, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> {
+    const [updated] = await db.update(purchaseOrders)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(purchaseOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async createPurchaseOrderItem(data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> {
+    const [created] = await db.insert(purchaseOrderItems).values(data).returning();
+    return created;
+  }
+
+  async getPurchaseOrderItems(poId: number): Promise<PurchaseOrderItem[]> {
+    return await db.select().from(purchaseOrderItems)
+      .where(eq(purchaseOrderItems.purchaseOrderId, poId));
+  }
+
+  async updatePurchaseOrderItem(id: number, data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> {
+    const [updated] = await db.update(purchaseOrderItems)
+      .set(data)
+      .where(eq(purchaseOrderItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  async receivePurchaseOrder(poId: number, receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> {
+    const po = await this.getPurchaseOrder(poId);
+    if (!po) throw new Error('Purchase order not found');
+
+    for (const ri of receivedItems) {
+      await db.update(purchaseOrderItems)
+        .set({ receivedQuantity: ri.receivedQty })
+        .where(and(
+          eq(purchaseOrderItems.purchaseOrderId, poId),
+          eq(purchaseOrderItems.id, ri.itemId)
+        ));
+
+      const [poItem] = await db.select().from(purchaseOrderItems)
+        .where(eq(purchaseOrderItems.id, ri.itemId));
+      if (poItem && ri.receivedQty > 0) {
+        const invItem = await this.getInventoryItem(po.businessId, poItem.inventoryItemId);
+        if (invItem) {
+          const newStock = (invItem.currentStock || 0) + ri.receivedQty;
+          await this.updateInventoryItem(poItem.inventoryItemId, { currentStock: newStock });
+        }
+      }
+    }
+
+    const allItems = await this.getPurchaseOrderItems(poId);
+    const allReceived = allItems.every(i => (i.receivedQuantity || 0) >= i.quantity);
+    const someReceived = allItems.some(i => (i.receivedQuantity || 0) > 0);
+
+    const newStatus = allReceived ? 'RECEIVED' : (someReceived ? 'PARTIAL' : po.status);
+    const [updated] = await db.update(purchaseOrders)
+      .set({
+        status: newStatus as any,
+        receivedAt: allReceived ? new Date() : po.receivedAt,
+        updatedAt: new Date()
+      })
+      .where(eq(purchaseOrders.id, poId))
       .returning();
     return updated;
   }

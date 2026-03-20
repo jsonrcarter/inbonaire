@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -30,6 +30,14 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
   Plus,
   Minus,
   Trash2,
@@ -47,13 +55,32 @@ import {
   Tag,
   Package,
   QrCode,
-  Loader2
+  Loader2,
+  RotateCcw,
+  ShieldAlert,
+  Lock,
+  AlertTriangle,
+  UserCheck,
+  XCircle,
+  WifiOff,
+  Wifi,
+  KeyRound
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface RetailPOSProps {
   businessAccount: any;
@@ -78,6 +105,9 @@ interface RetailProduct {
   unit?: 'lb' | 'kg';
   pricePerUnit?: number;
   scannable?: boolean;
+  ageRestricted?: boolean;
+  minimumAge?: number;
+  inventoryItemId?: number;
 }
 
 interface CartItem {
@@ -94,15 +124,24 @@ interface CartItem {
   weight?: number;
   unitPrice?: number;
   unit?: 'lb' | 'kg';
+  ageVerified?: boolean;
+  inventoryItemId?: number;
 }
 
+type PosRole = 'CASHIER' | 'SUPERVISOR' | 'MANAGER' | 'OWNER';
 
+const POS_PERMISSIONS: Record<PosRole, { canVoid: boolean; canDiscount: boolean; canReturn: boolean; canViewReports: boolean; canOverridePrice: boolean }> = {
+  CASHIER: { canVoid: false, canDiscount: false, canReturn: false, canViewReports: false, canOverridePrice: false },
+  SUPERVISOR: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: false, canOverridePrice: false },
+  MANAGER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true },
+  OWNER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true },
+};
 
 export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
   const barcodeInputRef = useRef<HTMLInputElement>(null);
-  
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -112,12 +151,142 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [promoCode, setPromoCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [amountReceived, setAmountReceived] = useState("");
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [lastOrder, setLastOrder] = useState<any>(null);
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [showWeightDialog, setShowWeightDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<RetailProduct | null>(null);
+  const [weightValue, setWeightValue] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+
+  const [posMode, setPosMode] = useState<"sell" | "return">("sell");
+  const [returnOrderSearch, setReturnOrderSearch] = useState("");
+  const [returnOrder, setReturnOrder] = useState<any>(null);
+  const [returnItems, setReturnItems] = useState<Record<number, { selected: boolean; quantity: number }>>({});
+  const [returnReason, setReturnReason] = useState("");
+  const [returnRefundMethod, setReturnRefundMethod] = useState<"wallet" | "cash">("wallet");
+  const [restockReturnItems, setRestockReturnItems] = useState(true);
+  const [showReturnConfirm, setShowReturnConfirm] = useState(false);
+  const [showReturnReceipt, setShowReturnReceipt] = useState(false);
+  const [lastReturn, setLastReturn] = useState<any>(null);
+
+  const [showAgeVerification, setShowAgeVerification] = useState(false);
+  const [ageVerificationProduct, setAgeVerificationProduct] = useState<RetailProduct | null>(null);
+
+  const [showManagerOverride, setShowManagerOverride] = useState(false);
+  const [managerPin, setManagerPin] = useState("");
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const [overrideError, setOverrideError] = useState("");
+
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [offlineQueue, setOfflineQueue] = useState<any[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`pos_offline_queue_${business?.id}`) || '[]');
+    } catch { return []; }
+  });
+  const [syncingOffline, setSyncingOffline] = useState(false);
+
+  const saveOfflineQueue = useCallback((queue: any[]) => {
+    setOfflineQueue(queue);
+    localStorage.setItem(`pos_offline_queue_${business?.id}`, JSON.stringify(queue));
+  }, [business?.id]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const syncOfflineQueue = useCallback(async () => {
+    if (!isOnline || offlineQueue.length === 0 || syncingOffline) return;
+    setSyncingOffline(true);
+    const remaining: any[] = [];
+    for (const item of offlineQueue) {
+      try {
+        await apiRequest("POST", "/api/orders", item);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    saveOfflineQueue(remaining);
+    setSyncingOffline(false);
+    if (remaining.length === 0) {
+      toast({ title: `All ${offlineQueue.length} offline transactions synced` });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+    } else {
+      toast({ title: `${offlineQueue.length - remaining.length} synced, ${remaining.length} still pending`, variant: "destructive" });
+    }
+  }, [isOnline, offlineQueue, syncingOffline, saveOfflineQueue, toast, business?.id]);
+
+  useEffect(() => {
+    if (isOnline && offlineQueue.length > 0) {
+      syncOfflineQueue();
+    }
+  }, [isOnline]);
+
+  const { data: posRoleData } = useQuery<{ posRole: PosRole; isOwner: boolean }>({
+    queryKey: ['/api/business', business?.id, 'my-pos-role'],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/business/${business?.id}/my-pos-role`);
+      if (!res.ok) return { posRole: 'CASHIER' as PosRole, isOwner: false };
+      return res.json();
+    },
+    enabled: !!business?.id,
+  });
+
+  const currentRole: PosRole = posRoleData?.posRole || 'CASHIER';
+  const permissions = POS_PERMISSIONS[currentRole];
+
+  const requirePermission = useCallback((action: keyof typeof permissions, callback: () => void) => {
+    if (permissions[action]) {
+      callback();
+    } else {
+      setPendingAction(() => callback);
+      setManagerPin("");
+      setOverrideError("");
+      setShowManagerOverride(true);
+    }
+  }, [permissions]);
+
+  const handleManagerOverride = async () => {
+    if (!managerPin || managerPin.length < 4) {
+      setOverrideError("PIN must be at least 4 digits");
+      return;
+    }
+    try {
+      const res = await apiRequest("POST", `/api/business/${business?.id}/verify-staff-pin`, { pin: managerPin });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.valid) {
+          setShowManagerOverride(false);
+          setManagerPin("");
+          if (pendingAction) {
+            pendingAction();
+            setPendingAction(null);
+          }
+        } else {
+          setOverrideError("Invalid manager PIN");
+        }
+      } else {
+        setOverrideError("Invalid manager PIN");
+      }
+    } catch {
+      setOverrideError("Invalid manager PIN");
+    }
+  };
 
   const handleApplyPromo = async () => {
     if (!promoCode.trim()) return;
     setIsValidatingPromo(true);
     try {
-      const res = await apiRequest("POST", "/api/promo/validate", { 
+      const res = await apiRequest("POST", "/api/promo/validate", {
         code: promoCode,
         businessId: business?.id,
         amount: subtotal
@@ -130,37 +299,24 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         const data = await res.json();
         toast({ title: t('pos.invalidPromo', 'Invalid Promo'), description: data.message, variant: "destructive" });
       }
-    } catch (error) {
+    } catch {
       toast({ title: t('pos.promoError', 'Error'), variant: "destructive" });
     } finally {
       setIsValidatingPromo(false);
     }
   };
-  const [amountReceived, setAmountReceived] = useState("");
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [lastOrder, setLastOrder] = useState<any>(null);
-  
-  const [barcodeInput, setBarcodeInput] = useState("");
-  const [showWeightDialog, setShowWeightDialog] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<RetailProduct | null>(null);
-  const [weightValue, setWeightValue] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
 
-  // Auto-focus barcode input on mount and after cart changes
   useEffect(() => {
-    if (!showWeightDialog && !showCheckout && !showReceipt) {
+    if (!showWeightDialog && !showCheckout && !showReceipt && !showAgeVerification && posMode === 'sell') {
       barcodeInputRef.current?.focus();
     }
-  }, [cart.length, showWeightDialog, showCheckout, showReceipt]);
+  }, [cart.length, showWeightDialog, showCheckout, showReceipt, showAgeVerification, posMode]);
 
   const { data: products = [] } = useQuery<RetailProduct[]>({
     queryKey: ['/api/business/products', business?.id],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/business/${business?.id}/products`);
-      if (!res.ok) {
-        return [];
-      }
+      if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     },
@@ -189,41 +345,45 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     }
   });
 
+  const processReturnMutation = useMutation({
+    mutationFn: async (returnData: any) => {
+      return apiRequest("POST", `/api/business/${business?.id}/pos-returns`, returnData);
+    },
+    onSuccess: async (response) => {
+      const result = await response.json();
+      setLastReturn(result);
+      setShowReturnConfirm(false);
+      setShowReturnReceipt(true);
+      setReturnOrder(null);
+      setReturnItems({});
+      setReturnReason("");
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      toast({ title: "Return processed successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to process return", variant: "destructive" });
+    }
+  });
+
   const allCategories = useMemo(() => {
     const categories = new Set<string>();
     categories.add("all");
     products.forEach(product => {
-      if (product.category) {
-        categories.add(product.category);
-      }
+      if (product.category) categories.add(product.category);
     });
-
     const getCategoryIcon = (catId: string) => {
       const iconMap: Record<string, string> = {
-        "all": "📦",
-        "beverages": "🥤",
-        "snacks": "🍿",
-        "bakery": "🍞",
-        "dairy": "🥛",
-        "household": "🧽",
-        "electronics": "📱",
-        "pharmacy": "💊",
-        "fruits": "🍎",
-        "vegetables": "🥕",
-        "bulk": "⚖️"
+        "all": "📦", "beverages": "🥤", "snacks": "🍿", "bakery": "🍞",
+        "dairy": "🥛", "household": "🧽", "electronics": "📱", "pharmacy": "💊",
+        "fruits": "🍎", "vegetables": "🥕", "bulk": "⚖️"
       };
       return iconMap[catId] || "🏷️";
     };
-
-    return Array.from(categories).map(catId => {
-      if (catId === "all") return { id: "all", name: "All Products", icon: getCategoryIcon("all") };
-
-      return {
-        id: catId,
-        name: catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
-        icon: getCategoryIcon(catId)
-      };
-    });
+    return Array.from(categories).map(catId => ({
+      id: catId,
+      name: catId === "all" ? "All Products" : catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' '),
+      icon: getCategoryIcon(catId)
+    }));
   }, [products]);
 
   const filteredProducts = useMemo(() => {
@@ -256,34 +416,44 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   };
 
   const addToCart = (product: RetailProduct) => {
+    if (product.ageRestricted) {
+      setAgeVerificationProduct(product);
+      setShowAgeVerification(true);
+      return;
+    }
+    addToCartConfirmed(product);
+  };
+
+  const addToCartConfirmed = (product: RetailProduct) => {
     if (product.byWeight) {
       setSelectedProduct(product);
       setWeightValue("");
       setShowWeightDialog(true);
       return;
     }
-
     const price = product.onSale && product.salePrice ? product.salePrice : product.price;
-    
     setCart(prev => {
       const existing = prev.find(i => i.id === product.id && !i.isWeighted);
       if (existing) {
-        return prev.map(i => 
+        return prev.map(i =>
           i.id === product.id && !i.isWeighted ? { ...i, quantity: i.quantity + 1 } : i
         );
       }
       return [...prev, {
-        id: product.id,
-        name: product.name,
-        price,
-        quantity: 1,
-        sku: product.sku,
-        barcode: product.barcode,
-        brand: product.brand,
-        imageUrl: product.imageUrl,
-        salePrice: product.salePrice
+        id: product.id, name: product.name, price, quantity: 1, sku: product.sku,
+        barcode: product.barcode, brand: product.brand, imageUrl: product.imageUrl,
+        salePrice: product.salePrice, ageVerified: product.ageRestricted || false,
+        inventoryItemId: product.inventoryItemId ? Number(product.inventoryItemId) : undefined,
       }];
     });
+  };
+
+  const handleAgeVerificationConfirm = () => {
+    if (ageVerificationProduct) {
+      addToCartConfirmed(ageVerificationProduct);
+    }
+    setShowAgeVerification(false);
+    setAgeVerificationProduct(null);
   };
 
   const addWeightedItem = () => {
@@ -291,22 +461,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       toast({ title: t('pos.enterValidWeight', 'Please enter a valid weight'), variant: "destructive" });
       return;
     }
-
     const weight = parseFloat(weightValue);
     const totalPrice = weight * (selectedProduct.pricePerUnit || selectedProduct.price);
-
     setCart(prev => [...prev, {
-      id: crypto.randomUUID(),
-      name: selectedProduct.name,
-      price: totalPrice,
-      quantity: 1,
-      sku: selectedProduct.sku,
-      isWeighted: true,
-      weight,
-      unitPrice: selectedProduct.pricePerUnit || selectedProduct.price,
-      unit: selectedProduct.unit
+      id: crypto.randomUUID(), name: selectedProduct.name, price: totalPrice, quantity: 1,
+      sku: selectedProduct.sku, isWeighted: true, weight,
+      unitPrice: selectedProduct.pricePerUnit || selectedProduct.price, unit: selectedProduct.unit
     }]);
-
     setShowWeightDialog(false);
     setSelectedProduct(null);
     setWeightValue("");
@@ -314,15 +475,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   };
 
   const updateQuantity = (itemId: string, delta: number) => {
-    setCart(prev => {
-      return prev.map(item => {
-        if (item.id === itemId && !item.isWeighted) {
-          const newQty = item.quantity + delta;
-          return newQty > 0 ? { ...item, quantity: newQty } : item;
-        }
-        return item;
-      }).filter(item => item.quantity > 0);
-    });
+    setCart(prev => prev.map(item => {
+      if (item.id === itemId && !item.isWeighted) {
+        const newQty = item.quantity + delta;
+        return newQty > 0 ? { ...item, quantity: newQty } : item;
+      }
+      return item;
+    }).filter(item => item.quantity > 0));
   };
 
   const removeFromCart = (itemId: string) => {
@@ -347,6 +506,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       toast({ title: t('pos.cartIsEmpty', 'Cart is empty'), variant: "destructive" });
       return;
     }
+    const hasUnverifiedRestricted = cart.some(item => {
+      const prod = products.find(p => p.id === item.id);
+      return prod?.ageRestricted && !item.ageVerified;
+    });
+    if (hasUnverifiedRestricted) {
+      toast({ title: "Age verification required for restricted items", variant: "destructive" });
+      return;
+    }
     setShowCheckout(true);
   };
 
@@ -355,308 +522,695 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
-
     const orderData = {
-      businessId: business.id,
-      customerId: null,
+      businessId: business.id, customerId: null,
       items: cart.map(item => ({
-        itemId: item.id,
-        name: item.name,
-        price: item.price.toString(),
-        quantity: item.quantity,
-        sku: item.sku,
-        isWeighted: item.isWeighted,
-        weight: item.weight,
-        unit: item.unit
+        itemId: item.id, name: item.name, price: item.price.toString(), quantity: item.quantity,
+        sku: item.sku, isWeighted: item.isWeighted, weight: item.weight, unit: item.unit,
+        inventoryItemId: item.inventoryItemId || null,
       })),
-      subtotal: subtotal.toFixed(2),
-      tax: tax.toFixed(2),
-      totalAmount: total.toFixed(2),
-      paymentMethod,
-      orderType: 'RETAIL_POS',
-      customerName: customerName || null,
-      customerPhone: customerPhone || null,
-      status: 'COMPLETED'
+      subtotal: subtotal.toFixed(2), tax: tax.toFixed(2), totalAmount: total.toFixed(2),
+      paymentMethod, orderType: 'RETAIL_POS',
+      customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED'
     };
-
+    if (!isOnline) {
+      const offlineOrder = { ...orderData, offlineId: `offline_${Date.now()}_${Math.random().toString(36).slice(2)}`, offlineTimestamp: new Date().toISOString() };
+      saveOfflineQueue([...offlineQueue, offlineOrder]);
+      setLastOrder({ ...offlineOrder, id: offlineOrder.offlineId, orderNumber: `OFFLINE-${offlineQueue.length + 1}` });
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      toast({ title: "Sale saved offline — will sync when connection returns" });
+      return;
+    }
     createOrderMutation.mutate(orderData);
+  };
+
+  const searchReturnOrder = async () => {
+    if (!returnOrderSearch.trim()) return;
+    try {
+      const res = await apiRequest("GET", `/api/business/orders/${business?.id}?search=${encodeURIComponent(returnOrderSearch)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const orders = Array.isArray(data) ? data : (data.orders || []);
+        const found = orders.find((o: any) =>
+          o.orderNumber?.toLowerCase().includes(returnOrderSearch.toLowerCase()) ||
+          String(o.id) === returnOrderSearch
+        );
+        if (found) {
+          setReturnOrder(found);
+          const items: Record<number, { selected: boolean; quantity: number }> = {};
+          const orderItems = Array.isArray(found.items) ? found.items : [];
+          orderItems.forEach((_: any, idx: number) => {
+            items[idx] = { selected: false, quantity: 1 };
+          });
+          setReturnItems(items);
+        } else {
+          toast({ title: "Order not found", variant: "destructive" });
+        }
+      } else {
+        toast({ title: "Failed to search orders", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error searching orders", variant: "destructive" });
+    }
+  };
+
+  const calculateReturnTotal = () => {
+    if (!returnOrder) return 0;
+    const orderItems = Array.isArray(returnOrder.items) ? returnOrder.items : [];
+    return Object.entries(returnItems).reduce((sum, [idx, item]) => {
+      if (!item.selected) return sum;
+      const orderItem = orderItems[parseInt(idx)];
+      if (!orderItem) return sum;
+      const price = parseFloat(orderItem.price || '0');
+      return sum + (price * item.quantity);
+    }, 0);
+  };
+
+  const processReturn = () => {
+    const returnTotal = calculateReturnTotal();
+    if (returnTotal <= 0) {
+      toast({ title: "Select items to return", variant: "destructive" });
+      return;
+    }
+    setShowReturnConfirm(true);
+  };
+
+  const confirmReturn = () => {
+    if (!returnOrder) return;
+    const orderItems = Array.isArray(returnOrder.items) ? returnOrder.items : [];
+    const selectedItems = Object.entries(returnItems)
+      .filter(([_, item]) => item.selected)
+      .map(([idx, item]) => {
+        const orderItem = orderItems[parseInt(idx)];
+        return {
+          name: orderItem.name, price: orderItem.price, quantity: item.quantity,
+          itemId: orderItem.itemId, inventoryItemId: orderItem.inventoryItemId || null,
+        };
+      });
+    processReturnMutation.mutate({
+      originalOrderId: returnOrder.id,
+      items: selectedItems,
+      reason: returnReason,
+      refundAmount: calculateReturnTotal().toFixed(2),
+      refundMethod: returnRefundMethod,
+      restockItems: restockReturnItems,
+    });
+  };
+
+  const roleBadgeColor: Record<PosRole, string> = {
+    CASHIER: 'bg-blue-100 text-blue-800',
+    SUPERVISOR: 'bg-purple-100 text-purple-800',
+    MANAGER: 'bg-orange-100 text-orange-800',
+    OWNER: 'bg-green-100 text-green-800',
   };
 
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-4">
         <div className="flex items-center gap-4">
-          <div className="flex-1 relative">
-            <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              ref={barcodeInputRef}
-              value={barcodeInput}
-              onChange={(e) => setBarcodeInput(e.target.value)}
-              onKeyDown={handleBarcodeScan}
-              placeholder={t('pos.scanBarcode', 'Scan barcode or enter manually...')}
-              className="pl-10 text-lg"
-            />
+          {!isOnline && (
+            <Badge variant="destructive" className="flex items-center gap-1">
+              <WifiOff className="h-3 w-3" />
+              Offline
+            </Badge>
+          )}
+          {offlineQueue.length > 0 && (
+            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            </Badge>
+          )}
+          <Badge className={roleBadgeColor[currentRole]}>
+            <KeyRound className="h-3 w-3 mr-1" />
+            {currentRole}
+          </Badge>
+          <div className="flex gap-2">
+            <Button
+              variant={posMode === "sell" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setPosMode("sell")}
+            >
+              <ShoppingCart className="h-4 w-4 mr-2" />
+              Sell
+            </Button>
+            <Button
+              variant={posMode === "return" ? "default" : "outline"}
+              size="sm"
+              onClick={() => requirePermission('canReturn', () => setPosMode("return"))}
+            >
+              <RotateCcw className="h-4 w-4 mr-2" />
+              Returns
+            </Button>
           </div>
-          <Button variant="outline" onClick={() => barcodeInputRef.current?.focus()}>
-            <Barcode className="h-4 w-4 mr-2" />
-            {t('pos.focusScanner', 'Focus Scanner')}
-          </Button>
+          {posMode === "sell" && (
+            <div className="flex-1 relative">
+              <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Input
+                ref={barcodeInputRef}
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                onKeyDown={handleBarcodeScan}
+                placeholder={t('pos.scanBarcode', 'Scan barcode or enter manually...')}
+                className="pl-10 text-lg"
+              />
+            </div>
+          )}
+          {posMode === "sell" && (
+            <Button variant="outline" onClick={() => barcodeInputRef.current?.focus()}>
+              <Barcode className="h-4 w-4 mr-2" />
+              {t('pos.focusScanner', 'Focus Scanner')}
+            </Button>
+          )}
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-300px)] min-h-[500px]">
-        <div className="lg:col-span-2 flex flex-col">
-          <Card className="flex-1 flex flex-col">
+      {posMode === "sell" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-300px)] min-h-[500px]">
+          <div className="lg:col-span-2 flex flex-col">
+            <Card className="flex-1 flex flex-col">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Package className="h-5 w-5" />
+                      {t('pos.products', 'Products')}
+                    </CardTitle>
+                    <CardDescription>{t('pos.selectProductsOrScan', 'Select products or scan barcodes')}</CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant={viewMode === "grid" ? "default" : "outline"} size="icon" onClick={() => setViewMode("grid")}>
+                      <Grid3X3 className="h-4 w-4" />
+                    </Button>
+                    <Button variant={viewMode === "list" ? "default" : "outline"} size="icon" onClick={() => setViewMode("list")}>
+                      <List className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder={t('pos.searchProducts', 'Search products, SKU, or brand...')}
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+                <ScrollArea className="w-full whitespace-nowrap mt-2">
+                  <div className="flex gap-2">
+                    {allCategories.map(cat => (
+                      <Button
+                        key={cat.id}
+                        variant={selectedCategory === cat.id ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setSelectedCategory(cat.id)}
+                      >
+                        <span className="mr-1">{cat.icon}</span>
+                        {t(`pos.retailCat_${cat.id}`, cat.name)}
+                      </Button>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </CardHeader>
+              <CardContent className="flex-1 overflow-hidden">
+                <ScrollArea className="h-full">
+                  {filteredProducts.length === 0 ? (
+                    <div className="flex items-center justify-center h-40">
+                      <p className="text-muted-foreground">{t('pos.noProductsFound', 'No products found')}</p>
+                    </div>
+                  ) : viewMode === "grid" ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                      {filteredProducts.map(product => (
+                        <button
+                          key={product.id}
+                          onClick={() => addToCart(product)}
+                          className="p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors text-left relative"
+                        >
+                          {product.ageRestricted && (
+                            <Badge variant="destructive" className="absolute top-2 left-2 text-[10px] px-1">
+                              <ShieldAlert className="h-3 w-3 mr-0.5" />
+                              {product.minimumAge || 18}+
+                            </Badge>
+                          )}
+                          {product.onSale && (
+                            <Badge className="absolute top-2 right-2 bg-red-500">
+                              <Tag className="h-3 w-3 mr-1" />
+                              {t('pos.sale', 'Sale')}
+                            </Badge>
+                          )}
+                          {product.byWeight && (
+                            <Badge variant="secondary" className="absolute top-2 right-2">
+                              <Scale className="h-3 w-3 mr-1" />
+                              {t('pos.byWeight', 'By Weight')}
+                            </Badge>
+                          )}
+                          <p className="font-medium truncate">{product.name}</p>
+                          {product.brand && <p className="text-xs text-muted-foreground">{product.brand}</p>}
+                          <div className="flex items-center gap-2 mt-1">
+                            {product.onSale && product.salePrice ? (
+                              <>
+                                <p className="text-sm text-primary font-semibold">${product.salePrice.toFixed(2)}</p>
+                                <p className="text-xs text-muted-foreground line-through">${product.price.toFixed(2)}</p>
+                              </>
+                            ) : product.byWeight ? (
+                              <p className="text-sm text-primary font-semibold">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
+                            ) : (
+                              <p className="text-sm text-primary font-semibold">${product.price.toFixed(2)}</p>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">{t('pos.sku', 'SKU')}: {product.sku}</p>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredProducts.map(product => (
+                        <button
+                          key={product.id}
+                          onClick={() => addToCart(product)}
+                          className="w-full p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors flex items-center justify-between"
+                        >
+                          <div className="text-left flex items-center gap-2">
+                            {product.ageRestricted && (
+                              <Badge variant="destructive" className="text-[10px] px-1">
+                                {product.minimumAge || 18}+
+                              </Badge>
+                            )}
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium">{product.name}</p>
+                                {product.onSale && <Badge className="bg-red-500 text-xs">{t('pos.sale', 'Sale')}</Badge>}
+                                {product.byWeight && <Badge variant="secondary" className="text-xs">{t('pos.byWeight', 'By Weight')}</Badge>}
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {product.brand && `${product.brand} • `}{t('pos.sku', 'SKU')}: {product.sku}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            {product.onSale && product.salePrice ? (
+                              <div>
+                                <p className="font-semibold text-primary">${product.salePrice.toFixed(2)}</p>
+                                <p className="text-xs line-through text-muted-foreground">${product.price.toFixed(2)}</p>
+                              </div>
+                            ) : product.byWeight ? (
+                              <p className="font-semibold text-primary">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
+                            ) : (
+                              <p className="font-semibold text-primary">${product.price.toFixed(2)}</p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="flex flex-col">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Package className="h-5 w-5" />
-                    {t('pos.products', 'Products')}
-                  </CardTitle>
-                  <CardDescription>{t('pos.selectProductsOrScan', 'Select products or scan barcodes')}</CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant={viewMode === "grid" ? "default" : "outline"}
-                    size="icon"
-                    onClick={() => setViewMode("grid")}
-                  >
-                    <Grid3X3 className="h-4 w-4" />
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5" />
+                  {t('pos.cart', 'Cart')}
+                  {cart.length > 0 && (
+                    <Badge variant="secondary">{cart.reduce((sum, i) => sum + i.quantity, 0)}</Badge>
+                  )}
+                </CardTitle>
+                {cart.length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => requirePermission('canVoid', clearCart)}>
+                    {t('pos.clear', 'Clear')}
                   </Button>
-                  <Button
-                    variant={viewMode === "list" ? "default" : "outline"}
-                    size="icon"
-                    onClick={() => setViewMode("list")}
-                  >
-                    <List className="h-4 w-4" />
-                  </Button>
-                </div>
+                )}
               </div>
-              <div className="flex items-center gap-2 mt-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder={t('pos.searchProducts', 'Search products, SKU, or brand...')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-              <ScrollArea className="w-full whitespace-nowrap mt-2">
-                <div className="flex gap-2">
-                  {allCategories.map(cat => (
-                    <Button
-                      key={cat.id}
-                      variant={selectedCategory === cat.id ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setSelectedCategory(cat.id)}
-                    >
-                      <span className="mr-1">{cat.icon}</span>
-                      {t(`pos.retailCat_${cat.id}`, cat.name)}
-                    </Button>
-                  ))}
-                </div>
-              </ScrollArea>
             </CardHeader>
             <CardContent className="flex-1 overflow-hidden">
               <ScrollArea className="h-full">
-                {filteredProducts.length === 0 ? (
-                  <div className="flex items-center justify-center h-40">
-                    <p className="text-muted-foreground">{t('pos.noProductsFound', 'No products found')}</p>
-                  </div>
-                ) : viewMode === "grid" ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {filteredProducts.map(product => (
-                      <button
-                        key={product.id}
-                        onClick={() => addToCart(product)}
-                        className="p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors text-left relative"
-                      >
-                        {product.onSale && (
-                          <Badge className="absolute top-2 right-2 bg-red-500">
-                            <Tag className="h-3 w-3 mr-1" />
-                            {t('pos.sale', 'Sale')}
-                          </Badge>
-                        )}
-                        {product.byWeight && (
-                          <Badge variant="secondary" className="absolute top-2 right-2">
-                            <Scale className="h-3 w-3 mr-1" />
-                            {t('pos.byWeight', 'By Weight')}
-                          </Badge>
-                        )}
-                        <p className="font-medium truncate">{product.name}</p>
-                        {product.brand && (
-                          <p className="text-xs text-muted-foreground">{product.brand}</p>
-                        )}
-                        <div className="flex items-center gap-2 mt-1">
-                          {product.onSale && product.salePrice ? (
-                            <>
-                              <p className="text-sm text-primary font-semibold">${product.salePrice.toFixed(2)}</p>
-                              <p className="text-xs text-muted-foreground line-through">${product.price.toFixed(2)}</p>
-                            </>
-                          ) : product.byWeight ? (
-                            <p className="text-sm text-primary font-semibold">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
-                          ) : (
-                            <p className="text-sm text-primary font-semibold">${product.price.toFixed(2)}</p>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">{t('pos.sku', 'SKU')}: {product.sku}</p>
-                      </button>
-                    ))}
+                {cart.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                    <ShoppingCart className="h-12 w-12 mb-2" />
+                    <p>{t('pos.cartIsEmptyLabel', 'Cart is empty')}</p>
+                    <p className="text-sm">{t('pos.scanOrSelectProducts', 'Scan or select products')}</p>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    {filteredProducts.map(product => (
-                      <button
-                        key={product.id}
-                        onClick={() => addToCart(product)}
-                        className="w-full p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors flex items-center justify-between"
-                      >
-                        <div className="text-left">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium">{product.name}</p>
-                            {product.onSale && <Badge className="bg-red-500 text-xs">{t('pos.sale', 'Sale')}</Badge>}
-                            {product.byWeight && <Badge variant="secondary" className="text-xs">{t('pos.byWeight', 'By Weight')}</Badge>}
+                  <div className="space-y-3">
+                    {cart.map(item => (
+                      <div key={item.id} className="flex items-center gap-2 p-2 border rounded-lg">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1">
+                            <p className="font-medium truncate">{item.name}</p>
+                            {item.ageVerified && (
+                              <Badge variant="outline" className="text-[9px] px-1 border-green-500 text-green-600">
+                                <UserCheck className="h-2.5 w-2.5" />
+                              </Badge>
+                            )}
                           </div>
-                          <p className="text-xs text-muted-foreground">
-                            {product.brand && `${product.brand} • `}{t('pos.sku', 'SKU')}: {product.sku}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          {product.onSale && product.salePrice ? (
-                            <div>
-                              <p className="font-semibold text-primary">${product.salePrice.toFixed(2)}</p>
-                              <p className="text-xs line-through text-muted-foreground">${product.price.toFixed(2)}</p>
-                            </div>
-                          ) : product.byWeight ? (
-                            <p className="font-semibold text-primary">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
+                          {item.isWeighted ? (
+                            <p className="text-xs text-muted-foreground">
+                              {item.weight} {item.unit} @ ${item.unitPrice?.toFixed(2)}/{item.unit}
+                            </p>
                           ) : (
-                            <p className="font-semibold text-primary">${product.price.toFixed(2)}</p>
+                            <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</p>
                           )}
                         </div>
-                      </button>
+                        {!item.isWeighted && (
+                          <div className="flex items-center gap-1">
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, -1)}>
+                              <Minus className="h-3 w-3" />
+                            </Button>
+                            <span className="w-8 text-center font-medium">{item.quantity}</span>
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, 1)}>
+                              <Plus className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeFromCart(item.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                        <p className="font-semibold w-16 text-right">${(item.price * item.quantity).toFixed(2)}</p>
+                      </div>
                     ))}
                   </div>
                 )}
               </ScrollArea>
             </CardContent>
+            <CardFooter className="flex-col border-t pt-4">
+              <div className="w-full space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>{t('pos.subtotal', 'Subtotal')}</span>
+                  <span>${subtotal.toFixed(2)}</span>
+                </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-green-600">
+                    <span>Discount</span>
+                    <span>-${discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
+                  <span>${tax.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm pt-1 border-t border-dashed">
+                  <div className="flex flex-col">
+                    <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
+                    <span className="text-xs text-muted-foreground">{t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}</span>
+                  </div>
+                  <span className="text-muted-foreground">${transactionFee.toFixed(2)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg">
+                  <span>{t('pos.total', 'Total')}</span>
+                  <span>${total.toFixed(2)}</span>
+                </div>
+              </div>
+              <Button className="w-full mt-4" size="lg" disabled={cart.length === 0} onClick={handleCheckout}>
+                {t('pos.checkout', 'Checkout')} ${total.toFixed(2)}
+              </Button>
+            </CardFooter>
           </Card>
         </div>
-
-        <Card className="flex flex-col">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
+      ) : (
+        /* ===== RETURN MODE ===== */
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-[500px]">
+          <Card>
+            <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5" />
-                {t('pos.cart', 'Cart')}
-                {cart.length > 0 && (
-                  <Badge variant="secondary">{cart.reduce((sum, i) => sum + i.quantity, 0)}</Badge>
-                )}
+                <RotateCcw className="h-5 w-5" />
+                Find Order
               </CardTitle>
-              {cart.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={clearCart}>
-                  {t('pos.clear', 'Clear')}
+              <CardDescription>Search by order number or ID</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Enter order number or ID..."
+                  value={returnOrderSearch}
+                  onChange={(e) => setReturnOrderSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && searchReturnOrder()}
+                />
+                <Button onClick={searchReturnOrder}>
+                  <Search className="h-4 w-4 mr-2" />
+                  Search
                 </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="flex-1 overflow-hidden">
-            <ScrollArea className="h-full">
-              {cart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
-                  <ShoppingCart className="h-12 w-12 mb-2" />
-                  <p>{t('pos.cartIsEmptyLabel', 'Cart is empty')}</p>
-                  <p className="text-sm">{t('pos.scanOrSelectProducts', 'Scan or select products')}</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {cart.map(item => (
-                    <div key={item.id} className="flex items-center gap-2 p-2 border rounded-lg">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">{item.name}</p>
-                        {item.isWeighted ? (
-                          <p className="text-xs text-muted-foreground">
-                            {item.weight} {item.unit} @ ${item.unitPrice?.toFixed(2)}/{item.unit}
-                          </p>
-                        ) : (
-                          <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</p>
-                        )}
-                      </div>
-                      {!item.isWeighted && (
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => updateQuantity(item.id, -1)}
-                          >
-                            <Minus className="h-3 w-3" />
-                          </Button>
-                          <span className="w-8 text-center font-medium">{item.quantity}</span>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => updateQuantity(item.id, 1)}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-destructive"
-                        onClick={() => removeFromCart(item.id)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                      <p className="font-semibold w-16 text-right">
-                        ${(item.price * item.quantity).toFixed(2)}
+              </div>
+              {returnOrder && (
+                <div className="border rounded-lg p-4 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <p className="font-semibold">Order #{returnOrder.orderNumber || returnOrder.id}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {returnOrder.createdAt && new Date(returnOrder.createdAt).toLocaleDateString()}
                       </p>
                     </div>
-                  ))}
+                    <Badge>{returnOrder.status}</Badge>
+                  </div>
+                  <Separator />
+                  <p className="text-sm font-medium">Select items to return:</p>
+                  <div className="space-y-2">
+                    {(Array.isArray(returnOrder.items) ? returnOrder.items : []).map((item: any, idx: number) => (
+                      <div key={idx} className="flex items-center gap-3 p-2 border rounded">
+                        <input
+                          type="checkbox"
+                          checked={returnItems[idx]?.selected || false}
+                          onChange={(e) => setReturnItems(prev => ({
+                            ...prev,
+                            [idx]: { ...prev[idx], selected: e.target.checked }
+                          }))}
+                          className="h-4 w-4"
+                        />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">${parseFloat(item.price || '0').toFixed(2)} each</p>
+                        </div>
+                        {returnItems[idx]?.selected && (
+                          <div className="flex items-center gap-1">
+                            <Label className="text-xs">Qty:</Label>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={item.quantity || 1}
+                              value={returnItems[idx]?.quantity || 1}
+                              onChange={(e) => setReturnItems(prev => ({
+                                ...prev,
+                                [idx]: { ...prev[idx], quantity: Math.min(parseInt(e.target.value) || 1, item.quantity || 1) }
+                              }))}
+                              className="w-16 h-8"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
-            </ScrollArea>
-          </CardContent>
-          <CardFooter className="flex-col border-t pt-4">
-            <div className="w-full space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>{t('pos.subtotal', 'Subtotal')}</span>
-                <span>${subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
-                <span>${tax.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-sm pt-1 border-t border-dashed">
-                <div className="flex flex-col">
-                  <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
-                  <span className="text-xs text-muted-foreground">{t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}</span>
-                </div>
-                <span className="text-muted-foreground">${transactionFee.toFixed(2)}</span>
-              </div>
-              <Separator />
-              <div className="flex justify-between font-bold text-lg">
-                <span>{t('pos.total', 'Total')}</span>
-                <span>${total.toFixed(2)}</span>
-              </div>
-            </div>
-            <Button 
-              className="w-full mt-4" 
-              size="lg"
-              disabled={cart.length === 0}
-              onClick={handleCheckout}
-            >
-              {t('pos.checkout', 'Checkout')} ${total.toFixed(2)}
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
 
+          <Card>
+            <CardHeader>
+              <CardTitle>Return Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Reason for return</Label>
+                <Select value={returnReason} onValueChange={setReturnReason}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select reason..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="defective">Defective/Damaged</SelectItem>
+                    <SelectItem value="wrong_item">Wrong Item</SelectItem>
+                    <SelectItem value="not_satisfied">Customer Not Satisfied</SelectItem>
+                    <SelectItem value="changed_mind">Changed Mind</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Refund Method</Label>
+                <Select value={returnRefundMethod} onValueChange={(v: any) => setReturnRefundMethod(v)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="wallet">InWallet Credit</SelectItem>
+                    <SelectItem value="cash">Cash</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={restockReturnItems}
+                  onChange={(e) => setRestockReturnItems(e.target.checked)}
+                  className="h-4 w-4"
+                  id="restock-check"
+                />
+                <Label htmlFor="restock-check">Restock returned items to inventory</Label>
+              </div>
+
+              <Separator />
+              <div className="p-4 bg-muted rounded-lg">
+                <div className="flex justify-between font-bold text-lg">
+                  <span>Refund Total</span>
+                  <span>${calculateReturnTotal().toFixed(2)}</span>
+                </div>
+              </div>
+              <Button
+                className="w-full"
+                size="lg"
+                disabled={calculateReturnTotal() <= 0 || !returnReason || processReturnMutation.isPending}
+                onClick={processReturn}
+              >
+                {processReturnMutation.isPending ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+                ) : (
+                  <>Process Return ${calculateReturnTotal().toFixed(2)}</>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Age Verification Dialog */}
+      <AlertDialog open={showAgeVerification} onOpenChange={setShowAgeVerification}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-amber-500" />
+              Age Verification Required
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-semibold">{ageVerificationProduct?.name}</span> is an age-restricted item.
+              Customer must be at least <span className="font-bold text-amber-600">{ageVerificationProduct?.minimumAge || 18} years old</span> to purchase this product.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+              Have you verified the customer's age with a valid ID?
+            </p>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setShowAgeVerification(false); setAgeVerificationProduct(null); }}>
+              <XCircle className="h-4 w-4 mr-2" />
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleAgeVerificationConfirm} className="bg-green-600 hover:bg-green-700">
+              <UserCheck className="h-4 w-4 mr-2" />
+              Age Verified - Add to Cart
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Manager Override Dialog */}
+      <Dialog open={showManagerOverride} onOpenChange={setShowManagerOverride}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-amber-500" />
+              Manager Override Required
+            </DialogTitle>
+            <DialogDescription>
+              This action requires supervisor or manager authorization. Enter the manager PIN to proceed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Manager PIN</Label>
+              <Input
+                type="password"
+                maxLength={6}
+                value={managerPin}
+                onChange={(e) => { setManagerPin(e.target.value); setOverrideError(""); }}
+                onKeyDown={(e) => e.key === 'Enter' && handleManagerOverride()}
+                placeholder="Enter PIN..."
+                autoFocus
+              />
+              {overrideError && (
+                <p className="text-sm text-destructive">{overrideError}</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowManagerOverride(false); setPendingAction(null); }}>
+              Cancel
+            </Button>
+            <Button onClick={handleManagerOverride}>
+              Authorize
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Return Confirmation */}
+      <AlertDialog open={showReturnConfirm} onOpenChange={setShowReturnConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Return</AlertDialogTitle>
+            <AlertDialogDescription>
+              Process a refund of <span className="font-bold">${calculateReturnTotal().toFixed(2)}</span> via {returnRefundMethod === 'wallet' ? 'InWallet credit' : 'cash'}?
+              {restockReturnItems && " Items will be restocked to inventory."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmReturn}>Confirm Return</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Return Receipt */}
+      <Dialog open={showReturnReceipt} onOpenChange={setShowReturnReceipt}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              Return Processed
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-4 border rounded-lg space-y-2">
+              <div className="text-center border-b pb-2">
+                <p className="font-bold">{business?.name}</p>
+                <p className="text-sm text-muted-foreground">Return Receipt</p>
+              </div>
+              {lastReturn && (
+                <>
+                  <p className="text-sm">Return #{lastReturn.returnNumber}</p>
+                  <p className="text-sm">{new Date().toLocaleString()}</p>
+                  <Separator />
+                  <div className="flex justify-between font-bold">
+                    <span>Refund Amount</span>
+                    <span>${lastReturn.refundAmount}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Refunded via {lastReturn.refundMethod === 'wallet' ? 'InWallet' : 'Cash'}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              Print
+            </Button>
+            <Button onClick={() => { setShowReturnReceipt(false); setPosMode("sell"); }}>
+              Back to Sales
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Weight Dialog */}
       <Dialog open={showWeightDialog} onOpenChange={setShowWeightDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -671,13 +1225,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>{t('pos.weight', 'Weight')} ({selectedProduct?.unit})</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={weightValue}
-                onChange={(e) => setWeightValue(e.target.value)}
-                placeholder="0.00"
-              />
+              <Input type="number" step="0.01" value={weightValue} onChange={(e) => setWeightValue(e.target.value)} placeholder="0.00" />
             </div>
             {weightValue && parseFloat(weightValue) > 0 && (
               <div className="p-3 bg-muted rounded-lg">
@@ -688,16 +1236,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowWeightDialog(false)}>
-              {t('pos.cancel', 'Cancel')}
-            </Button>
-            <Button onClick={addWeightedItem}>
-              {t('pos.addToCart', 'Add to Cart')}
-            </Button>
+            <Button variant="outline" onClick={() => setShowWeightDialog(false)}>{t('pos.cancel', 'Cancel')}</Button>
+            <Button onClick={addWeightedItem}>{t('pos.addToCart', 'Add to Cart')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Checkout Dialog */}
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -708,123 +1253,68 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>{t('pos.customerNameOptional', 'Customer Name (optional)')}</Label>
-                <Input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder={t('pos.namePlaceholder', 'Name')}
-                />
+                <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t('pos.namePlaceholder', 'Name')} />
               </div>
               <div className="space-y-2">
                 <Label>{t('pos.phoneOptional', 'Phone (optional)')}</Label>
-                <Input
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder={t('pos.phonePlaceholder', 'Phone')}
-                />
+                <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder={t('pos.phonePlaceholder', 'Phone')} />
               </div>
             </div>
           </div>
           <div className="space-y-4 py-3 border-b">
             <Label>{t('pos.promoCode', 'Promo Code')}</Label>
             <div className="flex gap-2">
-              <Input 
-                placeholder={t('pos.enterPromoCode', 'Enter code')} 
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-              />
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={handleApplyPromo}
-                disabled={isValidatingPromo}
-              >
+              <Input placeholder={t('pos.enterPromoCode', 'Enter code')} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
+              <Button type="button" variant="outline" onClick={() => requirePermission('canDiscount', handleApplyPromo)} disabled={isValidatingPromo}>
                 {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
               </Button>
             </div>
           </div>
-
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="cash" className="flex items-center gap-2">
-                <Banknote className="h-4 w-4" />
-                {t('pos.cash', 'Cash')}
-              </TabsTrigger>
-              <TabsTrigger value="card" className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4" />
-                {t('pos.card', 'Card')}
-              </TabsTrigger>
-              <TabsTrigger value="wallet" className="flex items-center gap-2">
-                <Wallet className="h-4 w-4" />
-                {t('pos.wallet', 'Wallet')}
-              </TabsTrigger>
-              <TabsTrigger value="bank" className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                {t('pos.localBank', 'Local Bank')}
-              </TabsTrigger>
+              <TabsTrigger value="cash" className="flex items-center gap-2"><Banknote className="h-4 w-4" />{t('pos.cash', 'Cash')}</TabsTrigger>
+              <TabsTrigger value="card" className="flex items-center gap-2"><CreditCard className="h-4 w-4" />{t('pos.card', 'Card')}</TabsTrigger>
+              <TabsTrigger value="wallet" className="flex items-center gap-2"><Wallet className="h-4 w-4" />{t('pos.wallet', 'Wallet')}</TabsTrigger>
+              <TabsTrigger value="bank" className="flex items-center gap-2"><QrCode className="h-4 w-4" />{t('pos.localBank', 'Local Bank')}</TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
                 <Label>{t('pos.amountReceived', 'Amount Received')}</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={amountReceived}
-                  onChange={(e) => setAmountReceived(e.target.value)}
-                  placeholder="0.00"
-                />
+                <Input type="number" step="0.01" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)} placeholder="0.00" />
               </div>
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                  <p className="text-sm text-green-600 dark:text-green-400">
-                    {t('pos.change', 'Change')}: ${change.toFixed(2)}
-                  </p>
+                  <p className="text-sm text-green-600 dark:text-green-400">{t('pos.change', 'Change')}: ${change.toFixed(2)}</p>
                 </div>
               )}
             </TabsContent>
             <TabsContent value="card" className="mt-4">
-              <p className="text-sm text-muted-foreground text-center py-4">
-                {t('pos.cardPaymentViaCardTerminal', 'Card payment via card terminal')}
-              </p>
+              <p className="text-sm text-muted-foreground text-center py-4">{t('pos.cardPaymentViaCardTerminal', 'Card payment via card terminal')}</p>
             </TabsContent>
             <TabsContent value="wallet" className="mt-4">
-              <p className="text-sm text-muted-foreground text-center py-4">
-                {t('pos.inWalletPayment', 'InWallet payment')}
-              </p>
+              <p className="text-sm text-muted-foreground text-center py-4">{t('pos.inWalletPayment', 'InWallet payment')}</p>
             </TabsContent>
             <TabsContent value="bank" className="mt-4">
               <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
                 <div className="w-48 h-48 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                  <QRCodeSVG 
-                    value={`bank-pay|${business?.name}|${total.toFixed(2)}|${Date.now()}`}
-                    size={180}
-                    level="H"
-                    includeMargin={true}
-                  />
+                  <QRCodeSVG value={`bank-pay|${business?.name}|${total.toFixed(2)}|${Date.now()}`} size={180} level="H" includeMargin={true} />
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground text-center">
-                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
-                </p>
+                <p className="mt-3 text-sm text-muted-foreground text-center">{t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}</p>
                 <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground font-mono mt-1">
-                  REF: {business?.name?.substring(0,3).toUpperCase()}-{Date.now().toString().slice(-6)}
-                </p>
+                <p className="text-xs text-muted-foreground font-mono mt-1">REF: {business?.name?.substring(0,3).toUpperCase()}-{Date.now().toString().slice(-6)}</p>
               </div>
             </TabsContent>
           </Tabs>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              {t('pos.cancel', 'Cancel')}
-            </Button>
-            <Button 
-              onClick={processPayment}
-              disabled={createOrderMutation.isPending}
-            >
+            <Button variant="outline" onClick={() => setShowCheckout(false)}>{t('pos.cancel', 'Cancel')}</Button>
+            <Button onClick={processPayment} disabled={createOrderMutation.isPending}>
               {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Receipt Dialog */}
       <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -848,9 +1338,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                     <span>{t('pos.total', 'Total')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{t('pos.paidVia', 'Paid via')} {paymentMethod}</p>
                 </>
               )}
             </div>
@@ -860,9 +1348,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               <Printer className="h-4 w-4" />
               {t('pos.print', 'Print')}
             </Button>
-            <Button onClick={() => setShowReceipt(false)}>
-              {t('pos.newSale', 'New Sale')}
-            </Button>
+            <Button onClick={() => setShowReceipt(false)}>{t('pos.newSale', 'New Sale')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
