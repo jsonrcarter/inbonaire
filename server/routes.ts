@@ -12448,9 +12448,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         let result;
         if (vaultId) {
-          result = await chargeVault(vaultId, Math.round(amount * 100), description || `Order #${orderId}`);
+          result = await chargeVault(vaultId, amount, description || `Order #${orderId}`);
         } else {
-          result = await createCharge(Math.round(amount * 100), cardToken, description || `Order #${orderId}`);
+          result = await createCharge(amount, cardToken, description || `Order #${orderId}`);
         }
         if (!result.success) {
           return res.status(402).json({ error: result.error || 'Card payment declined' });

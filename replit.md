@@ -30,9 +30,9 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Localization**: Multi-currency support (USD, EUR, ANG), Tourist Mode with localized tips, and language-aware search (English, Spanish, Dutch, Papiamento).
 -   **Admin Features**: SuperAdmin dashboard for platform-wide ad and credit management, activity feed with deep-links, dispute resolution tools with searchable staff reassignment, and Platform Pricing & Settings tab for managing ad/subscription pricing via the `platformConfig` table.
 -   **Analytics & Reporting**: Financial Reports tab with gross sales, tax collected, platform fees, net earnings, period selector, monthly tax summary, and per-order transaction table with CSV/PDF export. Revenue calculation corrected to use business subtotal.
--   **Security Hardening**: Enforced CUSTOMER role for registration, Admin/BusinessRoute protection, business ownership verification, and removal of demo login bypass endpoints. Robust password verification and account deletion flows.
+-   **Security Hardening**: Enforced CUSTOMER role for registration, Admin/BusinessRoute protection, business ownership verification, and removal of demo login bypass endpoints. Robust password verification and account deletion flows. XSS sanitization middleware on all API inputs (skips auth/payment paths). Helmet CSP enabled in production. Process crash handlers for uncaught exceptions. CXPay amount conversion fixed (dollars, not cents).
 -   **AI Integration**: AI Poster Maker for promotional posters using OpenAI DALL-E 3.
--   **Performance**: Error boundary for graceful degradation, optimized queries, and caching strategies.
+-   **Performance**: Global error boundary plus local `SectionErrorBoundary` on critical routes (dashboard, admin, wallet, orders, teams) for graceful degradation. Optimized queries and caching strategies.
 
 ## External Dependencies
 -   **Firebase**: User authentication and push notifications.

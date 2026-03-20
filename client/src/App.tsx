@@ -62,6 +62,7 @@ import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
 import { OrderNotificationBanner } from '@/components/order-notifications';
 import { PoolFloatingButton } from '@/components/business/pool-floating-button';
+import { SectionErrorBoundary } from '@/components/section-error-boundary';
 
 // Route protection (kept eager — tiny, required before any page renders)
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -177,7 +178,7 @@ export default function App() {
                               <Route path="/food" component={FoodPage} />
                               <Route path="/shopping" component={ShoppingPage} />
                               <Route path="/services" component={ServicesPage} />
-                              <ProtectedRoute path="/orders" component={OrdersPage} />
+                              <ProtectedRoute path="/orders" component={() => <SectionErrorBoundary fallbackTitle="Orders error"><OrdersPage /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events/:id" component={({ params }) => <Redirect to={`/events?highlight=${params.id}`} />} />
                               <Route path="/events" component={EventsPage} />
@@ -192,8 +193,8 @@ export default function App() {
                               <ProtectedRoute path="/profile" component={ProfilePage} />
                               <ProtectedRoute path="/dashboard" component={DashboardRedirect} />
                               <ProtectedRoute path="/business-setup" component={BusinessSetupPage} />
-                              <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
-                              <BusinessRoute path="/business-analytics" component={BusinessAnalyticsPage} />
+                              <BusinessRoute path="/business-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Dashboard error"><BusinessDashboardPage /></SectionErrorBoundary>} />
+                              <BusinessRoute path="/business-analytics" component={() => <SectionErrorBoundary fallbackTitle="Analytics error"><BusinessAnalyticsPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/my-people" component={MyPeoplePage} />
                               <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
@@ -207,13 +208,13 @@ export default function App() {
                               <Route path="/challenge-board"><Redirect to="/challenges" /></Route>
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
-                              <ProtectedRoute path="/inwallet" component={InWallet} />
+                              <ProtectedRoute path="/inwallet" component={() => <SectionErrorBoundary fallbackTitle="Wallet error"><InWallet /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
-                              <AdminRoute path="/admin/credits" component={AdminCreditsPage} />
-                              <AdminRoute path="/admin-dashboard" component={AdminDashboardPage} />
-                              <AdminRoute path="/support-dashboard" component={SupportDashboardPage} />
-                              <BusinessRoute path="/teams" component={TeamsDashboardPage} />
+                              <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
+                              <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />
+                              <AdminRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />
+                              <BusinessRoute path="/teams" component={() => <SectionErrorBoundary fallbackTitle="Teams error"><TeamsDashboardPage /></SectionErrorBoundary>} />
                               <Route component={NotFound} />
                             </Switch>
                             </Suspense>

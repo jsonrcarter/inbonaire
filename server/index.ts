@@ -8,13 +8,38 @@ import uploadRoutes from './routes/upload';
 import { startBillingJobs } from './billing-jobs';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { sanitizeMiddleware } from './sanitize';
+
+process.on('uncaughtException', (error) => {
+  console.error('[FATAL] Uncaught Exception:', error);
+  setTimeout(() => process.exit(1), 1000);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[FATAL] Unhandled Promise Rejection:', reason);
+});
 
 const app = express();
 
-// Security headers
+const isProduction = process.env.NODE_ENV === 'production' ||
+  !(process.argv[1]?.endsWith('.ts') || import.meta.url?.endsWith('.ts'));
+
 app.use(helmet({
-  contentSecurityPolicy: false, // Disabled to allow Vite/React inline scripts
-  crossOriginEmbedderPolicy: false, // Disabled to allow media embeds
+  contentSecurityPolicy: isProduction ? {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.firebaseapp.com", "https://*.googleapis.com", "https://js.stripe.com", "https://maps.googleapis.com"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      connectSrc: ["'self'", "https://*.firebaseio.com", "https://*.googleapis.com", "https://firestore.googleapis.com", "https://api.stripe.com", "https://api.cybersource.com", "https://cxpay.transactiongateway.com", "https://api.sentoo.io", "https://api.openai.com", "wss:", "ws:"],
+      frameSrc: ["'self'", "https://js.stripe.com", "https://*.firebaseapp.com"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'", "blob:", "https:"],
+      workerSrc: ["'self'", "blob:"],
+    },
+  } : false,
+  crossOriginEmbedderPolicy: false,
 }));
 
 // Rate limiting
@@ -43,6 +68,7 @@ app.use('/api', apiLimiter);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use(sanitizeMiddleware);
 app.use(fileUpload({
   limits: { fileSize: 50 * 1024 * 1024 }, // limit file size to 50MB
   createParentPath: true
@@ -94,8 +120,11 @@ app.use((req, res, next) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
+    if (status >= 500) {
+      console.error('[Express] Server error:', err.stack || err);
+    }
+
     res.status(status).json({ message });
-    throw err;
   });
 
   // Create HTTP server before Vite setup
