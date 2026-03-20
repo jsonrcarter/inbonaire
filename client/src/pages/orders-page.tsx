@@ -283,12 +283,12 @@ export default function OrdersPage() {
     enabled: !!user,
   });
 
-  const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
+  const { data: myBookings = [], isLoading: loadingBookings, isError: bookingsError, refetch: refetchBookings } = useQuery<any[]>({
     queryKey: ['/api/bookings'],
     enabled: !!user,
   });
 
-  const { data: myRentalBookings = [], isLoading: loadingRentals } = useQuery<any[]>({
+  const { data: myRentalBookings = [], isLoading: loadingRentals, isError: rentalsError, refetch: refetchRentals } = useQuery<any[]>({
     queryKey: ['/api/rental-bookings/my'],
     queryFn: async () => {
       const res = await fetch('/api/rental-bookings/my', { credentials: 'include' });
@@ -299,7 +299,7 @@ export default function OrdersPage() {
   });
 
   // Fetch open tabs from API - moved here to follow hooks rules
-  const { data: apiOpenTabs = [], isLoading: loadingTabs, refetch: refetchTabs } = useQuery<any[]>({
+  const { data: apiOpenTabs = [], isLoading: loadingTabs, isError: tabsError, refetch: refetchTabs } = useQuery<any[]>({
     queryKey: ['/api/user/open-tabs'],
     enabled: !!user,
   });
@@ -854,7 +854,14 @@ export default function OrdersPage() {
           </TabsContent>
           
           <TabsContent value="bookings">
-            {loadingBookings ? (
+            {bookingsError ? (
+              <LoadingFallback
+                type="error"
+                title="Unable to load bookings"
+                description="Please check your connection and try again."
+                onRetry={() => refetchBookings()}
+              />
+            ) : loadingBookings ? (
               <div className="space-y-4">
                 {[1, 2].map((i) => (
                   <Card key={i} className="animate-pulse">
@@ -929,7 +936,14 @@ export default function OrdersPage() {
           </TabsContent>
           
           <TabsContent value="rentals">
-            {loadingRentals ? (
+            {rentalsError ? (
+              <LoadingFallback
+                type="error"
+                title="Unable to load rentals"
+                description="Please check your connection and try again."
+                onRetry={() => refetchRentals()}
+              />
+            ) : loadingRentals ? (
               <div className="space-y-4">
                 {[1, 2].map((i) => (
                   <Card key={i} className="animate-pulse">

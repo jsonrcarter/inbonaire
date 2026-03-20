@@ -129,10 +129,10 @@ export default function EventsPage() {
   }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', ticketLink: '', price: '0' });
 
   const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'] });
-  const { data: apiChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
-  const { data: apiFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
-  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
-  const { data: favorites = [] } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
+  const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
+  const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
+  const { data: happyHourListings = [], isLoading: loadingHappyHour, isError: happyHourError, refetch: refetchHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
+  const { data: favorites = [], isError: favoritesError } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
   const { data: businessAccounts = [] } = useQuery<any[]>({ 
     queryKey: ['/api/business-accounts'],
     enabled: !!user,
@@ -1501,7 +1501,14 @@ export default function EventsPage() {
                 )}
               </div>
 
-              {loadingHappyHour ? (
+              {happyHourError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load happy hour listings"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchHappyHour()}
+                />
+              ) : loadingHappyHour ? (
                 <div className="flex items-center justify-center py-12">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                 </div>
@@ -1643,7 +1650,16 @@ export default function EventsPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                {challenges.length > 0 ? (
+                {challengesError ? (
+                  <div className="col-span-full">
+                    <LoadingFallback
+                      type="error"
+                      title="Unable to load challenges"
+                      description="Please check your connection and try again."
+                      onRetry={() => refetchChallenges()}
+                    />
+                  </div>
+                ) : challenges.length > 0 ? (
                   challenges.map((challenge: any) => (
                     <ChallengeCard key={challenge.id} challenge={challenge} />
                   ))

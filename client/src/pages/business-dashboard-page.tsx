@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadToFirebase } from "@/lib/firebase";
 import { useBusinessAccount } from "@/hooks/use-business-account";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -967,6 +968,7 @@ export default function BusinessDashboardPage() {
             <div className="container mx-auto px-6 py-6">
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
+                <SectionErrorBoundary sectionName="Dashboard Overview">
                 {/* Stats Cards Row */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                   <Card>
@@ -1124,9 +1126,11 @@ export default function BusinessDashboardPage() {
                     </ul>
                   </CardContent>
                 </Card>
+                </SectionErrorBoundary>
               </TabsContent>
 
               <TabsContent value="media" className="space-y-6 mt-6">
+                <SectionErrorBoundary sectionName="Media Management">
                 <Tabs value={activeMediaTab} onValueChange={setActiveMediaTab} className="w-full">
                   <TabsList className="mb-4">
                     <TabsTrigger value="gallery">{t('business.dashboard.tabs.photoGallery', 'Photo Gallery')}</TabsTrigger>
@@ -1240,19 +1244,23 @@ export default function BusinessDashboardPage() {
                     </Card>
                   </TabsContent>
                 </Tabs>
+                </SectionErrorBoundary>
               </TabsContent>
 
               {/* ADS TAB */}
               <TabsContent value="ads" className="mt-0">
+                <SectionErrorBoundary sectionName="Ads Management">
                 <AdsTab 
                   businessId={business?.id || 0} 
                   businessAccount={businessAccount} 
                   businessType={businessAccount?.businessType as any} 
                 />
+                </SectionErrorBoundary>
               </TabsContent>
 
               {/* CUSTOMER ENGAGEMENT TAB */}
               <TabsContent value="engagement" className="space-y-6 mt-6">
+                <SectionErrorBoundary sectionName="Customer Engagement">
                 <Tabs defaultValue="crp" className="w-full">
                   <TabsList className="mb-4">
                     <TabsTrigger value="crp">{t('business.dashboard.tabs.loyaltyProgram', 'Loyalty Program')}</TabsTrigger>
@@ -1278,11 +1286,14 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                 </Tabs>
+                </SectionErrorBoundary>
               </TabsContent>
 
               {/* SCANNER TAB */}
               <TabsContent value="scanner" className="space-y-6 mt-6">
+                <SectionErrorBoundary sectionName="QR Scanner">
                 <QRScannerSection businessId={business?.id} />
+                </SectionErrorBoundary>
               </TabsContent>
 
               {/* MY TEAM TAB - Staff Management for all business types */}

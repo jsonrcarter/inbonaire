@@ -100,7 +100,7 @@ export default function FoodPage() {
   };
 
   // Fetch menu items for selected restaurant
-  const { data: menuItems = [], isLoading: menuItemsLoading } = useQuery({
+  const { data: menuItems = [], isLoading: menuItemsLoading, isError: menuItemsError, refetch: refetchMenuItems } = useQuery({
     queryKey: ["/api/menu-items", selectedRestaurant?.id],
     queryFn: async () => {
       if (!selectedRestaurant?.id) return [];
@@ -132,7 +132,7 @@ export default function FoodPage() {
   });
 
   // Fetch budget menu items (only when budget filter is active)
-  const { data: budgetMenuItems = [], isLoading: budgetItemsLoading } = useQuery({
+  const { data: budgetMenuItems = [], isLoading: budgetItemsLoading, isError: budgetItemsError, refetch: refetchBudgetItems } = useQuery({
     queryKey: ["/api/budget-menu-items", { maxPrice: budgetLimit }],
     queryFn: async () => {
       const res = await fetch(`/api/budget-menu-items?maxPrice=${budgetLimit}`);
@@ -184,7 +184,7 @@ export default function FoodPage() {
   };
   
   // Fetch user's favorites
-  const { data: favoriteBusinesses = [], isLoading: favoritesLoading } = useQuery<any[]>({
+  const { data: favoriteBusinesses = [], isLoading: favoritesLoading, isError: favoritesError } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user,
   });
@@ -616,7 +616,14 @@ export default function FoodPage() {
               {/* Budget Menu Items */}
               <section className="mb-6">
                 <h2 className="text-lg font-bold mb-3">Meals Under ${budgetLimit}</h2>
-                {budgetItemsLoading ? (
+                {budgetItemsError ? (
+                  <LoadingFallback
+                    type="error"
+                    title="Unable to load budget items"
+                    description="Please check your connection and try again."
+                    onRetry={() => refetchBudgetItems()}
+                  />
+                ) : budgetItemsLoading ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <LoadingSkeleton type="card" rows={6} />
                   </div>
@@ -796,7 +803,14 @@ export default function FoodPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto py-4 space-y-3">
-              {menuItemsLoading ? (
+              {menuItemsError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load menu"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchMenuItems()}
+                />
+              ) : menuItemsLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
                 </div>

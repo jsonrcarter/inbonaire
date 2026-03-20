@@ -1025,7 +1025,14 @@ export default function ServicesPage() {
                 </div>
 
                 <div className="mb-12">
-                  <PaginatedGrid
+                  {servicesError ? (
+                    <LoadingFallback
+                      type="error"
+                      title="Unable to load services"
+                      description="Please check your connection and try again."
+                      onRetry={() => refetchServices()}
+                    />
+                  ) : <PaginatedGrid
                     items={filteredServices}
                     renderItem={(service: any) => (
                       <Card 
@@ -1153,7 +1160,7 @@ export default function ServicesPage() {
                       </div>
                     }
                     emptyMessage="No specialists found in this category"
-                  />
+                  />}
                 </div>
               </TabsContent>
             </Tabs>

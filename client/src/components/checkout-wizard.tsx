@@ -443,12 +443,24 @@ export function CheckoutWizard({
           description: result.message,
         });
       } else {
-        setPromoError(result.message || 'Invalid promo code');
+        const promoMsg = result.message || 'Invalid promo code';
+        setPromoError(promoMsg);
         setPromoCodeApplied(null);
+        toast({
+          title: "Promo code invalid",
+          description: promoMsg,
+          variant: "destructive",
+        });
       }
     } catch (error: any) {
-      setPromoError(getUserFriendlyErrorMessage(error));
+      const errMsg = getUserFriendlyErrorMessage(error);
+      setPromoError(errMsg);
       setPromoCodeApplied(null);
+      toast({
+        title: "Promo validation failed",
+        description: errMsg,
+        variant: "destructive",
+      });
     } finally {
       setIsValidatingPromo(false);
     }
