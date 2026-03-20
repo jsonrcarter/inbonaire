@@ -34,6 +34,29 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
+type PosRole = 'CASHIER' | 'SUPERVISOR' | 'MANAGER' | 'OWNER';
+
+const POS_ROLE_LABELS: Record<PosRole, string> = {
+  CASHIER: 'Cashier',
+  SUPERVISOR: 'Shift Manager',
+  MANAGER: 'Full Access',
+  OWNER: 'Full Access',
+};
+
+const POS_ROLE_DESCRIPTIONS: Record<PosRole, string> = {
+  CASHIER: 'Ring up sales, accept payments, apply promo codes',
+  SUPERVISOR: 'Void items, apply discounts, process returns, view shift summary',
+  MANAGER: 'All analytics, modify inventory, manage staff',
+  OWNER: 'All permissions (business owner)',
+};
+
+const POS_ROLE_COLORS: Record<PosRole, string> = {
+  CASHIER: 'bg-blue-100 text-blue-800',
+  SUPERVISOR: 'bg-purple-100 text-purple-800',
+  MANAGER: 'bg-orange-100 text-orange-800',
+  OWNER: 'bg-green-100 text-green-800',
+};
+
 interface Employee {
   id: number;
   businessId: number;
@@ -42,6 +65,7 @@ interface Employee {
   hourlyRate: string | null;
   status: string;
   notes: string | null;
+  posRole: PosRole;
   createdAt: string;
   user: {
     id: number;
@@ -107,6 +131,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const [scheduleEndTime, setScheduleEndTime] = React.useState("17:00");
   const [isOff, setIsOff] = React.useState(false);
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null);
+  const [editingEmployee, setEditingEmployee] = React.useState<Employee | null>(null);
   const [newEmployeeData, setNewEmployeeData] = React.useState({
     profileNumber: "",
     position: "",
@@ -181,6 +206,19 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
       toast({ title: "Employee removed" });
     },
     onError: () => toast({ title: "Failed to remove employee", variant: "destructive" })
+  });
+
+  const updateEmployeeMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: { position?: string; hourlyRate?: string; notes?: string; posRole?: string } }) => {
+      const res = await apiRequest("PATCH", `/api/business/${effectiveBusinessId}/employees/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      setEditingEmployee(null);
+      toast({ title: "Employee updated" });
+    },
+    onError: (error: any) => toast({ title: error.message || "Failed to update employee", variant: "destructive" })
   });
 
   const verifyPasswordMutation = useMutation({
@@ -630,11 +668,9 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                       <Badge variant={emp.status === "ACTIVE" ? "default" : "secondary"}>
                         {emp.status}
                       </Badge>
-                      {(emp as any).posRole && (
-                        <Badge variant="outline" className="text-xs">
-                          {(emp as any).posRole === 'OWNER' ? 'Full Access' : (emp as any).posRole === 'MANAGER' ? 'Manager' : (emp as any).posRole === 'SUPERVISOR' ? 'Supervisor' : 'Cashier'}
-                        </Badge>
-                      )}
+                      <Badge variant="outline" className={`text-xs ${POS_ROLE_COLORS[emp.posRole || 'CASHIER']}`}>
+                        {POS_ROLE_LABELS[emp.posRole || 'CASHIER']}
+                      </Badge>
                       {emp.hourlyRate && (
                         <Badge variant="outline">${emp.hourlyRate}/hr</Badge>
                       )}
@@ -650,14 +686,14 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                         variant="ghost" 
                         size="icon" 
                         onClick={() => {
+                          setEditingEmployee(emp);
                           setNewEmployeeData({
                             profileNumber: emp.user?.profileNumber || "",
                             position: emp.position,
                             hourlyRate: emp.hourlyRate || "",
                             notes: emp.notes || "",
-                            posRole: (emp as any).posRole || "CASHIER"
+                            posRole: emp.posRole || "CASHIER"
                           });
-                          setShowAddEmployee(true);
                         }}
                       >
                         <Edit className="h-4 w-4" />
@@ -682,7 +718,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
         </Card>
       )}
 
-      <Dialog open={showAddEmployee} onOpenChange={setShowAddEmployee}>
+      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) setEditingEmployee(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Employee</DialogTitle>
@@ -717,12 +753,16 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                   <SelectValue placeholder="Select permission level" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CASHIER">Cashier — Ring up sales, accept payments</SelectItem>
-                  <SelectItem value="SUPERVISOR">Supervisor — + Voids, discounts, returns</SelectItem>
-                  <SelectItem value="MANAGER">Manager — + Reports, price overrides</SelectItem>
-                  <SelectItem value="OWNER">Full Access — All permissions</SelectItem>
+                  <SelectItem value="CASHIER">Cashier — {POS_ROLE_DESCRIPTIONS.CASHIER}</SelectItem>
+                  <SelectItem value="SUPERVISOR">Shift Manager — {POS_ROLE_DESCRIPTIONS.SUPERVISOR}</SelectItem>
+                  <SelectItem value="MANAGER">Full Access — {POS_ROLE_DESCRIPTIONS.MANAGER}</SelectItem>
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                {newEmployeeData.posRole === 'CASHIER' && 'Cashiers can ring up sales, accept payments, and apply existing promo codes.'}
+                {newEmployeeData.posRole === 'SUPERVISOR' && 'Shift Managers can additionally void items, apply manual discounts, process returns, and view shift sales summary.'}
+                {(newEmployeeData.posRole === 'MANAGER' || newEmployeeData.posRole === 'OWNER') && 'Full Access can additionally access all analytics, modify inventory, and manage staff.'}
+              </p>
             </div>
             <div className="space-y-2">
               <Label>Hourly Rate (optional)</Label>
@@ -744,12 +784,93 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddEmployee(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setShowAddEmployee(false); setEditingEmployee(null); }}>Cancel</Button>
             <Button 
               onClick={() => addEmployeeMutation.mutate(newEmployeeData)}
               disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}
             >
               Add Employee
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingEmployee} onOpenChange={(open) => { if (!open) setEditingEmployee(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Employee</DialogTitle>
+            <DialogDescription>
+              Update {editingEmployee?.user?.fullName || editingEmployee?.user?.username}'s details and POS permission level
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Position</Label>
+              <Input
+                placeholder="e.g., Server, Chef, Manager"
+                value={newEmployeeData.position}
+                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, position: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>POS Permission Level</Label>
+              <Select
+                value={newEmployeeData.posRole}
+                onValueChange={(value) => setNewEmployeeData({ ...newEmployeeData, posRole: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select permission level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASHIER">Cashier — {POS_ROLE_DESCRIPTIONS.CASHIER}</SelectItem>
+                  <SelectItem value="SUPERVISOR">Shift Manager — {POS_ROLE_DESCRIPTIONS.SUPERVISOR}</SelectItem>
+                  <SelectItem value="MANAGER">Full Access — {POS_ROLE_DESCRIPTIONS.MANAGER}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                {newEmployeeData.posRole === 'CASHIER' && 'Cashiers can ring up sales, accept payments, and apply existing promo codes.'}
+                {newEmployeeData.posRole === 'SUPERVISOR' && 'Shift Managers can additionally void items, apply manual discounts, process returns, and view shift sales summary.'}
+                {(newEmployeeData.posRole === 'MANAGER' || newEmployeeData.posRole === 'OWNER') && 'Full Access can additionally access all analytics, modify inventory, and manage staff.'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label>Hourly Rate</Label>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="e.g., 15.00"
+                value={newEmployeeData.hourlyRate}
+                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, hourlyRate: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Input
+                placeholder="Any additional notes"
+                value={newEmployeeData.notes}
+                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, notes: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingEmployee(null)}>Cancel</Button>
+            <Button 
+              onClick={() => {
+                if (editingEmployee) {
+                  updateEmployeeMutation.mutate({
+                    id: editingEmployee.id,
+                    data: {
+                      position: newEmployeeData.position,
+                      hourlyRate: newEmployeeData.hourlyRate || undefined,
+                      notes: newEmployeeData.notes || undefined,
+                      posRole: newEmployeeData.posRole,
+                    }
+                  });
+                }
+              }}
+              disabled={!newEmployeeData.position || updateEmployeeMutation.isPending}
+            >
+              {updateEmployeeMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

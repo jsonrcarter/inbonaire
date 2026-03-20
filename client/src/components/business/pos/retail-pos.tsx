@@ -65,7 +65,8 @@ import {
   XCircle,
   WifiOff,
   Wifi,
-  KeyRound
+  KeyRound,
+  ClipboardList
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -131,11 +132,18 @@ interface CartItem {
 
 type PosRole = 'CASHIER' | 'SUPERVISOR' | 'MANAGER' | 'OWNER';
 
-const POS_PERMISSIONS: Record<PosRole, { canVoid: boolean; canDiscount: boolean; canReturn: boolean; canViewReports: boolean; canOverridePrice: boolean }> = {
-  CASHIER: { canVoid: false, canDiscount: false, canReturn: false, canViewReports: false, canOverridePrice: false },
-  SUPERVISOR: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: false, canOverridePrice: false },
-  MANAGER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true },
-  OWNER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true },
+const POS_ROLE_LABELS: Record<PosRole, string> = {
+  CASHIER: 'Cashier',
+  SUPERVISOR: 'Shift Manager',
+  MANAGER: 'Full Access',
+  OWNER: 'Full Access',
+};
+
+const POS_PERMISSIONS: Record<PosRole, { canVoid: boolean; canDiscount: boolean; canReturn: boolean; canViewReports: boolean; canOverridePrice: boolean; canViewShiftSummary: boolean; canManageInventory: boolean; canManageStaff: boolean; canApplyPromo: boolean }> = {
+  CASHIER: { canVoid: false, canDiscount: false, canReturn: false, canViewReports: false, canOverridePrice: false, canViewShiftSummary: false, canManageInventory: false, canManageStaff: false, canApplyPromo: true },
+  SUPERVISOR: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: false, canOverridePrice: false, canViewShiftSummary: true, canManageInventory: false, canManageStaff: false, canApplyPromo: true },
+  MANAGER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true, canViewShiftSummary: true, canManageInventory: true, canManageStaff: true, canApplyPromo: true },
+  OWNER: { canVoid: true, canDiscount: true, canReturn: true, canViewReports: true, canOverridePrice: true, canViewShiftSummary: true, canManageInventory: true, canManageStaff: true, canApplyPromo: true },
 };
 
 export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
@@ -180,6 +188,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [managerPin, setManagerPin] = useState("");
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [overrideError, setOverrideError] = useState("");
+  const [lastVerifiedPin, setLastVerifiedPin] = useState("");
 
   const {
     isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder,
@@ -224,6 +233,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       if (res.ok) {
         const data = await res.json();
         if (data.valid) {
+          setLastVerifiedPin(managerPin);
           setShowManagerOverride(false);
           setManagerPin("");
           if (pendingAction) {
@@ -607,6 +617,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           itemId: orderItem.itemId, inventoryItemId: orderItem.inventoryItemId || null,
         };
       });
+    const overridePin = !permissions.canReturn ? lastVerifiedPin : undefined;
+    setLastVerifiedPin("");
     processReturnMutation.mutate({
       originalOrderId: returnOrder.id,
       items: selectedItems,
@@ -614,6 +626,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       refundAmount: calculateReturnTotal().toFixed(2),
       refundMethod: returnRefundMethod,
       restockItems: restockReturnItems,
+      managerOverridePin: overridePin,
     });
   };
 
@@ -623,6 +636,18 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     MANAGER: 'bg-orange-100 text-orange-800',
     OWNER: 'bg-green-100 text-green-800',
   };
+
+  const [showShiftSummary, setShowShiftSummary] = useState(false);
+
+  const { data: shiftSummaryData } = useQuery<{ totalSales: number; totalOrders: number; totalReturns: number; totalRefunds: number }>({
+    queryKey: ['/api/business', business?.id, 'shift-summary'],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/business/${business?.id}/shift-summary`);
+      if (!res.ok) return { totalSales: 0, totalOrders: 0, totalReturns: 0, totalRefunds: 0 };
+      return res.json();
+    },
+    enabled: !!business?.id && showShiftSummary,
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -660,7 +685,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           )}
           <Badge className={roleBadgeColor[currentRole]}>
             <KeyRound className="h-3 w-3 mr-1" />
-            {currentRole}
+            {POS_ROLE_LABELS[currentRole]}
           </Badge>
           <div className="flex gap-2">
             <Button
@@ -679,6 +704,16 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               <RotateCcw className="h-4 w-4 mr-2" />
               Returns
             </Button>
+            {permissions.canViewShiftSummary && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowShiftSummary(true)}
+              >
+                <ClipboardList className="h-4 w-4 mr-2" />
+                Shift Summary
+              </Button>
+            )}
           </div>
           {posMode === "sell" && (
             <div className="flex-1 relative">
@@ -915,7 +950,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                             </Button>
                           </div>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeFromCart(item.id)}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => requirePermission('canVoid', () => removeFromCart(item.id))}>
                           <Trash2 className="h-3 w-3" />
                         </Button>
                         <p className="font-semibold w-16 text-right">${(item.price * item.quantity).toFixed(2)}</p>
@@ -931,6 +966,20 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   <span>{t('pos.subtotal', 'Subtotal')}</span>
                   <span>${subtotal.toFixed(2)}</span>
                 </div>
+                {permissions.canDiscount && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Manual Discount</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={discountAmount || ""}
+                      onChange={(e) => setDiscountAmount(Math.max(0, parseFloat(e.target.value) || 0))}
+                      className="h-7 w-24 text-right text-sm"
+                    />
+                  </div>
+                )}
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm text-green-600">
                     <span>Discount</span>
@@ -1343,6 +1392,44 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             <Button onClick={processPayment} disabled={createOrderMutation.isPending}>
               {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shift Sales Summary Dialog */}
+      <Dialog open={showShiftSummary} onOpenChange={setShowShiftSummary}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5" />
+              Shift Sales Summary
+            </DialogTitle>
+            <DialogDescription>
+              Sales data for the current shift
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 border rounded-lg text-center">
+                <p className="text-2xl font-bold">{shiftSummaryData?.totalOrders ?? 0}</p>
+                <p className="text-sm text-muted-foreground">Total Orders</p>
+              </div>
+              <div className="p-4 border rounded-lg text-center">
+                <p className="text-2xl font-bold">${(shiftSummaryData?.totalSales ?? 0).toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Total Sales</p>
+              </div>
+              <div className="p-4 border rounded-lg text-center">
+                <p className="text-2xl font-bold">{shiftSummaryData?.totalReturns ?? 0}</p>
+                <p className="text-sm text-muted-foreground">Returns</p>
+              </div>
+              <div className="p-4 border rounded-lg text-center">
+                <p className="text-2xl font-bold">${(shiftSummaryData?.totalRefunds ?? 0).toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Refunds</p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowShiftSummary(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

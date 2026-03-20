@@ -10946,6 +10946,38 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   );
 
+  // ===== POS Permission Helper =====
+  async function checkPosPermission(userId: number, userRole: string, businessId: number, requiredPermission: 'canReturn' | 'canVoid' | 'canDiscount' | 'canViewReports' | 'canOverridePrice' | 'canViewShiftSummary' | 'canManageInventory' | 'canManageStaff', managerOverridePin?: string): Promise<{ allowed: boolean; reason?: string }> {
+    if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+      return { allowed: true };
+    }
+    const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
+    if (businessAccount && businessAccount.userId === userId) {
+      return { allowed: true };
+    }
+    const [emp] = await db.select().from(businessEmployees)
+      .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId)));
+    const posRole = emp?.posRole || 'CASHIER';
+    const permMap: Record<string, Record<string, boolean>> = {
+      CASHIER: { canReturn: false, canVoid: false, canDiscount: false, canViewReports: false, canOverridePrice: false, canViewShiftSummary: false, canManageInventory: false, canManageStaff: false },
+      SUPERVISOR: { canReturn: true, canVoid: true, canDiscount: true, canViewReports: false, canOverridePrice: false, canViewShiftSummary: true, canManageInventory: false, canManageStaff: false },
+      MANAGER: { canReturn: true, canVoid: true, canDiscount: true, canViewReports: true, canOverridePrice: true, canViewShiftSummary: true, canManageInventory: true, canManageStaff: true },
+      OWNER: { canReturn: true, canVoid: true, canDiscount: true, canViewReports: true, canOverridePrice: true, canViewShiftSummary: true, canManageInventory: true, canManageStaff: true },
+    };
+    if (permMap[posRole]?.[requiredPermission]) {
+      return { allowed: true };
+    }
+    if (managerOverridePin) {
+      const business = await storage.getBusiness(businessId);
+      const businessPin = business?.managerOverridePin || '1134';
+      if (managerOverridePin === businessPin) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: 'Invalid manager override PIN' };
+    }
+    return { allowed: false, reason: `Insufficient POS permissions. This action requires ${requiredPermission} privilege. Manager override PIN can be used.` };
+  }
+
   // ===== POS Returns API Routes =====
 
   app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EMPLOYEE', 'SUPPORT']), async (req: any, res: any) => {
@@ -10962,6 +10994,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
             return res.status(403).json({ error: 'Not authorized for this business' });
           }
         }
+      }
+
+      const permCheck = await checkPosPermission(userId, userRole, businessId, 'canReturn', req.body.managerOverridePin);
+      if (!permCheck.allowed) {
+        return res.status(403).json({ error: permCheck.reason || 'Insufficient permissions to process returns' });
       }
 
       const { originalOrderId, items, reason, refundAmount, refundMethod, restockItems } = req.body;
@@ -11286,6 +11323,96 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const employeeId = Number(req.params.employeeId);
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+        const biz = await storage.getBusinessByUserId(req.user!.id);
+        if (!biz || biz.id !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const employee = await storage.getBusinessEmployee(employeeId);
+      if (!employee || employee.businessId !== businessId) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+      const { position, hourlyRate, notes, posRole } = req.body;
+      const updateData: any = {};
+      if (position !== undefined) updateData.position = position;
+      if (hourlyRate !== undefined) updateData.hourlyRate = hourlyRate;
+      if (notes !== undefined) updateData.notes = notes;
+      if (posRole !== undefined) {
+        const validRoles = ['CASHIER', 'SUPERVISOR', 'MANAGER'];
+        if (!validRoles.includes(posRole)) {
+          return res.status(400).json({ error: 'Invalid POS permission level. Allowed: CASHIER, SUPERVISOR, MANAGER' });
+        }
+        updateData.posRole = posRole;
+      }
+      const updated = await storage.updateBusinessEmployee(employeeId, updateData);
+      const user = await storage.getUser(updated.userId);
+      res.json({
+        ...updated,
+        user: user ? {
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          profileNumber: user.profileNumber,
+          profilePicture: user.profilePicture
+        } : null
+      });
+    } catch (error) {
+      logRouteError('Error updating employee', error, req);
+      res.status(500).json({ error: 'Failed to update employee' });
+    }
+  });
+
+  app.get('/api/business/:businessId/shift-summary', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      let hasAccess = false;
+      if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        hasAccess = true;
+      } else {
+        const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);
+        if (businessAccount && businessAccount.userId === userId) {
+          hasAccess = true;
+        } else {
+          const [emp] = await db.select().from(businessEmployees)
+            .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId)));
+          if (emp && emp.posRole && ['SUPERVISOR', 'MANAGER', 'OWNER'].includes(emp.posRole)) {
+            hasAccess = true;
+          }
+        }
+      }
+      if (!hasAccess) {
+        return res.status(403).json({ error: 'Insufficient permissions to view shift summary' });
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const orders = await db.select().from(newOrders)
+        .where(and(
+          eq(newOrders.businessId, businessId),
+          sql`${newOrders.createdAt} >= ${today}`
+        ));
+      const completedOrders = orders.filter(o => o.status === 'COMPLETED');
+      const returnOrders = orders.filter(o => o.status === 'RETURNED' || o.status === 'REFUNDED');
+      const totalSales = completedOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
+      const totalRefunds = returnOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
+      res.json({
+        totalOrders: completedOrders.length,
+        totalSales,
+        totalReturns: returnOrders.length,
+        totalRefunds,
+      });
+    } catch (error) {
+      logRouteError('Error fetching shift summary', error, req);
+      res.status(500).json({ error: 'Failed to fetch shift summary' });
+    }
+  });
+
   app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
@@ -11320,8 +11447,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       if (pinStr === businessPin) {
         const managerEmps = await db.select().from(businessEmployees)
-          .where(and(eq(businessEmployees.businessId, businessId), or(eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))));
-        return res.json({ valid: true, role: managerEmps.length > 0 ? 'MANAGER' : 'OWNER' });
+          .where(and(
+            eq(businessEmployees.businessId, businessId),
+            eq(businessEmployees.status, 'ACTIVE'),
+            or(eq(businessEmployees.posRole, 'SUPERVISOR'), eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))
+          ));
+        const overrideRole = managerEmps.length > 0 ? managerEmps[0].posRole : 'MANAGER';
+        return res.json({ valid: true, role: overrideRole, authorizedBy: 'manager_pin' });
       }
 
       return res.json({ valid: false });
@@ -18850,13 +18982,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
         },
         employee: {
           id: employee?.id,
-          position: employee?.position
+          position: employee?.position,
+          posRole: employee?.posRole || 'CASHIER'
         },
         capabilities: {
           pos: true,
           orders: true,
-          inventory: true,
-          myPeople: true
+          inventory: employee?.posRole ? ['MANAGER', 'OWNER'].includes(employee.posRole) : false,
+          myPeople: employee?.posRole ? ['MANAGER', 'OWNER'].includes(employee.posRole) : false
         }
       });
     } catch (error: any) {

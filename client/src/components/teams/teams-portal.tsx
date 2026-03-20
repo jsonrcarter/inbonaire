@@ -19,7 +19,9 @@ import {
   LogOut,
   User,
   Coffee,
-  Play
+  Play,
+  KeyRound,
+  Shield
 } from "lucide-react";
 
 interface TeamsPortalProps {
@@ -46,6 +48,7 @@ interface PortalData {
   employee: {
     id: number;
     position: string;
+    posRole: 'CASHIER' | 'SUPERVISOR' | 'MANAGER' | 'OWNER';
   };
   capabilities: {
     pos: boolean;
@@ -54,6 +57,20 @@ interface PortalData {
     myPeople: boolean;
   };
 }
+
+const POS_ROLE_LABELS: Record<string, string> = {
+  CASHIER: 'Cashier',
+  SUPERVISOR: 'Shift Manager',
+  MANAGER: 'Full Access',
+  OWNER: 'Full Access',
+};
+
+const POS_ROLE_BADGE_COLORS: Record<string, string> = {
+  CASHIER: 'bg-blue-500/30',
+  SUPERVISOR: 'bg-purple-500/30',
+  MANAGER: 'bg-orange-500/30',
+  OWNER: 'bg-green-500/30',
+};
 
 export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
   const [activeTab, setActiveTab] = useState("orders");
@@ -163,9 +180,15 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
             <div>
               <DialogTitle className="text-xl font-bold">inBonaireTeams</DialogTitle>
               {portalData && (
-                <p className="text-green-100 text-sm">
-                  {portalData.business.name} • {portalData.employee.position}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-green-100 text-sm">
+                    {portalData.business.name} • {portalData.employee.position}
+                  </p>
+                  <Badge variant="secondary" className={`text-white border-0 text-xs ${POS_ROLE_BADGE_COLORS[portalData.employee.posRole || 'CASHIER']}`}>
+                    <Shield className="h-3 w-3 mr-1" />
+                    {POS_ROLE_LABELS[portalData.employee.posRole || 'CASHIER']}
+                  </Badge>
+                </div>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -221,14 +244,18 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            <TabsTrigger value="inventory" className="flex items-center gap-2">
-              <Package className="h-4 w-4" />
-              Inventory
-            </TabsTrigger>
-            <TabsTrigger value="myPeople" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              My People
-            </TabsTrigger>
+            {portalData?.capabilities.inventory && (
+              <TabsTrigger value="inventory" className="flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                Inventory
+              </TabsTrigger>
+            )}
+            {portalData?.capabilities.myPeople && (
+              <TabsTrigger value="myPeople" className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                My People
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
