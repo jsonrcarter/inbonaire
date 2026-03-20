@@ -7,7 +7,7 @@ import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { DealCard } from "@/components/deal-card";
 import { DietaryFilters } from "@/components/dietary-filters";
 
-import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
 import LoadingFallback from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
@@ -349,7 +349,7 @@ export default function FoodPage() {
   });
 
   // Fetch promotional advertisements
-  const { data: promotionalAds = [], isLoading: adsLoading } = useQuery({
+  const { data: promotionalAds = [], isLoading: adsLoading, isError: adsError, refetch: refetchAds } = useQuery({
     queryKey: ["/api/advertisements", { type: "BANNER", businessType: "RESTAURANT" }],
     queryFn: async () => {
       const res = await fetch("/api/advertisements?type=BANNER&businessType=RESTAURANT");
@@ -397,8 +397,16 @@ export default function FoodPage() {
                 <AdBanner />
               </section>
 
-          {promotionalAds.length > 0 && (
+          {(promotionalAds.length > 0 || adsError) && (
             <section className="mt-4 mb-6">
+              {adsError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load promotions"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchAds()}
+                />
+              ) : (
               <div className="relative overflow-hidden rounded-xl bg-muted aspect-[2/1]" style={{ minHeight: '180px' }}>
                 <div className="flex transition-transform duration-500 ease-in-out">
                   {promotionalAds.map((ad: any) => (
@@ -416,6 +424,7 @@ export default function FoodPage() {
                   ))}
                 </div>
               </div>
+              )}
             </section>
           )}
 
@@ -435,7 +444,16 @@ export default function FoodPage() {
 
             <div className="overflow-x-auto pb-2">
               <div className="flex space-x-3 w-max">
-                {dealsLoading ? (
+                {dealsError ? (
+                  <div className="w-full py-4">
+                    <LoadingFallback
+                      type="error"
+                      title="Unable to load deals"
+                      description="Please check your connection and try again."
+                      onRetry={() => refetchDeals()}
+                    />
+                  </div>
+                ) : dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
                     {t('food.loadingDeals')}
                   </div>

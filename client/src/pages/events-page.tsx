@@ -523,7 +523,7 @@ export default function EventsPage() {
     onError: (error: Error) => {
       toast({
         title: "Join Failed",
-        description: error.message || "Failed to join event. Please try again.",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }
@@ -541,7 +541,7 @@ export default function EventsPage() {
       setShowEventDetails(false);
     },
     onError: (error: Error) => {
-      toast({ title: "Update Failed", description: error.message, variant: "destructive" });
+      toast({ title: "Update Failed", description: getUserFriendlyErrorMessage(error), variant: "destructive" });
     },
   });
 
@@ -598,7 +598,7 @@ export default function EventsPage() {
       setSelectedEvent(null);
     },
     onError: (error: Error) => {
-      toast({ title: "Delete Failed", description: error.message, variant: "destructive" });
+      toast({ title: "Delete Failed", description: getUserFriendlyErrorMessage(error), variant: "destructive" });
     },
   });
 
@@ -630,7 +630,7 @@ export default function EventsPage() {
     onError: (error: Error) => {
       toast({
         title: t('events.leaveFailed', 'Leave Failed'),
-        description: error.message || "Failed to leave event.",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
     }

@@ -154,7 +154,7 @@ export default function ServicesPage() {
   });
 
   // Fetch service deals
-  const { data: serviceDeals = [], isLoading: dealsLoading } = useQuery({
+  const { data: serviceDeals = [], isLoading: dealsLoading, isError: dealsError, refetch: refetchDeals } = useQuery({
     queryKey: ["/api/deals", { businessType: "SERVICE" }],
     queryFn: async () => {
       const res = await fetch("/api/deals?businessType=SERVICE");
@@ -164,7 +164,7 @@ export default function ServicesPage() {
   });
 
   // Fetch rental listings from real API
-  const { data: rentalListings = [], isLoading: rentalsLoading } = useQuery({
+  const { data: rentalListings = [], isLoading: rentalsLoading, isError: rentalsError, refetch: refetchRentals } = useQuery({
     queryKey: ["/api/rental-listings"],
     queryFn: async () => {
       const res = await fetch("/api/rental-listings");
@@ -398,7 +398,7 @@ export default function ServicesPage() {
   };
 
   // Fetch all favorites (shared key for cross-tab sync)
-  const { data: allFavorites = [], isLoading: favoritesLoading } = useQuery<any[]>({
+  const { data: allFavorites = [], isLoading: favoritesLoading, isError: favoritesError } = useQuery<any[]>({
     queryKey: ["/api/favorites"],
     enabled: !!user
   });
@@ -513,7 +513,16 @@ export default function ServicesPage() {
             </div>
 
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
-              {dealsLoading ? (
+              {dealsError ? (
+                <div className="w-full py-4">
+                  <LoadingFallback
+                    type="error"
+                    title="Unable to load offers"
+                    description="Please check your connection and try again."
+                    onRetry={() => refetchDeals()}
+                  />
+                </div>
+              ) : dealsLoading ? (
                 <div className="w-full py-8 text-center text-muted-foreground">
                   {t('services.loadingOffers')}
                 </div>
@@ -874,7 +883,14 @@ export default function ServicesPage() {
                   </Tabs>
                 </div>
 
-                {rentalsLoading ? (
+                {rentalsError ? (
+                  <LoadingFallback
+                    type="error"
+                    title="Unable to load rentals"
+                    description="Please check your connection and try again."
+                    onRetry={() => refetchRentals()}
+                  />
+                ) : rentalsLoading ? (
                   <div className="flex justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   </div>

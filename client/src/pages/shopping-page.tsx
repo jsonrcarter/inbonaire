@@ -112,13 +112,12 @@ export default function ShoppingPage() {
   });
 
   // Fetch real special offers from database
-  const { data: realDeals = [] } = useQuery<any[]>({
+  const { data: realDeals = [], isError: dealsError, refetch: refetchDeals } = useQuery<any[]>({
     queryKey: ["/api/deals", { businessType: "SHOP" }],
     queryFn: async () => {
       const res = await fetch("/api/deals?businessType=SHOP");
       if (!res.ok) throw new Error("Failed to fetch deals");
       const deals = await res.json();
-      // Filter to only active, paid deals
       return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
     }
   });
@@ -226,13 +225,21 @@ export default function ShoppingPage() {
           </section>
 
           {/* Special Offers Section - Same layout as business profile page */}
-          {sortedRealDeals.length > 0 && (
+          {(sortedRealDeals.length > 0 || dealsError) && (
             <section className="mb-6 py-4">
               <div className="flex items-center gap-2 mb-3">
                 <Sparkles className="w-5 h-5 text-primary" />
                 <h3 className="font-bold text-lg">{t('shopping.specialOffers', 'Special Offers')}</h3>
               </div>
               
+              {dealsError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load deals"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchDeals()}
+                />
+              ) : (
               <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
                 {sortedRealDeals.map((deal: any) => (
                   <DealCard
@@ -242,6 +249,7 @@ export default function ShoppingPage() {
                   />
                 ))}
               </div>
+              )}
             </section>
           )}
 

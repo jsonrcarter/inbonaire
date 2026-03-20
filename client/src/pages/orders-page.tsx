@@ -1041,7 +1041,16 @@ export default function OrdersPage() {
           </TabsContent>
           
           <TabsContent value="tabs">
-            <TabManagement />
+            {tabsError ? (
+              <LoadingFallback
+                type="error"
+                title="Unable to load open tabs"
+                description="Please check your connection and try again."
+                onRetry={() => refetchTabs()}
+              />
+            ) : (
+              <TabManagement />
+            )}
           </TabsContent>
         </Tabs>
       </div>
