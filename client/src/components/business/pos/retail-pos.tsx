@@ -181,7 +181,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [overrideError, setOverrideError] = useState("");
 
-  const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'retail');
+  const {
+    isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder,
+    cacheProducts, cachedProducts, productCacheReady,
+    pendingCount, failedCount, failedTransactions,
+    syncProgress, dismissFailedTransaction, retryFailedTransaction,
+  } = usePosOffline(business?.id, 'retail');
+
+  const [showSyncStatus, setShowSyncStatus] = useState(false);
 
   const { data: posRoleData } = useQuery<{ posRole: PosRole; isOwner: boolean }>({
     queryKey: ['/api/business', business?.id, 'my-pos-role'],
@@ -264,7 +271,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     }
   }, [cart.length, showWeightDialog, showCheckout, showReceipt, showAgeVerification, posMode]);
 
-  const { data: products = [] } = useQuery<RetailProduct[]>({
+  const { data: fetchedProducts = [] } = useQuery<RetailProduct[]>({
     queryKey: ['/api/business/products', business?.id],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/business/${business?.id}/products`);
@@ -274,6 +281,41 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     },
     enabled: !!business?.id
   });
+
+  useEffect(() => {
+    if (fetchedProducts.length > 0 && isOnline) {
+      cacheProducts(fetchedProducts);
+    }
+  }, [fetchedProducts, isOnline, cacheProducts]);
+
+  const products: RetailProduct[] = useMemo(() => {
+    if (isOnline && fetchedProducts.length > 0) return fetchedProducts;
+    if (cachedProducts.length > 0) {
+      return cachedProducts.map(cp => ({
+        id: cp.id || '',
+        name: cp.name || '',
+        price: Number(cp.price) || 0,
+        category: cp.category || '',
+        description: cp.description,
+        barcode: cp.barcode,
+        sku: cp.sku || '',
+        stock: Number(cp.stock) || 0,
+        imageUrl: cp.imageUrl,
+        brand: cp.brand,
+        weight: cp.weight,
+        onSale: !!cp.onSale,
+        salePrice: cp.salePrice ? Number(cp.salePrice) : undefined,
+        byWeight: !!cp.byWeight,
+        unit: cp.unit,
+        pricePerUnit: cp.pricePerUnit ? Number(cp.pricePerUnit) : undefined,
+        scannable: cp.scannable,
+        ageRestricted: !!cp.ageRestricted,
+        minimumAge: cp.minimumAge ? Number(cp.minimumAge) : undefined,
+        inventoryItemId: cp.inventoryItemId ? Number(cp.inventoryItemId) : undefined,
+      }));
+    }
+    return fetchedProducts;
+  }, [isOnline, fetchedProducts, cachedProducts]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
@@ -466,6 +508,9 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       toast({ title: "Age verification required for restricted items", variant: "destructive" });
       return;
     }
+    if (!isOnline) {
+      setPaymentMethod("cash");
+    }
     setShowCheckout(true);
   };
 
@@ -482,7 +527,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         inventoryItemId: item.inventoryItemId || null,
       })),
       subtotal: subtotal.toFixed(2), tax: tax.toFixed(2), totalAmount: total.toFixed(2),
-      paymentMethod, orderType: 'RETAIL_POS',
+      paymentMethod: !isOnline ? 'cash' : paymentMethod, orderType: 'RETAIL_POS',
       customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED'
     };
     if (!isOnline) {
@@ -584,14 +629,33 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       <Card className="p-4">
         <div className="flex items-center gap-4">
           {!isOnline && (
-            <Badge variant="destructive" className="flex items-center gap-1">
-              <WifiOff className="h-3 w-3" />
-              Offline
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-100 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700 rounded-md">
+              <WifiOff className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <div className="flex flex-col">
+                <span className="text-xs font-semibold text-amber-800 dark:text-amber-200">Offline Mode</span>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400">Cash only • No wallet/card/promo</span>
+              </div>
+            </div>
+          )}
+          {isOnline && offlineQueue.length === 0 && (
+            <Badge variant="outline" className="flex items-center gap-1 text-green-600 border-green-300">
+              <Wifi className="h-3 w-3" />
+              Online
             </Badge>
           )}
           {offlineQueue.length > 0 && (
-            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
-              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+            <Badge
+              variant={failedCount > 0 ? "destructive" : isOnline ? "secondary" : "outline"}
+              className="flex items-center gap-1 cursor-pointer"
+              onClick={() => setShowSyncStatus(true)}
+            >
+              {syncingOffline ? (
+                <><Loader2 className="h-3 w-3 animate-spin" /> Syncing {syncProgress.synced}/{syncProgress.total}</>
+              ) : failedCount > 0 ? (
+                <><AlertTriangle className="h-3 w-3" /> {failedCount} failed, {pendingCount} queued</>
+              ) : (
+                `${pendingCount} queued`
+              )}
             </Badge>
           )}
           <Badge className={roleBadgeColor[currentRole]}>
@@ -689,7 +753,18 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden">
                 <ScrollArea className="h-full">
-                  {filteredProducts.length === 0 ? (
+                  {!isOnline && !productCacheReady ? (
+                    <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                      <Loader2 className="h-8 w-8 animate-spin mb-2" />
+                      <p>Loading cached products...</p>
+                    </div>
+                  ) : !isOnline && productCacheReady && products.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                      <WifiOff className="h-8 w-8 mb-2" />
+                      <p>No cached products available</p>
+                      <p className="text-xs">Products are cached when you first load the POS while online</p>
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
                     <div className="flex items-center justify-center h-40">
                       <p className="text-muted-foreground">{t('pos.noProductsFound', 'No products found')}</p>
                     </div>
@@ -1208,19 +1283,32 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           </div>
           <div className="space-y-4 py-3 border-b">
             <Label>{t('pos.promoCode', 'Promo Code')}</Label>
-            <div className="flex gap-2">
-              <Input placeholder={t('pos.enterPromoCode', 'Enter code')} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
-              <Button type="button" variant="outline" onClick={() => requirePermission('canDiscount', handleApplyPromo)} disabled={isValidatingPromo}>
-                {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
-              </Button>
-            </div>
+            {!isOnline ? (
+              <div className="flex items-center gap-2 p-2 bg-muted rounded text-sm text-muted-foreground">
+                <WifiOff className="h-4 w-4" />
+                Promo codes unavailable offline
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input placeholder={t('pos.enterPromoCode', 'Enter code')} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
+                <Button type="button" variant="outline" onClick={() => requirePermission('canDiscount', handleApplyPromo)} disabled={isValidatingPromo}>
+                  {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
+                </Button>
+              </div>
+            )}
           </div>
-          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+          {!isOnline && (
+            <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800 text-sm">
+              <WifiOff className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="text-amber-800 dark:text-amber-200">Offline — cash payments only. Card, wallet, and promo codes require an internet connection.</span>
+            </div>
+          )}
+          <Tabs value={!isOnline ? "cash" : paymentMethod} onValueChange={(v) => !isOnline ? null : setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2"><Banknote className="h-4 w-4" />{t('pos.cash', 'Cash')}</TabsTrigger>
-              <TabsTrigger value="card" className="flex items-center gap-2"><CreditCard className="h-4 w-4" />{t('pos.card', 'Card')}</TabsTrigger>
-              <TabsTrigger value="wallet" className="flex items-center gap-2"><Wallet className="h-4 w-4" />{t('pos.wallet', 'Wallet')}</TabsTrigger>
-              <TabsTrigger value="bank" className="flex items-center gap-2"><QrCode className="h-4 w-4" />{t('pos.localBank', 'Local Bank')}</TabsTrigger>
+              <TabsTrigger value="card" className="flex items-center gap-2" disabled={!isOnline}><CreditCard className="h-4 w-4" />{t('pos.card', 'Card')}</TabsTrigger>
+              <TabsTrigger value="wallet" className="flex items-center gap-2" disabled={!isOnline}><Wallet className="h-4 w-4" />{t('pos.wallet', 'Wallet')}</TabsTrigger>
+              <TabsTrigger value="bank" className="flex items-center gap-2" disabled={!isOnline}><QrCode className="h-4 w-4" />{t('pos.localBank', 'Local Bank')}</TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
               <div className="space-y-2">
@@ -1294,6 +1382,110 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               {t('pos.print', 'Print')}
             </Button>
             <Button onClick={() => setShowReceipt(false)}>{t('pos.newSale', 'New Sale')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sync Status Dialog */}
+      <Dialog open={showSyncStatus} onOpenChange={setShowSyncStatus}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {isOnline ? <Wifi className="h-5 w-5 text-green-500" /> : <WifiOff className="h-5 w-5 text-amber-500" />}
+              Transaction Sync Status
+            </DialogTitle>
+            <DialogDescription>
+              {isOnline ? "Connected — transactions will sync automatically" : "Offline — transactions queued for sync"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {syncingOffline && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span>Syncing...</span>
+                  <span>{syncProgress.synced} / {syncProgress.total}</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div
+                    className="bg-primary rounded-full h-2 transition-all"
+                    style={{ width: `${syncProgress.total > 0 ? (syncProgress.synced / syncProgress.total) * 100 : 0}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="text-center p-3 bg-muted rounded-lg">
+                <p className="text-2xl font-bold">{offlineQueue.length}</p>
+                <p className="text-xs text-muted-foreground">Total Queued</p>
+              </div>
+              <div className="text-center p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <p className="text-2xl font-bold text-blue-600">{pendingCount}</p>
+                <p className="text-xs text-muted-foreground">Pending</p>
+              </div>
+              <div className="text-center p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                <p className="text-2xl font-bold text-red-600">{failedCount}</p>
+                <p className="text-xs text-muted-foreground">Failed</p>
+              </div>
+            </div>
+
+            {failedTransactions.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium flex items-center gap-1">
+                  <AlertTriangle className="h-4 w-4 text-red-500" />
+                  Failed Transactions (Manual Review)
+                </p>
+                <ScrollArea className="max-h-[200px]">
+                  <div className="space-y-2">
+                    {failedTransactions.map(txn => (
+                      <div key={txn.offlineId} className="p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50/50 dark:bg-red-900/10">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">
+                              {txn.offlineId.slice(0, 20)}...
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(txn.offlineTimestamp).toLocaleString()}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Total: ${txn.totalAmount} • Items: {txn.items?.length || 0}
+                            </p>
+                            {txn.failReason && (
+                              <p className="text-xs text-red-600 mt-1">{txn.failReason}</p>
+                            )}
+                          </div>
+                          <div className="flex gap-1 ml-2">
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => retryFailedTransaction(txn.offlineId)}>
+                              <RotateCcw className="h-3 w-3 mr-1" />
+                              Retry
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => dismissFailedTransaction(txn.offlineId)}>
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+            )}
+
+            {offlineQueue.length === 0 && (
+              <div className="text-center py-4 text-muted-foreground">
+                <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
+                <p className="text-sm">All transactions synced</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            {isOnline && pendingCount > 0 && (
+              <Button onClick={() => { syncOfflineQueue(); }} disabled={syncingOffline}>
+                {syncingOffline ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RotateCcw className="h-4 w-4 mr-2" />}
+                Sync Now
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setShowSyncStatus(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

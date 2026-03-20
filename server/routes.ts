@@ -8547,10 +8547,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
+      }
+
+      if (idempotencyKey) {
+        const existing = await db.select().from(newOrders)
+          .where(and(eq(newOrders.userId, req.user!.id), eq(newOrders.idempotencyKey, idempotencyKey)))
+          .limit(1);
+        if (existing.length > 0) {
+          return res.json(existing[0]);
+        }
       }
 
       // Validate stock availability before accepting order
@@ -8781,7 +8790,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
               price: item.price,
               quantity: item.quantity,
               inventoryItemId: item.inventoryItemId || null,
-            }))
+            })),
+            idempotencyKey: idempotencyKey || null,
           } as any).returning();
 
           return createdOrder;
@@ -8821,7 +8831,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
             }
             return requestedStatus;
           })(),
-          paymentStatus: 'PENDING'
+          paymentStatus: 'PENDING',
+          idempotencyKey: idempotencyKey || null,
         };
         order = await storage.createOrder(orderData);
       }

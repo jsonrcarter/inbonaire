@@ -1157,6 +1157,7 @@ export const newOrders = pgTable("new_orders", {
   rating: integer("rating"), // 1-5 customer rating
   ratingComment: text("rating_comment"), // Customer feedback comment
   items: json("items").notNull().default([]), // Array of items in the order
+  idempotencyKey: text("idempotency_key"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
