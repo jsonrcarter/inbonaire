@@ -12478,7 +12478,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (!userRecord) return res.status(404).json({ error: 'Wallet not found' });
         const balance = parseFloat(userRecord.walletBalance?.toString() || '0');
         if (balance < normalizedAmount) return res.status(400).json({ error: 'Insufficient wallet balance' });
-        await storage.updateUser(userId, { walletBalance: (balance - normalizedAmount).toString() });
+        await storage.updateUser(userId, { walletBalance: (balance - normalizedAmount).toFixed(2) });
         transactionId = `wallet_${Date.now()}_${userId}`;
 
       } else if (paymentMethod === 'card' || paymentMethod === 'cxpay') {
