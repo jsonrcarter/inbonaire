@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { QRScanner } from "@/components/qr-scanner";
 import { 
   Target, 
   QrCode, 
@@ -74,8 +75,6 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
   const [showQrCode, setShowQrCode] = useState(false);
   const [selectedStep, setSelectedStep] = useState<ChallengeStep | null>(null);
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   const completedSteps = challenge.userProgress?.completedSteps || [];
   const totalSteps = challenge.steps.length;
@@ -178,52 +177,26 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
     }
   };
 
-  const startScanner = async (stepId: number) => {
+  const startScanner = (stepId: number) => {
     setScanningStepId(stepId);
     setShowScanner(true);
-    
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } 
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch (error) {
-      toast({
-        title: "Camera Access Denied",
-        description: "Please allow camera access to scan QR codes.",
-        variant: "destructive",
-      });
-      setShowScanner(false);
-      setScanningStepId(null);
-    }
   };
 
   const stopScanner = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
     setShowScanner(false);
     setScanningStepId(null);
   };
 
-  const simulateScan = (stepId: number) => {
-    const step = challenge.steps.find(s => s.id === stepId);
-    if (step) {
-      completeStepMutation.mutate({ stepId, scannedData: step.qrCode });
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
+  const handleChallengeScan = useCallback((result: any) => {
+    if (scanningStepId && result?.valid !== false) {
+      const step = challenge.steps.find(s => s.id === scanningStepId);
+      if (step) {
+        completeStepMutation.mutate({ stepId: scanningStepId, scannedData: step.qrCode });
+        stopScanner();
       }
-    };
-  }, []);
+    }
+  }, [scanningStepId, challenge.steps, completeStepMutation]);
+
 
   const isParticipating = !!challenge.userProgress;
   const isCompleted = completedSteps.length === totalSteps && totalSteps > 0;
@@ -398,34 +371,18 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="aspect-square bg-black rounded-lg overflow-hidden relative">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-48 h-48 border-2 border-white rounded-lg" />
-              </div>
-            </div>
+            <QRScanner
+              onScanSuccess={handleChallengeScan}
+              onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
+              onClose={stopScanner}
+              title="Scan Challenge QR"
+              autoValidate={false}
+              showFeedback={true}
+            />
 
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={stopScanner}>
-                Cancel
-              </Button>
-              <Button 
-                className="flex-1" 
-                onClick={() => scanningStepId && simulateScan(scanningStepId)}
-                disabled={completeStepMutation.isPending}
-              >
-                {completeStepMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  "Simulate Scan"
-                )}
-              </Button>
-            </div>
+            <Button variant="outline" className="w-full" onClick={stopScanner}>
+              Cancel
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

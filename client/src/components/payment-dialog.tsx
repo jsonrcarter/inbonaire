@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { QRScanner } from '@/components/qr-scanner';
 import {
   Dialog,
   DialogContent,
@@ -281,19 +282,12 @@ export function PaymentDialog({
     }
   }, [open, isGiftOrder]);
 
-  const lookupConsumerWallet = async () => {
-    if (!consumerProfileId.trim()) {
-      toast({
-        title: "Missing Profile ID",
-        description: "Please enter a consumer profile ID or account number",
-        variant: "destructive"
-      });
-      return;
-    }
+  const lookupConsumerByAccountNumber = useCallback(async (accountNumber: string) => {
+    if (!accountNumber.trim()) return;
     
     setIsLookingUpWallet(true);
     try {
-      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(consumerProfileId.trim())}`);
+      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(accountNumber.trim())}`);
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || 'Consumer not found');
@@ -319,7 +313,30 @@ export function PaymentDialog({
     } finally {
       setIsLookingUpWallet(false);
     }
+  }, [toast]);
+
+  const lookupConsumerWallet = async () => {
+    if (!consumerProfileId.trim()) {
+      toast({
+        title: "Missing Profile ID",
+        description: "Please enter a consumer profile ID or account number",
+        variant: "destructive"
+      });
+      return;
+    }
+    await lookupConsumerByAccountNumber(consumerProfileId);
   };
+
+  const handleWalletQRScan = useCallback((result: any) => {
+    if (result?.valid !== false) {
+      const scannedData = result?.referenceId?.toString() || result?.orderId?.toString() || '';
+      if (scannedData) {
+        setConsumerProfileId(scannedData);
+        lookupConsumerByAccountNumber(scannedData);
+        setWalletLookupMode('id');
+      }
+    }
+  }, [lookupConsumerByAccountNumber]);
 
   const handlePoolToggle = (enabled: boolean) => {
     if (enabled) {
@@ -973,16 +990,17 @@ export function PaymentDialog({
                     </div>
                     
                     {walletLookupMode === 'scan' && (
-                      <div className="text-center space-y-3">
-                        <div className="w-40 h-40 mx-auto bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center border-2 border-dashed border-gray-300">
-                          <div className="text-center">
-                            <ScanLine className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
-                            <p className="text-sm text-muted-foreground">Scan customer's</p>
-                            <p className="text-sm text-muted-foreground">inWallet QR code</p>
-                          </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          Customer shows their inWallet QR code for you to scan
+                      <div className="space-y-3">
+                        <QRScanner
+                          onScanSuccess={handleWalletQRScan}
+                          onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
+                          title="Scan Customer's inWallet QR"
+                          autoValidate={false}
+                          showFeedback={false}
+                          className="max-h-48"
+                        />
+                        <p className="text-xs text-muted-foreground text-center">
+                          Point the camera at the customer's inWallet QR code
                         </p>
                       </div>
                     )}
