@@ -44,7 +44,7 @@ import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from 
 import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail } from "./gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewOrderEmail, sendBusinessNewReviewEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -5638,6 +5638,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
         media: []
       };
 
+      try {
+        const business = await storage.getBusiness(reviewData.businessId);
+        if (business) {
+          const ownerAccount = await storage.getBusinessAccountByBusinessId(reviewData.businessId);
+          if (ownerAccount) {
+            const owner = await storage.getUser(ownerAccount.userId);
+            if (owner?.email) {
+              const reviewerName = user?.fullName || user?.username || 'A customer';
+              sendBusinessNewReviewEmail(
+                owner.email, business.name, reviewerName,
+                reviewData.rating, reviewData.comment || ''
+              ).catch(err => logger.error('Failed to send business review notification:', err));
+            }
+          }
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to notify business of new review:', notifyErr);
+      }
+
       res.status(201).json(enhancedReview);
     } catch (error) {
       logRouteError('Error creating review', error, req);
@@ -9388,6 +9407,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
         } catch (promoErr) {
           logger.warn('Failed to record promo code usage:', promoErr);
         }
+      }
+
+      try {
+        const biz = await storage.getBusiness(businessId);
+        if (biz) {
+          const ownerAccount = await storage.getBusinessAccountByBusinessId(businessId);
+          if (ownerAccount) {
+            const owner = await storage.getUser(ownerAccount.userId);
+            if (owner?.email) {
+              const customerName = req.user!.fullName || req.user!.username || 'Customer';
+              sendBusinessNewOrderEmail(
+                owner.email, biz.name, order.orderNumber || `ORD-${order.id}`,
+                customerName, order.totalAmount || '0', items.length,
+                serviceType || 'DINE_IN'
+              ).catch(err => logger.error('Failed to send business new order email:', err));
+            }
+          }
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to notify business of new order:', notifyErr);
       }
 
       res.json({ 

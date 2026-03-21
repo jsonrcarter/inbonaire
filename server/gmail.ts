@@ -447,3 +447,77 @@ export async function sendVerificationEmail(to: string, verifyUrl: string, usern
 
   return sendEmail(to, subject, htmlBody);
 }
+
+export async function sendBusinessNewOrderEmail(
+  to: string,
+  businessName: string,
+  orderNumber: string,
+  customerName: string,
+  totalAmount: string | number,
+  itemCount: number,
+  serviceType: string
+): Promise<boolean> {
+  const subject = `New Order Received - ${orderNumber}`;
+  const total = typeof totalAmount === 'string' ? parseFloat(totalAmount) : totalAmount;
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb;">
+      <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="color: white; margin: 0; font-size: 24px;">New Order!</h1>
+        <p style="color: rgba(255,255,255,0.9); margin: 8px 0 0;">You have a new order to prepare</p>
+      </div>
+      <div style="background: white; padding: 30px; border-radius: 0 0 12px 12px; border: 1px solid #e5e7eb; border-top: none;">
+        <div style="background: #f0fdf4; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+          <p style="margin: 0; font-weight: 600; font-size: 16px;">Order ${orderNumber}</p>
+          <p style="margin: 4px 0 0; color: #6b7280;">from ${customerName}</p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <tr><td style="padding: 8px 0; color: #6b7280;">Service Type</td><td style="padding: 8px 0; text-align: right; font-weight: 600;">${serviceType}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;">Items</td><td style="padding: 8px 0; text-align: right; font-weight: 600;">${itemCount} item(s)</td></tr>
+          <tr style="border-top: 2px solid #e5e7eb;"><td style="padding: 12px 0; font-weight: 700; font-size: 18px;">Total</td><td style="padding: 12px 0; text-align: right; font-weight: 700; font-size: 18px; color: #10b981;">$${total.toFixed(2)}</td></tr>
+        </table>
+        <p style="color: #6b7280; font-size: 14px;">Log in to your dashboard to view and manage this order.</p>
+      </div>
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; padding-top: 20px;">
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+  return sendEmail(to, subject, htmlBody);
+}
+
+export async function sendBusinessNewReviewEmail(
+  to: string,
+  businessName: string,
+  reviewerName: string,
+  rating: number,
+  comment: string
+): Promise<boolean> {
+  const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+  const subject = `New ${rating}-Star Review for ${businessName}`;
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb;">
+      <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="color: white; margin: 0; font-size: 24px;">New Review</h1>
+        <p style="color: rgba(255,255,255,0.9); margin: 8px 0 0;">${businessName} received a new review</p>
+      </div>
+      <div style="background: white; padding: 30px; border-radius: 0 0 12px 12px; border: 1px solid #e5e7eb; border-top: none;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <p style="font-size: 32px; margin: 0; letter-spacing: 4px; color: #f59e0b;">${stars}</p>
+          <p style="margin: 8px 0 0; font-weight: 600;">${reviewerName}</p>
+        </div>
+        ${comment ? `<div style="background: #fefce8; padding: 16px; border-radius: 8px; border-left: 4px solid #f59e0b;"><p style="margin: 0; font-style: italic; color: #374151;">"${comment}"</p></div>` : ''}
+        <p style="color: #6b7280; font-size: 14px; margin-top: 20px;">Log in to your dashboard to respond to this review.</p>
+      </div>
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; padding-top: 20px;">
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+  return sendEmail(to, subject, htmlBody);
+}
