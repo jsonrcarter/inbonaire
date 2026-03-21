@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Trophy } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Trophy, Wallet } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -100,15 +100,15 @@ export function BottomNavigation() {
             <span className={dotClass('/my-people')} />
           </Link>
 
-          {/* 5. Browse - Consumer marketplace link */}
+          {/* 5. Wallet - inWallet financial access */}
           <Link
-            href="/"
-            className={linkClass('/', 'browse')}
-            data-testid="nav-browse"
+            href="/inwallet"
+            className={linkClass('/inwallet')}
+            data-testid="nav-wallet"
           >
-            <Globe className={iconClass('/', 'browse')} />
-            <span className="font-medium">{t('navigation.browse', 'Browse')}</span>
-            <span className={dotClass('/', 'browse')} />
+            <Wallet className={iconClass('/inwallet')} />
+            <span className="font-medium">{t('navigation.wallet', 'Wallet')}</span>
+            <span className={dotClass('/inwallet')} />
           </Link>
 
           {/* 6. Analytics - AVAILABLE for all business types */}

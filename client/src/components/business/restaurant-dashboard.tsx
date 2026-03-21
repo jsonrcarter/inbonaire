@@ -404,7 +404,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
-              {t("business.dashboard.tabs.inventory")}
+              {t("business.dashboard.tabs.inventoryOrders", "Inventory & Orders")}
             </TabsTrigger>
             <TabsTrigger value="kitchen" className="flex items-center gap-2">
               <ChefHat className="h-4 w-4" />
@@ -522,9 +522,56 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                     <TrendingUp className="h-4 w-4" />
                     Analytics
                   </Button>
+                  <Button variant="outline" onClick={() => setActiveTab('inventory')} className="flex items-center gap-2">
+                    <ClipboardList className="h-4 w-4" />
+                    Purchase Orders
+                  </Button>
+                  <Link href="/teams">
+                    <Button variant="outline" className="flex items-center gap-2">
+                      <Users className="h-4 w-4" />
+                      Teams Dashboard
+                    </Button>
+                  </Link>
                 </div>
               </CardContent>
             </Card>
+
+            {/* Teams & Purchase Orders Navigation Cards */}
+            <div className="grid gap-4 md:grid-cols-2 mb-6">
+              <Link href="/teams">
+                <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 hover:border-blue-400 hover:bg-blue-100/60 dark:hover:bg-blue-950/40 transition-colors cursor-pointer h-full">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2 text-base">
+                      <Users className="h-5 w-5" />
+                      Teams Dashboard
+                    </CardTitle>
+                    <CardDescription className="text-blue-700 dark:text-blue-400">
+                      Staff schedules, clock-in/out, and performance
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="text-blue-700 dark:text-blue-400">
+                    <p className="text-sm">View schedules, track attendance, and manage communications for your team.</p>
+                    <p className="text-xs font-semibold mt-2">Open Teams →</p>
+                  </CardContent>
+                </Card>
+              </Link>
+
+              <Card className="border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 transition-colors cursor-pointer h-full" onClick={() => setActiveTab('inventory')}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-amber-800 dark:text-amber-300 flex items-center gap-2 text-base">
+                    <ClipboardList className="h-5 w-5" />
+                    Purchase Orders & Restock
+                  </CardTitle>
+                  <CardDescription className="text-amber-700 dark:text-amber-400">
+                    Order from suppliers and manage restocking
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-amber-700 dark:text-amber-400">
+                  <p className="text-sm">Create and track supplier purchase orders, receive deliveries, and update inventory.</p>
+                  <p className="text-xs font-semibold mt-2">Open Inventory & Orders →</p>
+                </CardContent>
+              </Card>
+            </div>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">

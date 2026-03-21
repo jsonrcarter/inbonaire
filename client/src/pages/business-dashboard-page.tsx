@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadToFirebase } from "@/lib/firebase";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -1099,6 +1099,45 @@ export default function BusinessDashboardPage() {
                 </Card>
 
                 <Separator className="my-6" />
+
+                {/* Quick Navigation Cards */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* Teams Dashboard shortcut */}
+                  <Link href="/teams">
+                    <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 hover:border-blue-400 hover:bg-blue-100/60 dark:hover:bg-blue-950/40 transition-colors cursor-pointer h-full">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2 text-base">
+                          <Users className="h-5 w-5" />
+                          {t('business.dashboard.teamsDashboard', 'Teams Dashboard')}
+                        </CardTitle>
+                        <CardDescription className="text-blue-700 dark:text-blue-400">
+                          {t('business.dashboard.teamsShortcutDescription', 'Manage staff schedules, clock-in/out, and performance')}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="text-blue-700 dark:text-blue-400">
+                        <p className="text-sm">{t('business.dashboard.teamsShortcutHint', 'View schedules, track attendance, and manage communications for your team.')}</p>
+                        <p className="text-xs font-semibold mt-2 flex items-center gap-1">{t('business.dashboard.openTeams', 'Open Teams')} →</p>
+                      </CardContent>
+                    </Card>
+                  </Link>
+
+                  {/* My Team shortcut */}
+                  <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/20 hover:border-green-400 hover:bg-green-100/60 dark:hover:bg-green-950/40 transition-colors cursor-pointer h-full" onClick={() => setActiveTab('staff')}>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-green-800 dark:text-green-300 flex items-center gap-2 text-base">
+                        <Users className="h-5 w-5" />
+                        {t('business.dashboard.myTeam', 'My Team')}
+                      </CardTitle>
+                      <CardDescription className="text-green-700 dark:text-green-400">
+                        {t('business.dashboard.myTeamDescription', 'Manage your staff members and their roles')}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="text-green-700 dark:text-green-400">
+                      <p className="text-sm">{t('business.dashboard.myTeamHint', 'View and manage employees, set roles, and track your team.')}</p>
+                      <p className="text-xs font-semibold mt-2 flex items-center gap-1">{t('business.dashboard.openTeamManagement', 'Open Team Management')} →</p>
+                    </CardContent>
+                  </Card>
+                </div>
 
                 {/* Teams App Notice */}
                 <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
