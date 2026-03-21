@@ -404,3 +404,46 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string, usern
   
   return sendEmail(to, subject, htmlBody);
 }
+
+export async function sendVerificationEmail(to: string, verifyUrl: string, username: string): Promise<boolean> {
+  const subject = 'inBonaire — Verify your email address';
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Your Local Marketplace</p>
+      </div>
+      
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 30px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Verify your email address</h2>
+        <p>Hi ${username || 'there'},</p>
+        <p>Thanks for signing up! Please click the button below to verify your email address and access all features of inBonaire.</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${verifyUrl}" style="background-color: #f59e0b; color: white; text-decoration: none; padding: 14px 28px; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
+        </div>
+        
+        <p style="color: #666; font-size: 14px;">If the button doesn't work, copy and paste this link into your browser:</p>
+        <p style="word-break: break-all; font-size: 13px; color: #666; background-color: #e5e7eb; padding: 10px; border-radius: 4px;">${verifyUrl}</p>
+        
+        <p style="color: #666; font-size: 14px; margin-top: 20px;">This link will expire in <strong>24 hours</strong>.</p>
+        <p style="color: #666; font-size: 13px;">If you did not create an account, you can safely ignore this email.</p>
+      </div>
+      
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated message from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, subject, htmlBody);
+}

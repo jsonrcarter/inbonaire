@@ -44,7 +44,7 @@ import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from 
 import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail } from "./gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -954,31 +954,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
       const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
 
-      const emailHtml = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <div style="text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
-            <p style="color: #666; margin: 5px 0;">Your Local Marketplace</p>
-          </div>
-          <div style="background-color: #f9fafb; border-radius: 8px; padding: 30px; margin-bottom: 20px;">
-            <h2 style="color: #1f2937; margin-top: 0;">Verify your email address</h2>
-            <p>Hi ${user.fullName || user.username},</p>
-            <p>Thanks for signing up! Please click the button below to verify your email address and access all features of inBonaire.</p>
-            <div style="text-align: center; margin: 30px 0;">
-              <a href="${verifyUrl}" style="background-color: #f59e0b; color: white; text-decoration: none; padding: 14px 28px; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
-            </div>
-            <p style="color: #666; font-size: 14px;">If the button doesn't work, copy and paste this link into your browser:</p>
-            <p style="word-break: break-all; font-size: 13px; color: #666; background-color: #e5e7eb; padding: 10px; border-radius: 4px;">${verifyUrl}</p>
-            <p style="color: #666; font-size: 14px; margin-top: 20px;">This link will expire in <strong>24 hours</strong>.</p>
-            <p style="color: #666; font-size: 13px;">If you did not create an account, you can safely ignore this email.</p>
-          </div>
-          <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
-            <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
-          </div>
-        </div>
-      `;
-
-      const sent = await sendEmail(user.email, 'inBonaire — Verify your email address', emailHtml);
+      const sent = await sendVerificationEmail(user.email, verifyUrl, user.fullName || user.username);
       if (!sent) return res.status(500).json({ error: 'Failed to send verification email' });
 
       res.json({ success: true, message: 'Verification email sent' });

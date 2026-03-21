@@ -207,12 +207,19 @@ export function setupAuth(app: Express) {
 
       let user = await storage.createUser(validUserFields);
 
-      // Call email verification service if enabled (skipped if not available)
       try {
-        const translationModule = await import("./translation");
-        if ('sendVerificationEmail' in translationModule && typeof (translationModule as any).sendVerificationEmail === 'function') {
-          await (translationModule as any).sendVerificationEmail(user.email, user.id);
-          logger.info(`Verification email triggered for user: ${user.id}`);
+        const token = await storage.regenerateVerificationToken(user.id);
+        if (token && user.email) {
+          const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+          const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
+          const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
+          const { sendVerificationEmail } = await import("./gmail");
+          const sent = await sendVerificationEmail(user.email, verifyUrl, user.fullName || user.username);
+          if (sent) {
+            logger.info(`Verification email sent for user: ${user.id}`);
+          } else {
+            logger.warn(`Verification email delivery failed for user: ${user.id}`);
+          }
         }
       } catch (emailError) {
         logger.warn(`Failed to send verification email for user ${user.id}:`, emailError);
