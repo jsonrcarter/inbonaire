@@ -680,12 +680,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = parseInt(req.params.id);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid user ID" });
 
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (!user.email) return res.status(400).json({ message: "Cannot reset password: user has no email address on file" });
+
       const tempPassword = Math.random().toString(36).slice(-10);
       const hashedPassword = await hashPassword(tempPassword);
 
       await storage.updateUser(userId, { password: hashedPassword });
-      
-      res.json({ success: true, tempPassword });
+
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #f59e0b;">inBonaire</h1>
+          <h2>Your password has been reset</h2>
+          <p>Hi ${user.fullName || user.username},</p>
+          <p>Your account password has been reset. Your temporary password is:</p>
+          <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
+            <strong>${tempPassword}</strong>
+          </div>
+          <p>Please log in and change your password immediately.</p>
+          <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
+        </div>
+      `;
+      sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml).catch((e) =>
+        logger.error('Failed to send password reset email:', e)
+      );
+
+      res.json({ success: true, message: "Password has been reset. The user will receive an email with their temporary password." });
     } catch (error) {
       logRouteError('Error resetting user password', error, req);
       res.status(500).json({ message: "Failed to reset password" });
@@ -17663,6 +17684,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
+      if (!user.email) {
+        return res.status(400).json({ error: 'Cannot reset password: user has no email address on file' });
+      }
       const { hashPassword } = await import('./auth');
       const tempPassword = 'Temp' + Math.random().toString(36).slice(2, 8) + '!';
       const hashedPassword = await hashPassword(tempPassword);
@@ -17676,27 +17700,24 @@ The poster must be print-ready and commercially polished. Do not include any spe
         details: { email: user.email }
       });
 
-      // Send email notification to user with their temporary password
-      if (user.email) {
-        const emailHtml = `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <h1 style="color: #f59e0b;">inBonaire</h1>
-            <h2>Your password has been reset</h2>
-            <p>Hi ${user.fullName || user.username},</p>
-            <p>An administrator has reset your account password. Your temporary password is:</p>
-            <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
-              <strong>${tempPassword}</strong>
-            </div>
-            <p>Please log in and change your password immediately.</p>
-            <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #f59e0b;">inBonaire</h1>
+          <h2>Your password has been reset</h2>
+          <p>Hi ${user.fullName || user.username},</p>
+          <p>An administrator has reset your account password. Your temporary password is:</p>
+          <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
+            <strong>${tempPassword}</strong>
           </div>
-        `;
-        sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml).catch((e) =>
-          logger.error('Failed to send password reset email:', e)
-        );
-      }
+          <p>Please log in and change your password immediately.</p>
+          <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
+        </div>
+      `;
+      sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml).catch((e) =>
+        logger.error('Failed to send password reset email:', e)
+      );
 
-      res.json({ success: true, temporaryPassword: tempPassword });
+      res.json({ success: true, message: "Password has been reset. The user will receive an email with their temporary password." });
     } catch (error: any) {
       logRouteError('Error resetting user password', error, req);
       res.status(500).json({ error: 'Failed to reset password' });

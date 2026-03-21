@@ -185,7 +185,6 @@ export default function SupportDashboardPage() {
   const [businessSearchQuery, setBusinessSearchQuery] = useState("");
   const [selectedBusiness, setSelectedBusiness] = useState<any | null>(null);
   const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
 
   const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role ?? '');
 
@@ -449,9 +448,8 @@ export default function SupportDashboardPage() {
       return res.json();
     },
     onSuccess: (data) => {
-      setTempPassword(data.tempPassword);
       setIsResetPasswordDialogOpen(true);
-      toast({ title: "Password reset successful" });
+      toast({ title: data.message || "Password reset successful" });
     },
     onError: () => {
       toast({ title: "Failed to reset password", variant: "destructive" });
@@ -891,13 +889,7 @@ export default function SupportDashboardPage() {
                             </DialogHeader>
                             <div className="space-y-4 py-4">
                               <p className="text-sm text-muted-foreground">
-                                {t('support.tempPasswordGenerated', 'A temporary password has been generated for the user:')}
-                              </p>
-                              <div className="p-3 bg-muted rounded font-mono text-center text-lg select-all">
-                                {tempPassword}
-                              </div>
-                              <p className="text-xs text-red-500 italic">
-                                {t('support.passwordWarning', 'Please share this password with the user securely. They should change it upon their next login.')}
+                                {t('support.tempPasswordEmailed', 'A temporary password has been sent to the user\'s email address. They should change it upon their next login.')}
                               </p>
                               <Button className="w-full" onClick={() => setIsResetPasswordDialogOpen(false)}>
                                 {t('common.close', 'Close')}

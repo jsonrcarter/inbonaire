@@ -437,7 +437,6 @@ function UserManagementTab() {
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [userDetailsDialogOpen, setUserDetailsDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
-  const [tempPassword, setTempPassword] = useState("");
   const [newRole, setNewRole] = useState("");
 
   const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
@@ -495,9 +494,7 @@ function UserManagementTab() {
       const res = await apiRequest('POST', `/api/admin/users/${userId}/reset-password`);
       return await res.json();
     },
-    onSuccess: (data: any) => {
-      const tempPass = data?.temporaryPassword;
-      setTempPassword(tempPass);
+    onSuccess: () => {
       setPasswordDialogOpen(true);
     },
     onError: () => {
@@ -710,30 +707,9 @@ function UserManagementTab() {
             <DialogHeader>
               <DialogTitle>{t('admin.passwordReset', 'Password Reset')}</DialogTitle>
               <DialogDescription>
-                An email with the temporary password has been sent to {selectedUser?.email}. You can also copy it below to share manually.
+                {t('admin.passwordResetEmailSent', 'A temporary password has been sent to the user\'s email address. They should change it upon their next login.')}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex items-center space-x-2 py-4">
-              <div className="grid flex-1 gap-2">
-                <Label htmlFor="temp-password" className="sr-only">
-                  Password
-                </Label>
-                <div className="bg-muted p-3 rounded-md font-mono text-center text-lg select-all">
-                  {tempPassword}
-                </div>
-              </div>
-              <Button
-                size="sm"
-                className="px-3"
-                onClick={() => {
-                  navigator.clipboard.writeText(tempPassword);
-                  toast({ title: t('common.copied', 'Copied to clipboard') });
-                }}
-              >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                {t('common.copy', 'Copy')}
-              </Button>
-            </div>
             <DialogFooter>
               <Button onClick={() => setPasswordDialogOpen(false)}>
                 {t('common.close', 'Close')}
