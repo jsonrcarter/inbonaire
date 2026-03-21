@@ -3835,3 +3835,87 @@ export const insertBusinessLocationSchema = createInsertSchema(businessLocations
 
 export type BusinessLocation = typeof businessLocations.$inferSelect;
 export type InsertBusinessLocation = z.infer<typeof insertBusinessLocationSchema>;
+
+// ─── CRP (Customer Relationship & Loyalty Program) ───
+
+export const loyaltyProgramTypeEnum = pgEnum('loyalty_program_type', ['POINTS', 'PUNCH_CARD', 'BOTH']);
+export const loyaltyTierEnum = pgEnum('loyalty_tier', ['BRONZE', 'SILVER', 'GOLD']);
+export const rewardTypeEnum = pgEnum('reward_type', ['DISCOUNT_PERCENT', 'DISCOUNT_FIXED', 'FREE_ITEM']);
+export const redemptionStatusEnum = pgEnum('redemption_status', ['PENDING', 'APPLIED', 'CANCELLED']);
+
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  enabled: boolean("enabled").default(false).notNull(),
+  programType: loyaltyProgramTypeEnum("program_type").default('POINTS').notNull(),
+  pointsPerDollar: integer("points_per_dollar").default(1).notNull(),
+  tiers: json("tiers").$type<{
+    bronze: { minPoints: number; rewards: { type: string; value: number; label: string }[] };
+    silver: { minPoints: number; rewards: { type: string; value: number; label: string }[] };
+    gold: { minPoints: number; rewards: { type: string; value: number; label: string }[] };
+  }>(),
+  punchCardConfig: json("punch_card_config").$type<{
+    enabled: boolean;
+    punchesRequired: number;
+    rewardDescription: string;
+    rewardType: string;
+    rewardValue: number;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertLoyaltyProgramSchema = createInsertSchema(loyaltyPrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type LoyaltyProgram = typeof loyaltyPrograms.$inferSelect;
+export type InsertLoyaltyProgram = z.infer<typeof insertLoyaltyProgramSchema>;
+
+export const customerLoyalty = pgTable("customer_loyalty", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  points: integer("points").default(0).notNull(),
+  totalPointsEarned: integer("total_points_earned").default(0).notNull(),
+  tier: loyaltyTierEnum("tier").default('BRONZE').notNull(),
+  punchCount: integer("punch_count").default(0).notNull(),
+  totalPunches: integer("total_punches").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userBusinessIdx: uniqueIndex("customer_loyalty_user_business_idx").on(table.userId, table.businessId),
+}));
+
+export const insertCustomerLoyaltySchema = createInsertSchema(customerLoyalty).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type CustomerLoyalty = typeof customerLoyalty.$inferSelect;
+export type InsertCustomerLoyalty = z.infer<typeof insertCustomerLoyaltySchema>;
+
+export const rewardRedemptions = pgTable("reward_redemptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  rewardType: rewardTypeEnum("reward_type").notNull(),
+  rewardValue: decimal("reward_value", { precision: 10, scale: 2 }).notNull(),
+  rewardLabel: text("reward_label").notNull(),
+  pointsCost: integer("points_cost").default(0),
+  isPunchReward: boolean("is_punch_reward").default(false),
+  status: redemptionStatusEnum("status").default('PENDING').notNull(),
+  orderId: integer("order_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertRewardRedemptionSchema = createInsertSchema(rewardRedemptions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type RewardRedemption = typeof rewardRedemptions.$inferSelect;
+export type InsertRewardRedemption = z.infer<typeof insertRewardRedemptionSchema>;

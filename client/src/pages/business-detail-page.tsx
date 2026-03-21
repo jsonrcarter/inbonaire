@@ -41,6 +41,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
 import { FloatingCartSummary } from "@/components/floating-cart-summary";
 import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
+import { LoyaltyCard } from "@/components/loyalty-card";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 import { LocationSelector } from "@/components/business-location-selector";
@@ -656,6 +657,13 @@ export default function BusinessDetailPage() {
             onSelectLocation={(location) => setSelectedLocationId(location?.id || null)}
             isOwner={!!isOwner}
           />
+        </div>
+      )}
+
+      {/* Loyalty Program Card */}
+      {business && user && !isOwner && (
+        <div className="container mx-auto px-4 py-4">
+          <LoyaltyCard businessId={business.id} businessName={business.name} />
         </div>
       )}
 

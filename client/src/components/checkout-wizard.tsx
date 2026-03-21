@@ -240,6 +240,14 @@ export function CheckoutWizard({
   } | null>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
+
+  const [loyaltyReward, setLoyaltyReward] = useState<{
+    id: number;
+    rewardType: string;
+    rewardValue: string;
+    rewardLabel: string;
+    discountAmount: number;
+  } | null>(null);
   
   // Item notes state - track which items have expanded note inputs
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
@@ -340,10 +348,9 @@ export function CheckoutWizard({
     [orderType, capabilities.bookingFee]
   );
   
-  // Discount amount from promo code
   const discountAmount = useMemo(() =>
-    promoCodeApplied?.discountAmount || 0,
-    [promoCodeApplied]
+    (promoCodeApplied?.discountAmount || 0) + (loyaltyReward?.discountAmount || 0),
+    [promoCodeApplied, loyaltyReward]
   );
 
   const taxRate = useMemo(() => 
@@ -1479,6 +1486,14 @@ export function CheckoutWizard({
                       </div>
                     )}
                   </div>
+
+                  <LoyaltyRewardSection
+                    businessId={capabilities.businessId}
+                    subtotal={subtotal}
+                    loyaltyReward={loyaltyReward}
+                    onApply={setLoyaltyReward}
+                    onRemove={() => setLoyaltyReward(null)}
+                  />
                   
                   <Separator />
                   
@@ -3150,6 +3165,84 @@ export function CheckoutWizard({
         </DialogContent>
       </Dialog>
     </Dialog>
+  );
+}
+
+function LoyaltyRewardSection({ businessId, subtotal, loyaltyReward, onApply, onRemove }: {
+  businessId: number;
+  subtotal: number;
+  loyaltyReward: { id: number; rewardType: string; rewardValue: string; rewardLabel: string; discountAmount: number } | null;
+  onApply: (reward: { id: number; rewardType: string; rewardValue: string; rewardLabel: string; discountAmount: number }) => void;
+  onRemove: () => void;
+}) {
+  const { data: pendingRewards } = useQuery<any[]>({
+    queryKey: ['/api/loyalty/pending-rewards', businessId],
+    queryFn: () => fetch(`/api/loyalty/pending-rewards/${businessId}`, { credentials: 'include' }).then(r => r.json()),
+    enabled: !!businessId,
+  });
+
+  if (!pendingRewards || pendingRewards.length === 0) return null;
+
+  if (loyaltyReward) {
+    return (
+      <div className="p-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-green-600" />
+            <div>
+              <p className="text-sm font-medium text-green-700 dark:text-green-400">Loyalty Reward Applied</p>
+              <p className="text-xs text-green-600 dark:text-green-500">{loyaltyReward.rewardLabel} (-{formatCurrency(loyaltyReward.discountAmount)})</p>
+            </div>
+          </div>
+          <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={onRemove}>
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+        <Gift className="h-3 w-3" />
+        Available Loyalty Rewards
+      </p>
+      {pendingRewards.map((reward: any) => {
+        let discountAmount = 0;
+        const rewardValue = parseFloat(reward.rewardValue);
+        if (reward.rewardType === 'DISCOUNT_PERCENT') {
+          discountAmount = parseFloat((subtotal * rewardValue / 100).toFixed(2));
+        } else if (reward.rewardType === 'DISCOUNT_FIXED') {
+          discountAmount = Math.min(rewardValue, subtotal);
+        } else if (reward.rewardType === 'FREE_ITEM') {
+          discountAmount = rewardValue > 0 ? Math.min(rewardValue, subtotal) : 0;
+        }
+
+        return (
+          <div key={reward.id} className="flex items-center justify-between p-2 rounded border bg-muted/30 text-sm">
+            <span>{reward.rewardLabel}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => {
+                onApply({
+                  id: reward.id,
+                  rewardType: reward.rewardType,
+                  rewardValue: reward.rewardValue,
+                  rewardLabel: reward.rewardLabel,
+                  discountAmount,
+                });
+                apiRequest('POST', '/api/loyalty/apply-reward', { redemptionId: reward.id }).catch(() => {});
+              }}
+            >
+              Apply (-{formatCurrency(discountAmount)})
+            </Button>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

@@ -159,6 +159,9 @@ import {
   purchaseOrders, PurchaseOrder, InsertPurchaseOrder,
   purchaseOrderItems, PurchaseOrderItem, InsertPurchaseOrderItem,
   businessLocations, BusinessLocation, InsertBusinessLocation,
+  loyaltyPrograms, LoyaltyProgram, InsertLoyaltyProgram,
+  customerLoyalty, CustomerLoyalty, InsertCustomerLoyalty,
+  rewardRedemptions, RewardRedemption, InsertRewardRedemption,
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -451,6 +454,19 @@ export interface IStorage {
   getPurchaseOrderItems(poId: number): Promise<PurchaseOrderItem[]>;
   updatePurchaseOrderItem(id: number, data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem>;
   receivePurchaseOrder(poId: number, receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder>;
+
+  // CRP (Loyalty Program) methods
+  getLoyaltyProgram(businessId: number): Promise<LoyaltyProgram | undefined>;
+  upsertLoyaltyProgram(data: InsertLoyaltyProgram): Promise<LoyaltyProgram>;
+  getCustomerLoyalty(userId: number, businessId: number): Promise<CustomerLoyalty | undefined>;
+  getCustomerLoyaltiesByUser(userId: number): Promise<CustomerLoyalty[]>;
+  getCustomerLoyaltiesByBusiness(businessId: number): Promise<CustomerLoyalty[]>;
+  upsertCustomerLoyalty(data: InsertCustomerLoyalty): Promise<CustomerLoyalty>;
+  awardLoyaltyPoints(userId: number, businessId: number, orderAmount: number): Promise<{ pointsAwarded: number; punchAwarded: boolean; newTier?: string } | null>;
+  createRewardRedemption(data: InsertRewardRedemption): Promise<RewardRedemption>;
+  getRewardRedemptionsByBusiness(businessId: number): Promise<RewardRedemption[]>;
+  getRewardRedemptionsByUser(userId: number, businessId?: number): Promise<RewardRedemption[]>;
+  getLoyaltyDashboard(businessId: number): Promise<{ memberCount: number; totalPointsIssued: number; totalRedemptions: number; topCustomers: any[] }>;
 
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
@@ -11348,6 +11364,160 @@ export class DatabaseStorage {
       .where(eq(purchaseOrders.id, poId))
       .returning();
     return updated;
+  }
+
+  // ─── CRP (Loyalty Program) Methods ───
+
+  async getLoyaltyProgram(businessId: number): Promise<LoyaltyProgram | undefined> {
+    const [program] = await db.select().from(loyaltyPrograms).where(eq(loyaltyPrograms.businessId, businessId));
+    return program;
+  }
+
+  async upsertLoyaltyProgram(data: InsertLoyaltyProgram): Promise<LoyaltyProgram> {
+    const existing = await this.getLoyaltyProgram(data.businessId);
+    if (existing) {
+      const [updated] = await db.update(loyaltyPrograms)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(loyaltyPrograms.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(loyaltyPrograms).values(data).returning();
+    return created;
+  }
+
+  async getCustomerLoyalty(userId: number, businessId: number): Promise<CustomerLoyalty | undefined> {
+    const [record] = await db.select().from(customerLoyalty)
+      .where(and(eq(customerLoyalty.userId, userId), eq(customerLoyalty.businessId, businessId)));
+    return record;
+  }
+
+  async getCustomerLoyaltiesByUser(userId: number): Promise<CustomerLoyalty[]> {
+    return db.select().from(customerLoyalty).where(eq(customerLoyalty.userId, userId));
+  }
+
+  async getCustomerLoyaltiesByBusiness(businessId: number): Promise<CustomerLoyalty[]> {
+    return db.select().from(customerLoyalty).where(eq(customerLoyalty.businessId, businessId)).orderBy(desc(customerLoyalty.totalPointsEarned));
+  }
+
+  async upsertCustomerLoyalty(data: InsertCustomerLoyalty): Promise<CustomerLoyalty> {
+    const existing = await this.getCustomerLoyalty(data.userId, data.businessId);
+    if (existing) {
+      const [updated] = await db.update(customerLoyalty)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(customerLoyalty.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(customerLoyalty).values(data).returning();
+    return created;
+  }
+
+  async awardLoyaltyPoints(userId: number, businessId: number, orderAmount: number): Promise<{ pointsAwarded: number; punchAwarded: boolean; newTier?: string } | null> {
+    const program = await this.getLoyaltyProgram(businessId);
+    if (!program || !program.enabled) return null;
+
+    let existing = await this.getCustomerLoyalty(userId, businessId);
+    if (!existing) {
+      existing = await this.upsertCustomerLoyalty({ userId, businessId, points: 0, totalPointsEarned: 0, tier: 'BRONZE', punchCount: 0, totalPunches: 0 });
+    }
+
+    let pointsAwarded = 0;
+    let punchAwarded = false;
+    let newTier: string | undefined;
+
+    if (program.programType === 'POINTS' || program.programType === 'BOTH') {
+      pointsAwarded = Math.floor(orderAmount * program.pointsPerDollar);
+      const newPoints = existing.points + pointsAwarded;
+      const newTotalEarned = existing.totalPointsEarned + pointsAwarded;
+
+      let tier: 'BRONZE' | 'SILVER' | 'GOLD' = 'BRONZE';
+      const tiers = program.tiers as any;
+      if (tiers) {
+        if (tiers.gold && newTotalEarned >= tiers.gold.minPoints) tier = 'GOLD';
+        else if (tiers.silver && newTotalEarned >= tiers.silver.minPoints) tier = 'SILVER';
+      }
+      if (tier !== existing.tier) newTier = tier;
+
+      await db.update(customerLoyalty)
+        .set({ points: newPoints, totalPointsEarned: newTotalEarned, tier, updatedAt: new Date() })
+        .where(eq(customerLoyalty.id, existing.id));
+    }
+
+    if (program.programType === 'PUNCH_CARD' || program.programType === 'BOTH') {
+      const punchConfig = program.punchCardConfig as any;
+      if (punchConfig?.enabled) {
+        const newPunchCount = existing.punchCount + 1;
+        const newTotalPunches = existing.totalPunches + 1;
+        punchAwarded = true;
+
+        if (newPunchCount >= punchConfig.punchesRequired) {
+          await db.update(customerLoyalty)
+            .set({ punchCount: 0, totalPunches: newTotalPunches, updatedAt: new Date() })
+            .where(eq(customerLoyalty.id, existing.id));
+
+          await this.createRewardRedemption({
+            userId,
+            businessId,
+            rewardType: (punchConfig.rewardType || 'DISCOUNT_PERCENT') as any,
+            rewardValue: String(punchConfig.rewardValue || 0),
+            rewardLabel: punchConfig.rewardDescription || 'Punch card reward',
+            pointsCost: 0,
+            isPunchReward: true,
+            status: 'PENDING',
+          });
+        } else {
+          await db.update(customerLoyalty)
+            .set({ punchCount: newPunchCount, totalPunches: newTotalPunches, updatedAt: new Date() })
+            .where(eq(customerLoyalty.id, existing.id));
+        }
+      }
+    }
+
+    return { pointsAwarded, punchAwarded, newTier };
+  }
+
+  async createRewardRedemption(data: InsertRewardRedemption): Promise<RewardRedemption> {
+    const [created] = await db.insert(rewardRedemptions).values(data).returning();
+    return created;
+  }
+
+  async getRewardRedemptionsByBusiness(businessId: number): Promise<RewardRedemption[]> {
+    return db.select().from(rewardRedemptions).where(eq(rewardRedemptions.businessId, businessId)).orderBy(desc(rewardRedemptions.createdAt));
+  }
+
+  async getRewardRedemptionsByUser(userId: number, businessId?: number): Promise<RewardRedemption[]> {
+    if (businessId) {
+      return db.select().from(rewardRedemptions)
+        .where(and(eq(rewardRedemptions.userId, userId), eq(rewardRedemptions.businessId, businessId)))
+        .orderBy(desc(rewardRedemptions.createdAt));
+    }
+    return db.select().from(rewardRedemptions).where(eq(rewardRedemptions.userId, userId)).orderBy(desc(rewardRedemptions.createdAt));
+  }
+
+  async getLoyaltyDashboard(businessId: number): Promise<{ memberCount: number; totalPointsIssued: number; totalRedemptions: number; topCustomers: any[] }> {
+    const members = await this.getCustomerLoyaltiesByBusiness(businessId);
+    const redemptions = await this.getRewardRedemptionsByBusiness(businessId);
+
+    const memberCount = members.length;
+    const totalPointsIssued = members.reduce((sum, m) => sum + m.totalPointsEarned, 0);
+    const totalRedemptions = redemptions.filter(r => r.status === 'APPLIED').length;
+
+    const topCustomers = [];
+    for (const member of members.slice(0, 10)) {
+      const user = await this.getUser(member.userId);
+      topCustomers.push({
+        userId: member.userId,
+        username: user?.username || 'Unknown',
+        fullName: user?.fullName || user?.displayName || '',
+        points: member.points,
+        totalPointsEarned: member.totalPointsEarned,
+        tier: member.tier,
+        punchCount: member.punchCount,
+      });
+    }
+
+    return { memberCount, totalPointsIssued, totalRedemptions, topCustomers };
   }
 }
 

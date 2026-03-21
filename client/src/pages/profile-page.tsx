@@ -35,6 +35,7 @@ import InWallet from "@/components/inwallet";
 import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
+import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
 import { FeedbackForm } from '@/components/feedback-button';
 import { format } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
@@ -2118,6 +2119,8 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+
+            <MyLoyaltyPrograms />
           </TabsContent>
 
           {/* TAB 2: MY PROFILE (Personal Info + Favorites + Wishlist + Challenges + Events) */}
