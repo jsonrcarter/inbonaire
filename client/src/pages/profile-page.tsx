@@ -1202,7 +1202,7 @@ export default function ProfilePage() {
               <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
             </div>
           </div>
-          {user?.role === 'SUPERADMIN' && (
+          {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
             <div className="flex gap-2">
               <Button
                 onClick={() => navigate('/admin-dashboard')}
@@ -1223,6 +1223,20 @@ export default function ProfilePage() {
               >
                 <CreditCard className="h-4 w-4" />
                 Credits
+              </Button>
+            </div>
+          )}
+          {user?.role === 'SUPPORT' && (
+            <div className="flex gap-2">
+              <Button
+                onClick={() => navigate('/support-dashboard')}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-blue-500 text-blue-600 hover:bg-blue-50"
+                data-testid="button-support-dashboard"
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                Support Dashboard
               </Button>
             </div>
           )}

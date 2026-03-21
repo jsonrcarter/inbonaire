@@ -67,7 +67,7 @@ import { OfflineIndicator } from '@/components/offline-indicator';
 
 // Route protection (kept eager — tiny, required before any page renders)
 import { ProtectedRoute } from "@/lib/protected-route";
-import { AdminRoute } from "@/lib/admin-route";
+import { AdminRoute, SupportRoute } from "@/lib/admin-route";
 import { BusinessRoute } from "@/lib/business-route";
 
 // Lazy-loaded pages — each loads only when its route is first visited
@@ -217,7 +217,7 @@ export default function App() {
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />
-                              <AdminRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />
+                              <SupportRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/teams" component={() => <SectionErrorBoundary fallbackTitle="Teams error"><TeamsDashboardPage /></SectionErrorBoundary>} />
                               <Route component={NotFound} />
                             </Switch>
