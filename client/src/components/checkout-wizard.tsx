@@ -347,6 +347,15 @@ export function CheckoutWizard({
     (orderType === 'dine-in' || orderType === 'online-booking') && capabilities.bookingFee ? capabilities.bookingFee : 0,
     [orderType, capabilities.bookingFee]
   );
+
+  const deliveryFee = useMemo(() => {
+    if (orderType !== 'delivery') return 0;
+    if (business?.deliveryFee !== undefined && business?.deliveryFee !== null) {
+      const parsed = parseFloat(business.deliveryFee);
+      return Number.isFinite(parsed) ? parsed : 3.50;
+    }
+    return 3.50;
+  }, [orderType, business?.deliveryFee]);
   
   const discountAmount = useMemo(() =>
     (promoCodeApplied?.discountAmount || 0) + (loyaltyReward?.discountAmount || 0),
@@ -369,8 +378,8 @@ export function CheckoutWizard({
   }, [subtotal, isBusinessPOS]);
   
   const total = useMemo(() => 
-    Math.max(0, subtotal + tipAmount + bookingFee + transactionFee + taxAmount - discountAmount),
-    [subtotal, tipAmount, bookingFee, transactionFee, taxAmount, discountAmount]
+    Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + transactionFee + taxAmount - discountAmount),
+    [subtotal, tipAmount, bookingFee, deliveryFee, transactionFee, taxAmount, discountAmount]
   );
   
   const totalPoolContributions = useMemo(() =>
@@ -577,6 +586,7 @@ export function CheckoutWizard({
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
+        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { 
           value: 'gift', 
@@ -871,6 +881,7 @@ export function CheckoutWizard({
           paymentMethod: effectivePaymentMethod,
           cardToken: effectivePaymentMethod === 'card' && cardToken ? cardToken : undefined,
           savedPaymentMethodId: effectivePaymentMethod === 'card' && selectedPaymentMethodId ? selectedPaymentMethodId : undefined,
+          deliveryAddress: orderType === 'delivery' ? { address: deliveryAddress } : undefined,
           poolMembers: showPoolMode ? poolMembers.map(m => ({
             name: m.name,
             contribution: m.contribution,
@@ -1070,6 +1081,7 @@ export function CheckoutWizard({
             <div><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
             ${tipAmount > 0 ? `<div><span>Tip</span><span>${formatCurrency(tipAmount)}</span></div>` : ''}
             ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
+            ${deliveryFee > 0 ? `<div><span>Delivery Fee</span><span>${formatCurrency(deliveryFee)}</span></div>` : ''}
             ${!isBusinessPOS && taxAmount > 0 ? `<div><span>Tax (${(taxRate * 100).toFixed(0)}%)</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
             ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
             <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
@@ -1512,6 +1524,12 @@ export function CheckoutWizard({
                       <div className="flex justify-between text-sm">
                         <span>{t('checkout.bookingFee', 'Booking Fee')}</span>
                         <span>{formatCurrency(bookingFee)}</span>
+                      </div>
+                    )}
+                    {deliveryFee > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span>Delivery Fee</span>
+                        <span>{formatCurrency(deliveryFee)}</span>
                       </div>
                     )}
                     {discountAmount > 0 && (
@@ -2996,6 +3014,12 @@ export function CheckoutWizard({
                           <div className="flex justify-between">
                             <span>{t('checkout.bookingFee', 'Booking Fee')}</span>
                             <span>{formatCurrency(bookingFee)}</span>
+                          </div>
+                        )}
+                        {deliveryFee > 0 && (
+                          <div className="flex justify-between">
+                            <span>Delivery Fee</span>
+                            <span>{formatCurrency(deliveryFee)}</span>
                           </div>
                         )}
                         {!isBusinessPOS && taxAmount > 0 && (

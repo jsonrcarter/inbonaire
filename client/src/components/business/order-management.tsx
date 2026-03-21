@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -36,7 +37,11 @@ import {
   Plus,
   Minus,
   Trash2,
-  Save
+  Save,
+  Truck,
+  Navigation,
+  PackageCheck,
+  type LucideIcon
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -94,6 +99,53 @@ interface Booking {
   createdAt: string;
 }
 
+interface DeliveryOrder {
+  id: number;
+  orderId: number;
+  businessId: number;
+  driverId?: number;
+  driverUserId?: number;
+  customerId: number;
+  deliveryStatus: string;
+  estimatedDeliveryTime?: number;
+  deliveryNotes?: string;
+  deliveryAddress?: string | { address?: string; city?: string; [key: string]: string | undefined };
+  customerPhone?: string;
+  createdAt: string;
+  order?: {
+    id: number;
+    orderNumber: string;
+    status: string;
+    totalAmount: string;
+    createdAt: string;
+  };
+  customer?: {
+    id: number;
+    fullName: string;
+    phone?: string;
+    email?: string;
+  };
+  driver?: {
+    id: number;
+    position: string;
+    userId: number;
+    name: string;
+  };
+}
+
+interface Employee {
+  id: number;
+  userId: number;
+  businessId: number;
+  position: string;
+  status: string;
+  fullName?: string;
+  user?: {
+    fullName?: string;
+    username?: string;
+  };
+}
+
 const STATUS_FLOW = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
@@ -112,7 +164,7 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: 'bg-red-500'
 };
 
-const STATUS_ICONS: Record<string, any> = {
+const STATUS_ICONS: Record<string, LucideIcon> = {
   PENDING: Clock,
   CONFIRMED: CheckCircle,
   PREPARING: ChefHat,
@@ -155,7 +207,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         description: t('business.orders.orderModifiedDesc', 'The order items have been updated successfully.'),
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: t('business.orders.modificationFailed', 'Modification Failed'),
         description: error.message || t('business.orders.failedModifyItems', 'Failed to modify order items'),
@@ -234,6 +286,53 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     ['PENDING', 'CONFIRMED'].includes(b.status)
   );
 
+  const { data: deliveryOrders = [], refetch: refetchDeliveries } = useQuery<DeliveryOrder[]>({
+    queryKey: ['/api/business/deliveries', businessId],
+    queryFn: async () => {
+      const response = await fetch(`/api/business/deliveries`, {
+        credentials: 'include'
+      });
+      if (!response.ok) return [];
+      return response.json();
+    },
+    refetchInterval: 15000
+  });
+
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ['/api/business', businessId, 'employees'],
+    queryFn: async () => {
+      const response = await fetch(`/api/business/${businessId}/employees`, {
+        credentials: 'include'
+      });
+      if (!response.ok) return [];
+      return response.json();
+    }
+  });
+
+  const activeDeliveries = deliveryOrders.filter(d =>
+    ['PENDING', 'ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(d.deliveryStatus)
+  );
+
+  const assignDriverMutation = useMutation({
+    mutationFn: async ({ orderId, driverId }: { orderId: number; driverId: number }) => {
+      return apiRequest('POST', `/api/business/deliveries/${orderId}/assign-driver`, { driverId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/deliveries', businessId] });
+      toast({
+        title: 'Driver Assigned',
+        description: 'A driver has been assigned to this delivery.',
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || 'Failed to assign driver',
+        variant: "destructive",
+      });
+    }
+  });
+
   const updateStatusMutation = useMutation({
     mutationFn: async ({ orderId, status }: { orderId: number; status: string }) => {
       return apiRequest('PATCH', `/api/orders/${orderId}/status`, { status });
@@ -245,7 +344,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         description: t("business.orders.statusUpdatedDesc"),
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: t("common.error"),
         description: error.message || t("business.orders.statusUpdateFailed"),
@@ -265,7 +364,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         description: t('business.orders.bookingUpdatedDesc', 'Booking status has been updated successfully.'),
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: t("common.error"),
         description: error.message || t('business.orders.failedUpdateBooking', 'Failed to update booking status'),
@@ -364,6 +463,10 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           <TabsTrigger value="bookings" className="flex items-center gap-2">
             <CalendarCheck className="h-4 w-4" />
             {t('business.orders.bookings', 'Bookings')} ({upcomingBookings.length})
+          </TabsTrigger>
+          <TabsTrigger value="deliveries" className="flex items-center gap-2">
+            <Truck className="h-4 w-4" />
+            Deliveries ({activeDeliveries.length})
           </TabsTrigger>
           <TabsTrigger value="completed" className="flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
@@ -631,6 +734,210 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                             <Phone className="h-4 w-4 mr-1" />
                             {t('business.orders.call', 'Call')}
                           </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="deliveries" className="mt-4">
+          {deliveryOrders.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Truck className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="font-medium mb-2">No Delivery Orders</h3>
+                <p className="text-muted-foreground text-center">
+                  When customers place delivery orders, they will appear here for driver assignment and tracking.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-semibold">Active Deliveries</h3>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">
+                    {activeDeliveries.length} active
+                  </Badge>
+                  <Button variant="outline" size="icon" onClick={() => refetchDeliveries()}>
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {deliveryOrders.map((delivery) => {
+                const statusColors: Record<string, string> = {
+                  'PENDING': 'bg-yellow-500',
+                  'ASSIGNED': 'bg-blue-500',
+                  'PICKED_UP': 'bg-orange-500',
+                  'OUT_FOR_DELIVERY': 'bg-purple-500',
+                  'DELIVERED': 'bg-green-500',
+                  'CANCELLED': 'bg-red-500',
+                };
+
+                const statusLabels: Record<string, string> = {
+                  'PENDING': 'Awaiting Driver',
+                  'ASSIGNED': 'Driver Assigned',
+                  'PICKED_UP': 'Picked Up',
+                  'OUT_FOR_DELIVERY': 'In Transit',
+                  'DELIVERED': 'Delivered',
+                  'CANCELLED': 'Cancelled',
+                };
+
+                const StatusIcons: Record<string, LucideIcon> = {
+                  'PENDING': Clock,
+                  'ASSIGNED': User,
+                  'PICKED_UP': Package,
+                  'OUT_FOR_DELIVERY': Navigation,
+                  'DELIVERED': PackageCheck,
+                  'CANCELLED': XCircle,
+                };
+
+                const DeliveryStatusIcon = StatusIcons[delivery.deliveryStatus] || Clock;
+                const addressText = delivery.deliveryAddress
+                  ? (typeof delivery.deliveryAddress === 'string'
+                    ? delivery.deliveryAddress
+                    : delivery.deliveryAddress?.address || JSON.stringify(delivery.deliveryAddress))
+                  : 'No address provided';
+
+                return (
+                  <Card key={delivery.id} className="hover:shadow-md transition-shadow">
+                    <CardContent className="p-4">
+                      <div className="flex flex-col lg:flex-row gap-4 lg:items-start justify-between">
+                        <div className="flex-1 space-y-3">
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <Badge className={`${statusColors[delivery.deliveryStatus] || 'bg-gray-500'} text-white`}>
+                              <DeliveryStatusIcon className="h-3 w-3 mr-1" />
+                              {statusLabels[delivery.deliveryStatus] || delivery.deliveryStatus}
+                            </Badge>
+                            {delivery.order && (
+                              <span className="font-mono font-bold">#{delivery.order.orderNumber}</span>
+                            )}
+                            {delivery.order && (
+                              <Badge variant="outline">
+                                <DollarSign className="h-3 w-3 mr-1" />
+                                ${parseFloat(delivery.order.totalAmount).toFixed(2)}
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            {delivery.customer && (
+                              <span className="flex items-center gap-1">
+                                <User className="h-3 w-3 text-muted-foreground" />
+                                {delivery.customer.fullName}
+                              </span>
+                            )}
+                            {(delivery.customerPhone || delivery.customer?.phone) && (
+                              <span className="flex items-center gap-1">
+                                <Phone className="h-3 w-3 text-muted-foreground" />
+                                {delivery.customerPhone || delivery.customer?.phone}
+                              </span>
+                            )}
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              {formatOrderTime(delivery.createdAt)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-start gap-2 text-sm bg-muted/50 p-2 rounded">
+                            <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                            <span>{addressText}</span>
+                          </div>
+
+                          {delivery.driver && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Car className="h-4 w-4 text-blue-500" />
+                              <span className="font-medium">Driver:</span>
+                              <span>{delivery.driver.name}</span>
+                              <Badge variant="outline" className="text-xs">{delivery.driver.position}</Badge>
+                            </div>
+                          )}
+
+                          {delivery.estimatedDeliveryTime && (
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              Est. {delivery.estimatedDeliveryTime} min delivery
+                            </div>
+                          )}
+
+                          {delivery.deliveryNotes && (
+                            <p className="text-sm bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded border border-yellow-200 dark:border-yellow-800">
+                              {delivery.deliveryNotes}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col gap-2 min-w-[200px]">
+                          {delivery.deliveryStatus === 'PENDING' && (
+                            <div className="space-y-2">
+                              <Label className="text-xs font-medium">Assign Driver</Label>
+                              <Select
+                                onValueChange={(value) => {
+                                  assignDriverMutation.mutate({
+                                    orderId: delivery.orderId,
+                                    driverId: parseInt(value)
+                                  });
+                                }}
+                              >
+                                <SelectTrigger className="w-full">
+                                  <SelectValue placeholder="Select driver..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {employees.filter(e => e.status === 'ACTIVE').map((emp) => (
+                                    <SelectItem key={emp.id} value={String(emp.id)}>
+                                      {emp.fullName || emp.user?.fullName || emp.user?.username || `Employee #${emp.id}`}
+                                      {emp.position && ` (${emp.position})`}
+                                    </SelectItem>
+                                  ))}
+                                  {employees.filter(e => e.status === 'ACTIVE').length === 0 && (
+                                    <div className="p-2 text-sm text-muted-foreground text-center">
+                                      No active staff available
+                                    </div>
+                                  )}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
+
+                          {delivery.deliveryStatus === 'ASSIGNED' && (
+                            <Badge variant="outline" className="justify-center py-2 text-blue-600">
+                              <User className="h-3 w-3 mr-1" />
+                              Waiting for pickup scan
+                            </Badge>
+                          )}
+
+                          {delivery.deliveryStatus === 'OUT_FOR_DELIVERY' && (
+                            <Badge variant="outline" className="justify-center py-2 text-purple-600">
+                              <Navigation className="h-3 w-3 mr-1" />
+                              Out for delivery
+                            </Badge>
+                          )}
+
+                          {delivery.deliveryStatus === 'DELIVERED' && (
+                            <Badge variant="outline" className="justify-center py-2 text-green-600">
+                              <PackageCheck className="h-3 w-3 mr-1" />
+                              Delivered successfully
+                            </Badge>
+                          )}
+
+                          {(delivery.customerPhone || delivery.customer?.phone) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                const phone = delivery.customerPhone || delivery.customer?.phone;
+                                if (phone) window.open(`tel:${phone}`, '_self');
+                              }}
+                            >
+                              <Phone className="h-4 w-4 mr-1" />
+                              Call Customer
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </CardContent>

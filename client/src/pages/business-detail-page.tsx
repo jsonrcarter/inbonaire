@@ -216,6 +216,7 @@ export default function BusinessDetailPage() {
       enablePickup: business?.pickupEnabled ?? true,
       enableDineIn: business?.dineInEnabled ?? false,
       enableTakeout: business?.takeoutAvailable ?? false,
+      enableDelivery: business?.deliveryAvailable ?? false,
       enableGifts: business?.giftsEnabled ?? true,
       onlineOrderingEnabled: business?.onlineOrderingEnabled ?? true,
       tabsEnabled: business?.tabsEnabled ?? false,

@@ -15,7 +15,10 @@ import {
   Save,
   AlertCircle,
   Gift,
-  Calendar
+  Calendar,
+  Truck,
+  MapPin,
+  DollarSign
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +29,10 @@ interface BusinessOrderSettingsProps {
 interface OrderSettings {
   pickupEnabled: boolean;
   dineInEnabled: boolean;
+  deliveryAvailable: boolean;
+  deliveryRadius?: number;
+  deliveryFee?: string;
+  estimatedDeliveryTime?: number;
   giftOrderingEnabled: boolean;
   bookingsEnabled: boolean;
   tabsEnabled: boolean;
@@ -39,6 +46,10 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
   const [settings, setSettings] = useState<OrderSettings>({
     pickupEnabled: true,
     dineInEnabled: true,
+    deliveryAvailable: false,
+    deliveryRadius: 5,
+    deliveryFee: '3.50',
+    estimatedDeliveryTime: 30,
     giftOrderingEnabled: false,
     bookingsEnabled: false,
     tabsEnabled: false,
@@ -196,6 +207,74 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
             />
           </div>
 
+          {/* Delivery */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <Truck className="h-5 w-5 text-teal-600" />
+              <div>
+                <h3 className="font-medium">Delivery Orders</h3>
+                <p className="text-sm text-muted-foreground">
+                  Offer delivery to customer locations
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              {settings.deliveryAvailable && (
+                <Badge variant="outline" className="text-teal-600">
+                  <MapPin className="h-3 w-3 mr-1" />
+                  {settings.deliveryRadius || 5}km radius
+                </Badge>
+              )}
+              <Switch
+                checked={settings.deliveryAvailable}
+                onCheckedChange={(checked) => handleToggle('deliveryAvailable', checked)}
+              />
+            </div>
+          </div>
+
+          {settings.deliveryAvailable && (
+            <div className="ml-8 space-y-4 p-4 bg-muted/30 rounded-lg">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="deliveryRadius">Delivery Radius (km)</Label>
+                  <Input
+                    id="deliveryRadius"
+                    type="number"
+                    value={settings.deliveryRadius || 5}
+                    onChange={(e) => handleInputChange('deliveryRadius', parseInt(e.target.value))}
+                    min={1}
+                    max={50}
+                    className="w-full mt-1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="deliveryFee">Delivery Fee ($)</Label>
+                  <Input
+                    id="deliveryFee"
+                    type="number"
+                    value={settings.deliveryFee || '3.50'}
+                    onChange={(e) => handleInputChange('deliveryFee', e.target.value)}
+                    min={0}
+                    step={0.50}
+                    className="w-full mt-1"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="estimatedDeliveryTime">Estimated Delivery Time (minutes)</Label>
+                <Input
+                  id="estimatedDeliveryTime"
+                  type="number"
+                  value={settings.estimatedDeliveryTime || 30}
+                  onChange={(e) => handleInputChange('estimatedDeliveryTime', parseInt(e.target.value))}
+                  min={10}
+                  max={180}
+                  className="w-32 mt-1"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Gift Ordering */}
           <div className="flex items-center justify-between p-4 border rounded-lg">
             <div className="flex items-center gap-3">
@@ -327,7 +406,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
           <CardTitle>Current Status</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className={cn(
               "p-3 rounded-lg border text-center",
               settings.pickupEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
@@ -359,6 +438,23 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
                 settings.dineInEnabled ? "text-green-600" : "text-gray-500"
               )}>
                 {settings.dineInEnabled ? 'Available' : 'Disabled'}
+              </p>
+            </div>
+
+            <div className={cn(
+              "p-3 rounded-lg border text-center",
+              settings.deliveryAvailable ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+            )}>
+              <Truck className={cn(
+                "h-6 w-6 mx-auto mb-2",
+                settings.deliveryAvailable ? "text-green-600" : "text-gray-400"
+              )} />
+              <p className="text-sm font-medium">Delivery</p>
+              <p className={cn(
+                "text-xs",
+                settings.deliveryAvailable ? "text-green-600" : "text-gray-500"
+              )}>
+                {settings.deliveryAvailable ? `$${settings.deliveryFee || '3.50'} fee` : 'Disabled'}
               </p>
             </div>
           </div>

@@ -928,6 +928,9 @@ interface DeliverySettingsEditorProps {
     takeoutAvailable?: boolean;
     pickupEnabled?: boolean;
     deliveryAvailable?: boolean;
+    deliveryRadius?: number;
+    deliveryFee?: string;
+    estimatedDeliveryTime?: number;
   };
   businessType: string;
   onSaved?: () => void;
@@ -951,12 +954,18 @@ export function DeliverySettingsEditor({
     takeoutAvailable: false,
     pickupEnabled: false,
     deliveryAvailable: false,
+    deliveryRadius: 5,
+    deliveryFee: '3.50',
+    estimatedDeliveryTime: 30,
   };
   const [settings, setSettings] = useState(currentSettings || defaultSettings);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setSettings(currentSettings || defaultSettings);
+    setSettings({
+      ...defaultSettings,
+      ...currentSettings
+    });
   }, [currentSettings, open]);
 
   const handleSave = async () => {
@@ -988,31 +997,75 @@ export function DeliverySettingsEditor({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Order & Service Options</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           {settingsConfig.filter(s => s.show).map(({ key, label, icon: Icon, desc }) => (
-            <Card key={key}>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Icon className="h-5 w-5 text-primary" />
+            <div key={key}>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Icon className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">{label}</p>
+                        <p className="text-xs text-muted-foreground">{desc}</p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={settings[key as keyof typeof settings] || false}
+                      onCheckedChange={(checked) => setSettings(prev => ({ ...prev, [key]: checked }))}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+              {key === 'deliveryAvailable' && settings.deliveryAvailable && (
+                <div className="ml-4 mt-2 p-3 bg-muted/30 rounded-lg space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label htmlFor="deliveryRadius" className="text-xs">Delivery Radius (km)</Label>
+                      <Input
+                        id="deliveryRadius"
+                        type="number"
+                        value={settings.deliveryRadius || 5}
+                        onChange={(e) => setSettings(prev => ({ ...prev, deliveryRadius: parseInt(e.target.value) || 5 }))}
+                        min={1}
+                        max={50}
+                        className="mt-1"
+                      />
                     </div>
                     <div>
-                      <p className="font-medium">{label}</p>
-                      <p className="text-xs text-muted-foreground">{desc}</p>
+                      <Label htmlFor="deliveryFee" className="text-xs">Delivery Fee ($)</Label>
+                      <Input
+                        id="deliveryFee"
+                        type="number"
+                        value={settings.deliveryFee || '3.50'}
+                        onChange={(e) => setSettings(prev => ({ ...prev, deliveryFee: e.target.value }))}
+                        min={0}
+                        step={0.50}
+                        className="mt-1"
+                      />
                     </div>
                   </div>
-                  <Switch
-                    checked={settings[key as keyof typeof settings] || false}
-                    onCheckedChange={(checked) => setSettings(prev => ({ ...prev, [key]: checked }))}
-                  />
+                  <div>
+                    <Label htmlFor="estDeliveryTime" className="text-xs">Est. Delivery Time (min)</Label>
+                    <Input
+                      id="estDeliveryTime"
+                      type="number"
+                      value={settings.estimatedDeliveryTime || 30}
+                      onChange={(e) => setSettings(prev => ({ ...prev, estimatedDeliveryTime: parseInt(e.target.value) || 30 }))}
+                      min={10}
+                      max={180}
+                      className="mt-1 w-24"
+                    />
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
+              )}
+            </div>
           ))}
         </div>
         <DialogFooter>

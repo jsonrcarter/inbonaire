@@ -3022,6 +3022,12 @@ app.post("/api/business/setup", async (req, res) => {
         operatingHours,
         businessHours,
         deliveryAvailable,
+        deliveryRadius,
+        deliveryFee,
+        estimatedDeliveryTime,
+        pickupEnabled,
+        hasTableReservation,
+        acceptsOrders,
         mobileServiceAvailable,
         hasBookingCalendar,
         giftsEnabled,
@@ -3054,6 +3060,12 @@ app.post("/api/business/setup", async (req, res) => {
       if (operatingHours !== undefined) updateData.businessHours = operatingHours;
       if (businessHours !== undefined) updateData.businessHours = businessHours;
       if (deliveryAvailable !== undefined) updateData.deliveryAvailable = deliveryAvailable;
+      if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
+      if (deliveryFee !== undefined) updateData.deliveryFee = String(deliveryFee);
+      if (estimatedDeliveryTime !== undefined) updateData.estimatedDeliveryTime = parseInt(estimatedDeliveryTime);
+      if (pickupEnabled !== undefined) updateData.pickupEnabled = pickupEnabled;
+      if (hasTableReservation !== undefined) updateData.hasTableReservation = hasTableReservation;
+      if (acceptsOrders !== undefined) updateData.acceptsOrders = acceptsOrders;
       if (mobileServiceAvailable !== undefined) updateData.mobileServiceAvailable = mobileServiceAvailable;
       if (hasBookingCalendar !== undefined) updateData.hasBookingCalendar = hasBookingCalendar;
       if (giftsEnabled !== undefined) updateData.giftsEnabled = giftsEnabled;
@@ -3682,15 +3694,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(404).json({ message: "Business not found" });
       }
 
-      // Return order-related settings from the business
       res.json({
         pickupEnabled: business.pickupEnabled ?? true,
-        deliveryEnabled: business.deliveryAvailable ?? false,
+        deliveryAvailable: business.deliveryAvailable ?? false,
         dineInEnabled: business.hasTableReservation ?? true,
         giftOrderingEnabled: business.giftsEnabled ?? false,
         bookingsEnabled: business.bookingsEnabled ?? false,
         tabsEnabled: business.tabsEnabled ?? false,
         deliveryRadius: business.deliveryRadius || 5,
+        deliveryFee: business.deliveryFee || '3.50',
         estimatedPickupTime: business.estimatedPickupTime || 15,
         estimatedDeliveryTime: business.estimatedDeliveryTime || 30,
         minimumOrderAmount: business.minimumOrderAmount || '0.00',
@@ -3725,30 +3737,41 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
       const {
         pickupEnabled,
+        deliveryAvailable,
         deliveryEnabled,
         dineInEnabled,
         giftOrderingEnabled,
         bookingsEnabled,
-        tabsEnabled
+        tabsEnabled,
+        deliveryRadius,
+        deliveryFee,
+        estimatedDeliveryTime
       } = req.body;
 
-      // Update the business with order settings
-      const updatedBusiness = await storage.updateBusiness(businessId, {
+      const updateData: any = {
         pickupEnabled: pickupEnabled ?? business.pickupEnabled,
-        deliveryAvailable: deliveryEnabled ?? business.deliveryAvailable,
+        deliveryAvailable: (deliveryAvailable ?? deliveryEnabled) ?? business.deliveryAvailable,
         hasTableReservation: dineInEnabled ?? business.hasTableReservation,
         giftsEnabled: giftOrderingEnabled ?? business.giftsEnabled,
         bookingsEnabled: bookingsEnabled ?? business.bookingsEnabled,
         tabsEnabled: tabsEnabled ?? business.tabsEnabled
-      });
+      };
+      if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
+      if (deliveryFee !== undefined) updateData.deliveryFee = String(deliveryFee);
+      if (estimatedDeliveryTime !== undefined) updateData.estimatedDeliveryTime = parseInt(estimatedDeliveryTime);
+
+      const updatedBusiness = await storage.updateBusiness(businessId, updateData);
 
       res.json({
         pickupEnabled: updatedBusiness.pickupEnabled ?? true,
-        deliveryEnabled: updatedBusiness.deliveryAvailable ?? false,
+        deliveryAvailable: updatedBusiness.deliveryAvailable ?? false,
         dineInEnabled: updatedBusiness.hasTableReservation ?? true,
         giftOrderingEnabled: updatedBusiness.giftsEnabled ?? false,
         bookingsEnabled: updatedBusiness.bookingsEnabled ?? false,
-        tabsEnabled: updatedBusiness.tabsEnabled ?? false
+        tabsEnabled: updatedBusiness.tabsEnabled ?? false,
+        deliveryRadius: updatedBusiness.deliveryRadius || 5,
+        deliveryFee: updatedBusiness.deliveryFee || '3.50',
+        estimatedDeliveryTime: updatedBusiness.estimatedDeliveryTime || 30
       });
     } catch (error) {
       logRouteError('Error updating business order settings', error, req);
@@ -9106,7 +9129,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const business = await storage.getBusiness(businessId);
       const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * taxRate;
-      const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
+      const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '3.50')) : 0;
 
       let promoDiscountAmount = 0;
       let validatedPromoCodeId: number | null = null;
