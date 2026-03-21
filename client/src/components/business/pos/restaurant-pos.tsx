@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -69,7 +69,8 @@ import {
   Check, 
   Settings2, 
   Loader2,
-  WifiOff
+  WifiOff,
+  Monitor
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Switch } from "@/components/ui/switch";
@@ -79,6 +80,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { QuickSellGrid } from "./quick-sell-grid";
+import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
 
 interface RestaurantPOSProps {
   businessAccount: any;
@@ -908,12 +910,27 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setCart([]);
   };
 
+  const { broadcast: broadcastCustomerDisplay, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
+
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
   const total = subtotal - discountAmount + tax + tipAmount;
   const change = parseFloat(amountReceived) - total;
+
+  useEffect(() => {
+    if (!business?.id) return;
+    broadcastCustomerDisplay({
+      businessId: business.id,
+      businessName: business.name || "",
+      businessLogo: business.logoUrl,
+      items: cart.map(item => ({ id: item.id, name: item.name, price: item.price, quantity: item.quantity })),
+      subtotal, tax, taxRate: taxRateValue, discount: discountAmount, tip: tipAmount, total,
+      status: showReceipt ? "completed" : cart.length > 0 ? "active" : "idle",
+      lastUpdated: Date.now(),
+    });
+  }, [cart, subtotal, tax, total, showReceipt, business, broadcastCustomerDisplay, taxRateValue, discountAmount, tipAmount]);
 
   const canCheckout = () => {
     if (cart.length === 0) return false;
@@ -1182,6 +1199,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   <CardDescription>{t('pos.selectItemsToAddToOrder', 'Select items to add to order')}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={openCustomerDisplay}
+                    title="Open Customer Display"
+                  >
+                    <Monitor className="h-4 w-4 mr-1" />
+                    Customer Display
+                  </Button>
                   <Button
                     variant={viewMode === "grid" ? "default" : "outline"}
                     size="icon"

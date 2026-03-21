@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -66,7 +67,8 @@ import {
   WifiOff,
   Wifi,
   KeyRound,
-  ClipboardList
+  ClipboardList,
+  Monitor
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -501,6 +503,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const clearCart = () => setCart([]);
 
+  const { broadcast: broadcastCustomerDisplay, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
+
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const tax = subtotal * taxRateValue;
@@ -511,6 +515,19 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const transactionFeeRate = `${inPersonFeePercent}% + $${inPersonFeeFixed.toFixed(2)}`;
   const total = baseTotal;
   const change = parseFloat(amountReceived) - total;
+
+  useEffect(() => {
+    if (!business?.id) return;
+    broadcastCustomerDisplay({
+      businessId: business.id,
+      businessName: business.name || "",
+      businessLogo: business.logoUrl,
+      items: cart.map(item => ({ id: item.id, name: item.name, price: item.price, quantity: item.quantity })),
+      subtotal, tax, taxRate: taxRateValue, discount: discountAmount, tip: 0, total,
+      status: showReceipt ? "completed" : cart.length > 0 ? "active" : "idle",
+      lastUpdated: Date.now(),
+    });
+  }, [cart, subtotal, tax, total, showReceipt, business, broadcastCustomerDisplay, taxRateValue, discountAmount]);
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -760,6 +777,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                     <CardDescription>{t('pos.selectProductsOrScan', 'Select products or scan barcodes')}</CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={openCustomerDisplay} title="Open Customer Display">
+                      <Monitor className="h-4 w-4 mr-1" />
+                      Customer Display
+                    </Button>
                     <Button variant={viewMode === "grid" ? "default" : "outline"} size="icon" onClick={() => setViewMode("grid")}>
                       <Grid3X3 className="h-4 w-4" />
                     </Button>

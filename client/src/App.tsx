@@ -107,6 +107,7 @@ const WishlistPage = lazy(() => import('@/pages/wishlist-page'));
 const PoolJoinPage = lazy(() => import('@/pages/pool-join-page'));
 const InWallet = lazy(() => import('@/components/inwallet'));
 const SearchPage = lazy(() => import('@/pages/search-page'));
+const CustomerDisplayPage = lazy(() => import('@/pages/customer-display-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -212,6 +213,7 @@ export default function App() {
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={() => <SectionErrorBoundary fallbackTitle="Wallet error"><InWallet /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
+                              <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />

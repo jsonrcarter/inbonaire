@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -48,6 +48,8 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
+import { Monitor } from "lucide-react";
 
 interface POSSystemProps {
   businessAccount: any;
@@ -85,6 +87,8 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
+
+  const { broadcast, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
 
   const itemsEndpoint = businessType === 'restaurant' 
     ? `/api/menu-items?businessId=${business?.id}`
@@ -176,6 +180,19 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   const total = subtotal + tax;
   const change = parseFloat(amountReceived) - total;
 
+  useEffect(() => {
+    if (!business?.id) return;
+    broadcast({
+      businessId: business.id,
+      businessName: business.name || "",
+      businessLogo: business.logoUrl,
+      items: cart.map(item => ({ id: item.id, name: item.name, price: item.price, quantity: item.quantity })),
+      subtotal, tax, taxRate, discount: 0, tip: 0, total,
+      status: showReceipt ? "completed" : cart.length > 0 ? "active" : "idle",
+      lastUpdated: Date.now(),
+    });
+  }, [cart, subtotal, tax, total, showReceipt, business, broadcast, taxRate]);
+
   const handleCheckout = () => {
     if (cart.length === 0) {
       toast({ title: t("business.dashboard.pos.emptyCart"), variant: "destructive" });
@@ -225,6 +242,15 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                 <CardDescription>{t("business.dashboard.pos.description")}</CardDescription>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={openCustomerDisplay}
+                  title="Open Customer Display"
+                >
+                  <Monitor className="h-4 w-4 mr-1" />
+                  Customer Display
+                </Button>
                 <Button
                   variant={viewMode === "grid" ? "default" : "outline"}
                   size="icon"
