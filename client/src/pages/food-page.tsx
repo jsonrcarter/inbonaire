@@ -121,6 +121,16 @@ export default function FoodPage() {
     }
   });
 
+  const { data: allBusinessLocations = [] } = useQuery<any[]>({
+    queryKey: ['/api/business-locations'],
+    queryFn: async () => {
+      const res = await fetch('/api/business-locations');
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: showMapView,
+  });
+
   // Fetch deals (filtered by RESTAURANT type)
   const { data: deals = [], isLoading: dealsLoading, isError: dealsError, refetch: refetchDeals } = useQuery({
     queryKey: ["/api/deals", { businessType: "RESTAURANT" }],
@@ -387,7 +397,7 @@ export default function FoodPage() {
           {showMapView ? (
             <div className="mt-4 h-[600px] rounded-xl overflow-hidden border shadow-sm">
               <GoogleMapsProvider>
-                <RestaurantMap restaurants={filteredRestaurants} />
+                <RestaurantMap restaurants={filteredRestaurants} additionalLocations={allBusinessLocations} />
               </GoogleMapsProvider>
             </div>
           ) : (

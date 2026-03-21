@@ -43,6 +43,7 @@ import { FloatingCartSummary } from "@/components/floating-cart-summary";
 import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
+import { LocationSelector } from "@/components/business-location-selector";
 
 interface MenuItem {
   id: number;
@@ -102,6 +103,7 @@ export default function BusinessDetailPage() {
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
+  const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
   
   // Use global cart store with reactive subscription for all business types (unified cart system)
   const allCartItems = useCartStore(state => state.items);
@@ -645,6 +647,18 @@ export default function BusinessDetailPage() {
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 
+      {/* Location Selector for multi-location businesses */}
+      {business && (
+        <div className="container mx-auto px-4 py-4">
+          <LocationSelector
+            businessId={business.id}
+            selectedLocationId={selectedLocationId}
+            onSelectLocation={(location) => setSelectedLocationId(location?.id || null)}
+            isOwner={!!isOwner}
+          />
+        </div>
+      )}
+
       {/* Reviews Section for all business types */}
       {business && (
         <div className="container mx-auto px-4 py-4">
@@ -850,6 +864,7 @@ export default function BusinessDetailPage() {
           businessName={business.name}
           businessId={business.id}
           capabilities={getBusinessCapabilities()}
+          locationId={selectedLocationId}
         />
         </SectionErrorBoundary>
       )}

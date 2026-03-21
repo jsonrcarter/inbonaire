@@ -158,6 +158,7 @@ import {
   posReturns, PosReturn, InsertPosReturn,
   purchaseOrders, PurchaseOrder, InsertPurchaseOrder,
   purchaseOrderItems, PurchaseOrderItem, InsertPurchaseOrderItem,
+  businessLocations, BusinessLocation, InsertBusinessLocation,
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -207,6 +208,13 @@ export interface IStorage {
   createBusinessCategory(category: InsertBusinessCategory): Promise<BusinessCategory>;
   createBusinessHours(hours: InsertBusinessHours): Promise<BusinessHours>;
   updateBusinessHours(id: number, data: Partial<InsertBusinessHours>): Promise<BusinessHours>;
+
+  // Business Location methods (multi-location support)
+  getBusinessLocations(businessId: number): Promise<BusinessLocation[]>;
+  getBusinessLocation(id: number): Promise<BusinessLocation | undefined>;
+  createBusinessLocation(location: InsertBusinessLocation): Promise<BusinessLocation>;
+  updateBusinessLocation(id: number, data: Partial<InsertBusinessLocation>): Promise<BusinessLocation>;
+  deleteBusinessLocation(id: number): Promise<void>;
 
   // Deal methods
   getDeal(id: number): Promise<Deal | undefined>;
@@ -6007,6 +6015,37 @@ export class DatabaseStorage {
 
   async deleteBusiness(id: number): Promise<void> {
     await db.delete(businesses).where(eq(businesses.id, id));
+  }
+
+  // Business Location methods (multi-location support)
+  async getBusinessLocations(businessId: number): Promise<BusinessLocation[]> {
+    return await db.select().from(businessLocations).where(eq(businessLocations.businessId, businessId)).orderBy(businessLocations.isPrimary);
+  }
+
+  async getBusinessLocation(id: number): Promise<BusinessLocation | undefined> {
+    const [location] = await db.select().from(businessLocations).where(eq(businessLocations.id, id));
+    return location || undefined;
+  }
+
+  async createBusinessLocation(location: InsertBusinessLocation): Promise<BusinessLocation> {
+    const [newLocation] = await db.insert(businessLocations).values({
+      ...location,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }).returning();
+    return newLocation;
+  }
+
+  async updateBusinessLocation(id: number, data: Partial<InsertBusinessLocation>): Promise<BusinessLocation> {
+    const [updated] = await db.update(businessLocations).set({
+      ...data,
+      updatedAt: new Date(),
+    }).where(eq(businessLocations.id, id)).returning();
+    return updated;
+  }
+
+  async deleteBusinessLocation(id: number): Promise<void> {
+    await db.delete(businessLocations).where(eq(businessLocations.id, id));
   }
 
   // Deal methods

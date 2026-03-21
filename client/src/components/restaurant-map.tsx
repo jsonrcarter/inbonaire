@@ -25,10 +25,21 @@ interface Restaurant {
   priceRange: string;
 }
 
+interface BusinessLocationMarker {
+  id: number;
+  businessId: number;
+  name: string;
+  address: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  businessName: string;
+}
+
 interface RestaurantMapProps {
   restaurants: Restaurant[];
   userLocation?: { lat: number; lng: number };
   className?: string;
+  additionalLocations?: BusinessLocationMarker[];
 }
 
 const BONAIRE_CENTER: [number, number] = [12.1500, -68.2667];
@@ -48,6 +59,20 @@ const restaurantIcon = L.divIcon({
   popupAnchor: [0, -42],
 });
 
+const locationIcon = L.divIcon({
+  className: '',
+  html: `<div style="width:32px;height:40px;">
+    <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 0C7.164 0 0 7.164 0 16c0 12 16 24 16 24s16-12 16-24C32 7.164 24.836 0 16 0z" fill="#8b5cf6"/>
+      <circle cx="16" cy="16" r="7" fill="white"/>
+      <text x="16" y="20" text-anchor="middle" font-size="11" fill="#8b5cf6">📍</text>
+    </svg>
+  </div>`,
+  iconSize: [32, 40],
+  iconAnchor: [16, 40],
+  popupAnchor: [0, -42],
+});
+
 const userLocationIcon = L.divIcon({
   className: '',
   html: `<div style="width:20px;height:20px;border-radius:50%;background:#3b82f6;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>`,
@@ -55,7 +80,7 @@ const userLocationIcon = L.divIcon({
   iconAnchor: [10, 10],
 });
 
-function BoundsFitter({ restaurants, userLocation }: { restaurants: Restaurant[]; userLocation?: { lat: number; lng: number } }) {
+function BoundsFitter({ restaurants, userLocation, additionalLocations = [] }: { restaurants: Restaurant[]; userLocation?: { lat: number; lng: number }; additionalLocations?: BusinessLocationMarker[] }) {
   const map = useMap();
   useEffect(() => {
     const points: [number, number][] = [];
@@ -63,6 +88,13 @@ function BoundsFitter({ restaurants, userLocation }: { restaurants: Restaurant[]
       const lat = parseFloat(r.latitude);
       const lng = parseFloat(r.longitude);
       if (!isNaN(lat) && !isNaN(lng)) points.push([lat, lng]);
+    });
+    additionalLocations.forEach(loc => {
+      if (loc.latitude && loc.longitude) {
+        const lat = parseFloat(loc.latitude);
+        const lng = parseFloat(loc.longitude);
+        if (!isNaN(lat) && !isNaN(lng)) points.push([lat, lng]);
+      }
     });
     if (userLocation) points.push([userLocation.lat, userLocation.lng]);
 
@@ -72,17 +104,24 @@ function BoundsFitter({ restaurants, userLocation }: { restaurants: Restaurant[]
     } else {
       map.setView(BONAIRE_CENTER, 12);
     }
-  }, [restaurants, userLocation, map]);
+  }, [restaurants, userLocation, additionalLocations, map]);
   return null;
 }
 
-export function RestaurantMap({ restaurants, userLocation, className }: RestaurantMapProps) {
+export function RestaurantMap({ restaurants, userLocation, className, additionalLocations = [] }: RestaurantMapProps) {
   const [, navigate] = useLocation();
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const validRestaurants = restaurants.filter(r => {
     const lat = parseFloat(r.latitude);
     const lng = parseFloat(r.longitude);
+    return !isNaN(lat) && !isNaN(lng);
+  });
+
+  const validLocations = additionalLocations.filter(loc => {
+    if (!loc.latitude || !loc.longitude) return false;
+    const lat = parseFloat(loc.latitude);
+    const lng = parseFloat(loc.longitude);
     return !isNaN(lat) && !isNaN(lng);
   });
 
@@ -97,7 +136,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <BoundsFitter restaurants={restaurants} userLocation={userLocation} />
+      <BoundsFitter restaurants={restaurants} userLocation={userLocation} additionalLocations={additionalLocations} />
 
       {userLocation && (
         <Marker position={[userLocation.lat, userLocation.lng]} icon={userLocationIcon}>
@@ -149,6 +188,41 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
                 }}
               >
                 View Restaurant
+              </button>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+
+      {validLocations.map(loc => (
+        <Marker
+          key={`loc-${loc.id}`}
+          position={[parseFloat(loc.latitude!), parseFloat(loc.longitude!)]}
+          icon={locationIcon}
+        >
+          <Popup>
+            <div style={{ minWidth: '180px', maxWidth: '220px', padding: '4px' }}>
+              <strong style={{ fontSize: '13px', display: 'block', marginBottom: '4px' }}>
+                {loc.businessName} — {loc.name}
+              </strong>
+              {loc.address && (
+                <p style={{ fontSize: '11px', color: '#888', marginBottom: '8px' }}>{loc.address}</p>
+              )}
+              <button
+                onClick={() => handleViewRestaurant(loc.businessId)}
+                style={{
+                  width: '100%',
+                  padding: '7px',
+                  background: '#8b5cf6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              >
+                View Business
               </button>
             </div>
           </Popup>

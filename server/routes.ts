@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode, businessLocations, insertBusinessLocationSchema } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -3138,6 +3138,122 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       logRouteError('Error fetching business deals', error, req);
       res.status(500).json({ message: "Failed to fetch business deals" });
+    }
+  });
+
+  // =====================
+  // BUSINESS LOCATION ROUTES (Multi-location support)
+  // =====================
+
+  app.get("/api/business-locations", async (req, res) => {
+    try {
+      const allLocations = await db.select({
+        id: businessLocations.id,
+        businessId: businessLocations.businessId,
+        name: businessLocations.name,
+        address: businessLocations.address,
+        phone: businessLocations.phone,
+        latitude: businessLocations.latitude,
+        longitude: businessLocations.longitude,
+        operatingHours: businessLocations.operatingHours,
+        isActive: businessLocations.isActive,
+        isPrimary: businessLocations.isPrimary,
+        businessName: businesses.name,
+      }).from(businessLocations)
+        .innerJoin(businesses, eq(businessLocations.businessId, businesses.id))
+        .where(eq(businessLocations.isActive, true));
+      res.json(allLocations);
+    } catch (error) {
+      logRouteError('Error fetching all business locations', error, req);
+      res.status(500).json({ message: "Failed to fetch business locations" });
+    }
+  });
+
+  app.get("/api/businesses/:businessId/locations", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const locations = await storage.getBusinessLocations(businessId);
+      res.json(locations);
+    } catch (error) {
+      logRouteError('Error fetching business locations', error, req);
+      res.status(500).json({ message: "Failed to fetch business locations" });
+    }
+  });
+
+  app.post("/api/businesses/:businessId/locations", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const locationData = { ...req.body, businessId };
+      const parsed = insertBusinessLocationSchema.safeParse(locationData);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid location data", errors: parsed.error.flatten() });
+      }
+
+      const location = await storage.createBusinessLocation(parsed.data);
+      res.status(201).json(location);
+    } catch (error) {
+      logRouteError('Error creating business location', error, req);
+      res.status(500).json({ message: "Failed to create business location" });
+    }
+  });
+
+  app.put("/api/businesses/:businessId/locations/:locationId", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const locationId = parseInt(req.params.locationId);
+      if (isNaN(businessId) || isNaN(locationId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const existing = await storage.getBusinessLocation(locationId);
+      if (!existing || existing.businessId !== businessId) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+
+      const { id: _id, businessId: _bid, createdAt: _ca, updatedAt: _ua, ...safeData } = req.body;
+      const updated = await storage.updateBusinessLocation(locationId, safeData);
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating business location', error, req);
+      res.status(500).json({ message: "Failed to update business location" });
+    }
+  });
+
+  app.delete("/api/businesses/:businessId/locations/:locationId", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const locationId = parseInt(req.params.locationId);
+      if (isNaN(businessId) || isNaN(locationId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const existing = await storage.getBusinessLocation(locationId);
+      if (!existing || existing.businessId !== businessId) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+
+      await storage.deleteBusinessLocation(locationId);
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error deleting business location', error, req);
+      res.status(500).json({ message: "Failed to delete business location" });
     }
   });
 
@@ -8737,7 +8853,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -8987,6 +9103,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             maxGroupSize: maxGroupSize || 10,
             isRush: priority === 'RUSH',
             tableId: tableId || null,
+            locationId: locationId || null,
             status: (() => {
               if (!requestedStatus) return 'PENDING';
               if (requestedStatus === 'COMPLETED') {
@@ -9029,6 +9146,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           maxGroupSize: maxGroupSize || 10,
           isRush: priority === 'RUSH',
           tableId: tableId || null,
+          locationId: locationId || null,
           items: items.map((item: any) => ({
             itemId: item.id || item.itemId,
             name: item.name,

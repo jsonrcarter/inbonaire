@@ -1153,6 +1153,7 @@ export const newOrders = pgTable("new_orders", {
   maxGroupSize: integer("max_group_size").default(10),
   poolId: integer("pool_id"), // Links to payment_pools.id for open tab orders
   tableId: integer("table_id"), // Links to floor_plan_tables.id for dine-in orders
+  locationId: integer("location_id"), // Links to business_locations.id for multi-location businesses
   isRush: boolean("is_rush").default(false), // Priority/rush order flag for kitchen
   rating: integer("rating"), // 1-5 customer rating
   ratingComment: text("rating_comment"), // Customer feedback comment
@@ -3809,3 +3810,28 @@ export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderIte
 
 export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
+
+// Business Locations (multi-location support)
+export const businessLocations = pgTable("business_locations", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  address: text("address"),
+  phone: text("phone"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  operatingHours: json("operating_hours"),
+  isActive: boolean("is_active").default(true),
+  isPrimary: boolean("is_primary").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessLocationSchema = createInsertSchema(businessLocations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type BusinessLocation = typeof businessLocations.$inferSelect;
+export type InsertBusinessLocation = z.infer<typeof insertBusinessLocationSchema>;

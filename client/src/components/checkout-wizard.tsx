@@ -112,6 +112,7 @@ export interface CheckoutWizardProps {
   capabilities: BusinessCapabilities;
   isBusinessPOS?: boolean;
   userWalletBalance?: number;
+  locationId?: number | null;
 }
 
 const formatCurrency = (amount: number): string => {
@@ -149,6 +150,7 @@ export function CheckoutWizard({
   capabilities,
   isBusinessPOS = false,
   userWalletBalance = 0,
+  locationId,
 }: CheckoutWizardProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -837,7 +839,8 @@ export function CheckoutWizard({
           giftMessage: giftMessage,
           promoCodeId: promoCodeApplied?.promoCodeId,
           promoDealId: promoCodeApplied?.dealId,
-          promoCodeStr: promoCodeApplied?.code
+          promoCodeStr: promoCodeApplied?.code,
+          locationId: locationId || undefined,
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);
@@ -872,7 +875,8 @@ export function CheckoutWizard({
           priority: 'NORMAL',
           promoCodeId: promoCodeApplied?.promoCodeId,
           promoDealId: promoCodeApplied?.dealId,
-          promoCodeStr: promoCodeApplied?.code
+          promoCodeStr: promoCodeApplied?.code,
+          locationId: locationId || undefined,
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);
