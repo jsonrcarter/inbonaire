@@ -275,6 +275,66 @@ export class SubscriptionService {
     }
   }
 
+  async renewSubscription(businessId: number): Promise<{ success: boolean; error?: string; transactionId?: string }> {
+    const business = await this.storage.getBusiness(businessId);
+    if (!business) {
+      return { success: false, error: 'Business not found' };
+    }
+
+    const rawType = business.subscriptionType as string;
+    if (!rawType || rawType === 'NONE') {
+      return { success: false, error: 'No active subscription to renew' };
+    }
+
+    const basePlanType: BasePlanType = rawType === 'HAPPY_HOUR_CLUB' ? 'BUSINESS_ACCOUNT' : rawType as BasePlanType;
+    const plan = PRICING.SUBSCRIPTIONS[basePlanType];
+    const happyHourClubActive = business.happyHourClubActive || (rawType === 'HAPPY_HOUR_CLUB');
+    const happyHourCost = happyHourClubActive ? PRICING.SUBSCRIPTIONS.HAPPY_HOUR_CLUB.monthlyCost : 0;
+    const totalAmount = plan.monthlyCost + happyHourCost;
+
+    const businessAccount = await this.storage.getBusinessAccountByBusinessId(businessId);
+    if (!businessAccount) {
+      return { success: false, error: 'Business account not found' };
+    }
+
+    const user = await this.storage.getUser(businessAccount.userId);
+    if (!user) {
+      return { success: false, error: 'Business owner not found' };
+    }
+
+    if (!user.cxpayVaultId) {
+      return { success: false, error: 'No saved payment method' };
+    }
+
+    const chargeResponse = await chargeVault(
+      user.cxpayVaultId,
+      totalAmount,
+      `Subscription renewal: ${basePlanType}${happyHourClubActive ? ' + Happy Hour Club' : ''}`
+    );
+
+    if (!chargeResponse.configured) {
+      return { success: false, error: 'Payment system not configured' };
+    }
+
+    if (!chargeResponse.success) {
+      return { success: false, error: chargeResponse.error || 'Payment failed' };
+    }
+
+    const now = new Date();
+    const currentBillingDate = business.nextBillingDate ? new Date(business.nextBillingDate) : now;
+    const anchor = currentBillingDate > now ? currentBillingDate : now;
+    const nextBillingDate = calculateNextBillingDate(anchor, false);
+
+    await this.storage.updateBusiness(businessId, {
+      subscriptionStatus: 'active',
+      nextBillingDate,
+      isInFreeTrial: false,
+      subscriptionGracePeriodEnd: null,
+    });
+
+    return { success: true, transactionId: chargeResponse.transactionId };
+  }
+
   async cancelHappyHourClub(businessId: number): Promise<void> {
     const business = await this.storage.getBusiness(businessId);
     if (!business) {

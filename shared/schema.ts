@@ -271,7 +271,8 @@ export const businesses = pgTable("businesses", {
   isInFreeTrial: boolean("is_in_free_trial").default(false),
   trialEndsAt: timestamp("trial_ends_at"),
   happyHourClubActive: boolean("happy_hour_club_active").default(false),
-  
+  subscriptionGracePeriodEnd: timestamp("subscription_grace_period_end"),
+
   // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay/Sentoo
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),

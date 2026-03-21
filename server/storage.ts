@@ -211,6 +211,8 @@ export interface IStorage {
   createBusinessCategory(category: InsertBusinessCategory): Promise<BusinessCategory>;
   createBusinessHours(hours: InsertBusinessHours): Promise<BusinessHours>;
   updateBusinessHours(id: number, data: Partial<InsertBusinessHours>): Promise<BusinessHours>;
+  getBusinessesWithExpiringSubscriptions(beforeDate: Date): Promise<Business[]>;
+  getBusinessesInSubscriptionGracePeriod(now: Date): Promise<Business[]>;
 
   // Business Location methods (multi-location support)
   getBusinessLocations(businessId: number): Promise<BusinessLocation[]>;
@@ -1714,6 +1716,24 @@ export class MemStorage {
   async getBusinessByOwner(ownerId: number): Promise<Business | undefined> {
     return Array.from(this.businesses.values())
       .find(business => business.ownerId === ownerId);
+  }
+
+  async getBusinessesWithExpiringSubscriptions(beforeDate: Date): Promise<Business[]> {
+    const now = new Date();
+    return Array.from(this.businesses.values()).filter(b =>
+      b.subscriptionStatus === 'active' &&
+      b.subscriptionType && b.subscriptionType !== 'NONE' &&
+      b.nextBillingDate &&
+      new Date(b.nextBillingDate) >= now &&
+      new Date(b.nextBillingDate) <= beforeDate
+    );
+  }
+
+  async getBusinessesInSubscriptionGracePeriod(now: Date): Promise<Business[]> {
+    return Array.from(this.businesses.values()).filter(b =>
+      b.subscriptionStatus === 'past_due' &&
+      b.subscriptionGracePeriodEnd && new Date(b.subscriptionGracePeriodEnd) <= now
+    );
   }
 
   async getBusinessCategories(businessId: number): Promise<BusinessCategory[]> {
@@ -6288,6 +6308,29 @@ export class DatabaseStorage {
   async getBusinessByOwner(ownerId: number): Promise<Business | undefined> {
     const [business] = await db.select().from(businesses).where(eq(businesses.ownerId, ownerId)).limit(1);
     return business;
+  }
+
+  async getBusinessesWithExpiringSubscriptions(beforeDate: Date): Promise<Business[]> {
+    const now = new Date();
+    return await db.select().from(businesses).where(
+      and(
+        eq(businesses.subscriptionStatus, 'active'),
+        not(eq(businesses.subscriptionType, 'NONE')),
+        isNotNull(businesses.nextBillingDate),
+        gte(businesses.nextBillingDate, now),
+        lte(businesses.nextBillingDate, beforeDate)
+      )
+    );
+  }
+
+  async getBusinessesInSubscriptionGracePeriod(now: Date): Promise<Business[]> {
+    return await db.select().from(businesses).where(
+      and(
+        eq(businesses.subscriptionStatus, 'past_due'),
+        isNotNull(businesses.subscriptionGracePeriodEnd),
+        lte(businesses.subscriptionGracePeriodEnd, now)
+      )
+    );
   }
 
   async createBusiness(business: InsertBusiness): Promise<Business> {
