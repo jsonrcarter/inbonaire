@@ -3579,7 +3579,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ message: "You do not have permission to create ads for this business" });
       }
       
-      // Create with PENDING payment status (only Stripe webhook or admin can set to PAID)
+      // Create with PENDING payment status (only admin can set to PAID)
       const ad = await storage.createAdvertisement({
         businessId,
         title,
@@ -3622,7 +3622,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ message: "You do not have permission to update this advertisement" });
       }
       
-      // Strip out fields that only admin/payment system can modify
       const { paymentStatus, paidAt, stripePaymentIntentId, ...allowedUpdates } = req.body;
       
       // Only admin can modify payment-related fields
@@ -4561,8 +4560,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   const EVENT_POSTING_FEE = 20; // $20 per event post
   const usedEventPaymentIntents = new Set<string>();
 
-  // Create payment intent for event posting ($20 fee)
-  // Create charge for event (replaces Stripe create-payment-intent)
+  // Create charge for event posting
   app.post("/api/events/create-charge", authMiddleware, async (req, res) => {
     // Event posting is now free for all users
     return res.json({ skipPayment: true, amount: 0 });
@@ -7293,8 +7291,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Create tour listing (authenticated - SERVICE business, ADMIN, SUPERADMIN only)
-  // Create charge for tour listing (replaces Stripe create-payment-intent)
+  // Create charge for tour listing (authenticated - SERVICE business, ADMIN, SUPERADMIN only)
   app.post("/api/tour-listings/create-charge", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -8887,8 +8884,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // NOTE: Generic /api/create-payment-intent (Stripe) removed — superseded by CXPay endpoints
-  // NOTE: /api/create-subscription (Stripe) removed — use /api/subscriptions/create instead (CXPay vault-based)
 
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {

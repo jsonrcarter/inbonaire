@@ -52,7 +52,7 @@ export const users = pgTable("users", {
   // CXPay and Sentoo Integration
   preferredPaymentMethod: text("preferred_payment_method"), // 'card' | 'bank' | null
   cxpayVaultId: text("cxpay_vault_id"),
-  // Stripe integration fields
+  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay/Sentoo
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   stripeSubscriptionStatus: text("stripe_subscription_status"),
@@ -272,7 +272,7 @@ export const businesses = pgTable("businesses", {
   trialEndsAt: timestamp("trial_ends_at"),
   happyHourClubActive: boolean("happy_hour_club_active").default(false),
   
-  // Stripe integration
+  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay/Sentoo
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   stripeSubscriptionStatus: text("stripe_subscription_status"),
@@ -354,8 +354,8 @@ export const deals = pgTable("deals", {
   isActive: boolean("is_active").default(true),
   paidWithAdCredit: boolean("paid_with_ad_credit").default(false),
   colorTheme: text("color_theme").default("pink"), // pink, blue, green, orange, purple
-  // Stripe payment tracking for $3/day special offers
   paymentStatus: specialOfferPaymentStatusEnum("payment_status").default('PENDING'),
+  // Legacy/unused — Stripe field retained in DB schema to avoid migration risk
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   paidAt: timestamp("paid_at"),
   totalCost: decimal("total_cost", { precision: 10, scale: 2 }), // durationDays * $3
@@ -386,6 +386,7 @@ export const advertisements = pgTable("advertisements", {
   category: advertisementCategoryEnum("category").notNull(), // Which tab to display in
   // Payment tracking
   paymentStatus: specialOfferPaymentStatusEnum("payment_status").default('PENDING'),
+  // Legacy/unused — Stripe field retained in DB schema to avoid migration risk
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   paidAt: timestamp("paid_at"),
   costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default("3.00"),
@@ -497,7 +498,8 @@ export const tickets = pgTable("tickets", {
   qrCode: text("qr_code").notNull().unique(), // Unique QR code hash
   ticketNumber: text("ticket_number").notNull().unique(), // Unique ticket number
   paymentMethod: text("payment_method"), // InWallet, Card
-  paymentIntentId: text("payment_intent_id"), // Stripe payment intent ID
+  // Legacy/unused — Stripe field retained in DB schema to avoid migration risk
+  paymentIntentId: text("payment_intent_id"),
   // Gifting fields
   isGift: boolean("is_gift").default(false),
   senderId: integer("sender_id"), // User who sent the gift
@@ -3162,6 +3164,7 @@ export const tourListings = pgTable("tour_listings", {
   costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.00'),
   totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'),
   lastBilledAt: timestamp("last_billed_at"),
+  // Legacy/unused — Stripe field retained in DB schema to avoid migration risk
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   oneTimeFee: decimal("monthly_fee", { precision: 10, scale: 2 }).default('80.00'),
   createdAt: timestamp("created_at").defaultNow(),

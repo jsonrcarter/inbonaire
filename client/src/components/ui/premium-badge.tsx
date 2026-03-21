@@ -7,14 +7,12 @@ interface PremiumBadgeProps {
   business?: {
     subscriptionStatus?: string;
     subscriptionPlan?: string;
-    stripeSubscriptionStatus?: string;
-    stripeSubscriptionPlan?: string;
   };
 }
 
 export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeProps) {
-  const status = business?.subscriptionStatus || business?.stripeSubscriptionStatus;
-  const plan = business?.subscriptionPlan || business?.stripeSubscriptionPlan;
+  const status = business?.subscriptionStatus;
+  const plan = business?.subscriptionPlan;
 
   if (business && (!status || status !== 'active' || 
       (plan !== 'premium' && plan !== 'BUSINESS_ACCOUNT' && plan !== 'INBONAIRE_TEAMS' && plan !== 'HAPPY_HOUR_CLUB'))) {

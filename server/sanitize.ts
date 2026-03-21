@@ -41,7 +41,6 @@ const SKIP_PATHS = [
   '/api/reset-password',
   '/api/change-password',
   '/api/cxpay',
-  '/api/stripe',
 ];
 
 export function sanitizeMiddleware(req: Request, _res: Response, next: NextFunction) {

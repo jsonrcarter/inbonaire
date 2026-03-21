@@ -90,11 +90,8 @@ export class SubscriptionService {
       }
     }
 
-    const subscriptionId = `sub_cxpay_${Date.now()}_${businessId}`;
     const subscriptionStatus = 'active';
-    const periodEnd = nextBillingDate || now;
 
-    // Update business in database
     await this.storage.updateBusiness(businessId, {
       subscriptionType,
       subscriptionStatus,
@@ -103,11 +100,6 @@ export class SubscriptionService {
       nextBillingDate: nextBillingDate!,
       isInFreeTrial: isEligibleForTrial,
       trialEndsAt,
-      // Stripe fields kept for compatibility but stopped being used for logic
-      stripeSubscriptionId: subscriptionId,
-      stripeSubscriptionStatus: subscriptionStatus,
-      stripeSubscriptionPlan: subscriptionType,
-      stripeSubscriptionPeriodEnd: periodEnd,
     });
 
     return {
@@ -135,7 +127,6 @@ export class SubscriptionService {
     await this.storage.updateBusiness(businessId, {
       subscriptionType: 'NONE',
       subscriptionStatus: 'inactive',
-      stripeSubscriptionStatus: 'canceled',
       isInFreeTrial: false,
       trialEndsAt: null,
       happyHourClubActive: false,
@@ -156,7 +147,7 @@ export class SubscriptionService {
 
     const hadHappyHourClub = business.happyHourClubActive || false;
 
-    if (business.stripeSubscriptionId) {
+    if (business.subscriptionStatus === 'active') {
       await this.cancelSubscription(businessId);
     }
 
@@ -195,7 +186,7 @@ export class SubscriptionService {
       trialEndsAt: business.trialEndsAt || null,
       nextBillingDate: business.nextBillingDate || null,
       monthlyAmount: plan.monthlyCost,
-      status: business.stripeSubscriptionStatus || 'active',
+      status: business.subscriptionStatus || 'active',
       happyHourClubActive,
       happyHourClubCost,
       totalMonthlyAmount: plan.monthlyCost + happyHourClubCost,
@@ -303,13 +294,4 @@ export class SubscriptionService {
     });
   }
 
-  /**
-   * Sync subscription status from Stripe webhook
-   * Note: Call this from webhook endpoint with the businessId from metadata
-   * @deprecated Webhooks are no longer used with CXPay recurring vault flow
-   */
-  async syncSubscriptionFromWebhook(businessId: number, stripeSubscriptionId: string): Promise<void> {
-    // This is now a no-op as we use CXPay vault charging directly
-    console.log(`Stripe webhook received for business ${businessId}, but Stripe is being deprecated.`);
-  }
 }

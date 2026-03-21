@@ -1562,11 +1562,6 @@ export class MemStorage {
       shareFavorites: true,
       allowGiftsFromFriends: true,
       walletBalance: (insertUser as any).walletBalance || '0.00',
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      stripeSubscriptionStatus: null,
-      stripeSubscriptionPlan: null,
-      stripeSubscriptionPeriodEnd: null,
       verificationToken: null,
       verificationTokenExpiry: null,
       updatedAt: now
@@ -1597,11 +1592,6 @@ export class MemStorage {
       shareFavorites: true,
       allowGiftsFromFriends: true,
       walletBalance: (insertUser as any).walletBalance || '0.00',
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      stripeSubscriptionStatus: null,
-      stripeSubscriptionPlan: null,
-      stripeSubscriptionPeriodEnd: null,
       verificationToken: null,
       verificationTokenExpiry: null,
       updatedAt: now
@@ -5116,9 +5106,8 @@ export class MemStorage {
   }
 
   async getSubscriptionRevenue(year: number): Promise<any> {
-    // Get all users with subscription data
-    const users = Array.from(this.users.values())
-      .filter(user => user.stripeSubscriptionId !== null && user.stripeSubscriptionId !== undefined);
+    const activeBusinesses = Array.from(this.businesses.values())
+      .filter(b => b.subscriptionType && b.subscriptionType !== 'NONE');
 
     // Get all subscription payments in the specified year
     const startDate = new Date(year, 0, 1); // January 1st of the specified year
@@ -5158,7 +5147,7 @@ export class MemStorage {
       monthlyData,
       totalRevenue: monthlyRevenue.reduce((sum, revenue) => sum + revenue, 0),
       totalSubscriptions: monthlyCount.reduce((sum, count) => sum + count, 0),
-      activeSubscribers: users.length
+      activeSubscribers: activeBusinesses.length
     };
   }
 

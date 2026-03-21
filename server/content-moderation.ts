@@ -152,7 +152,7 @@ function extractStrings(obj: any, depth = 0): string[] {
     }
   } else if (obj && typeof obj === 'object' && !(obj instanceof Date)) {
     for (const key of Object.keys(obj)) {
-      if (['password', 'token', 'secret', 'hash', 'signature', 'paymentToken', 'cxpayVaultId', 'stripeCustomerId', 'stripePaymentIntentId', 'stripeSubscriptionId', 'qrCode'].includes(key)) {
+      if (['password', 'token', 'secret', 'hash', 'signature', 'paymentToken', 'cxpayVaultId', 'qrCode'].includes(key)) {
         continue;
       }
       strings.push(...extractStrings(obj[key], depth + 1));
@@ -172,7 +172,6 @@ const MODERATION_SKIP_PATHS = [
   '/api/reset-password',
   '/api/change-password',
   '/api/cxpay',
-  '/api/stripe',
   '/api/push-subscription',
   '/api/upload',
   '/api/admin/moderation-logs',
