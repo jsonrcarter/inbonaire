@@ -1169,7 +1169,7 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button variant="link" className="p-0 h-auto text-primary underline" onClick={(e) => { e.preventDefault(); setPrivacyDialogOpen(true); }}>
+                          <Button variant="link" className="p-0 h-auto text-primary underline" type="button" onClick={(e) => { e.preventDefault(); setPrivacyDialogOpen(true); }}>
                             Privacy Policy
                           </Button>
                         </FormLabel>
@@ -1377,6 +1377,7 @@ export default function EnhancedRegistration({
 
         <div className="flex justify-between pt-4 border-t">
           <Button
+            type="button"
             variant="outline"
             onClick={handlePrevious}
             disabled={currentStep === 1}
@@ -1388,6 +1389,7 @@ export default function EnhancedRegistration({
 
           {currentStep === totalSteps ? (
             <Button
+              type="button"
               onClick={handleSubmit}
               disabled={registerMutation.isPending}
               className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
@@ -1406,6 +1408,7 @@ export default function EnhancedRegistration({
             </Button>
           ) : (
             <Button
+              type="button"
               onClick={handleNext}
               className="flex items-center gap-2"
             >
