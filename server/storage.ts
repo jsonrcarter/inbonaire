@@ -431,6 +431,7 @@ export interface IStorage {
   // POS Returns
   createPosReturn(data: InsertPosReturn): Promise<PosReturn>;
   getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]>;
+  getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]>;
   getPosReturn(id: number): Promise<PosReturn | undefined>;
 
   // Purchase Orders
@@ -5824,6 +5825,7 @@ export class MemStorage {
 
   async createPosReturn(_data: InsertPosReturn): Promise<PosReturn> { throw new Error("MemStorage.createPosReturn not implemented — use DatabaseStorage"); }
   async getPosReturnsByBusiness(_businessId: number): Promise<PosReturn[]> { throw new Error("MemStorage.getPosReturnsByBusiness not implemented — use DatabaseStorage"); }
+  async getPosReturnsByOrderId(_originalOrderId: number): Promise<PosReturn[]> { throw new Error("MemStorage.getPosReturnsByOrderId not implemented — use DatabaseStorage"); }
   async getPosReturn(_id: number): Promise<PosReturn | undefined> { throw new Error("MemStorage.getPosReturn not implemented — use DatabaseStorage"); }
   async createPurchaseOrder(_data: InsertPurchaseOrder): Promise<PurchaseOrder> { throw new Error("MemStorage.createPurchaseOrder not implemented — use DatabaseStorage"); }
   async getPurchaseOrdersByBusiness(_businessId: number): Promise<PurchaseOrder[]> { throw new Error("MemStorage.getPurchaseOrdersByBusiness not implemented — use DatabaseStorage"); }
@@ -11206,6 +11208,15 @@ export class DatabaseStorage {
   async getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]> {
     return await db.select().from(posReturns)
       .where(eq(posReturns.businessId, businessId))
+      .orderBy(desc(posReturns.createdAt));
+  }
+
+  async getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]> {
+    return await db.select().from(posReturns)
+      .where(and(
+        eq(posReturns.originalOrderId, originalOrderId),
+        eq(posReturns.status, 'COMPLETED')
+      ))
       .orderBy(desc(posReturns.createdAt));
   }
 

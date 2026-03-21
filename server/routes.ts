@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -11058,7 +11058,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: permCheck.reason || 'Insufficient permissions to process returns' });
       }
 
-      const { originalOrderId, items, reason, refundAmount, refundMethod, restockItems } = req.body;
+      const { originalOrderId, items, reason, refundAmount: clientRefundAmount, refundMethod, restockItems } = req.body;
       if (!originalOrderId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Original order ID and items are required' });
       }
@@ -11067,47 +11067,216 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ error: 'Cash refunds are not supported. Use wallet refund instead.' });
       }
 
-      const order = await storage.getOrder(originalOrderId);
-      if (!order) return res.status(404).json({ error: 'Original order not found' });
-      if (order.businessId !== businessId) return res.status(403).json({ error: 'Order does not belong to this business' });
+      interface OrderLineItem {
+        menuItemId?: number;
+        productId?: number;
+        id?: number;
+        name?: string;
+        quantity?: number;
+        price?: string;
+        unitPrice?: string;
+        inventoryItemId?: number;
+      }
+
+      interface ReturnLineItem {
+        menuItemId?: number;
+        productId?: number;
+        id?: number;
+        name?: string;
+        quantity: number;
+        inventoryItemId?: number;
+      }
+
+      interface ValidatedReturnItem extends ReturnLineItem {
+        price: string;
+        refundAmount: string;
+      }
+
+      const getItemKey = (item: OrderLineItem | ReturnLineItem): string => {
+        if (item.menuItemId) return `menu_${item.menuItemId}`;
+        if (item.productId) return `product_${item.productId}`;
+        if (item.id) return `id_${item.id}`;
+        return `name_${item.name || 'unknown'}`;
+      };
+
+      for (const returnItem of items as ReturnLineItem[]) {
+        const qty = returnItem.quantity;
+        if (qty === undefined || qty === null || typeof qty !== 'number' || !Number.isInteger(qty) || qty <= 0) {
+          return res.status(400).json({ error: `Invalid return quantity for item "${returnItem.name || 'unknown'}". Quantity must be a positive integer.` });
+        }
+        const key = getItemKey(returnItem);
+        if (key === 'name_unknown') {
+          return res.status(400).json({ error: 'Each return item must have a menuItemId, productId, or id' });
+        }
+      }
+
+      const typedItems = items as ReturnLineItem[];
+      const aggregatedRequestQty: Record<string, number> = {};
+      for (const returnItem of typedItems) {
+        const key = getItemKey(returnItem);
+        aggregatedRequestQty[key] = (aggregatedRequestQty[key] || 0) + returnItem.quantity;
+      }
 
       const returnNumber = `RET-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
 
-      if (restockItems !== false) {
-        for (const item of items) {
-          if (item.inventoryItemId) {
-            const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
-            if (invItem) {
-              const newStock = (invItem.currentStock || 0) + (item.quantity || 1);
-              await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+      const result = await db.transaction(async (tx) => {
+        const lockedResult = await tx.execute(
+          sql`SELECT id, items, user_id, business_id FROM new_orders WHERE id = ${originalOrderId} FOR UPDATE`
+        );
+        const lockedOrder = (lockedResult.rows?.[0] || null) as { id: number; items: OrderLineItem[]; user_id: number | null; business_id: number } | null;
+
+        if (!lockedOrder) {
+          return { error: true as const, status: 404, body: { error: 'Original order not found' } };
+        }
+        if (lockedOrder.business_id !== businessId) {
+          return { error: true as const, status: 403, body: { error: 'Order does not belong to this business' } };
+        }
+
+        const rawItems = typeof lockedOrder.items === 'string' ? JSON.parse(lockedOrder.items) : lockedOrder.items;
+        const orderItems: OrderLineItem[] = Array.isArray(rawItems) ? rawItems : [];
+        if (orderItems.length === 0) {
+          return { error: true as const, status: 400, body: { error: 'Original order has no items' } };
+        }
+
+        const previousReturns = await tx.select().from(posReturns)
+          .where(and(
+            eq(posReturns.originalOrderId, originalOrderId),
+            eq(posReturns.status, 'COMPLETED')
+          ));
+
+        const previouslyReturnedQty: Record<string, number> = {};
+        for (const prevReturn of previousReturns) {
+          const prevItems: OrderLineItem[] = Array.isArray(prevReturn.items) ? prevReturn.items as OrderLineItem[] : [];
+          for (const pi of prevItems) {
+            const key = getItemKey(pi);
+            previouslyReturnedQty[key] = (previouslyReturnedQty[key] || 0) + (pi.quantity || 1);
+          }
+        }
+
+        const validatedItems: ValidatedReturnItem[] = [];
+        let serverRefundAmount = 0;
+        const errors: string[] = [];
+        const processedKeys = new Set<string>();
+
+        for (const returnItem of typedItems) {
+          const itemKey = getItemKey(returnItem);
+          if (processedKeys.has(itemKey)) continue;
+          processedKeys.add(itemKey);
+
+          const totalRequestedQty = aggregatedRequestQty[itemKey];
+
+          const originalItem = orderItems.find((oi) => getItemKey(oi) === itemKey);
+
+          if (!originalItem) {
+            errors.push(`Item "${returnItem.name || itemKey}" was not part of the original order`);
+            continue;
+          }
+
+          const originalQty = originalItem.quantity || 1;
+          const alreadyReturned = previouslyReturnedQty[itemKey] || 0;
+          const remainingReturnable = originalQty - alreadyReturned;
+
+          if (remainingReturnable <= 0) {
+            errors.push(`Item "${returnItem.name || itemKey}" has already been fully returned (${originalQty} of ${originalQty} returned)`);
+            continue;
+          }
+
+          if (totalRequestedQty > remainingReturnable) {
+            errors.push(`Cannot return ${totalRequestedQty} of "${returnItem.name || itemKey}" — only ${remainingReturnable} remaining (${alreadyReturned} already returned of ${originalQty} purchased)`);
+            continue;
+          }
+
+          const unitPrice = parseFloat(originalItem.price || originalItem.unitPrice || '0');
+          const itemRefund = unitPrice * totalRequestedQty;
+
+          validatedItems.push({
+            ...returnItem,
+            quantity: totalRequestedQty,
+            price: unitPrice.toFixed(2),
+            refundAmount: itemRefund.toFixed(2),
+            inventoryItemId: originalItem.inventoryItemId || returnItem.inventoryItemId,
+          });
+
+          serverRefundAmount += itemRefund;
+        }
+
+        if (errors.length > 0) {
+          return { error: true as const, status: 400, body: { error: 'Return validation failed', details: errors } };
+        }
+
+        if (validatedItems.length === 0) {
+          return { error: true as const, status: 400, body: { error: 'No valid items to return' } };
+        }
+
+        const computedRefund = parseFloat(serverRefundAmount.toFixed(2));
+
+        if (clientRefundAmount !== undefined && clientRefundAmount !== null) {
+          const clientAmount = parseFloat(String(clientRefundAmount));
+          if (isNaN(clientAmount)) {
+            return {
+              error: true as const,
+              status: 400,
+              body: { error: 'Invalid refund amount provided. Must be a valid number.' }
+            };
+          }
+          if (Math.abs(clientAmount - computedRefund) > 0.01) {
+            return {
+              error: true as const,
+              status: 400,
+              body: {
+                error: `Refund amount mismatch. Client submitted $${clientAmount.toFixed(2)} but server computed $${computedRefund.toFixed(2)} based on original order prices.`,
+                serverComputedRefund: computedRefund.toFixed(2),
+              }
+            };
+          }
+        }
+
+        const [createdReturn] = await tx.insert(posReturns).values({
+          businessId,
+          originalOrderId,
+          returnNumber,
+          items: validatedItems,
+          reason: reason || '',
+          refundAmount: computedRefund.toFixed(2),
+          refundMethod: refundMethod || 'wallet',
+          status: 'COMPLETED',
+          processedBy: req.user!.id,
+          restockItems: restockItems !== false,
+        }).returning();
+
+        if ((refundMethod || 'wallet') === 'wallet' && lockedOrder.user_id) {
+          const [customer] = await tx.select().from(users).where(eq(users.id, lockedOrder.user_id));
+          if (customer) {
+            const currentBalance = parseFloat(customer.walletBalance || '0');
+            const newBalance = currentBalance + computedRefund;
+            await tx.update(users).set({ walletBalance: newBalance.toFixed(2) }).where(eq(users.id, lockedOrder.user_id));
+          }
+        }
+
+        if (restockItems !== false) {
+          for (const item of validatedItems) {
+            if (item.inventoryItemId) {
+              const [invItem] = await tx.select().from(inventoryItems)
+                .where(and(
+                  eq(inventoryItems.businessId, businessId),
+                  eq(inventoryItems.id, item.inventoryItemId)
+                ));
+              if (invItem) {
+                const newStock = (invItem.currentStock || 0) + item.quantity;
+                await tx.update(inventoryItems).set({ currentStock: newStock }).where(eq(inventoryItems.id, item.inventoryItemId));
+              }
             }
           }
         }
-      }
 
-      if (refundMethod === 'wallet' && order.userId) {
-        const customer = await storage.getUser(order.userId);
-        if (customer) {
-          const currentBalance = parseFloat(customer.walletBalance || '0');
-          const newBalance = currentBalance + parseFloat(refundAmount || '0');
-          await storage.updateUser(order.userId, { walletBalance: newBalance.toFixed(2) });
-        }
-      }
-
-      const posReturn = await storage.createPosReturn({
-        businessId,
-        originalOrderId,
-        returnNumber,
-        items,
-        reason: reason || '',
-        refundAmount: refundAmount || '0',
-        refundMethod: refundMethod || 'wallet',
-        status: 'COMPLETED',
-        processedBy: req.user!.id,
-        restockItems: restockItems !== false,
+        return { error: false as const, data: createdReturn };
       });
 
-      res.json(posReturn);
+      if (result.error) {
+        return res.status(result.status).json(result.body);
+      }
+
+      res.json(result.data);
     } catch (error) {
       logRouteError('Error processing POS return', error, req);
       res.status(500).json({ error: 'Failed to process return' });
