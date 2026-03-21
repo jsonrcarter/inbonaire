@@ -189,6 +189,9 @@ export default function App() {
                               <Route path="/wishlist" component={WishlistPage} />
                               <Route path="/favorites" component={() => <Redirect to="/wishlist" />} />
                               <Route path="/auth" component={AuthPage} />
+                              <Route path="/login"><Redirect to="/auth" /></Route>
+                              <Route path="/signup"><Redirect to="/auth" /></Route>
+                              <Route path="/register"><Redirect to="/auth" /></Route>
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
