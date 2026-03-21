@@ -190,26 +190,28 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              // Phone lookup not available in Friend object currently
-                            }}
-                            disabled
-                          >
-                            <Phone className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              // Email lookup not available in Friend object currently
-                            }}
-                            disabled
-                          >
-                            <Mail className="h-4 w-4" />
-                          </Button>
+                          {selectedFriend.phoneNumber && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                window.open(`tel:${selectedFriend.phoneNumber}`, '_self');
+                              }}
+                            >
+                              <Phone className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {selectedFriend.email && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                window.open(`mailto:${selectedFriend.email}`, '_self');
+                              }}
+                            >
+                              <Mail className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </div>
 

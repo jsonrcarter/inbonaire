@@ -16,6 +16,8 @@ export interface Friend {
   requestedAt: Date;
   acceptedAt?: Date;
   lastInteraction?: Date;
+  phoneNumber?: string;
+  email?: string;
 }
 
 export interface FriendRequest {

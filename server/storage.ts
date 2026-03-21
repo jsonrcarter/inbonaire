@@ -5567,58 +5567,57 @@ export class MemStorage {
   }
 
   // Trading Items - stub implementations for MemStorage
-  // MemStorage stub - DatabaseStorage has real implementation
   async getTradingItems(userId?: number): Promise<TradingItem[]> {
-    return [];
+    throw new Error("MemStorage.getTradingItems not implemented — use DatabaseStorage");
   }
 
   async getTradingItem(id: number): Promise<TradingItem | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getTradingItem not implemented — use DatabaseStorage");
   }
 
   async createTradingItem(item: InsertTradingItem): Promise<TradingItem> {
-    return {} as TradingItem;
+    throw new Error("MemStorage.createTradingItem not implemented — use DatabaseStorage");
   }
 
   async updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem> {
-    return {} as TradingItem;
+    throw new Error("MemStorage.updateTradingItem not implemented — use DatabaseStorage");
   }
 
   async deleteTradingItem(id: number): Promise<void> {
-    // No-op for MemStorage
+    throw new Error("MemStorage.deleteTradingItem not implemented — use DatabaseStorage");
   }
 
   async incrementTradingItemViews(id: number): Promise<void> {
-    // No-op for MemStorage
+    throw new Error("MemStorage.incrementTradingItemViews not implemented — use DatabaseStorage");
   }
 
   async incrementTradingItemInterest(id: number): Promise<void> {
-    // No-op for MemStorage
+    throw new Error("MemStorage.incrementTradingItemInterest not implemented — use DatabaseStorage");
   }
 
   // QR Token - stub implementations for MemStorage
   async getQrToken(token: string): Promise<QrToken | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getQrToken not implemented — use DatabaseStorage");
   }
 
   async getQrTokenById(id: number): Promise<QrToken | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getQrTokenById not implemented — use DatabaseStorage");
   }
 
   async getQrTokenByTypeAndRef(qrType: string, referenceId: number): Promise<QrToken | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getQrTokenByTypeAndRef not implemented — use DatabaseStorage");
   }
 
   async createQrToken(token: InsertQrToken): Promise<QrToken> {
-    return {} as QrToken;
+    throw new Error("MemStorage.createQrToken not implemented — use DatabaseStorage");
   }
 
   async validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }> {
-    return { valid: false };
+    throw new Error("MemStorage.validateAndUseQrToken not implemented — use DatabaseStorage");
   }
 
   async revokeQrToken(token: string): Promise<void> {
-    // No-op for MemStorage
+    throw new Error("MemStorage.revokeQrToken not implemented — use DatabaseStorage");
   }
 
   generateSecureToken(prefix: string = 'qr'): string {
@@ -5707,117 +5706,111 @@ export class MemStorage {
 
   // Tour Listings - stub implementations for MemStorage
   async getTourListing(id: number): Promise<TourListing | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getTourListing not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
-    return [];
+    throw new Error("MemStorage.getTourListings not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
-    return [];
+    throw new Error("MemStorage.getTourListingsByBusiness not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingsByUser(userId: number): Promise<TourListing[]> {
-    return [];
+    throw new Error("MemStorage.getTourListingsByUser not implemented — use DatabaseStorage");
   }
 
   async createTourListing(listing: InsertTourListing): Promise<TourListing> {
-    return {} as TourListing;
+    throw new Error("MemStorage.createTourListing not implemented — use DatabaseStorage");
   }
 
   async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
-    return {} as TourListing;
+    throw new Error("MemStorage.updateTourListing not implemented — use DatabaseStorage");
   }
 
   async deleteTourListing(id: number): Promise<void> {
+    throw new Error("MemStorage.deleteTourListing not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
-    return [];
+    throw new Error("MemStorage.getTourListingReviews not implemented — use DatabaseStorage");
   }
 
   async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
-    return {} as TourListingReview;
+    throw new Error("MemStorage.createTourListingReview not implemented — use DatabaseStorage");
   }
 
   async getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getOrderDelivery not implemented — use DatabaseStorage");
   }
 
   async getOrderDeliveryById(id: number): Promise<OrderDelivery | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getOrderDeliveryById not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]> {
-    return [];
+    throw new Error("MemStorage.getDeliveryOrdersByBusiness not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
-    return [];
+    throw new Error("MemStorage.getDeliveryOrdersByDriver not implemented — use DatabaseStorage");
   }
 
   async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.createOrderDelivery not implemented — use DatabaseStorage");
   }
 
   async updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.updateOrderDelivery not implemented — use DatabaseStorage");
   }
 
   async assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.assignDeliveryDriver not implemented — use DatabaseStorage");
   }
 
   async updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.updateDeliveryStatus not implemented — use DatabaseStorage");
   }
 
   async setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.setDeliveryPickupQr not implemented — use DatabaseStorage");
   }
 
   async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    return {} as OrderDelivery;
+    throw new Error("MemStorage.setDeliveryDropoffQr not implemented — use DatabaseStorage");
   }
 
   async getWalletTransactionByDescription(_userId: number, _searchText: string): Promise<any | null> {
-    return null;
+    throw new Error("MemStorage.getWalletTransactionByDescription not implemented — use DatabaseStorage");
   }
 
   async updateWalletTransactionBalance(_id: number, _balanceBefore: string, _balanceAfter: string): Promise<any> {
-    return null;
+    throw new Error("MemStorage.updateWalletTransactionBalance not implemented — use DatabaseStorage");
   }
 
-  // MemStorage stub - DatabaseStorage has real implementation
   async getUsersWithAutoTopUpDue(_dayOfMonth: number): Promise<any[]> {
-    return [];
+    throw new Error("MemStorage.getUsersWithAutoTopUpDue not implemented — use DatabaseStorage");
   }
 
   // Knowledge Base stubs - DatabaseStorage has real implementation
   async getKnowledgeBaseArticle(_id: number): Promise<KnowledgeBaseArticle | undefined> {
-    return undefined;
+    throw new Error("MemStorage.getKnowledgeBaseArticle not implemented — use DatabaseStorage");
   }
   async getKnowledgeBaseArticles(_category?: string, _publishedOnly?: boolean): Promise<KnowledgeBaseArticle[]> {
-    return [];
+    throw new Error("MemStorage.getKnowledgeBaseArticles not implemented — use DatabaseStorage");
   }
   async searchKnowledgeBase(_searchTerm: string): Promise<KnowledgeBaseArticle[]> {
-    return [];
+    throw new Error("MemStorage.searchKnowledgeBase not implemented — use DatabaseStorage");
   }
   async createKnowledgeBaseArticle(_article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle> {
-    throw new Error("Not implemented in MemStorage");
+    throw new Error("MemStorage.createKnowledgeBaseArticle not implemented — use DatabaseStorage");
   }
   async updateKnowledgeBaseArticle(_id: number, _data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle> {
-    throw new Error("Not implemented in MemStorage");
+    throw new Error("MemStorage.updateKnowledgeBaseArticle not implemented — use DatabaseStorage");
   }
   async deleteKnowledgeBaseArticle(_id: number): Promise<void> {
-    return;
+    throw new Error("MemStorage.deleteKnowledgeBaseArticle not implemented — use DatabaseStorage");
   }
 
   async getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined> {
@@ -5829,17 +5822,17 @@ export class MemStorage {
     return this.getFavoritesByUser(userId);
   }
 
-  async createPosReturn(_data: InsertPosReturn): Promise<PosReturn> { throw new Error("Not implemented"); }
-  async getPosReturnsByBusiness(_businessId: number): Promise<PosReturn[]> { return []; }
-  async getPosReturn(_id: number): Promise<PosReturn | undefined> { return undefined; }
-  async createPurchaseOrder(_data: InsertPurchaseOrder): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
-  async getPurchaseOrdersByBusiness(_businessId: number): Promise<PurchaseOrder[]> { return []; }
-  async getPurchaseOrder(_id: number): Promise<PurchaseOrder | undefined> { return undefined; }
-  async updatePurchaseOrder(_id: number, _data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
-  async createPurchaseOrderItem(_data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> { throw new Error("Not implemented"); }
-  async getPurchaseOrderItems(_poId: number): Promise<PurchaseOrderItem[]> { return []; }
-  async updatePurchaseOrderItem(_id: number, _data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> { throw new Error("Not implemented"); }
-  async receivePurchaseOrder(_poId: number, _receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> { throw new Error("Not implemented"); }
+  async createPosReturn(_data: InsertPosReturn): Promise<PosReturn> { throw new Error("MemStorage.createPosReturn not implemented — use DatabaseStorage"); }
+  async getPosReturnsByBusiness(_businessId: number): Promise<PosReturn[]> { throw new Error("MemStorage.getPosReturnsByBusiness not implemented — use DatabaseStorage"); }
+  async getPosReturn(_id: number): Promise<PosReturn | undefined> { throw new Error("MemStorage.getPosReturn not implemented — use DatabaseStorage"); }
+  async createPurchaseOrder(_data: InsertPurchaseOrder): Promise<PurchaseOrder> { throw new Error("MemStorage.createPurchaseOrder not implemented — use DatabaseStorage"); }
+  async getPurchaseOrdersByBusiness(_businessId: number): Promise<PurchaseOrder[]> { throw new Error("MemStorage.getPurchaseOrdersByBusiness not implemented — use DatabaseStorage"); }
+  async getPurchaseOrder(_id: number): Promise<PurchaseOrder | undefined> { throw new Error("MemStorage.getPurchaseOrder not implemented — use DatabaseStorage"); }
+  async updatePurchaseOrder(_id: number, _data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> { throw new Error("MemStorage.updatePurchaseOrder not implemented — use DatabaseStorage"); }
+  async createPurchaseOrderItem(_data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> { throw new Error("MemStorage.createPurchaseOrderItem not implemented — use DatabaseStorage"); }
+  async getPurchaseOrderItems(_poId: number): Promise<PurchaseOrderItem[]> { throw new Error("MemStorage.getPurchaseOrderItems not implemented — use DatabaseStorage"); }
+  async updatePurchaseOrderItem(_id: number, _data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> { throw new Error("MemStorage.updatePurchaseOrderItem not implemented — use DatabaseStorage"); }
+  async receivePurchaseOrder(_poId: number, _receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> { throw new Error("MemStorage.receivePurchaseOrder not implemented — use DatabaseStorage"); }
 }
 
 import session from "express-session";
@@ -8477,7 +8470,9 @@ export class DatabaseStorage {
       username: users.username,
       fullName: users.fullName,
       profilePicture: users.profilePicture,
-      allowGiftsFromFriends: users.allowGiftsFromFriends
+      allowGiftsFromFriends: users.allowGiftsFromFriends,
+      phoneNumber: users.phoneNumber,
+      email: users.email,
     }).from(users)
       .where(sql`${users.id} IN (${sql.join(friendIds, sql`, `)})`);
   }

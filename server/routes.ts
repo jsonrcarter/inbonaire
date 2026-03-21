@@ -200,7 +200,7 @@ async function seedDatabase() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  initializeAdCampaigns();
+  await initializeAdCampaigns();
 
   // Request timing middleware — records real response time for system metrics
   app.use((req, _res, next) => {
