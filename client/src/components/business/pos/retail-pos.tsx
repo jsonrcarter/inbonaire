@@ -68,13 +68,15 @@ import {
   Wifi,
   KeyRound,
   ClipboardList,
-  Monitor
+  Monitor,
+  DoorOpen
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -165,6 +167,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
+  const [lastReceiptData, setLastReceiptData] = useState<any>(null);
   const [barcodeInput, setBarcodeInput] = useState("");
   const [showWeightDialog, setShowWeightDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<RetailProduct | null>(null);
@@ -340,6 +343,17 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     },
     onSuccess: async (response) => {
       const order = await response.json();
+      setLastReceiptData({
+        items: cart.map(item => ({
+          name: item.name, quantity: item.quantity, price: item.price,
+          isWeighted: item.isWeighted, weight: item.weight, unit: item.unit, unitPrice: item.unitPrice,
+        })),
+        subtotal, tax, taxRate: taxRateValue, discount: discountAmount > 0 ? discountAmount : undefined,
+        total, paymentMethod,
+        amountReceived: paymentMethod === 'cash' ? parseFloat(amountReceived) : undefined,
+        change: paymentMethod === 'cash' ? change : undefined,
+        customerName: customerName || undefined,
+      });
       setLastOrder(order);
       setShowCheckout(false);
       setShowReceipt(true);
@@ -411,7 +425,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && barcodeInput) {
-      const product = products.find(p => p.barcode === barcodeInput);
+      const product = products.find(p =>
+        p.barcode === barcodeInput ||
+        p.sku.toLowerCase() === barcodeInput.toLowerCase()
+      );
       if (product) {
         if (product.stock <= 0) {
           toast({ title: t('pos.productOutOfStock', 'Product out of stock'), variant: "destructive" });
@@ -423,6 +440,40 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         toast({ title: t('pos.productNotFound', 'Product not found'), variant: "destructive" });
       }
       setBarcodeInput("");
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (!lastOrder || !lastReceiptData) {
+      window.print();
+      return;
+    }
+    printFormattedReceipt({
+      businessName: business?.name || 'Business',
+      orderId: lastOrder.id || lastOrder.offlineId,
+      items: lastReceiptData.items,
+      subtotal: lastReceiptData.subtotal,
+      tax: lastReceiptData.tax,
+      taxRate: lastReceiptData.taxRate,
+      discount: lastReceiptData.discount,
+      total: parseFloat(lastOrder.totalAmount) || lastReceiptData.total,
+      paymentMethod: lastReceiptData.paymentMethod,
+      amountReceived: lastReceiptData.amountReceived,
+      change: lastReceiptData.change,
+      customerName: lastReceiptData.customerName,
+    });
+  };
+
+  const handleOpenCashDrawer = async () => {
+    const result = await openCashDrawer();
+    if (result.success) {
+      toast({ title: t('pos.cashDrawerOpened', 'Cash drawer opened') });
+    } else {
+      toast({
+        title: t('pos.cashDrawerFailed', 'Could not open cash drawer'),
+        description: result.error,
+        variant: "destructive"
+      });
     }
   };
 
@@ -568,6 +619,17 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     };
     if (!isOnline) {
       const { offlineOrder } = queueOfflineOrder(orderData);
+      setLastReceiptData({
+        items: cart.map(item => ({
+          name: item.name, quantity: item.quantity, price: item.price,
+          isWeighted: item.isWeighted, weight: item.weight, unit: item.unit, unitPrice: item.unitPrice,
+        })),
+        subtotal, tax, taxRate: taxRateValue, discount: discountAmount > 0 ? discountAmount : undefined,
+        total, paymentMethod: 'cash',
+        amountReceived: parseFloat(amountReceived) || undefined,
+        change: change > 0 ? change : undefined,
+        customerName: customerName || undefined,
+      });
       setLastOrder(offlineOrder);
       setShowCheckout(false);
       setShowReceipt(true);
@@ -760,6 +822,15 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               {t('pos.focusScanner', 'Focus Scanner')}
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleOpenCashDrawer}
+            title={t('pos.openCashDrawer', 'Open Cash Drawer')}
+          >
+            <DoorOpen className="h-4 w-4 mr-2" />
+            {t('pos.openDrawer', 'Open Drawer')}
+          </Button>
         </div>
       </Card>
 
@@ -1298,7 +1369,30 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             </div>
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleOpenCashDrawer} className="flex items-center gap-2">
+              <DoorOpen className="h-4 w-4" />
+              {t('pos.openDrawer', 'Open Drawer')}
+            </Button>
+            <Button variant="outline" onClick={() => {
+              if (lastReturn) {
+                printFormattedReceipt({
+                  businessName: business?.name || 'Business',
+                  orderId: `RTN-${lastReturn.returnNumber || lastReturn.id}`,
+                  items: (lastReturn.items || []).map((item: any) => ({
+                    name: item.name,
+                    quantity: item.quantity || 1,
+                    price: -(parseFloat(item.price) || 0),
+                  })),
+                  subtotal: -calculateReturnTotal(),
+                  tax: 0,
+                  taxRate: 0,
+                  total: -calculateReturnTotal(),
+                  paymentMethod: 'InWallet Credit',
+                });
+              } else {
+                window.print();
+              }
+            }} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               Print
             </Button>
@@ -1494,7 +1588,11 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             </div>
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleOpenCashDrawer} className="flex items-center gap-2">
+              <DoorOpen className="h-4 w-4" />
+              {t('pos.openDrawer', 'Open Drawer')}
+            </Button>
+            <Button variant="outline" onClick={handlePrintReceipt} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               {t('pos.print', 'Print')}
             </Button>

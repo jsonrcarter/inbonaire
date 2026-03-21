@@ -43,13 +43,16 @@ import {
   List,
   Printer,
   CheckCircle,
-  X
+  X,
+  Barcode,
+  DoorOpen
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
 import { Monitor } from "lucide-react";
+import { printFormattedReceipt, openCashDrawer, isWebSerialSupported } from "@/lib/pos-hardware";
 
 interface POSSystemProps {
   businessAccount: any;
@@ -78,6 +81,7 @@ interface POSItem {
 export function POSSystem({ businessAccount, business, businessType }: POSSystemProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -87,6 +91,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   const [amountReceived, setAmountReceived] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
+  const [lastReceiptData, setLastReceiptData] = useState<any>(null);
 
   const { broadcast, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
 
@@ -107,6 +112,16 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
     },
     onSuccess: async (response) => {
       const order = await response.json();
+      setLastReceiptData({
+        items: cart.map(item => ({ name: item.name, quantity: item.quantity, price: item.price })),
+        subtotal,
+        tax,
+        taxRate,
+        total,
+        paymentMethod,
+        amountReceived: paymentMethod === 'cash' ? parseFloat(amountReceived) : undefined,
+        change: paymentMethod === 'cash' ? change : undefined,
+      });
       setLastOrder(order);
       setShowCheckout(false);
       setShowReceipt(true);
@@ -227,8 +242,53 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
     createOrderMutation.mutate(orderData);
   };
 
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && searchTerm.trim()) {
+      const match = items.find(item =>
+        item.name.toLowerCase() === searchTerm.toLowerCase()
+      );
+      if (match) {
+        addToCart(match);
+        setSearchTerm("");
+        toast({ title: `Added ${match.name}` });
+      } else if (filteredItems.length === 1) {
+        addToCart(filteredItems[0]);
+        setSearchTerm("");
+        toast({ title: `Added ${filteredItems[0].name}` });
+      }
+    }
+  };
+
   const printReceipt = () => {
-    window.print();
+    if (!lastOrder || !lastReceiptData) {
+      window.print();
+      return;
+    }
+    printFormattedReceipt({
+      businessName: business?.name || 'Business',
+      orderId: lastOrder.id,
+      items: lastReceiptData.items,
+      subtotal: lastReceiptData.subtotal,
+      tax: lastReceiptData.tax,
+      taxRate: lastReceiptData.taxRate,
+      total: parseFloat(lastOrder.totalAmount) || lastReceiptData.total,
+      paymentMethod: lastReceiptData.paymentMethod,
+      amountReceived: lastReceiptData.amountReceived,
+      change: lastReceiptData.change,
+    });
+  };
+
+  const handleOpenCashDrawer = async () => {
+    const result = await openCashDrawer();
+    if (result.success) {
+      toast({ title: t('pos.cashDrawerOpened', 'Cash drawer opened') });
+    } else {
+      toast({
+        title: t('pos.cashDrawerFailed', 'Could not open cash drawer'),
+        description: result.error,
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -271,12 +331,22 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder={t('pos.searchItems', 'Search items...')}
+                  ref={searchInputRef}
+                  placeholder={t('pos.searchOrScan', 'Search or scan barcode...')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
                   className="pl-9"
                 />
               </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleOpenCashDrawer}
+                title={t('pos.openCashDrawer', 'Open Cash Drawer')}
+              >
+                <DoorOpen className="h-4 w-4" />
+              </Button>
             </div>
             <ScrollArea className="w-full whitespace-nowrap mt-2">
               <div className="flex gap-2">
@@ -545,6 +615,10 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
             </div>
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={handleOpenCashDrawer} className="flex items-center gap-2">
+              <DoorOpen className="h-4 w-4" />
+              {t('pos.openDrawer', 'Open Drawer')}
+            </Button>
             <Button variant="outline" onClick={printReceipt} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               {t("business.dashboard.pos.printReceipt")}
