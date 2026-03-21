@@ -1,4 +1,5 @@
 import type { Express, Request } from "express";
+import { uploadLimiter } from './rate-limit';
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
@@ -5311,7 +5312,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.post("/api/vibes/:albumId/photos", vibesUpload.single('photo'), async (req, res) => {
+  app.post("/api/vibes/:albumId/photos", uploadLimiter, vibesUpload.single('photo'), async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload photos" });
     }
@@ -10955,7 +10956,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // Get challenge leaderboard — top 10 participants per challenge or overall
   // Profile picture upload endpoint
-  app.post("/api/user/profile-picture", async (req, res) => {
+  app.post("/api/user/profile-picture", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to update your profile picture" });
     }
@@ -10999,7 +11000,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // ===== PROFILE IMAGE UPLOAD (for ProfileView component) =====
   // This endpoint handles profile picture and banner image uploads from the My Profile tab
-  app.post("/api/upload/profile-image", async (req, res) => {
+  app.post("/api/upload/profile-image", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload images" });
     }
@@ -11052,7 +11053,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // - menu-item: BUSINESS, MANAGER, ADMIN, SUPERADMIN (restaurant/retail businesses only)
   // - event-image: BUSINESS, EVENT_ORGANIZER, ADMIN, SUPERADMIN
   // - deal-image: BUSINESS with active subscription, ADMIN, SUPERADMIN
-  app.post("/api/upload/:type", async (req, res) => {
+  app.post("/api/upload/:type", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload files" });
     }
@@ -11239,7 +11240,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // ===== GALLERY UPLOAD — appends to business galleryImages array =====
-  app.post("/api/upload/gallery", async (req, res) => {
+  app.post("/api/upload/gallery", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload gallery photos" });
     }
@@ -11566,6 +11567,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   app.post('/api/business/:businessId/inventory/:itemId/photo',
     authMiddleware,
+    uploadLimiter,
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
     inventoryPhotoUpload.single('photo'),
     async (req, res) => {

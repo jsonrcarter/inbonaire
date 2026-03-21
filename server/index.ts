@@ -7,9 +7,9 @@ import firestoreRoutes from './firestore/routes';
 import uploadRoutes from './routes/upload';
 import { startBillingJobs } from './billing-jobs';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import { sanitizeMiddleware } from './sanitize';
 import { logger } from './logger';
+import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
 
 let isShuttingDown = false;
 
@@ -65,36 +65,13 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// Rate limiting
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20,
-  message: { error: 'Too many attempts, please try again in 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const apiLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000,
-  max: 200,
-  message: { error: 'Too many requests, please slow down.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => req.path.startsWith('/api/firestore'),
-});
-
-const paymentLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000,
-  max: 10,
-  message: { error: 'Too many payment requests, please try again shortly.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
+// Rate limiting — sliding window counters (in-memory, no Redis needed)
 app.use('/api/login', authLimiter);
 app.use('/api/register', authLimiter);
 app.use('/api/forgot-password', authLimiter);
 app.use('/api/reset-password', authLimiter);
+app.use('/api/auth/social-verify', authLimiter);
+app.use('/api/business-auth/verify', authLimiter);
 app.use('/api/wallet/top-up', paymentLimiter);
 app.use('/api/wallet/withdraw', paymentLimiter);
 app.use('/api/wallet/transfer', paymentLimiter);
@@ -189,6 +166,7 @@ app.use((req, res, next) => {
   app.use('/api/firestore', firestoreRoutes);
 
   // File upload routes
+  app.use('/api/upload', uploadLimiter);
   app.use('/api', uploadRoutes);
 
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
