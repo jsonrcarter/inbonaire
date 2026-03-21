@@ -67,6 +67,7 @@ export function ProfileView({
   // Edit states
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
   const [showPhotoDialog, setShowPhotoDialog] = React.useState(false);
+  const [showBannerDialog, setShowBannerDialog] = React.useState(false);
   
   // Form values
   const [editDisplayName, setEditDisplayName] = React.useState(displayName || "");
@@ -103,6 +104,16 @@ export function ProfileView({
     onProfileUpdate?.();
   };
 
+  const handleBannerPhotoSave = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `banner-images/${userId}-${Date.now()}.${ext}`;
+    const url = await uploadToFirebase(file, fileName);
+    await apiRequest("PATCH", "/api/user/profile", { bannerImage: url });
+    queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+    toast({ title: "Banner updated" });
+    onProfileUpdate?.();
+  };
+
   const handleSaveProfile = () => {
     updateProfileMutation.mutate({ 
       displayName: editDisplayName.trim(),
@@ -130,7 +141,16 @@ export function ProfileView({
         ) : (
           <div className="w-full h-full bg-gradient-to-r from-blue-500 to-purple-600" />
         )}
-        
+        {isOwner && (
+          <button
+            onClick={() => setShowBannerDialog(true)}
+            className="absolute bottom-2 right-2 p-2 bg-primary text-primary-foreground rounded-full shadow-md hover:bg-primary/90 transition-colors"
+            data-testid="button-edit-banner"
+            aria-label="Change banner image"
+          >
+            <Camera className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Profile Photo & Info Section */}
@@ -312,6 +332,16 @@ export function ProfileView({
         currentImageUrl={profilePicture}
         aspectHint="profile"
         onSave={handleProfilePhotoSave}
+      />
+
+      <ImageUploadDialog
+        open={showBannerDialog}
+        onOpenChange={setShowBannerDialog}
+        title="Change Banner Image"
+        description="Upload a banner image for your profile"
+        currentImageUrl={bannerImage}
+        aspectHint="banner"
+        onSave={handleBannerPhotoSave}
       />
     </div>
   );
