@@ -1111,6 +1111,17 @@ export class MemStorage {
   private rentalListings: Map<number, RentalListing>;
   private rentalBookings: Map<number, RentalBooking>;
 
+  private tradingItemsMap: Map<number, TradingItem>;
+  private qrTokensMap: Map<number, QrToken>;
+  private tourListingsMap: Map<number, TourListing>;
+  private tourListingReviewsMap: Map<number, TourListingReview>;
+  private orderDeliveriesMap: Map<number, OrderDelivery>;
+  private knowledgeBaseArticlesMap: Map<number, KnowledgeBaseArticle>;
+  private posReturnsMap: Map<number, PosReturn>;
+  private purchaseOrdersMap: Map<number, PurchaseOrder>;
+  private purchaseOrderItemsMap: Map<number, PurchaseOrderItem>;
+  private walletTransactionsMap: Map<number, any>;
+
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -1185,6 +1196,17 @@ export class MemStorage {
   private happyHourListingCurrentId: number;
   private rentalListingCurrentId: number;
   private rentalBookingCurrentId: number;
+
+  private tradingItemCurrentId: number;
+  private qrTokenCurrentId: number;
+  private tourListingCurrentId: number;
+  private tourListingReviewCurrentId: number;
+  private orderDeliveryCurrentId: number;
+  private knowledgeBaseArticleCurrentId: number;
+  private posReturnCurrentId: number;
+  private purchaseOrderCurrentId: number;
+  private purchaseOrderItemCurrentId: number;
+  private walletTransactionCurrentId: number;
 
   constructor() {
     // Use PostgreSQL for persistent session storage
@@ -1349,6 +1371,28 @@ export class MemStorage {
     this.rentalListingCurrentId = 1;
     this.rentalBookingCurrentId = 1;
 
+    this.tradingItemsMap = new Map();
+    this.qrTokensMap = new Map();
+    this.tourListingsMap = new Map();
+    this.tourListingReviewsMap = new Map();
+    this.orderDeliveriesMap = new Map();
+    this.knowledgeBaseArticlesMap = new Map();
+    this.posReturnsMap = new Map();
+    this.purchaseOrdersMap = new Map();
+    this.purchaseOrderItemsMap = new Map();
+    this.walletTransactionsMap = new Map();
+
+    this.tradingItemCurrentId = 1;
+    this.qrTokenCurrentId = 1;
+    this.tourListingCurrentId = 1;
+    this.tourListingReviewCurrentId = 1;
+    this.orderDeliveryCurrentId = 1;
+    this.knowledgeBaseArticleCurrentId = 1;
+    this.posReturnCurrentId = 1;
+    this.purchaseOrderCurrentId = 1;
+    this.purchaseOrderItemCurrentId = 1;
+    this.walletTransactionCurrentId = 1;
+
     // Sample initialization with default data will happen in routes.ts
   }
 
@@ -1431,6 +1475,27 @@ export class MemStorage {
     this.financialSummaryCurrentId = 1;
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
+
+    this.tradingItemsMap = new Map();
+    this.qrTokensMap = new Map();
+    this.tourListingsMap = new Map();
+    this.tourListingReviewsMap = new Map();
+    this.orderDeliveriesMap = new Map();
+    this.knowledgeBaseArticlesMap = new Map();
+    this.posReturnsMap = new Map();
+    this.purchaseOrdersMap = new Map();
+    this.purchaseOrderItemsMap = new Map();
+    this.walletTransactionsMap = new Map();
+    this.tradingItemCurrentId = 1;
+    this.qrTokenCurrentId = 1;
+    this.tourListingCurrentId = 1;
+    this.tourListingReviewCurrentId = 1;
+    this.orderDeliveryCurrentId = 1;
+    this.knowledgeBaseArticleCurrentId = 1;
+    this.posReturnCurrentId = 1;
+    this.purchaseOrderCurrentId = 1;
+    this.purchaseOrderItemCurrentId = 1;
+    this.walletTransactionCurrentId = 1;
 
     // Restore the superadmin user
     if (superadmin) {
@@ -5583,58 +5648,113 @@ export class MemStorage {
     return results;
   }
 
-  // Trading Items - stub implementations for MemStorage
+  // Trading Items
   async getTradingItems(userId?: number): Promise<TradingItem[]> {
-    throw new Error("MemStorage.getTradingItems not implemented — use DatabaseStorage");
+    let items = Array.from(this.tradingItemsMap.values());
+    if (userId) items = items.filter(i => i.userId === userId);
+    return items;
   }
 
   async getTradingItem(id: number): Promise<TradingItem | undefined> {
-    throw new Error("MemStorage.getTradingItem not implemented — use DatabaseStorage");
+    return this.tradingItemsMap.get(id);
   }
 
   async createTradingItem(item: InsertTradingItem): Promise<TradingItem> {
-    throw new Error("MemStorage.createTradingItem not implemented — use DatabaseStorage");
+    const id = this.tradingItemCurrentId++;
+    const newItem: TradingItem = {
+      ...item,
+      id,
+      viewCount: 0,
+      interestedParties: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as any;
+    this.tradingItemsMap.set(id, newItem);
+    return newItem;
   }
 
   async updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem> {
-    throw new Error("MemStorage.updateTradingItem not implemented — use DatabaseStorage");
+    const existing = this.tradingItemsMap.get(id);
+    if (!existing) throw new Error("Trading item not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.tradingItemsMap.set(id, updated);
+    return updated;
   }
 
   async deleteTradingItem(id: number): Promise<void> {
-    throw new Error("MemStorage.deleteTradingItem not implemented — use DatabaseStorage");
+    this.tradingItemsMap.delete(id);
   }
 
   async incrementTradingItemViews(id: number): Promise<void> {
-    throw new Error("MemStorage.incrementTradingItemViews not implemented — use DatabaseStorage");
+    const item = this.tradingItemsMap.get(id);
+    if (item) {
+      (item as any).viewCount = ((item as any).viewCount || 0) + 1;
+      this.tradingItemsMap.set(id, item);
+    }
   }
 
   async incrementTradingItemInterest(id: number): Promise<void> {
-    throw new Error("MemStorage.incrementTradingItemInterest not implemented — use DatabaseStorage");
+    const item = this.tradingItemsMap.get(id);
+    if (item) {
+      (item as any).interestedParties = ((item as any).interestedParties || 0) + 1;
+      this.tradingItemsMap.set(id, item);
+    }
   }
 
-  // QR Token - stub implementations for MemStorage
+  // QR Token
   async getQrToken(token: string): Promise<QrToken | undefined> {
-    throw new Error("MemStorage.getQrToken not implemented — use DatabaseStorage");
+    return Array.from(this.qrTokensMap.values()).find(t => t.token === token);
   }
 
   async getQrTokenById(id: number): Promise<QrToken | undefined> {
-    throw new Error("MemStorage.getQrTokenById not implemented — use DatabaseStorage");
+    return this.qrTokensMap.get(id);
   }
 
   async getQrTokenByTypeAndRef(qrType: string, referenceId: number): Promise<QrToken | undefined> {
-    throw new Error("MemStorage.getQrTokenByTypeAndRef not implemented — use DatabaseStorage");
+    return Array.from(this.qrTokensMap.values()).find(
+      t => t.qrType === qrType && t.referenceId === referenceId
+    );
   }
 
   async createQrToken(token: InsertQrToken): Promise<QrToken> {
-    throw new Error("MemStorage.createQrToken not implemented — use DatabaseStorage");
+    const id = this.qrTokenCurrentId++;
+    const newToken: QrToken = {
+      ...token,
+      id,
+      status: 'ACTIVE',
+      usedAt: null,
+      usedByUserId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      expiresAt: token.expiresAt || null,
+    } as any;
+    this.qrTokensMap.set(id, newToken);
+    return newToken;
   }
 
   async validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }> {
-    throw new Error("MemStorage.validateAndUseQrToken not implemented — use DatabaseStorage");
+    const qrToken = Array.from(this.qrTokensMap.values()).find(t => t.token === token);
+    if (!qrToken) return { valid: false, error: "QR code not found" };
+    if (qrToken.status === 'REVOKED') return { valid: false, error: "QR code has been revoked" };
+    if (qrToken.status === 'USED' && qrToken.singleUse) return { valid: false, error: "QR code has already been used" };
+    if (qrToken.status === 'EXPIRED') return { valid: false, error: "QR code has expired" };
+    if (qrToken.expiresAt && new Date() > new Date(qrToken.expiresAt)) {
+      const expired = { ...qrToken, status: 'EXPIRED', updatedAt: new Date() } as any;
+      this.qrTokensMap.set(qrToken.id, expired);
+      return { valid: false, error: "QR code has expired" };
+    }
+
+    const updated = { ...qrToken, status: 'USED', usedAt: new Date(), usedByUserId, updatedAt: new Date() } as any;
+    this.qrTokensMap.set(qrToken.id, updated);
+    return { valid: true, qrToken: updated };
   }
 
   async revokeQrToken(token: string): Promise<void> {
-    throw new Error("MemStorage.revokeQrToken not implemented — use DatabaseStorage");
+    const qrToken = Array.from(this.qrTokensMap.values()).find(t => t.token === token);
+    if (qrToken) {
+      const updated = { ...qrToken, status: 'REVOKED', updatedAt: new Date() } as any;
+      this.qrTokensMap.set(qrToken.id, updated);
+    }
   }
 
   generateSecureToken(prefix: string = 'qr'): string {
@@ -5721,113 +5841,211 @@ export class MemStorage {
     return updated;
   }
 
-  // Tour Listings - stub implementations for MemStorage
+  // Tour Listings
   async getTourListing(id: number): Promise<TourListing | undefined> {
-    throw new Error("MemStorage.getTourListing not implemented — use DatabaseStorage");
+    return this.tourListingsMap.get(id);
   }
 
   async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
-    throw new Error("MemStorage.getTourListings not implemented — use DatabaseStorage");
+    let listings = Array.from(this.tourListingsMap.values());
+    if (activeOnly) listings = listings.filter(l => (l as any).isActive !== false);
+    return listings;
   }
 
   async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
-    throw new Error("MemStorage.getTourListingsByBusiness not implemented — use DatabaseStorage");
+    return Array.from(this.tourListingsMap.values()).filter(l => l.businessId === businessId);
   }
 
   async getTourListingsByUser(userId: number): Promise<TourListing[]> {
-    throw new Error("MemStorage.getTourListingsByUser not implemented — use DatabaseStorage");
+    return Array.from(this.tourListingsMap.values()).filter(l => (l as any).userId === userId);
   }
 
   async createTourListing(listing: InsertTourListing): Promise<TourListing> {
-    throw new Error("MemStorage.createTourListing not implemented — use DatabaseStorage");
+    const id = this.tourListingCurrentId++;
+    const newListing: TourListing = {
+      ...listing,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as any;
+    this.tourListingsMap.set(id, newListing);
+    return newListing;
   }
 
   async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
-    throw new Error("MemStorage.updateTourListing not implemented — use DatabaseStorage");
+    const existing = this.tourListingsMap.get(id);
+    if (!existing) throw new Error("Tour listing not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.tourListingsMap.set(id, updated);
+    return updated;
   }
 
   async deleteTourListing(id: number): Promise<void> {
-    throw new Error("MemStorage.deleteTourListing not implemented — use DatabaseStorage");
+    this.tourListingsMap.delete(id);
   }
 
   async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
-    throw new Error("MemStorage.getTourListingReviews not implemented — use DatabaseStorage");
+    return Array.from(this.tourListingReviewsMap.values()).filter(r => r.tourListingId === tourListingId);
   }
 
   async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
-    throw new Error("MemStorage.createTourListingReview not implemented — use DatabaseStorage");
+    const id = this.tourListingReviewCurrentId++;
+    const newReview: TourListingReview = {
+      ...review,
+      id,
+      createdAt: new Date(),
+    } as any;
+    this.tourListingReviewsMap.set(id, newReview);
+    return newReview;
   }
 
+  // Order Deliveries
   async getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined> {
-    throw new Error("MemStorage.getOrderDelivery not implemented — use DatabaseStorage");
+    return Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
   }
 
   async getOrderDeliveryById(id: number): Promise<OrderDelivery | undefined> {
-    throw new Error("MemStorage.getOrderDeliveryById not implemented — use DatabaseStorage");
+    return this.orderDeliveriesMap.get(id);
   }
 
   async getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]> {
-    throw new Error("MemStorage.getDeliveryOrdersByBusiness not implemented — use DatabaseStorage");
+    return Array.from(this.orderDeliveriesMap.values()).filter(d => d.businessId === businessId);
   }
 
   async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
-    throw new Error("MemStorage.getDeliveryOrdersByDriver not implemented — use DatabaseStorage");
+    return Array.from(this.orderDeliveriesMap.values()).filter(d => (d as any).driverId === driverId);
   }
 
   async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
-    throw new Error("MemStorage.createOrderDelivery not implemented — use DatabaseStorage");
+    const id = this.orderDeliveryCurrentId++;
+    const newDelivery: OrderDelivery = {
+      ...delivery,
+      id,
+      deliveryStatus: (delivery as any).deliveryStatus || 'PENDING',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as any;
+    this.orderDeliveriesMap.set(id, newDelivery);
+    return newDelivery;
   }
 
   async updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery> {
-    throw new Error("MemStorage.updateOrderDelivery not implemented — use DatabaseStorage");
+    const existing = Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
+    if (!existing) throw new Error("Order delivery not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.orderDeliveriesMap.set(existing.id, updated);
+    return updated;
   }
 
   async assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery> {
-    throw new Error("MemStorage.assignDeliveryDriver not implemented — use DatabaseStorage");
+    const existing = Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
+    if (!existing) throw new Error("Order delivery not found");
+    const updated = { ...existing, driverId, driverUserId, driverAssignedAt: new Date(), updatedAt: new Date() } as any;
+    this.orderDeliveriesMap.set(existing.id, updated);
+    return updated;
   }
 
   async updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery> {
-    throw new Error("MemStorage.updateDeliveryStatus not implemented — use DatabaseStorage");
+    const existing = Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
+    if (!existing) throw new Error("Order delivery not found");
+    const updateData: any = { ...existing, deliveryStatus: status, updatedAt: new Date() };
+    if (status === 'OUT_FOR_DELIVERY' || status === 'PICKED_UP') {
+      updateData.pickedUpAt = timestamp || new Date();
+    } else if (status === 'DELIVERED') {
+      updateData.deliveredAt = timestamp || new Date();
+    }
+    this.orderDeliveriesMap.set(existing.id, updateData);
+    return updateData;
   }
 
   async setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    throw new Error("MemStorage.setDeliveryPickupQr not implemented — use DatabaseStorage");
+    const existing = Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
+    if (!existing) throw new Error("Order delivery not found");
+    const updated = { ...existing, pickupQrTokenId: qrTokenId, updatedAt: new Date() } as any;
+    this.orderDeliveriesMap.set(existing.id, updated);
+    return updated;
   }
 
   async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
-    throw new Error("MemStorage.setDeliveryDropoffQr not implemented — use DatabaseStorage");
+    const existing = Array.from(this.orderDeliveriesMap.values()).find(d => d.orderId === orderId);
+    if (!existing) throw new Error("Order delivery not found");
+    const updated = { ...existing, dropoffQrTokenId: qrTokenId, updatedAt: new Date() } as any;
+    this.orderDeliveriesMap.set(existing.id, updated);
+    return updated;
   }
 
-  async getWalletTransactionByDescription(_userId: number, _searchText: string): Promise<any | null> {
-    throw new Error("MemStorage.getWalletTransactionByDescription not implemented — use DatabaseStorage");
+  // Wallet Transaction helpers
+  async getWalletTransactionByDescription(userId: number, searchText: string): Promise<any | null> {
+    return Array.from(this.walletTransactionsMap.values()).find(
+      t => t.userId === userId && t.description && t.description.includes(searchText)
+    ) || null;
   }
 
-  async updateWalletTransactionBalance(_id: number, _balanceBefore: string, _balanceAfter: string): Promise<any> {
-    throw new Error("MemStorage.updateWalletTransactionBalance not implemented — use DatabaseStorage");
+  async updateWalletTransactionBalance(id: number, balanceBefore: string, balanceAfter: string): Promise<any> {
+    const existing = this.walletTransactionsMap.get(id);
+    if (!existing) throw new Error("Wallet transaction not found");
+    const updated = { ...existing, balanceBefore, balanceAfter };
+    this.walletTransactionsMap.set(id, updated);
+    return updated;
   }
 
-  async getUsersWithAutoTopUpDue(_dayOfMonth: number): Promise<any[]> {
-    throw new Error("MemStorage.getUsersWithAutoTopUpDue not implemented — use DatabaseStorage");
+  async getUsersWithAutoTopUpDue(dayOfMonth: number): Promise<any[]> {
+    return Array.from(this.users.values()).filter(
+      u => (u as any).autoTopUpEnabled === true && (u as any).autoTopUpDay === dayOfMonth
+    );
   }
 
-  // Knowledge Base stubs - DatabaseStorage has real implementation
-  async getKnowledgeBaseArticle(_id: number): Promise<KnowledgeBaseArticle | undefined> {
-    throw new Error("MemStorage.getKnowledgeBaseArticle not implemented — use DatabaseStorage");
+  // Knowledge Base
+  async getKnowledgeBaseArticle(id: number): Promise<KnowledgeBaseArticle | undefined> {
+    return this.knowledgeBaseArticlesMap.get(id);
   }
-  async getKnowledgeBaseArticles(_category?: string, _publishedOnly?: boolean): Promise<KnowledgeBaseArticle[]> {
-    throw new Error("MemStorage.getKnowledgeBaseArticles not implemented — use DatabaseStorage");
+
+  async getKnowledgeBaseArticles(category?: string, publishedOnly?: boolean): Promise<KnowledgeBaseArticle[]> {
+    let articles = Array.from(this.knowledgeBaseArticlesMap.values());
+    if (category) articles = articles.filter(a => (a as any).category === category);
+    if (publishedOnly) articles = articles.filter(a => (a as any).published === true || (a as any).isPublished === true);
+    return articles;
   }
-  async searchKnowledgeBase(_searchTerm: string): Promise<KnowledgeBaseArticle[]> {
-    throw new Error("MemStorage.searchKnowledgeBase not implemented — use DatabaseStorage");
+
+  async searchKnowledgeBase(searchTerm: string): Promise<KnowledgeBaseArticle[]> {
+    const term = searchTerm.toLowerCase();
+    return Array.from(this.knowledgeBaseArticlesMap.values()).filter(a => {
+      const title = ((a as any).title || '').toLowerCase();
+      const content = ((a as any).content || '').toLowerCase();
+      return title.includes(term) || content.includes(term);
+    });
   }
-  async createKnowledgeBaseArticle(_article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle> {
-    throw new Error("MemStorage.createKnowledgeBaseArticle not implemented — use DatabaseStorage");
+
+  async createKnowledgeBaseArticle(article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle> {
+    const id = this.knowledgeBaseArticleCurrentId++;
+    const newArticle: KnowledgeBaseArticle = {
+      ...article,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as any;
+    this.knowledgeBaseArticlesMap.set(id, newArticle);
+    return newArticle;
   }
-  async updateKnowledgeBaseArticle(_id: number, _data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle> {
-    throw new Error("MemStorage.updateKnowledgeBaseArticle not implemented — use DatabaseStorage");
+
+  async updateKnowledgeBaseArticle(id: number, data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle> {
+    const existing = this.knowledgeBaseArticlesMap.get(id);
+    if (!existing) throw new Error("Knowledge base article not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.knowledgeBaseArticlesMap.set(id, updated);
+    return updated;
   }
-  async deleteKnowledgeBaseArticle(_id: number): Promise<void> {
-    throw new Error("MemStorage.deleteKnowledgeBaseArticle not implemented — use DatabaseStorage");
+
+  async deleteKnowledgeBaseArticle(id: number): Promise<void> {
+    this.knowledgeBaseArticlesMap.delete(id);
+  }
+
+  async incrementArticleViewCount(id: number): Promise<void> {
+    const article = this.knowledgeBaseArticlesMap.get(id);
+    if (article) {
+      const updated = { ...article, viewCount: ((article as any).viewCount || 0) + 1 } as any;
+      this.knowledgeBaseArticlesMap.set(id, updated);
+    }
   }
 
   async getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined> {
@@ -5839,18 +6057,91 @@ export class MemStorage {
     return this.getFavoritesByUser(userId);
   }
 
-  async createPosReturn(_data: InsertPosReturn): Promise<PosReturn> { throw new Error("MemStorage.createPosReturn not implemented — use DatabaseStorage"); }
-  async getPosReturnsByBusiness(_businessId: number): Promise<PosReturn[]> { throw new Error("MemStorage.getPosReturnsByBusiness not implemented — use DatabaseStorage"); }
-  async getPosReturnsByOrderId(_originalOrderId: number): Promise<PosReturn[]> { throw new Error("MemStorage.getPosReturnsByOrderId not implemented — use DatabaseStorage"); }
-  async getPosReturn(_id: number): Promise<PosReturn | undefined> { throw new Error("MemStorage.getPosReturn not implemented — use DatabaseStorage"); }
-  async createPurchaseOrder(_data: InsertPurchaseOrder): Promise<PurchaseOrder> { throw new Error("MemStorage.createPurchaseOrder not implemented — use DatabaseStorage"); }
-  async getPurchaseOrdersByBusiness(_businessId: number): Promise<PurchaseOrder[]> { throw new Error("MemStorage.getPurchaseOrdersByBusiness not implemented — use DatabaseStorage"); }
-  async getPurchaseOrder(_id: number): Promise<PurchaseOrder | undefined> { throw new Error("MemStorage.getPurchaseOrder not implemented — use DatabaseStorage"); }
-  async updatePurchaseOrder(_id: number, _data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> { throw new Error("MemStorage.updatePurchaseOrder not implemented — use DatabaseStorage"); }
-  async createPurchaseOrderItem(_data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> { throw new Error("MemStorage.createPurchaseOrderItem not implemented — use DatabaseStorage"); }
-  async getPurchaseOrderItems(_poId: number): Promise<PurchaseOrderItem[]> { throw new Error("MemStorage.getPurchaseOrderItems not implemented — use DatabaseStorage"); }
-  async updatePurchaseOrderItem(_id: number, _data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> { throw new Error("MemStorage.updatePurchaseOrderItem not implemented — use DatabaseStorage"); }
-  async receivePurchaseOrder(_poId: number, _receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> { throw new Error("MemStorage.receivePurchaseOrder not implemented — use DatabaseStorage"); }
+  async createPosReturn(data: InsertPosReturn): Promise<PosReturn> {
+    const id = this.posReturnCurrentId++;
+    const newReturn: PosReturn = { ...data, id, createdAt: new Date() } as any;
+    this.posReturnsMap.set(id, newReturn);
+    return newReturn;
+  }
+
+  async getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]> {
+    return Array.from(this.posReturnsMap.values()).filter(r => (r as any).businessId === businessId);
+  }
+
+  async getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]> {
+    return Array.from(this.posReturnsMap.values()).filter(r => (r as any).originalOrderId === originalOrderId);
+  }
+
+  async getPosReturn(id: number): Promise<PosReturn | undefined> {
+    return this.posReturnsMap.get(id);
+  }
+
+  async createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder> {
+    const id = this.purchaseOrderCurrentId++;
+    const newPO: PurchaseOrder = { ...data, id, createdAt: new Date(), updatedAt: new Date() } as any;
+    this.purchaseOrdersMap.set(id, newPO);
+    return newPO;
+  }
+
+  async getPurchaseOrdersByBusiness(businessId: number): Promise<PurchaseOrder[]> {
+    return Array.from(this.purchaseOrdersMap.values()).filter(po => (po as any).businessId === businessId);
+  }
+
+  async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
+    return this.purchaseOrdersMap.get(id);
+  }
+
+  async updatePurchaseOrder(id: number, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder> {
+    const existing = this.purchaseOrdersMap.get(id);
+    if (!existing) throw new Error("Purchase order not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
+    this.purchaseOrdersMap.set(id, updated);
+    return updated;
+  }
+
+  async createPurchaseOrderItem(data: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> {
+    const id = this.purchaseOrderItemCurrentId++;
+    const newItem: PurchaseOrderItem = { ...data, id, createdAt: new Date() } as any;
+    this.purchaseOrderItemsMap.set(id, newItem);
+    return newItem;
+  }
+
+  async getPurchaseOrderItems(poId: number): Promise<PurchaseOrderItem[]> {
+    return Array.from(this.purchaseOrderItemsMap.values()).filter(item => (item as any).purchaseOrderId === poId);
+  }
+
+  async updatePurchaseOrderItem(id: number, data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> {
+    const existing = this.purchaseOrderItemsMap.get(id);
+    if (!existing) throw new Error("Purchase order item not found");
+    const updated = { ...existing, ...data } as any;
+    this.purchaseOrderItemsMap.set(id, updated);
+    return updated;
+  }
+
+  async receivePurchaseOrder(poId: number, receivedItems: { itemId: number; receivedQty: number }[]): Promise<PurchaseOrder> {
+    const po = this.purchaseOrdersMap.get(poId);
+    if (!po) throw new Error("Purchase order not found");
+    const poItems = Array.from(this.purchaseOrderItemsMap.values()).filter(
+      item => (item as any).purchaseOrderId === poId
+    );
+    for (const ri of receivedItems) {
+      const item = poItems.find(i => i.id === ri.itemId);
+      if (item) {
+        const updated = { ...item, receivedQuantity: ri.receivedQty } as any;
+        this.purchaseOrderItemsMap.set(ri.itemId, updated);
+      }
+    }
+    const updatedPoItems = Array.from(this.purchaseOrderItemsMap.values()).filter(
+      item => (item as any).purchaseOrderId === poId
+    );
+    const allFullyReceived = updatedPoItems.every(
+      item => ((item as any).receivedQuantity || 0) >= ((item as any).quantity || 0)
+    );
+    const newStatus = allFullyReceived ? 'RECEIVED' : 'PARTIAL';
+    const updatedPO = { ...po, status: newStatus, receivedAt: new Date(), updatedAt: new Date() } as any;
+    this.purchaseOrdersMap.set(poId, updatedPO);
+    return updatedPO;
+  }
 }
 
 import session from "express-session";
