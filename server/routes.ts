@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -5021,25 +5021,64 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
       }
 
-      const createdTickets = [];
+      const event = await storage.getEvent(eventId);
+
+      const createdTickets = await db.transaction(async (tx) => {
+        const txTickets = [];
+        for (let i = 0; i < quantity; i++) {
+          const recipientUserId = giftByIndex.get(i) || null;
+          const ticketOwner = recipientUserId || req.user!.id;
+          const secureToken = storage.generateSecureToken('eve');
+          const ticketNumber = generateTicketNumber();
+
+          const [ticket] = await tx.insert(tickets).values({
+            eventId,
+            userId: ticketOwner,
+            ticketTypeId,
+            ticketType: ticketType.ticketType,
+            price: ticketType.price,
+            status: 'ACTIVE',
+            qrCode: secureToken,
+            ticketNumber,
+            paymentMethod,
+            paymentIntentId,
+            isGift: !!recipientUserId,
+            purchasedAt: new Date(),
+            createdAt: new Date()
+          }).returning();
+
+          await tx.insert(qrTokens).values({
+            token: secureToken,
+            qrType: 'EVENT_TICKET',
+            referenceId: ticket.id,
+            userId: ticketOwner,
+            businessId: event?.businessId || null,
+            singleUse: true,
+            expiresAt: event?.endDate || event?.startDate || null,
+            metadata: {
+              eventName: event?.title || '',
+              ticketType: ticketType.ticketType,
+              ticketNumber: ticket.ticketNumber,
+              attendeeName: ''
+            },
+            status: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+
+          txTickets.push(ticket);
+        }
+
+        await tx.update(eventTicketTypes).set({
+          soldCount: sql`${eventTicketTypes.soldCount} + ${quantity}`
+        }).where(eq(eventTicketTypes.id, ticketTypeId));
+
+        return txTickets;
+      });
+
+      // Send gift notifications outside the transaction
       for (let i = 0; i < quantity; i++) {
         const recipientUserId = giftByIndex.get(i) || null;
-
-        const ticket = await storage.createTicket({
-          eventId,
-          userId: recipientUserId || req.user!.id,
-          ticketTypeId,
-          ticketType: ticketType.ticketType,
-          price: ticketType.price,
-          status: 'ACTIVE',
-          qrCode: generateQRCode(),
-          ticketNumber: generateTicketNumber(),
-          paymentMethod,
-          paymentIntentId,
-          isGift: !!recipientUserId
-        } as any);
-        createdTickets.push(ticket);
-
         if (recipientUserId) {
           try {
             await sendNotificationToUser(recipientUserId, "You received a ticket!", `Someone sent you a ticket for ${ticketType.ticketType} at event ${eventId}.`);
@@ -5048,9 +5087,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
       }
-
-      // Increment sold count
-      await storage.incrementTicketSoldCount(ticketTypeId, quantity);
 
       res.status(201).json({ tickets: createdTickets });
     } catch (error) {
@@ -5151,8 +5187,65 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(400).json({ message: "Ticket has already been gifted" });
       }
 
-      // Gift the ticket
-      const giftedTicket = await storage.giftTicket(ticketId, req.user!.id, receiverId, message);
+      // Gift the ticket and transfer QR token atomically
+      const giftedTicket = await db.transaction(async (tx) => {
+        // Transfer ticket ownership
+        const [updatedTicket] = await tx.update(tickets).set({
+          status: 'GIFTED',
+          isGift: true,
+          senderId: req.user!.id,
+          receiverId,
+          giftMessage: message || null,
+          giftSentAt: new Date(),
+          userId: receiverId
+        }).where(eq(tickets.id, ticketId)).returning();
+
+        const [existingQrToken] = await tx.select().from(qrTokens)
+          .where(and(
+            sql`${qrTokens.qrType} = 'EVENT_TICKET'`,
+            eq(qrTokens.referenceId, ticketId)
+          ))
+          .limit(1);
+
+        const newSecureToken = storage.generateSecureToken('eve');
+        const [event] = updatedTicket.eventId
+          ? await tx.select().from(events).where(eq(events.id, updatedTicket.eventId)).limit(1)
+          : [undefined];
+
+        if (existingQrToken) {
+          await tx.update(qrTokens).set({
+            token: newSecureToken,
+            userId: receiverId,
+            status: 'ACTIVE',
+            usedAt: null,
+            usedByUserId: null,
+            updatedAt: new Date()
+          }).where(eq(qrTokens.id, existingQrToken.id));
+        } else {
+          await tx.insert(qrTokens).values({
+            token: newSecureToken,
+            qrType: 'EVENT_TICKET',
+            referenceId: ticketId,
+            userId: receiverId,
+            businessId: event?.businessId ?? null,
+            singleUse: true,
+            expiresAt: event?.endDate ?? event?.startDate ?? null,
+            metadata: {
+              eventName: event?.title ?? '',
+              ticketType: updatedTicket.ticketType,
+              ticketNumber: updatedTicket.ticketNumber,
+              attendeeName: ''
+            },
+            status: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+        }
+
+        const [finalTicket] = await tx.update(tickets).set({ qrCode: newSecureToken }).where(eq(tickets.id, ticketId)).returning();
+
+        return finalTicket;
+      });
 
       res.json(giftedTicket);
     } catch (error) {
@@ -7108,12 +7201,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
           const ticket = await storage.getTicket(qrToken.referenceId);
           if (ticket) {
             const event = await storage.getEvent(ticket.eventId);
+            const ticketOwner = await storage.getUser(ticket.userId);
             contextData = {
               ticketId: ticket.id,
               ticketNumber: ticket.ticketNumber,
               ticketStatus: ticket.status,
+              ticketType: ticket.ticketType,
               eventTitle: event?.title,
-              eventDate: event?.startDate
+              eventName: event?.title,
+              eventDate: event?.startDate,
+              attendeeName: ticketOwner?.fullName || ticketOwner?.username || 'Guest'
             };
             // Mark ticket as used
             if (ticket.status !== 'USED') {
@@ -7167,6 +7264,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         referenceId: qrToken.referenceId,
         singleUse: qrToken.singleUse,
         usedAt: qrToken.usedAt,
+        contextData,
         ...contextData
       });
     } catch (error) {
