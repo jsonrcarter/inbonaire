@@ -22,12 +22,14 @@ import {
   Loader2,
   CreditCard,
   DollarSign,
-  Wallet
+  Wallet,
+  TicketPercent,
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
 import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
+import { PromoCodeManager } from "./promo-code-manager";
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
@@ -192,7 +194,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto p-1 gap-1 bg-muted/50">
+        <TabsList className="grid w-full grid-cols-3 md:grid-cols-7 h-auto p-1 gap-1 bg-muted/50">
           <TabsTrigger value="overview" className="flex items-center gap-2 py-2">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden md:inline">Overview</span>
@@ -200,6 +202,10 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
           <TabsTrigger value="special-offers" className="flex items-center gap-2 py-2">
             <Tag className="h-4 w-4" />
             <span className="hidden md:inline">Special Offers</span>
+          </TabsTrigger>
+          <TabsTrigger value="promo-codes" className="flex items-center gap-2 py-2">
+            <TicketPercent className="h-4 w-4" />
+            <span className="hidden md:inline">Promo Codes</span>
           </TabsTrigger>
           {businessType === "RESTAURANT" && (
             <TabsTrigger value="happy-hours" className="flex items-center gap-2 py-2">
@@ -349,6 +355,10 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
 
         <TabsContent value="special-offers" className="mt-6">
           <SpecialOffersManager businessId={businessId} />
+        </TabsContent>
+
+        <TabsContent value="promo-codes" className="mt-6">
+          <PromoCodeManager businessId={businessId} />
         </TabsContent>
 
         {businessType === "RESTAURANT" && (

@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -4038,6 +4038,160 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // ============================================
   // END SPECIAL OFFER PAYMENT ROUTES
   // ============================================
+
+  // Business promo code management routes
+  app.get("/api/businesses/:id/promo-codes", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const codes = await storage.getPromoCodesByBusiness(businessId);
+      res.json(codes);
+    } catch (error) {
+      logRouteError('Error fetching business promo codes', error, req);
+      res.status(500).json({ message: "Failed to fetch promo codes" });
+    }
+  });
+
+  app.post("/api/businesses/:id/promo-codes", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const schema = z.object({
+        code: z.string().min(3).max(30).regex(/^[A-Z0-9_-]+$/i, "Code must contain only letters, numbers, dashes, and underscores"),
+        type: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']),
+        value: z.string().refine(v => { const n = parseFloat(v); return !isNaN(n) && n > 0; }, "Value must be a positive number"),
+        minOrderAmount: z.string().nullable().optional().refine(v => !v || (parseFloat(v) >= 0), "Must be non-negative"),
+        maxDiscount: z.string().nullable().optional().refine(v => !v || (parseFloat(v) > 0), "Must be positive"),
+        usageLimit: z.number().int().positive().nullable().optional(),
+        perUserLimit: z.number().int().positive().nullable().optional(),
+        validFrom: z.string().optional().refine(v => !v || !isNaN(Date.parse(v)), "Must be a valid date"),
+        validUntil: z.string().nullable().optional().refine(v => !v || !isNaN(Date.parse(v)), "Must be a valid date"),
+        isActive: z.boolean().optional(),
+        description: z.string().max(200).nullable().optional(),
+      }).refine(data => {
+        if (data.type === 'PERCENTAGE' && parseFloat(data.value) > 100) return false;
+        return true;
+      }, { message: "Percentage discount cannot exceed 100%", path: ["value"] });
+
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
+      }
+
+      const existing = await storage.getPromoCodeByCode(parsed.data.code);
+      if (existing) {
+        return res.status(409).json({ message: "A promo code with this code already exists" });
+      }
+
+      const promoCode = await storage.createPromoCode({
+        code: parsed.data.code,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        businessId,
+        description: parsed.data.description ?? null,
+        minOrderAmount: parsed.data.minOrderAmount ?? null,
+        maxDiscount: parsed.data.maxDiscount ?? null,
+        usageLimit: parsed.data.usageLimit ?? null,
+        perUserLimit: parsed.data.perUserLimit ?? 1,
+        isActive: parsed.data.isActive ?? true,
+        validFrom: parsed.data.validFrom ? new Date(parsed.data.validFrom) : new Date(),
+        validUntil: parsed.data.validUntil ? new Date(parsed.data.validUntil) : null,
+      });
+
+      res.status(201).json(promoCode);
+    } catch (error: any) {
+      logRouteError('Error creating promo code', error, req);
+      res.status(500).json({ message: error.message || "Failed to create promo code" });
+    }
+  });
+
+  app.patch("/api/businesses/:id/promo-codes/:codeId", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const codeId = parseInt(req.params.codeId);
+      if (isNaN(businessId) || isNaN(codeId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const existing = await storage.getPromoCodeById(codeId);
+      if (!existing || existing.businessId !== businessId) {
+        return res.status(404).json({ message: "Promo code not found" });
+      }
+
+      const patchSchema = z.object({
+        isActive: z.boolean().optional(),
+        validUntil: z.string().nullable().optional().refine(v => !v || !isNaN(Date.parse(v)), "Must be a valid date"),
+        usageLimit: z.number().int().positive().nullable().optional(),
+        perUserLimit: z.number().int().positive().nullable().optional(),
+        description: z.string().max(200).nullable().optional(),
+        minOrderAmount: z.string().nullable().optional().refine(v => !v || (parseFloat(v) >= 0 && !isNaN(parseFloat(v))), "Must be a non-negative number"),
+        maxDiscount: z.string().nullable().optional().refine(v => !v || (parseFloat(v) > 0 && !isNaN(parseFloat(v))), "Must be a positive number"),
+      }).strict();
+
+      const parsed = patchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
+      }
+
+      const updateData: Partial<InsertPromoCode> = { ...parsed.data };
+      if (parsed.data.validUntil) {
+        updateData.validUntil = new Date(parsed.data.validUntil);
+      }
+
+      const updated = await storage.updatePromoCode(codeId, updateData);
+      res.json(updated);
+    } catch (error: any) {
+      logRouteError('Error updating promo code', error, req);
+      res.status(500).json({ message: error.message || "Failed to update promo code" });
+    }
+  });
+
+  app.delete("/api/businesses/:id/promo-codes/:codeId", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const codeId = parseInt(req.params.codeId);
+      if (isNaN(businessId) || isNaN(codeId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const existing = await storage.getPromoCodeById(codeId);
+      if (!existing || existing.businessId !== businessId) {
+        return res.status(404).json({ message: "Promo code not found" });
+      }
+
+      await storage.deletePromoCode(codeId);
+      res.json({ success: true });
+    } catch (error: any) {
+      logRouteError('Error deleting promo code', error, req);
+      res.status(500).json({ message: error.message || "Failed to delete promo code" });
+    }
+  });
 
   // Promo code validation API - supports both promoCodes table and legacy deals
   app.post("/api/promo/validate", async (req, res) => {
