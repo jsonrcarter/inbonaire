@@ -44,7 +44,7 @@ import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from 
 import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewOrderEmail, sendBusinessNewReviewEmail } from "./gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewOrderEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -9433,23 +9433,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       try {
-        const biz = await storage.getBusiness(businessId);
-        if (biz) {
-          const ownerAccount = await storage.getBusinessAccountByBusinessId(businessId);
-          if (ownerAccount) {
-            const owner = await storage.getUser(ownerAccount.userId);
-            if (owner?.email) {
-              const customerName = req.user!.fullName || req.user!.username || 'Customer';
-              sendBusinessNewOrderEmail(
-                owner.email, biz.name, order.orderNumber || `ORD-${order.id}`,
-                customerName, order.totalAmount || '0', items.length,
-                serviceType || 'DINE_IN'
-              ).catch(err => logger.error('Failed to send business new order email:', err));
-            }
+        if (business && business.ownerId) {
+          const businessOwner = await storage.getUser(business.ownerId);
+          if (businessOwner?.email) {
+            const customerUser = await storage.getUser(req.user!.id);
+            const customerName = customerUser?.fullName || customerUser?.username || 'Customer';
+            sendNewOrderEmailToBusiness(businessOwner.email, {
+              id: order.id,
+              orderNumber: order.orderNumber || orderNumber,
+              totalAmount: order.totalAmount || totalAmount.toFixed(2),
+              items: items,
+              serviceType: serviceType,
+              specialInstructions: specialInstructions,
+              createdAt: order.createdAt || new Date(),
+            }, business.name, customerName).catch(emailErr => {
+              logger.error('Failed to send new order email to business:', emailErr);
+            });
           }
         }
-      } catch (notifyErr) {
-        logger.warn('Failed to notify business of new order:', notifyErr);
+      } catch (emailError) {
+        logger.error('Failed to prepare new order email to business:', emailError);
       }
 
       res.json({ 
@@ -14574,6 +14577,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
             if (['READY', 'CONFIRMED', 'CANCELLED', 'REJECTED'].includes(status)) {
               await sendOrderStatusNotification(updatedOrder, status);
             }
+
+            if (['READY', 'OUT_FOR_DELIVERY'].includes(status)) {
+              try {
+                const customer = await storage.getUser(updatedOrder.userId);
+                if (customer?.email) {
+                  const custName = customer.fullName || customer.username || 'Customer';
+                  sendOrderStatusEmailToConsumer(customer.email, {
+                    id: updatedOrder.id,
+                    orderNumber: (updatedOrder as any).orderNumber || `ORD-${updatedOrder.id}`,
+                  }, businessName, custName, status).catch(emailErr => {
+                    logger.error('Failed to send order status email to consumer:', emailErr);
+                  });
+                }
+              } catch (statusEmailErr) {
+                logger.error('Failed to prepare order status email:', statusEmailErr);
+              }
+            }
             
             // Also use syncManager for real-time updates
             syncManager.syncOrderUpdated(updatedOrder);
@@ -19066,6 +19086,29 @@ The poster must be print-ready and commercially polished. Do not include any spe
         description: req.body.description
       });
 
+      if (dispute.businessId) {
+        try {
+          const disputeBusiness = await storage.getBusiness(dispute.businessId);
+          if (disputeBusiness && disputeBusiness.ownerId) {
+            const bizOwner = await storage.getUser(disputeBusiness.ownerId);
+            if (bizOwner?.email) {
+              const disputeUser = await storage.getUser(req.user!.id);
+              const custName = disputeUser?.fullName || disputeUser?.username || 'Customer';
+              sendDisputeEmailToBusiness(bizOwner.email, {
+                id: dispute.id,
+                subject: dispute.subject || 'Dispute',
+                type: dispute.type,
+                description: dispute.description,
+              }, disputeBusiness.name, custName, false).catch(emailErr => {
+                logger.error('Failed to send dispute email to business:', emailErr);
+              });
+            }
+          }
+        } catch (emailError) {
+          logger.error('Failed to prepare dispute email to business:', emailError);
+        }
+      }
+
       res.status(201).json(dispute);
     } catch (error: any) {
       logRouteError('Error creating dispute', error, req);
@@ -20782,6 +20825,23 @@ The poster must be print-ready and commercially polished. Do not include any spe
             // Send push notification for important status changes
             if (['READY', 'CANCELLED'].includes(status)) {
               await sendOrderStatusNotification({ ...order, ...updatedOrder }, status);
+            }
+
+            if (['READY', 'OUT_FOR_DELIVERY'].includes(status) && order.userId) {
+              try {
+                const customer = await storage.getUser(order.userId);
+                if (customer?.email) {
+                  const custName = customer.fullName || customer.username || 'Customer';
+                  sendOrderStatusEmailToConsumer(customer.email, {
+                    id: order.id,
+                    orderNumber: (order as any).orderNumber || `ORD-${order.id}`,
+                  }, businessName, custName, status).catch(emailErr => {
+                    logger.error('Failed to send order status email to consumer (teams):', emailErr);
+                  });
+                }
+              } catch (statusEmailErr) {
+                logger.error('Failed to prepare order status email (teams):', statusEmailErr);
+              }
             }
             
             // Sync via WebSocket

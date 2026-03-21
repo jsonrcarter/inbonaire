@@ -521,3 +521,273 @@ export async function sendBusinessNewReviewEmail(
   `;
   return sendEmail(to, subject, htmlBody);
 }
+
+export async function sendNewOrderEmailToBusiness(
+  to: string,
+  order: {
+    id: number;
+    orderNumber: string;
+    totalAmount: string | number;
+    items: any[];
+    serviceType?: string | null;
+    specialInstructions?: string | null;
+    createdAt?: Date | string | null;
+  },
+  businessName: string,
+  customerName: string
+): Promise<boolean> {
+  const subject = `New Order Received — #${order.orderNumber}`;
+  const orderDate = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  const items = Array.isArray(order.items) ? order.items : [];
+  const itemRows = items.map((item: any) => {
+    const name = item.name || item.title || 'Item';
+    const qty = item.quantity || 1;
+    const price = parseFloat(item.price || item.unitPrice || '0').toFixed(2);
+    return `<tr>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb;">${name}</td>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: center;">${qty}</td>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: right;">$${price}</td>
+    </tr>`;
+  }).join('');
+
+  const total = parseFloat(String(order.totalAmount || '0')).toFixed(2);
+  const serviceLabel = order.serviceType ? order.serviceType.replace(/_/g, ' ') : 'N/A';
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">New Order Notification</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">New Order for ${businessName}</h2>
+        <p>You have received a new order from <strong>${customerName || 'a customer'}</strong>.</p>
+
+        <table style="width: 100%; margin: 16px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Order #</strong></td><td style="text-align: right;">${order.orderNumber}</td></tr>
+          <tr><td><strong>Date</strong></td><td style="text-align: right;">${orderDate}</td></tr>
+          <tr><td><strong>Service</strong></td><td style="text-align: right;">${serviceLabel}</td></tr>
+          <tr><td><strong>Total</strong></td><td style="text-align: right; font-weight: bold; color: #1f2937;">$${total}</td></tr>
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px;">
+          <thead>
+            <tr style="background-color: #e5e7eb;">
+              <th style="padding: 8px 12px; text-align: left;">Item</th>
+              <th style="padding: 8px 12px; text-align: center;">Qty</th>
+              <th style="padding: 8px 12px; text-align: right;">Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemRows || '<tr><td colspan="3" style="padding: 8px 12px; text-align: center; color: #999;">—</td></tr>'}
+          </tbody>
+        </table>
+
+        ${order.specialInstructions ? `<div style="margin-top: 16px; padding: 12px; background-color: #fef3c7; border-radius: 6px; font-size: 14px;"><strong>Special Instructions:</strong> ${order.specialInstructions}</div>` : ''}
+
+        <div style="text-align: center; margin-top: 24px;">
+          <p style="color: #666; font-size: 14px;">Please log in to your dashboard to manage this order.</p>
+        </div>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated notification from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, subject, htmlBody);
+}
+
+export async function sendOrderStatusEmailToConsumer(
+  to: string,
+  order: {
+    id: number;
+    orderNumber: string;
+    totalAmount?: string | number;
+  },
+  businessName: string,
+  customerName: string,
+  newStatus: string
+): Promise<boolean> {
+  const statusMessages: Record<string, { label: string; description: string; color: string }> = {
+    'READY': { label: 'Ready for Pickup', description: 'Your order is ready! Please head to the pickup location.', color: '#16a34a' },
+    'OUT_FOR_DELIVERY': { label: 'Out for Delivery', description: 'Your order is on its way! A driver is bringing it to you.', color: '#2563eb' },
+  };
+
+  const statusInfo = statusMessages[newStatus];
+  if (!statusInfo) return false;
+
+  const emailSubject = `Your Order #${order.orderNumber} — ${statusInfo.label}`;
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Order Update</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Hi ${customerName || 'there'},</h2>
+
+        <div style="text-align: center; margin: 24px 0;">
+          <div style="display: inline-block; background-color: ${statusInfo.color}; color: white; padding: 12px 24px; border-radius: 6px; font-weight: bold; font-size: 18px;">
+            ${statusInfo.label}
+          </div>
+        </div>
+
+        <p style="text-align: center; font-size: 16px;">${statusInfo.description}</p>
+
+        <table style="width: 100%; margin: 20px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Order #</strong></td><td style="text-align: right;">${order.orderNumber}</td></tr>
+          <tr><td><strong>From</strong></td><td style="text-align: right;">${businessName}</td></tr>
+        </table>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated notification from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, emailSubject, htmlBody);
+}
+
+export async function sendDisputeEmailToBusiness(
+  to: string,
+  dispute: {
+    id: number;
+    subject: string;
+    type?: string | null;
+    description?: string | null;
+  },
+  businessName: string,
+  customerName: string,
+  isUpdate: boolean = false
+): Promise<boolean> {
+  const emailSubject = isUpdate
+    ? `Dispute Updated — "${dispute.subject}" (#${dispute.id})`
+    : `New Dispute Filed — "${dispute.subject}" (#${dispute.id})`;
+
+  const heading = isUpdate ? 'A dispute has been updated' : 'A new dispute has been filed';
+  const disputeType = dispute.type ? dispute.type.replace(/_/g, ' ') : 'General';
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Dispute Notification</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">${heading}</h2>
+        <p>A customer (${customerName || 'Anonymous'}) has ${isUpdate ? 'updated a dispute' : 'filed a dispute'} regarding your business <strong>${businessName}</strong>.</p>
+
+        <table style="width: 100%; margin: 16px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Dispute #</strong></td><td style="text-align: right;">${dispute.id}</td></tr>
+          <tr><td><strong>Subject</strong></td><td style="text-align: right;">${dispute.subject}</td></tr>
+          <tr><td><strong>Type</strong></td><td style="text-align: right;">${disputeType}</td></tr>
+        </table>
+
+        ${dispute.description ? `<div style="margin-top: 16px; padding: 12px; background-color: #fef2f2; border-radius: 6px; font-size: 14px; border-left: 4px solid #ef4444;"><strong>Details:</strong> ${dispute.description.substring(0, 300)}${dispute.description.length > 300 ? '...' : ''}</div>` : ''}
+
+        <div style="text-align: center; margin-top: 24px;">
+          <p style="color: #666; font-size: 14px;">Please log in to your dashboard to review and respond to this dispute.</p>
+        </div>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated notification from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, emailSubject, htmlBody);
+}
+
+export async function sendSubscriptionExpiryWarningEmail(
+  to: string,
+  businessName: string,
+  ownerName: string,
+  expiryDate: Date,
+  subscriptionType: string
+): Promise<boolean> {
+  const emailSubject = `Subscription Expiring Soon — ${businessName}`;
+  const formattedDate = expiryDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const planLabel = subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account';
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Subscription Reminder</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Hi ${ownerName || 'there'},</h2>
+
+        <div style="text-align: center; margin: 24px 0;">
+          <div style="display: inline-block; background-color: #f59e0b; color: white; padding: 12px 24px; border-radius: 6px; font-weight: bold; font-size: 16px;">
+            Subscription Expiring in 7 Days
+          </div>
+        </div>
+
+        <p>Your <strong>${planLabel}</strong> subscription for <strong>${businessName}</strong> will expire on <strong>${formattedDate}</strong>.</p>
+
+        <p>To avoid any interruption to your business services, please ensure your payment method is up to date. Your subscription will automatically renew if a valid payment method is on file.</p>
+
+        <table style="width: 100%; margin: 16px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Business</strong></td><td style="text-align: right;">${businessName}</td></tr>
+          <tr><td><strong>Plan</strong></td><td style="text-align: right;">${planLabel}</td></tr>
+          <tr><td><strong>Expires</strong></td><td style="text-align: right;">${formattedDate}</td></tr>
+        </table>
+
+        <div style="text-align: center; margin-top: 24px;">
+          <p style="color: #666; font-size: 14px;">Log in to your dashboard to manage your subscription.</p>
+        </div>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated notification from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, emailSubject, htmlBody);
+}

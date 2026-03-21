@@ -11,7 +11,11 @@
 import { storage } from './storage';
 import { chargeVault } from './cxpayClient';
 import { sendNotificationToUser } from './push-notifications';
+import { sendSubscriptionExpiryWarningEmail } from './gmail';
 import { logger } from './logger';
+import { db } from './db';
+import { businesses } from '../shared/schema';
+import { and, eq, gte, lte, or } from 'drizzle-orm';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
@@ -205,14 +209,98 @@ function getNextPriority(current: string): string {
   return levels[current] || current;
 }
 
-export function startBillingJobs() {
-  // Run once on startup (in case server was down on a scheduled day)
-  setTimeout(runAutoTopUpJob, 30_000); // 30s delay after startup
-  setTimeout(runDisputeEscalationJob, 45_000); // 45s delay after startup
+async function runSubscriptionExpiryWarningJob() {
+  logger.info('[SubscriptionExpiry] Running daily subscription expiry warning check');
 
-  // Then run every 24 hours
+  try {
+    const now = new Date();
+    const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const sixDaysFromNow = new Date(now.getTime() + 6 * 24 * 60 * 60 * 1000);
+
+    const expiringBusinesses = await db.select({
+      id: businesses.id,
+      name: businesses.name,
+      ownerId: businesses.ownerId,
+      subscriptionType: businesses.subscriptionType,
+      subscriptionStatus: businesses.subscriptionStatus,
+      nextBillingDate: businesses.nextBillingDate,
+      trialEndsAt: businesses.trialEndsAt,
+    }).from(businesses)
+      .where(
+        and(
+          or(
+            eq(businesses.subscriptionStatus, 'active'),
+            eq(businesses.subscriptionStatus, 'trialing')
+          ),
+          or(
+            and(
+              gte(businesses.nextBillingDate, sixDaysFromNow),
+              lte(businesses.nextBillingDate, sevenDaysFromNow)
+            ),
+            and(
+              gte(businesses.trialEndsAt, sixDaysFromNow),
+              lte(businesses.trialEndsAt, sevenDaysFromNow)
+            )
+          )
+        )
+      );
+
+    logger.info(`[SubscriptionExpiry] Found ${expiringBusinesses.length} business(es) with subscriptions expiring in ~7 days`);
+
+    for (const biz of expiringBusinesses) {
+      try {
+        if (!biz.ownerId) continue;
+
+        const owner = await storage.getUser(biz.ownerId);
+        if (!owner?.email) continue;
+
+        const trialEnd = biz.trialEndsAt ? new Date(biz.trialEndsAt) : null;
+        const billingEnd = biz.nextBillingDate ? new Date(biz.nextBillingDate) : null;
+        let expiryDate: Date | null = null;
+        if (trialEnd && trialEnd >= sixDaysFromNow && trialEnd <= sevenDaysFromNow) {
+          expiryDate = trialEnd;
+        } else if (billingEnd && billingEnd >= sixDaysFromNow && billingEnd <= sevenDaysFromNow) {
+          expiryDate = billingEnd;
+        } else {
+          expiryDate = trialEnd || billingEnd;
+        }
+        if (!expiryDate) continue;
+
+        const ownerName = owner.fullName || owner.username || 'Business Owner';
+
+        await sendSubscriptionExpiryWarningEmail(
+          owner.email,
+          biz.name,
+          ownerName,
+          new Date(expiryDate),
+          biz.subscriptionType || 'BUSINESS_ACCOUNT'
+        );
+
+        await sendNotificationToUser(
+          biz.ownerId,
+          'Subscription Expiring Soon',
+          `Your subscription for ${biz.name} will expire on ${new Date(expiryDate).toLocaleDateString()}. Please ensure your payment method is up to date.`,
+          '/business-dashboard?tab=subscription'
+        ).catch(() => {});
+
+        logger.info(`[SubscriptionExpiry] Sent expiry warning for business ${biz.id} (${biz.name}) to ${owner.email}`);
+      } catch (bizError) {
+        logger.error(`[SubscriptionExpiry] Error processing business ${biz.id}:`, bizError);
+      }
+    }
+  } catch (error) {
+    logger.error('[SubscriptionExpiry] Job failed:', error);
+  }
+}
+
+export function startBillingJobs() {
+  setTimeout(runAutoTopUpJob, 30_000);
+  setTimeout(runDisputeEscalationJob, 45_000);
+  setTimeout(runSubscriptionExpiryWarningJob, 60_000);
+
   setInterval(runAutoTopUpJob, TWENTY_FOUR_HOURS);
   setInterval(runDisputeEscalationJob, TWENTY_FOUR_HOURS);
+  setInterval(runSubscriptionExpiryWarningJob, TWENTY_FOUR_HOURS);
 
-  logger.info('[BillingJobs] Daily billing and dispute escalation job scheduler started');
+  logger.info('[BillingJobs] Daily billing, dispute escalation, and subscription expiry job scheduler started');
 }
