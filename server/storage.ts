@@ -936,6 +936,9 @@ export interface IStorage {
   unassignDispute(id: number): Promise<any>;
   getDisputeMessages(disputeId: number): Promise<any[]>;
   createDisputeMessage(message: any): Promise<any>;
+  getDisputesNeedingEscalation(): Promise<any[]>;
+  escalateDispute(id: number, data: { escalationLevel: number; priority: string; escalatedToUserId: number | null; escalationHistory: any[] }): Promise<any>;
+  getSuperAdminUsers(): Promise<any[]>;
 
   // Admin Activity Log
   logAdminActivity(activity: any): Promise<any>;
@@ -9693,6 +9696,36 @@ export class DatabaseStorage {
   async createDisputeMessage(message: any): Promise<any> {
     const [created] = await db.insert(disputeMessages).values(message).returning();
     return created;
+  }
+
+  async getDisputesNeedingEscalation(): Promise<any[]> {
+    const unresolvedStatuses = ['OPEN', 'IN_PROGRESS', 'AWAITING_RESPONSE', 'ESCALATED'];
+    return db.select().from(disputes)
+      .where(
+        and(
+          inArray(disputes.status, unresolvedStatuses as any),
+          lt(disputes.escalationLevel, 2)
+        )
+      )
+      .orderBy(disputes.createdAt);
+  }
+
+  async escalateDispute(id: number, data: { escalationLevel: number; priority: string; escalatedToUserId: number | null; escalationHistory: any[] }): Promise<any> {
+    const [updated] = await db.update(disputes).set({
+      escalationLevel: data.escalationLevel,
+      priority: data.priority,
+      escalatedToUserId: data.escalatedToUserId,
+      escalatedAt: new Date(),
+      escalationHistory: data.escalationHistory as any,
+      status: 'ESCALATED' as any,
+      assignedTo: data.escalatedToUserId,
+      updatedAt: new Date()
+    }).where(eq(disputes.id, id)).returning();
+    return updated;
+  }
+
+  async getSuperAdminUsers(): Promise<any[]> {
+    return db.select().from(users).where(eq(users.role, 'SUPERADMIN'));
   }
 
   // Admin Activity Log

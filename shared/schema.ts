@@ -2886,7 +2886,7 @@ export const disputes = pgTable("disputes", {
   orderId: integer("order_id"),
   type: disputeTypeEnum("type").notNull(),
   status: disputeStatusEnum("status").default('OPEN').notNull(),
-  priority: text("priority").default('MEDIUM'), // LOW, MEDIUM, HIGH, URGENT
+  priority: text("priority").default('MEDIUM'), // LOW, MEDIUM, HIGH, URGENT, CRITICAL
   subject: text("subject").notNull(),
   description: text("description").notNull(),
   assignedTo: integer("assigned_to"), // Admin user ID
@@ -2894,7 +2894,10 @@ export const disputes = pgTable("disputes", {
   refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }),
   refundProcessed: boolean("refund_processed").default(false),
   internalNotes: text("internal_notes"),
+  escalationLevel: integer("escalation_level").default(0), // 0=none, 1=elevated (48h), 2=critical (5d)
   escalatedAt: timestamp("escalated_at"),
+  escalatedToUserId: integer("escalated_to_user_id"),
+  escalationHistory: json("escalation_history").$type<Array<{ level: number; priority: string; escalatedAt: string; escalatedToUserId: number | null; escalatedToUsername: string | null; reason: string }>>(),
   resolvedAt: timestamp("resolved_at"),
   closedAt: timestamp("closed_at"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -2907,7 +2910,10 @@ export const insertDisputeSchema = createInsertSchema(disputes).omit({
   status: true,
   resolution: true,
   refundProcessed: true,
+  escalationLevel: true,
   escalatedAt: true,
+  escalatedToUserId: true,
+  escalationHistory: true,
   resolvedAt: true,
   closedAt: true,
   createdAt: true,

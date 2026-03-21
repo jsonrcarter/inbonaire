@@ -133,6 +133,15 @@ interface SystemMetrics {
   recentErrors: { timestamp: string; message: string }[];
 }
 
+interface EscalationEvent {
+  level: number;
+  priority: string;
+  escalatedAt: string;
+  escalatedToUserId: number | null;
+  escalatedToUsername: string | null;
+  reason: string;
+}
+
 interface Dispute {
   id: number;
   userId: number;
@@ -142,10 +151,15 @@ interface Dispute {
   orderId: number | null;
   type: string;
   status: string;
+  priority: string;
   description: string;
   assignedTo: number | null;
   assignedToName: string | null;
   resolution: string | null;
+  escalationLevel: number;
+  escalatedAt: string | null;
+  escalatedToUserId: number | null;
+  escalationHistory: EscalationEvent[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -165,6 +179,7 @@ const statusColors: Record<string, string> = {
   REJECTED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
   OPEN: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
   IN_PROGRESS: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  ESCALATED: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
   RESOLVED: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   CLOSED: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
 };
@@ -208,7 +223,7 @@ export default function AdminDashboardPage() {
     enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
   });
   const disputesArray: Dispute[] = Array.isArray(disputesOverview) ? disputesOverview : (disputesOverview?.disputes || disputesOverview?.data || []);
-  const activeDisputes = disputesArray.filter(d => d.status === 'OPEN' || d.status === 'IN_PROGRESS').length;
+  const activeDisputes = disputesArray.filter(d => d.status === 'OPEN' || d.status === 'IN_PROGRESS' || d.status === 'ESCALATED').length;
 
   const { data: healthOverview } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
@@ -1965,6 +1980,7 @@ function DisputeResolutionTab() {
               <SelectItem value="all">{t('admin.allStatus', 'All Status')}</SelectItem>
               <SelectItem value="OPEN">{t('admin.open', 'Open')}</SelectItem>
               <SelectItem value="IN_PROGRESS">{t('admin.inProgress', 'In Progress')}</SelectItem>
+              <SelectItem value="ESCALATED">Escalated</SelectItem>
               <SelectItem value="RESOLVED">{t('admin.resolved', 'Resolved')}</SelectItem>
               <SelectItem value="CLOSED">{t('admin.closed', 'Closed')}</SelectItem>
             </SelectContent>
@@ -1986,6 +2002,7 @@ function DisputeResolutionTab() {
                   <TableHead>{t('admin.user', 'User')}</TableHead>
                   <TableHead>{t('admin.type', 'Type')}</TableHead>
                   <TableHead>{t('admin.status', 'Status')}</TableHead>
+                  <TableHead>Priority</TableHead>
                   <TableHead>{t('admin.assignedTo', 'Assigned To')}</TableHead>
                   <TableHead>{t('admin.created', 'Created')}</TableHead>
                   <TableHead>{t('admin.actions', 'Actions')}</TableHead>
@@ -1994,13 +2011,13 @@ function DisputeResolutionTab() {
               <TableBody>
                 {filteredDisputes.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center text-muted-foreground">
                       {t('admin.noDisputesFound', 'No disputes found')}
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredDisputes.map((dispute) => (
-                    <TableRow key={dispute.id}>
+                    <TableRow key={dispute.id} className={dispute.escalationLevel >= 2 ? 'bg-red-50 dark:bg-red-950/30' : dispute.escalationLevel >= 1 ? 'bg-orange-50 dark:bg-orange-950/30' : ''}>
                       <TableCell className="font-medium">#{dispute.id}</TableCell>
                       <TableCell>{dispute.userName}</TableCell>
                       <TableCell>
@@ -2008,6 +2025,18 @@ function DisputeResolutionTab() {
                       </TableCell>
                       <TableCell>
                         <Badge className={statusColors[dispute.status] || ""}>{dispute.status}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={
+                          dispute.priority === 'CRITICAL' ? 'bg-red-600 text-white' :
+                          dispute.priority === 'URGENT' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                          dispute.priority === 'HIGH' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' :
+                          dispute.priority === 'MEDIUM' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                          'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
+                        }>
+                          {dispute.priority || 'MEDIUM'}
+                          {dispute.escalationLevel > 0 && ` (L${dispute.escalationLevel})`}
+                        </Badge>
                       </TableCell>
                       <TableCell>{dispute.assignedToName || '-'}</TableCell>
                       <TableCell>
@@ -2160,6 +2189,18 @@ function DisputeResolutionTab() {
                     </Badge>
                   </div>
                   <div>
+                    <Label className="text-muted-foreground">Priority</Label>
+                    <Badge className={
+                      selectedDispute.priority === 'CRITICAL' ? 'bg-red-600 text-white' :
+                      selectedDispute.priority === 'URGENT' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                      selectedDispute.priority === 'HIGH' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' :
+                      selectedDispute.priority === 'MEDIUM' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                      'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
+                    }>
+                      {selectedDispute.priority || 'MEDIUM'}
+                    </Badge>
+                  </div>
+                  <div>
                     <Label className="text-muted-foreground">{t('admin.assignedTo', 'Assigned To')}</Label>
                     <p className="font-medium">{selectedDispute.assignedToName || t('admin.unassigned', 'Unassigned')}</p>
                   </div>
@@ -2181,6 +2222,42 @@ function DisputeResolutionTab() {
                   <Label className="text-muted-foreground">{t('admin.description', 'Description')}</Label>
                   <p className="mt-1 p-3 bg-muted rounded-lg">{selectedDispute.description}</p>
                 </div>
+
+                {selectedDispute.escalationLevel > 0 && (
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-orange-500" />
+                      Escalation Timeline
+                    </Label>
+                    <div className="border rounded-lg p-3 space-y-3 bg-orange-50/50 dark:bg-orange-950/20">
+                      {selectedDispute.escalationHistory && selectedDispute.escalationHistory.length > 0 ? (
+                        selectedDispute.escalationHistory.map((event, idx) => (
+                          <div key={idx} className="flex items-start gap-3 relative">
+                            <div className={`mt-1 w-3 h-3 rounded-full shrink-0 ${event.level >= 2 ? 'bg-red-500' : 'bg-orange-400'}`} />
+                            <div className="flex-1 text-sm">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Badge className={event.priority === 'CRITICAL' ? 'bg-red-600 text-white' : 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'}>
+                                  {event.priority}
+                                </Badge>
+                                <span className="text-muted-foreground text-xs">
+                                  {format(new Date(event.escalatedAt), 'MMM dd, yyyy HH:mm')}
+                                </span>
+                              </div>
+                              <p className="text-muted-foreground mt-1">{event.reason}</p>
+                              {event.escalatedToUsername && (
+                                <p className="text-xs mt-0.5">Assigned to: <span className="font-medium">{event.escalatedToUsername}</span></p>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Escalated at {selectedDispute.escalatedAt ? format(new Date(selectedDispute.escalatedAt), 'MMM dd, yyyy HH:mm') : 'Unknown'}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {selectedDispute.resolution && (
                   <div>

@@ -1,6 +1,8 @@
 /**
  * billing-jobs.ts
- * Daily background job for auto wallet top-up via saved CXPay vault.
+ * Daily background jobs:
+ * 1. Auto wallet top-up via saved CXPay vault
+ * 2. Dispute auto-escalation
  *
  * Required env vars (when ready):
  *   CXPAY_API_KEY — from cxpay.global merchant dashboard
@@ -12,6 +14,8 @@ import { sendNotificationToUser } from './push-notifications';
 import { logger } from './logger';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 async function runAutoTopUpJob() {
   const today = new Date().getDate(); // day of month (1-31)
@@ -85,12 +89,130 @@ async function runAutoTopUpJob() {
   }
 }
 
+async function runDisputeEscalationJob() {
+  logger.info('[DisputeEscalation] Running daily dispute escalation check');
+
+  try {
+    const disputes = await storage.getDisputesNeedingEscalation();
+    logger.info(`[DisputeEscalation] Found ${disputes.length} open dispute(s) to check`);
+
+    const now = Date.now();
+    let superAdmins: any[] | null = null;
+
+    for (const dispute of disputes) {
+      try {
+        const createdAt = new Date(dispute.createdAt).getTime();
+        const ageMs = now - createdAt;
+        const currentLevel = dispute.escalationLevel || 0;
+        const existingHistory: any[] = Array.isArray(dispute.escalationHistory) ? dispute.escalationHistory : [];
+
+        if (ageMs >= FIVE_DAYS_MS && currentLevel < 2) {
+          if (!superAdmins) {
+            superAdmins = await storage.getSuperAdminUsers();
+          }
+          const assignee = superAdmins.length > 0 ? superAdmins[0] : null;
+
+          const historyEntry = {
+            level: 2,
+            priority: 'CRITICAL',
+            escalatedAt: new Date().toISOString(),
+            escalatedToUserId: assignee?.id || null,
+            escalatedToUsername: assignee?.username || null,
+            reason: 'Unresolved for more than 5 days — auto-escalated to Critical'
+          };
+
+          await storage.escalateDispute(dispute.id, {
+            escalationLevel: 2,
+            priority: 'CRITICAL',
+            escalatedToUserId: assignee?.id || null,
+            escalationHistory: [...existingHistory, historyEntry]
+          });
+
+          if (assignee) {
+            await sendNotificationToUser(
+              assignee.id,
+              'Critical Dispute Escalation',
+              `Dispute #${dispute.id} "${dispute.subject}" has been unresolved for over 5 days and requires immediate attention.`,
+              '/admin?tab=disputes'
+            ).catch(() => {});
+          }
+
+          logger.info(`[DisputeEscalation] Dispute #${dispute.id} escalated to CRITICAL (5+ days)`);
+
+        } else if (ageMs >= FORTY_EIGHT_HOURS_MS && currentLevel < 1) {
+          const nextPriority = getNextPriority(dispute.priority || 'MEDIUM');
+
+          let assigneeId = dispute.assignedTo || null;
+          let assigneeUsername: string | null = null;
+
+          if (assigneeId) {
+            const existingAssignee = await storage.getUser(assigneeId);
+            assigneeUsername = existingAssignee?.username || null;
+          } else {
+            if (!superAdmins) {
+              superAdmins = await storage.getSuperAdminUsers();
+            }
+            if (superAdmins.length > 0) {
+              assigneeId = superAdmins[0].id;
+              assigneeUsername = superAdmins[0].username;
+            }
+          }
+
+          const historyEntry = {
+            level: 1,
+            priority: nextPriority,
+            escalatedAt: new Date().toISOString(),
+            escalatedToUserId: assigneeId,
+            escalatedToUsername: assigneeUsername,
+            reason: 'Unresolved for more than 48 hours — auto-escalated priority'
+          };
+
+          await storage.escalateDispute(dispute.id, {
+            escalationLevel: 1,
+            priority: nextPriority,
+            escalatedToUserId: assigneeId,
+            escalationHistory: [...existingHistory, historyEntry]
+          });
+
+          if (assigneeId) {
+            await sendNotificationToUser(
+              assigneeId,
+              'Dispute Escalation Warning',
+              `Dispute #${dispute.id} "${dispute.subject}" has been escalated to ${nextPriority} priority after 48 hours without resolution.`,
+              '/admin?tab=disputes'
+            ).catch(() => {});
+          }
+
+          logger.info(`[DisputeEscalation] Dispute #${dispute.id} escalated to ${nextPriority} (48+ hours)`);
+        }
+      } catch (disputeError) {
+        logger.error(`[DisputeEscalation] Error processing dispute ${dispute.id}:`, disputeError);
+      }
+    }
+  } catch (error) {
+    logger.error('[DisputeEscalation] Job failed:', error);
+  }
+}
+
+function getNextPriority(current: string): string {
+  const levels: Record<string, string> = {
+    'LOW': 'MEDIUM',
+    'MEDIUM': 'HIGH',
+    'HIGH': 'URGENT',
+    'URGENT': 'URGENT',
+    'CRITICAL': 'CRITICAL'
+  };
+  return levels[current] || current;
+}
+
 export function startBillingJobs() {
   // Run once on startup (in case server was down on a scheduled day)
   setTimeout(runAutoTopUpJob, 30_000); // 30s delay after startup
+  setTimeout(runDisputeEscalationJob, 45_000); // 45s delay after startup
 
   // Then run every 24 hours
   setInterval(runAutoTopUpJob, TWENTY_FOUR_HOURS);
+  setInterval(runDisputeEscalationJob, TWENTY_FOUR_HOURS);
 
-  logger.info('[AutoTopUp] Daily billing job scheduler started');
+  logger.info('[BillingJobs] Daily billing and dispute escalation job scheduler started');
 }

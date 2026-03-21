@@ -18876,7 +18876,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
         priority: priority as string
       });
 
-      res.json({ disputes, total: count });
+      const enriched = await Promise.all(disputes.map(async (d: any) => {
+        const disputeUser = await storage.getUser(d.userId);
+        const assignedUser = d.assignedTo ? await storage.getUser(d.assignedTo) : null;
+        const business = d.businessId ? await storage.getBusiness(d.businessId) : null;
+        return {
+          ...d,
+          userName: disputeUser?.fullName || disputeUser?.username || `User #${d.userId}`,
+          assignedToName: assignedUser?.fullName || assignedUser?.username || null,
+          businessName: business?.name || null,
+        };
+      }));
+
+      res.json({ disputes: enriched, total: count });
     } catch (error: any) {
       logRouteError('Error fetching disputes', error, req);
       res.status(500).json({ error: 'Failed to fetch disputes' });
