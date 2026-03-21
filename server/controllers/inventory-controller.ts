@@ -13,6 +13,7 @@ const inventoryItemSchema = z.object({
   currentStock: z.number().int().optional().default(0),
   minStockThreshold: z.number().int().optional().default(5),
   supplier: z.string().optional().nullable(),
+  supplierId: z.number().int().optional().nullable(),
   sku: z.string().optional().nullable(),
   barcode: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),

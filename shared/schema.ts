@@ -2145,6 +2145,7 @@ export const inventoryItems = pgTable("inventory_items", {
   currentStock: integer("current_stock").default(0),
   minStockThreshold: integer("min_stock_threshold").default(5),
   supplier: text("supplier"),
+  supplierId: integer("supplier_id"),
   sku: text("sku"),
   barcode: text("barcode"),
   imageUrl: text("image_url"),

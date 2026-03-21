@@ -11266,6 +11266,13 @@ export class DatabaseStorage {
     if (!po) throw new Error('Purchase order not found');
 
     for (const ri of receivedItems) {
+      const [existingItem] = await db.select().from(purchaseOrderItems)
+        .where(eq(purchaseOrderItems.id, ri.itemId));
+      if (!existingItem) continue;
+
+      const previousReceived = existingItem.receivedQuantity || 0;
+      const delta = ri.receivedQty - previousReceived;
+
       await db.update(purchaseOrderItems)
         .set({ receivedQuantity: ri.receivedQty })
         .where(and(
@@ -11273,13 +11280,11 @@ export class DatabaseStorage {
           eq(purchaseOrderItems.id, ri.itemId)
         ));
 
-      const [poItem] = await db.select().from(purchaseOrderItems)
-        .where(eq(purchaseOrderItems.id, ri.itemId));
-      if (poItem && ri.receivedQty > 0) {
-        const invItem = await this.getInventoryItem(po.businessId, poItem.inventoryItemId);
+      if (delta > 0) {
+        const invItem = await this.getInventoryItem(po.businessId, existingItem.inventoryItemId);
         if (invItem) {
-          const newStock = (invItem.currentStock || 0) + ri.receivedQty;
-          await this.updateInventoryItem(poItem.inventoryItemId, { currentStock: newStock });
+          const newStock = (invItem.currentStock || 0) + delta;
+          await this.updateInventoryItem(existingItem.inventoryItemId, { currentStock: newStock });
         }
       }
     }

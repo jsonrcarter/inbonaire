@@ -11541,7 +11541,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.get('/api/business/:businessId/suppliers', authMiddleware, async (req: any, res: any) => {
+  app.get('/api/business/:businessId/supplier-names', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const items = await db.select({ supplier: inventoryItems.supplier })
@@ -11550,8 +11550,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const uniqueSuppliers = [...new Set(items.map(i => i.supplier).filter(Boolean))];
       res.json(uniqueSuppliers.map((name, idx) => ({ id: idx + 1, name })));
     } catch (error) {
-      logRouteError('Error fetching suppliers', error, req);
-      res.status(500).json({ error: 'Failed to fetch suppliers' });
+      logRouteError('Error fetching supplier names', error, req);
+      res.status(500).json({ error: 'Failed to fetch supplier names' });
     }
   });
 
@@ -16670,7 +16670,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
   app.get('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const suppliers = await storage.getBusinessSuppliers(parseInt(businessId));
+      const bId = parseInt(businessId);
+      const userId = req.user?.id;
+
+      const business = await storage.getBusiness(bId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      if (business.ownerId !== userId && req.user?.role !== 'SUPERADMIN') {
+        const employees = await db.select().from(businessEmployees).where(and(eq(businessEmployees.businessId, bId), eq(businessEmployees.userId, userId!)));
+        if (employees.length === 0) {
+          return res.status(403).json({ error: 'Not authorized to access this business' });
+        }
+      }
+
+      const suppliers = await storage.getBusinessSuppliers(bId);
       res.json(suppliers);
     } catch (error: any) {
       logRouteError('Error getting suppliers', error, req);

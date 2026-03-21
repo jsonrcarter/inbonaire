@@ -63,6 +63,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Progress } from "@/components/ui/progress";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CSVColumnMapper, type MappedRow, type ImportResult, type TargetField } from './csv-column-mapper';
+import { SupplierManagementSection } from './supplier-management-section';
+import { PurchaseOrdersSection } from './purchase-orders-section';
 
 
 // Item form schema factory
@@ -72,6 +74,7 @@ const createItemSchema = (t: (key: string, fallback: string) => string) => z.obj
   quantity: z.coerce.number().min(0, t('validation.quantityNotNegative', "Quantity can't be negative")),
   unit: z.string().min(1, t('validation.unitRequired', 'Unit is required')),
   supplier: z.string().optional(),
+  supplierId: z.coerce.number().optional(),
   linkedBusinessId: z.number().optional(),
   linkedBusinessName: z.string().optional(),
   barcode: z.string().optional(),
@@ -173,6 +176,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       quantity: 0,
       unit: '',
       supplier: '',
+      supplierId: undefined,
       linkedBusinessId: undefined,
       linkedBusinessName: '',
       barcode: '',
@@ -188,6 +192,17 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     enabled: !!businessId,
   });
 
+  const { data: businessSuppliers = [] } = useQuery<any[]>({
+    queryKey: ['/api/business', businessId, 'suppliers'],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/${businessId}/suppliers`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
   // Transform API response to expected format
   const inventoryItems = React.useMemo(() => {
     // Handle case where API returns error object instead of array
@@ -199,6 +214,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         unit: 'units',
         category: item.category || 'OTHER',
         supplier: item.supplier || '',
+        supplierId: item.supplierId || null,
         barcode: item.barcode || '',
         reorderPoint: item.minStockThreshold || 5,
         imageUrl: item.imageUrl,
@@ -319,6 +335,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         minStockThreshold: values.reorderPoint || 0,
         unit: values.unit,
         supplier: values.supplier,
+        supplierId: values.supplierId || null,
         barcode: values.barcode,
         price: (values.price || 0).toString()
       });
@@ -660,7 +677,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList>
+        <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="overview">
             <Clipboard className="h-4 w-4 mr-2" />
             {t('business.inventory.overview', 'Overview')}
@@ -680,6 +697,14 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           <TabsTrigger value="scan">
             <ScanLine className="h-4 w-4 mr-2" />
             {t('business.inventory.scanHistory', 'Scan History')}
+          </TabsTrigger>
+          <TabsTrigger value="suppliers">
+            <Building2 className="h-4 w-4 mr-2" />
+            {t('business.inventory.suppliersTab', 'Suppliers')}
+          </TabsTrigger>
+          <TabsTrigger value="purchaseorders">
+            <ShoppingBag className="h-4 w-4 mr-2" />
+            {t('business.inventory.purchaseOrdersTab', 'Purchase Orders')}
           </TabsTrigger>
         </TabsList>
 
@@ -853,6 +878,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                                 quantity: item.quantity,
                                 unit: item.unit,
                                 supplier: item.supplier || '',
+                                supplierId: item.supplierId || undefined,
                                 barcode: item.barcode || '',
                                 reorderPoint: item.reorderPoint || 0,
                                 price: item.price || 0,
@@ -1163,6 +1189,14 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="suppliers">
+          <SupplierManagementSection businessId={businessId} />
+        </TabsContent>
+
+        <TabsContent value="purchaseorders">
+          <PurchaseOrdersSection businessId={businessId} />
+        </TabsContent>
       </Tabs>
 
       {/* Barcode Scanner Dialog */}
@@ -1384,96 +1418,35 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 />
                 <FormField
                   control={addItemForm.control}
-                  name="supplier"
+                  name="supplierId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('business.inventory.supplierOptional', 'Supplier (Optional)')}</FormLabel>
-                      <div className="space-y-2 relative">
+                      <FormLabel>{t('business.inventory.preferredSupplier', 'Preferred Supplier')}</FormLabel>
+                      <Select
+                        onValueChange={(val) => {
+                          const numVal = val && val !== 'none' ? Number(val) : undefined;
+                          field.onChange(numVal);
+                          if (numVal) {
+                            const sup = businessSuppliers.find((s: any) => s.id === numVal);
+                            if (sup) addItemForm.setValue('supplier', sup.name);
+                          } else {
+                            addItemForm.setValue('supplier', '');
+                          }
+                        }}
+                        value={field.value ? String(field.value) : ''}
+                      >
                         <FormControl>
-                          <div className="relative">
-                            <Input 
-                              placeholder={t('business.inventory.searchSupplier', 'Search inBonaire businesses or enter supplier name...')} 
-                              {...field}
-                              value={addItemForm.watch('linkedBusinessId') ? addItemForm.watch('linkedBusinessName') : supplierSearchQuery || field.value}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setSupplierSearchQuery(value);
-                                field.onChange(value);
-                                if (addItemForm.watch('linkedBusinessId')) {
-                                  addItemForm.setValue('linkedBusinessId', undefined);
-                                  addItemForm.setValue('linkedBusinessName', '');
-                                }
-                              }}
-                              onFocus={() => {
-                                if (supplierSearchResults.length > 0) {
-                                  setShowSupplierDropdown(true);
-                                }
-                              }}
-                              disabled={!!addItemForm.watch('linkedBusinessId')}
-                            />
-                            {isSearchingSuppliers && (
-                              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
-                            )}
-                          </div>
+                          <SelectTrigger>
+                            <SelectValue placeholder={t('business.inventory.selectSupplier', 'Select supplier (optional)')} />
+                          </SelectTrigger>
                         </FormControl>
-                        
-                        {/* Supplier search dropdown */}
-                        {showSupplierDropdown && supplierSearchResults.length > 0 && !addItemForm.watch('linkedBusinessId') && (
-                          <div className="absolute z-50 w-full bg-popover border rounded-md shadow-lg mt-1 max-h-48 overflow-y-auto">
-                            {supplierSearchResults.map((business) => (
-                              <button
-                                key={business.id}
-                                type="button"
-                                className="w-full px-3 py-2 text-left hover:bg-accent flex items-center gap-2 text-sm"
-                                onClick={() => {
-                                  addItemForm.setValue('linkedBusinessId', business.id);
-                                  addItemForm.setValue('linkedBusinessName', business.name);
-                                  addItemForm.setValue('supplier', business.name);
-                                  setShowSupplierDropdown(false);
-                                  setSupplierSearchQuery('');
-                                }}
-                              >
-                                <Building2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-medium truncate">{business.name}</p>
-                                  {business.accountNumber && (
-                                    <p className="text-xs text-muted-foreground">#{business.accountNumber}</p>
-                                  )}
-                                </div>
-                                <Badge variant="outline" className="text-xs flex-shrink-0">{business.type}</Badge>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        
-                        {addItemForm.watch('linkedBusinessId') ? (
-                          <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
-                            <Building2 className="h-4 w-4 text-green-600" />
-                            <span className="text-sm text-green-700 dark:text-green-400 flex-1">
-                              {t('business.inventory.linkedTo', 'Linked to')}: {addItemForm.watch('linkedBusinessName')}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 w-6 p-0"
-                              onClick={() => {
-                                addItemForm.setValue('linkedBusinessId', undefined);
-                                addItemForm.setValue('linkedBusinessName', '');
-                                addItemForm.setValue('supplier', '');
-                                setSupplierSearchQuery('');
-                              }}
-                            >
-                              <X className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Link2 className="h-3 w-3" />
-                            <span>{t('business.inventory.searchSupplierHint', 'Search inBonaire businesses to link as supplier (min 2 characters)')}</span>
-                          </div>
-                        )}
-                      </div>
+                        <SelectContent>
+                          <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
+                          {businessSuppliers.map((s: any) => (
+                            <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1595,6 +1568,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                     category: values.category,
                     currentStock: values.quantity,
                     supplier: values.supplier,
+                    supplierId: values.supplierId || null,
                     barcode: values.barcode,
                     minStockThreshold: values.reorderPoint,
                     price: values.price?.toString(),
@@ -1671,13 +1645,35 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                 />
                 <FormField
                   control={addItemForm.control}
-                  name="supplier"
+                  name="supplierId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('business.inventory.supplier', 'Supplier')}</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
+                      <FormLabel>{t('business.inventory.preferredSupplier', 'Preferred Supplier')}</FormLabel>
+                      <Select
+                        onValueChange={(val) => {
+                          const numVal = val && val !== 'none' ? Number(val) : undefined;
+                          field.onChange(numVal);
+                          if (numVal) {
+                            const sup = businessSuppliers.find((s: any) => s.id === numVal);
+                            if (sup) addItemForm.setValue('supplier', sup.name);
+                          } else {
+                            addItemForm.setValue('supplier', '');
+                          }
+                        }}
+                        value={field.value ? String(field.value) : ''}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={t('business.inventory.selectSupplier', 'Select supplier')} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
+                          {businessSuppliers.map((s: any) => (
+                            <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
