@@ -212,6 +212,7 @@ export default function App() {
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={() => <SectionErrorBoundary fallbackTitle="Wallet error"><InWallet /></SectionErrorBoundary>} />
+                              <Route path="/wallet"><Redirect to="/inwallet" /></Route>
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />

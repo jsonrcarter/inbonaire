@@ -46,6 +46,8 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **API Rate Limiting**: Custom sliding window rate limiter. Auth: 10/min, General API: 100/min, File uploads: 20/min, Payments: 10/min. 429 responses with Retry-After header.
 -   **Profile Sharing**: "Share" button on own profile copies public profile URL to clipboard.
 -   **Performance**: Global error boundary plus local `SectionErrorBoundary` on critical routes (dashboard, admin, wallet, orders, teams) for graceful degradation. Optimized queries and caching strategies.
+-   **Subscription Auto-Renewal**: Daily background job processes subscription renewals. On failure, sets 3-day grace period with past_due status. After grace expires, retries once then deactivates. Push + email notifications at each stage. 7-day advance expiry warning emails.
+-   **Delivery System**: Delivery order type for SHOP businesses. Configurable delivery fee/radius/time per business. Driver assignment and delivery status tracking in order management.
 -   **Production Infrastructure**: Structured Winston logging throughout all route handlers (replaced console.error). Email delivery with exponential backoff retry (up to 3 attempts). Sliding window rate limiting on all API endpoints. Startup environment variable validation warnings for SENTOO_WEBHOOK_SECRET, SESSION_SECRET, and VAPID keys. Database connection pooling with production-tuned settings (20 max connections, 30s idle timeout, 10s connection timeout). Health check endpoint at `/api/health` verifying DB connectivity, uptime, and memory usage.
 
 ## External Dependencies
