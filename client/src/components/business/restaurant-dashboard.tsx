@@ -94,7 +94,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag } from "lucide-react";
+import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag, Download } from "lucide-react";
+import { FinancialExportSection } from "@/components/business/financial-export-section";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 
@@ -429,6 +430,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
+            <TabsTrigger value="export" className="flex items-center gap-2">
+              <Download className="h-4 w-4" />
+              Export
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -439,6 +444,16 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         <TabsContent value="myteam">
           <StaffManagementTab businessId={business.id} />
+        </TabsContent>
+
+        <TabsContent value="export">
+          <SectionErrorBoundary sectionName="Financial Export">
+            <FinancialExportSection
+              businessId={business?.id || 0}
+              businessName={business?.name || 'Business'}
+              businessEmail={business?.email}
+            />
+          </SectionErrorBoundary>
         </TabsContent>
 
         <TabsContent value="overview">

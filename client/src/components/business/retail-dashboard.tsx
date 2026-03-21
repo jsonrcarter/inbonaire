@@ -82,7 +82,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle } from "lucide-react";
+import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle, Download } from "lucide-react";
+import { FinancialExportSection } from "@/components/business/financial-export-section";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -849,6 +850,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
+            <TabsTrigger value="export" className="flex items-center gap-2">
+              <Download className="h-4 w-4" />
+              Export
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -856,6 +861,16 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="export">
+          <SectionErrorBoundary sectionName="Financial Export">
+            <FinancialExportSection
+              businessId={business?.id || 0}
+              businessName={business?.name || 'Business'}
+              businessEmail={business?.email}
+            />
+          </SectionErrorBoundary>
+        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

@@ -72,6 +72,39 @@ function createEmailMessage(to: string, subject: string, htmlBody: string): stri
     .replace(/=+$/, '');
 }
 
+function createEmailWithAttachment(to: string, subject: string, htmlBody: string, attachmentName: string, attachmentContent: string): string {
+  const boundary = `boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const attachmentBase64 = Buffer.from(attachmentContent).toString('base64');
+
+  const emailParts = [
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/html; charset=utf-8',
+    '',
+    htmlBody,
+    '',
+    `--${boundary}`,
+    `Content-Type: text/csv; name="${attachmentName}"`,
+    'Content-Transfer-Encoding: base64',
+    `Content-Disposition: attachment; filename="${attachmentName}"`,
+    '',
+    attachmentBase64,
+    '',
+    `--${boundary}--`,
+  ];
+
+  const email = emailParts.join('\r\n');
+  return Buffer.from(email)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
 const gmailProvider: EmailProvider = {
   name: 'gmail',
   async send(to: string, subject: string, htmlBody: string): Promise<boolean> {
@@ -132,6 +165,65 @@ function getEmailProvider(): EmailProvider {
 }
 
 const emailProvider = getEmailProvider();
+
+export async function sendEmailWithCsvAttachment(to: string, subject: string, htmlBody: string, attachmentName: string, csvContent: string, maxRetries = 2): Promise<boolean> {
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    try {
+      if (emailProvider.name === 'gmail') {
+        const gmail = await getUncachableGmailClient();
+        const rawMessage = createEmailWithAttachment(to, subject, htmlBody, attachmentName, csvContent);
+        const response = await gmail.users.messages.send({
+          userId: 'me',
+          requestBody: { raw: rawMessage },
+        });
+        if (response.data.id) {
+          logger.info(`Email with attachment sent via gmail to=${to} messageId=${response.data.id}`);
+        }
+      } else if (emailProvider.name === 'sendgrid') {
+        const apiKey = process.env.SENDGRID_API_KEY!;
+        const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@inbonaire.com';
+        const fromName = process.env.SENDGRID_FROM_NAME || 'inBonaire';
+        const attachmentBase64 = Buffer.from(csvContent).toString('base64');
+
+        const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            personalizations: [{ to: [{ email: to }] }],
+            from: { email: fromEmail, name: fromName },
+            subject,
+            content: [{ type: 'text/html', value: htmlBody }],
+            attachments: [{
+              content: attachmentBase64,
+              filename: attachmentName,
+              type: 'text/csv',
+              disposition: 'attachment',
+            }],
+          }),
+        });
+
+        if (!response.ok) {
+          const body = await response.text();
+          throw new Error(`SendGrid API error ${response.status}: ${body}`);
+        }
+        logger.info(`Email with attachment sent via sendgrid to=${to}`);
+      } else {
+        await emailProvider.send(to, subject, htmlBody);
+      }
+      return true;
+    } catch (error: any) {
+      logger.error(`Email with attachment failed via ${emailProvider.name} to=${to} attempt=${attempt}/${maxRetries + 1}`, { error: error.message });
+      if (attempt <= maxRetries) {
+        const delay = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
+        await new Promise(r => setTimeout(r, delay));
+      }
+    }
+  }
+  return false;
+}
 
 export async function sendEmail(to: string, subject: string, htmlBody: string, maxRetries = 2): Promise<boolean> {
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {

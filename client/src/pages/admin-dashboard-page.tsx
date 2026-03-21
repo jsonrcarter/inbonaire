@@ -61,6 +61,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
 import { ContentModerationTab } from "@/components/admin/content-moderation-tab";
+import { AdminPlatformExportSection } from "@/components/business/financial-export-section";
 
 interface AdminUser {
   id: number;
@@ -1599,6 +1600,8 @@ function FinancialOversightTab() {
           </CardContent>
         </Card>
       </div>
+
+      <AdminPlatformExportSection />
     </div>
   );
 }

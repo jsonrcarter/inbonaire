@@ -89,6 +89,7 @@ import { InventoryTabContent } from "@/components/business/inventory-tab-content
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
 import { SubscriptionManagementTab } from "@/components/business/subscription-management-tab";
+import { FinancialExportSection } from "@/components/business/financial-export-section";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
 import { Separator } from "@/components/ui/separator";
@@ -950,6 +951,10 @@ export default function BusinessDashboardPage() {
                       <BarChart3 className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.analytics', 'Analytics')}</span>
                     </TabsTrigger>
+                    <TabsTrigger value="export" className="flex items-center gap-2 px-4" data-testid="tab-export">
+                      <Download className="h-4 w-4" />
+                      <span>{t('business.dashboard.tabs.export', 'Export')}</span>
+                    </TabsTrigger>
                     <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
                       <Camera className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.media', 'Media')}</span>
@@ -1126,6 +1131,16 @@ export default function BusinessDashboardPage() {
                     </ul>
                   </CardContent>
                 </Card>
+                </SectionErrorBoundary>
+              </TabsContent>
+
+              <TabsContent value="export" className="space-y-6 mt-6">
+                <SectionErrorBoundary sectionName="Financial Export">
+                  <FinancialExportSection
+                    businessId={business?.id || 0}
+                    businessName={business?.name || 'Business'}
+                    businessEmail={business?.email || user?.email}
+                  />
                 </SectionErrorBoundary>
               </TabsContent>
 

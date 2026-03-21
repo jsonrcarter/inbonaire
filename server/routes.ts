@@ -43,7 +43,7 @@ import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from 
 import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail, sendPasswordResetEmail } from "./gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -9510,6 +9510,268 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.get('/api/business/export/csv/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: 'Access denied' });
+        }
+      }
+
+      const { from, to, type } = req.query;
+      const fromDate = from ? new Date(from as string) : new Date(0);
+      fromDate.setHours(0, 0, 0, 0);
+      const toDate = to ? new Date(to as string) : new Date();
+      toDate.setHours(23, 59, 59, 999);
+      const validTypes = ['sales_summary', 'transaction_detail', 'tax_report'];
+      const reportType = (type as string) || 'sales_summary';
+      if (!validTypes.includes(reportType)) {
+        return res.status(400).json({ error: `Invalid report type. Must be one of: ${validTypes.join(', ')}` });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      const businessName = business?.name || 'Business';
+      const allOrders = await storage.getOrdersByBusinessId(businessId);
+      const filteredOrders = allOrders.filter((o: any) => {
+        const d = new Date(o.createdAt || 0);
+        return d >= fromDate && d <= toDate;
+      });
+
+      const escCSV = (v: any) => {
+        const s = String(v ?? '');
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+
+      const rows: string[][] = [];
+      const reportLabel = reportType === 'sales_summary' ? 'Sales Summary' : reportType === 'transaction_detail' ? 'Transaction Detail' : 'Tax Report';
+      rows.push([escCSV(`${businessName} — ${reportLabel}`)]);
+      rows.push([escCSV(`Generated: ${new Date().toLocaleDateString()}`)]);
+      rows.push([escCSV(`Period: ${fromDate.toLocaleDateString()} — ${toDate.toLocaleDateString()}`)]);
+      rows.push([]);
+
+      let grossTotal = 0, taxTotal = 0, feesTotal = 0, netTotal = 0;
+      filteredOrders.forEach((o: any) => {
+        const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+        const tax = parseFloat(o.taxAmount || 0);
+        const pct = getPlatformFeePercent(gross);
+        const fee = parseFloat((gross * pct / 100).toFixed(2));
+        grossTotal += gross;
+        taxTotal += tax;
+        feesTotal += fee;
+        netTotal += (gross - fee);
+      });
+
+      if (reportType === 'sales_summary' || reportType === 'tax_report') {
+        rows.push([escCSV('FINANCIAL SUMMARY')]);
+        rows.push([escCSV('Metric'), escCSV('Amount (USD)')]);
+        rows.push([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
+        rows.push([escCSV('Tax Collected'), escCSV(taxTotal.toFixed(2))]);
+        rows.push([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
+        rows.push([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
+        rows.push([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
+        rows.push([]);
+      }
+
+      if (reportType === 'transaction_detail' || reportType === 'tax_report') {
+        rows.push([escCSV('TRANSACTION DETAIL')]);
+        rows.push([
+          escCSV('Date'), escCSV('Order #'), escCSV('Gross Sales'),
+          escCSV('Tax Amount'), escCSV('Platform Fee'), escCSV('Net Earnings'),
+          escCSV('Payment Method'), escCSV('Service Type'), escCSV('Items'), escCSV('Customer')
+        ]);
+        let custCounter = 1;
+        const custMap = new Map<number, string>();
+        filteredOrders
+          .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .forEach((o: any) => {
+            const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+            const tax = parseFloat(o.taxAmount || 0);
+            const pct = getPlatformFeePercent(gross);
+            const fee = parseFloat((gross * pct / 100).toFixed(2));
+            const custId = o.userId || o.customerId;
+            let label = 'Guest';
+            if (custId) {
+              if (!custMap.has(custId)) custMap.set(custId, `Customer ${String.fromCharCode(64 + custCounter++)}`);
+              label = custMap.get(custId)!;
+            }
+            const items = o.items?.map((i: any) => i.name).join('; ') || '';
+            rows.push([
+              escCSV(new Date(o.createdAt).toLocaleDateString()),
+              escCSV(o.orderNumber || `#${o.id}`),
+              escCSV(gross.toFixed(2)), escCSV(tax.toFixed(2)),
+              escCSV(fee.toFixed(2)), escCSV((gross - fee).toFixed(2)),
+              escCSV(o.paymentMethod || 'wallet'),
+              escCSV(o.serviceType || 'order'),
+              escCSV(items),
+              escCSV(label),
+            ]);
+          });
+      }
+
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const filename = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${(from || 'all') as string}.csv`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(csv);
+    } catch (error: any) {
+      logRouteError('Error generating business CSV export', error, req);
+      res.status(500).json({ error: 'Failed to generate CSV' });
+    }
+  });
+
+  app.get('/api/business/export/pdf/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: 'Access denied' });
+        }
+      }
+
+      const { from, to, type } = req.query;
+      const fromDate = from ? new Date(from as string) : new Date(0);
+      fromDate.setHours(0, 0, 0, 0);
+      const toDate = to ? new Date(to as string) : new Date();
+      toDate.setHours(23, 59, 59, 999);
+      const validPdfTypes = ['sales_summary', 'transaction_detail', 'tax_report'];
+      const reportType = (type as string) || 'sales_summary';
+      if (!validPdfTypes.includes(reportType)) {
+        return res.status(400).json({ error: `Invalid report type. Must be one of: ${validPdfTypes.join(', ')}` });
+      }
+      const reportLabel = reportType === 'sales_summary' ? 'Sales Summary' : reportType === 'transaction_detail' ? 'Transaction Detail' : 'Tax Report';
+
+      const business = await storage.getBusiness(businessId);
+      const businessName = business?.name || 'Business';
+      const allOrders = await storage.getOrdersByBusinessId(businessId);
+      const filteredOrders = allOrders.filter((o: any) => {
+        const d = new Date(o.createdAt || 0);
+        return d >= fromDate && d <= toDate;
+      });
+
+      const PDFDocument = (await import('pdfkit')).default;
+      const doc = new PDFDocument({ size: 'A4', margin: 40 });
+
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+
+      const pdfReady = new Promise<Buffer>((resolve) => {
+        doc.on('end', () => resolve(Buffer.concat(chunks)));
+      });
+
+      doc.fontSize(20).font('Helvetica-Bold').text(businessName, { align: 'center' });
+      doc.fontSize(13).font('Helvetica').text(reportLabel, { align: 'center' });
+      doc.fontSize(10).text(`Period: ${fromDate.toLocaleDateString()} — ${toDate.toLocaleDateString()}`, { align: 'center' });
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, { align: 'center' });
+      doc.moveDown();
+      doc.moveTo(40, doc.y).lineTo(555, doc.y).stroke();
+      doc.moveDown();
+
+      let grossTotal = 0, taxTotal = 0, feesTotal = 0, netTotal = 0;
+      filteredOrders.forEach((o: any) => {
+        const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+        const tax = parseFloat(o.taxAmount || 0);
+        const pct = getPlatformFeePercent(gross);
+        const fee = parseFloat((gross * pct / 100).toFixed(2));
+        grossTotal += gross;
+        taxTotal += tax;
+        feesTotal += fee;
+        netTotal += (gross - fee);
+      });
+
+      if (reportType === 'sales_summary' || reportType === 'tax_report') {
+        doc.fontSize(14).font('Helvetica-Bold').text('Financial Summary');
+        doc.moveDown(0.5);
+        doc.fontSize(10).font('Helvetica');
+        const summaryRows = [
+          ['Total Revenue (Gross Sales)', `$${grossTotal.toFixed(2)}`],
+          ['Tax Collected', `$${taxTotal.toFixed(2)}`],
+          ['Platform Fees', `$${feesTotal.toFixed(2)}`],
+          ['Net Earnings', `$${netTotal.toFixed(2)}`],
+          ['Total Orders', String(filteredOrders.length)],
+        ];
+        summaryRows.forEach(([label, value]) => {
+          doc.text(`${label}: ${value}`);
+        });
+        doc.moveDown();
+      }
+
+      if (reportType === 'transaction_detail' || reportType === 'tax_report') {
+        doc.fontSize(14).font('Helvetica-Bold').text('Transaction Detail');
+        doc.moveDown(0.5);
+        doc.fontSize(8).font('Helvetica-Bold');
+
+        const colX = [40, 100, 160, 205, 250, 295, 345, 395, 455];
+        const headers = ['Date', 'Order #', 'Gross', 'Tax', 'Fee', 'Net', 'Method', 'Items', 'Customer'];
+        headers.forEach((h, i) => doc.text(h, colX[i], doc.y, { continued: i < headers.length - 1, width: (colX[i + 1] || 555) - colX[i] }));
+        doc.moveDown(0.3);
+        doc.moveTo(40, doc.y).lineTo(555, doc.y).stroke();
+        doc.moveDown(0.3);
+
+        doc.fontSize(7).font('Helvetica');
+        let custCounter = 1;
+        const custMap = new Map<number, string>();
+
+        filteredOrders
+          .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .forEach((o: any) => {
+            if (doc.y > 750) doc.addPage();
+            const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+            const tax = parseFloat(o.taxAmount || 0);
+            const pct = getPlatformFeePercent(gross);
+            const fee = parseFloat((gross * pct / 100).toFixed(2));
+            const custId = o.userId || o.customerId;
+            let label = 'Guest';
+            if (custId) {
+              if (!custMap.has(custId)) custMap.set(custId, `Cust ${String.fromCharCode(64 + custCounter++)}`);
+              label = custMap.get(custId)!;
+            }
+            const items = (o.items?.map((i: any) => i.name).join('; ') || '').substring(0, 20);
+            const rowY = doc.y;
+            const vals = [
+              new Date(o.createdAt).toLocaleDateString(),
+              String(o.orderNumber || `#${o.id}`).substring(0, 12),
+              `$${gross.toFixed(2)}`,
+              `$${tax.toFixed(2)}`,
+              `$${fee.toFixed(2)}`,
+              `$${(gross - fee).toFixed(2)}`,
+              String(o.paymentMethod || 'wallet').substring(0, 8),
+              items,
+              label,
+            ];
+            vals.forEach((v, i) => {
+              doc.text(v, colX[i], rowY, { width: (colX[i + 1] || 555) - colX[i] });
+            });
+            doc.moveDown(0.2);
+          });
+      }
+
+      if (reportType === 'tax_report') {
+        doc.moveDown();
+        doc.fontSize(8).font('Helvetica-Oblique');
+        doc.text('NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.', 40, doc.y, { width: 515 });
+      }
+
+      doc.end();
+      const pdfBuffer = await pdfReady;
+
+      const filename = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${(from || 'all') as string}.pdf`;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(pdfBuffer);
+    } catch (error: any) {
+      logRouteError('Error generating business PDF export', error, req);
+      res.status(500).json({ error: 'Failed to generate PDF' });
+    }
+  });
+
   // Send message to customer regarding their order (with ownership verification)
   app.post('/api/business/orders/message', authMiddleware, async (req, res) => {
     try {
@@ -17881,6 +18143,200 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logRouteError('Error fetching transactions', error, req);
       res.status(500).json({ error: 'Failed to fetch transactions' });
+    }
+  });
+
+  app.get('/api/admin/financial/all-orders', adminMiddleware, async (req, res) => {
+    try {
+      const { from, to } = req.query;
+      const fromDate = from ? new Date(from as string) : new Date(0);
+      fromDate.setHours(0, 0, 0, 0);
+      const toDate = to ? new Date(to as string) : new Date();
+      toDate.setHours(23, 59, 59, 999);
+
+      const allOrders = await db.select({
+        id: newOrders.id,
+        orderNumber: newOrders.orderNumber,
+        businessId: newOrders.businessId,
+        userId: newOrders.userId,
+        subtotal: newOrders.subtotal,
+        taxAmount: newOrders.taxAmount,
+        totalAmount: newOrders.totalAmount,
+        paymentMethod: newOrders.paymentMethod,
+        status: newOrders.status,
+        serviceType: newOrders.serviceType,
+        createdAt: newOrders.createdAt,
+      }).from(newOrders)
+        .where(and(
+          gte(newOrders.createdAt, fromDate),
+          lt(newOrders.createdAt, toDate)
+        ))
+        .orderBy(desc(newOrders.createdAt));
+
+      const businessIds = [...new Set(allOrders.map(o => o.businessId).filter(Boolean))];
+      const businessMap: Record<number, string> = {};
+      for (const bid of businessIds) {
+        if (bid) {
+          const biz = await storage.getBusiness(bid);
+          if (biz) businessMap[bid] = biz.name;
+        }
+      }
+
+      const enriched = allOrders.map(o => ({
+        ...o,
+        businessName: o.businessId ? (businessMap[o.businessId] || `Business #${o.businessId}`) : 'N/A',
+      }));
+
+      res.json(enriched);
+    } catch (error: any) {
+      logRouteError('Error fetching all orders for export', error, req);
+      res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
+  app.post('/api/business/export/email', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, reportType, dateFrom, dateTo } = req.body;
+      if (!businessId || !reportType || !dateFrom || !dateTo) {
+        return res.status(400).json({ error: 'Missing required fields' });
+      }
+      const validEmailTypes = ['sales_summary', 'transaction_detail', 'tax_report'];
+      if (!validEmailTypes.includes(reportType)) {
+        return res.status(400).json({ error: `Invalid report type. Must be one of: ${validEmailTypes.join(', ')}` });
+      }
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        if (req.user!.role !== 'SUPERADMIN') {
+          return res.status(403).json({ error: 'Access denied' });
+        }
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      const businessName = business.name || 'Business';
+
+      const recipientEmail = business.email || req.user!.email;
+      if (!recipientEmail) {
+        return res.status(400).json({ error: 'No email address found for this business' });
+      }
+
+      const fromDate = new Date(dateFrom);
+      fromDate.setHours(0, 0, 0, 0);
+      const toDate = new Date(dateTo);
+      toDate.setHours(23, 59, 59, 999);
+
+      const allOrders = await storage.getOrdersByBusinessId(businessId);
+      const filteredOrders = allOrders.filter((o: any) => {
+        const d = new Date(o.createdAt || 0);
+        return d >= fromDate && d <= toDate;
+      });
+
+      const escCSV = (v: any) => {
+        const s = String(v ?? '');
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+
+      const reportTypeLabel = reportType === 'sales_summary' ? 'Sales Summary' : reportType === 'transaction_detail' ? 'Transaction Detail' : 'Tax Report';
+
+      const rows: string[][] = [];
+      rows.push([escCSV(`${businessName} — ${reportTypeLabel}`)]);
+      rows.push([escCSV(`Generated: ${new Date().toLocaleDateString()}`)]);
+      rows.push([escCSV(`Period: ${fromDate.toLocaleDateString()} — ${toDate.toLocaleDateString()}`)]);
+      rows.push([]);
+
+      let grossTotal = 0, taxTotal = 0, feesTotal = 0, netTotal = 0;
+      filteredOrders.forEach((o: any) => {
+        const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+        const tax = parseFloat(o.taxAmount || 0);
+        const pct = getPlatformFeePercent(gross);
+        const fee = parseFloat((gross * pct / 100).toFixed(2));
+        grossTotal += gross;
+        taxTotal += tax;
+        feesTotal += fee;
+        netTotal += (gross - fee);
+      });
+
+      if (reportType === 'sales_summary' || reportType === 'tax_report') {
+        rows.push([escCSV('FINANCIAL SUMMARY')]);
+        rows.push([escCSV('Metric'), escCSV('Amount (USD)')]);
+        rows.push([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
+        rows.push([escCSV('Tax Collected'), escCSV(taxTotal.toFixed(2))]);
+        rows.push([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
+        rows.push([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
+        rows.push([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
+        rows.push([]);
+      }
+
+      if (reportType === 'transaction_detail' || reportType === 'tax_report') {
+        rows.push([escCSV('TRANSACTION DETAIL')]);
+        rows.push([
+          escCSV('Date'), escCSV('Order #'), escCSV('Gross Sales'),
+          escCSV('Tax Amount'), escCSV('Platform Fee'), escCSV('Net Earnings'),
+          escCSV('Payment Method'), escCSV('Service Type'), escCSV('Items'), escCSV('Customer')
+        ]);
+        let custCounter = 1;
+        const custMap = new Map<number, string>();
+        filteredOrders
+          .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .forEach((o: any) => {
+            const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+            const tax = parseFloat(o.taxAmount || 0);
+            const pct = getPlatformFeePercent(gross);
+            const fee = parseFloat((gross * pct / 100).toFixed(2));
+            const custId = o.userId || o.customerId;
+            let label = 'Guest';
+            if (custId) {
+              if (!custMap.has(custId)) custMap.set(custId, `Customer ${String.fromCharCode(64 + custCounter++)}`);
+              label = custMap.get(custId)!;
+            }
+            const items = o.items?.map((i: any) => i.name).join('; ') || '';
+            rows.push([
+              escCSV(new Date(o.createdAt).toLocaleDateString()),
+              escCSV(o.orderNumber || `#${o.id}`),
+              escCSV(gross.toFixed(2)), escCSV(tax.toFixed(2)),
+              escCSV(fee.toFixed(2)), escCSV((gross - fee).toFixed(2)),
+              escCSV(o.paymentMethod || 'wallet'),
+              escCSV(o.serviceType || 'order'),
+              escCSV(items),
+              escCSV(label),
+            ]);
+          });
+      }
+
+      const csvContent = rows.map(r => r.join(',')).join('\n');
+
+      const subject = `${businessName} — ${reportTypeLabel} (${dateFrom} to ${dateTo})`;
+      const attachmentName = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${dateFrom}-to-${dateTo}.csv`;
+      const htmlBody = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h1 style="color: #f59e0b;">inBonaire</h1>
+          <h2>${reportTypeLabel}</h2>
+          <p><strong>Business:</strong> ${businessName}</p>
+          <p><strong>Period:</strong> ${dateFrom} to ${dateTo}</p>
+          <p><strong>Generated:</strong> ${new Date().toLocaleDateString()}</p>
+          <hr/>
+          <p>Your full financial report is attached as a CSV file (<strong>${attachmentName}</strong>).</p>
+          <p>You can open it in Excel, Google Sheets, or any spreadsheet application.</p>
+          <p style="color: #666; font-size: 12px;">This email was sent from your inBonaire business dashboard.</p>
+        </div>
+      `;
+
+      try {
+        const sent = await sendEmailWithCsvAttachment(recipientEmail, subject, htmlBody, attachmentName, csvContent);
+        if (!sent) {
+          return res.status(502).json({ error: 'Email delivery failed after retries. Try downloading the report instead.' });
+        }
+        res.json({ success: true, message: `Report with CSV attachment sent to ${recipientEmail}` });
+      } catch (emailError: any) {
+        logger.error('Failed to send financial report email:', emailError);
+        res.status(500).json({ error: 'Failed to send email. Try downloading the report instead.' });
+      }
+    } catch (error: any) {
+      logRouteError('Error emailing financial report', error, req);
+      res.status(500).json({ error: 'Failed to send report email' });
     }
   });
 
