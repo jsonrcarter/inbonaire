@@ -2,13 +2,16 @@ import { logger } from "./logger";
 import { storage } from './storage';
 import webpush from 'web-push';
 
-// Initialize web-push with VAPID keys
-// Generate your own VAPID keys: https://web-push-codelab.glitch.me/
-const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || 'BCheOsuDgCDQ6wIxbklHjvPzOHy2lTXJ5YP_LxGO3qnr83dOu1FUOYrmLNs6MSk0yGcMVVfgVHPLQOCiKYxX-QI';
-const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || 'uHqsXXDNhbcEybNtcDxDc-TZBGEhD2P4f1Z1GGYNiSI';
-const subject = process.env.VAPID_SUBJECT || 'mailto:contact@inbonaire.com';
+const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || '';
+const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || '';
+const subject = process.env.VAPID_SUBJECT || 'mailto:support@inbonaire.com';
+const vapidConfigured = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 
-webpush.setVapidDetails(subject, vapidPublicKey, vapidPrivateKey);
+if (vapidConfigured) {
+  webpush.setVapidDetails(subject, vapidPublicKey, vapidPrivateKey);
+} else {
+  logger.warn('VAPID keys not configured — push notifications will be disabled');
+}
 
 /**
  * Send a push notification to a specific user
@@ -20,8 +23,8 @@ export async function sendNotificationToUser(
   url: string = '/',
   icon: string = '/images/icon-192x192.svg'
 ) {
+  if (!vapidConfigured) return false;
   try {
-    // Get user's subscription
     const subscription = await storage.getNotificationSubscription(userId);
     
     if (!subscription) {
@@ -57,6 +60,7 @@ export async function sendNotificationToUser(
  * Send notification about a new deal to all subscribed users
  */
 export async function sendNewDealNotification(dealId: number) {
+  if (!vapidConfigured) return false;
   try {
     const deal = await storage.getDeal(dealId);
     if (!deal) {
@@ -102,6 +106,7 @@ export async function sendNewDealNotification(dealId: number) {
  * Send notification about a new event to all subscribed users
  */
 export async function sendNewEventNotification(eventId: number) {
+  if (!vapidConfigured) return false;
   try {
     const event = await storage.getEvent(eventId);
     if (!event) {
@@ -153,6 +158,7 @@ export async function sendOrderStatusNotification(
   order: any,
   newStatus: string
 ) {
+  if (!vapidConfigured) return false;
   try {
     if (!order.customerId) return false;
     
@@ -204,5 +210,5 @@ export async function sendOrderStatusNotification(
  * Get the VAPID public key for subscription
  */
 export function getVapidPublicKey(): string {
-  return vapidPublicKey;
+  return vapidPublicKey || '';
 }

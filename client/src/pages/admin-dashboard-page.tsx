@@ -53,7 +53,10 @@ import {
   Pencil,
   ChevronDown,
   ChevronUp,
-  Trash2
+  Trash2,
+  Tag,
+  Wine,
+  Key
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save } from "lucide-react";
@@ -3083,8 +3086,11 @@ function AdminContentHub() {
 
   const sections = [
     { id: "events", label: "Events", icon: Calendar, color: "text-blue-500" },
+    { id: "deals", label: "Deals", icon: Tag, color: "text-pink-500" },
+    { id: "happy-hours", label: "Happy Hours", icon: Wine, color: "text-rose-500" },
     { id: "tours", label: "Tours & Attractions", icon: MapPin, color: "text-green-500" },
     { id: "rentals", label: "Rental Listings", icon: Car, color: "text-orange-500" },
+    { id: "rental-access", label: "Rental Access", icon: Key, color: "text-teal-500" },
     { id: "banners", label: "Banner Ads", icon: Image, color: "text-purple-500" },
     { id: "challenges", label: "Challenges", icon: Trophy, color: "text-amber-500" },
     { id: "poster", label: "AI Poster Maker", icon: Sparkles, color: "text-violet-500" },
@@ -3120,8 +3126,11 @@ function AdminContentHub() {
       </div>
 
       {activeSection === "events" && <ContentHubEventForm />}
+      {activeSection === "deals" && <ContentHubDealsSection businesses={allBusinesses} />}
+      {activeSection === "happy-hours" && <ContentHubHappyHoursSection businesses={allBusinesses} />}
       {activeSection === "tours" && <ContentHubTourForm businesses={allBusinesses} />}
       {activeSection === "rentals" && <ContentHubRentalForm businesses={allBusinesses.filter((b: any) => b.businessType === 'RENTAL' || b.mainCategory === 'RENTAL')} />}
+      {activeSection === "rental-access" && <ContentHubRentalAccessSection />}
       {activeSection === "banners" && <ContentHubBannerForm businesses={allBusinesses} />}
       {activeSection === "challenges" && <ContentHubChallengeForm businesses={allBusinesses} />}
       {activeSection === "poster" && <ContentHubPosterSection />}
@@ -3910,6 +3919,689 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
             )}
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ContentHubDealsSection({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [businessId, setBusinessId] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
+  const [dealPrice, setDealPrice] = useState("");
+  const [durationDays, setDurationDays] = useState("7");
+  const [editingDeal, setEditingDeal] = useState<any>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+
+  const { data: allDeals = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/deals'],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/deals", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Deal created successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/deals'] });
+      setTitle(""); setDescription(""); setDiscount(""); setBusinessId(""); setImageUrl(""); setOriginalPrice(""); setDealPrice("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to create deal", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PUT", `/api/deals/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Deal updated successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/deals'] });
+      setEditDialogOpen(false);
+      setEditingDeal(null);
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to update deal", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/admin/deals/${id}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Deal deleted" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/deals'] });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to delete deal", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleCreate = () => {
+    if (!title || !businessId) {
+      toast({ title: "Title and business are required", variant: "destructive" });
+      return;
+    }
+    createMutation.mutate({
+      title,
+      description: description || undefined,
+      discount: discount || undefined,
+      businessId: parseInt(businessId),
+      imageUrl: imageUrl || undefined,
+      originalPrice: originalPrice || undefined,
+      dealPrice: dealPrice || undefined,
+      durationDays: parseInt(durationDays) || 7,
+      isActive: true,
+    });
+  };
+
+  const openEdit = (deal: any) => {
+    setEditingDeal({
+      ...deal,
+      title: deal.title || "",
+      description: deal.description || "",
+      discount: deal.discount || "",
+      originalPrice: deal.originalPrice || "",
+      dealPrice: deal.dealPrice || "",
+      isActive: deal.isActive !== false,
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdate = () => {
+    if (!editingDeal) return;
+    updateMutation.mutate({
+      id: editingDeal.id,
+      data: {
+        title: editingDeal.title,
+        description: editingDeal.description || undefined,
+        discount: editingDeal.discount || undefined,
+        originalPrice: editingDeal.originalPrice || undefined,
+        dealPrice: editingDeal.dealPrice || undefined,
+        isActive: editingDeal.isActive,
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Tag className="h-4 w-4 text-pink-500" />
+            Create Deal / Special Offer
+          </CardTitle>
+          <CardDescription>Create deals and special offers for any business on the platform.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. 20% Off All Pizzas" />
+              </div>
+              <div>
+                <Label>Business *</Label>
+                <Select value={businessId} onValueChange={setBusinessId}>
+                  <SelectTrigger><SelectValue placeholder="Select a business" /></SelectTrigger>
+                  <SelectContent>
+                    {businesses.map((b: any) => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Discount Label</Label>
+                <Input value={discount} onChange={e => setDiscount(e.target.value)} placeholder="e.g. 20% OFF, BOGO" />
+              </div>
+              <div>
+                <Label>Duration (days)</Label>
+                <Input type="number" min="1" value={durationDays} onChange={e => setDurationDays(e.target.value)} />
+              </div>
+              <div>
+                <Label>Original Price ($)</Label>
+                <Input type="number" step="0.01" value={originalPrice} onChange={e => setOriginalPrice(e.target.value)} placeholder="25.00" />
+              </div>
+              <div>
+                <Label>Deal Price ($)</Label>
+                <Input type="number" step="0.01" value={dealPrice} onChange={e => setDealPrice(e.target.value)} placeholder="19.99" />
+              </div>
+              <ContentHubImageUpload imageUrl={imageUrl} onImageChange={setImageUrl} label="Deal Image" />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Deal description..." rows={2} />
+            </div>
+            <Button onClick={handleCreate} disabled={createMutation.isPending} className="w-full sm:w-auto">
+              {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Create Deal
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">All Deals ({allDeals.length})</CardTitle>
+          <CardDescription>Manage existing deals across the platform.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {allDeals.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No deals found.</p>
+          ) : (
+            <ScrollArea className="h-[400px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Business</TableHead>
+                    <TableHead>Discount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allDeals.map((deal: any) => (
+                    <TableRow key={deal.id}>
+                      <TableCell className="font-medium text-sm">{deal.title}</TableCell>
+                      <TableCell className="text-sm">{deal.businessName || `Business #${deal.businessId}`}</TableCell>
+                      <TableCell><Badge variant="secondary" className="text-xs">{deal.discount || 'N/A'}</Badge></TableCell>
+                      <TableCell>
+                        <Badge variant={deal.isActive ? "default" : "outline"} className="text-xs">
+                          {deal.isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-1">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(deal)}>
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" className="text-destructive">
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Deal</AlertDialogTitle>
+                              <AlertDialogDescription>Are you sure you want to delete "{deal.title}"? This cannot be undone.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => deleteMutation.mutate(deal.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Deal</DialogTitle>
+            <DialogDescription>Update deal details.</DialogDescription>
+          </DialogHeader>
+          {editingDeal && (
+            <div className="space-y-3">
+              <div>
+                <Label>Title</Label>
+                <Input value={editingDeal.title} onChange={e => setEditingDeal({ ...editingDeal, title: e.target.value })} />
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Textarea value={editingDeal.description} onChange={e => setEditingDeal({ ...editingDeal, description: e.target.value })} rows={2} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Discount Label</Label>
+                  <Input value={editingDeal.discount} onChange={e => setEditingDeal({ ...editingDeal, discount: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Deal Price ($)</Label>
+                  <Input type="number" step="0.01" value={editingDeal.dealPrice} onChange={e => setEditingDeal({ ...editingDeal, dealPrice: e.target.value })} />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label>Active</Label>
+                <input type="checkbox" checked={editingDeal.isActive} onChange={e => setEditingDeal({ ...editingDeal, isActive: e.target.checked })} />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ContentHubHappyHoursSection({ businesses }: { businesses: any[] }) {
+  const { toast } = useToast();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [businessId, setBusinessId] = useState("");
+  const [startTime, setStartTime] = useState("16:00");
+  const [endTime, setEndTime] = useState("18:00");
+  const [daysOfWeek, setDaysOfWeek] = useState<string[]>(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+  const [discountPercentage, setDiscountPercentage] = useState("20");
+  const [drinkSpecials, setDrinkSpecials] = useState("");
+  const [foodSpecials, setFoodSpecials] = useState("");
+  const [editingHH, setEditingHH] = useState<any>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+
+  const { data: allHappyHours = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/happy-hours'],
+  });
+
+  const allDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+  const toggleDay = (day: string) => {
+    setDaysOfWeek(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/happy-hour", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Happy hour created successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/happy-hours'] });
+      setTitle(""); setDescription(""); setBusinessId(""); setDrinkSpecials(""); setFoodSpecials("");
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to create happy hour", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/happy-hour/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Happy hour updated" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/happy-hours'] });
+      setEditDialogOpen(false);
+      setEditingHH(null);
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to update happy hour", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/admin/happy-hours/${id}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Happy hour deleted" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/happy-hours'] });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to delete happy hour", description: err.message, variant: "destructive" });
+    }
+  });
+
+  const handleCreate = () => {
+    if (!title || !businessId || daysOfWeek.length === 0) {
+      toast({ title: "Title, business, and at least one day are required", variant: "destructive" });
+      return;
+    }
+    createMutation.mutate({
+      title,
+      description: description || undefined,
+      businessId: parseInt(businessId),
+      startTime,
+      endTime,
+      daysOfWeek,
+      discountPercentage: parseInt(discountPercentage) || 0,
+      drinkSpecials: drinkSpecials || undefined,
+      foodSpecials: foodSpecials || undefined,
+      status: "active",
+    });
+  };
+
+  const openEdit = (hh: any) => {
+    setEditingHH({
+      ...hh,
+      title: hh.title || "",
+      description: hh.description || "",
+      startTime: hh.startTime || "16:00",
+      endTime: hh.endTime || "18:00",
+      daysOfWeek: hh.daysOfWeek || [],
+      discountPercentage: hh.discountPercentage || 0,
+      drinkSpecials: hh.drinkSpecials || "",
+      foodSpecials: hh.foodSpecials || "",
+      status: hh.status || "active",
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdate = () => {
+    if (!editingHH) return;
+    updateMutation.mutate({
+      id: editingHH.id,
+      data: {
+        title: editingHH.title,
+        description: editingHH.description || undefined,
+        startTime: editingHH.startTime,
+        endTime: editingHH.endTime,
+        daysOfWeek: editingHH.daysOfWeek,
+        discountPercentage: parseInt(editingHH.discountPercentage) || 0,
+        drinkSpecials: editingHH.drinkSpecials || undefined,
+        foodSpecials: editingHH.foodSpecials || undefined,
+        status: editingHH.status,
+      }
+    });
+  };
+
+  const toggleEditDay = (day: string) => {
+    if (!editingHH) return;
+    const days = editingHH.daysOfWeek || [];
+    setEditingHH({
+      ...editingHH,
+      daysOfWeek: days.includes(day) ? days.filter((d: string) => d !== day) : [...days, day]
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Wine className="h-4 w-4 text-rose-500" />
+            Create Happy Hour
+          </CardTitle>
+          <CardDescription>Set up happy hour schedules for restaurant and bar businesses.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Title *</Label>
+                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Sunset Happy Hour" />
+              </div>
+              <div>
+                <Label>Business *</Label>
+                <Select value={businessId} onValueChange={setBusinessId}>
+                  <SelectTrigger><SelectValue placeholder="Select a business" /></SelectTrigger>
+                  <SelectContent>
+                    {businesses.map((b: any) => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Start Time</Label>
+                <Input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
+              </div>
+              <div>
+                <Label>End Time</Label>
+                <Input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} />
+              </div>
+              <div>
+                <Label>Discount %</Label>
+                <Input type="number" min="0" max="100" value={discountPercentage} onChange={e => setDiscountPercentage(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <Label>Days of Week *</Label>
+              <div className="flex flex-wrap gap-1 mt-1">
+                {allDays.map(day => (
+                  <Button
+                    key={day}
+                    type="button"
+                    variant={daysOfWeek.includes(day) ? "default" : "outline"}
+                    size="sm"
+                    className="text-xs h-7"
+                    onClick={() => toggleDay(day)}
+                  >
+                    {day.slice(0, 3)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label>Drink Specials</Label>
+                <Input value={drinkSpecials} onChange={e => setDrinkSpecials(e.target.value)} placeholder="e.g. $3 beers, $5 cocktails" />
+              </div>
+              <div>
+                <Label>Food Specials</Label>
+                <Input value={foodSpecials} onChange={e => setFoodSpecials(e.target.value)} placeholder="e.g. Half-price appetizers" />
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Happy hour description..." rows={2} />
+            </div>
+            <Button onClick={handleCreate} disabled={createMutation.isPending} className="w-full sm:w-auto">
+              {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+              Create Happy Hour
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">All Happy Hours ({allHappyHours.length})</CardTitle>
+          <CardDescription>Manage existing happy hour listings across the platform.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {allHappyHours.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No happy hours found.</p>
+          ) : (
+            <ScrollArea className="h-[400px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Business</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Days</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allHappyHours.map((hh: any) => (
+                    <TableRow key={hh.id}>
+                      <TableCell className="font-medium text-sm">{hh.title}</TableCell>
+                      <TableCell className="text-sm">{hh.businessName || `Business #${hh.businessId}`}</TableCell>
+                      <TableCell className="text-xs">{hh.startTime} - {hh.endTime}</TableCell>
+                      <TableCell className="text-xs">{(hh.daysOfWeek || []).map((d: string) => d.slice(0, 3)).join(', ')}</TableCell>
+                      <TableCell>
+                        <Badge variant={hh.status === 'active' ? "default" : "outline"} className="text-xs">
+                          {hh.status || 'N/A'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-1">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(hh)}>
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" className="text-destructive">
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Happy Hour</AlertDialogTitle>
+                              <AlertDialogDescription>Are you sure you want to delete "{hh.title}"? This cannot be undone.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => deleteMutation.mutate(hh.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Happy Hour</DialogTitle>
+            <DialogDescription>Update happy hour details.</DialogDescription>
+          </DialogHeader>
+          {editingHH && (
+            <div className="space-y-3">
+              <div>
+                <Label>Title</Label>
+                <Input value={editingHH.title} onChange={e => setEditingHH({ ...editingHH, title: e.target.value })} />
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Textarea value={editingHH.description} onChange={e => setEditingHH({ ...editingHH, description: e.target.value })} rows={2} />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <Label>Start</Label>
+                  <Input type="time" value={editingHH.startTime} onChange={e => setEditingHH({ ...editingHH, startTime: e.target.value })} />
+                </div>
+                <div>
+                  <Label>End</Label>
+                  <Input type="time" value={editingHH.endTime} onChange={e => setEditingHH({ ...editingHH, endTime: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Discount %</Label>
+                  <Input type="number" value={editingHH.discountPercentage} onChange={e => setEditingHH({ ...editingHH, discountPercentage: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label>Days</Label>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {allDays.map(day => (
+                    <Button
+                      key={day}
+                      type="button"
+                      variant={(editingHH.daysOfWeek || []).includes(day) ? "default" : "outline"}
+                      size="sm"
+                      className="text-xs h-7"
+                      onClick={() => toggleEditDay(day)}
+                    >
+                      {day.slice(0, 3)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Drink Specials</Label>
+                  <Input value={editingHH.drinkSpecials} onChange={e => setEditingHH({ ...editingHH, drinkSpecials: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Food Specials</Label>
+                  <Input value={editingHH.foodSpecials} onChange={e => setEditingHH({ ...editingHH, foodSpecials: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={editingHH.status} onValueChange={v => setEditingHH({ ...editingHH, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ContentHubRentalAccessSection() {
+  const { data: accounts = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/rental-access-accounts'],
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Key className="h-4 w-4 text-teal-500" />
+          Rental Access Accounts
+        </CardTitle>
+        <CardDescription>Businesses that have paid for rental access on the platform.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+          </div>
+        ) : accounts.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">No rental access accounts found.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ID</TableHead>
+                <TableHead>Business Name</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Paid At</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {accounts.map((acc: any) => (
+                <TableRow key={acc.id}>
+                  <TableCell className="text-sm">{acc.id}</TableCell>
+                  <TableCell className="font-medium text-sm">{acc.name}</TableCell>
+                  <TableCell>
+                    <Badge variant="default" className="text-xs">
+                      {acc.rentalAccessPaid ? 'Paid' : 'Unpaid'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {acc.rentalAccessPaidAt ? format(new Date(acc.rentalAccessPaidAt), 'MMM d, yyyy') : 'N/A'}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );

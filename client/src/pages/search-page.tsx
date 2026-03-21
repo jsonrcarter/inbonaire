@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BusinessCard } from "@/components/business-card";
-import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag } from "lucide-react";
+import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag, ShoppingBag, Car, Compass } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 
@@ -49,6 +49,25 @@ export default function SearchPage() {
     enabled: debouncedQuery.length >= 2,
   });
 
+  const { data: allProducts = [], isLoading: productsLoading } = useQuery<any[]>({
+    queryKey: ["/api/products/search", debouncedQuery],
+    queryFn: async () => {
+      if (!debouncedQuery || debouncedQuery.length < 2) return [];
+      const res = await fetch(`/api/products/search?q=${encodeURIComponent(debouncedQuery)}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: debouncedQuery.length >= 2,
+  });
+
+  const { data: allRentals = [], isLoading: rentalsLoading } = useQuery<any[]>({
+    queryKey: ["/api/rental-listings"],
+  });
+
+  const { data: allTours = [], isLoading: toursLoading } = useQuery<any[]>({
+    queryKey: ["/api/tour-listings"],
+  });
+
   const matchesQuery = useCallback((text: string | undefined | null) => {
     if (!debouncedQuery || !text) return !debouncedQuery;
     return text.toLowerCase().includes(debouncedQuery.toLowerCase());
@@ -84,14 +103,36 @@ export default function SearchPage() {
     );
   }, [debouncedQuery, matchesQuery]);
 
+  const filterRentals = useCallback((rentals: any[]) => {
+    if (!debouncedQuery) return rentals;
+    return rentals.filter(r =>
+      matchesQuery(r.name) ||
+      matchesQuery(r.description) ||
+      matchesQuery(r.category) ||
+      matchesQuery(r.location)
+    );
+  }, [debouncedQuery, matchesQuery]);
+
+  const filterTours = useCallback((tours: any[]) => {
+    if (!debouncedQuery) return tours;
+    return tours.filter(t =>
+      matchesQuery(t.title) ||
+      matchesQuery(t.description) ||
+      matchesQuery(t.location)
+    );
+  }, [debouncedQuery, matchesQuery]);
+
   const filteredRestaurants = filterBusinesses(allBusinesses, "RESTAURANT");
   const filteredShops = filterBusinesses(allBusinesses, "SHOP");
   const filteredServices = filterBusinesses(allBusinesses, "SERVICE");
   const filteredEvents = filterEvents(allEvents);
   const filteredMenuItems = filterMenuItems(allMenuItems);
+  const filteredProducts = allProducts;
+  const filteredRentals = filterRentals(allRentals);
+  const filteredTours = filterTours(allTours);
 
-  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length + filteredMenuItems.length;
-  const isLoading = businessesLoading || eventsLoading || menuItemsLoading;
+  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length + filteredMenuItems.length + filteredProducts.length + filteredRentals.length + filteredTours.length;
+  const isLoading = businessesLoading || eventsLoading || menuItemsLoading || productsLoading || rentalsLoading || toursLoading;
 
   const formatDate = (dateStr: string) => {
     try {
@@ -162,6 +203,125 @@ export default function SearchPage() {
   const renderMenuItemsGrid = (items: any[]) => (
     <div className="grid grid-cols-2 gap-4">
       {items.map(renderMenuItemCard)}
+    </div>
+  );
+
+  const renderProductCard = (item: any) => (
+    <Card
+      key={`product-${item.id}`}
+      className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
+      onClick={() => navigate(`/shopping`)}
+    >
+      {item.imageUrl && (
+        <div className="relative">
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            className="w-full h-32 object-cover rounded-t-lg"
+          />
+        </div>
+      )}
+      <CardContent className="p-3">
+        <h3 className="font-semibold text-sm line-clamp-1">{item.name}</h3>
+        <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{item.description}</p>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-sm font-bold text-primary">
+            {item.price ? `$${item.price}` : ""}
+          </span>
+          {item.category && (
+            <Badge variant="outline" className="text-[10px] px-1 h-4">
+              {item.category}
+            </Badge>
+          )}
+        </div>
+        {item.businessName && (
+          <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1">{item.businessName}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const renderProductsGrid = (items: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {items.map(renderProductCard)}
+    </div>
+  );
+
+  const renderRentalCard = (item: any) => (
+    <Card
+      key={`rental-${item.id}`}
+      className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
+      onClick={() => navigate(`/services`)}
+    >
+      {item.photos?.[0] && (
+        <div className="relative">
+          <img
+            src={item.photos[0]}
+            alt={item.name}
+            className="w-full h-32 object-cover rounded-t-lg"
+          />
+        </div>
+      )}
+      <CardContent className="p-3">
+        <h3 className="font-semibold text-sm line-clamp-1">{item.name}</h3>
+        <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{item.description}</p>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-sm font-bold text-primary">
+            ${item.dailyRate}/day
+          </span>
+          {item.category && (
+            <Badge variant="outline" className="text-[10px] px-1 h-4">
+              {item.category}
+            </Badge>
+          )}
+        </div>
+        {item.location && (
+          <div className="flex items-center gap-1 mt-1">
+            <MapPin className="h-3 w-3 text-muted-foreground" />
+            <span className="text-[10px] text-muted-foreground line-clamp-1">{item.location}</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const renderRentalsGrid = (items: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {items.map(renderRentalCard)}
+    </div>
+  );
+
+  const renderTourCard = (item: any) => (
+    <Card
+      key={`tour-${item.id}`}
+      className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
+      onClick={() => navigate(`/events?tab=tours`)}
+    >
+      {item.thumbnail && (
+        <div className="relative">
+          <img
+            src={item.thumbnail}
+            alt={item.title}
+            className="w-full h-32 object-cover rounded-t-lg"
+          />
+        </div>
+      )}
+      <CardContent className="p-3">
+        <h3 className="font-semibold text-sm line-clamp-1">{item.title}</h3>
+        <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{item.description}</p>
+        {item.location && (
+          <div className="flex items-center gap-1 mt-2">
+            <MapPin className="h-3 w-3 text-muted-foreground" />
+            <span className="text-[10px] text-muted-foreground line-clamp-1">{item.location}</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const renderToursGrid = (items: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {items.map(renderTourCard)}
     </div>
   );
 
@@ -264,6 +424,24 @@ export default function SearchPage() {
             {renderMenuItemsGrid(filteredMenuItems)}
           </div>
         )}
+        {filteredProducts.length > 0 && (
+          <div>
+            {renderSectionHeader(ShoppingBag, "Products", filteredProducts.length)}
+            {renderProductsGrid(filteredProducts)}
+          </div>
+        )}
+        {filteredRentals.length > 0 && (
+          <div>
+            {renderSectionHeader(Car, "Rentals", filteredRentals.length)}
+            {renderRentalsGrid(filteredRentals)}
+          </div>
+        )}
+        {filteredTours.length > 0 && (
+          <div>
+            {renderSectionHeader(Compass, "Tours & Attractions", filteredTours.length)}
+            {renderToursGrid(filteredTours)}
+          </div>
+        )}
         {filteredEvents.length > 0 && (
           <div>
             {renderSectionHeader(Calendar, t('search.events'), filteredEvents.length)}
@@ -312,6 +490,18 @@ export default function SearchPage() {
                 <Tag className="h-3.5 w-3.5 mr-1" />
                 {t('search.menuItems') || "Menu Items"} {filteredMenuItems.length > 0 && <span className="ml-1 text-xs">({filteredMenuItems.length})</span>}
               </TabsTrigger>
+              <TabsTrigger value="products" className="flex-shrink-0">
+                <ShoppingBag className="h-3.5 w-3.5 mr-1" />
+                {"Products"} {filteredProducts.length > 0 && <span className="ml-1 text-xs">({filteredProducts.length})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="rentals" className="flex-shrink-0">
+                <Car className="h-3.5 w-3.5 mr-1" />
+                {"Rentals"} {filteredRentals.length > 0 && <span className="ml-1 text-xs">({filteredRentals.length})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="tours" className="flex-shrink-0">
+                <Compass className="h-3.5 w-3.5 mr-1" />
+                {"Tours"} {filteredTours.length > 0 && <span className="ml-1 text-xs">({filteredTours.length})</span>}
+              </TabsTrigger>
               <TabsTrigger value="events" className="flex-shrink-0">
                 <Calendar className="h-3.5 w-3.5 mr-1" />
                 {t('search.events')} {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
@@ -345,6 +535,24 @@ export default function SearchPage() {
             {menuItemsLoading ? renderLoading() :
               filteredMenuItems.length > 0 ? renderMenuItemsGrid(filteredMenuItems) :
               renderEmptyState(t('search.menuItems') || "menu items")}
+          </TabsContent>
+
+          <TabsContent value="products">
+            {productsLoading ? renderLoading() :
+              filteredProducts.length > 0 ? renderProductsGrid(filteredProducts) :
+              renderEmptyState("products")}
+          </TabsContent>
+
+          <TabsContent value="rentals">
+            {rentalsLoading ? renderLoading() :
+              filteredRentals.length > 0 ? renderRentalsGrid(filteredRentals) :
+              renderEmptyState("rentals")}
+          </TabsContent>
+
+          <TabsContent value="tours">
+            {toursLoading ? renderLoading() :
+              filteredTours.length > 0 ? renderToursGrid(filteredTours) :
+              renderEmptyState("tours")}
           </TabsContent>
 
           <TabsContent value="events">

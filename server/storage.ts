@@ -11519,6 +11519,38 @@ export class DatabaseStorage {
 
     return { memberCount, totalPointsIssued, totalRedemptions, topCustomers };
   }
+
+  async verifyUserEmail(userId: number): Promise<User> {
+    const [updated] = await db.update(users)
+      .set({ emailVerified: true, verificationToken: null, verificationTokenExpiry: null })
+      .where(eq(users.id, userId))
+      .returning();
+    if (!updated) throw new Error(`User not found: ${userId}`);
+    return updated;
+  }
+
+  async regenerateVerificationToken(userId: number): Promise<string | null> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error(`User not found: ${userId}`);
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiry = new Date();
+    expiry.setHours(expiry.getHours() + 24);
+    await db.update(users)
+      .set({ verificationToken: token, verificationTokenExpiry: expiry })
+      .where(eq(users.id, userId));
+    return token;
+  }
+
+  async verifyUserByToken(token: string): Promise<User | null> {
+    const [user] = await db.select().from(users)
+      .where(and(eq(users.verificationToken, token), gt(users.verificationTokenExpiry, new Date())));
+    if (!user) return null;
+    const [updated] = await db.update(users)
+      .set({ emailVerified: true, verificationToken: null, verificationTokenExpiry: null })
+      .where(eq(users.id, user.id))
+      .returning();
+    return updated || null;
+  }
 }
 
 // Using DatabaseStorage for persistent data storage

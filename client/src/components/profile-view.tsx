@@ -26,7 +26,8 @@ import {
   Check,
   X,
   Loader2,
-  Cake
+  Cake,
+  Share2
 } from "lucide-react";
 
 interface ProfileViewProps {
@@ -189,18 +190,39 @@ export function ProfileView({
                 {displayName || username}
               </h2>
             </div>
-            {isOwner && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsEditingProfile(true)}
-                className="gap-2"
-                data-testid="button-edit-profile"
-              >
-                <Edit2 className="h-4 w-4" />
-                <span>Edit Profile</span>
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {isOwner && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const profileUrl = `${window.location.origin}/profile/${userId}`;
+                    navigator.clipboard.writeText(profileUrl).then(() => {
+                      toast({ title: "Profile link copied to clipboard!" });
+                    }).catch(() => {
+                      toast({ title: "Could not copy link", variant: "destructive" });
+                    });
+                  }}
+                  className="gap-2"
+                  data-testid="button-share-profile"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>Share</span>
+                </Button>
+              )}
+              {isOwner && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsEditingProfile(true)}
+                  className="gap-2"
+                  data-testid="button-edit-profile"
+                >
+                  <Edit2 className="h-4 w-4" />
+                  <span>Edit Profile</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* User ID# (visible to everyone) */}

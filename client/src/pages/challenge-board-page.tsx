@@ -19,8 +19,10 @@ import {
   Users,
   Target,
   Timer,
-  ArrowLeft
+  ArrowLeft,
+  Clock
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -59,7 +61,21 @@ function ChallengeCard({ challenge, onParticipate, onViewDetails }: ChallengeCar
 
   const getStatusBadge = () => {
     if (hasEnded) return <Badge variant="secondary">Ended</Badge>;
-    if (!isActive) return <Badge variant="outline">Coming Soon</Badge>;
+    if (!isActive) return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="outline" className="cursor-help gap-1">
+              <Clock className="h-3 w-3" />
+              Upcoming
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>This challenge starts on {new Date(challenge.startDate).toLocaleDateString()}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
     if (daysLeft <= 1) return <Badge variant="destructive">Last Day!</Badge>;
     if (daysLeft <= 3) return <Badge variant="default">Ending Soon</Badge>;
     return <Badge variant="secondary" className="bg-green-500 text-white">Active</Badge>;
@@ -406,7 +422,16 @@ export default function ChallengeBoardPage() {
                 <SelectItem value="REFERRAL">
                   <div className="flex items-center justify-between w-full gap-2">
                     <span>Referral</span>
-                    <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-primary/10 text-primary">(Coming Soon)</Badge>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-amber-100 text-amber-700 cursor-help">Planned</Badge>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>Referral challenges are being developed and will be available soon.</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </div>
                 </SelectItem>
               </SelectContent>

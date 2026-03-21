@@ -221,6 +221,13 @@ app.use((req, res, next) => {
   const env = process.env.NODE_ENV || (isDevMode ? "development" : "production");
   console.log("Environment:", env);
 
+  if (!process.env.SENTOO_WEBHOOK_SECRET) {
+    logger.warn('[STARTUP] SENTOO_WEBHOOK_SECRET is not set. Sentoo bank payment webhooks will not verify signatures. Set this secret in your environment to enable webhook signature verification.');
+  }
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+    logger.warn('[STARTUP] VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY not set as env vars. Push notifications will use fallback keys.');
+  }
+
   if (env === "development") {
     await setupVite(app, httpServer);
     console.log("Using Vite development server");

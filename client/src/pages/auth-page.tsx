@@ -71,7 +71,19 @@ export default function AuthPage() {
   const logoRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
-  // Redirect if already logged in
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('verified') === 'true') {
+      setTimeout(() => {
+        toast({
+          title: "Email Verified!",
+          description: "Your email address has been successfully verified. You can now log in.",
+        });
+      }, 500);
+      window.history.replaceState({}, '', '/auth');
+    }
+  }, []);
+
   useEffect(() => {
     if (user) {
       navigate("/");

@@ -247,6 +247,121 @@ export async function sendEmail(to: string, subject: string, htmlBody: string, m
   return false;
 }
 
+export async function sendOrderReceiptEmail(
+  to: string,
+  order: {
+    id: number;
+    orderNumber: string;
+    totalAmount: string | number;
+    subtotal: string | number;
+    taxAmount?: string | number | null;
+    deliveryFee?: string | number | null;
+    transactionFee?: string | number | null;
+    tipAmount?: string | number | null;
+    items: any[];
+    paymentMethod?: string | null;
+    serviceType?: string | null;
+    createdAt?: Date | string | null;
+  },
+  businessName: string,
+  customerName: string
+): Promise<boolean> {
+  const subject = `Your inBonaire Order Receipt — #${order.orderNumber}`;
+  const orderDate = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  const items = Array.isArray(order.items) ? order.items : [];
+  const itemRows = items.map((item: any) => {
+    const name = item.name || item.title || 'Item';
+    const qty = item.quantity || 1;
+    const price = parseFloat(item.price || item.unitPrice || '0').toFixed(2);
+    const lineTotal = (qty * parseFloat(price)).toFixed(2);
+    return `<tr>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb;">${name}</td>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: center;">${qty}</td>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: right;">$${price}</td>
+      <td style="padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: right;">$${lineTotal}</td>
+    </tr>`;
+  }).join('');
+
+  const subtotal = parseFloat(String(order.subtotal || '0')).toFixed(2);
+  const tax = parseFloat(String(order.taxAmount || '0')).toFixed(2);
+  const deliveryFee = parseFloat(String(order.deliveryFee || '0')).toFixed(2);
+  const tip = parseFloat(String(order.tipAmount || '0')).toFixed(2);
+  const total = parseFloat(String(order.totalAmount || '0')).toFixed(2);
+  const paymentLabel = order.paymentMethod ? order.paymentMethod.charAt(0).toUpperCase() + order.paymentMethod.slice(1) : 'N/A';
+
+  let extraRows = '';
+  if (parseFloat(tax) > 0) {
+    extraRows += `<tr><td colspan="3" style="padding: 4px 12px; text-align: right; color: #666;">Tax</td><td style="padding: 4px 12px; text-align: right;">$${tax}</td></tr>`;
+  }
+  if (parseFloat(deliveryFee) > 0) {
+    extraRows += `<tr><td colspan="3" style="padding: 4px 12px; text-align: right; color: #666;">Delivery Fee</td><td style="padding: 4px 12px; text-align: right;">$${deliveryFee}</td></tr>`;
+  }
+  if (parseFloat(tip) > 0) {
+    extraRows += `<tr><td colspan="3" style="padding: 4px 12px; text-align: right; color: #666;">Tip</td><td style="padding: 4px 12px; text-align: right;">$${tip}</td></tr>`;
+  }
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Order Receipt</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Thank you, ${customerName || 'there'}!</h2>
+        <p>Your order from <strong>${businessName}</strong> has been completed.</p>
+
+        <table style="width: 100%; margin: 16px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Order #</strong></td><td style="text-align: right;">${order.orderNumber}</td></tr>
+          <tr><td><strong>Date</strong></td><td style="text-align: right;">${orderDate}</td></tr>
+          <tr><td><strong>Payment</strong></td><td style="text-align: right;">${paymentLabel}</td></tr>
+          ${order.serviceType ? `<tr><td><strong>Service</strong></td><td style="text-align: right;">${order.serviceType}</td></tr>` : ''}
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px;">
+          <thead>
+            <tr style="background-color: #e5e7eb;">
+              <th style="padding: 8px 12px; text-align: left;">Item</th>
+              <th style="padding: 8px 12px; text-align: center;">Qty</th>
+              <th style="padding: 8px 12px; text-align: right;">Price</th>
+              <th style="padding: 8px 12px; text-align: right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemRows || '<tr><td colspan="4" style="padding: 8px 12px; text-align: center; color: #999;">—</td></tr>'}
+          </tbody>
+        </table>
+
+        <table style="width: 100%; margin-top: 8px; font-size: 14px;">
+          <tr><td colspan="3" style="padding: 4px 12px; text-align: right; color: #666;">Subtotal</td><td style="padding: 4px 12px; text-align: right;">$${subtotal}</td></tr>
+          ${extraRows}
+          <tr style="font-weight: bold; font-size: 16px; border-top: 2px solid #1f2937;">
+            <td colspan="3" style="padding: 10px 12px; text-align: right;">Total</td>
+            <td style="padding: 10px 12px; text-align: right;">$${total}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>If you have any questions about your order, please contact ${businessName} directly.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, subject, htmlBody);
+}
+
 export async function sendPasswordResetEmail(to: string, resetUrl: string, username: string): Promise<boolean> {
   const subject = 'Reset Your inBonaire Password';
   

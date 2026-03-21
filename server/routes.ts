@@ -43,7 +43,7 @@ import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from 
 import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail } from "./gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -917,7 +917,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Resend email verification
+  app.get("/api/verify-email/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      if (!token || token.length < 10) {
+        return res.status(400).json({ error: 'Invalid verification token' });
+      }
+
+      const user = await storage.verifyUserByToken(token);
+      if (!user) {
+        return res.status(400).json({ error: 'Invalid or expired verification token' });
+      }
+
+      res.redirect(`/auth?verified=true`);
+    } catch (error: any) {
+      logRouteError('Error verifying email token', error, req);
+      res.status(500).json({ error: 'Failed to verify email' });
+    }
+  });
+
   app.post("/api/verify-email/resend", authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
@@ -926,14 +944,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (!user.email) return res.status(400).json({ error: 'No email address on file' });
 
+      if (user.emailVerified) return res.json({ success: true, message: 'Email is already verified' });
+
+      const token = await storage.regenerateVerificationToken(userId);
+      if (!token) return res.status(500).json({ error: 'Failed to generate verification token' });
+
+      const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
+      const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
+
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <h1 style="color: #f59e0b;">inBonaire</h1>
-          <h2>Verify your email address</h2>
-          <p>Hi ${user.fullName || user.username},</p>
-          <p>Thanks for signing up! Please verify your email address to access all features of inBonaire.</p>
-          <p>If you need assistance, reply to this email or contact support.</p>
-          <p style="color: #666; font-size: 13px;">If you did not create an account, you can safely ignore this email.</p>
+          <div style="text-align: center; margin-bottom: 30px;">
+            <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+            <p style="color: #666; margin: 5px 0;">Your Local Marketplace</p>
+          </div>
+          <div style="background-color: #f9fafb; border-radius: 8px; padding: 30px; margin-bottom: 20px;">
+            <h2 style="color: #1f2937; margin-top: 0;">Verify your email address</h2>
+            <p>Hi ${user.fullName || user.username},</p>
+            <p>Thanks for signing up! Please click the button below to verify your email address and access all features of inBonaire.</p>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${verifyUrl}" style="background-color: #f59e0b; color: white; text-decoration: none; padding: 14px 28px; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
+            </div>
+            <p style="color: #666; font-size: 14px;">If the button doesn't work, copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; font-size: 13px; color: #666; background-color: #e5e7eb; padding: 10px; border-radius: 4px;">${verifyUrl}</p>
+            <p style="color: #666; font-size: 14px; margin-top: 20px;">This link will expire in <strong>24 hours</strong>.</p>
+            <p style="color: #666; font-size: 13px;">If you did not create an account, you can safely ignore this email.</p>
+          </div>
+          <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+            <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+          </div>
         </div>
       `;
 
@@ -12475,6 +12515,41 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.get('/api/products/search', async (req, res) => {
+    try {
+      const q = (req.query.q as string || '').trim().toLowerCase();
+      if (!q || q.length < 2) return res.json([]);
+      const results = await db.select({
+        id: productsTable.id,
+        businessId: productsTable.businessId,
+        name: productsTable.name,
+        description: productsTable.description,
+        price: productsTable.price,
+        imageUrl: productsTable.imageUrl,
+        category: productsTable.category,
+        inStock: productsTable.inStock,
+        isActive: productsTable.isActive,
+      }).from(productsTable).where(
+        and(
+          eq(productsTable.isActive, true),
+          or(
+            ilike(productsTable.name, `%${q}%`),
+            ilike(productsTable.description, `%${q}%`),
+            ilike(productsTable.category, `%${q}%`)
+          )
+        )
+      ).limit(50);
+      const enriched = await Promise.all(results.map(async (p) => {
+        const biz = await storage.getBusiness(p.businessId);
+        return { ...p, businessName: biz?.name || null };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error searching products', error, req);
+      res.status(500).json({ message: "Failed to search products" });
+    }
+  });
+
   // Get all products for a business (owner/manager only)
   app.get('/api/business/:businessId/products', 
     authMiddleware, 
@@ -14262,6 +14337,35 @@ The poster must be print-ready and commercially polished. Do not include any spe
           } catch (loyaltyError) {
             logger.warn(`Failed to award loyalty points for order ${orderId}:`, loyaltyError);
           }
+        }
+      }
+
+      if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && updatedOrder.userId) {
+        try {
+          const customer = await storage.getUser(updatedOrder.userId);
+          if (customer?.email) {
+            const biz = updatedOrder.businessId ? await storage.getBusiness(updatedOrder.businessId) : null;
+            const bizName = biz?.name || 'Business';
+            const customerName = customer.fullName || customer.username || 'Customer';
+            sendOrderReceiptEmail(customer.email, {
+              id: updatedOrder.id,
+              orderNumber: (updatedOrder as any).orderNumber || `ORD-${updatedOrder.id}`,
+              totalAmount: (updatedOrder as any).totalAmount || '0',
+              subtotal: (updatedOrder as any).subtotal || '0',
+              taxAmount: (updatedOrder as any).taxAmount,
+              deliveryFee: (updatedOrder as any).deliveryFee,
+              transactionFee: (updatedOrder as any).transactionFee,
+              tipAmount: (updatedOrder as any).tipAmount,
+              items: (updatedOrder as any).items || [],
+              paymentMethod: (updatedOrder as any).paymentMethod,
+              serviceType: (updatedOrder as any).serviceType,
+              createdAt: (updatedOrder as any).createdAt,
+            }, bizName, customerName).catch(emailErr => {
+              logger.error('Failed to send order receipt email:', emailErr);
+            });
+          }
+        } catch (receiptError) {
+          logger.error('Failed to prepare order receipt email:', receiptError);
         }
       }
 

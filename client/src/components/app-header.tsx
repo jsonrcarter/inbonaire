@@ -556,7 +556,7 @@ export function AppHeader({
               <Check className="h-5 w-5 text-green-500" />
             </div>
             <p className="text-xs text-muted-foreground text-center">
-              {t('location.moreLocations', 'More locations coming soon!')}
+              {t('location.selectedLocation', 'Bonaire, Caribbean Netherlands')}
             </p>
           </div>
           <Button className="w-full" onClick={() => setShowLocationModal(false)}>
