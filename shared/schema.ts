@@ -3727,6 +3727,10 @@ export const moderationLogs = pgTable("moderation_logs", {
   flaggedContent: text("flagged_content").notNull(),
   violationCategory: text("violation_category").notNull(),
   action: text("action").notNull().default('BLOCKED'),
+  status: text("status").notNull().default('pending'),
+  resolvedAction: text("resolved_action"),
+  resolvedBy: integer("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

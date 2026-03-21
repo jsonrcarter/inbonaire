@@ -18650,7 +18650,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: 'SuperAdmin access required' });
       }
-      const { limit: limitParam, offset: offsetParam, category, userId: userIdParam } = req.query;
+      const { limit: limitParam, offset: offsetParam, category, userId: userIdParam, status: statusParam } = req.query;
       const qLimit = Math.min(Math.max(limitParam ? parseInt(limitParam as string) || 50 : 50, 1), 200);
       const qOffset = Math.max(offsetParam ? parseInt(offsetParam as string) || 0 : 0, 0);
 
@@ -18665,6 +18665,9 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         conditions.push(eq(moderationLogs.userId, uid));
       }
+      if (statusParam && (statusParam === 'pending' || statusParam === 'resolved')) {
+        conditions.push(eq(moderationLogs.status, statusParam as string));
+      }
 
       const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -18677,13 +18680,19 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const countResult = await db.select({ count: count() }).from(moderationLogs).where(whereClause);
       const total = Number(countResult[0].count);
 
+      const pendingCountResult = await db.select({ count: count() }).from(moderationLogs).where(eq(moderationLogs.status, 'pending'));
+      const pendingCount = Number(pendingCountResult[0].count);
+
+      const resolvedCountResult = await db.select({ count: count() }).from(moderationLogs).where(eq(moderationLogs.status, 'resolved'));
+      const resolvedCount = Number(resolvedCountResult[0].count);
+
       const allUserIds = new Set<number>();
-      logsResult.forEach((l: any) => { if (l.userId) allUserIds.add(l.userId); });
+      logsResult.forEach((l: any) => { if (l.userId) allUserIds.add(l.userId); if (l.resolvedBy) allUserIds.add(l.resolvedBy); });
 
       const repeatOffendersRaw = await db
         .select({ userId: moderationLogs.userId, count: count() })
         .from(moderationLogs)
-        .where(whereClause ? and(sql`${moderationLogs.userId} IS NOT NULL`, whereClause) : sql`${moderationLogs.userId} IS NOT NULL`)
+        .where(sql`${moderationLogs.userId} IS NOT NULL`)
         .groupBy(moderationLogs.userId)
         .orderBy(desc(count()))
         .limit(10);
@@ -18701,6 +18710,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const logsWithUsernames = logsResult.map((l: any) => ({
         ...l,
         username: l.userId ? (userMap[l.userId] || `User #${l.userId}`) : 'Anonymous',
+        resolvedByUsername: l.resolvedBy ? (userMap[l.resolvedBy] || `Admin #${l.resolvedBy}`) : null,
       }));
 
       const categoryCountsRaw = await db
@@ -18731,12 +18741,118 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.json({
         logs: logsWithUsernames,
         total,
+        pendingCount,
+        resolvedCount,
         categoryCounts,
         repeatOffenders,
       });
     } catch (error: any) {
       logger.error('Error fetching moderation logs:', error);
       res.status(500).json({ error: 'Failed to fetch moderation logs' });
+    }
+  });
+
+  app.post('/api/admin/moderation-logs/:id/action', adminMiddleware, async (req, res) => {
+    try {
+      if (req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: 'SuperAdmin access required' });
+      }
+
+      const logId = parseInt(req.params.id);
+      if (isNaN(logId)) return res.status(400).json({ error: 'Invalid log ID' });
+
+      const { action } = req.body;
+      const validActions = ['dismiss', 'warn', 'remove_content', 'suspend'];
+      if (!action || !validActions.includes(action)) {
+        return res.status(400).json({ error: 'Invalid action. Must be one of: dismiss, warn, remove_content, suspend' });
+      }
+
+      const [logEntry] = await db.select().from(moderationLogs).where(eq(moderationLogs.id, logId));
+      if (!logEntry) return res.status(404).json({ error: 'Moderation log not found' });
+      if (logEntry.status === 'resolved') return res.status(400).json({ error: 'This item has already been resolved' });
+
+      await db.update(moderationLogs).set({
+        status: 'resolved',
+        resolvedAction: action,
+        resolvedBy: req.user!.id,
+        resolvedAt: new Date(),
+      }).where(eq(moderationLogs.id, logId));
+
+      if (logEntry.userId) {
+        if (action === 'warn') {
+          await db.insert(userNotifications).values({
+            userId: logEntry.userId,
+            senderName: 'inBonaire Moderation',
+            type: 'warning',
+            icon: 'alert-triangle',
+            details: `Your content was flagged for violating community guidelines (${logEntry.violationCategory}). Please review our content policy. Repeated violations may result in account suspension.`,
+            deepLink: '/community-guidelines',
+            isRead: false,
+          } as any);
+        } else if (action === 'suspend') {
+          await storage.suspendUser(logEntry.userId, `Content moderation: ${logEntry.violationCategory}`);
+          await db.insert(userNotifications).values({
+            userId: logEntry.userId,
+            senderName: 'inBonaire Moderation',
+            type: 'error',
+            icon: 'ban',
+            details: 'Your account has been suspended due to repeated content policy violations.',
+            isRead: false,
+          } as any);
+        }
+      }
+
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: `MODERATION_${action.toUpperCase()}`,
+        targetType: 'MODERATION_LOG',
+        targetId: logId,
+        details: {
+          userId: logEntry.userId,
+          violationCategory: logEntry.violationCategory,
+          resolvedAction: action,
+        },
+      });
+
+      res.json({ success: true, action });
+    } catch (error: any) {
+      logRouteError('Error performing moderation action', error, req);
+      res.status(500).json({ error: 'Failed to perform moderation action' });
+    }
+  });
+
+  app.post('/api/admin/moderation-logs/user/:userId/suspend', adminMiddleware, async (req, res) => {
+    try {
+      if (req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: 'SuperAdmin access required' });
+      }
+
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+
+      await storage.suspendUser(userId, 'Content moderation: repeat offender');
+
+      await db.insert(userNotifications).values({
+        userId,
+        senderName: 'inBonaire Moderation',
+        type: 'error',
+        icon: 'ban',
+        details: 'Your account has been suspended due to repeated content policy violations.',
+        isRead: false,
+      } as any);
+
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'MODERATION_SUSPEND_REPEAT_OFFENDER',
+        targetType: 'USER',
+        targetId: userId,
+        details: { reason: 'Repeat content violations' },
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logRouteError('Error suspending repeat offender', error, req);
+      res.status(500).json({ error: 'Failed to suspend user' });
     }
   });
 
