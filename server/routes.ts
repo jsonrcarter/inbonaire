@@ -11307,6 +11307,185 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
+  app.get('/api/business/:businessId/analytics', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        const business = await storage.getBusinessByOwnerId(userId);
+        if (!business || business.id !== businessId) {
+          const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!employee) {
+            return res.status(403).json({ error: 'Not authorized for this business' });
+          }
+        }
+      }
+
+      const startDate = req.query.startDate ? new Date(req.query.startDate as string) : null;
+      const endDate = req.query.endDate ? new Date(req.query.endDate as string) : null;
+      if (startDate && isNaN(startDate.getTime())) return res.status(400).json({ error: 'Invalid startDate' });
+      if (endDate && isNaN(endDate.getTime())) return res.status(400).json({ error: 'Invalid endDate' });
+
+      let allOrders = await storage.getOrdersByBusinessId(businessId);
+      if (startDate) {
+        allOrders = allOrders.filter((o: any) => new Date(o.createdAt) >= startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        allOrders = allOrders.filter((o: any) => new Date(o.createdAt) <= end);
+      }
+
+      const itemSales: Record<string, { name: string; quantity: number; revenue: number }> = {};
+      allOrders.forEach((order: any) => {
+        if (order.items && Array.isArray(order.items)) {
+          order.items.forEach((item: any) => {
+            const itemName = item.name || 'Unknown Item';
+            if (!itemSales[itemName]) {
+              itemSales[itemName] = { name: itemName, quantity: 0, revenue: 0 };
+            }
+            itemSales[itemName].quantity += item.quantity || 1;
+            itemSales[itemName].revenue += parseFloat(item.price || 0) * (item.quantity || 1);
+          });
+        }
+      });
+      const topItemsByRevenue = Object.values(itemSales).sort((a, b) => b.revenue - a.revenue).slice(0, 15);
+      const topItemsByQuantity = Object.values(itemSales).sort((a, b) => b.quantity - a.quantity).slice(0, 15);
+
+      const hourCounts: number[] = new Array(24).fill(0);
+      const dayCounts: number[] = new Array(7).fill(0);
+      allOrders.forEach((order: any) => {
+        const d = new Date(order.createdAt);
+        hourCounts[d.getUTCHours()]++;
+        dayCounts[d.getUTCDay()]++;
+      });
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const peakHours = hourCounts.map((count, hour) => ({
+        hour: hour.toString().padStart(2, '0') + ':00',
+        orders: count,
+      }));
+      const peakDays = dayCounts.map((count, day) => ({
+        day: dayNames[day],
+        orders: count,
+      }));
+
+      const customerOrderCounts: Record<number, number> = {};
+      allOrders.forEach((order: any) => {
+        if (order.userId) {
+          customerOrderCounts[order.userId] = (customerOrderCounts[order.userId] || 0) + 1;
+        }
+      });
+      let newCustomers = 0, returningCustomers = 0;
+      Object.values(customerOrderCounts).forEach(cnt => {
+        if (cnt === 1) newCustomers++;
+        else returningCustomers++;
+      });
+      const totalRevenue = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
+      const avgOrderValue = allOrders.length > 0 ? totalRevenue / allOrders.length : 0;
+      const customerMetrics = {
+        newCustomers,
+        returningCustomers,
+        totalCustomers: newCustomers + returningCustomers,
+        avgOrderValue: Math.round(avgOrderValue * 100) / 100,
+      };
+
+      const allReturns = await storage.getPosReturnsByBusiness(businessId);
+      let filteredReturns = allReturns;
+      if (startDate) {
+        filteredReturns = filteredReturns.filter((r: any) => new Date(r.createdAt) >= startDate!);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        filteredReturns = filteredReturns.filter((r: any) => new Date(r.createdAt) <= end);
+      }
+      const totalRefundAmount = filteredReturns.reduce((sum: number, r: any) => sum + parseFloat(r.refundAmount || 0), 0);
+      const returnRate = allOrders.length > 0 ? (filteredReturns.length / allOrders.length) * 100 : 0;
+
+      const reasonCounts: Record<string, number> = {};
+      const returnedItemCounts: Record<string, { name: string; count: number; totalRefund: number }> = {};
+      filteredReturns.forEach((ret: any) => {
+        const reason = ret.reason || 'No reason given';
+        reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+        if (ret.items && Array.isArray(ret.items)) {
+          ret.items.forEach((item: any) => {
+            const itemName = item.name || 'Unknown Item';
+            if (!returnedItemCounts[itemName]) {
+              returnedItemCounts[itemName] = { name: itemName, count: 0, totalRefund: 0 };
+            }
+            returnedItemCounts[itemName].count += item.quantity || 1;
+            returnedItemCounts[itemName].totalRefund += parseFloat(item.price || 0) * (item.quantity || 1);
+          });
+        }
+      });
+      const reasonBreakdown = Object.entries(reasonCounts).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+      const topReturnedItems = Object.values(returnedItemCounts).sort((a, b) => b.count - a.count).slice(0, 10);
+
+      const returnMetrics = {
+        totalReturns: filteredReturns.length,
+        totalRefundAmount: Math.round(totalRefundAmount * 100) / 100,
+        returnRate: Math.round(returnRate * 100) / 100,
+        reasonBreakdown,
+        topReturnedItems,
+      };
+
+      const revenueByDate: Record<string, { date: string; revenue: number; orders: number }> = {};
+      allOrders.forEach((order: any) => {
+        const d = new Date(order.createdAt);
+        const dateStr = d.toISOString().split('T')[0];
+        if (!revenueByDate[dateStr]) {
+          revenueByDate[dateStr] = { date: dateStr, revenue: 0, orders: 0 };
+        }
+        revenueByDate[dateStr].revenue += parseFloat(order.subtotal || order.totalAmount || 0);
+        revenueByDate[dateStr].orders++;
+      });
+      const dailyRevenue = Object.values(revenueByDate).sort((a, b) => a.date.localeCompare(b.date));
+
+      const revenueByWeek: Record<string, { week: string; revenue: number; orders: number }> = {};
+      allOrders.forEach((order: any) => {
+        const d = new Date(order.createdAt);
+        const startOfWeek = new Date(d);
+        startOfWeek.setDate(d.getDate() - d.getDay());
+        const weekStr = startOfWeek.toISOString().split('T')[0];
+        if (!revenueByWeek[weekStr]) {
+          revenueByWeek[weekStr] = { week: weekStr, revenue: 0, orders: 0 };
+        }
+        revenueByWeek[weekStr].revenue += parseFloat(order.subtotal || order.totalAmount || 0);
+        revenueByWeek[weekStr].orders++;
+      });
+      const weeklyRevenue = Object.values(revenueByWeek).sort((a, b) => a.week.localeCompare(b.week));
+
+      const revenueByMonth: Record<string, { month: string; revenue: number; orders: number }> = {};
+      allOrders.forEach((order: any) => {
+        const d = new Date(order.createdAt);
+        const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        if (!revenueByMonth[monthStr]) {
+          revenueByMonth[monthStr] = { month: monthStr, revenue: 0, orders: 0 };
+        }
+        revenueByMonth[monthStr].revenue += parseFloat(order.subtotal || order.totalAmount || 0);
+        revenueByMonth[monthStr].orders++;
+      });
+      const monthlyRevenue = Object.values(revenueByMonth).sort((a, b) => a.month.localeCompare(b.month));
+
+      res.json({
+        topItemsByRevenue,
+        topItemsByQuantity,
+        peakHours,
+        peakDays,
+        customerMetrics,
+        returnMetrics,
+        revenueTrend: { daily: dailyRevenue, weekly: weeklyRevenue, monthly: monthlyRevenue },
+        totalOrders: allOrders.length,
+        totalRevenue: Math.round(totalRevenue * 100) / 100,
+      });
+    } catch (error) {
+      logRouteError('Error fetching business analytics', error, req);
+      res.status(500).json({ error: 'Failed to fetch business analytics' });
+    }
+  });
+
   // ===== Purchase Order API Routes =====
 
   app.post('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {

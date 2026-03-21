@@ -15,124 +15,17 @@ import { useLocation } from "wouter";
 import {
   BarChart3, TrendingUp, Users, DollarSign, Calendar, Star,
   ArrowUp, ArrowDown, Minus, Download, FileText, FileSpreadsheet,
-  Clock, Receipt, AlertCircle, Percent
+  Clock, Receipt, AlertCircle, Percent, RotateCcw, ShoppingCart,
+  Package
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PieChart, Pie, Cell, AreaChart, Area } from "recharts";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { getPlatformFeePercent } from "@shared/pricing";
 
 const COLORS = ['#8884d8', '#82ca9d', '#f97316', '#ff8042', '#0088FE', '#00C49F', '#a855f7', '#ef4444'];
-
-const generateSalesByItem = (orders: any[] = []) => {
-  const itemSales: Record<string, { name: string; quantity: number; revenue: number }> = {};
-  orders.forEach(order => {
-    if (order.items && Array.isArray(order.items)) {
-      order.items.forEach((item: any) => {
-        const itemName = item.name || 'Unknown Item';
-        if (!itemSales[itemName]) {
-          itemSales[itemName] = { name: itemName, quantity: 0, revenue: 0 };
-        }
-        itemSales[itemName].quantity += item.quantity || 1;
-        itemSales[itemName].revenue += parseFloat(item.price || 0) * (item.quantity || 1);
-      });
-    }
-  });
-  return Object.values(itemSales).sort((a, b) => b.revenue - a.revenue).slice(0, 10);
-};
-
-const generatePeakHoursData = (orders: any[] = []) => {
-  const hourCounts: number[] = new Array(24).fill(0);
-  orders.forEach(order => {
-    const date = new Date(order.createdAt);
-    const hour = date.getHours();
-    hourCounts[hour]++;
-  });
-  return hourCounts.map((count, hour) => ({
-    hour: hour.toString().padStart(2, '0') + ':00',
-    orders: count,
-    isPeak: count === Math.max(...hourCounts) && count > 0
-  }));
-};
-
-const generateCustomerDemographics = (orders: any[] = []) => {
-  const newVsReturning = { new: 0, returning: 0 };
-  const customerOrderCounts: Record<number, number> = {};
-  orders.forEach(order => {
-    if (order.userId) {
-      customerOrderCounts[order.userId] = (customerOrderCounts[order.userId] || 0) + 1;
-    }
-  });
-  Object.values(customerOrderCounts).forEach(count => {
-    if (count === 1) newVsReturning.new++;
-    else newVsReturning.returning++;
-  });
-  return [
-    { name: 'New Customers', value: newVsReturning.new },
-    { name: 'Returning Customers', value: newVsReturning.returning }
-  ];
-};
-
-const generateComparisonData = (orders: any[] = []) => {
-  const now = new Date();
-  const weeklyData: any[] = [];
-  const monthlyData: any[] = [];
-
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date(now);
-    date.setDate(now.getDate() - i);
-    const dateStr = date.toLocaleDateString('en-US', { weekday: 'short' });
-    const dayOrders = orders.filter(o => {
-      const orderDate = new Date(o.createdAt);
-      return orderDate.toDateString() === date.toDateString();
-    });
-    const prevWeekDate = new Date(date);
-    prevWeekDate.setDate(date.getDate() - 7);
-    const prevDayOrders = orders.filter(o => {
-      const orderDate = new Date(o.createdAt);
-      return orderDate.toDateString() === prevWeekDate.toDateString();
-    });
-    weeklyData.push({
-      name: dateStr,
-      thisWeek: dayOrders.reduce((sum, o) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0),
-      lastWeek: prevDayOrders.reduce((sum, o) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0),
-    });
-  }
-
-  for (let i = 3; i >= 0; i--) {
-    const date = new Date(now);
-    date.setDate(now.getDate() - i * 7);
-    const weekStart = new Date(date);
-    weekStart.setDate(date.getDate() - date.getDay());
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 6);
-    const weekLabel = `Week ${4 - i}`;
-    const weekOrders = orders.filter(o => {
-      const orderDate = new Date(o.createdAt);
-      return orderDate >= weekStart && orderDate <= weekEnd;
-    });
-    const prevMonthStart = new Date(weekStart);
-    prevMonthStart.setMonth(weekStart.getMonth() - 1);
-    const prevMonthEnd = new Date(weekEnd);
-    prevMonthEnd.setMonth(weekEnd.getMonth() - 1);
-    const prevMonthOrders = orders.filter(o => {
-      const orderDate = new Date(o.createdAt);
-      return orderDate >= prevMonthStart && orderDate <= prevMonthEnd;
-    });
-    monthlyData.push({
-      name: weekLabel,
-      thisMonth: weekOrders.reduce((sum, o) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0),
-      lastMonth: prevMonthOrders.reduce((sum, o) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0),
-    });
-  }
-
-  return { weeklyData, monthlyData };
-};
-
-const calculateChange = (current: number, previous: number) => {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return Math.round(((current - previous) / previous) * 100);
-};
 
 const getOrderFinancials = (order: any) => {
   const grossSales = parseFloat(order.subtotal || order.totalAmount || 0);
@@ -185,8 +78,29 @@ export default function BusinessAnalyticsPage() {
   const { user } = useAuth();
   const { business, isLoading } = useBusinessAccount();
   const [, navigate] = useLocation();
-  const [comparisonPeriod, setComparisonPeriod] = useState<string>("week");
   const [financialPeriod, setFinancialPeriod] = useState<string>("this-month");
+  const [revenueTrendMode, setRevenueTrendMode] = useState<string>("daily");
+  const [topItemsSort, setTopItemsSort] = useState<string>("revenue");
+  const [dateRangeStart, setDateRangeStart] = useState<string>("");
+  const [dateRangeEnd, setDateRangeEnd] = useState<string>("");
+
+  const analyticsQueryParams = useMemo(() => {
+    const params = new URLSearchParams();
+    if (dateRangeStart) params.set('startDate', dateRangeStart);
+    if (dateRangeEnd) params.set('endDate', dateRangeEnd);
+    return params.toString();
+  }, [dateRangeStart, dateRangeEnd]);
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<any>({
+    queryKey: ['/api/business', business?.id, 'analytics', analyticsQueryParams],
+    queryFn: async () => {
+      const qs = analyticsQueryParams ? `?${analyticsQueryParams}` : '';
+      const res = await fetch(`/api/business/${business?.id}/analytics${qs}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch analytics');
+      return res.json();
+    },
+    enabled: !!business?.id,
+  });
 
   const { data: rawOrders = [] } = useQuery<any[]>({
     queryKey: ['/api/business', business?.id, 'orders'],
@@ -206,19 +120,6 @@ export default function BusinessAnalyticsPage() {
   const orders = Array.isArray(rawOrders) ? rawOrders : [];
   const bookings = Array.isArray(rawBookings) ? rawBookings : [];
   const reviews = Array.isArray(rawReviews) ? rawReviews : [];
-
-  const { weeklyData, monthlyData } = generateComparisonData(orders);
-  const salesByItem = generateSalesByItem(orders);
-  const peakHoursData = generatePeakHoursData(orders);
-  const customerDemographics = generateCustomerDemographics(orders);
-
-  const thisWeekTotal = weeklyData.reduce((sum, d) => sum + d.thisWeek, 0);
-  const lastWeekTotal = weeklyData.reduce((sum, d) => sum + d.lastWeek, 0);
-  const weekOverWeekChange = calculateChange(thisWeekTotal, lastWeekTotal);
-
-  const thisMonthTotal = monthlyData.reduce((sum, d) => sum + d.thisMonth, 0);
-  const lastMonthTotal = monthlyData.reduce((sum, d) => sum + d.lastMonth, 0);
-  const monthOverMonthChange = calculateChange(thisMonthTotal, lastMonthTotal);
 
   const financialOrders = useMemo(() => filterOrdersByPeriod(orders, financialPeriod), [orders, financialPeriod]);
   const monthlyTaxSummary = useMemo(() => generateMonthlyTaxSummary(orders), [orders]);
@@ -264,7 +165,6 @@ export default function BusinessAnalyticsPage() {
     const sections: any[][] = [];
     const businessName = business?.name || "Business";
     const generatedDate = new Date().toLocaleDateString();
-
     const periodLabel = financialPeriod === 'this-month' ? 'This Month' : financialPeriod === 'last-month' ? 'Last Month' : financialPeriod === 'this-quarter' ? 'This Quarter' : 'All Time';
 
     sections.push([escapeCSV(`${businessName} — Financial Report`)]);
@@ -285,12 +185,8 @@ export default function BusinessAnalyticsPage() {
     sections.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax Collected'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
     monthlyTaxSummary.forEach(row => {
       sections.push([
-        escapeCSV(row.month),
-        escapeCSV(row.orders),
-        escapeCSV(row.grossSales.toFixed(2)),
-        escapeCSV(row.taxCollected.toFixed(2)),
-        escapeCSV(row.platformFees.toFixed(2)),
-        escapeCSV(row.netEarnings.toFixed(2)),
+        escapeCSV(row.month), escapeCSV(row.orders), escapeCSV(row.grossSales.toFixed(2)),
+        escapeCSV(row.taxCollected.toFixed(2)), escapeCSV(row.platformFees.toFixed(2)), escapeCSV(row.netEarnings.toFixed(2)),
       ]);
     });
     sections.push([]);
@@ -416,7 +312,7 @@ export default function BusinessAnalyticsPage() {
       y += 8;
     }
 
-    if (salesByItem.length > 0) {
+    if (analytics?.topItemsByRevenue?.length > 0) {
       checkPage();
       doc.setFontSize(13);
       doc.setFont("helvetica", "bold");
@@ -429,7 +325,7 @@ export default function BusinessAnalyticsPage() {
       doc.text("Revenue", 155, y);
       y += 5;
       doc.setFont("helvetica", "normal");
-      salesByItem.slice(0, 10).forEach((item: any) => {
+      analytics.topItemsByRevenue.slice(0, 10).forEach((item: any) => {
         checkPage();
         doc.text(String(item.name).substring(0, 50), 25, y);
         doc.text(String(item.quantity), 130, y);
@@ -475,14 +371,60 @@ export default function BusinessAnalyticsPage() {
     );
   }
 
+  const topItems = topItemsSort === 'revenue' ? (analytics?.topItemsByRevenue || []) : (analytics?.topItemsByQuantity || []);
+  const revenueTrendData = analytics?.revenueTrend?.[revenueTrendMode] || [];
+  const customerMetrics = analytics?.customerMetrics || { newCustomers: 0, returningCustomers: 0, totalCustomers: 0, avgOrderValue: 0 };
+  const returnMetrics = analytics?.returnMetrics || { totalReturns: 0, totalRefundAmount: 0, returnRate: 0, reasonBreakdown: [], topReturnedItems: [] };
+  const peakHours = analytics?.peakHours || [];
+  const peakDays = analytics?.peakDays || [];
+
+  const customerPieData = [
+    { name: 'New Customers', value: customerMetrics.newCustomers },
+    { name: 'Returning Customers', value: customerMetrics.returningCustomers },
+  ];
+
+  const clearDateRange = () => {
+    setDateRangeStart("");
+    setDateRangeEnd("");
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader title="Analytics & Financial Reports" showBackButton />
 
       <div className="container mx-auto px-4 py-6">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold">Business Analytics</h1>
-          <p className="text-muted-foreground">Track performance and manage your financial records</p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold">Business Analytics</h1>
+            <p className="text-muted-foreground">Track performance and manage your financial records</p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-start sm:items-end gap-2">
+            <div className="flex items-center gap-2">
+              <div>
+                <Label className="text-xs text-muted-foreground">From</Label>
+                <Input
+                  type="date"
+                  value={dateRangeStart}
+                  onChange={(e) => setDateRangeStart(e.target.value)}
+                  className="h-9 w-36"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">To</Label>
+                <Input
+                  type="date"
+                  value={dateRangeEnd}
+                  onChange={(e) => setDateRangeEnd(e.target.value)}
+                  className="h-9 w-36"
+                />
+              </div>
+              {(dateRangeStart || dateRangeEnd) && (
+                <Button variant="ghost" size="sm" onClick={clearDateRange} className="mt-5">
+                  Clear
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
@@ -503,10 +445,13 @@ export default function BusinessAnalyticsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Bookings</p>
-                  <p className="text-2xl font-bold">{bookings.length}</p>
+                  <p className="text-sm text-muted-foreground">Total Orders</p>
+                  <p className="text-2xl font-bold">{analytics?.totalOrders ?? orders.length}</p>
+                  {(dateRangeStart || dateRangeEnd) && (
+                    <p className="text-xs text-muted-foreground mt-1">In selected range</p>
+                  )}
                 </div>
-                <Calendar className="h-8 w-8 text-muted-foreground" />
+                <ShoppingCart className="h-8 w-8 text-muted-foreground" />
               </div>
             </CardContent>
           </Card>
@@ -516,7 +461,8 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Customers</p>
-                  <p className="text-2xl font-bold">{uniqueCustomers}</p>
+                  <p className="text-2xl font-bold">{customerMetrics.totalCustomers || uniqueCustomers}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Avg order ${customerMetrics.avgOrderValue.toFixed(2)}</p>
                 </div>
                 <Users className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -527,223 +473,409 @@ export default function BusinessAnalyticsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Avg Rating</p>
-                  <p className="text-2xl font-bold">{avgRating}</p>
+                  <p className="text-sm text-muted-foreground">Return Rate</p>
+                  <p className="text-2xl font-bold">{returnMetrics.returnRate.toFixed(1)}%</p>
+                  <p className="text-xs text-muted-foreground mt-1">{returnMetrics.totalReturns} returns</p>
                 </div>
-                <Star className="h-8 w-8 text-muted-foreground" />
+                <RotateCcw className="h-8 w-8 text-muted-foreground" />
               </div>
             </CardContent>
           </Card>
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
-              Performance Overview
+              <span className="hidden sm:inline">Performance</span>
+              <span className="sm:hidden">Perf.</span>
+            </TabsTrigger>
+            <TabsTrigger value="deep-insights" className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              <span className="hidden sm:inline">Deep Insights</span>
+              <span className="sm:hidden">Insights</span>
             </TabsTrigger>
             <TabsTrigger value="financial" className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
-              Financial Reports & Tax
+              <span className="hidden sm:inline">Financial</span>
+              <span className="sm:hidden">Finance</span>
             </TabsTrigger>
           </TabsList>
 
-          {/* ─── OVERVIEW TAB ─── */}
           <TabsContent value="overview" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <TrendingUp className="h-5 w-5" />
-                      Comparison Reports
-                    </CardTitle>
-                    <CardDescription>
-                      Track your performance over time with week-over-week and month-over-month comparisons
-                    </CardDescription>
-                  </div>
-                  <Select value={comparisonPeriod} onValueChange={setComparisonPeriod}>
-                    <SelectTrigger className="w-40">
-                      <SelectValue placeholder="Select period" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="week">Week over Week</SelectItem>
-                      <SelectItem value="month">Month over Month</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4 mb-6">
-                  <Card className="bg-muted/30">
-                    <CardContent className="p-4">
-                      <p className="text-sm text-muted-foreground mb-1">
-                        {comparisonPeriod === 'week' ? 'This Week' : 'This Month'}
-                      </p>
-                      <p className="text-2xl font-bold">
-                        ${(comparisonPeriod === 'week' ? thisWeekTotal : thisMonthTotal).toFixed(2)}
-                      </p>
+            {analyticsLoading ? (
+              <div className="space-y-4">
+                <div className="h-64 bg-muted rounded animate-pulse" />
+                <div className="h-64 bg-muted rounded animate-pulse" />
+              </div>
+            ) : (
+              <>
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2">
+                          <TrendingUp className="h-5 w-5" />
+                          Revenue Trend
+                        </CardTitle>
+                        <CardDescription>Track your revenue over time</CardDescription>
+                      </div>
+                      <Select value={revenueTrendMode} onValueChange={setRevenueTrendMode}>
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="daily">Daily</SelectItem>
+                          <SelectItem value="weekly">Weekly</SelectItem>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {revenueTrendData.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <TrendingUp className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                        <p>No revenue data available yet</p>
+                      </div>
+                    ) : (
+                      <div className="h-72">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={revenueTrendData}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                            <XAxis
+                              dataKey={revenueTrendMode === 'daily' ? 'date' : revenueTrendMode === 'weekly' ? 'week' : 'month'}
+                              className="text-xs"
+                              tickFormatter={(val) => {
+                                if (revenueTrendMode === 'daily') {
+                                  const d = new Date(val);
+                                  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                                }
+                                if (revenueTrendMode === 'weekly') {
+                                  const d = new Date(val);
+                                  return `W ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+                                }
+                                const [yr, mo] = val.split('-');
+                                const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                                return `${monthNames[parseInt(mo) - 1]} ${yr}`;
+                              }}
+                            />
+                            <YAxis className="text-xs" tickFormatter={(val) => `$${val}`} />
+                            <Tooltip
+                              contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
+                              formatter={(value: any) => [`$${Number(value).toFixed(2)}`, 'Revenue']}
+                            />
+                            <Area type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.2} strokeWidth={2} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2">
+                          <Package className="h-5 w-5" />
+                          Top Selling Items
+                        </CardTitle>
+                        <CardDescription>Best performing items in your catalog</CardDescription>
+                      </div>
+                      <Select value={topItemsSort} onValueChange={setTopItemsSort}>
+                        <SelectTrigger className="w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="revenue">By Revenue</SelectItem>
+                          <SelectItem value="quantity">By Quantity</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {topItems.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Package className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                        <p>No item sales data available yet</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="h-64">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={topItems.slice(0, 10)} layout="vertical">
+                              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                              <XAxis type="number" tickFormatter={(val) => topItemsSort === 'revenue' ? `$${val}` : String(val)} />
+                              <YAxis dataKey="name" type="category" width={120} className="text-xs" />
+                              <Tooltip
+                                formatter={(value: any) => [topItemsSort === 'revenue' ? `$${Number(value).toFixed(2)}` : value, topItemsSort === 'revenue' ? 'Revenue' : 'Quantity']}
+                                contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
+                              />
+                              <Bar dataKey={topItemsSort === 'revenue' ? 'revenue' : 'quantity'} fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                          {topItems.slice(0, 5).map((item: any) => (
+                            <div key={item.name} className="p-2 rounded-lg bg-muted/30 text-center">
+                              <p className="text-xs text-muted-foreground truncate">{item.name}</p>
+                              <p className="font-bold">{topItemsSort === 'revenue' ? `$${item.revenue.toFixed(2)}` : item.quantity}</p>
+                              <p className="text-xs text-muted-foreground">{topItemsSort === 'revenue' ? 'revenue' : 'sold'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Clock className="h-5 w-5" />
+                        Peak Hours
+                      </CardTitle>
+                      <CardDescription>Busiest times of day (UTC)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-48">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={peakHours}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                            <XAxis dataKey="hour" interval={3} className="text-xs" />
+                            <YAxis className="text-xs" />
+                            <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
+                            <Area type="monotone" dataKey="orders" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.3} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {peakHours.filter((h: any) => h.orders === Math.max(...peakHours.map((p: any) => p.orders)) && h.orders > 0).map((peak: any) => (
+                          <span key={peak.hour} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
+                            Peak: {peak.hour} ({peak.orders} orders)
+                          </span>
+                        ))}
+                      </div>
                     </CardContent>
                   </Card>
-                  <Card className="bg-muted/30">
-                    <CardContent className="p-4">
-                      <p className="text-sm text-muted-foreground mb-1">Change</p>
-                      <div className="flex items-center gap-2">
-                        {(comparisonPeriod === 'week' ? weekOverWeekChange : monthOverMonthChange) > 0 ? (
-                          <ArrowUp className="h-5 w-5 text-green-500" />
-                        ) : (comparisonPeriod === 'week' ? weekOverWeekChange : monthOverMonthChange) < 0 ? (
-                          <ArrowDown className="h-5 w-5 text-red-500" />
-                        ) : (
-                          <Minus className="h-5 w-5 text-muted-foreground" />
-                        )}
-                        <span className={`text-2xl font-bold ${
-                          (comparisonPeriod === 'week' ? weekOverWeekChange : monthOverMonthChange) > 0
-                            ? 'text-green-500'
-                            : (comparisonPeriod === 'week' ? weekOverWeekChange : monthOverMonthChange) < 0
-                              ? 'text-red-500'
-                              : ''
-                        }`}>
-                          {Math.abs(comparisonPeriod === 'week' ? weekOverWeekChange : monthOverMonthChange)}%
-                        </span>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Calendar className="h-5 w-5" />
+                        Peak Days
+                      </CardTitle>
+                      <CardDescription>Busiest days of the week (UTC)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-48">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={peakDays}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                            <XAxis dataKey="day" className="text-xs" />
+                            <YAxis className="text-xs" />
+                            <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
+                            <Bar dataKey="orders" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {peakDays.filter((d: any) => d.orders === Math.max(...peakDays.map((p: any) => p.orders)) && d.orders > 0).map((peak: any) => (
+                          <span key={peak.day} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
+                            Busiest: {peak.day} ({peak.orders} orders)
+                          </span>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="deep-insights" className="space-y-6">
+            {analyticsLoading ? (
+              <div className="space-y-4">
+                <div className="h-64 bg-muted rounded animate-pulse" />
+                <div className="h-64 bg-muted rounded animate-pulse" />
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Users className="h-5 w-5" />
+                        Customer Segments
+                      </CardTitle>
+                      <CardDescription>New vs returning customer breakdown</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {customerPieData.every(d => d.value === 0) ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Users className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                          <p>No customer data available yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <div className="h-48 flex items-center justify-center">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={customerPieData}
+                                  cx="50%"
+                                  cy="50%"
+                                  labelLine={false}
+                                  outerRadius={60}
+                                  fill="#8884d8"
+                                  dataKey="value"
+                                  label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                                >
+                                  {customerPieData.map((_entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                  ))}
+                                </Pie>
+                                <Tooltip />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="p-3 rounded-lg bg-muted/30 text-center">
+                              <p className="text-xs text-muted-foreground">New Customers</p>
+                              <p className="text-xl font-bold">{customerMetrics.newCustomers}</p>
+                            </div>
+                            <div className="p-3 rounded-lg bg-muted/30 text-center">
+                              <p className="text-xs text-muted-foreground">Returning</p>
+                              <p className="text-xl font-bold">{customerMetrics.returningCustomers}</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <DollarSign className="h-5 w-5" />
+                        Order Value Metrics
+                      </CardTitle>
+                      <CardDescription>Average order value and customer spending</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-6">
+                        <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
+                          <p className="text-sm text-muted-foreground mb-1">Average Order Value</p>
+                          <p className="text-3xl font-bold">${customerMetrics.avgOrderValue.toFixed(2)}</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="p-3 rounded-lg bg-muted/30 text-center">
+                            <p className="text-xs text-muted-foreground">Total Revenue</p>
+                            <p className="text-lg font-bold">${(analytics?.totalRevenue || 0).toFixed(2)}</p>
+                          </div>
+                          <div className="p-3 rounded-lg bg-muted/30 text-center">
+                            <p className="text-xs text-muted-foreground">Total Orders</p>
+                            <p className="text-lg font-bold">{analytics?.totalOrders || 0}</p>
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-muted/30">
+                          <p className="text-xs text-muted-foreground mb-1">Avg Rating</p>
+                          <div className="flex items-center gap-2">
+                            <Star className="h-5 w-5 text-amber-500 fill-amber-500" />
+                            <p className="text-xl font-bold">{avgRating}</p>
+                            <span className="text-xs text-muted-foreground">({reviews.length} reviews)</span>
+                          </div>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
                 </div>
 
-                {comparisonPeriod === 'week' ? (
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={weeklyData}>
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="name" className="text-xs" />
-                        <YAxis className="text-xs" />
-                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
-                        <Legend />
-                        <Bar dataKey="thisWeek" name="This Week" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="lastWeek" name="Last Week" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={monthlyData}>
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="name" className="text-xs" />
-                        <YAxis className="text-xs" />
-                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
-                        <Legend />
-                        <Line type="monotone" dataKey="thisMonth" name="This Month" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
-                        <Line type="monotone" dataKey="lastMonth" name="Last Month" stroke="hsl(var(--muted-foreground))" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 4 }} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5" />
-                  Sales by Item
-                </CardTitle>
-                <CardDescription>Breakdown of sales per menu item</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {salesByItem.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <p>No item sales data available yet</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={salesByItem} layout="vertical">
-                          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                          <XAxis type="number" />
-                          <YAxis dataKey="name" type="category" width={120} className="text-xs" />
-                          <Tooltip formatter={(value: any) => [`$${value.toFixed(2)}`, 'Revenue']} contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
-                          <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
-                      {salesByItem.slice(0, 5).map((item) => (
-                        <div key={item.name} className="p-2 rounded-lg bg-muted/30 text-center">
-                          <p className="text-xs text-muted-foreground truncate">{item.name}</p>
-                          <p className="font-bold">{item.quantity}</p>
-                          <p className="text-xs text-muted-foreground">sold</p>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <RotateCcw className="h-5 w-5" />
+                      Returns & Refunds
+                    </CardTitle>
+                    <CardDescription>
+                      Return rate, refund amounts, and reason breakdown
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {returnMetrics.totalReturns === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <RotateCcw className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                        <p>No returns recorded yet</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                          <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900">
+                            <p className="text-sm text-muted-foreground">Return Rate</p>
+                            <p className="text-2xl font-bold text-red-600 dark:text-red-400">{returnMetrics.returnRate.toFixed(1)}%</p>
+                          </div>
+                          <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900">
+                            <p className="text-sm text-muted-foreground">Total Returns</p>
+                            <p className="text-2xl font-bold">{returnMetrics.totalReturns}</p>
+                          </div>
+                          <div className="p-4 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900">
+                            <p className="text-sm text-muted-foreground">Total Refunded</p>
+                            <p className="text-2xl font-bold">${returnMetrics.totalRefundAmount.toFixed(2)}</p>
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5" />
-                  Peak Hours Analysis
-                </CardTitle>
-                <CardDescription>Identify your busiest times of day</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={peakHoursData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="hour" interval={3} className="text-xs" />
-                      <YAxis className="text-xs" />
-                      <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
-                      <Area type="monotone" dataKey="orders" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.3} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {peakHoursData.filter(h => h.isPeak).map(peak => (
-                    <span key={peak.hour} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
-                      Peak: {peak.hour} ({peak.orders} orders)
-                    </span>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                        {returnMetrics.reasonBreakdown.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium mb-3">Reason Breakdown</h4>
+                            <div className="h-48">
+                              <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={returnMetrics.reasonBreakdown.slice(0, 8)}>
+                                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                                  <XAxis dataKey="reason" className="text-xs" angle={-20} textAnchor="end" height={60} />
+                                  <YAxis className="text-xs" />
+                                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }} />
+                                  <Bar dataKey="count" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                              </ResponsiveContainer>
+                            </div>
+                          </div>
+                        )}
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  Customer Demographics
-                </CardTitle>
-                <CardDescription>New vs returning customer breakdown</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {customerDemographics.every(d => d.value === 0) ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <p>No customer data available yet</p>
-                  </div>
-                ) : (
-                  <div className="h-48 flex items-center justify-center">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={customerDemographics} cx="50%" cy="50%" labelLine={false} outerRadius={60} fill="#8884d8" dataKey="value" label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}>
-                          {customerDemographics.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                        {returnMetrics.topReturnedItems.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium mb-3">Top Returned Items</h4>
+                            <div className="overflow-x-auto">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Item</TableHead>
+                                    <TableHead className="text-right">Returns</TableHead>
+                                    <TableHead className="text-right">Total Refund</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {returnMetrics.topReturnedItems.map((item: any) => (
+                                    <TableRow key={item.name}>
+                                      <TableCell className="font-medium">{item.name}</TableCell>
+                                      <TableCell className="text-right">{item.count}</TableCell>
+                                      <TableCell className="text-right text-red-600 dark:text-red-400">${item.totalRefund.toFixed(2)}</TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </TabsContent>
 
-          {/* ─── FINANCIAL REPORTS TAB ─── */}
           <TabsContent value="financial" className="space-y-6">
             <Alert>
               <AlertCircle className="h-4 w-4" />
@@ -821,7 +953,6 @@ export default function BusinessAnalyticsPage() {
               </Card>
             </div>
 
-            {/* Monthly Tax Summary Table */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -873,7 +1004,6 @@ export default function BusinessAnalyticsPage() {
               </CardContent>
             </Card>
 
-            {/* Per-Order Transaction Table */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -946,7 +1076,6 @@ export default function BusinessAnalyticsPage() {
               </CardContent>
             </Card>
 
-            {/* Export Options */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -957,26 +1086,17 @@ export default function BusinessAnalyticsPage() {
                   Download your financial data for accounting and tax filing
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <Button
-                  className="w-full justify-start gap-2"
-                  onClick={exportToCSV}
-                  disabled={orders.length === 0}
-                >
-                  <FileSpreadsheet className="h-4 w-4" />
-                  Export Full Financial Report (CSV)
-                </Button>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start gap-2"
-                  onClick={exportToPDF}
-                >
-                  <FileText className="h-4 w-4" />
-                  Export Financial Report (PDF)
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                  Both exports include: gross sales, tax collected, platform fees, net earnings, monthly tax summary, and full transaction history. Period selector above applies to CSV/PDF exports.
-                </p>
+              <CardContent>
+                <div className="flex flex-wrap gap-3">
+                  <Button onClick={exportToCSV} variant="outline" className="flex items-center gap-2">
+                    <FileSpreadsheet className="h-4 w-4" />
+                    Export CSV
+                  </Button>
+                  <Button onClick={exportToPDF} variant="outline" className="flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Export PDF
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
