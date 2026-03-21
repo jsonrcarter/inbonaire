@@ -82,7 +82,8 @@ import {
   HelpCircle,
   LifeBuoy,
   Send,
-  Plus
+  Plus,
+  Tag
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -2526,6 +2527,28 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-2">
                     <Bell className="h-4 w-4" />
                     <span>{t('settings.notificationSettings', 'Notification Settings')}</span>
+                  </div>
+                  <span className="text-primary">→</span>
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Plans & Pricing */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('profile.plansAndPricing', 'Plans & Pricing')}</CardTitle>
+                <CardDescription>{t('profile.plansAndPricingDesc', 'View subscription plans and compare pricing options')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  className="w-full justify-between"
+                  onClick={() => navigate('/pricing')}
+                  data-testid="button-pricing"
+                >
+                  <div className="flex items-center gap-2">
+                    <Tag className="h-4 w-4" />
+                    <span>{t('profile.viewPlansAndPricing', 'View Plans & Pricing')}</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>

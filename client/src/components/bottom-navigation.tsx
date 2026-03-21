@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Trophy } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -173,6 +173,17 @@ export function BottomNavigation() {
           <Calendar className={iconClass('/events')} />
           <span className="font-medium">{t('navigation.events', 'Events')}</span>
           <span className={dotClass('/events')} />
+        </Link>
+
+        {/* 5. Community */}
+        <Link
+          href="/challenges"
+          className={linkClass('/challenges')}
+          data-testid="nav-community"
+        >
+          <Trophy className={iconClass('/challenges')} />
+          <span className="font-medium">{t('navigation.community', 'Community')}</span>
+          <span className={dotClass('/challenges')} />
         </Link>
       </div>
     </nav>

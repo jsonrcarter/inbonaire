@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -448,6 +448,18 @@ export function AppHeader({
 
               <DropdownMenuSeparator />
 
+              {/* Community */}
+              <DropdownMenuItem onClick={() => navigate('/challenges')}>
+                <Trophy className="h-4 w-4 mr-2" />
+                {t('navigation.challenges', 'Challenges')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/leaderboard')}>
+                <Star className="h-4 w-4 mr-2" />
+                {t('navigation.leaderboard', 'Leaderboard')}
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
               <DropdownMenuItem onClick={() => user ? navigate('/settings/location') : setShowLocationModal(true)}>
                 <MapPin className="h-4 w-4 mr-2" />
                 {t('navigation.locationSettings', 'Location')}
@@ -455,6 +467,20 @@ export function AppHeader({
               <DropdownMenuItem onClick={() => user ? navigate('/settings/language') : setShowLanguageModal(true)}>
                 <Globe className="h-4 w-4 mr-2" />
                 {t('navigation.language', 'Language')}
+              </DropdownMenuItem>
+              {user && (
+                <DropdownMenuItem onClick={() => navigate('/settings/notifications')}>
+                  <Bell className="h-4 w-4 mr-2" />
+                  {t('navigation.notificationSettings', 'Notifications')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => navigate('/settings/theme')}>
+                <Palette className="h-4 w-4 mr-2" />
+                {t('navigation.themeSettings', 'Theme')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/pricing')}>
+                <Tag className="h-4 w-4 mr-2" />
+                {t('navigation.pricing', 'Plans & Pricing')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
