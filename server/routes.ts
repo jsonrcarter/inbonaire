@@ -11914,7 +11914,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
 
   // ===== POS Permission Helper =====
   async function checkPosPermission(userId: number, userRole: string, businessId: number, requiredPermission: 'canReturn' | 'canVoid' | 'canDiscount' | 'canViewReports' | 'canOverridePrice' | 'canViewShiftSummary' | 'canManageInventory' | 'canManageStaff', managerOverridePin?: string): Promise<{ allowed: boolean; reason?: string }> {
-    if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+    if (['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
       return { allowed: true };
     }
     const businessAccount = await storage.getBusinessAccountByBusinessId(businessId);

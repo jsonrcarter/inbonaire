@@ -176,6 +176,7 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
   const [selectedItems, setSelectedItems] = useState<Record<number, { checked: boolean; qty: number; isDamaged: boolean }>>({});
   const [reasonCode, setReasonCode] = useState("OTHER");
   const [resolutionType, setResolutionType] = useState<"WALLET"|"STORE_CREDIT"|"EXCHANGE">("WALLET");
+  const [exchangeItemId, setExchangeItemId] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -188,6 +189,18 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
       return res.json();
     },
     enabled: debouncedSearch.length >= 2,
+  });
+
+  const { data: businessInventory } = useQuery<any[]>({
+    queryKey: ['/api/business/inventory', selectedOrder?.businessId],
+    queryFn: async () => {
+      if (!selectedOrder?.businessId) return [];
+      const res = await apiRequest("GET", `/api/business/${selectedOrder.businessId}/inventory`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : (data.items || []);
+    },
+    enabled: !!selectedOrder?.businessId && resolutionType === 'EXCHANGE',
   });
 
   const handleSearchChange = (val: string) => {
@@ -238,16 +251,25 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
       return;
     }
 
+    if (resolutionType === 'EXCHANGE' && !exchangeItemId) {
+      toast({ title: 'Select a replacement item for the exchange', variant: 'destructive' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const res = await apiRequest("POST", `/api/business/${selectedOrder.businessId}/pos-returns`, {
+      const payload: any = {
         originalOrderId: selectedOrder.id,
         items: returnItems,
         reason: notes,
         reasonCode,
         resolutionType,
         restockItems: true,
-      });
+      };
+      if (resolutionType === 'EXCHANGE' && exchangeItemId) {
+        payload.exchangeItemId = exchangeItemId;
+      }
+      const res = await apiRequest("POST", `/api/business/${selectedOrder.businessId}/pos-returns`, payload);
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.error || 'Failed to process return');
@@ -383,12 +405,41 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
                 <select
                   className="w-full border rounded px-3 py-2 text-sm bg-background"
                   value={resolutionType}
-                  onChange={(e) => setResolutionType(e.target.value as any)}
+                  onChange={(e) => { setResolutionType(e.target.value as any); setExchangeItemId(null); }}
                 >
                   {Object.entries(RESOLUTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
             </div>
+
+            {resolutionType === 'EXCHANGE' && (
+              <div>
+                <label className="text-xs font-medium mb-1 block">Replacement Item (required for exchange)</label>
+                <select
+                  className="w-full border rounded px-3 py-2 text-sm bg-background"
+                  value={exchangeItemId?.toString() || ""}
+                  onChange={(e) => setExchangeItemId(e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">-- Select replacement item --</option>
+                  {(businessInventory || []).filter((item: any) => (item.currentStock || item.stock || 0) > 0).map((item: any) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} — ${parseFloat(item.price || item.unitPrice || '0').toFixed(2)} ({item.currentStock || item.stock || 0} in stock)
+                    </option>
+                  ))}
+                </select>
+                {exchangeItemId && businessInventory && (() => {
+                  const excItem = (businessInventory || []).find((i: any) => i.id === exchangeItemId);
+                  if (!excItem) return null;
+                  const excPrice = parseFloat(excItem.price || excItem.unitPrice || '0');
+                  const diff = excPrice - totalRefund;
+                  return (
+                    <p className={`text-xs font-medium mt-1 ${diff > 0 ? 'text-orange-600' : diff < 0 ? 'text-green-600' : 'text-muted-foreground'}`}>
+                      {diff > 0 ? `Customer owes $${diff.toFixed(2)} more` : diff < 0 ? `$${Math.abs(diff).toFixed(2)} refunded to wallet` : 'Even exchange'}
+                    </p>
+                  );
+                })()}
+              </div>
+            )}
 
             <div>
               <label className="text-xs font-medium mb-1 block">Notes</label>
@@ -398,13 +449,15 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
             {selectedCount > 0 && (
               <div className="bg-muted/50 rounded p-3 text-sm">
                 <span>{selectedCount} item(s) selected · </span>
-                <span className="font-semibold">Refund: ${totalRefund.toFixed(2)}</span>
+                <span className="font-semibold">
+                  {resolutionType === 'EXCHANGE' ? 'Return Value' : 'Refund'}: ${totalRefund.toFixed(2)}
+                </span>
               </div>
             )}
 
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setSelectedOrder(null)}>Cancel</Button>
-              <Button onClick={handleSubmit} disabled={selectedCount === 0 || isSubmitting}>
+              <Button onClick={handleSubmit} disabled={selectedCount === 0 || isSubmitting || (resolutionType === 'EXCHANGE' && !exchangeItemId)}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RotateCcw className="w-4 h-4 mr-2" />}
                 Process Return
               </Button>
