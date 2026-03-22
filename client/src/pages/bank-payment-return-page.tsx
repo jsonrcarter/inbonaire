@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, Loader2, Wallet } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { useLanguage } from "@/hooks/use-language";
 
 type PaymentStatus = "pending" | "success" | "failed";
 
@@ -11,13 +12,13 @@ export default function BankPaymentReturnPage() {
   const [, navigate] = useLocation();
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [pollCount, setPollCount] = useState(0);
+  const { t } = useLanguage();
 
   const params = new URLSearchParams(window.location.search);
   const transactionId = params.get("transactionId");
   const initialStatus = params.get("status");
 
   useEffect(() => {
-    // If Sentoo returned a failed/cancelled status in the URL immediately
     if (initialStatus === "Failed" || initialStatus === "Cancelled") {
       setStatus("failed");
       return;
@@ -28,10 +29,9 @@ export default function BankPaymentReturnPage() {
       return;
     }
 
-    // Poll for payment status
     let stopped = false;
     let attempts = 0;
-    const MAX_ATTEMPTS = 24; // 2 minutes of polling
+    const MAX_ATTEMPTS = 24;
 
     const poll = async () => {
       if (stopped || attempts >= MAX_ATTEMPTS) {
@@ -53,15 +53,13 @@ export default function BankPaymentReturnPage() {
           return;
         }
 
-        // Still pending — try again in 5 seconds
         setTimeout(poll, 5000);
       } catch {
         setTimeout(poll, 5000);
       }
     };
 
-    setTimeout(poll, 2000); // Initial delay before first check
-
+    setTimeout(poll, 2000);
     return () => { stopped = true; };
   }, [transactionId, initialStatus]);
 
@@ -75,13 +73,13 @@ export default function BankPaymentReturnPage() {
                 <Loader2 className="h-16 w-16 text-primary animate-spin" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold">Confirming your payment</h2>
+                <h2 className="text-xl font-semibold">{t('wallet.confirmingPayment')}</h2>
                 <p className="text-muted-foreground text-sm">
-                  Your bank payment is being confirmed. This usually takes a moment.
+                  {t('wallet.paymentBeingConfirmed')}
                 </p>
                 {pollCount > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Checking status... ({pollCount})
+                    {t('wallet.checkingStatus')} ({pollCount})
                   </p>
                 )}
               </div>
@@ -94,9 +92,9 @@ export default function BankPaymentReturnPage() {
                 <CheckCircle className="h-16 w-16 text-green-500" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold">Payment confirmed!</h2>
+                <h2 className="text-xl font-semibold">{t('wallet.paymentConfirmed')}</h2>
                 <p className="text-muted-foreground text-sm">
-                  Your wallet has been credited successfully.
+                  {t('wallet.walletCredited')}
                 </p>
               </div>
               <Button
@@ -104,7 +102,7 @@ export default function BankPaymentReturnPage() {
                 className="w-full"
               >
                 <Wallet className="mr-2 h-4 w-4" />
-                Go to My Wallet
+                {t('wallet.goToMyWallet')}
               </Button>
             </>
           )}
@@ -115,9 +113,9 @@ export default function BankPaymentReturnPage() {
                 <XCircle className="h-16 w-16 text-destructive" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold">Payment not completed</h2>
+                <h2 className="text-xl font-semibold">{t('wallet.paymentNotCompleted')}</h2>
                 <p className="text-muted-foreground text-sm">
-                  The bank payment was not completed. No money has been charged.
+                  {t('wallet.paymentNotCompletedDesc')}
                 </p>
               </div>
               <div className="flex flex-col gap-2">
@@ -125,14 +123,14 @@ export default function BankPaymentReturnPage() {
                   onClick={() => navigate("/profile?tab=inwallet")}
                   className="w-full"
                 >
-                  Try again
+                  {t('common.tryAgain')}
                 </Button>
                 <Button
                   variant="ghost"
                   onClick={() => navigate("/")}
                   className="w-full"
                 >
-                  Back to home
+                  {t('common.backToHome')}
                 </Button>
               </div>
             </>

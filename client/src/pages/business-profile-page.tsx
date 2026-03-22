@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { Store } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
+import { useLanguage } from "@/hooks/use-language";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -31,6 +32,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 export default function BusinessProfilePage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
 
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
@@ -72,7 +74,7 @@ export default function BusinessProfilePage() {
         <AppHeader showBackButton={true} />
         <div className="container mx-auto px-4 py-12 text-center">
           <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p>Loading business profile...</p>
+          <p>{t('businessProfile.loadingProfile', 'Loading business profile...')}</p>
         </div>
       </div>
     );
@@ -84,12 +86,12 @@ export default function BusinessProfilePage() {
         <AppHeader showBackButton={true} />
         <div className="container mx-auto px-4 py-12 text-center">
           <Store className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <h2 className="text-2xl font-bold mb-4">Business Account Required</h2>
+          <h2 className="text-2xl font-bold mb-4">{t('myPeople.businessAccountRequired')}</h2>
           <p className="text-muted-foreground mb-6">
-            You need a business account to access your business profile.
+            {t('businessProfile.needBusinessAccount', 'You need a business account to access your business profile.')}
           </p>
           <Button onClick={() => navigate("/business-setup")}>
-            Set Up Business
+            {t('myPeople.setUpBusiness')}
           </Button>
         </div>
       </div>
@@ -165,7 +167,7 @@ export default function BusinessProfilePage() {
         return (
           <Card>
             <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">Unknown business type</p>
+              <p className="text-muted-foreground">{t('businessProfile.unknownType', 'Unknown business type')}</p>
             </CardContent>
           </Card>
         );
@@ -283,7 +285,7 @@ export default function BusinessProfilePage() {
       <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>
-            <DialogTitle>Book at {business.name}</DialogTitle>
+            <DialogTitle>{t('businessDetail.bookAt', 'Book at')} {business.name}</DialogTitle>
           </DialogHeader>
           <BookingCalendar
             businessId={business.id}

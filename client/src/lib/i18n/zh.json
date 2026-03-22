@@ -129,7 +129,12 @@
     "uploading": "上传中",
     "validate": "验证",
     "verify": "验证",
-    "view": "查看"
+    "view": "查看",
+    "pageNotFound": "404 页面未找到",
+    "pageNotFoundDesc": "您正在寻找的页面不存在。",
+    "backToHome": "返回首页",
+    "item": "商品",
+    "items": "商品"
   },
   "navigation": {
     "home": "首页",
@@ -2455,6 +2460,18 @@
       "imageUpload": "图片上传",
       "maxSize": "最大尺寸",
       "supportedTypes": "支持的类型"
+    },
+    "subscription": {
+      "subscriptionActivated": "订阅已激活",
+      "activating": "正在激活订阅...",
+      "activated": "订阅已激活！",
+      "waitSetup": "请稍候，我们正在设置您的订阅...",
+      "isNowActive": "现在已激活",
+      "activeFor": "激活时间为",
+      "planIncludes": "您的计划包括：",
+      "confirmationSentEmail": "确认邮件已发送到您的邮箱。",
+      "goToDashboard": "前往商业仪表板",
+      "manage": "管理订阅"
     }
   },
   "profile": {
@@ -2799,7 +2816,15 @@
     "withdrawFailed": "提现失败",
     "withdrawFunds": "提现资金",
     "withdrawSuccess": "提现成功",
-    "year": "年份"
+    "year": "年份",
+    "confirmingPayment": "正在确认您的付款",
+    "paymentBeingConfirmed": "您的银行付款正在确认中。这通常需要一点时间。",
+    "checkingStatus": "正在检查状态...",
+    "paymentConfirmed": "付款已确认！",
+    "walletCredited": "您的钱包已成功充值。",
+    "goToMyWallet": "前往我的钱包",
+    "paymentNotCompleted": "付款未完成",
+    "paymentNotCompletedDesc": "银行付款未完成。没有扣款。"
   },
   "checkout": {
     "orderSummary": "订单摘要",
@@ -3079,7 +3104,8 @@
     "share": "分享",
     "website": "网站",
     "pickupAvailable": "可自取",
-    "reservationsAvailable": "可预订"
+    "reservationsAvailable": "可预订",
+    "bookAt": "预订于"
   },
   "messages": {
     "messages": "消息",
@@ -3308,7 +3334,10 @@
     "sendAsGift": "作为礼物发送",
     "submitReview": "提交评论",
     "watchVideo": "观看视频",
-    "yourReview": "您的评论"
+    "yourReview": "您的评论",
+    "loadingProfile": "正在加载商家资料...",
+    "needBusinessAccount": "您需要一个商家账户才能访问您的商家资料。",
+    "unknownType": "未知的商家类型"
   },
   "feedback": {
     "title": "反馈",
@@ -4841,7 +4870,11 @@
   },
   "myPeople": {
     "messageFailed": "消息发送失败",
-    "messageSent": "消息已发送"
+    "messageSent": "消息已发送",
+    "title": "我的人员",
+    "businessAccountRequired": "需要商业账户",
+    "businessAccountRequiredDesc": "您需要一个商业账户才能访问“我的人员”功能。",
+    "setUpBusiness": "设置商业账户"
   },
   "notifications": {
     "autoSave": "自动保存",
@@ -4879,5 +4912,29 @@
     "signInRequired": "登录查看你的收藏",
     "startShopping": "开始购物",
     "title": "我的收藏"
+  },
+  "leaderboard": {
+    "title": "岛屿排行榜",
+    "searchPlaceholder": "搜索参与者...",
+    "weekly": "每周",
+    "monthly": "每月",
+    "allTime": "所有时间",
+    "noResults": "未找到结果",
+    "tryAdjusting": "尝试调整您的搜索查询。",
+    "challenges": "挑战",
+    "loadMore": "加载更多",
+    "showingAll": "显示所有 {count} 位参与者",
+    "wantToBeOnBoard": "想上榜吗？",
+    "wantToBeOnBoardDesc": "完成您最喜欢的本地商家的挑战以赚取积分并提升排名！",
+    "browseChallenges": "浏览挑战"
+  },
+  "customerDisplay": {
+    "waitingForTransaction": "等待交易...",
+    "itemsWillAppear": "添加商品后将显示在此处",
+    "thankYou": "谢谢！",
+    "thanksForVisiting": "感谢您的光临",
+    "totalPaid": "支付总额",
+    "noItemsYet": "尚无商品",
+    "discount": "折扣"
   }
 }

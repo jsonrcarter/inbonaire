@@ -4,38 +4,22 @@ import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, CheckCircle, Calendar, Award, TrendingUp } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 const SubscriptionSuccessPage = () => {
   const [, setLocation] = useLocation();
   const [plan, setPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { t } = useLanguage();
 
   useEffect(() => {
-    // Extract plan from URL query parameters
     const searchParams = new URLSearchParams(window.location.search);
     const planId = searchParams.get('plan');
-    
-    if (planId) {
-      setPlan(planId);
-    }
-    
-    // Simulate loading status
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
-    
+    if (planId) setPlan(planId);
+    const timer = setTimeout(() => setLoading(false), 1500);
     return () => clearTimeout(timer);
   }, []);
 
-  const handleGoToDashboard = () => {
-    setLocation('/business-dashboard');
-  };
-  
-  const handleManageSubscription = () => {
-    setLocation('/business-settings');
-  };
-
-  // Get plan display information
   const getPlanDetails = () => {
     switch (plan) {
       case 'daily-special':
@@ -73,8 +57,8 @@ const SubscriptionSuccessPage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <AppHeader title="Subscription Activated" showBackButton />
-      
+      <AppHeader title={t('business.subscription.subscriptionActivated')} showBackButton />
+
       <div className="container max-w-md mx-auto py-6 px-4">
         <Card>
           <CardHeader className="text-center">
@@ -88,15 +72,15 @@ const SubscriptionSuccessPage = () => {
               </div>
             )}
             <CardTitle className="mt-4 text-xl">
-              {loading ? 'Activating Subscription...' : 'Subscription Activated!'}
+              {loading ? t('business.subscription.activating') : t('business.subscription.activated')}
             </CardTitle>
             <CardDescription>
-              {loading 
-                ? 'Please wait while we set up your subscription...' 
-                : `Your ${planDetails.name} subscription is now active.`}
+              {loading
+                ? t('business.subscription.waitSetup')
+                : `${planDetails.name} ${t('business.subscription.isNowActive')}.`}
             </CardDescription>
           </CardHeader>
-          
+
           {!loading && (
             <>
               <CardContent>
@@ -106,12 +90,12 @@ const SubscriptionSuccessPage = () => {
                     <span className="ml-2 font-semibold">{planDetails.name}</span>
                   </div>
                   <p className="text-green-800 font-medium text-center">
-                    Active for {planDetails.duration}
+                    {t('business.subscription.activeFor')} {planDetails.duration}
                   </p>
                 </div>
-                
+
                 <div className="mt-6">
-                  <h3 className="font-medium mb-2 text-sm text-gray-600">Your plan includes:</h3>
+                  <h3 className="font-medium mb-2 text-sm text-gray-600">{t('business.subscription.planIncludes')}</h3>
                   <ul className="space-y-2">
                     {planDetails.features.map((feature, index) => (
                       <li key={index} className="flex items-start text-sm">
@@ -121,26 +105,26 @@ const SubscriptionSuccessPage = () => {
                     ))}
                   </ul>
                 </div>
-                
+
                 <div className="mt-4 text-xs text-gray-500 text-center">
-                  A confirmation has been sent to your email.
+                  {t('business.subscription.confirmationSentEmail')}
                 </div>
               </CardContent>
-              
+
               <CardFooter className="flex flex-col space-y-3">
-                <Button 
+                <Button
                   className="w-full"
-                  onClick={handleGoToDashboard}
+                  onClick={() => setLocation('/business-dashboard')}
                 >
-                  Go to Business Dashboard
+                  {t('business.subscription.goToDashboard')}
                 </Button>
-                
-                <Button 
+
+                <Button
                   variant="outline"
                   className="w-full"
-                  onClick={handleManageSubscription}
+                  onClick={() => setLocation('/business-settings')}
                 >
-                  Manage Subscription
+                  {t('business.subscription.manage')}
                 </Button>
               </CardFooter>
             </>

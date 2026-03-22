@@ -129,7 +129,12 @@
     "uploading": "Uploading",
     "validate": "Validate",
     "verify": "Verify",
-    "view": "View"
+    "view": "View",
+    "pageNotFound": "404 Page Not Found",
+    "pageNotFoundDesc": "The page you are looking for does not exist.",
+    "backToHome": "Back to Home",
+    "item": "item",
+    "items": "items"
   },
   "navigation": {
     "home": "Home",
@@ -2455,6 +2460,18 @@
       "imageUpload": "Image Upload",
       "maxSize": "Max Size",
       "supportedTypes": "Supported Types"
+    },
+    "subscription": {
+      "subscriptionActivated": "Subscription Activated",
+      "activating": "Activating Subscription...",
+      "activated": "Subscription Activated!",
+      "waitSetup": "Please wait while we set up your subscription...",
+      "isNowActive": "is now active",
+      "activeFor": "Active for",
+      "planIncludes": "Your plan includes:",
+      "confirmationSentEmail": "A confirmation has been sent to your email.",
+      "goToDashboard": "Go to Business Dashboard",
+      "manage": "Manage Subscription"
     }
   },
   "profile": {
@@ -2799,7 +2816,15 @@
     "withdrawFailed": "Withdraw Failed",
     "withdrawFunds": "Withdraw Funds",
     "withdrawSuccess": "Withdraw Success",
-    "year": "Year"
+    "year": "Year",
+    "confirmingPayment": "Confirming your payment",
+    "paymentBeingConfirmed": "Your bank payment is being confirmed. This usually takes a moment.",
+    "checkingStatus": "Checking status...",
+    "paymentConfirmed": "Payment confirmed!",
+    "walletCredited": "Your wallet has been credited successfully.",
+    "goToMyWallet": "Go to My Wallet",
+    "paymentNotCompleted": "Payment not completed",
+    "paymentNotCompletedDesc": "The bank payment was not completed. No money has been charged."
   },
   "checkout": {
     "orderSummary": "Order Summary",
@@ -3079,7 +3104,8 @@
     "share": "Share",
     "website": "Website",
     "pickupAvailable": "Pickup Available",
-    "reservationsAvailable": "Reservations Available"
+    "reservationsAvailable": "Reservations Available",
+    "bookAt": "Book at"
   },
   "messages": {
     "messages": "Messages",
@@ -3308,7 +3334,10 @@
     "sendAsGift": "Send As Gift",
     "submitReview": "Submit Review",
     "watchVideo": "Watch Video",
-    "yourReview": "Your Review"
+    "yourReview": "Your Review",
+    "loadingProfile": "Loading business profile...",
+    "needBusinessAccount": "You need a business account to access your business profile.",
+    "unknownType": "Unknown business type"
   },
   "feedback": {
     "title": "Feedback",
@@ -4841,7 +4870,11 @@
   },
   "myPeople": {
     "messageFailed": "Message Failed",
-    "messageSent": "Message Sent"
+    "messageSent": "Message Sent",
+    "title": "My People",
+    "businessAccountRequired": "Business Account Required",
+    "businessAccountRequiredDesc": "You need a business account to access the My People feature.",
+    "setUpBusiness": "Set Up Business"
   },
   "notifications": {
     "autoSave": "Auto Save",
@@ -4879,5 +4912,29 @@
     "signInRequired": "Sign in to view your wishlist",
     "startShopping": "Start Shopping",
     "title": "My Wishlist"
+  },
+  "leaderboard": {
+    "title": "Island Leaderboard",
+    "searchPlaceholder": "Search participants...",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "allTime": "All-Time",
+    "noResults": "No results found",
+    "tryAdjusting": "Try adjusting your search query.",
+    "challenges": "Challenges",
+    "loadMore": "Load More",
+    "showingAll": "Showing all {count} participants",
+    "wantToBeOnBoard": "Want to be on the board?",
+    "wantToBeOnBoardDesc": "Complete challenges from your favorite local businesses to earn points and climb the ranks!",
+    "browseChallenges": "Browse Challenges"
+  },
+  "customerDisplay": {
+    "waitingForTransaction": "Waiting for transaction...",
+    "itemsWillAppear": "Items will appear here as they are added",
+    "thankYou": "Thank You!",
+    "thanksForVisiting": "Thanks for visiting",
+    "totalPaid": "Total Paid",
+    "noItemsYet": "No items yet",
+    "discount": "Discount"
   }
 }
