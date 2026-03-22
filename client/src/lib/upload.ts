@@ -18,3 +18,22 @@ export async function uploadToServer(file: File, type?: string, businessId?: str
   const data = await response.json();
   return data.url;
 }
+
+export async function uploadToFirebase(file: File, path: string): Promise<string> {
+  const parts = path.split("/");
+  let category = "general";
+  let businessId: string | undefined;
+
+  if (parts.length >= 2) {
+    category = parts[0];
+    businessId = parts[1];
+  } else if (parts.length === 1) {
+    category = parts[0];
+  }
+
+  return uploadToServer(file, category, businessId);
+}
+
+export async function deleteFromServer(_imageUrl: string): Promise<void> {
+  return;
+}

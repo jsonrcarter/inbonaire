@@ -6,14 +6,22 @@ import { logger } from '../logger';
 
 const router = Router();
 
-// Configure multer for memory storage - accepts images and videos
+const requireAuth = (req: Request, res: Response, next: Function) => {
+  const isPassportAuth = req.isAuthenticated && req.isAuthenticated() && req.user;
+  const isSessionAuth = (req.session as any)?.userId;
+  if (!isPassportAuth && !isSessionAuth) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  next();
+};
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB limit for videos
+    fileSize: 50 * 1024 * 1024,
   },
   fileFilter: (req, file, cb) => {
-    // Accept images and videos
     if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
       cb(new Error('Only image and video files are allowed'));
       return;
@@ -22,14 +30,7 @@ const upload = multer({
   },
 });
 
-// Upload endpoint (requires authentication)
-router.post('/upload', (req: Request, res: Response, next) => {
-  if (!req.isAuthenticated?.()) {
-    res.status(401).json({ error: 'Authentication required' });
-    return;
-  }
-  next();
-}, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
@@ -41,7 +42,6 @@ router.post('/upload', (req: Request, res: Response, next) => {
     const timestamp = Date.now();
     const fileName = `${type}/${businessId}/${timestamp}-${req.file.originalname}`;
 
-    // Upload to cloud storage
     const fileUrl = await uploadFile(fileName, req.file.buffer);
 
     logger.info(`File uploaded successfully: ${fileName}`);
@@ -57,8 +57,7 @@ router.post('/upload', (req: Request, res: Response, next) => {
   }
 });
 
-// Specific upload endpoints for backward compatibility or clarity if needed
-router.post('/upload/menu-item', upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/menu-item', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
@@ -74,7 +73,7 @@ router.post('/upload/menu-item', upload.single('file'), async (req: Request, res
   }
 });
 
-router.post('/upload/product', upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/product', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
@@ -90,7 +89,7 @@ router.post('/upload/product', upload.single('file'), async (req: Request, res: 
   }
 });
 
-router.post('/upload/service', upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/service', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });
@@ -106,7 +105,7 @@ router.post('/upload/service', upload.single('file'), async (req: Request, res: 
   }
 });
 
-router.post('/upload/rental', upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/rental', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });

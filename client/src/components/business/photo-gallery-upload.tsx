@@ -8,7 +8,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, ImageIcon, Trash2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { uploadToServer } from "@/lib/upload";
+import { uploadToServer, deleteFromServer as deleteFromFirebase } from "@/lib/upload";
 
 interface PhotoGalleryUploadProps {
   businessId: number;

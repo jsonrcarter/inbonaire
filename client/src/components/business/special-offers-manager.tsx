@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { uploadToFirebase } from "@/lib/upload";
 import { 
   Plus, 
   Trash2, 
@@ -27,7 +28,10 @@ import {
   CheckCircle,
   Loader2,
   Tag,
-  Zap
+  Zap,
+  Upload,
+  ImageIcon,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +91,10 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const [pendingDeal, setPendingDeal] = useState<Deal | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
+  const [offerImageFile, setOfferImageFile] = useState<File | null>(null);
+  const [offerImagePreview, setOfferImagePreview] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<CreateOfferForm>({
     resolver: zodResolver(createOfferSchema),
@@ -123,6 +131,16 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
 
   const createDealMutation = useMutation({
     mutationFn: async (data: CreateOfferForm) => {
+      let imageUrl: string | undefined;
+      if (offerImageFile) {
+        setIsUploadingImage(true);
+        try {
+          const path = `special-offers/${businessId}/${Date.now()}-${offerImageFile.name}`;
+          imageUrl = await uploadToFirebase(offerImageFile, path);
+        } finally {
+          setIsUploadingImage(false);
+        }
+      }
       const res = await apiRequest("POST", "/api/deals", {
         businessId,
         title: data.title,
@@ -134,13 +152,16 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         isFlashSale: data.isFlashSale,
         discount: data.discount || `${Math.round((1 - parseFloat(data.dealPrice) / parseFloat(data.originalPrice)) * 100)}% OFF`,
         isActive: false,
-        paymentStatus: 'PENDING'
+        paymentStatus: 'PENDING',
+        ...(imageUrl && { imageUrl })
       });
       return res.json();
     },
     onSuccess: (deal) => {
       setIsCreateDialogOpen(false);
       form.reset();
+      setOfferImageFile(null);
+      setOfferImagePreview(null);
       setPendingDeal(deal);
       setIsPaymentDialogOpen(true);
       queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
@@ -282,10 +303,10 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         </div>
         <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
           setIsCreateDialogOpen(open);
-          if (!open) { setEditingDeal(null); form.reset(); }
+          if (!open) { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); }
         }}>
           <DialogTrigger asChild>
-            <Button className="gap-2" disabled={activeDeals.length >= 4} onClick={() => { setEditingDeal(null); form.reset(); }}>
+            <Button className="gap-2" disabled={activeDeals.length >= 4} onClick={() => { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); }}>
               <Plus className="h-4 w-4" />
               Create Offer
             </Button>
@@ -336,6 +357,50 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                     </FormItem>
                   )}
                 />
+
+                <div>
+                  <Label className="text-sm font-medium">Offer Image (Optional)</Label>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        if (file.size > 5 * 1024 * 1024) {
+                          toast({ title: "File too large", description: "Image must be under 5MB", variant: "destructive" });
+                          return;
+                        }
+                        setOfferImageFile(file);
+                        const reader = new FileReader();
+                        reader.onload = (ev) => setOfferImagePreview(ev.target?.result as string);
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                  />
+                  {offerImagePreview ? (
+                    <div className="relative mt-2 w-full h-32 rounded-lg overflow-hidden border">
+                      <img src={offerImagePreview} alt="Offer preview" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => { setOfferImageFile(null); setOfferImagePreview(null); if (imageInputRef.current) imageInputRef.current.value = ''; }}
+                        className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 hover:bg-black/80"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="mt-2 w-full h-20 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                    >
+                      <ImageIcon className="h-5 w-5" />
+                      <span className="text-xs">Add an image</span>
+                    </button>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -461,9 +526,9 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   <Button 
                     type="submit" 
                     className="w-full gap-2"
-                    disabled={createDealMutation.isPending || updateDealMutation.isPending}
+                    disabled={createDealMutation.isPending || updateDealMutation.isPending || isUploadingImage}
                   >
-                    {(createDealMutation.isPending || updateDealMutation.isPending) ? (
+                    {(createDealMutation.isPending || updateDealMutation.isPending || isUploadingImage) ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         {editingDeal ? "Updating..." : "Creating..."}
