@@ -579,12 +579,13 @@ export function AppHeader({
               { code: 'en', name: 'English', flag: '🇺🇸' },
               { code: 'nl', name: 'Nederlands', flag: '🇳🇱' },
               { code: 'es', name: 'Español', flag: '🇪🇸' },
-              { code: 'pap', name: 'Papiamento', flag: '🇧🇶' }
+              { code: 'pap', name: 'Papiamento', flag: '🇧🇶' },
+              { code: 'zh', name: 'Mandarin Chinese', flag: '🇨🇳' }
             ].map((lang) => (
               <button
                 key={lang.code}
                 onClick={() => {
-                  setLanguage(lang.code as 'en' | 'nl' | 'es' | 'pap');
+                  setLanguage(lang.code as 'en' | 'nl' | 'es' | 'pap' | 'zh');
                   setShowLanguageModal(false);
                 }}
                 className={cn(
