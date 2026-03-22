@@ -449,7 +449,7 @@ export function AppHeader({
               <DropdownMenuSeparator />
 
               {/* Community */}
-              <DropdownMenuItem onClick={() => navigate('/challenges')}>
+              <DropdownMenuItem onClick={() => navigate('/events?tab=challenges')}>
                 <Trophy className="h-4 w-4 mr-2" />
                 {t('navigation.challenges', 'Challenges')}
               </DropdownMenuItem>

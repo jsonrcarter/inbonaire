@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Trophy, Wallet } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Wallet } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -175,31 +175,6 @@ export function BottomNavigation() {
           <span className={dotClass('/events')} />
         </Link>
 
-        {/* 5. Community */}
-        <Link
-          href="/events?tab=challenges"
-          className={cn(
-            "flex flex-col items-center justify-center text-xs transition-all duration-300 min-w-0 flex-1 relative pt-1",
-            (location.startsWith('/challenges') || (location.startsWith('/events') && urlTab === 'challenges'))
-              ? "text-orange-500 font-semibold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-          data-testid="nav-community"
-        >
-          <Trophy className={cn(
-            "transition-all duration-300",
-            (location.startsWith('/challenges') || (location.startsWith('/events') && urlTab === 'challenges'))
-              ? "h-7 w-7 text-orange-500"
-              : "h-6 w-6"
-          )} />
-          <span className="font-medium">{t('navigation.community', 'Community')}</span>
-          <span className={cn(
-            "absolute -bottom-0.5 h-0.5 bg-orange-500 rounded-full transition-all duration-300",
-            (location.startsWith('/challenges') || (location.startsWith('/events') && urlTab === 'challenges'))
-              ? "opacity-100 w-8"
-              : "opacity-0 w-0"
-          )} />
-        </Link>
       </div>
     </nav>
   );

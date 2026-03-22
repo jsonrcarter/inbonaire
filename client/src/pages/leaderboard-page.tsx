@@ -62,7 +62,7 @@ export default function LeaderboardPage() {
       <div className="sticky top-0 z-10 bg-background border-b border-border p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <Link href="/challenges">
+            <Link href="/events?tab=challenges">
               <Button variant="ghost" size="icon">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
@@ -183,7 +183,7 @@ export default function LeaderboardPage() {
             <p className="text-sm text-muted-foreground mb-4">
               Complete challenges from your favorite local businesses to earn points and climb the ranks!
             </p>
-            <Link href="/challenges">
+            <Link href="/events?tab=challenges">
               <Button variant="outline">Browse Challenges</Button>
             </Link>
           </CardContent>

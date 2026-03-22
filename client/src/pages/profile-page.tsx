@@ -1783,7 +1783,7 @@ export default function ProfilePage() {
                       <CardDescription>{challenges.length} challenges</CardDescription>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => navigate('/challenges')}>
+                  <Button variant="outline" size="sm" onClick={() => navigate('/events?tab=challenges')}>
                     {t('common.browse', 'Browse')}
                   </Button>
                 </div>
@@ -3242,7 +3242,7 @@ export default function ProfilePage() {
               <div className="flex gap-2 pt-2">
                 <Button 
                   className="flex-1"
-                  onClick={() => { navigate('/challenges'); setShowChallengeDialog(false); }}
+                  onClick={() => { navigate('/events?tab=challenges'); setShowChallengeDialog(false); }}
                 >
                   View All Challenges
                 </Button>
@@ -3817,7 +3817,7 @@ export default function ProfilePage() {
                 <Trophy className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p>{t('profile.noActiveChallenges', 'No active challenges')}</p>
                 <p className="text-sm mt-1">{t('profile.joinChallengeHint', 'Join a challenge to start earning rewards!')}</p>
-                <Button className="mt-4" onClick={() => navigate('/challenges')}>
+                <Button className="mt-4" onClick={() => navigate('/events?tab=challenges')}>
                   {t('events.challenges', 'Browse Challenges')}
                 </Button>
               </div>
