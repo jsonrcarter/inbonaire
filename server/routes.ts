@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import multer from 'multer';
@@ -11967,7 +11967,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: permCheck.reason || 'Insufficient permissions to process returns' });
       }
 
-      const { originalOrderId, items, reason, refundAmount: clientRefundAmount, refundMethod, restockItems } = req.body;
+      const {
+        originalOrderId, items, reason, reasonCode,
+        refundAmount: clientRefundAmount, refundMethod,
+        resolutionType, exchangeItemId, restockItems, isDamaged
+      } = req.body;
+      const resolution: 'WALLET' | 'STORE_CREDIT' | 'EXCHANGE' =
+        resolutionType === 'STORE_CREDIT' ? 'STORE_CREDIT' :
+        resolutionType === 'EXCHANGE' ? 'EXCHANGE' : 'WALLET';
       if (!originalOrderId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Original order ID and items are required' });
       }
@@ -12140,20 +12147,35 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
 
+        // Validate exchange item if resolution is EXCHANGE
+        let exchangeItem: typeof inventoryItems.$inferSelect | null = null;
+        let priceDifference = 0;
+        if (resolution === 'EXCHANGE' && exchangeItemId) {
+          const [ei] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, exchangeItemId));
+          if (!ei) return { error: true as const, status: 404, body: { error: 'Exchange item not found' } };
+          exchangeItem = ei;
+          const exchangePrice = parseFloat(ei.price || '0');
+          priceDifference = parseFloat((exchangePrice - computedRefund).toFixed(2));
+        }
+
         const [createdReturn] = await tx.insert(posReturns).values({
           businessId,
           originalOrderId,
           returnNumber,
           items: validatedItems,
           reason: reason || '',
+          reasonCode: (['DEFECTIVE','WRONG_ITEM','CHANGED_MIND','OTHER'].includes(reasonCode) ? reasonCode : 'OTHER') as any,
           refundAmount: computedRefund.toFixed(2),
-          refundMethod: refundMethod || 'wallet',
+          refundMethod: resolution === 'WALLET' ? 'wallet' : resolution === 'STORE_CREDIT' ? 'store_credit' : 'exchange',
+          resolutionType: resolution,
+          exchangeItemId: resolution === 'EXCHANGE' ? (exchangeItemId || null) : null,
+          priceDifference: priceDifference.toFixed(2),
           status: 'COMPLETED',
           processedBy: req.user!.id,
-          restockItems: restockItems !== false,
+          restockItems: isDamaged ? false : restockItems !== false,
         }).returning();
 
-        if ((refundMethod || 'wallet') === 'wallet' && lockedOrder.user_id) {
+        if (resolution === 'WALLET' && lockedOrder.user_id) {
           const [customer] = await tx.select().from(users).where(eq(users.id, lockedOrder.user_id));
           if (customer) {
             const currentBalance = parseFloat(customer.walletBalance || '0');
@@ -12162,7 +12184,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
 
-        if (restockItems !== false) {
+        if (resolution === 'STORE_CREDIT' && lockedOrder.user_id) {
+          await tx.insert(storeCredits).values({
+            businessId,
+            userId: lockedOrder.user_id,
+            amount: computedRefund.toFixed(2),
+            usedAmount: '0',
+            note: `Return #${returnNumber}${reason ? ': ' + reason : ''}`,
+            sourceReturnId: createdReturn.id,
+            issuedBy: req.user!.id,
+          });
+        }
+
+        // Restock items only if not damaged
+        if (!isDamaged && restockItems !== false) {
           for (const item of validatedItems) {
             if (item.inventoryItemId) {
               const [invItem] = await tx.select().from(inventoryItems)
@@ -12178,7 +12213,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
 
-        return { error: false as const, data: createdReturn };
+        return {
+          error: false as const,
+          data: { ...createdReturn, exchangeItem, priceDifference }
+        };
       });
 
       if (result.error) {
@@ -12212,6 +12250,104 @@ The poster must be print-ready and commercially polished. Do not include any spe
       res.json(returns);
     } catch (error) {
       logRouteError('Error fetching POS returns', error, req);
+      res.status(500).json({ error: 'Failed to fetch returns' });
+    }
+  });
+
+  // Order lookup for return initiation — search by order number, customer name, or order ID
+  app.get('/api/business/:businessId/pos-returns/lookup', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole)) {
+        const business = await storage.getBusinessByOwnerId(userId);
+        if (!business || business.id !== businessId) {
+          const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!employee) return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
+
+      const { q } = req.query;
+      if (!q || typeof q !== 'string') return res.status(400).json({ error: 'Query parameter q is required' });
+
+      const query = q.trim().toLowerCase();
+      const recentOrders = await storage.getOrdersByBusinessId(businessId);
+
+      const matches = recentOrders.filter((o: any) => {
+        const orderNum = String(o.orderNumber || '').toLowerCase();
+        const userId2 = o.userId ? String(o.userId) : '';
+        return orderNum.includes(query) || userId2 === query || String(o.id) === query;
+      }).slice(0, 20);
+
+      // Enrich with previous return info
+      const enriched = await Promise.all(matches.map(async (o: any) => {
+        const previousReturns = await storage.getPosReturnsByOrderId(o.id);
+        const previouslyReturnedItems: Record<string, number> = {};
+        for (const pr of previousReturns) {
+          const prItems: any[] = Array.isArray(pr.items) ? pr.items : [];
+          for (const pi of prItems) {
+            const key = pi.menuItemId ? `menu_${pi.menuItemId}` : pi.productId ? `product_${pi.productId}` : `name_${pi.name}`;
+            previouslyReturnedItems[key] = (previouslyReturnedItems[key] || 0) + (pi.quantity || 1);
+          }
+        }
+        return { ...o, previousReturns: previousReturns.length, previouslyReturnedItems };
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error looking up orders for return', error, req);
+      res.status(500).json({ error: 'Failed to look up orders' });
+    }
+  });
+
+  // Get store credits for a user at a specific business
+  app.get('/api/business/:businessId/store-credits/:userId', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const targetUserId = Number(req.params.userId);
+      if (isNaN(businessId) || isNaN(targetUserId)) return res.status(400).json({ error: 'Invalid IDs' });
+
+      const userRole = req.user!.role;
+      const requesterId = req.user!.id;
+
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(userRole) && requesterId !== targetUserId) {
+        const business = await storage.getBusinessByOwnerId(requesterId);
+        if (!business || business.id !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+
+      const credits = await storage.getStoreCreditsByUser(businessId, targetUserId);
+      const balance = await storage.getStoreCreditBalance(businessId, targetUserId);
+      res.json({ credits, balance });
+    } catch (error) {
+      logRouteError('Error fetching store credits', error, req);
+      res.status(500).json({ error: 'Failed to fetch store credits' });
+    }
+  });
+
+  // Admin/Support: list all returns across businesses
+  app.get('/api/admin/returns', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req: any, res: any) => {
+    try {
+      const { businessId, limit: limitParam, offset: offsetParam } = req.query;
+      const limitVal = Math.min(Number(limitParam) || 50, 100);
+      const offsetVal = Number(offsetParam) || 0;
+
+      const condition = businessId ? eq(posReturns.businessId, Number(businessId)) : undefined;
+      const returns = await db.select().from(posReturns)
+        .where(condition)
+        .orderBy(desc(posReturns.createdAt))
+        .limit(limitVal)
+        .offset(offsetVal);
+
+      const [{ count: totalCount }] = await db.select({ count: count() }).from(posReturns)
+        .where(condition);
+
+      res.json({ returns, total: Number(totalCount), limit: limitVal, offset: offsetVal });
+    } catch (error) {
+      logRouteError('Error fetching admin returns', error, req);
       res.status(500).json({ error: 'Failed to fetch returns' });
     }
   });
@@ -12313,11 +12449,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const totalRefundAmount = filteredReturns.reduce((sum: number, r: any) => sum + parseFloat(r.refundAmount || 0), 0);
       const returnRate = allOrders.length > 0 ? (filteredReturns.length / allOrders.length) * 100 : 0;
 
-      const reasonCounts: Record<string, number> = {};
+      const reasonCodeCounts: Record<string, number> = { DEFECTIVE: 0, WRONG_ITEM: 0, CHANGED_MIND: 0, OTHER: 0 };
+      const resolutionCounts: Record<string, number> = { WALLET: 0, STORE_CREDIT: 0, EXCHANGE: 0 };
       const returnedItemCounts: Record<string, { name: string; count: number; totalRefund: number }> = {};
       filteredReturns.forEach((ret: any) => {
-        const reason = ret.reason || 'No reason given';
-        reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+        const code = ret.reasonCode || 'OTHER';
+        reasonCodeCounts[code] = (reasonCodeCounts[code] || 0) + 1;
+        const resType = ret.resolutionType || (ret.refundMethod === 'store_credit' ? 'STORE_CREDIT' : ret.refundMethod === 'exchange' ? 'EXCHANGE' : 'WALLET');
+        resolutionCounts[resType] = (resolutionCounts[resType] || 0) + 1;
         if (ret.items && Array.isArray(ret.items)) {
           ret.items.forEach((item: any) => {
             const itemName = item.name || 'Unknown Item';
@@ -12329,7 +12468,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
           });
         }
       });
-      const reasonBreakdown = Object.entries(reasonCounts).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+      const reasonBreakdown = Object.entries(reasonCodeCounts).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+      const resolutionBreakdown = Object.entries(resolutionCounts).map(([resolution, count]) => ({ resolution, count }));
       const topReturnedItems = Object.values(returnedItemCounts).sort((a, b) => b.count - a.count).slice(0, 10);
 
       const returnMetrics = {
@@ -12337,6 +12477,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         totalRefundAmount: Math.round(totalRefundAmount * 100) / 100,
         returnRate: Math.round(returnRate * 100) / 100,
         reasonBreakdown,
+        resolutionBreakdown,
         topReturnedItems,
       };
 

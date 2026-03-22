@@ -3756,16 +3756,23 @@ export type InsertModerationLog = z.infer<typeof insertModerationLogSchema>;
 // ==================== POS RETURNS ====================
 
 export const posReturnStatusEnum = pgEnum('pos_return_status', ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED']);
+export const returnReasonCodeEnum = pgEnum('return_reason_code', ['DEFECTIVE', 'WRONG_ITEM', 'CHANGED_MIND', 'OTHER']);
+export const returnResolutionTypeEnum = pgEnum('return_resolution_type', ['WALLET', 'STORE_CREDIT', 'EXCHANGE']);
 
 export const posReturns = pgTable("pos_returns", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
   originalOrderId: integer("original_order_id").notNull(),
   returnNumber: text("return_number").notNull().unique(),
-  items: json("items").notNull().default([]),
-  reason: text("reason"),
+  items: json("items").notNull().default([]),         // [{inventoryItemId, name, qty, unitPrice, isDamaged}]
+  reason: text("reason"),                              // free-text notes
+  reasonCode: returnReasonCodeEnum("reason_code").default('OTHER'),
   refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).notNull(),
-  refundMethod: text("refund_method").notNull().default('wallet'),
+  refundMethod: text("refund_method").notNull().default('wallet'), // kept for backward compat
+  resolutionType: returnResolutionTypeEnum("resolution_type").default('WALLET'),
+  exchangeItemId: integer("exchange_item_id"),         // inventory item chosen for exchange
+  exchangeOrderId: integer("exchange_order_id"),       // mini-order created for exchange delta
+  priceDifference: decimal("price_difference", { precision: 10, scale: 2 }).default('0'),
   status: posReturnStatusEnum("status").default('COMPLETED'),
   processedBy: integer("processed_by").notNull(),
   restockItems: boolean("restock_items").default(true),
@@ -3779,6 +3786,29 @@ export const insertPosReturnSchema = createInsertSchema(posReturns).omit({
 
 export type PosReturn = typeof posReturns.$inferSelect;
 export type InsertPosReturn = z.infer<typeof insertPosReturnSchema>;
+
+// ==================== STORE CREDITS ====================
+
+export const storeCredits = pgTable("store_credits", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  usedAmount: decimal("used_amount", { precision: 10, scale: 2 }).notNull().default('0'),
+  note: text("note"),                                  // e.g. "Return #RET-001"
+  sourceReturnId: integer("source_return_id"),
+  expiresAt: timestamp("expires_at"),
+  issuedBy: integer("issued_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStoreCreditSchema = createInsertSchema(storeCredits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type StoreCredit = typeof storeCredits.$inferSelect;
+export type InsertStoreCredit = z.infer<typeof insertStoreCreditSchema>;
 
 // ==================== PURCHASE ORDERS ====================
 

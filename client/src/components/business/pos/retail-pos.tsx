@@ -178,8 +178,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [posMode, setPosMode] = useState<"sell" | "return">("sell");
   const [returnOrderSearch, setReturnOrderSearch] = useState("");
   const [returnOrder, setReturnOrder] = useState<any>(null);
-  const [returnItems, setReturnItems] = useState<Record<number, { selected: boolean; quantity: number }>>({});
+  const [returnItems, setReturnItems] = useState<Record<number, { selected: boolean; quantity: number; isDamaged: boolean }>>({});
   const [returnReason, setReturnReason] = useState("");
+  const [returnReasonCode, setReturnReasonCode] = useState<"DEFECTIVE" | "WRONG_ITEM" | "CHANGED_MIND" | "OTHER">("OTHER");
+  const [returnNotes, setReturnNotes] = useState("");
+  const [returnResolutionType, setReturnResolutionType] = useState<"WALLET" | "STORE_CREDIT" | "EXCHANGE">("WALLET");
+  const [returnExchangeItemId, setReturnExchangeItemId] = useState<number | null>(null);
   const [returnRefundMethod, setReturnRefundMethod] = useState<"wallet">("wallet");
   const [restockReturnItems, setRestockReturnItems] = useState(true);
   const [showReturnConfirm, setShowReturnConfirm] = useState(false);
@@ -382,7 +386,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       setReturnOrder(null);
       setReturnItems({});
       setReturnReason("");
+      setReturnReasonCode("OTHER");
+      setReturnNotes("");
+      setReturnResolutionType("WALLET");
+      setReturnExchangeItemId(null);
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'pos-returns'] });
       toast({ title: "Return processed successfully" });
     },
     onError: () => {
@@ -645,20 +654,16 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const searchReturnOrder = async () => {
     if (!returnOrderSearch.trim()) return;
     try {
-      const res = await apiRequest("GET", `/api/business/orders/${business?.id}?search=${encodeURIComponent(returnOrderSearch)}`);
+      const res = await apiRequest("GET", `/api/business/${business?.id}/pos-returns/lookup?q=${encodeURIComponent(returnOrderSearch)}`);
       if (res.ok) {
-        const data = await res.json();
-        const orders = Array.isArray(data) ? data : (data.orders || []);
-        const found = orders.find((o: any) =>
-          o.orderNumber?.toLowerCase().includes(returnOrderSearch.toLowerCase()) ||
-          String(o.id) === returnOrderSearch
-        );
-        if (found) {
+        const orders = await res.json();
+        if (Array.isArray(orders) && orders.length > 0) {
+          const found = orders[0];
           setReturnOrder(found);
-          const items: Record<number, { selected: boolean; quantity: number }> = {};
+          const items: Record<number, { selected: boolean; quantity: number; isDamaged: boolean }> = {};
           const orderItems = Array.isArray(found.items) ? found.items : [];
           orderItems.forEach((_: any, idx: number) => {
-            items[idx] = { selected: false, quantity: 1 };
+            items[idx] = { selected: false, quantity: 1, isDamaged: false };
           });
           setReturnItems(items);
         } else {
@@ -703,17 +708,23 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         return {
           name: orderItem.name, price: orderItem.price, quantity: item.quantity,
           itemId: orderItem.itemId, inventoryItemId: orderItem.inventoryItemId || null,
+          isDamaged: item.isDamaged,
         };
       });
+    const hasDamagedItem = selectedItems.some(i => i.isDamaged);
     const overridePin = !permissions.canReturn ? lastVerifiedPin : undefined;
     setLastVerifiedPin("");
     processReturnMutation.mutate({
       originalOrderId: returnOrder.id,
       items: selectedItems,
-      reason: returnReason,
+      reason: returnNotes || undefined,
+      reasonCode: returnReasonCode,
+      resolutionType: returnResolutionType,
+      exchangeItemId: returnResolutionType === 'EXCHANGE' ? returnExchangeItemId : undefined,
       refundAmount: calculateReturnTotal().toFixed(2),
-      refundMethod: returnRefundMethod,
-      restockItems: restockReturnItems,
+      refundMethod: returnResolutionType === 'WALLET' ? 'wallet' : returnResolutionType === 'STORE_CREDIT' ? 'store_credit' : 'exchange',
+      restockItems: restockReturnItems && !hasDamagedItem,
+      isDamaged: hasDamagedItem,
       managerOverridePin: overridePin,
     });
   };
@@ -1149,34 +1160,51 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   <p className="text-sm font-medium">Select items to return:</p>
                   <div className="space-y-2">
                     {(Array.isArray(returnOrder.items) ? returnOrder.items : []).map((item: any, idx: number) => (
-                      <div key={idx} className="flex items-center gap-3 p-2 border rounded">
-                        <input
-                          type="checkbox"
-                          checked={returnItems[idx]?.selected || false}
-                          onChange={(e) => setReturnItems(prev => ({
-                            ...prev,
-                            [idx]: { ...prev[idx], selected: e.target.checked }
-                          }))}
-                          className="h-4 w-4"
-                        />
-                        <div className="flex-1">
-                          <p className="text-sm font-medium">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">${parseFloat(item.price || '0').toFixed(2)} each</p>
+                      <div key={idx} className="flex flex-col gap-2 p-2 border rounded">
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={returnItems[idx]?.selected || false}
+                            onChange={(e) => setReturnItems(prev => ({
+                              ...prev,
+                              [idx]: { ...prev[idx], selected: e.target.checked, isDamaged: false }
+                            }))}
+                            className="h-4 w-4"
+                          />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">${parseFloat(item.price || '0').toFixed(2)} × {item.quantity || 1}</p>
+                          </div>
+                          {returnItems[idx]?.selected && (
+                            <div className="flex items-center gap-1">
+                              <Label className="text-xs">Qty:</Label>
+                              <Input
+                                type="number"
+                                min={1}
+                                max={item.quantity || 1}
+                                value={returnItems[idx]?.quantity || 1}
+                                onChange={(e) => setReturnItems(prev => ({
+                                  ...prev,
+                                  [idx]: { ...prev[idx], quantity: Math.min(parseInt(e.target.value) || 1, item.quantity || 1) }
+                                }))}
+                                className="w-16 h-8"
+                              />
+                            </div>
+                          )}
                         </div>
                         {returnItems[idx]?.selected && (
-                          <div className="flex items-center gap-1">
-                            <Label className="text-xs">Qty:</Label>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={item.quantity || 1}
-                              value={returnItems[idx]?.quantity || 1}
+                          <div className="flex items-center gap-2 ml-7">
+                            <input
+                              type="checkbox"
+                              id={`damaged-${idx}`}
+                              checked={returnItems[idx]?.isDamaged || false}
                               onChange={(e) => setReturnItems(prev => ({
                                 ...prev,
-                                [idx]: { ...prev[idx], quantity: Math.min(parseInt(e.target.value) || 1, item.quantity || 1) }
+                                [idx]: { ...prev[idx], isDamaged: e.target.checked }
                               }))}
-                              className="w-16 h-8"
+                              className="h-3.5 w-3.5"
                             />
+                            <Label htmlFor={`damaged-${idx}`} className="text-xs text-orange-600">Damaged / not restockable</Label>
                           </div>
                         )}
                       </div>
@@ -1193,26 +1221,74 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Reason for return</Label>
-                <Select value={returnReason} onValueChange={setReturnReason}>
+                <Label>Reason Code</Label>
+                <Select value={returnReasonCode} onValueChange={(v) => setReturnReasonCode(v as any)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select reason..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="defective">Defective/Damaged</SelectItem>
-                    <SelectItem value="wrong_item">Wrong Item</SelectItem>
-                    <SelectItem value="not_satisfied">Customer Not Satisfied</SelectItem>
-                    <SelectItem value="changed_mind">Changed Mind</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
+                    <SelectItem value="DEFECTIVE">Defective / Damaged</SelectItem>
+                    <SelectItem value="WRONG_ITEM">Wrong Item Received</SelectItem>
+                    <SelectItem value="CHANGED_MIND">Changed Mind</SelectItem>
+                    <SelectItem value="OTHER">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Refund Method</Label>
-                <div className="p-2 bg-muted rounded text-sm flex items-center gap-2">
-                  <Wallet className="h-4 w-4" />
-                  InWallet Credit
+                <Label>Notes (optional)</Label>
+                <Input
+                  placeholder="Additional return notes..."
+                  value={returnNotes}
+                  onChange={(e) => setReturnNotes(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Resolution</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['WALLET', 'STORE_CREDIT', 'EXCHANGE'] as const).map(type => (
+                    <Button
+                      key={type}
+                      variant={returnResolutionType === type ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => { setReturnResolutionType(type); setReturnExchangeItemId(null); }}
+                      className="text-xs"
+                    >
+                      {type === 'WALLET' ? '💳 Wallet' : type === 'STORE_CREDIT' ? '🏬 Store Credit' : '🔄 Exchange'}
+                    </Button>
+                  ))}
                 </div>
+                {returnResolutionType === 'STORE_CREDIT' && (
+                  <p className="text-xs text-muted-foreground">Store credit will be issued to the customer for use at this business.</p>
+                )}
+                {returnResolutionType === 'EXCHANGE' && (
+                  <div className="space-y-2 mt-2">
+                    <Label className="text-sm">Select replacement item</Label>
+                    <Select value={returnExchangeItemId?.toString() || ""} onValueChange={(v) => setReturnExchangeItemId(v ? Number(v) : null)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose exchange item..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {products.filter(p => p.stock > 0).map(p => (
+                          <SelectItem key={p.id} value={String(p.id)}>
+                            {p.name} — ${parseFloat(p.price || '0').toFixed(2)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {returnExchangeItemId && (() => {
+                      const excItem = products.find(p => p.id === returnExchangeItemId);
+                      if (!excItem) return null;
+                      const excPrice = parseFloat(excItem.price || '0');
+                      const retTotal = calculateReturnTotal();
+                      const diff = excPrice - retTotal;
+                      return (
+                        <p className={`text-xs font-medium ${diff > 0 ? 'text-orange-600' : diff < 0 ? 'text-green-600' : 'text-muted-foreground'}`}>
+                          {diff > 0 ? `Customer owes $${diff.toFixed(2)} more` : diff < 0 ? `Refund balance: $${Math.abs(diff).toFixed(2)} to wallet` : 'Even exchange — no price difference'}
+                        </p>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -1222,7 +1298,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   className="h-4 w-4"
                   id="restock-check"
                 />
-                <Label htmlFor="restock-check">Restock returned items to inventory</Label>
+                <Label htmlFor="restock-check" className="text-sm">Restock returned items to inventory (overridden by damaged flag per item)</Label>
               </div>
 
               <Separator />
@@ -1231,11 +1307,16 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   <span>Refund Total</span>
                   <span>${calculateReturnTotal().toFixed(2)}</span>
                 </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {returnResolutionType === 'WALLET' ? 'Will be credited to customer wallet' :
+                   returnResolutionType === 'STORE_CREDIT' ? 'Store credit issued for this business' :
+                   'Exchange — price difference calculated on submit'}
+                </p>
               </div>
               <Button
                 className="w-full"
                 size="lg"
-                disabled={calculateReturnTotal() <= 0 || !returnReason || processReturnMutation.isPending}
+                disabled={calculateReturnTotal() <= 0 || !returnReasonCode || (returnResolutionType === 'EXCHANGE' && !returnExchangeItemId) || processReturnMutation.isPending}
                 onClick={processReturn}
               >
                 {processReturnMutation.isPending ? (

@@ -51,7 +51,9 @@ import {
   FileText,
   Package,
   XCircle,
-  Loader2
+  Loader2,
+  RotateCcw,
+  ArrowLeftRight
 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import LoadingFallback from "@/components/loading-fallback";
@@ -158,6 +160,159 @@ const orderStatusColors: Record<string, string> = {
   CANCELLED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
   REJECTED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
 };
+
+function ReturnsSection() {
+  const [returnSearch, setReturnSearch] = useState("");
+  const [selectedReturn, setSelectedReturn] = useState<any>(null);
+
+  const { data: returnsData, isLoading } = useQuery<{ returns: any[]; total: number }>({
+    queryKey: ['/api/admin/returns'],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/returns?limit=100");
+      if (!res.ok) throw new Error("Failed to fetch returns");
+      return res.json();
+    },
+  });
+
+  const returns = returnsData?.returns || [];
+  const filtered = returns.filter((r: any) => {
+    if (!returnSearch.trim()) return true;
+    const q = returnSearch.toLowerCase();
+    return (
+      String(r.returnNumber || '').toLowerCase().includes(q) ||
+      String(r.originalOrderId || '').includes(q) ||
+      String(r.businessId || '').includes(q)
+    );
+  });
+
+  const reasonLabel: Record<string, string> = {
+    DEFECTIVE: 'Defective', WRONG_ITEM: 'Wrong Item', CHANGED_MIND: 'Changed Mind', OTHER: 'Other'
+  };
+  const resolutionLabel: Record<string, string> = {
+    WALLET: 'Wallet Refund', STORE_CREDIT: 'Store Credit', EXCHANGE: 'Exchange'
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <RotateCcw className="w-5 h-5" />
+        <h2 className="text-xl font-semibold">Returns & Exchanges</h2>
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="p-4">
+          <p className="text-2xl font-bold">{returns.length}</p>
+          <p className="text-sm text-muted-foreground">Total Returns</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-2xl font-bold">
+            ${returns.reduce((s: number, r: any) => s + parseFloat(r.refundAmount || '0'), 0).toFixed(2)}
+          </p>
+          <p className="text-sm text-muted-foreground">Total Refunded</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-2xl font-bold">{returns.filter((r: any) => r.resolutionType === 'EXCHANGE').length}</p>
+          <p className="text-sm text-muted-foreground">Exchanges</p>
+        </Card>
+      </div>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+        <Input
+          className="pl-9"
+          placeholder="Search by return number, order ID, or business ID..."
+          value={returnSearch}
+          onChange={(e) => setReturnSearch(e.target.value)}
+        />
+      </div>
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <RotateCcw className="w-10 h-10 mx-auto mb-3 opacity-20" />
+              <p>No returns found</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b text-sm text-muted-foreground">
+                    <th className="p-3 text-left">Return #</th>
+                    <th className="p-3 text-left">Business</th>
+                    <th className="p-3 text-left">Order ID</th>
+                    <th className="p-3 text-left">Reason</th>
+                    <th className="p-3 text-left">Resolution</th>
+                    <th className="p-3 text-left">Amount</th>
+                    <th className="p-3 text-left">Date</th>
+                    <th className="p-3 text-left">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((ret: any) => (
+                    <tr
+                      key={ret.id}
+                      className="border-b hover:bg-muted/50 cursor-pointer"
+                      onClick={() => setSelectedReturn(selectedReturn?.id === ret.id ? null : ret)}
+                    >
+                      <td className="p-3 font-medium text-sm">{ret.returnNumber}</td>
+                      <td className="p-3 text-sm">#{ret.businessId}</td>
+                      <td className="p-3 text-sm">#{ret.originalOrderId}</td>
+                      <td className="p-3 text-sm">{reasonLabel[ret.reasonCode || ''] || ret.reasonCode || '—'}</td>
+                      <td className="p-3">
+                        <Badge variant="outline" className="text-xs">
+                          {resolutionLabel[ret.resolutionType || ''] || ret.refundMethod || '—'}
+                        </Badge>
+                      </td>
+                      <td className="p-3 font-semibold text-green-700">${parseFloat(ret.refundAmount || '0').toFixed(2)}</td>
+                      <td className="p-3 text-sm text-muted-foreground">
+                        {ret.createdAt ? format(new Date(ret.createdAt), 'MMM d, yyyy') : '—'}
+                      </td>
+                      <td className="p-3">
+                        <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 text-xs">
+                          {ret.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      {selectedReturn && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ArrowLeftRight className="w-4 h-4" />
+              Return Detail — {selectedReturn.returnNumber}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div><span className="text-muted-foreground">Reason Code:</span> <span className="font-medium">{reasonLabel[selectedReturn.reasonCode || ''] || selectedReturn.reasonCode}</span></div>
+              <div><span className="text-muted-foreground">Resolution:</span> <span className="font-medium">{resolutionLabel[selectedReturn.resolutionType || ''] || selectedReturn.refundMethod}</span></div>
+              <div><span className="text-muted-foreground">Refund Amount:</span> <span className="font-semibold">${parseFloat(selectedReturn.refundAmount || '0').toFixed(2)}</span></div>
+              <div><span className="text-muted-foreground">Restock:</span> <span>{selectedReturn.restockItems ? 'Yes' : 'No'}</span></div>
+              {selectedReturn.reason && <div className="col-span-2"><span className="text-muted-foreground">Notes:</span> {selectedReturn.reason}</div>}
+              <div className="col-span-2">
+                <p className="text-muted-foreground mb-2">Returned Items:</p>
+                <div className="space-y-1">
+                  {(Array.isArray(selectedReturn.items) ? selectedReturn.items : []).map((item: any, i: number) => (
+                    <div key={i} className="flex justify-between text-sm border rounded px-3 py-1">
+                      <span>{item.name} × {item.quantity}</span>
+                      <span>${parseFloat(item.price || '0').toFixed(2)} ea</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
 
 export default function SupportDashboardPage() {
   const { user } = useAuth();
@@ -712,11 +867,12 @@ export default function SupportDashboardPage() {
           ) : (
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <div className="border-b px-4">
-                <TabsList className="h-12 grid grid-cols-8 w-full">
+                <TabsList className="h-12 grid grid-cols-9 w-full">
                   <TabsTrigger value="overview" data-testid="tab-overview">{t('support.overview', 'Overview')}</TabsTrigger>
                   <TabsTrigger value="users" data-testid="tab-users">{t('support.users', 'Users')}</TabsTrigger>
                   <TabsTrigger value="orders" data-testid="tab-orders">{t('support.orders', 'Orders')}</TabsTrigger>
                   <TabsTrigger value="refunds" data-testid="tab-refunds">{t('support.refunds', 'Refunds')}</TabsTrigger>
+                  <TabsTrigger value="returns" data-testid="tab-returns">Returns</TabsTrigger>
                   <TabsTrigger value="businesses" data-testid="tab-businesses">{t('support.businesses', 'Businesses')}</TabsTrigger>
                   <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
                   <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
@@ -1478,6 +1634,10 @@ export default function SupportDashboardPage() {
                     )}
                   </>
                 )}
+              </TabsContent>
+
+              <TabsContent value="returns" className="flex-1 p-6 overflow-auto">
+                <ReturnsSection />
               </TabsContent>
 
               <TabsContent value="businesses" className="flex-1 p-6 overflow-auto">

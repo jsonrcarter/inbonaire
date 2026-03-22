@@ -374,7 +374,7 @@ export default function BusinessAnalyticsPage() {
   const topItems = topItemsSort === 'revenue' ? (analytics?.topItemsByRevenue || []) : (analytics?.topItemsByQuantity || []);
   const revenueTrendData = analytics?.revenueTrend?.[revenueTrendMode] || [];
   const customerMetrics = analytics?.customerMetrics || { newCustomers: 0, returningCustomers: 0, totalCustomers: 0, avgOrderValue: 0 };
-  const returnMetrics = analytics?.returnMetrics || { totalReturns: 0, totalRefundAmount: 0, returnRate: 0, reasonBreakdown: [], topReturnedItems: [] };
+  const returnMetrics = analytics?.returnMetrics || { totalReturns: 0, totalRefundAmount: 0, returnRate: 0, reasonBreakdown: [], resolutionBreakdown: [], topReturnedItems: [] };
   const peakHours = analytics?.peakHours || [];
   const peakDays = analytics?.peakDays || [];
 
@@ -828,10 +828,10 @@ export default function BusinessAnalyticsPage() {
 
                         {returnMetrics.reasonBreakdown.length > 0 && (
                           <div>
-                            <h4 className="text-sm font-medium mb-3">Reason Breakdown</h4>
+                            <h4 className="text-sm font-medium mb-3">Return Reason Breakdown</h4>
                             <div className="h-48">
                               <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={returnMetrics.reasonBreakdown.slice(0, 8)}>
+                                <BarChart data={returnMetrics.reasonBreakdown.filter((r: any) => r.count > 0)}>
                                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                                   <XAxis dataKey="reason" className="text-xs" angle={-20} textAnchor="end" height={60} />
                                   <YAxis className="text-xs" />
@@ -839,6 +839,22 @@ export default function BusinessAnalyticsPage() {
                                   <Bar dataKey="count" fill="#ef4444" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                               </ResponsiveContainer>
+                            </div>
+                          </div>
+                        )}
+
+                        {returnMetrics.resolutionBreakdown && returnMetrics.resolutionBreakdown.filter((r: any) => r.count > 0).length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium mb-3">Resolution Type Breakdown</h4>
+                            <div className="grid grid-cols-3 gap-3">
+                              {returnMetrics.resolutionBreakdown.map((r: any) => (
+                                <div key={r.resolution} className="p-3 border rounded-lg text-center">
+                                  <p className="text-xl font-bold">{r.count}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {r.resolution === 'WALLET' ? 'Wallet Refund' : r.resolution === 'STORE_CREDIT' ? 'Store Credit' : 'Exchange'}
+                                  </p>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}

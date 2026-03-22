@@ -156,6 +156,7 @@ import {
   posterGenerationUsage, PosterGenerationUsage, InsertPosterGenerationUsage,
   posterGenerationSettings, PosterGenerationSettings, InsertPosterGenerationSettings,
   posReturns, PosReturn, InsertPosReturn,
+  storeCredits, StoreCredit, InsertStoreCredit,
   purchaseOrders, PurchaseOrder, InsertPurchaseOrder,
   purchaseOrderItems, PurchaseOrderItem, InsertPurchaseOrderItem,
   businessLocations, BusinessLocation, InsertBusinessLocation,
@@ -446,6 +447,11 @@ export interface IStorage {
   getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]>;
   getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]>;
   getPosReturn(id: number): Promise<PosReturn | undefined>;
+
+  // Store Credits
+  createStoreCredit(data: InsertStoreCredit): Promise<StoreCredit>;
+  getStoreCreditsByUser(businessId: number, userId: number): Promise<StoreCredit[]>;
+  getStoreCreditBalance(businessId: number, userId: number): Promise<number>;
 
   // Purchase Orders
   createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder>;
@@ -1120,6 +1126,7 @@ export class MemStorage {
   private orderDeliveriesMap: Map<number, OrderDelivery>;
   private knowledgeBaseArticlesMap: Map<number, KnowledgeBaseArticle>;
   private posReturnsMap: Map<number, PosReturn>;
+  private storeCreditsMap: Map<number, StoreCredit>;
   private purchaseOrdersMap: Map<number, PurchaseOrder>;
   private purchaseOrderItemsMap: Map<number, PurchaseOrderItem>;
   private walletTransactionsMap: Map<number, any>;
@@ -1206,6 +1213,7 @@ export class MemStorage {
   private orderDeliveryCurrentId: number;
   private knowledgeBaseArticleCurrentId: number;
   private posReturnCurrentId: number;
+  private storeCreditCurrentId: number;
   private purchaseOrderCurrentId: number;
   private purchaseOrderItemCurrentId: number;
   private walletTransactionCurrentId: number;
@@ -1380,6 +1388,7 @@ export class MemStorage {
     this.orderDeliveriesMap = new Map();
     this.knowledgeBaseArticlesMap = new Map();
     this.posReturnsMap = new Map();
+    this.storeCreditsMap = new Map();
     this.purchaseOrdersMap = new Map();
     this.purchaseOrderItemsMap = new Map();
     this.walletTransactionsMap = new Map();
@@ -1391,6 +1400,7 @@ export class MemStorage {
     this.orderDeliveryCurrentId = 1;
     this.knowledgeBaseArticleCurrentId = 1;
     this.posReturnCurrentId = 1;
+    this.storeCreditCurrentId = 1;
     this.purchaseOrderCurrentId = 1;
     this.purchaseOrderItemCurrentId = 1;
     this.walletTransactionCurrentId = 1;
@@ -1485,6 +1495,7 @@ export class MemStorage {
     this.orderDeliveriesMap = new Map();
     this.knowledgeBaseArticlesMap = new Map();
     this.posReturnsMap = new Map();
+    this.storeCreditsMap = new Map();
     this.purchaseOrdersMap = new Map();
     this.purchaseOrderItemsMap = new Map();
     this.walletTransactionsMap = new Map();
@@ -1495,6 +1506,7 @@ export class MemStorage {
     this.orderDeliveryCurrentId = 1;
     this.knowledgeBaseArticleCurrentId = 1;
     this.posReturnCurrentId = 1;
+    this.storeCreditCurrentId = 1;
     this.purchaseOrderCurrentId = 1;
     this.purchaseOrderItemCurrentId = 1;
     this.walletTransactionCurrentId = 1;
@@ -6094,6 +6106,27 @@ export class MemStorage {
 
   async getPosReturn(id: number): Promise<PosReturn | undefined> {
     return this.posReturnsMap.get(id);
+  }
+
+  async createStoreCredit(data: InsertStoreCredit): Promise<StoreCredit> {
+    const id = this.storeCreditCurrentId++;
+    const credit: StoreCredit = { ...data, id, createdAt: new Date(), usedAmount: data.usedAmount ?? '0' } as any;
+    this.storeCreditsMap.set(id, credit);
+    return credit;
+  }
+
+  async getStoreCreditsByUser(businessId: number, userId: number): Promise<StoreCredit[]> {
+    return Array.from(this.storeCreditsMap.values()).filter(
+      c => (c as any).businessId === businessId && (c as any).userId === userId
+    );
+  }
+
+  async getStoreCreditBalance(businessId: number, userId: number): Promise<number> {
+    const credits = await this.getStoreCreditsByUser(businessId, userId);
+    return credits.reduce((sum, c) => {
+      const available = parseFloat(c.amount) - parseFloat(c.usedAmount || '0');
+      return sum + Math.max(0, available);
+    }, 0);
   }
 
   async createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder> {
@@ -11634,6 +11667,25 @@ export class DatabaseStorage {
   async getPosReturn(id: number): Promise<PosReturn | undefined> {
     const [result] = await db.select().from(posReturns).where(eq(posReturns.id, id));
     return result;
+  }
+
+  async createStoreCredit(data: InsertStoreCredit): Promise<StoreCredit> {
+    const [created] = await db.insert(storeCredits).values(data).returning();
+    return created;
+  }
+
+  async getStoreCreditsByUser(businessId: number, userId: number): Promise<StoreCredit[]> {
+    return await db.select().from(storeCredits)
+      .where(and(eq(storeCredits.businessId, businessId), eq(storeCredits.userId, userId)))
+      .orderBy(desc(storeCredits.createdAt));
+  }
+
+  async getStoreCreditBalance(businessId: number, userId: number): Promise<number> {
+    const credits = await this.getStoreCreditsByUser(businessId, userId);
+    return credits.reduce((sum, c) => {
+      const available = parseFloat(c.amount) - parseFloat(c.usedAmount || '0');
+      return sum + Math.max(0, available);
+    }, 0);
   }
 
   async createPurchaseOrder(data: InsertPurchaseOrder): Promise<PurchaseOrder> {
