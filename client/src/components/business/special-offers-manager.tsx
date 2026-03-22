@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { uploadToFirebase } from "@/lib/upload";
+import { uploadToServer } from "@/lib/upload";
 import { 
   Plus, 
   Trash2, 
@@ -135,8 +135,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
       if (offerImageFile) {
         setIsUploadingImage(true);
         try {
-          const path = `special-offers/${businessId}/${Date.now()}-${offerImageFile.name}`;
-          imageUrl = await uploadToFirebase(offerImageFile, path);
+          imageUrl = await uploadToServer(offerImageFile, 'special-offers', businessId);
         } finally {
           setIsUploadingImage(false);
         }

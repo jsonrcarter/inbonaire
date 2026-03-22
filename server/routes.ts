@@ -7868,21 +7868,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get user's bookings
-  app.get("/api/bookings", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-
-    try {
-      const bookings = await storage.getBookingsByCustomer(req.user!.id);
-      res.json(bookings);
-    } catch (error) {
-      logRouteError('Error fetching user bookings', error, req);
-      res.status(500).json({ message: "Failed to fetch bookings" });
-    }
-  });
-
   // Get a specific booking
   app.get("/api/bookings/:id", async (req, res) => {
     try {
@@ -7935,6 +7920,147 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       logRouteError('Error creating booking', error, req);
       res.status(500).json({ message: "Failed to create booking" });
+    }
+  });
+
+  // Create a reservation (alias for bookings used by Restaurant POS)
+  app.post("/api/reservations", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const {
+        businessId, customerName, customerPhone, customerEmail,
+        reservationDate, reservationTime, partySize, tableId, notes, status
+      } = req.body;
+
+      if (!businessId || !customerName || !reservationDate || !reservationTime) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const startTime = new Date(`${reservationDate}T${reservationTime}`);
+      const endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000);
+
+      const bookingData = {
+        businessId,
+        userId: req.user!.id,
+        customerName,
+        customerPhone: customerPhone || '',
+        customerEmail: customerEmail || '',
+        startTime,
+        endTime,
+        partySize: partySize || 1,
+        tableId: tableId || null,
+        notes: notes || '',
+        status: status || 'CONFIRMED',
+        type: 'RESERVATION',
+      };
+
+      const booking = await storage.createBooking(bookingData);
+      res.status(201).json(booking);
+    } catch (error) {
+      logRouteError('Error creating reservation', error, req);
+      res.status(500).json({ message: "Failed to create reservation" });
+    }
+  });
+
+  // Get user's businesses (for tours/attractions and other features)
+  app.get("/api/my-businesses", authMiddleware, async (req, res) => {
+    try {
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount) {
+        return res.json([]);
+      }
+      const business = await storage.getBusiness(businessAccount.businessId);
+      if (!business) {
+        return res.json([]);
+      }
+      res.json([business]);
+    } catch (error) {
+      logRouteError('Error fetching user businesses', error, req);
+      res.status(500).json({ message: "Failed to fetch businesses" });
+    }
+  });
+
+  // Inventory shortcut routes (client sends without :businessId in path)
+  app.post('/api/business/inventory', authMiddleware, async (req, res) => {
+    try {
+      const requestedBusinessId = parseInt(req.body.businessId);
+      if (!requestedBusinessId || isNaN(requestedBusinessId)) {
+        return res.status(400).json({ error: 'businessId is required' });
+      }
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const business = await storage.getBusiness(requestedBusinessId);
+        const isOwner = business?.ownerId === req.user!.id;
+        const hasAccess = businessAccount && businessAccount.businessId === requestedBusinessId;
+        if (!isOwner && !hasAccess) {
+          return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
+      const item = await storage.createInventoryItem({
+        ...req.body,
+        businessId: requestedBusinessId,
+      });
+      res.status(201).json(item);
+    } catch (error) {
+      logRouteError('Error creating inventory item via shortcut', error, req);
+      res.status(500).json({ error: 'Failed to create inventory item' });
+    }
+  });
+
+  app.patch('/api/business/inventory/:itemId', authMiddleware, async (req, res) => {
+    try {
+      const itemId = parseInt(req.params.itemId);
+      if (isNaN(itemId)) {
+        return res.status(400).json({ error: 'Invalid item ID' });
+      }
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount) {
+        const userRole = (req.user as any)?.role;
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+          return res.status(403).json({ error: 'No business account found' });
+        }
+      }
+      const item = await storage.updateInventoryItem(itemId, req.body);
+      res.json(item);
+    } catch (error) {
+      logRouteError('Error updating inventory item via shortcut', error, req);
+      res.status(500).json({ error: 'Failed to update inventory item' });
+    }
+  });
+
+  app.delete('/api/business/inventory/:itemId', authMiddleware, async (req, res) => {
+    try {
+      const itemId = parseInt(req.params.itemId);
+      if (isNaN(itemId)) {
+        return res.status(400).json({ error: 'Invalid item ID' });
+      }
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount) {
+        return res.status(403).json({ error: 'No business account found' });
+      }
+      await storage.deleteInventoryItem(businessAccount.businessId, itemId);
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error deleting inventory item via shortcut', error, req);
+      res.status(500).json({ error: 'Failed to delete inventory item' });
+    }
+  });
+
+  app.get('/api/business/inventory', authMiddleware, async (req, res) => {
+    try {
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount) {
+        return res.json([]);
+      }
+      const items = await storage.getInventoryItems(businessAccount.businessId);
+      res.json(items || []);
+    } catch (error) {
+      logRouteError('Error fetching inventory via shortcut', error, req);
+      res.status(500).json({ error: 'Failed to fetch inventory' });
     }
   });
 
@@ -8662,20 +8788,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // SUPPORT TICKETS API ROUTES
   // =====================================================
 
-  // Get all support tickets (admin/support only)
-  app.get("/api/support/tickets", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-
-    // Only SUPERADMIN, ADMIN, or SUPPORT can view all tickets
-    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
-      return res.status(403).json({ message: "Access denied" });
-    }
-
+  // Get all support tickets (admin/support only) — consolidated handler with filtering
+  app.get("/api/support/tickets", authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const { status } = req.query;
-      const tickets = await storage.getSupportTickets(status as string);
+      const { status, priority, assignedTo } = req.query;
+      let tickets;
+      if (typeof (storage as any).getAllSupportTickets === 'function') {
+        tickets = await (storage as any).getAllSupportTickets({
+          status: status as string,
+          priority: priority as string,
+          assignedTo: assignedTo ? parseInt(assignedTo as string) : undefined
+        });
+      } else {
+        tickets = await storage.getSupportTickets(status as string);
+      }
       res.json(tickets);
     } catch (error) {
       logRouteError('Error fetching support tickets', error, req);
@@ -17434,21 +17560,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   // 6. SUPPORT DASHBOARD
-  // Get all support tickets (for agents)
-  app.get('/api/support/tickets', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
-    try {
-      const { status, priority, assignedTo } = req.query;
-      const tickets = await storage.getAllSupportTickets({
-        status: status as string,
-        priority: priority as string,
-        assignedTo: assignedTo ? parseInt(assignedTo as string) : undefined
-      });
-      res.json(tickets);
-    } catch (error: any) {
-      logRouteError('Error getting support tickets', error, req);
-      res.status(500).json({ error: 'Failed to get tickets' });
-    }
-  });
+  // (GET /api/support/tickets is consolidated earlier in the file)
 
   // Assign ticket to agent
   app.post('/api/support/tickets/:id/assign', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
@@ -21471,50 +21583,12 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get a specific payment pool
-  app.get('/api/pools/:id', authMiddleware, async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ error: 'Invalid pool ID' });
-      }
-
-      const pool = await storage.getPaymentPool(id);
-      if (!pool) {
-        return res.status(404).json({ error: 'Payment pool not found' });
-      }
-
-      // Authorization: pool owner or business owner can view
-      const business = await storage.getBusiness(pool.businessId);
-      const isOwner = pool.ownerUserId === req.user!.id;
-      const isBusinessOwner = business?.ownerId === req.user!.id;
-      
-      if (!isOwner && !isBusinessOwner) {
-        return res.status(403).json({ error: 'Not authorized to view this pool' });
-      }
-
-      // Get orders linked to this pool
-      const poolOrders = await storage.getPoolOrders(id);
-
-      res.json({
-        ...pool,
-        businessName: business?.name,
-        businessLogo: business?.logoUrl,
-        orders: poolOrders
-      });
-    } catch (error: any) {
-      logRouteError('Error fetching payment pool', error, req);
-      res.status(500).json({ error: 'Failed to fetch payment pool' });
-    }
-  });
-
-  // Get user's active pools (tabs)
+  // Get user's active pools (tabs) — MUST be before /:id to avoid shadowing
   app.get('/api/pools/active', authMiddleware, async (req, res) => {
     try {
       const pools = await storage.getPoolsForUser(req.user!.id);
       const activePools = pools.filter(p => p.status === 'OPEN');
 
-      // Enrich with business info and orders
       const enrichedPools = await Promise.all(activePools.map(async (pool) => {
         const business = await storage.getBusiness(pool.businessId);
         const poolOrders = await storage.getPoolOrders(pool.id);
@@ -21534,7 +21608,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  // Get all pools for user (including closed/paid)
+  // Get all pools for user (including closed/paid) — MUST be before /:id
   app.get('/api/pools/history', authMiddleware, async (req, res) => {
     try {
       const pools = await storage.getPoolsForUser(req.user!.id);
@@ -21553,6 +21627,41 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error: any) {
       logRouteError('Error fetching pool history', error, req);
       res.status(500).json({ error: 'Failed to fetch pool history' });
+    }
+  });
+
+  // Get a specific payment pool — AFTER static routes to avoid shadowing
+  app.get('/api/pools/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: 'Invalid pool ID' });
+      }
+
+      const pool = await storage.getPaymentPool(id);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      const business = await storage.getBusiness(pool.businessId);
+      const isOwner = pool.ownerUserId === req.user!.id;
+      const isBusinessOwner = business?.ownerId === req.user!.id;
+      
+      if (!isOwner && !isBusinessOwner) {
+        return res.status(403).json({ error: 'Not authorized to view this pool' });
+      }
+
+      const poolOrders = await storage.getPoolOrders(id);
+
+      res.json({
+        ...pool,
+        businessName: business?.name,
+        businessLogo: business?.logoUrl,
+        orders: poolOrders
+      });
+    } catch (error: any) {
+      logRouteError('Error fetching payment pool', error, req);
+      res.status(500).json({ error: 'Failed to fetch payment pool' });
     }
   });
 
