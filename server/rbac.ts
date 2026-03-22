@@ -33,7 +33,8 @@ const defaultPermissions = {
     'ANALYTICS': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
     'CONTENT': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
     'ADMIN': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
-    'SYSTEM': ['READ', 'WRITE', 'DELETE', 'MANAGE']
+    'SYSTEM': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
+    'RETURN': ['READ', 'WRITE', 'DELETE', 'MANAGE']
   },
   // Admin can manage everything except other admins and system
   'ADMIN': {
@@ -44,7 +45,8 @@ const defaultPermissions = {
     'ANALYTICS': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
     'CONTENT': ['READ', 'WRITE', 'DELETE', 'MANAGE'],
     'ADMIN': ['READ'],
-    'SYSTEM': ['READ']
+    'SYSTEM': ['READ'],
+    'RETURN': ['READ', 'WRITE', 'DELETE', 'MANAGE']
   },
   // Managers can only edit content and view data
   'MANAGER': {
@@ -55,7 +57,8 @@ const defaultPermissions = {
     'ANALYTICS': ['READ'],
     'CONTENT': ['READ', 'WRITE'],
     'ADMIN': [],
-    'SYSTEM': []
+    'SYSTEM': [],
+    'RETURN': ['READ', 'WRITE']
   },
   // Business users can manage their own business
   'BUSINESS': {
@@ -66,7 +69,8 @@ const defaultPermissions = {
     'ANALYTICS': ['READ'],
     'CONTENT': [],
     'ADMIN': [],
-    'SYSTEM': []
+    'SYSTEM': [],
+    'RETURN': ['READ', 'WRITE']
   },
   // Customers have limited access
   'CUSTOMER': {
@@ -77,7 +81,20 @@ const defaultPermissions = {
     'ANALYTICS': [],
     'CONTENT': [],
     'ADMIN': [],
-    'SYSTEM': []
+    'SYSTEM': [],
+    'RETURN': ['READ']
+  },
+  // Support agents can read/manage orders, refunds, returns, and users (read-only)
+  'SUPPORT': {
+    'USER': ['READ'],
+    'BUSINESS': ['READ'],
+    'ORDER': ['READ', 'WRITE'],
+    'PAYMENT': ['READ'],
+    'ANALYTICS': ['READ'],
+    'CONTENT': ['READ'],
+    'ADMIN': [],
+    'SYSTEM': [],
+    'RETURN': ['READ', 'WRITE', 'MANAGE']
   }
 };
 
