@@ -671,9 +671,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   // Generate unique cart item key that includes modifiers
-  const generateCartItemKey = (itemId: number, size: SizeOption, modifiers: SelectedModifier[]): string => {
+  const generateCartItemKey = (itemId: number, size: SizeOption, modifiers: SelectedModifier[], notes?: string): string => {
     const modifierKey = modifiers.map(m => m.id).sort().join('-');
-    return `${itemId}-${size}-${modifierKey}`;
+    const notesKey = notes ? `-${notes.trim().toLowerCase().replace(/\s+/g, '_')}` : '';
+    return `${itemId}-${size}-${modifierKey}${notesKey}`;
   };
 
   const addToCartWithSize = (item: MenuItem, size: SizeOption, quantity: number, modifiers: SelectedModifier[] = [], notes?: string) => {
@@ -681,7 +682,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     const modifiersPrice = modifiers.reduce((sum, m) => sum + m.price, 0);
     const totalPrice = basePrice + modifiersPrice;
     const sizeLabel = getSizeLabel(size);
-    const cartItemKey = generateCartItemKey(item.id, size, modifiers);
+    const cartItemKey = generateCartItemKey(item.id, size, modifiers, notes);
     
     const itemName = size === 'regular' ? item.name : `${item.name} (${sizeLabel})`;
     
@@ -766,7 +767,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     const modifiersPrice = modifiers.reduce((sum, m) => sum + m.price, 0);
     const totalPrice = basePrice + modifiersPrice;
     const sizeLabel = getSizeLabel(size);
-    const newCartItemKey = generateCartItemKey(item.id, size, modifiers);
+    const newCartItemKey = generateCartItemKey(item.id, size, modifiers, notes);
     
     setCart(prev => prev.map(cartItem => {
       if (cartItem.cartItemKey === editingCartItem.cartItemKey) {
@@ -975,6 +976,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           title: t('pos.notAllGuestsPaid', 'Not all guests have paid yet'), 
           description: t('pos.pleaseMarkAllGuestsPaid', 'Please mark all guests as paid before completing the order.'),
           variant: "destructive" 
+        });
+        return;
+      }
+      // Verify the sum of split amounts matches the order total
+      const splitTotal = splitPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      if (Math.abs(splitTotal - total) > 0.02) {
+        toast({
+          title: t('pos.splitAmountMismatch', 'Split amount mismatch'),
+          description: t('pos.splitAmountMismatchDesc', `Split payments total $${splitTotal.toFixed(2)} but order total is $${total.toFixed(2)}`),
+          variant: "destructive"
         });
         return;
       }

@@ -2103,6 +2103,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
       const menuItemId = parseInt(req.params.id);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
+
+      // Verify the user owns the business that this menu item belongs to
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const itemToCheck = await storage.getMenuItem(menuItemId);
+        if (!itemToCheck) return res.status(404).json({ message: "Menu item not found" });
+        const businessForItem = await storage.getBusiness(itemToCheck.businessId);
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const isOwner = businessForItem?.ownerId === req.user!.id;
+        const hasAccess = businessAccount && businessAccount.businessId === itemToCheck.businessId;
+        if (!isOwner && !hasAccess) {
+          return res.status(403).json({ message: "Not authorized to edit this menu item" });
+        }
+      }
+
       const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = req.body;
 
       const updateData: any = {};
@@ -2186,9 +2201,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const menuItemId = parseInt(req.params.id);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
       
-      // Get menu item before deletion for sync
+      // Get menu item before deletion for ownership check + sync
       const menuItemForSync = await storage.getMenuItem(menuItemId);
+      if (!menuItemForSync) return res.status(404).json({ message: "Menu item not found" });
       const businessId = menuItemForSync?.businessId;
+
+      // Verify the user owns the business that this menu item belongs to
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const businessForItem = await storage.getBusiness(menuItemForSync.businessId);
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const isOwner = businessForItem?.ownerId === req.user!.id;
+        const hasAccess = businessAccount && businessAccount.businessId === menuItemForSync.businessId;
+        if (!isOwner && !hasAccess) {
+          return res.status(403).json({ message: "Not authorized to delete this menu item" });
+        }
+      }
       
       // Delete dietary tags first
       const existingTags = await storage.getMenuItemDietaryTags(menuItemId);
@@ -7968,15 +7996,20 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get user's businesses (for tours/attractions and other features)
   app.get("/api/my-businesses", authMiddleware, async (req, res) => {
     try {
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount) {
-        return res.json([]);
+      const userId = req.user!.id;
+      // Get all businesses where this user is the owner
+      const ownedBusinesses = await storage.getBusinessesByOwner(userId);
+
+      // Also get the business linked via business_accounts (staff/manager access)
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (businessAccount) {
+        const accountBusiness = await storage.getBusiness(businessAccount.businessId);
+        if (accountBusiness && !ownedBusinesses.some(b => b.id === accountBusiness.id)) {
+          ownedBusinesses.push(accountBusiness);
+        }
       }
-      const business = await storage.getBusiness(businessAccount.businessId);
-      if (!business) {
-        return res.json([]);
-      }
-      res.json([business]);
+
+      res.json(ownedBusinesses);
     } catch (error) {
       logRouteError('Error fetching user businesses', error, req);
       res.status(500).json({ message: "Failed to fetch businesses" });
@@ -8017,11 +8050,16 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (isNaN(itemId)) {
         return res.status(400).json({ error: 'Invalid item ID' });
       }
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount) {
-        const userRole = (req.user as any)?.role;
-        if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        if (!businessAccount) {
           return res.status(403).json({ error: 'No business account found' });
+        }
+        // Verify the item actually belongs to this user's business
+        const existingItem = await storage.getInventoryItem(businessAccount.businessId, itemId);
+        if (!existingItem) {
+          return res.status(403).json({ error: 'Item not found or not authorized' });
         }
       }
       const item = await storage.updateInventoryItem(itemId, req.body);
@@ -13658,11 +13696,17 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ error: 'Access denied' });
       }
 
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+
       // Fetch real transactions from database
-      const transactions = await storage.getWalletTransactionsByUser(userId);
+      const allTransactions = await storage.getWalletTransactionsByUser(userId);
+
+      const total = allTransactions.length;
+      const paginated = allTransactions.slice(offset, offset + limit);
 
       // Format transactions for frontend display
-      const formattedTransactions = transactions.map(tx => ({
+      const formattedTransactions = paginated.map(tx => ({
         id: `txn_${tx.id}`,
         type: tx.type,
         amount: parseFloat(tx.amount || '0'),
@@ -13673,7 +13717,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
         balanceAfter: tx.balanceAfter ? parseFloat(tx.balanceAfter) : null
       }));
 
-      res.json(formattedTransactions);
+      res.json({
+        transactions: formattedTransactions,
+        hasMore: offset + limit < total,
+        total
+      });
     } catch (error) {
       logRouteError('Wallet transactions error', error, req);
       res.status(500).json({ error: 'Failed to fetch wallet transactions' });

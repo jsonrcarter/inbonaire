@@ -170,9 +170,10 @@ export default function InWallet() {
     if (transactionResponse?.transactions) {
       const newTransactions: Transaction[] = transactionResponse.transactions.map((tx) => ({
         id: tx.id,
-        type: tx.type === 'TOPUP' ? 'topup' : 
-              tx.type === 'REFUND' ? 'refund' : 
-              tx.type === 'PAYMENT' || tx.type === 'PURCHASE' ? 'payment' : 'split_payment',
+        type: (tx.type === 'TOPUP' || tx.type === 'TOP_UP' || tx.type === 'CREDIT' || tx.type === 'GIFT_RECEIVED' || tx.type === 'RELEASE') ? 'topup' :
+              (tx.type === 'REFUND') ? 'refund' :
+              (tx.type === 'PAYMENT' || tx.type === 'PURCHASE' || tx.type === 'DEBIT' || tx.type === 'GIFT_SENT') ? 'payment' :
+              (tx.type === 'HOLD' || tx.type === 'TRANSFER') ? 'split_payment' : 'split_payment',
         amount: tx.amount,
         description: tx.description || 'Transaction',
         date: new Date(tx.timestamp),
