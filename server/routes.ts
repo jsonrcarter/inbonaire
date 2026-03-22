@@ -12200,9 +12200,17 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
 
         // Create mini-order for EXCHANGE resolution
+        // The mini-order represents the exchange transaction:
+        //   - priceDifference > 0: customer owes the delta (mini-order captures the upcharge)
+        //   - priceDifference < 0: store owes customer the delta (credit back to wallet)
+        //   - priceDifference == 0: even swap, still create a record for audit trail
         if (resolution === 'EXCHANGE' && exchangeItem && lockedOrder.user_id) {
           const exchangeOrderNumber = `EXC-${Date.now()}-${Math.random().toString(36).substr(2,6).toUpperCase()}`;
           const exchangeItemPrice = parseFloat(exchangeItem.price || '0');
+          const absDiff = Math.abs(priceDifference);
+
+          // Only create an order if there's an actual price delta or it's an even exchange
+          const orderTotalAmount = absDiff > 0 ? absDiff : 0;
           const [exchangeOrder] = await tx.insert(newOrders).values({
             userId: lockedOrder.user_id,
             businessId,
@@ -12215,11 +12223,26 @@ The poster must be print-ready and commercially polished. Do not include any spe
             deliveryFee: '0',
             transactionFee: '0',
             tipAmount: '0',
-            paymentStatus: 'PAID' as any,
+            paymentStatus: priceDifference > 0 ? 'PENDING' as any : 'PAID' as any,
             paymentMethod: 'exchange',
-            specialInstructions: `Exchange for return #${returnNumber}`,
+            specialInstructions: `Exchange for return #${returnNumber}. Price diff: ${priceDifference > 0 ? `+$${orderTotalAmount.toFixed(2)} owed by customer` : priceDifference < 0 ? `-$${orderTotalAmount.toFixed(2)} refunded to wallet` : 'even exchange'}`,
             items: [{ name: exchangeItem.name, quantity: 1, price: exchangeItemPrice.toFixed(2), inventoryItemId: exchangeItem.id }],
           }).returning();
+
+          // If priceDifference < 0, credit the difference back to the customer's wallet
+          if (priceDifference < 0 && absDiff > 0) {
+            const [customer] = await tx.select().from(users).where(eq(users.id, lockedOrder.user_id));
+            if (customer) {
+              const currentBalance = parseFloat(customer.walletBalance || '0');
+              const newBalance = currentBalance + absDiff;
+              await tx.update(users).set({ walletBalance: newBalance.toFixed(2) }).where(eq(users.id, lockedOrder.user_id));
+              // Mark the mini-order as paid after crediting
+              if (exchangeOrder) {
+                await tx.update(newOrders).set({ paymentStatus: 'PAID' as any }).where(eq(newOrders.id, exchangeOrder.id));
+              }
+            }
+          }
+
           // Update the created return with the exchangeOrderId
           if (exchangeOrder) {
             await tx.update(posReturns)

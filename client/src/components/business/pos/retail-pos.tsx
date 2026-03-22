@@ -1302,15 +1302,31 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               </div>
 
               <Separator />
-              <div className="p-4 bg-muted rounded-lg">
+              <div className="p-4 bg-muted rounded-lg space-y-1">
                 <div className="flex justify-between font-bold text-lg">
-                  <span>Refund Total</span>
+                  <span>{returnResolutionType === 'EXCHANGE' ? 'Return Value' : 'Refund Total'}</span>
                   <span>${calculateReturnTotal().toFixed(2)}</span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">
+                {returnResolutionType === 'EXCHANGE' && returnExchangeItemId && (() => {
+                  const excItem = products.find(p => p.id === returnExchangeItemId);
+                  if (!excItem) return null;
+                  const excPrice = parseFloat(excItem.price || '0');
+                  const retTotal = calculateReturnTotal();
+                  const diff = excPrice - retTotal;
+                  return (
+                    <div className={`text-sm font-semibold ${diff > 0 ? 'text-orange-600' : diff < 0 ? 'text-green-600' : 'text-muted-foreground'}`}>
+                      {diff > 0
+                        ? `⚠ Customer owes $${diff.toFixed(2)} — collect payment before completing`
+                        : diff < 0
+                        ? `↩ $${Math.abs(diff).toFixed(2)} refunded to customer wallet`
+                        : '✓ Even exchange — no additional payment needed'}
+                    </div>
+                  );
+                })()}
+                <p className="text-xs text-muted-foreground">
                   {returnResolutionType === 'WALLET' ? 'Will be credited to customer wallet' :
                    returnResolutionType === 'STORE_CREDIT' ? 'Store credit issued for this business' :
-                   'Exchange — price difference calculated on submit'}
+                   returnExchangeItemId ? 'Exchange recorded with price delta handled automatically' : 'Select replacement item above'}
                 </p>
               </div>
               <Button
