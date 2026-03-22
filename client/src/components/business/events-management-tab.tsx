@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import {
   Card,
   CardContent,
@@ -233,9 +233,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     }
     setIsUploadingImage(true);
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `events/${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(file, fileName);
+      const url = await uploadToServer(file, 'events');
       setFormData((prev) => ({ ...prev, imageUrl: url }));
       toast({ title: "Image uploaded successfully" });
     } catch {

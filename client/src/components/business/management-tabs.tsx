@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -71,9 +71,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
     for (let i = 0; i < files.length; i++) {
       try {
         const file = files[i];
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const fileName = `gallery/${business.id}-${Date.now()}-${i}.${ext}`;
-        const url = await uploadToFirebase(file, fileName);
+        const url = await uploadToServer(file, 'gallery', business.id);
         uploadedUrls.push(url);
         successCount++;
       } catch {

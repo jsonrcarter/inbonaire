@@ -22,8 +22,14 @@ const upload = multer({
   },
 });
 
-// Upload endpoint
-router.post('/upload', upload.single('file'), async (req: Request, res: Response) => {
+// Upload endpoint (requires authentication)
+router.post('/upload', (req: Request, res: Response, next) => {
+  if (!req.isAuthenticated?.()) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  next();
+}, upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded' });

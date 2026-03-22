@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { useUrlTab } from "@/hooks/use-url-tab";
@@ -612,9 +612,7 @@ export default function BusinessDashboardPage() {
     setLoading(true);
     try {
       const folder = field === 'logoUrl' ? 'business-logos' : field === 'coverImageUrl' ? 'business-covers' : 'chef-photos';
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `${folder}/${business.id}-${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(file, fileName);
+      const url = await uploadToServer(file, folder, business.id);
       await apiRequest('PATCH', `/api/businesses/${business.id}`, { [field]: url });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });

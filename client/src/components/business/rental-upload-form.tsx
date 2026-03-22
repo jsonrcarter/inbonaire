@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import {
   Form,
   FormControl,
@@ -174,9 +174,7 @@ export function RentalUploadForm({ businessId, initialData, onSuccess }: RentalU
 
     setUploadingSlot(slotIndex);
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `rentals/${businessId}-${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(file, fileName);
+      const url = await uploadToServer(file, 'rentals', businessId);
 
       setPhotos(prev => {
         const updated = [...prev];

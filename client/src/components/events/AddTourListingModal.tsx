@@ -82,11 +82,8 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
     for (const file of filesToProcess) {
       try {
         const result = await uploadFile(file);
-        if (result?.objectPath) {
-          // Construct public URL for GCS bucket
-          const bucketName = import.meta.env.VITE_GCS_BUCKET || 'inbonaire-assets';
-          const publicUrl = `https://storage.googleapis.com/${bucketName}/${result.objectPath}`;
-          newPhotos.push(publicUrl);
+        if (result?.uploadURL) {
+          newPhotos.push(result.uploadURL);
         }
       } catch (error: any) {
         toast({

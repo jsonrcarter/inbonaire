@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { parseContentViolationError } from "@/lib/content-moderation";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import {
   Upload,
   Tag,
@@ -191,9 +191,8 @@ export function SpecialOfferEditorModal({
       setIsUploadingImage(true);
       setUploadProgress(30);
       try {
-        const path = `special-offers/${businessId}/${Date.now()}-${file.name}`;
         setUploadProgress(60);
-        const downloadUrl = await uploadToFirebase(file, path);
+        const downloadUrl = await uploadToServer(file, 'special-offers', businessId);
         setImageUrl(downloadUrl);
         setUploadProgress(100);
         toast({ title: "Image uploaded", description: "Your photo has been uploaded successfully." });

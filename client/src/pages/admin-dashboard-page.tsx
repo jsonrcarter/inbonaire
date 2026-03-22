@@ -3104,10 +3104,8 @@ function ContentHubImageUpload({ imageUrl, onImageChange, label = "Image" }: { i
     }
     setUploading(true);
     try {
-      const { uploadToFirebase } = await import("@/lib/firebase");
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const path = `admin-content/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const url = await uploadToFirebase(file, path);
+      const { uploadToServer } = await import("@/lib/upload");
+      const url = await uploadToServer(file, 'admin-content');
       onImageChange(url);
       toast({ title: "Image uploaded" });
     } catch (err: any) {

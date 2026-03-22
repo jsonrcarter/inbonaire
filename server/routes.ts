@@ -11464,6 +11464,8 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const updatedGallery = currentGallery.filter(url => url !== imageUrl);
       await storage.updateBusiness(parseInt(businessId), { galleryImages: updatedGallery });
 
+      deleteObjectStorageFile(imageUrl).catch(() => {});
+
       res.json({ success: true, gallery: updatedGallery });
     } catch (error) {
       logRouteError('Error deleting gallery photo', error, req);

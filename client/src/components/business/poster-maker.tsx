@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { 
   Sparkles, 
   Loader2, 
@@ -285,9 +285,16 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   const handleDownload = async () => {
     if (!generatedImageUrl) return;
     try {
-      const response = await fetch(generatedImageUrl);
-      if (!response.ok) throw new Error("Fetch failed");
-      const blob = await response.blob();
+      let blob: Blob;
+      if (generatedImageUrl.startsWith('data:')) {
+        const base64Data = generatedImageUrl.split(',')[1];
+        const byteArray = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+        blob = new Blob([byteArray], { type: 'image/png' });
+      } else {
+        const response = await fetch(generatedImageUrl);
+        if (!response.ok) throw new Error("Fetch failed");
+        blob = await response.blob();
+      }
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -307,12 +314,12 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
     if (!generatedImageUrl) return;
     setIsSubmitting(true);
     try {
-      const response = await fetch(generatedImageUrl);
-      const blob = await response.blob();
+      const base64Data = generatedImageUrl.split(',')[1];
+      const byteArray = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+      const blob = new Blob([byteArray], { type: 'image/png' });
       const file = new File([blob], `generated-poster-${Date.now()}.png`, { type: "image/png" });
       
-      const firebasePath = `poster-ads/${businessId}/${Date.now()}-poster.png`;
-      const imageUrl = await uploadToFirebase(file, firebasePath);
+      const imageUrl = await uploadToServer(file, 'poster-ads', businessId);
 
       const values = form.getValues();
 

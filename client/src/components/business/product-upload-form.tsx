@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import {
   Form,
   FormControl,
@@ -270,9 +270,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const fileName = `products/${businessId}-${Date.now()}.${ext}`;
-        const url = await uploadToFirebase(file, fileName);
+        const url = await uploadToServer(file, 'products', businessId);
         const currentImages = form.getValues("images");
         form.setValue("images", [...currentImages, url]);
         setImageUploadKey(prev => prev + 1);

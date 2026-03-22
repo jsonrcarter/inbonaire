@@ -8,7 +8,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { Upload, X, ImageIcon, Trash2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { uploadToFirebase, deleteFromFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 
 interface PhotoGalleryUploadProps {
   businessId: number;
@@ -50,9 +50,7 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
   };
 
   const uploadSingle = async (file: File): Promise<string> => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `gallery/${businessId}-${Date.now()}.${ext}`;
-    return await uploadToFirebase(file, fileName);
+    return await uploadToServer(file, 'gallery', businessId);
   };
 
   const handleUploadAll = async () => {
@@ -113,9 +111,6 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
         const err = await response.json();
         throw new Error(err.message || "Delete failed");
       }
-      await deleteFromFirebase(imageUrl).catch((err) => {
-        console.warn('[Gallery] Firebase storage delete failed (orphan may remain):', err?.message || err);
-      });
       return response.json();
     },
     onSuccess: () => {

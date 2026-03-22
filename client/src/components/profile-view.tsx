@@ -2,7 +2,7 @@ import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { ImageUploadDialog } from "@/components/image-upload-dialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -96,9 +96,7 @@ export function ProfileView({
   });
 
   const handleProfilePhotoSave = async (file: File) => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `profile-pictures/${userId}-${Date.now()}.${ext}`;
-    const url = await uploadToFirebase(file, fileName);
+    const url = await uploadToServer(file, 'profile-pictures');
     await apiRequest("PATCH", "/api/user/profile", { profilePicture: url });
     queryClient.invalidateQueries({ queryKey: ["/api/user"] });
     toast({ title: "Profile photo updated" });
@@ -106,9 +104,7 @@ export function ProfileView({
   };
 
   const handleBannerPhotoSave = async (file: File) => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `banner-images/${userId}-${Date.now()}.${ext}`;
-    const url = await uploadToFirebase(file, fileName);
+    const url = await uploadToServer(file, 'banner-images');
     await apiRequest("PATCH", "/api/user/profile", { bannerImage: url });
     queryClient.invalidateQueries({ queryKey: ["/api/user"] });
     toast({ title: "Banner updated" });

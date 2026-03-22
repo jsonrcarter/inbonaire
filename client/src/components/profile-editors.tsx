@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { parseContentViolationError } from "@/lib/content-moderation";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { ImageUploadDialog } from "@/components/image-upload-dialog";
 import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package } from "lucide-react";
 
@@ -649,17 +649,13 @@ export function HeroImageEditor({
   }, [currentHeroImage, currentProfileImage, open]);
 
   const handleHeroSave = async (file: File) => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `business-covers/${businessId}-${Date.now()}.${ext}`;
-    const url = await uploadToFirebase(file, fileName);
+    const url = await uploadToServer(file, 'business-covers', businessId);
     setHeroImage(url);
     toast({ title: "Hero image ready — click Save Changes to apply" });
   };
 
   const handleProfileSave = async (file: File) => {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `business-logos/${businessId}-${Date.now()}.${ext}`;
-    const url = await uploadToFirebase(file, fileName);
+    const url = await uploadToServer(file, 'business-logos', businessId);
     setProfileImage(url);
     toast({ title: "Profile photo ready — click Save Changes to apply" });
   };

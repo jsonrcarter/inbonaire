@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
-import { storage, ensureFirebaseAuth } from "@/lib/firebase";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { uploadToServer } from "@/lib/upload";
 
 interface UploadResponse {
   uploadURL: string;
@@ -29,25 +28,16 @@ export function useUpload(options: UseUploadOptions = {}) {
       setProgress(0);
 
       try {
-        if (!storage) throw new Error("Firebase Storage not initialized");
-        await ensureFirebaseAuth();
-
         setProgress(10);
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'bin';
-        const uniqueName = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const storageRef = ref(storage, uniqueName);
-
         setProgress(30);
-        await uploadBytes(storageRef, file, { contentType: file.type || "application/octet-stream" });
 
-        setProgress(80);
-        const downloadURL = await getDownloadURL(storageRef);
+        const url = await uploadToServer(file, 'general');
 
         setProgress(100);
 
         const response: UploadResponse = {
-          uploadURL: downloadURL,
-          objectPath: downloadURL,
+          uploadURL: url,
+          objectPath: url,
           metadata: {
             name: file.name,
             size: file.size,

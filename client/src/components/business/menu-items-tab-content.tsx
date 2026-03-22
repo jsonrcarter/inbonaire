@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { queryClient, apiRequest } from '@/lib/queryClient';
-import { uploadToFirebase } from '@/lib/firebase';
+import { uploadToServer } from '@/lib/upload';
 import { 
   Search, 
   Plus, 
@@ -315,9 +315,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
     setIsUploadingImage(true);
     try {
-      const ext = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const path = `menu-items/${businessAccount?.id ?? 0}-${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(imageFile, path);
+      const url = await uploadToServer(imageFile, 'menu-items', businessAccount?.id ?? 0);
       return url;
     } catch (error) {
       console.error('Image upload error:', error);

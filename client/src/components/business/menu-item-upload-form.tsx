@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import {
   Form,
   FormControl,
@@ -223,9 +223,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
   const handleImageUpload = async () => {
     if (!imageFile) return null;
-    const ext = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `menu-items/${businessId}-${Date.now()}.${ext}`;
-    return await uploadToFirebase(imageFile, fileName);
+    return await uploadToServer(imageFile, 'menu-items', businessId);
   };
 
   const handleSubmit = async (values: z.infer<typeof menuItemSchema>) => {

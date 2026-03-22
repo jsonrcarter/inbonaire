@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -209,9 +209,7 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const fileName = `services/${businessId}-${Date.now()}.${ext}`;
-        const url = await uploadToFirebase(file, fileName);
+        const url = await uploadToServer(file, 'services', businessId);
         form.setValue("imageUrl", url);
         setImageUploadKey(prev => prev + 1);
         toast({

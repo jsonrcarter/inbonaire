@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
-import { uploadToFirebase } from "@/lib/firebase";
+import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/hooks/use-language";
@@ -253,7 +253,7 @@ export default function ProfilePage() {
     }
     setIsUploadingTicketAttachment(true);
     try {
-      const url = await uploadToFirebase(file, `support-attachments/${Date.now()}-${file.name}`);
+      const url = await uploadToServer(file, 'support-attachments');
       setTicketAttachmentUrl(url);
       toast({ title: t('support.photoAttached', 'Photo Attached'), description: t('support.photoAttachedDesc', 'Your photo will be sent with the next reply.') });
     } catch {
@@ -834,9 +834,7 @@ export default function ProfilePage() {
 
     setIsUploadingBanner(true);
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const fileName = `banner-images/${user?.id}-${Date.now()}.${ext}`;
-      const url = await uploadToFirebase(file, fileName);
+      const url = await uploadToServer(file, 'banner-images');
 
       const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
       if (res.status === 401) throw new Error('Unauthorized');
