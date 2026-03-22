@@ -33,10 +33,12 @@ import {
   Loader2,
   LayoutGrid,
   Utensils,
+  Trophy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -112,6 +114,9 @@ export default function EventsPage() {
   const [selectedBirthdayFriend, setSelectedBirthdayFriend] = useState<any>(null);
   const [activeEventTab, setActiveEventTab] = useState('events');
   const [activeEventsSubTab, setActiveEventsSubTab] = useState('upcoming');
+  const [challengeSearchQuery, setChallengeSearchQuery] = useState('');
+  const [challengeTypeFilter, setChallengeTypeFilter] = useState('all');
+  const [challengeFilterTab, setChallengeFilterTab] = useState('all');
   const [showTicketPurchaseModal, setShowTicketPurchaseModal] = useState(false);
   const [showMapView, setShowMapView] = useState(false);
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
@@ -238,6 +243,17 @@ export default function EventsPage() {
     return [];
   }, [apiChallenges]);
 
+  const filteredChallenges = React.useMemo(() => {
+    return challenges.filter((challenge: any) => {
+      if (challengeFilterTab === 'active' && challenge.status !== 'ACTIVE') return false;
+      if (challengeFilterTab === 'joined' && !challenge.isParticipating) return false;
+      if (challengeSearchQuery && !challenge.title?.toLowerCase().includes(challengeSearchQuery.toLowerCase()) &&
+          !challenge.businessName?.toLowerCase().includes(challengeSearchQuery.toLowerCase())) return false;
+      if (challengeTypeFilter !== 'all' && challenge.type !== challengeTypeFilter) return false;
+      return true;
+    });
+  }, [challenges, challengeFilterTab, challengeSearchQuery, challengeTypeFilter]);
+
   // Filter friends with upcoming birthdays (within next 30 days)
   const friendsWithBirthdays = React.useMemo(() => {
     if (apiFriends && apiFriends.length > 0) {
@@ -357,6 +373,14 @@ export default function EventsPage() {
       });
     }
   };
+
+  // Switch to challenges tab when navigated via URL param (e.g. ?tab=challenges)
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'challenges') {
+      setActiveEventTab('challenges');
+    }
+  }, []);
 
   // Auto-scroll for sponsored slideshow
   React.useEffect(() => {
@@ -1645,34 +1669,105 @@ export default function EventsPage() {
 
             {/* CHALLENGES TAB */}
             <TabsContent value="challenges">
-              <div className="mb-3">
-                <h2 className="text-xl font-bold">{t('events.communityChallenges')}</h2>
-              </div>
+              {/* Header */}
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 className="text-xl font-bold">{t('events.communityChallenges', 'Community Challenges')}</h2>
+                    <p className="text-sm text-muted-foreground">Join local business challenges and win prizes!</p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => navigate('/leaderboard')}>
+                    <Trophy className="h-7 w-7 text-primary" />
+                  </Button>
+                </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                {challengesError ? (
-                  <div className="col-span-full">
-                    <LoadingFallback
-                      type="error"
-                      title="Unable to load challenges"
-                      description="Please check your connection and try again."
-                      onRetry={() => refetchChallenges()}
+                {/* Search + Type Filter */}
+                <div className="flex gap-2 mb-3">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search challenges..."
+                      value={challengeSearchQuery}
+                      onChange={(e) => setChallengeSearchQuery(e.target.value)}
+                      className="pl-9"
                     />
                   </div>
-                ) : challenges.length > 0 ? (
-                  challenges.map((challenge: any) => (
-                    <ChallengeCard key={challenge.id} challenge={challenge} />
-                  ))
-                ) : (
-                  <div className="col-span-full text-center py-8">
-                    <div className="text-muted-foreground">
-                      <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <h3 className="text-lg font-medium mb-2">{t('events.noChallenges', 'No Active Challenges')}</h3>
-                      <p className="text-sm">{t('events.checkBackSoon', 'Check back soon for new challenges!')}</p>
-                    </div>
-                  </div>
-                )}
+                  <Select value={challengeTypeFilter} onValueChange={setChallengeTypeFilter}>
+                    <SelectTrigger className="w-44">
+                      <SelectValue placeholder="All Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Types</SelectItem>
+                      <SelectItem value="PHOTO_CONTEST">Photo Contest</SelectItem>
+                      <SelectItem value="CHECK_IN">Check-in</SelectItem>
+                      <SelectItem value="PURCHASE_GOAL">Purchase Goal</SelectItem>
+                      <SelectItem value="REVIEW_CHALLENGE">Reviews</SelectItem>
+                      <SelectItem value="LOYALTY_POINTS">Loyalty Points</SelectItem>
+                      <SelectItem value="COMMUNITY_GOAL">Community Goal</SelectItem>
+                      <SelectItem value="TRIVIA">Trivia</SelectItem>
+                      <SelectItem value="SCAVENGER_HUNT">Scavenger Hunt</SelectItem>
+                      <SelectItem value="OTHER">Other</SelectItem>
+                      <SelectItem value="REFERRAL">
+                        <div className="flex items-center gap-2">
+                          <span>Referral</span>
+                          <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-amber-100 text-amber-700">Planned</Badge>
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* All / Active / My Challenges tabs */}
+                <Tabs value={challengeFilterTab} onValueChange={setChallengeFilterTab}>
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="all">All Challenges</TabsTrigger>
+                    <TabsTrigger value="active">Active</TabsTrigger>
+                    <TabsTrigger value="joined">My Challenges</TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
+
+              {/* Challenge Cards */}
+              {challengesError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load challenges"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchChallenges()}
+                />
+              ) : !apiChallenges ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {[...Array(3)].map((_, i) => (
+                    <Card key={i} className="animate-pulse">
+                      <CardContent className="p-4">
+                        <div className="h-4 bg-muted rounded w-3/4 mb-2" />
+                        <div className="h-3 bg-muted rounded w-1/2 mb-4" />
+                        <div className="h-20 bg-muted rounded" />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : filteredChallenges.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {filteredChallenges.map((challenge: any) => (
+                    <ChallengeCard key={challenge.id} challenge={challenge} />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <Trophy className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                  <h3 className="text-lg font-semibold mb-2">
+                    {challengeSearchQuery || challengeTypeFilter !== 'all'
+                      ? 'No Challenges Found'
+                      : t('events.noChallenges', 'No Active Challenges')}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {challengeSearchQuery || challengeTypeFilter !== 'all'
+                      ? 'Try adjusting your search or filters.'
+                      : t('events.checkBackSoon', 'Check back soon for new challenges!')}
+                  </p>
+                </div>
+              )}
             </TabsContent>
           </Tabs>
         </div>
