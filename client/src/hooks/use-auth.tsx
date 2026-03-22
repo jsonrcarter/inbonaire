@@ -7,6 +7,7 @@ import {
 import { insertUserSchema, User as SelectUser, InsertUser } from "@shared/schema";
 import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { removeSubscriptionFromServer } from "@/lib/notifications";
 
 type AuthContextType = {
   user: SelectUser | null;
@@ -115,6 +116,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
+      // Remove push notification subscription before logging out so
+      // this device stops receiving notifications for this user
+      try {
+        await removeSubscriptionFromServer();
+      } catch (_) {}
       await apiRequest("POST", "/api/logout");
     },
     onSuccess: () => {

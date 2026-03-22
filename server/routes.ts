@@ -7929,6 +7929,11 @@ The poster must be print-ready and commercially polished. Do not include any spe
       if (startTime >= endTime) {
         return res.status(400).json({ message: "Start time must be before end time" });
       }
+      // Prevent bookings in the past (allow up to 5 minutes leeway for clock drift)
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      if (startTime < fiveMinutesAgo) {
+        return res.status(400).json({ message: "Cannot create a booking in the past" });
+      }
       const bookingData = {
         ...req.body,
         userId: req.user!.id,
@@ -7968,6 +7973,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
       }
 
       const startTime = new Date(`${reservationDate}T${reservationTime}`);
+      if (isNaN(startTime.getTime())) {
+        return res.status(400).json({ message: "Invalid reservation date or time" });
+      }
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      if (startTime < fiveMinutesAgo) {
+        return res.status(400).json({ message: "Cannot create a reservation in the past" });
+      }
       const endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000);
 
       const bookingData = {

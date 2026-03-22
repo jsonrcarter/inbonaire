@@ -39,7 +39,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttempts = useRef(0);
-  const maxReconnectAttempts = 5;
+  const maxReconnectAttempts = 15;
   const subscribersRef = useRef<Map<string, Set<MessageHandler>>>(new Map());
 
   const connect = () => {
@@ -77,13 +77,20 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         setConnectionStatus('disconnected');
         console.log('WebSocket disconnected');
         
-        // Attempt to reconnect if not too many attempts
+        // Attempt to reconnect with capped exponential backoff
         if (reconnectAttempts.current < maxReconnectAttempts) {
           reconnectAttempts.current++;
+          const delay = Math.min(3000 * reconnectAttempts.current, 30000); // cap at 30s
           reconnectTimeoutRef.current = setTimeout(() => {
             console.log(`WebSocket reconnection attempt ${reconnectAttempts.current}`);
             connect();
-          }, 3000 * reconnectAttempts.current); // Exponential backoff
+          }, delay);
+        } else {
+          // After max attempts, do one final attempt after 60 seconds in case network recovered
+          reconnectTimeoutRef.current = setTimeout(() => {
+            reconnectAttempts.current = 0;
+            connect();
+          }, 60000);
         }
       };
 
