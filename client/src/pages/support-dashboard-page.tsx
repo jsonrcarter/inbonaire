@@ -161,11 +161,267 @@ const orderStatusColors: Record<string, string> = {
   REJECTED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
 };
 
+const REASON_LABELS: Record<string, string> = {
+  DEFECTIVE: 'Defective', WRONG_ITEM: 'Wrong Item', CHANGED_MIND: 'Changed Mind', OTHER: 'Other'
+};
+const RESOLUTION_LABELS: Record<string, string> = {
+  WALLET: 'Wallet Refund', STORE_CREDIT: 'Store Credit', EXCHANGE: 'Exchange'
+};
+
+function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
+  const { toast } = useToast();
+  const [orderSearch, setOrderSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedItems, setSelectedItems] = useState<Record<number, { checked: boolean; qty: number; isDamaged: boolean }>>({});
+  const [reasonCode, setReasonCode] = useState("OTHER");
+  const [resolutionType, setResolutionType] = useState<"WALLET"|"STORE_CREDIT"|"EXCHANGE">("WALLET");
+  const [notes, setNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: orderResults, isFetching } = useQuery<any[]>({
+    queryKey: ['/api/admin/orders/lookup', debouncedSearch],
+    queryFn: async () => {
+      if (!debouncedSearch || debouncedSearch.length < 2) return [];
+      const res = await apiRequest("GET", `/api/admin/orders/lookup?q=${encodeURIComponent(debouncedSearch)}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: debouncedSearch.length >= 2,
+  });
+
+  const handleSearchChange = (val: string) => {
+    setOrderSearch(val);
+    const trimmed = val.trim();
+    if (trimmed.length >= 2) {
+      const t = setTimeout(() => setDebouncedSearch(trimmed), 400);
+      return () => clearTimeout(t);
+    } else {
+      setDebouncedSearch('');
+    }
+  };
+
+  const selectOrder = (order: any) => {
+    setSelectedOrder(order);
+    const items: Record<number, { checked: boolean; qty: number; isDamaged: boolean }> = {};
+    const rawItems: any[] = Array.isArray(order.items) ? order.items : [];
+    rawItems.forEach((it: any, idx: number) => {
+      const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+      items[key] = { checked: false, qty: Math.max(1, it.quantity || 1), isDamaged: false };
+    });
+    setSelectedItems(items);
+  };
+
+  const orderItems: any[] = selectedOrder ? (Array.isArray(selectedOrder.items) ? selectedOrder.items : []) : [];
+
+  const selectedCount = Object.values(selectedItems).filter(v => v.checked).length;
+  const totalRefund = orderItems.reduce((sum, it, idx) => {
+    const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+    const sel = selectedItems[key];
+    if (!sel?.checked) return sum;
+    return sum + parseFloat(it.price || it.unitPrice || '0') * (sel.qty || 1);
+  }, 0);
+
+  const handleSubmit = async () => {
+    if (!selectedOrder) return;
+    const returnItems = orderItems
+      .map((it: any, idx: number) => {
+        const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+        const sel = selectedItems[key];
+        if (!sel?.checked) return null;
+        return { ...it, quantity: sel.qty, isDamaged: sel.isDamaged };
+      })
+      .filter(Boolean);
+
+    if (returnItems.length === 0) {
+      toast({ title: 'Select at least one item', variant: 'destructive' });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await apiRequest("POST", `/api/business/${selectedOrder.businessId}/pos-returns`, {
+        originalOrderId: selectedOrder.id,
+        items: returnItems,
+        reason: notes,
+        reasonCode,
+        resolutionType,
+        restockItems: true,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to process return');
+      }
+      toast({ title: 'Return processed successfully' });
+      onDone();
+      setSelectedOrder(null);
+      setOrderSearch('');
+      setDebouncedSearch('');
+    } catch (e: any) {
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <ArrowLeftRight className="w-4 h-4" />
+          Process New Return / Exchange
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!selectedOrder ? (
+          <>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <Input
+                className="pl-9"
+                placeholder="Search by order #, customer name, or email..."
+                value={orderSearch}
+                onChange={(e) => handleSearchChange(e.target.value)}
+              />
+            </div>
+            {isFetching && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Searching...</div>}
+            {orderResults && orderResults.length > 0 && (
+              <div className="border rounded divide-y max-h-64 overflow-y-auto">
+                {orderResults.map((o: any) => (
+                  <div key={o.id} className="p-3 hover:bg-muted/50 cursor-pointer" onClick={() => selectOrder(o)}>
+                    <div className="flex justify-between">
+                      <span className="font-medium text-sm">{o.orderNumber}</span>
+                      <span className="text-sm text-muted-foreground">${parseFloat(o.totalAmount || '0').toFixed(2)}</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      {o.businessName && <span>{o.businessName} · </span>}
+                      {o.customerName && <span>{o.customerName}</span>}
+                      {o.previousReturns > 0 && <span className="ml-2 text-orange-600">{o.previousReturns} prior return(s)</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {debouncedSearch.length >= 2 && orderResults && orderResults.length === 0 && !isFetching && (
+              <p className="text-sm text-muted-foreground text-center py-4">No orders found</p>
+            )}
+          </>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">{selectedOrder.orderNumber}</p>
+                <p className="text-sm text-muted-foreground">{selectedOrder.businessName} · {selectedOrder.customerName}</p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedOrder(null)}>Change order</Button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Select items to return:</p>
+              {orderItems.map((it: any, idx: number) => {
+                const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+                const sel = selectedItems[key] || { checked: false, qty: 1, isDamaged: false };
+                const maxQty = it.quantity || 1;
+                const prevReturned = (selectedOrder.previouslyReturnedItems || {})[
+                  it.menuItemId ? `menu_${it.menuItemId}` : it.productId ? `product_${it.productId}` : `name_${it.name}`
+                ] || 0;
+                const remaining = maxQty - prevReturned;
+                return (
+                  <div key={idx} className={`border rounded p-3 ${remaining <= 0 ? 'opacity-50' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={sel.checked}
+                        disabled={remaining <= 0}
+                        onChange={(e) => setSelectedItems(prev => ({ ...prev, [key]: { ...sel, checked: e.target.checked } }))}
+                        className="w-4 h-4"
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{it.name}</p>
+                        <p className="text-xs text-muted-foreground">${parseFloat(it.price || it.unitPrice || '0').toFixed(2)} ea · {remaining} of {maxQty} returnable</p>
+                      </div>
+                      {sel.checked && (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            className="w-16 h-8 text-sm"
+                            value={sel.qty}
+                            min={1}
+                            max={remaining}
+                            onChange={(e) => setSelectedItems(prev => ({ ...prev, [key]: { ...sel, qty: Math.min(remaining, Math.max(1, parseInt(e.target.value) || 1)) } }))}
+                          />
+                          <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sel.isDamaged}
+                              onChange={(e) => setSelectedItems(prev => ({ ...prev, [key]: { ...sel, isDamaged: e.target.checked } }))}
+                              className="w-3 h-3"
+                            />
+                            Damaged
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium mb-1 block">Reason</label>
+                <select
+                  className="w-full border rounded px-3 py-2 text-sm bg-background"
+                  value={reasonCode}
+                  onChange={(e) => setReasonCode(e.target.value)}
+                >
+                  {Object.entries(REASON_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Resolution</label>
+                <select
+                  className="w-full border rounded px-3 py-2 text-sm bg-background"
+                  value={resolutionType}
+                  onChange={(e) => setResolutionType(e.target.value as any)}
+                >
+                  {Object.entries(RESOLUTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium mb-1 block">Notes</label>
+              <Input placeholder="Optional notes..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+
+            {selectedCount > 0 && (
+              <div className="bg-muted/50 rounded p-3 text-sm">
+                <span>{selectedCount} item(s) selected · </span>
+                <span className="font-semibold">Refund: ${totalRefund.toFixed(2)}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setSelectedOrder(null)}>Cancel</Button>
+              <Button onClick={handleSubmit} disabled={selectedCount === 0 || isSubmitting}>
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RotateCcw className="w-4 h-4 mr-2" />}
+                Process Return
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ReturnsSection() {
   const [returnSearch, setReturnSearch] = useState("");
   const [selectedReturn, setSelectedReturn] = useState<any>(null);
+  const [showProcessPanel, setShowProcessPanel] = useState(false);
 
-  const { data: returnsData, isLoading } = useQuery<{ returns: any[]; total: number }>({
+  const { data: returnsData, isLoading, refetch } = useQuery<{ returns: any[]; total: number }>({
     queryKey: ['/api/admin/returns'],
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/admin/returns?limit=100");
@@ -185,19 +441,21 @@ function ReturnsSection() {
     );
   });
 
-  const reasonLabel: Record<string, string> = {
-    DEFECTIVE: 'Defective', WRONG_ITEM: 'Wrong Item', CHANGED_MIND: 'Changed Mind', OTHER: 'Other'
-  };
-  const resolutionLabel: Record<string, string> = {
-    WALLET: 'Wallet Refund', STORE_CREDIT: 'Store Credit', EXCHANGE: 'Exchange'
-  };
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <RotateCcw className="w-5 h-5" />
-        <h2 className="text-xl font-semibold">Returns & Exchanges</h2>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <RotateCcw className="w-5 h-5" />
+          <h2 className="text-xl font-semibold">Returns & Exchanges</h2>
+        </div>
+        <Button size="sm" variant={showProcessPanel ? "secondary" : "default"} onClick={() => setShowProcessPanel(p => !p)}>
+          <ArrowLeftRight className="w-4 h-4 mr-2" />
+          {showProcessPanel ? 'Hide' : 'Process Return'}
+        </Button>
       </div>
+
+      {showProcessPanel && <ProcessReturnPanel onDone={() => { setShowProcessPanel(false); refetch(); }} />}
+
       <div className="grid grid-cols-3 gap-4">
         <Card className="p-4">
           <p className="text-2xl font-bold">{returns.length}</p>
@@ -257,10 +515,10 @@ function ReturnsSection() {
                       <td className="p-3 font-medium text-sm">{ret.returnNumber}</td>
                       <td className="p-3 text-sm">#{ret.businessId}</td>
                       <td className="p-3 text-sm">#{ret.originalOrderId}</td>
-                      <td className="p-3 text-sm">{reasonLabel[ret.reasonCode || ''] || ret.reasonCode || '—'}</td>
+                      <td className="p-3 text-sm">{REASON_LABELS[ret.reasonCode || ''] || ret.reasonCode || '—'}</td>
                       <td className="p-3">
                         <Badge variant="outline" className="text-xs">
-                          {resolutionLabel[ret.resolutionType || ''] || ret.refundMethod || '—'}
+                          {RESOLUTION_LABELS[ret.resolutionType || ''] || ret.refundMethod || '—'}
                         </Badge>
                       </td>
                       <td className="p-3 font-semibold text-green-700">${parseFloat(ret.refundAmount || '0').toFixed(2)}</td>
@@ -290,8 +548,8 @@ function ReturnsSection() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 gap-4 text-sm">
-              <div><span className="text-muted-foreground">Reason Code:</span> <span className="font-medium">{reasonLabel[selectedReturn.reasonCode || ''] || selectedReturn.reasonCode}</span></div>
-              <div><span className="text-muted-foreground">Resolution:</span> <span className="font-medium">{resolutionLabel[selectedReturn.resolutionType || ''] || selectedReturn.refundMethod}</span></div>
+              <div><span className="text-muted-foreground">Reason Code:</span> <span className="font-medium">{REASON_LABELS[selectedReturn.reasonCode || ''] || selectedReturn.reasonCode}</span></div>
+              <div><span className="text-muted-foreground">Resolution:</span> <span className="font-medium">{RESOLUTION_LABELS[selectedReturn.resolutionType || ''] || selectedReturn.refundMethod}</span></div>
               <div><span className="text-muted-foreground">Refund Amount:</span> <span className="font-semibold">${parseFloat(selectedReturn.refundAmount || '0').toFixed(2)}</span></div>
               <div><span className="text-muted-foreground">Restock:</span> <span>{selectedReturn.restockItems ? 'Yes' : 'No'}</span></div>
               {selectedReturn.reason && <div className="col-span-2"><span className="text-muted-foreground">Notes:</span> {selectedReturn.reason}</div>}
@@ -300,7 +558,7 @@ function ReturnsSection() {
                 <div className="space-y-1">
                   {(Array.isArray(selectedReturn.items) ? selectedReturn.items : []).map((item: any, i: number) => (
                     <div key={i} className="flex justify-between text-sm border rounded px-3 py-1">
-                      <span>{item.name} × {item.quantity}</span>
+                      <span>{item.name} × {item.quantity}{item.isDamaged ? ' (damaged)' : ''}</span>
                       <span>${parseFloat(item.price || '0').toFixed(2)} ea</span>
                     </div>
                   ))}

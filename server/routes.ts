@@ -12001,11 +12001,13 @@ The poster must be print-ready and commercially polished. Do not include any spe
         name?: string;
         quantity: number;
         inventoryItemId?: number;
+        isDamaged?: boolean;
       }
 
       interface ValidatedReturnItem extends ReturnLineItem {
         price: string;
         refundAmount: string;
+        isDamaged: boolean;
       }
 
       const getItemKey = (item: OrderLineItem | ReturnLineItem): string => {
@@ -12111,6 +12113,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             price: unitPrice.toFixed(2),
             refundAmount: itemRefund.toFixed(2),
             inventoryItemId: originalItem.inventoryItemId || returnItem.inventoryItemId,
+            isDamaged: returnItem.isDamaged === true,
           });
 
           serverRefundAmount += itemRefund;
@@ -12196,10 +12199,40 @@ The poster must be print-ready and commercially polished. Do not include any spe
           });
         }
 
-        // Restock items only if not damaged
-        if (!isDamaged && restockItems !== false) {
+        // Create mini-order for EXCHANGE resolution
+        if (resolution === 'EXCHANGE' && exchangeItem && lockedOrder.user_id) {
+          const exchangeOrderNumber = `EXC-${Date.now()}-${Math.random().toString(36).substr(2,6).toUpperCase()}`;
+          const exchangeItemPrice = parseFloat(exchangeItem.price || '0');
+          const [exchangeOrder] = await tx.insert(newOrders).values({
+            userId: lockedOrder.user_id,
+            businessId,
+            orderNumber: exchangeOrderNumber,
+            status: 'COMPLETED' as any,
+            serviceType: 'PICKUP' as any,
+            totalAmount: exchangeItemPrice.toFixed(2),
+            subtotal: exchangeItemPrice.toFixed(2),
+            taxAmount: '0',
+            deliveryFee: '0',
+            transactionFee: '0',
+            tipAmount: '0',
+            paymentStatus: 'PAID' as any,
+            paymentMethod: 'exchange',
+            specialInstructions: `Exchange for return #${returnNumber}`,
+            items: [{ name: exchangeItem.name, quantity: 1, price: exchangeItemPrice.toFixed(2), inventoryItemId: exchangeItem.id }],
+          }).returning();
+          // Update the created return with the exchangeOrderId
+          if (exchangeOrder) {
+            await tx.update(posReturns)
+              .set({ exchangeOrderId: exchangeOrder.id })
+              .where(eq(posReturns.id, createdReturn.id));
+            (createdReturn as any).exchangeOrderId = exchangeOrder.id;
+          }
+        }
+
+        // Restock items per-item, skipping damaged items
+        if (restockItems !== false) {
           for (const item of validatedItems) {
-            if (item.inventoryItemId) {
+            if (item.inventoryItemId && !item.isDamaged) {
               const [invItem] = await tx.select().from(inventoryItems)
                 .where(and(
                   eq(inventoryItems.businessId, businessId),
@@ -12275,10 +12308,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const query = q.trim().toLowerCase();
       const recentOrders = await storage.getOrdersByBusinessId(businessId);
 
+      // Find user IDs matching customer name search
+      let customerMatchIds = new Set<number>();
+      if (query.length >= 2) {
+        const matchingUsers = await db.select({ id: users.id }).from(users)
+          .where(or(
+            ilike(users.username, `%${query}%`),
+            ilike(users.email, `%${query}%`)
+          )).limit(50);
+        matchingUsers.forEach(u => customerMatchIds.add(u.id));
+      }
+
       const matches = recentOrders.filter((o: any) => {
         const orderNum = String(o.orderNumber || '').toLowerCase();
         const userId2 = o.userId ? String(o.userId) : '';
-        return orderNum.includes(query) || userId2 === query || String(o.id) === query;
+        return orderNum.includes(query) || userId2 === query || String(o.id) === query ||
+          (o.userId && customerMatchIds.has(o.userId));
       }).slice(0, 20);
 
       // Enrich with previous return info
@@ -12325,6 +12370,68 @@ The poster must be print-ready and commercially polished. Do not include any spe
     } catch (error) {
       logRouteError('Error fetching store credits', error, req);
       res.status(500).json({ error: 'Failed to fetch store credits' });
+    }
+  });
+
+  // Admin/Support: global order lookup for return processing
+  app.get('/api/admin/orders/lookup', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req: any, res: any) => {
+    try {
+      const { q } = req.query;
+      if (!q || typeof q !== 'string' || q.trim().length < 2) {
+        return res.status(400).json({ error: 'Query must be at least 2 characters' });
+      }
+      const query = q.trim().toLowerCase();
+
+      // Find user IDs matching name or email
+      const matchingUsers = await db.select({ id: users.id }).from(users)
+        .where(or(
+          ilike(users.username, `%${query}%`),
+          ilike(users.email, `%${query}%`)
+        )).limit(30);
+      const customerIds = matchingUsers.map(u => u.id);
+
+      // Collect conditions: order number match, order ID match, or customer match
+      const isNumericQuery = /^\d+$/.test(query);
+      let orders: any[] = [];
+
+      if (isNumericQuery) {
+        const numVal = parseInt(query);
+        orders = await db.select().from(newOrders)
+          .where(or(
+            eq(newOrders.id, numVal),
+            sql`lower(${newOrders.orderNumber}) like ${'%' + query + '%'}`,
+            customerIds.length > 0 ? inArray(newOrders.userId, customerIds) : sql`false`
+          ))
+          .orderBy(desc(newOrders.createdAt)).limit(20);
+      } else {
+        orders = await db.select().from(newOrders)
+          .where(or(
+            sql`lower(${newOrders.orderNumber}) like ${'%' + query + '%'}`,
+            customerIds.length > 0 ? inArray(newOrders.userId, customerIds) : sql`false`
+          ))
+          .orderBy(desc(newOrders.createdAt)).limit(20);
+      }
+
+      // Enrich with business name and previous returns
+      const enriched = await Promise.all(orders.map(async (o) => {
+        const [biz] = await db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, o.businessId));
+        const [customer] = await db.select({ username: users.username, email: users.email }).from(users).where(eq(users.id, o.userId));
+        const prevReturns = await storage.getPosReturnsByOrderId(o.id);
+        const previouslyReturnedItems: Record<string, number> = {};
+        for (const pr of prevReturns) {
+          const prItems: any[] = Array.isArray(pr.items) ? pr.items : [];
+          for (const pi of prItems) {
+            const key = pi.menuItemId ? `menu_${pi.menuItemId}` : pi.productId ? `product_${pi.productId}` : `name_${pi.name}`;
+            previouslyReturnedItems[key] = (previouslyReturnedItems[key] || 0) + (pi.quantity || 1);
+          }
+        }
+        return { ...o, businessName: biz?.name || null, customerName: customer?.username || null, customerEmail: customer?.email || null, previousReturns: prevReturns.length, previouslyReturnedItems };
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error looking up orders for admin return', error, req);
+      res.status(500).json({ error: 'Failed to look up orders' });
     }
   });
 
