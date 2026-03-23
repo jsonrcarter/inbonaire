@@ -1,5 +1,11 @@
 import { logger } from './logger';
 import { objectStorageClient } from './replit_integrations/object_storage/objectStorage';
+import path from 'path';
+import fs from 'fs';
+
+const LOCAL_UPLOAD_DIR = path.join(process.cwd(), '.uploads');
+
+let useLocalFallback = false;
 
 function getPrivateObjectDir(): string {
   const dir = process.env.PRIVATE_OBJECT_DIR || "";
@@ -32,10 +38,19 @@ function parseObjectPath(path: string): {
   };
 }
 
+function ensureLocalDir(filePath: string): void {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
 export async function validateObjectStorageConfig(): Promise<void> {
   const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
   if (!privateDir) {
-    logger.warn("[ObjectStorage] PRIVATE_OBJECT_DIR is not set — file uploads will fail");
+    logger.warn("[ObjectStorage] PRIVATE_OBJECT_DIR is not set — using local filesystem for uploads");
+    useLocalFallback = true;
+    ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
     return;
   }
 
@@ -45,20 +60,16 @@ export async function validateObjectStorageConfig(): Promise<void> {
   logger.info(`[ObjectStorage] PRIVATE_OBJECT_DIR: ${privateDir}`);
   logger.info(`[ObjectStorage] PUBLIC_OBJECT_SEARCH_PATHS: ${publicPaths}`);
 
-  if (publicPaths && !publicPaths.includes(bucketName)) {
-    logger.error(`[ObjectStorage] Bucket mismatch! PRIVATE_OBJECT_DIR uses bucket "${bucketName}" but PUBLIC_OBJECT_SEARCH_PATHS does not reference it. Uploads may fail.`);
-  }
-
   try {
     const bucket = objectStorageClient.bucket(bucketName);
-    const [exists] = await bucket.exists();
-    if (exists) {
-      logger.info(`[ObjectStorage] GCS client verified OK for bucket "${bucketName}"`);
-    } else {
-      logger.warn(`[ObjectStorage] Bucket "${bucketName}" does not exist or is not accessible`);
-    }
+    const testFile = bucket.file('.private/uploads/.health-check');
+    await testFile.save(Buffer.from('ok'), { resumable: false });
+    await testFile.delete({ ignoreNotFound: true });
+    logger.info(`[ObjectStorage] GCS upload verified OK for bucket "${bucketName}"`);
   } catch (error: any) {
-    logger.warn(`[ObjectStorage] GCS client check returned: ${error.message}`);
+    logger.warn(`[ObjectStorage] GCS upload test failed: ${error.message} — using local filesystem fallback`);
+    useLocalFallback = true;
+    ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
   }
 }
 
@@ -68,9 +79,23 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
     return;
   }
 
+  const relPath = servedPath.slice(prefix.length);
+
+  if (useLocalFallback) {
+    try {
+      const localPath = path.join(LOCAL_UPLOAD_DIR, 'uploads', relPath);
+      if (fs.existsSync(localPath)) {
+        fs.unlinkSync(localPath);
+        logger.info(`[LocalStorage] Deleted file: ${relPath}`);
+      }
+    } catch (error: any) {
+      logger.warn(`[LocalStorage] Failed to delete file: ${servedPath}`, error?.message);
+    }
+    return;
+  }
+
   try {
     const privateObjectDir = getPrivateObjectDir();
-    const relPath = servedPath.slice(prefix.length);
     const fullPath = `${privateObjectDir}/uploads/${relPath}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
 
@@ -84,9 +109,21 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
 };
 
 export const uploadFile = async (filePath: string, buffer: Buffer, contentType?: string): Promise<string> => {
+  if (useLocalFallback) {
+    try {
+      const localPath = path.join(LOCAL_UPLOAD_DIR, 'uploads', filePath);
+      ensureLocalDir(localPath);
+      fs.writeFileSync(localPath, buffer);
+      logger.info(`[LocalStorage] File saved: ${filePath} (${buffer.length} bytes)`);
+      return `/objects/uploads/${filePath}`;
+    } catch (error: any) {
+      logger.error(`[LocalStorage] Error saving file ${filePath}: ${error.message}`);
+      throw new Error(`File upload failed: ${error.message}`);
+    }
+  }
+
   try {
     const privateObjectDir = getPrivateObjectDir();
-
     const fullPath = `${privateObjectDir}/uploads/${filePath}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
 
@@ -99,10 +136,23 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
     });
 
     logger.info(`File uploaded to Replit Storage: ${filePath}`);
-
     return `/objects/uploads/${filePath}`;
   } catch (error: any) {
     logger.error(`Error uploading file to ${filePath}: ${error.message}`);
     throw new Error(`File upload failed: ${error.message}`);
   }
 };
+
+export function getLocalFilePath(objectPath: string): string | null {
+  if (!useLocalFallback) return null;
+  const prefix = '/objects/';
+  if (!objectPath.startsWith(prefix)) return null;
+  const relPath = objectPath.slice(prefix.length);
+  const localPath = path.join(LOCAL_UPLOAD_DIR, relPath);
+  if (fs.existsSync(localPath)) return localPath;
+  return null;
+}
+
+export function isUsingLocalFallback(): boolean {
+  return useLocalFallback;
+}
