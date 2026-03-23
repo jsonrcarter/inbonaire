@@ -3028,8 +3028,10 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Business not found" });
       }
 
-      // Verify ownership
-      if (business.ownerId !== req.user!.id) {
+      // Verify ownership: check ownerId, businessAccount association, or admin role
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isAdmin && business.ownerId !== req.user!.id && (!businessAccount || businessAccount.businessId !== id)) {
         return res.status(403).json({ message: "Not authorized to update this business" });
       }
 
@@ -8669,9 +8671,25 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+
+      let parsedDuration = req.body.duration;
+      if (typeof parsedDuration === 'string') {
+        parsedDuration = parseInt(parsedDuration.replace(/[^0-9]/g, ''), 10);
+      }
+      if (typeof parsedDuration !== 'number' || isNaN(parsedDuration) || parsedDuration <= 0) {
+        return res.status(400).json({ message: "Duration must be a positive number (in minutes)" });
+      }
+
+      let parsedPrice = req.body.price;
+      if (typeof parsedPrice === 'string') {
+        parsedPrice = parsedPrice.replace(/[^0-9.]/g, '');
+      }
+
       const serviceData = {
         ...req.body,
-        businessId
+        businessId,
+        duration: parsedDuration,
+        price: parsedPrice !== undefined && parsedPrice !== '' ? String(parsedPrice) : undefined,
       };
       
       const service = await storage.createBusinessService(serviceData);
@@ -8691,7 +8709,21 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-      const updated = await storage.updateBusinessService(id, req.body);
+
+      const updateData = { ...req.body };
+      if (updateData.duration !== undefined) {
+        if (typeof updateData.duration === 'string') {
+          updateData.duration = parseInt(updateData.duration.replace(/[^0-9]/g, ''), 10);
+        }
+        if (typeof updateData.duration !== 'number' || isNaN(updateData.duration) || updateData.duration <= 0) {
+          return res.status(400).json({ message: "Duration must be a positive number (in minutes)" });
+        }
+      }
+      if (updateData.price !== undefined && typeof updateData.price === 'string') {
+        updateData.price = updateData.price.replace(/[^0-9.]/g, '');
+      }
+
+      const updated = await storage.updateBusinessService(id, updateData);
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating service', error, req);

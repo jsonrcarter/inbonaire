@@ -45,6 +45,15 @@ function ensureLocalDir(filePath: string): void {
   }
 }
 
+function validateLocalPath(filePath: string): string {
+  const uploadsRoot = path.resolve(LOCAL_UPLOAD_DIR, 'uploads');
+  const resolved = path.resolve(LOCAL_UPLOAD_DIR, 'uploads', filePath);
+  if (!resolved.startsWith(uploadsRoot + path.sep) && resolved !== uploadsRoot) {
+    throw new Error('Invalid file path: path traversal detected');
+  }
+  return resolved;
+}
+
 export async function validateObjectStorageConfig(): Promise<void> {
   const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
   if (!privateDir) {
@@ -83,7 +92,7 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
 
   if (useLocalFallback) {
     try {
-      const localPath = path.join(LOCAL_UPLOAD_DIR, 'uploads', relPath);
+      const localPath = validateLocalPath(relPath);
       if (fs.existsSync(localPath)) {
         fs.unlinkSync(localPath);
         logger.info(`[LocalStorage] Deleted file: ${relPath}`);
@@ -111,7 +120,7 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
 export const uploadFile = async (filePath: string, buffer: Buffer, contentType?: string): Promise<string> => {
   if (useLocalFallback) {
     try {
-      const localPath = path.join(LOCAL_UPLOAD_DIR, 'uploads', filePath);
+      const localPath = validateLocalPath(filePath);
       ensureLocalDir(localPath);
       fs.writeFileSync(localPath, buffer);
       logger.info(`[LocalStorage] File saved: ${filePath} (${buffer.length} bytes)`);
@@ -138,8 +147,18 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
     logger.info(`File uploaded to Replit Storage: ${filePath}`);
     return `/objects/uploads/${filePath}`;
   } catch (error: any) {
-    logger.error(`Error uploading file to ${filePath}: ${error.message}`);
-    throw new Error(`File upload failed: ${error.message}`);
+    logger.warn(`[ObjectStorage] GCS upload failed at runtime for ${filePath}: ${error.message} — falling back to local storage`);
+    useLocalFallback = true;
+    try {
+      const localPath = validateLocalPath(filePath);
+      ensureLocalDir(localPath);
+      fs.writeFileSync(localPath, buffer);
+      logger.info(`[LocalStorage] File saved (runtime fallback): ${filePath} (${buffer.length} bytes)`);
+      return `/objects/uploads/${filePath}`;
+    } catch (localError: any) {
+      logger.error(`[LocalStorage] Runtime fallback also failed for ${filePath}: ${localError.message}`);
+      throw new Error(`File upload failed: ${error.message}`);
+    }
   }
 };
 
@@ -148,8 +167,12 @@ export function getLocalFilePath(objectPath: string): string | null {
   const prefix = '/objects/';
   if (!objectPath.startsWith(prefix)) return null;
   const relPath = objectPath.slice(prefix.length);
-  const localPath = path.join(LOCAL_UPLOAD_DIR, relPath);
-  if (fs.existsSync(localPath)) return localPath;
+  try {
+    const uploadsRoot = path.resolve(LOCAL_UPLOAD_DIR);
+    const localPath = path.resolve(LOCAL_UPLOAD_DIR, relPath);
+    if (!localPath.startsWith(uploadsRoot + path.sep) && localPath !== uploadsRoot) return null;
+    if (fs.existsSync(localPath)) return localPath;
+  } catch {}
   return null;
 }
 
