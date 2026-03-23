@@ -133,8 +133,8 @@ const USE_CASE_MAP: UseCaseConfig[] = [
   { value: "Deal/Special Offer Card Image", label: "Deal/Offer Card Image", description: "Image for deal & special offer cards", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Tag, group: "use-case" },
   { value: "Event Card Image", label: "Event Card Image", description: "Square image for event listings", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Calendar, group: "use-case" },
   { value: "Happy Hour Card Image", label: "Happy Hour Card Image", description: "Wide image for happy hour cards", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Beer, group: "use-case" },
-  { value: "Happy Hour Detail Image", label: "Happy Hour Detail Image", description: "Square image for happy hour details", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Beer, group: "use-case" },
-  { value: "Tour/Attraction Image", label: "Tour/Attraction Image", description: "Wide image for tours & attractions", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Map, group: "use-case" },
+  { value: "Happy Hour Detail Image", label: "Happy Hour Detail Image", description: "Wide image for happy hour detail popup", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Beer, group: "use-case" },
+  { value: "Tour/Attraction Image", label: "Tour/Attraction Image", description: "Square thumbnail for tours & attractions", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Map, group: "use-case" },
   { value: "Banner/Cover Image", label: "Banner/Cover Image", description: "Wide banner or cover image", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: PanelTop, group: "use-case" },
   { value: "Product/Menu Item Image", label: "Product/Menu Item Image", description: "Square image for products or menu items", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Package, group: "use-case" },
   { value: "Event Poster (Print)", label: "Event Poster (Print)", description: "Tall portrait poster for print or sharing", size: "1024x1792", orientation: "portrait", aspectLabel: "Portrait", icon: Ticket, group: "use-case" },
@@ -895,32 +895,24 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     </p>
                   </div>
                   <div className="flex justify-center">
-                    {selectedUseCase && (selectedUseCase.value.includes("Deal") || selectedUseCase.value.includes("Offer")) ? (
-                      <DealCardPreview
-                        imageUrl={generatedImageUrl}
-                        title={formValues.title}
-                        description={formValues.promoText}
-                        discount={postDiscount}
-                        originalPrice={postOriginalPrice}
-                        dealPrice={postDealPrice}
-                        businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
-                        businessLogo={businessAccount?.logo}
-                        colorTheme={postColorTheme}
-                      />
-                    ) : (
-                      <UseCaseFramePreview
-                        imageUrl={generatedImageUrl}
-                        title={formValues.title}
-                        businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
-                        useCase={selectedUseCase}
-                      />
-                    )}
+                    <CardPreviewRouter
+                      imageUrl={generatedImageUrl}
+                      title={formValues.title}
+                      description={formValues.promoText}
+                      discount={postDiscount}
+                      originalPrice={postOriginalPrice}
+                      dealPrice={postDealPrice}
+                      businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
+                      businessLogo={businessAccount?.logo}
+                      colorTheme={postColorTheme}
+                      useCase={selectedUseCase}
+                    />
                   </div>
                 </TabsContent>
 
                 <TabsContent value="popup">
                   <div className="flex justify-center">
-                    <p className="text-xs text-muted-foreground mb-3 text-center">This is the detail view customers see when they tap on your offer</p>
+                    <p className="text-xs text-muted-foreground mb-3 text-center">This is the detail view customers see when they tap on your {selectedUseCase?.label?.toLowerCase() || "item"}</p>
                   </div>
                   <DetailPopupPreview
                     imageUrl={generatedImageUrl}
@@ -932,6 +924,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                     businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
                     colorTheme={postColorTheme}
                     businessType={businessType}
+                    useCase={selectedUseCase?.value || ""}
                   />
                 </TabsContent>
               </Tabs>
@@ -1062,17 +1055,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
   );
 }
 
-function DealCardPreview({
-  imageUrl,
-  title,
-  description,
-  discount,
-  originalPrice,
-  dealPrice,
-  businessName,
-  businessLogo,
-  colorTheme,
-}: {
+interface CardPreviewProps {
   imageUrl: string | null;
   title: string;
   description: string;
@@ -1082,7 +1065,46 @@ function DealCardPreview({
   businessName: string;
   businessLogo?: string;
   colorTheme: string;
-}) {
+  useCase: UseCaseConfig | null;
+}
+
+function CardPreviewRouter(props: CardPreviewProps) {
+  const ucValue = props.useCase?.value || "";
+
+  if (ucValue.includes("Deal") || ucValue.includes("Offer")) {
+    return <DealCardPreview {...props} />;
+  }
+  if (ucValue === "Happy Hour Card Image") {
+    return <HappyHourCardPreview {...props} />;
+  }
+  if (ucValue === "Happy Hour Detail Image") {
+    return <HappyHourDetailPreview {...props} />;
+  }
+  if (ucValue === "Event Card Image") {
+    return <EventCardPreview {...props} />;
+  }
+  if (ucValue === "Tour/Attraction Image") {
+    return <TourCardPreview {...props} />;
+  }
+  if (ucValue === "Business Card Image") {
+    return <BusinessCardPreview {...props} />;
+  }
+  if (ucValue === "Product/Menu Item Image") {
+    return <ProductCardPreview {...props} />;
+  }
+  if (ucValue === "Banner/Cover Image" || ucValue === "Ad Banner") {
+    return <BannerPreview {...props} />;
+  }
+  if (ucValue === "Event Poster (Print)" || ucValue === "Event Poster" || ucValue === "Happy Hours Club Poster") {
+    return <EventPosterPreview {...props} />;
+  }
+  if (ucValue === "Menu Item Promotion" || ucValue === "Product Promotion" || ucValue === "Service Promotion") {
+    return <ProductCardPreview {...props} />;
+  }
+  return <GenericFramePreview {...props} />;
+}
+
+function DealCardPreview({ imageUrl, title, description, discount, originalPrice, dealPrice, businessName, businessLogo, colorTheme }: CardPreviewProps) {
   const themeGradients: Record<string, string> = {
     'purple': 'from-violet-500 via-purple-500 to-fuchsia-500',
     'blue': 'from-cyan-500 via-blue-500 to-indigo-500',
@@ -1091,12 +1113,11 @@ function DealCardPreview({
     'orange': 'from-amber-400 via-orange-500 to-red-500',
   };
   const gradientClass = themeGradients[colorTheme] || gradientVariants[0];
-
   const origPrice = originalPrice ? parseFloat(originalPrice) : 0;
   const dPrice = dealPrice ? parseFloat(dealPrice) : 0;
 
   return (
-    <div className="rounded-xl overflow-hidden border-0 shadow-md w-[280px] bg-card">
+    <div className="rounded-xl overflow-hidden border-0 shadow-md w-full max-w-sm bg-card">
       <div className={cn("relative h-32 bg-gradient-to-br", gradientClass)}>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(0,0,0,0.2),transparent_50%)]" />
@@ -1122,34 +1143,276 @@ function DealCardPreview({
       <div className="p-3">
         <div className="flex items-center gap-2 mb-2">
           {businessLogo ? (
-            <img src={businessLogo} alt={businessName} className="w-7 h-7 rounded-full object-cover border-2 border-border shadow-sm flex-shrink-0" />
+            <img src={businessLogo} alt={businessName} className="w-6 h-6 rounded-full object-cover border border-border flex-shrink-0" />
           ) : (
-            <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border-2 border-border shadow-sm flex-shrink-0">
+            <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border border-border flex-shrink-0">
               {businessName.charAt(0)}
             </div>
           )}
-          <span className="text-sm font-semibold text-card-foreground truncate">{businessName}</span>
+          <span className="text-sm font-medium text-card-foreground truncate">{businessName}</span>
         </div>
-        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Your Offer Title"}</h4>
+        <h4 className="font-bold text-base text-card-foreground line-clamp-1">{title || "Your Offer Title"}</h4>
         {description && (
-          <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{description}</p>
+          <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{description}</p>
         )}
         {(origPrice > 0 || dPrice > 0) && (
-          <div className="flex items-center justify-between mt-2 py-1.5 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg">
-            <div className="flex items-baseline gap-1.5">
-              {dPrice > 0 && (
-                <span className="text-lg font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-                  ${dPrice.toFixed(2)}
-                </span>
-              )}
-              {origPrice > 0 && (
-                <span className="text-xs text-muted-foreground line-through">
-                  ${origPrice.toFixed(2)}
-                </span>
-              )}
-            </div>
+          <div className="flex items-center gap-2 mt-2">
+            {origPrice > 0 && (
+              <span className="text-xs text-muted-foreground line-through">${origPrice.toFixed(2)}</span>
+            )}
+            {dPrice > 0 && (
+              <span className="font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent">
+                ${dPrice.toFixed(2)}
+              </span>
+            )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function HappyHourCardPreview({ imageUrl, title, description, discount, businessName }: CardPreviewProps) {
+  return (
+    <div className="rounded-xl overflow-hidden shadow-md w-full max-w-sm bg-card border hover:shadow-lg transition-all">
+      <div className="p-0">
+        <div className="relative">
+          <div className="h-32 relative overflow-hidden">
+            {imageUrl ? (
+              <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-amber-400 via-orange-400 to-red-400 flex items-center justify-center">
+                <Beer className="h-12 w-12 text-white/60" />
+              </div>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/20" />
+          </div>
+          <div className="p-4">
+            <div className="flex justify-between items-start mb-2">
+              <div className="flex-1">
+                <h3 className="font-semibold text-sm mb-1">{title || "Happy Hour Special"}</h3>
+                <p className="text-xs text-muted-foreground mb-1">{businessName}</p>
+                {description && <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>}
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <Badge className="text-xs bg-amber-500 text-white border-none">Happy Hour</Badge>
+                {discount && (
+                  <Badge variant="secondary" className="text-xs bg-green-500 text-white border-none">{discount}</Badge>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Clock className="h-3 w-3" />
+              <span>4:00 PM – 7:00 PM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HappyHourDetailPreview({ imageUrl, title, description, discount, businessName }: CardPreviewProps) {
+  return (
+    <div className="max-w-md w-full rounded-lg border overflow-hidden bg-card shadow-lg">
+      <div className="flex flex-col md:flex-row gap-0">
+        <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 overflow-hidden">
+          {imageUrl ? (
+            <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-amber-400 via-orange-400 to-red-400 flex items-center justify-center min-h-[200px]">
+              <Beer className="h-16 w-16 text-white/60" />
+            </div>
+          )}
+          <div className="absolute top-3 left-3">
+            <Badge className="text-sm px-3 py-1 bg-amber-500 text-white border-none">Happy Hour</Badge>
+          </div>
+          {discount && (
+            <div className="absolute top-3 right-3">
+              <Badge variant="secondary" className="text-sm px-3 py-1 bg-green-500 text-white border-none">{discount}</Badge>
+            </div>
+          )}
+        </div>
+        <div className="p-4 flex-1">
+          <h3 className="font-bold text-lg mb-2">{title || "Happy Hour Special"}</h3>
+          <div className="text-foreground font-medium text-sm">{businessName}</div>
+          {description && <p className="text-muted-foreground text-sm mt-2">{description}</p>}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-3">
+            <Clock className="h-4 w-4" />
+            <span>4:00 PM – 7:00 PM daily</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EventCardPreview({ imageUrl, title, businessName }: CardPreviewProps) {
+  return (
+    <div className="rounded-xl overflow-hidden shadow-md w-[280px] bg-card border">
+      <div className="flex">
+        <div className="relative w-2/5 overflow-hidden">
+          {imageUrl ? (
+            <img src={imageUrl} alt={title} className="w-full object-cover aspect-square" />
+          ) : (
+            <div className="w-full aspect-square bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500" />
+          )}
+          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-card to-transparent" />
+        </div>
+        <div className="flex-1 p-3 flex flex-col justify-between">
+          <div>
+            <h3 className="font-bold text-sm line-clamp-2">{title || "Event Name"}</h3>
+            <p className="text-xs text-muted-foreground mt-1">{businessName}</p>
+          </div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
+            <Calendar className="h-3 w-3" />
+            <span>Sat, Mar 28</span>
+          </div>
+          <Badge variant="secondary" className="mt-2 text-[10px] w-fit">Event</Badge>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TourCardPreview({ imageUrl, title, businessName }: CardPreviewProps) {
+  return (
+    <div className="flex items-center gap-4 p-3 rounded-xl border bg-card shadow-sm w-full max-w-sm">
+      <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 bg-muted">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-24 h-24 object-cover rounded-lg" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-teal-400 to-cyan-500 flex items-center justify-center">
+            <Map className="h-8 w-8 text-white/60" />
+          </div>
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <h4 className="font-bold text-sm line-clamp-1">{title || "Tour / Attraction"}</h4>
+        <p className="text-xs text-muted-foreground mt-0.5">{businessName}</p>
+        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+          <Map className="h-3 w-3" />
+          <span>Bonaire</span>
+        </div>
+        <Badge variant="secondary" className="mt-2 text-[10px]">Tour</Badge>
+      </div>
+    </div>
+  );
+}
+
+function BusinessCardPreview({ imageUrl, title, businessName }: CardPreviewProps) {
+  return (
+    <div className="rounded-xl overflow-hidden shadow-md w-full max-w-sm bg-card border">
+      <div className="relative h-48 overflow-hidden bg-muted rounded-t-xl">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center">
+            <CreditCard className="h-12 w-12 text-white/60" />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <h4 className="font-bold text-base text-card-foreground line-clamp-1">{title || businessName}</h4>
+        <p className="text-xs text-muted-foreground mt-0.5">{businessName}</p>
+        <div className="flex items-center gap-2 mt-2">
+          <Badge variant="secondary" className="text-[10px]">Open Now</Badge>
+          <span className="text-xs text-muted-foreground">★ 4.8</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductCardPreview({ imageUrl, title, description, dealPrice }: CardPreviewProps) {
+  const dPrice = dealPrice ? parseFloat(dealPrice) : 0;
+  return (
+    <div className="rounded-xl overflow-hidden shadow-md w-[220px] bg-card border">
+      <div className="relative w-full aspect-square overflow-hidden bg-muted">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center">
+            <Package className="h-10 w-10 text-white/60" />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Product Name"}</h4>
+        {description && <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{description}</p>}
+        {dPrice > 0 && (
+          <p className="font-bold text-sm text-green-600 mt-1">${dPrice.toFixed(2)}</p>
+        )}
+        <Button size="sm" className="w-full mt-2 h-8 text-xs" disabled>
+          <ShoppingCart className="w-3 h-3 mr-1" /> Add to Cart
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BannerPreview({ imageUrl, title, businessName }: CardPreviewProps) {
+  return (
+    <div className="w-full max-w-xl rounded-xl overflow-hidden shadow-md border bg-card">
+      <div className="relative h-44 overflow-hidden bg-muted">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-r from-violet-500 via-purple-500 to-pink-500 flex items-center justify-center">
+            <PanelTop className="h-12 w-12 text-white/60" />
+          </div>
+        )}
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4 pt-8">
+          <h3 className="text-white font-bold text-lg drop-shadow-md">{title || "Banner Title"}</h3>
+          <p className="text-white/80 text-sm drop-shadow-md">{businessName}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EventPosterPreview({ imageUrl, title, businessName }: CardPreviewProps) {
+  return (
+    <div className="w-[220px] rounded-xl overflow-hidden shadow-lg border bg-card">
+      <div className="relative h-[385px] overflow-hidden bg-muted">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-b from-purple-500 via-pink-500 to-orange-400 flex items-center justify-center">
+            <Ticket className="h-12 w-12 text-white/60" />
+          </div>
+        )}
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-10">
+          <h3 className="text-white font-bold text-sm drop-shadow-md line-clamp-2">{title || "Event Poster"}</h3>
+          <p className="text-white/80 text-xs drop-shadow-md mt-1">{businessName}</p>
+        </div>
+      </div>
+      <div className="p-2 text-center">
+        <Badge variant="outline" className="text-[10px]">Print / Share</Badge>
+      </div>
+    </div>
+  );
+}
+
+function GenericFramePreview({ imageUrl, title, businessName, useCase }: CardPreviewProps) {
+  if (!useCase) return null;
+  return (
+    <div className="rounded-xl overflow-hidden border shadow-md bg-card w-full max-w-sm">
+      <div className="relative overflow-hidden bg-muted h-40">
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <Sparkles className="w-8 h-8 text-muted-foreground animate-pulse" />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Your Title"}</h4>
+        <p className="text-xs text-muted-foreground mt-0.5">{businessName}</p>
+        <Badge variant="secondary" className="mt-2 text-[10px]">
+          {useCase.label}
+        </Badge>
       </div>
     </div>
   );
@@ -1165,6 +1428,7 @@ function DetailPopupPreview({
   businessName,
   colorTheme,
   businessType,
+  useCase,
 }: {
   imageUrl: string | null;
   title: string;
@@ -1175,7 +1439,100 @@ function DetailPopupPreview({
   businessName: string;
   colorTheme: string;
   businessType: string;
+  useCase: string;
 }) {
+  if (useCase === "Happy Hour Card Image" || useCase === "Happy Hour Detail Image") {
+    return (
+      <div className="max-w-md w-full rounded-lg border overflow-hidden bg-card shadow-lg">
+        <div className="flex flex-col md:flex-row gap-0">
+          <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 overflow-hidden">
+            {imageUrl ? (
+              <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-amber-400 via-orange-400 to-red-400 flex items-center justify-center min-h-[200px]">
+                <Beer className="h-16 w-16 text-white/60" />
+              </div>
+            )}
+            <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-card to-transparent pointer-events-none" />
+            <div className="absolute top-3 left-3">
+              <Badge className="text-sm px-3 py-1 bg-amber-500 text-white border-none">Happy Hour</Badge>
+            </div>
+            {discount && (
+              <div className="absolute top-3 right-3">
+                <Badge variant="secondary" className="text-sm px-3 py-1 bg-green-500 text-white border-none">{discount}</Badge>
+              </div>
+            )}
+          </div>
+          <div className="p-4 flex-1 space-y-3">
+            <h3 className="font-bold text-lg">{title || "Happy Hour Special"}</h3>
+            <div className="text-foreground font-medium text-sm">{businessName}</div>
+            {description && <p className="text-muted-foreground text-sm">{description}</p>}
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Clock className="h-4 w-4" />
+              <span>4:00 PM – 7:00 PM daily</span>
+            </div>
+            <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-white" disabled>
+              <Beer className="w-4 h-4 mr-2" /> View Menu
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (useCase === "Event Card Image") {
+    return (
+      <div className="max-w-md w-full rounded-lg border overflow-hidden bg-card shadow-lg">
+        {imageUrl && (
+          <div className="relative">
+            <img src={imageUrl} alt={title} className="w-full h-[300px] object-cover" />
+            <div className="absolute top-3 left-3">
+              <Badge className="text-sm px-3 py-1 bg-primary text-white border-none">Event</Badge>
+            </div>
+          </div>
+        )}
+        <div className="p-4 space-y-3">
+          <h2 className="text-xl font-bold">{title || "Event Name"}</h2>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Store className="w-4 h-4" />
+            <span>{businessName}</span>
+          </div>
+          {description && <p className="text-foreground text-sm">{description}</p>}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Calendar className="h-4 w-4" />
+            <span>Saturday, March 28, 2026</span>
+          </div>
+          <Button className="w-full" disabled>
+            <Ticket className="w-4 h-4 mr-2" /> Get Tickets
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (useCase === "Tour/Attraction Image") {
+    return (
+      <div className="max-w-md w-full rounded-lg border overflow-hidden bg-card shadow-lg">
+        {imageUrl && (
+          <div className="relative">
+            <img src={imageUrl} alt={title} className="w-full h-[250px] object-cover" />
+          </div>
+        )}
+        <div className="p-4 space-y-3">
+          <h2 className="text-xl font-bold">{title || "Tour / Attraction"}</h2>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Map className="w-4 h-4" />
+            <span>Bonaire</span>
+          </div>
+          {description && <p className="text-foreground text-sm">{description}</p>}
+          <Button className="w-full" disabled>
+            <Map className="w-4 h-4 mr-2" /> Book Tour
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string; button: string }> = {
     pink: { gradient: "from-pink-50 to-rose-50 dark:from-pink-950 dark:to-rose-950", border: "border-pink-200 dark:border-pink-800", badge: "bg-pink-100 text-pink-700", text: "text-pink-700 dark:text-pink-300", button: "bg-pink-600 hover:bg-pink-700" },
     blue: { gradient: "from-blue-50 to-cyan-50 dark:from-blue-950 dark:to-cyan-950", border: "border-blue-200 dark:border-blue-800", badge: "bg-blue-100 text-blue-700", text: "text-blue-700 dark:text-blue-300", button: "bg-blue-600 hover:bg-blue-700" },
@@ -1264,54 +1621,6 @@ function SelectedUseCaseIndicator({ useCase, centered }: { useCase: UseCaseConfi
     )}>
       <OrientIcon className="h-4 w-4 shrink-0" />
       <span>{useCase.description} — <strong>{useCase.size.replace("x", "×")}</strong> ({useCase.aspectLabel})</span>
-    </div>
-  );
-}
-
-function UseCaseFramePreview({
-  imageUrl,
-  title,
-  businessName,
-  useCase,
-}: {
-  imageUrl: string | null;
-  title: string;
-  businessName: string;
-  useCase: UseCaseConfig | null;
-}) {
-  if (!useCase) return null;
-
-  const frameConfigs: Record<string, { width: string; imageHeight: string }> = {
-    "Business Card Image": { width: "w-[320px]", imageHeight: "h-48" },
-    "Event Card Image": { width: "w-[240px]", imageHeight: "h-[240px]" },
-    "Happy Hour Card Image": { width: "w-[300px]", imageHeight: "h-32" },
-    "Happy Hour Detail Image": { width: "w-[280px]", imageHeight: "h-[280px]" },
-    "Tour/Attraction Image": { width: "w-[320px]", imageHeight: "h-24" },
-    "Banner/Cover Image": { width: "w-full max-w-lg", imageHeight: "h-40" },
-    "Product/Menu Item Image": { width: "w-[220px]", imageHeight: "h-[220px]" },
-    "Event Poster (Print)": { width: "w-[220px]", imageHeight: "h-[385px]" },
-  };
-
-  const frame = frameConfigs[useCase.value] || { width: "w-[280px]", imageHeight: "h-40" };
-
-  return (
-    <div className={cn("rounded-xl overflow-hidden border shadow-md bg-card", frame.width)}>
-      <div className={cn("relative overflow-hidden bg-muted", frame.imageHeight)}>
-        {imageUrl ? (
-          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Sparkles className="w-8 h-8 text-muted-foreground animate-pulse" />
-          </div>
-        )}
-      </div>
-      <div className="p-3">
-        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Your Title"}</h4>
-        <p className="text-xs text-muted-foreground mt-0.5">{businessName}</p>
-        <Badge variant="secondary" className="mt-2 text-[10px]">
-          {useCase.label}
-        </Badge>
-      </div>
     </div>
   );
 }
