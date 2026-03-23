@@ -12182,7 +12182,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
           returnNumber,
           items: validatedItems,
           reason: reason || '',
-          reasonCode: (['DEFECTIVE','WRONG_ITEM','CHANGED_MIND','OTHER'].includes(reasonCode) ? reasonCode : 'OTHER') as any,
+          reasonCode: (['DEFECTIVE','WRONG_ITEM','CHANGED_MIND','OTHER'].includes(reasonCode) ? reasonCode : 'OTHER') as 'DEFECTIVE' | 'WRONG_ITEM' | 'CHANGED_MIND' | 'OTHER',
           refundAmount: computedRefund.toFixed(2),
           refundMethod: resolution === 'WALLET' ? 'wallet' : resolution === 'STORE_CREDIT' ? 'store_credit' : 'exchange',
           resolutionType: resolution,
@@ -12230,15 +12230,15 @@ The poster must be print-ready and commercially polished. Do not include any spe
             userId: lockedOrder.user_id,
             businessId,
             orderNumber: exchangeOrderNumber,
-            status: 'COMPLETED' as any,
-            serviceType: 'PICKUP' as any,
+            status: 'COMPLETED' as 'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED' | 'DELIVERED' | 'PICKED_UP',
+            serviceType: 'PICKUP' as 'PICKUP' | 'DELIVERY' | 'DINE_IN' | 'GIFT' | 'SERVICE',
             totalAmount: settlementAmount.toFixed(2),
             subtotal: settlementAmount.toFixed(2),
             taxAmount: '0',
             deliveryFee: '0',
             transactionFee: '0',
             tipAmount: '0',
-            paymentStatus: priceDifference > 0 ? 'PENDING' as any : 'PAID' as any,
+            paymentStatus: (priceDifference > 0 ? 'PENDING' : 'PAID') as 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'PARTIAL',
             paymentMethod: 'exchange',
             specialInstructions: `Exchange for return #${returnNumber}. New item: ${exchangeItem.name} ($${exchangeItemPrice.toFixed(2)}). ${priceDifference > 0 ? `Customer owes +$${settlementAmount.toFixed(2)}` : priceDifference < 0 ? `$${settlementAmount.toFixed(2)} refunded to wallet` : 'Even exchange'}`,
             items: [{ name: exchangeItem.name, quantity: 1, price: exchangeItemPrice.toFixed(2), inventoryItemId: exchangeItem.id }],
@@ -12253,7 +12253,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
               await tx.update(users).set({ walletBalance: newBalance.toFixed(2) }).where(eq(users.id, lockedOrder.user_id));
               // Mark the mini-order as paid after crediting
               if (exchangeOrder) {
-                await tx.update(newOrders).set({ paymentStatus: 'PAID' as any }).where(eq(newOrders.id, exchangeOrder.id));
+                await tx.update(newOrders).set({ paymentStatus: 'PAID' as 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'PARTIAL' }).where(eq(newOrders.id, exchangeOrder.id));
               }
             }
           }
@@ -12263,7 +12263,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
             await tx.update(posReturns)
               .set({ exchangeOrderId: exchangeOrder.id })
               .where(eq(posReturns.id, createdReturn.id));
-            (createdReturn as any).exchangeOrderId = exchangeOrder.id;
+            Object.assign(createdReturn, { exchangeOrderId: exchangeOrder.id });
           }
         }
 
