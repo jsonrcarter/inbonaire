@@ -11743,7 +11743,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
   // Get all inventory items for a business
   app.get('/api/business/:businessId/inventory', 
     authMiddleware, 
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT']), 
     inventoryController.getInventoryItems
   );
   
@@ -12163,11 +12163,17 @@ The poster must be print-ready and commercially polished. Do not include any spe
           if (!exchangeItemId) {
             return { error: true as const, status: 400, body: { error: 'exchangeItemId is required for EXCHANGE resolution' } };
           }
-          const [ei] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, exchangeItemId));
-          if (!ei) return { error: true as const, status: 404, body: { error: 'Exchange item not found in inventory' } };
+          const [ei] = await tx.select().from(inventoryItems)
+            .where(and(eq(inventoryItems.id, exchangeItemId), eq(inventoryItems.businessId, businessId)));
+          if (!ei) return { error: true as const, status: 404, body: { error: 'Exchange item not found in this business inventory' } };
+          const currentStock = ei.currentStock ?? 0;
+          if (currentStock <= 0) {
+            return { error: true as const, status: 400, body: { error: `Exchange item "${ei.name}" is out of stock` } };
+          }
           exchangeItem = ei;
           const exchangePrice = parseFloat(ei.price || '0');
           priceDifference = parseFloat((exchangePrice - computedRefund).toFixed(2));
+          await tx.update(inventoryItems).set({ currentStock: currentStock - 1 }).where(eq(inventoryItems.id, exchangeItemId));
         }
 
         const [createdReturn] = await tx.insert(posReturns).values({
