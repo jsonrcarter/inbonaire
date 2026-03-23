@@ -11935,7 +11935,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
     if (managerOverridePin) {
       const business = await storage.getBusiness(businessId);
-      const businessPin = business?.managerOverridePin || '1134';
+      const businessPin = business?.managerOverridePin;
+      if (!businessPin) {
+        return { allowed: false, reason: 'No manager override PIN configured for this business. Please set one in business settings.' };
+      }
       if (managerOverridePin === businessPin) {
         return { allowed: true };
       }
@@ -12210,22 +12213,22 @@ The poster must be print-ready and commercially polished. Do not include any spe
           const absDiff = Math.abs(priceDifference);
 
           // Only create an order if there's an actual price delta or it's an even exchange
-          const orderTotalAmount = absDiff > 0 ? absDiff : 0;
+          const settlementAmount = absDiff > 0 ? absDiff : 0;
           const [exchangeOrder] = await tx.insert(newOrders).values({
             userId: lockedOrder.user_id,
             businessId,
             orderNumber: exchangeOrderNumber,
             status: 'COMPLETED' as any,
             serviceType: 'PICKUP' as any,
-            totalAmount: exchangeItemPrice.toFixed(2),
-            subtotal: exchangeItemPrice.toFixed(2),
+            totalAmount: settlementAmount.toFixed(2),
+            subtotal: settlementAmount.toFixed(2),
             taxAmount: '0',
             deliveryFee: '0',
             transactionFee: '0',
             tipAmount: '0',
             paymentStatus: priceDifference > 0 ? 'PENDING' as any : 'PAID' as any,
             paymentMethod: 'exchange',
-            specialInstructions: `Exchange for return #${returnNumber}. Price diff: ${priceDifference > 0 ? `+$${orderTotalAmount.toFixed(2)} owed by customer` : priceDifference < 0 ? `-$${orderTotalAmount.toFixed(2)} refunded to wallet` : 'even exchange'}`,
+            specialInstructions: `Exchange for return #${returnNumber}. New item: ${exchangeItem.name} ($${exchangeItemPrice.toFixed(2)}). ${priceDifference > 0 ? `Customer owes +$${settlementAmount.toFixed(2)}` : priceDifference < 0 ? `$${settlementAmount.toFixed(2)} refunded to wallet` : 'Even exchange'}`,
             items: [{ name: exchangeItem.name, quantity: 1, price: exchangeItemPrice.toFixed(2), inventoryItemId: exchangeItem.id }],
           }).returning();
 
@@ -13028,7 +13031,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
       const pinStr = String(pin);
 
       const business = await storage.getBusiness(businessId);
-      const businessPin = business?.managerOverridePin || '1134';
+      const businessPin = business?.managerOverridePin;
+      if (!businessPin) {
+        return res.status(400).json({ error: 'No manager override PIN configured for this business. Please set one in business settings.' });
+      }
 
       if (pinStr === businessPin) {
         const managerEmps = await db.select().from(businessEmployees)
