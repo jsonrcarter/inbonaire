@@ -41,7 +41,6 @@ declare global {
 import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
-import multer from 'multer';
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "./gmail";
@@ -5350,18 +5349,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
   });
 
   const MAX_PHOTOS_PER_USER = 3;
-  const vibesUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (req: any, file: any, cb: any) => {
-      if (!file.mimetype.startsWith('image/')) {
-        cb(new Error('Only image files are allowed'));
-        return;
-      }
-      cb(null, true);
-    },
-  });
-
   // Vibes routes (Event Photo Albums)
   app.get("/api/vibes", async (req, res) => {
     try {
@@ -5432,7 +5419,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
     }
   });
 
-  app.post("/api/vibes/:albumId/photos", uploadLimiter, vibesUpload.single('photo'), async (req, res) => {
+  app.post("/api/vibes/:albumId/photos", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload photos" });
     }
@@ -5449,14 +5436,25 @@ The poster must be print-ready and commercially polished. Do not include any spe
         return res.status(403).json({ message: `You can only upload ${MAX_PHOTOS_PER_USER} photos per album` });
       }
 
-      if (!req.file) {
+      if (!req.files || !(req.files as any).photo) {
         return res.status(400).json({ message: "No photo file provided" });
       }
 
-      const filePath = `vibes/${albumId}/${Date.now()}-${req.file.originalname}`;
-      const fileUrl = await uploadFile(filePath, req.file.buffer);
+      const photoFile = (req.files as any).photo;
+      if (Array.isArray(photoFile)) {
+        return res.status(400).json({ message: "Only single file uploads are supported" });
+      }
+      if (!photoFile.mimetype.startsWith('image/')) {
+        return res.status(400).json({ message: "Only image files are allowed" });
+      }
+      if (photoFile.size > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
+      }
 
-      const photo = await storage.createEventPhoto({
+      const filePath = `vibes/${albumId}/${Date.now()}-${photoFile.name}`;
+      const fileUrl = await uploadFile(filePath, photoFile.data);
+
+      const createdPhoto = await storage.createEventPhoto({
         albumId,
         eventId: album.eventId,
         userId: req.user!.id,
@@ -5466,7 +5464,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         isHidden: false,
       });
 
-      res.status(201).json(photo);
+      res.status(201).json(createdPhoto);
     } catch (error) {
       logRouteError('Error uploading photo', error, req);
       res.status(500).json({ message: "Failed to upload photo" });
@@ -11834,18 +11832,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
   );
 
   // Upload inventory item photo
-  const inventoryPhotoUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (req: any, file: any, cb: any) => {
-      if (!file.mimetype.startsWith('image/')) {
-        cb(new Error('Only image files are allowed'));
-        return;
-      }
-      cb(null, true);
-    },
-  });
-
   app.post('/api/business/:businessId/inventory/:itemId/decrement-stock',
     authMiddleware,
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER']),
@@ -11886,7 +11872,6 @@ The poster must be print-ready and commercially polished. Do not include any spe
     authMiddleware,
     uploadLimiter,
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
-    inventoryPhotoUpload.single('photo'),
     async (req, res) => {
       try {
         const businessId = Number(req.params.businessId);
@@ -11898,11 +11883,21 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (!item) {
           return res.status(404).json({ error: 'Inventory item not found' });
         }
-        if (!req.file) {
+        if (!req.files || !(req.files as any).photo) {
           return res.status(400).json({ error: 'No photo file provided' });
         }
-        const filePath = `inventory/${businessId}/${itemId}-${Date.now()}-${req.file.originalname}`;
-        const fileUrl = await uploadFile(filePath, req.file.buffer);
+        const photoFile = (req.files as any).photo;
+        if (Array.isArray(photoFile)) {
+          return res.status(400).json({ error: 'Only single file uploads are supported' });
+        }
+        if (!photoFile.mimetype.startsWith('image/')) {
+          return res.status(400).json({ error: 'Only image files are allowed' });
+        }
+        if (photoFile.size > 10 * 1024 * 1024) {
+          return res.status(400).json({ error: 'File too large. Maximum size is 10MB.' });
+        }
+        const filePath = `inventory/${businessId}/${itemId}-${Date.now()}-${photoFile.name}`;
+        const fileUrl = await uploadFile(filePath, photoFile.data);
         await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
         res.json({ imageUrl: fileUrl });
       } catch (error) {

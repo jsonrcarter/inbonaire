@@ -1,6 +1,5 @@
 
 import { Request, Response, Router } from 'express';
-import multer from 'multer';
 import { uploadFile } from '../cloud-storage';
 import { logger } from '../logger';
 
@@ -16,33 +15,34 @@ const requireAuth = (req: Request, res: Response, next: Function) => {
   next();
 };
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 50 * 1024 * 1024,
-  },
-  fileFilter: (req, file, cb) => {
-    if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
-      cb(new Error('Only image and video files are allowed'));
-      return;
-    }
-    cb(null, true);
-  },
-});
+function extractUploadedFile(req: Request, fieldName: string = 'file') {
+  if (!req.files || !(req.files as any)[fieldName]) {
+    return null;
+  }
+  const file = (req.files as any)[fieldName];
+  if (Array.isArray(file)) {
+    return null;
+  }
+  if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
+    return null;
+  }
+  return file;
+}
 
-router.post('/upload', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload', requireAuth, async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
+    const file = extractUploadedFile(req);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded' });
       return;
     }
 
     const businessId = req.body.businessId || 'general';
     const type = req.body.type || 'general';
     const timestamp = Date.now();
-    const fileName = `${type}/${businessId}/${timestamp}-${req.file.originalname}`;
+    const fileName = `${type}/${businessId}/${timestamp}-${file.name}`;
 
-    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    const fileUrl = await uploadFile(fileName, file.data);
 
     logger.info(`File uploaded successfully: ${fileName}`);
     
@@ -57,64 +57,68 @@ router.post('/upload', requireAuth, upload.single('file'), async (req: Request, 
   }
 });
 
-router.post('/upload/menu-item', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/menu-item', requireAuth, async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
+    const file = extractUploadedFile(req);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded' });
       return;
     }
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
-    const fileName = `menu-items/${businessId}/${timestamp}-${req.file.originalname}`;
-    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    const fileName = `menu-items/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadFile(fileName, file.data);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload menu item image' });
   }
 });
 
-router.post('/upload/product', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/product', requireAuth, async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
+    const file = extractUploadedFile(req);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded' });
       return;
     }
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
-    const fileName = `products/${businessId}/${timestamp}-${req.file.originalname}`;
-    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    const fileName = `products/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadFile(fileName, file.data);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload product image' });
   }
 });
 
-router.post('/upload/service', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/service', requireAuth, async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
+    const file = extractUploadedFile(req);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded' });
       return;
     }
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
-    const fileName = `services/${businessId}/${timestamp}-${req.file.originalname}`;
-    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    const fileName = `services/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadFile(fileName, file.data);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload service image' });
   }
 });
 
-router.post('/upload/rental', requireAuth, upload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload/rental', requireAuth, async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No file uploaded' });
+    const file = extractUploadedFile(req);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded' });
       return;
     }
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
-    const fileName = `rentals/${businessId}/${timestamp}-${req.file.originalname}`;
-    const fileUrl = await uploadFile(fileName, req.file.buffer);
+    const fileName = `rentals/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadFile(fileName, file.data);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload rental image' });
