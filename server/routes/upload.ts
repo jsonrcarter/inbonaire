@@ -42,7 +42,7 @@ router.post('/upload', requireAuth, async (req: Request, res: Response) => {
     const timestamp = Date.now();
     const fileName = `${type}/${businessId}/${timestamp}-${file.name}`;
 
-    const fileUrl = await uploadFile(fileName, file.data);
+    const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
 
     logger.info(`File uploaded successfully: ${fileName}`);
     
@@ -67,7 +67,7 @@ router.post('/upload/menu-item', requireAuth, async (req: Request, res: Response
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
     const fileName = `menu-items/${businessId}/${timestamp}-${file.name}`;
-    const fileUrl = await uploadFile(fileName, file.data);
+    const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload menu item image' });
@@ -84,7 +84,7 @@ router.post('/upload/product', requireAuth, async (req: Request, res: Response) 
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
     const fileName = `products/${businessId}/${timestamp}-${file.name}`;
-    const fileUrl = await uploadFile(fileName, file.data);
+    const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload product image' });
@@ -101,7 +101,7 @@ router.post('/upload/service', requireAuth, async (req: Request, res: Response) 
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
     const fileName = `services/${businessId}/${timestamp}-${file.name}`;
-    const fileUrl = await uploadFile(fileName, file.data);
+    const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload service image' });
@@ -118,7 +118,7 @@ router.post('/upload/rental', requireAuth, async (req: Request, res: Response) =
     const businessId = req.body.businessId || 'general';
     const timestamp = Date.now();
     const fileName = `rentals/${businessId}/${timestamp}-${file.name}`;
-    const fileUrl = await uploadFile(fileName, file.data);
+    const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
     res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
     res.status(500).json({ error: 'Failed to upload rental image' });
