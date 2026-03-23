@@ -1,6 +1,4 @@
 import { logger } from './logger';
-import { objectStorageClient } from './replit_integrations/object_storage/objectStorage';
-import { randomUUID } from 'crypto';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -75,6 +73,37 @@ async function signObjectURL({
   return signedURL;
 }
 
+export async function validateObjectStorageConfig(): Promise<void> {
+  const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
+  if (!privateDir) {
+    logger.warn("[ObjectStorage] PRIVATE_OBJECT_DIR is not set — file uploads will fail");
+    return;
+  }
+
+  const { bucketName } = parseObjectPath(privateDir);
+  const publicPaths = process.env.PUBLIC_OBJECT_SEARCH_PATHS || "";
+  logger.info(`[ObjectStorage] Configured bucket: ${bucketName}`);
+  logger.info(`[ObjectStorage] PRIVATE_OBJECT_DIR: ${privateDir}`);
+  logger.info(`[ObjectStorage] PUBLIC_OBJECT_SEARCH_PATHS: ${publicPaths}`);
+
+  if (publicPaths && !publicPaths.includes(bucketName)) {
+    logger.error(`[ObjectStorage] Bucket mismatch! PRIVATE_OBJECT_DIR uses bucket "${bucketName}" but PUBLIC_OBJECT_SEARCH_PATHS does not reference it. Uploads may fail.`);
+  }
+
+  try {
+    const testObjectName = `.private/.health-check-${Date.now()}`;
+    await signObjectURL({
+      bucketName,
+      objectName: testObjectName,
+      method: "HEAD",
+      ttlSec: 60,
+    });
+    logger.info(`[ObjectStorage] Sidecar signed URL generation verified OK for bucket "${bucketName}"`);
+  } catch (error: any) {
+    logger.warn(`[ObjectStorage] Sidecar signed URL check returned: ${error.message} (may be normal in development — production sidecar provides full access)`);
+  }
+}
+
 // Delete a file from Replit Object Storage by its served path (/objects/uploads/...)
 // Returns true if deleted, false/throws if not found or not an object-storage path.
 export const deleteObjectStorageFile = async (servedPath: string): Promise<void> => {
@@ -89,37 +118,53 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
     const fullPath = `${privateObjectDir}/uploads/${relPath}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
 
-    const bucket = objectStorageClient.bucket(bucketName);
-    const file = bucket.file(objectName);
-    await file.delete({ ignoreNotFound: true });
+    const signedUrl = await signObjectURL({
+      bucketName,
+      objectName,
+      method: "DELETE",
+      ttlSec: 300,
+    });
+
+    const response = await fetch(signedUrl, { method: "DELETE" });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`DELETE failed with status ${response.status}`);
+    }
     logger.info(`[ObjectStorage] Deleted file: ${objectName} from bucket: ${bucketName}`);
   } catch (error: any) {
     logger.warn(`[ObjectStorage] Failed to delete file: ${servedPath}`, error?.message);
   }
 };
 
-// Upload file to Replit Object Storage
+// Upload file to Replit Object Storage using signed PUT URL
 export const uploadFile = async (filePath: string, buffer: Buffer): Promise<string> => {
   try {
     const privateObjectDir = getPrivateObjectDir();
     
-    // Construct the full path in the bucket
     const fullPath = `${privateObjectDir}/uploads/${filePath}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
     
-    const bucket = objectStorageClient.bucket(bucketName);
-    const file = bucket.file(objectName);
-    
-    // Upload the file
-    await file.save(buffer, {
-      resumable: false,
-      validation: false
+    const signedUrl = await signObjectURL({
+      bucketName,
+      objectName,
+      method: "PUT",
+      ttlSec: 900,
     });
+
+    const response = await fetch(signedUrl, {
+      method: "PUT",
+      body: buffer,
+      headers: {
+        "Content-Length": buffer.length.toString(),
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      throw new Error(`PUT to signed URL failed: ${response.status} ${errorText}`);
+    }
     
     logger.info(`File uploaded to Replit Storage: ${filePath}`);
     
-    // Return a path that the app can use to access the file
-    // This path will be served by the /objects route handler
     return `/objects/uploads/${filePath}`;
   } catch (error: any) {
     logger.error(`Error uploading file to ${filePath}: ${error.message}`);

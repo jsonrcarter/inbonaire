@@ -10,6 +10,7 @@ import helmet from 'helmet';
 import { sanitizeMiddleware } from './sanitize';
 import { logger } from './logger';
 import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
+import { validateObjectStorageConfig } from './cloud-storage';
 
 let isShuttingDown = false;
 
@@ -159,6 +160,8 @@ app.use((req, res, next) => {
   });
 
   await registerRoutes(app);
+
+  validateObjectStorageConfig().catch(() => {});
 
   startBillingJobs();
 
