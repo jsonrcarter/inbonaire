@@ -12017,6 +12017,7 @@ The poster must be print-ready and commercially polished. Do not include any spe
         if (item.menuItemId) return `menu_${item.menuItemId}`;
         if (item.productId) return `product_${item.productId}`;
         if (item.id) return `id_${item.id}`;
+        if (item.inventoryItemId) return `inv_${item.inventoryItemId}`;
         return `name_${item.name || 'unknown'}`;
       };
 
@@ -12027,7 +12028,10 @@ The poster must be print-ready and commercially polished. Do not include any spe
         }
         const key = getItemKey(returnItem);
         if (key === 'name_unknown') {
-          return res.status(400).json({ error: 'Each return item must have a menuItemId, productId, or id' });
+          return res.status(400).json({ error: 'Each return item must have a menuItemId, productId, id, or inventoryItemId' });
+        }
+        if (key.startsWith('name_')) {
+          return res.status(400).json({ error: `Item "${returnItem.name}" must include a stable identifier (menuItemId, productId, or id). Name-only matching is not allowed.` });
         }
       }
 
@@ -12153,12 +12157,14 @@ The poster must be print-ready and commercially polished. Do not include any spe
           }
         }
 
-        // Validate exchange item if resolution is EXCHANGE
         let exchangeItem: typeof inventoryItems.$inferSelect | null = null;
         let priceDifference = 0;
-        if (resolution === 'EXCHANGE' && exchangeItemId) {
+        if (resolution === 'EXCHANGE') {
+          if (!exchangeItemId) {
+            return { error: true as const, status: 400, body: { error: 'exchangeItemId is required for EXCHANGE resolution' } };
+          }
           const [ei] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, exchangeItemId));
-          if (!ei) return { error: true as const, status: 404, body: { error: 'Exchange item not found' } };
+          if (!ei) return { error: true as const, status: 404, body: { error: 'Exchange item not found in inventory' } };
           exchangeItem = ei;
           const exchangePrice = parseFloat(ei.price || '0');
           priceDifference = parseFloat((exchangePrice - computedRefund).toFixed(2));
