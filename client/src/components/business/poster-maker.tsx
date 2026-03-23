@@ -65,7 +65,18 @@ import {
   Eye,
   ArrowLeft,
   ExternalLink,
-  ShoppingCart
+  ShoppingCart,
+  RectangleHorizontal,
+  Square,
+  RectangleVertical,
+  CreditCard,
+  Calendar,
+  Beer,
+  Map,
+  PanelTop,
+  UtensilsCrossed,
+  Package,
+  Ticket
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -104,6 +115,55 @@ interface PosterUsageData {
   freeLimit: number;
   pricePerGeneration: string;
   maxSafetyLimit: number;
+}
+
+interface UseCaseConfig {
+  value: string;
+  label: string;
+  description: string;
+  size: "1024x1024" | "1792x1024" | "1024x1792";
+  orientation: "square" | "landscape" | "portrait";
+  aspectLabel: string;
+  icon: typeof ImageIcon;
+  group: "use-case" | "ad-type";
+}
+
+const USE_CASE_MAP: UseCaseConfig[] = [
+  { value: "Business Card Image", label: "Business Card Image", description: "Wide image for business profile cards", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: CreditCard, group: "use-case" },
+  { value: "Deal/Special Offer Card Image", label: "Deal/Offer Card Image", description: "Image for deal & special offer cards", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Tag, group: "use-case" },
+  { value: "Event Card Image", label: "Event Card Image", description: "Square image for event listings", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Calendar, group: "use-case" },
+  { value: "Happy Hour Card Image", label: "Happy Hour Card Image", description: "Wide image for happy hour cards", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Beer, group: "use-case" },
+  { value: "Happy Hour Detail Image", label: "Happy Hour Detail Image", description: "Square image for happy hour details", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Beer, group: "use-case" },
+  { value: "Tour/Attraction Image", label: "Tour/Attraction Image", description: "Wide image for tours & attractions", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Map, group: "use-case" },
+  { value: "Banner/Cover Image", label: "Banner/Cover Image", description: "Wide banner or cover image", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: PanelTop, group: "use-case" },
+  { value: "Product/Menu Item Image", label: "Product/Menu Item Image", description: "Square image for products or menu items", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Package, group: "use-case" },
+  { value: "Event Poster (Print)", label: "Event Poster (Print)", description: "Tall portrait poster for print or sharing", size: "1024x1792", orientation: "portrait", aspectLabel: "Portrait", icon: Ticket, group: "use-case" },
+  { value: "Ad Banner", label: "Ad Banner", description: "Wide promotional banner", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: PanelTop, group: "ad-type" },
+  { value: "Special Offer Poster", label: "Special Offer Poster", description: "Square promotional poster", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Tag, group: "ad-type" },
+  { value: "Event Poster", label: "Event Poster", description: "Tall event poster", size: "1024x1792", orientation: "portrait", aspectLabel: "Portrait", icon: Calendar, group: "ad-type" },
+  { value: "Promotional Flyer", label: "Promotional Flyer", description: "Square promotional flyer", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Megaphone, group: "ad-type" },
+  { value: "Community Challenge Poster", label: "Community Challenge Poster", description: "Square challenge poster", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Zap, group: "ad-type" },
+];
+
+const BUSINESS_TYPE_AD_OPTIONS: Record<string, UseCaseConfig[]> = {
+  RESTAURANT: [
+    { value: "Menu Item Promotion", label: "Menu Item Promotion", description: "Square menu item image", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: UtensilsCrossed, group: "ad-type" },
+    { value: "Happy Hours Club Poster", label: "Happy Hours Club Poster", description: "Tall happy hour poster", size: "1024x1792", orientation: "portrait", aspectLabel: "Portrait", icon: Beer, group: "ad-type" },
+  ],
+  SHOP: [
+    { value: "Product Promotion", label: "Product Promotion", description: "Square product image", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Package, group: "ad-type" },
+    { value: "Sale Announcement", label: "Sale Announcement", description: "Wide sale announcement", size: "1792x1024", orientation: "landscape", aspectLabel: "Landscape", icon: Megaphone, group: "ad-type" },
+  ],
+  SERVICE: [
+    { value: "Service Promotion", label: "Service Promotion", description: "Square service image", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Sparkles, group: "ad-type" },
+    { value: "Appointment Booking Ad", label: "Appointment Booking Ad", description: "Square booking ad", size: "1024x1024", orientation: "square", aspectLabel: "Square", icon: Calendar, group: "ad-type" },
+  ],
+};
+
+function getOrientationIcon(orientation: string) {
+  if (orientation === "landscape") return RectangleHorizontal;
+  if (orientation === "portrait") return RectangleVertical;
+  return Square;
 }
 
 const COLOR_THEMES = [
@@ -170,30 +230,10 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
     }
   });
 
-  const adOptions = [
-    { value: "Ad Banner", label: "Ad Banner", subtitle: "1200×300 (Landscape)" },
-    { value: "Special Offer Poster", label: "Special Offer Poster", subtitle: "1080×1080 (Square)" },
-    { value: "Event Poster", label: "Event Poster", subtitle: "1080×1920 (Portrait)" },
-    { value: "Promotional Flyer", label: "Promotional Flyer", subtitle: "1080×1080 (Square)" },
-    { value: "Community Challenge Poster", label: "Community Challenge Poster", subtitle: "1080×1080 (Square)" },
-  ];
-
-  if (businessType === "RESTAURANT") {
-    adOptions.push(
-      { value: "Menu Item Promotion", label: "Menu Item Promotion", subtitle: "1024×1024 (Square)" },
-      { value: "Happy Hours Club Poster", label: "Happy Hours Club Poster", subtitle: "1024×1792 (Portrait)" }
-    );
-  } else if (businessType === "SHOP") {
-    adOptions.push(
-      { value: "Product Promotion", label: "Product Promotion", subtitle: "1024×1024 (Square)" },
-      { value: "Sale Announcement", label: "Sale Announcement", subtitle: "1792×1024 (Landscape)" }
-    );
-  } else if (businessType === "SERVICE") {
-    adOptions.push(
-      { value: "Service Promotion", label: "Service Promotion", subtitle: "1024×1024 (Square)" },
-      { value: "Appointment Booking Ad", label: "Appointment Booking Ad", subtitle: "1024×1024 (Square)" }
-    );
-  }
+  const allOptions = [...USE_CASE_MAP, ...(BUSINESS_TYPE_AD_OPTIONS[businessType] || [])];
+  const useCaseOptions = allOptions.filter(uc => uc.group === "use-case");
+  const adTypeOptions = allOptions.filter(uc => uc.group === "ad-type");
+  const selectedUseCase = allOptions.find(uc => uc.value === form.watch("adType")) || null;
 
   const used = usageData?.generationsUsed ?? 0;
   const freeLimit = usageData?.freeLimit ?? 15;
@@ -247,10 +287,14 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
       setTimeout(() => setGenerationStep("DALL-E 3 is rendering your poster..."), 3500);
       setTimeout(() => setGenerationStep("Almost there — finalizing details..."), 8000);
 
+      const allOpts = [...USE_CASE_MAP, ...(BUSINESS_TYPE_AD_OPTIONS[businessType] || [])];
+      const useCase = allOpts.find(uc => uc.value === values.adType);
       const res = await apiRequest("POST", "/api/ads/generate-poster", {
         ...values,
         businessName: isSuperAdmin ? "inBonaire" : businessAccount.name,
-        brandColors: [values.primaryColor, values.secondaryColor, values.accentColor]
+        brandColors: [values.primaryColor, values.secondaryColor, values.accentColor],
+        size: useCase?.size || "1024x1024",
+        useCase: useCase?.value || values.adType,
       });
       
       const data = await res.json();
@@ -323,6 +367,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
       const values = form.getValues();
 
+      const postUseCase = allOptions.find(uc => uc.value === values.adType);
       await apiRequest("POST", "/api/poster-maker/post-ad", {
         businessId,
         adType: postAdType,
@@ -334,6 +379,9 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
         dealPrice: postDealPrice ? parseFloat(postDealPrice) : null,
         discount: postDiscount,
         colorTheme: postColorTheme,
+        useCase: postUseCase?.value,
+        imageSize: postUseCase?.size,
+        imageOrientation: postUseCase?.orientation,
       });
 
       setState('success');
@@ -564,24 +612,58 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                   name="adType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Ad Type</FormLabel>
+                      <FormLabel>Use For</FormLabel>
+                      <FormDescription>
+                        Select where this image will be displayed — the correct size and aspect ratio will be set automatically.
+                      </FormDescription>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select what to create" />
+                            <SelectValue placeholder="Select image use case" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {adOptions.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value}>
-                              <div className="flex flex-col">
-                                <span className="font-medium">{opt.label}</span>
-                                <span className="text-xs text-muted-foreground">{opt.subtitle}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
+                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Image Use Cases</div>
+                          {useCaseOptions.map((uc) => {
+                            const OrientIcon = getOrientationIcon(uc.orientation);
+                            return (
+                              <SelectItem key={uc.value} value={uc.value}>
+                                <div className="flex items-center gap-2">
+                                  <uc.icon className="h-4 w-4 text-muted-foreground shrink-0" />
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{uc.label}</span>
+                                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                      <OrientIcon className="h-3 w-3" />
+                                      {uc.size.replace("x", "×")} ({uc.aspectLabel})
+                                    </span>
+                                  </div>
+                                </div>
+                              </SelectItem>
+                            );
+                          })}
+                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground border-t mt-1 pt-2">Ad Types</div>
+                          {adTypeOptions.map((uc) => {
+                            const OrientIcon = getOrientationIcon(uc.orientation);
+                            return (
+                              <SelectItem key={uc.value} value={uc.value}>
+                                <div className="flex items-center gap-2">
+                                  <uc.icon className="h-4 w-4 text-muted-foreground shrink-0" />
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{uc.label}</span>
+                                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                      <OrientIcon className="h-3 w-3" />
+                                      {uc.size.replace("x", "×")} ({uc.aspectLabel})
+                                    </span>
+                                  </div>
+                                </div>
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
+                      {selectedUseCase && (
+                        <SelectedUseCaseIndicator useCase={selectedUseCase} />
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -778,21 +860,26 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
                 </TabsList>
 
                 <TabsContent value="poster">
-                  <div className={cn(
-                    "relative rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center",
-                    form.getValues().adType.includes("Banner") || form.getValues().adType.includes("Announcement") ? "aspect-[1792/1024]" : 
-                    form.getValues().adType.includes("Event") || form.getValues().adType.includes("Happy") ? "aspect-[1024/1792]" : 
-                    "aspect-square"
-                  )}>
-                    {generatedImageUrl ? (
-                      <img 
-                        src={generatedImageUrl} 
-                        alt="Generated Poster" 
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  <div className="space-y-3">
+                    {selectedUseCase && (
+                      <SelectedUseCaseIndicator useCase={selectedUseCase} centered />
                     )}
+                    <div className={cn(
+                      "relative rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center mx-auto",
+                      selectedUseCase?.orientation === "landscape" ? "aspect-[1792/1024] max-w-full" :
+                      selectedUseCase?.orientation === "portrait" ? "aspect-[1024/1792] max-w-xs" :
+                      "aspect-square max-w-md"
+                    )}>
+                      {generatedImageUrl ? (
+                        <img 
+                          src={generatedImageUrl} 
+                          alt="Generated Poster" 
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
                   </div>
                   {revisedPrompt && (
                     <div className="mt-4 p-3 bg-muted rounded-md text-xs text-muted-foreground italic">
@@ -803,20 +890,31 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
 
                 <TabsContent value="card">
                   <div className="flex justify-center">
-                    <p className="text-xs text-muted-foreground mb-3 text-center">This is how your {postAdType === "Special Offer" ? "deal card" : "banner"} will look to customers in the feed</p>
+                    <p className="text-xs text-muted-foreground mb-3 text-center">
+                      Mockup: how this image will look in a {selectedUseCase?.label || "card"} container
+                    </p>
                   </div>
                   <div className="flex justify-center">
-                    <DealCardPreview
-                      imageUrl={generatedImageUrl}
-                      title={formValues.title}
-                      description={formValues.promoText}
-                      discount={postDiscount}
-                      originalPrice={postOriginalPrice}
-                      dealPrice={postDealPrice}
-                      businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
-                      businessLogo={businessAccount?.logo}
-                      colorTheme={postColorTheme}
-                    />
+                    {selectedUseCase && (selectedUseCase.value.includes("Deal") || selectedUseCase.value.includes("Offer")) ? (
+                      <DealCardPreview
+                        imageUrl={generatedImageUrl}
+                        title={formValues.title}
+                        description={formValues.promoText}
+                        discount={postDiscount}
+                        originalPrice={postOriginalPrice}
+                        dealPrice={postDealPrice}
+                        businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
+                        businessLogo={businessAccount?.logo}
+                        colorTheme={postColorTheme}
+                      />
+                    ) : (
+                      <UseCaseFramePreview
+                        imageUrl={generatedImageUrl}
+                        title={formValues.title}
+                        businessName={isSuperAdmin ? "inBonaire" : (businessAccount?.name || "Your Business")}
+                        useCase={selectedUseCase}
+                      />
+                    )}
                   </div>
                 </TabsContent>
 
@@ -1152,6 +1250,67 @@ function DetailPopupPreview({
             </Button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function SelectedUseCaseIndicator({ useCase, centered }: { useCase: UseCaseConfig; centered?: boolean }) {
+  const OrientIcon = getOrientationIcon(useCase.orientation);
+  return (
+    <div className={cn(
+      "flex items-center gap-2 p-2 rounded-md bg-muted/60 text-xs text-muted-foreground",
+      centered && "justify-center"
+    )}>
+      <OrientIcon className="h-4 w-4 shrink-0" />
+      <span>{useCase.description} — <strong>{useCase.size.replace("x", "×")}</strong> ({useCase.aspectLabel})</span>
+    </div>
+  );
+}
+
+function UseCaseFramePreview({
+  imageUrl,
+  title,
+  businessName,
+  useCase,
+}: {
+  imageUrl: string | null;
+  title: string;
+  businessName: string;
+  useCase: UseCaseConfig | null;
+}) {
+  if (!useCase) return null;
+
+  const frameConfigs: Record<string, { width: string; imageHeight: string }> = {
+    "Business Card Image": { width: "w-[320px]", imageHeight: "h-48" },
+    "Event Card Image": { width: "w-[240px]", imageHeight: "h-[240px]" },
+    "Happy Hour Card Image": { width: "w-[300px]", imageHeight: "h-32" },
+    "Happy Hour Detail Image": { width: "w-[280px]", imageHeight: "h-[280px]" },
+    "Tour/Attraction Image": { width: "w-[320px]", imageHeight: "h-24" },
+    "Banner/Cover Image": { width: "w-full max-w-lg", imageHeight: "h-40" },
+    "Product/Menu Item Image": { width: "w-[220px]", imageHeight: "h-[220px]" },
+    "Event Poster (Print)": { width: "w-[220px]", imageHeight: "h-[385px]" },
+  };
+
+  const frame = frameConfigs[useCase.value] || { width: "w-[280px]", imageHeight: "h-40" };
+
+  return (
+    <div className={cn("rounded-xl overflow-hidden border shadow-md bg-card", frame.width)}>
+      <div className={cn("relative overflow-hidden bg-muted", frame.imageHeight)}>
+        {imageUrl ? (
+          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <Sparkles className="w-8 h-8 text-muted-foreground animate-pulse" />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{title || "Your Title"}</h4>
+        <p className="text-xs text-muted-foreground mt-0.5">{businessName}</p>
+        <Badge variant="secondary" className="mt-2 text-[10px]">
+          {useCase.label}
+        </Badge>
       </div>
     </div>
   );

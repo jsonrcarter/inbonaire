@@ -15,7 +15,7 @@ export function registerImageRoutes(app: Express): void {
         model: "gpt-image-1",
         prompt,
         n: 1,
-        size: size as "1024x1024" | "512x512" | "256x256",
+        size: size as "1024x1024" | "512x512" | "256x256" | "1792x1024" | "1024x1792",
       });
 
       const imageData = response.data?.[0];

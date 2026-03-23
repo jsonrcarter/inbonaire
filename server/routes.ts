@@ -3478,7 +3478,7 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const { 
         adType, title, promoText, concept, visualStyle, 
-        brandColors, businessName, referenceNote 
+        brandColors, businessName, referenceNote, size, useCase 
       } = req.body;
 
       // Validate required fields
@@ -3518,16 +3518,29 @@ app.post("/api/business/setup", async (req, res) => {
 
       const { generateImageBuffer } = await import('./replit_integrations/image/client');
 
-      // Prompt construction (gpt-image-1 via Replit AI Integrations, always 1024x1024)
-      const prompt = `Create a high-quality professional ${adType} poster for ${businessName}.
+      const validSizes = ["1024x1024", "512x512", "256x256", "1792x1024", "1024x1792"] as const;
+      type ValidSize = typeof validSizes[number];
+      const imageSize: ValidSize = validSizes.includes(size) ? size : "1024x1024";
+
+      const orientationHint = imageSize === "1792x1024" 
+        ? "The image is LANDSCAPE (wide). Compose content horizontally — place key elements side by side across the width. Do NOT center everything vertically." 
+        : imageSize === "1024x1792" 
+        ? "The image is PORTRAIT (tall). Compose content vertically — stack elements from top to bottom. Use the full height." 
+        : "The image is SQUARE. Balance content evenly across the canvas.";
+
+      const useCaseHint = useCase ? `This image will be used as: ${useCase}. Design it appropriately for that context.` : "";
+
+      const prompt = `Create a high-quality professional ${adType} image for ${businessName}.
 Headline: "${title}". Promotional text: "${promoText}".
+${useCaseHint}
+${orientationHint}
 ${concept ? "Concept and theme: " + concept : ""}
 ${brandColors?.length ? "Brand colors to use: " + (Array.isArray(brandColors) ? brandColors.join(", ") : brandColors) : ""}
 ${visualStyle ? "Visual style: " + visualStyle : ""}
 ${referenceNote ? "Visual reference description: " + referenceNote : ""}
-The poster must be print-ready and commercially polished. Do not include any spelling errors. Text should be clearly readable.`;
+The image must be print-ready and commercially polished. Do not include any spelling errors. Text should be clearly readable.`;
 
-      const imageBuffer = await generateImageBuffer(prompt, "1024x1024");
+      const imageBuffer = await generateImageBuffer(prompt, imageSize);
       const base64 = imageBuffer.toString('base64');
       const imageUrl = `data:image/png;base64,${base64}`;
       const revisedPrompt = undefined;
