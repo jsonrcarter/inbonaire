@@ -2668,6 +2668,16 @@ function FeedbackManagementTab() {
                       </div>
                     </div>
                     <p className="text-sm mb-2">{feedback.feedbackText}</p>
+                    {feedback.pageUrl && (
+                      <p className="text-xs text-muted-foreground mb-1">
+                        <span className="font-medium">Page:</span> {feedback.pageUrl}
+                      </p>
+                    )}
+                    {feedback.deviceInfo && (
+                      <p className="text-xs text-muted-foreground mb-1 truncate max-w-md" title={feedback.deviceInfo}>
+                        <span className="font-medium">Device:</span> {feedback.deviceInfo}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {feedback.createdAt ? format(new Date(feedback.createdAt), "MMM d, yyyy 'at' h:mm a") : "Unknown date"}
                     </p>

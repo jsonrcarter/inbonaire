@@ -5686,6 +5686,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         rating: req.body.rating,
         feedbackType: req.body.feedbackType || 'general',
         category: req.body.category || 'other',
+        pageUrl: req.body.pageUrl || undefined,
+        deviceInfo: req.body.deviceInfo || undefined,
       });
       
       const feedback = await storage.createUserFeedback(feedbackData);

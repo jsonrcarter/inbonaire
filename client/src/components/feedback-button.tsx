@@ -61,7 +61,14 @@ export function FeedbackForm() {
       toast({ title: t('common.error', 'Error'), description: t('feedback.rateExperience', 'Rate your experience'), variant: "destructive" });
       return;
     }
-    submitMutation.mutate({ message: message.trim(), rating, feedbackType, category });
+    submitMutation.mutate({
+      message: message.trim(),
+      rating,
+      feedbackType,
+      category,
+      pageUrl: window.location.pathname.slice(0, 500),
+      deviceInfo: navigator.userAgent.slice(0, 500),
+    });
   };
 
   if (!user) return null;
@@ -215,7 +222,14 @@ export function FeedbackButton({ inline = false }: { inline?: boolean }) {
       toast({ title: t('common.error', 'Error'), description: t('feedback.rateExperience', 'Rate your experience'), variant: "destructive" });
       return;
     }
-    submitMutation.mutate({ message: message.trim(), rating, feedbackType, category });
+    submitMutation.mutate({
+      message: message.trim(),
+      rating,
+      feedbackType,
+      category,
+      pageUrl: window.location.pathname.slice(0, 500),
+      deviceInfo: navigator.userAgent.slice(0, 500),
+    });
   };
 
   if (!user) return null;
@@ -333,10 +347,13 @@ export function FeedbackButton({ inline = false }: { inline?: boolean }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-40 bg-primary text-primary-foreground rounded-full p-3 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
+        className="fixed bottom-28 right-4 z-40 bg-primary text-primary-foreground rounded-full p-3 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
         aria-label={t('feedback.sendFeedback', 'Send Feedback')}
       >
         <MessageSquarePlus className="h-5 w-5" />
+        <span className="absolute -top-1 -right-1 bg-yellow-500 text-[10px] font-bold text-white px-1.5 py-0.5 rounded-full leading-none">
+          Beta
+        </span>
       </button>
 
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>

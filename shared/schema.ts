@@ -1969,6 +1969,8 @@ export const userFeedback = pgTable("user_feedback", {
   category: text("category").default("other"),
   status: text("status").default("NEW"),
   adminNotes: text("admin_notes"),
+  pageUrl: text("page_url"),
+  deviceInfo: text("device_info"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1982,6 +1984,8 @@ export const insertUserFeedbackSchema = createInsertSchema(userFeedback).omit({
   feedbackText: z.string().min(1).max(1000),
   feedbackType: z.enum(["bug_report", "suggestion", "general"]).optional().default("general"),
   category: z.enum(["ui", "payments", "orders", "business", "account", "performance", "other"]).optional().default("other"),
+  pageUrl: z.string().max(500).optional(),
+  deviceInfo: z.string().max(500).optional(),
 });
 
 export type UserFeedback = typeof userFeedback.$inferSelect;
