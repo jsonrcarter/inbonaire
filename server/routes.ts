@@ -8778,10 +8778,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       let parsedDuration = req.body.duration;
       if (typeof parsedDuration === 'string') {
-        parsedDuration = parseFloat(parsedDuration.replace(/[^0-9.]/g, ''));
-        parsedDuration = Math.round(parsedDuration);
+        parsedDuration = parseInt(parsedDuration.replace(/[^0-9.]/g, ''), 10);
       }
-      if (typeof parsedDuration !== 'number' || isNaN(parsedDuration) || parsedDuration <= 0) {
+      if (typeof parsedDuration === 'number' && isNaN(parsedDuration)) parsedDuration = undefined;
+      if (typeof parsedDuration !== 'number' || parsedDuration <= 0) {
         return res.status(400).json({ message: "Duration must be a positive number (in minutes)" });
       }
 

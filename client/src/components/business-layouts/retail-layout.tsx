@@ -423,7 +423,7 @@ export function RetailLayout({
   };
 
   const getDisplayImage = (product: Product) => {
-    return product.imageUrl || product.image || product.images?.[0] || (product as any).variants?.imageUrls?.[0] || '';
+    return product.imageUrl || product.image || product.images?.[0] || product.variants?.imageUrls?.[0] || '';
   };
 
   return (
