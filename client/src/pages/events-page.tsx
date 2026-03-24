@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useCartStore } from "@/lib/cart-store";
@@ -34,7 +35,10 @@ import {
   LayoutGrid,
   Utensils,
   Trophy,
+  ImagePlus,
   X,
+  DollarSign,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -47,6 +51,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
@@ -133,9 +138,18 @@ export default function EventsPage() {
     category: string;
     imageUrl: string;
     startDate: string;
+    endDate: string;
     ticketLink: string;
     price: string;
-  }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', ticketLink: '', price: '0' });
+    status: string;
+    organizer: string;
+    ticketsAvailable: boolean;
+  }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', endDate: '', ticketLink: '', price: '0', status: 'active', organizer: '', ticketsAvailable: true });
+  const [isUploadingEventImage, setIsUploadingEventImage] = useState(false);
+  const [showEditUrlInput, setShowEditUrlInput] = useState(false);
+  const [showEditTicketTiers, setShowEditTicketTiers] = useState(false);
+  const [editTicketTiers, setEditTicketTiers] = useState<Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }>>([]);
+  const eventImageInputRef = useRef<HTMLInputElement>(null);
 
   const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'] });
   const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
@@ -233,6 +247,8 @@ export default function EventsPage() {
           ticketLink: event.ticketLink || null,
           organizer: event.organizer || null,
           startDate: event.startDate || event.date || event.eventDate,
+          endDate: event.endDate || null,
+          status: event.status || 'active',
         };
       });
     }
@@ -558,8 +574,30 @@ export default function EventsPage() {
   });
 
   const updateEventMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+    mutationFn: async ({ id, data, ticketTiers }: { id: number; data: any; ticketTiers?: Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }> }) => {
       const response = await apiRequest("PATCH", `/api/events/${id}`, data);
+      if (ticketTiers && ticketTiers.length > 0) {
+        for (const tier of ticketTiers) {
+          if (tier._deleted && tier.id) {
+            await apiRequest("DELETE", `/api/events/${id}/ticket-types/${tier.id}`);
+          } else if (tier.id) {
+            await apiRequest("PATCH", `/api/events/${id}/ticket-types/${tier.id}`, {
+              price: tier.price,
+              totalAvailable: tier.totalAvailable,
+              maxPerUser: tier.maxPerUser || "10",
+              description: tier.description || null,
+            });
+          } else if (!tier._deleted) {
+            await apiRequest("POST", `/api/events/${id}/ticket-types`, {
+              ticketType: tier.ticketType,
+              price: tier.price,
+              totalAvailable: tier.totalAvailable,
+              maxPerUser: tier.maxPerUser || "10",
+              description: tier.description || null,
+            });
+          }
+        }
+      }
       return response.json();
     },
     onSuccess: () => {
@@ -579,9 +617,11 @@ export default function EventsPage() {
     return isAdmin || event.createdBy === user.id;
   };
 
-  const startEditEvent = (event: any) => {
+  const startEditEvent = async (event: any) => {
     const dateVal = event.startDate ? new Date(event.startDate) : event.date;
     const dateStr = dateVal instanceof Date && !isNaN(dateVal.getTime()) ? format(dateVal, "yyyy-MM-dd'T'HH:mm") : '';
+    const endDateVal = event.endDate ? new Date(event.endDate) : null;
+    const endDateStr = endDateVal instanceof Date && !isNaN(endDateVal.getTime()) ? format(endDateVal, "yyyy-MM-dd'T'HH:mm") : '';
     setEditEventData({
       title: event.title || '',
       description: event.description || '',
@@ -589,10 +629,58 @@ export default function EventsPage() {
       category: event.category || '',
       imageUrl: event.imageUrl || '',
       startDate: dateStr,
+      endDate: endDateStr,
       ticketLink: event.ticketLink || '',
       price: event.price !== undefined && event.price !== null ? String(event.price) : '0',
+      status: event.status || 'active',
+      organizer: event.organizer || '',
+      ticketsAvailable: event.ticketsAvailable !== false,
     });
+    setShowEditUrlInput(false);
+    setIsUploadingEventImage(false);
+    setShowEditTicketTiers(false);
+    try {
+      const res = await fetch(`/api/events/${event.id}/ticket-types`, { credentials: "include" });
+      if (res.ok) {
+        const existingTiers = await res.json();
+        setEditTicketTiers(existingTiers.map((t: any) => ({
+          id: t.id,
+          ticketType: t.ticketType,
+          price: String(t.price),
+          totalAvailable: String(t.totalAvailable),
+          maxPerUser: String(t.maxPerUser || 10),
+          description: t.description || "",
+        })));
+        if (existingTiers.length > 0) setShowEditTicketTiers(true);
+      } else {
+        setEditTicketTiers([]);
+      }
+    } catch {
+      setEditTicketTiers([]);
+    }
     setEditingEvent(true);
+  };
+
+  const handleEventImageUpload = async (file: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Error", description: "Please select an image file", variant: "destructive" });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "Error", description: "Image must be under 5MB", variant: "destructive" });
+      return;
+    }
+    setIsUploadingEventImage(true);
+    try {
+      const url = await uploadToServer(file, 'events');
+      setEditEventData(prev => ({ ...prev, imageUrl: url }));
+      toast({ title: "Image uploaded successfully" });
+    } catch {
+      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+    } finally {
+      setIsUploadingEventImage(false);
+    }
   };
 
   const handleSaveEvent = () => {
@@ -607,12 +695,18 @@ export default function EventsPage() {
       category: editEventData.category.trim() || null,
       imageUrl: editEventData.imageUrl.trim() || null,
       ticketLink: editEventData.ticketLink.trim() || null,
-      price: editEventData.price ? parseFloat(editEventData.price) : 0,
+      price: editEventData.price ? String(editEventData.price) : "0",
+      status: editEventData.status || "active",
+      organizer: editEventData.organizer.trim() || null,
+      ticketsAvailable: editEventData.ticketsAvailable,
     };
     if (editEventData.startDate) {
       payload.startDate = new Date(editEventData.startDate).toISOString();
     }
-    updateEventMutation.mutate({ id: selectedEvent.id, data: payload });
+    if (editEventData.endDate) {
+      payload.endDate = new Date(editEventData.endDate).toISOString();
+    }
+    updateEventMutation.mutate({ id: selectedEvent.id, data: payload, ticketTiers: editTicketTiers });
   };
 
   const deleteEventMutation = useMutation({
@@ -2038,14 +2132,91 @@ export default function EventsPage() {
                     <Label>{t('events.description')}</Label>
                     <Textarea value={editEventData.description} onChange={(e) => setEditEventData(prev => ({ ...prev, description: e.target.value }))} rows={4} maxLength={2000} />
                   </div>
+
+                  <div className="space-y-2">
+                    <Label>Event Image</Label>
+                    {editEventData.imageUrl ? (
+                      <div className="relative rounded-lg overflow-hidden h-32 bg-muted">
+                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" />
+                        <Button variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setEditEventData(prev => ({ ...prev, imageUrl: '' }))}>
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div
+                        className="border-2 border-dashed border-muted-foreground/30 rounded-lg h-20 flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-primary/50 transition-colors"
+                        onClick={() => eventImageInputRef.current?.click()}
+                      >
+                        {isUploadingEventImage ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        ) : (
+                          <>
+                            <ImagePlus className="h-5 w-5 text-muted-foreground" />
+                            <span className="text-xs text-muted-foreground">Click to upload image</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <input
+                      ref={eventImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleEventImageUpload(file);
+                        e.target.value = "";
+                      }}
+                    />
+                    {!editEventData.imageUrl && (
+                      <div>
+                        {showEditUrlInput ? (
+                          <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://..." className="text-xs h-8" />
+                        ) : (
+                          <button type="button" className="text-xs text-muted-foreground hover:text-foreground underline" onClick={() => setShowEditUrlInput(true)}>
+                            or paste a URL
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>{t('events.dateTime')}</Label>
+                      <Label>Start Date *</Label>
                       <Input type="datetime-local" value={editEventData.startDate} onChange={(e) => setEditEventData(prev => ({ ...prev, startDate: e.target.value }))} />
                     </div>
                     <div className="space-y-2">
+                      <Label>End Date</Label>
+                      <Input type="datetime-local" value={editEventData.endDate} onChange={(e) => setEditEventData(prev => ({ ...prev, endDate: e.target.value }))} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
                       <Label>{t('events.category')}</Label>
-                      <Input value={editEventData.category} onChange={(e) => setEditEventData(prev => ({ ...prev, category: e.target.value }))} placeholder="e.g., Music, Food, Sports" />
+                      <Select value={editEventData.category} onValueChange={(val) => setEditEventData(prev => ({ ...prev, category: val }))}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {["Music", "Food", "Sport", "Cultural", "Wellness", "Festival", "Community", "Other"].map((cat) => (
+                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Status</Label>
+                      <Select value={editEventData.status} onValueChange={(val) => setEditEventData(prev => ({ ...prev, status: val }))}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {["active", "draft", "cancelled", "completed"].map((s) => (
+                            <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -2103,6 +2274,10 @@ export default function EventsPage() {
                       <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder={t('events.pasteUrl', 'Or paste image URL...')} className="text-xs h-8" />
                     )}
                   </div>
+                  <div className="space-y-2">
+                    <Label>Organizer</Label>
+                    <Input value={editEventData.organizer} onChange={(e) => setEditEventData(prev => ({ ...prev, organizer: e.target.value }))} placeholder="Event organizer" />
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>{t('events.price')} ($)</Label>
@@ -2112,6 +2287,66 @@ export default function EventsPage() {
                       <Label>{t('events.ticketLink')}</Label>
                       <Input value={editEventData.ticketLink} onChange={(e) => setEditEventData(prev => ({ ...prev, ticketLink: e.target.value }))} placeholder="https://..." />
                     </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Label>Tickets Available</Label>
+                    <Switch checked={editEventData.ticketsAvailable} onCheckedChange={(checked) => setEditEventData(prev => ({ ...prev, ticketsAvailable: checked }))} />
+                    <span className="text-sm text-muted-foreground">{editEventData.ticketsAvailable ? "Available" : "Sold Out"}</span>
+                  </div>
+                  <div className="border rounded-lg p-3 space-y-2">
+                    <button type="button" className="flex items-center justify-between w-full text-sm font-medium" onClick={() => setShowEditTicketTiers(!showEditTicketTiers)}>
+                      <span>Ticket Tiers ({editTicketTiers.filter(t => !t._deleted).length})</span>
+                      {showEditTicketTiers ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+                    {showEditTicketTiers && (
+                      <div className="space-y-3">
+                        {editTicketTiers.map((tier, actualIndex) => ({ tier, actualIndex })).filter(({ tier }) => !tier._deleted).map(({ tier, actualIndex }, i) => {
+                          return (
+                            <div key={actualIndex} className="border rounded p-3 space-y-2 bg-muted/30">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-xs font-medium">{tier.id ? tier.ticketType.replace('_', ' ') : `Tier ${i + 1}`}</Label>
+                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
+                                  setEditTicketTiers(prev => prev.map((t, idx) => {
+                                    if (idx !== actualIndex) return t;
+                                    if (t.id) return { ...t, _deleted: true };
+                                    return t;
+                                  }).filter((t, idx) => idx !== actualIndex || t.id));
+                                }}>
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                              <Select value={tier.ticketType} onValueChange={(val) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, ticketType: val } : t))} disabled={!!tier.id}>
+                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="EARLY_BIRD">Early Bird</SelectItem>
+                                  <SelectItem value="GENERAL">General</SelectItem>
+                                  <SelectItem value="VIP">VIP</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <div className="grid grid-cols-3 gap-2">
+                                <div>
+                                  <Label className="text-xs">Price ($)</Label>
+                                  <Input className="h-8 text-xs" type="number" min="0" step="0.01" value={tier.price} onChange={(e) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, price: e.target.value } : t))} />
+                                </div>
+                                <div>
+                                  <Label className="text-xs">Qty</Label>
+                                  <Input className="h-8 text-xs" type="number" min="1" value={tier.totalAvailable} onChange={(e) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, totalAvailable: e.target.value } : t))} />
+                                </div>
+                                <div>
+                                  <Label className="text-xs">Max/User</Label>
+                                  <Input className="h-8 text-xs" type="number" min="1" value={tier.maxPerUser} onChange={(e) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, maxPerUser: e.target.value } : t))} />
+                                </div>
+                              </div>
+                              <Input className="h-8 text-xs" placeholder="Description (optional)" value={tier.description} onChange={(e) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, description: e.target.value } : t))} />
+                            </div>
+                          );
+                        })}
+                        <Button variant="outline" size="sm" className="w-full" onClick={() => setEditTicketTiers(prev => [...prev, { ticketType: "GENERAL", price: "0", totalAvailable: "100", maxPerUser: "10", description: "" }])}>
+                          <Plus className="h-3 w-3 mr-1" />
+                          Add Ticket Tier
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-2 pt-2">
                     <Button variant="outline" onClick={() => setEditingEvent(false)} className="flex-1">{t('common.cancel')}</Button>
@@ -2172,6 +2407,11 @@ export default function EventsPage() {
                           <Calendar className="h-4 w-4" />
                           {format(selectedEvent.date, "MMM d, yyyy")} at {selectedEvent.time}
                         </p>
+                        {selectedEvent.endDate && (
+                          <p className="text-xs text-muted-foreground ml-5">
+                            Ends: {format(new Date(selectedEvent.endDate), "MMM d, yyyy 'at' h:mm a")}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <h4 className="font-medium text-sm text-foreground">{t('events.location')}</h4>
@@ -2180,16 +2420,22 @@ export default function EventsPage() {
                           {selectedEvent.location}
                         </p>
                       </div>
+                      {selectedEvent.organizer && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Organizer</h4>
+                          <p className="text-sm text-muted-foreground">{selectedEvent.organizer}</p>
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-3">
                       {selectedEvent.price !== undefined && selectedEvent.price !== null && (
                         <div>
                           <h4 className="font-medium text-sm text-foreground">{t('events.price')}</h4>
-                          {selectedEvent.price === 0 ? (
+                          {parseFloat(selectedEvent.price) === 0 ? (
                             <Badge className="bg-green-500 hover:bg-green-600 text-white text-sm">{t('events.freeEvent')}</Badge>
                           ) : (
                             <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                              ${selectedEvent.price}
+                              ${parseFloat(selectedEvent.price).toFixed(2)}
                             </p>
                           )}
                         </div>
@@ -2200,6 +2446,14 @@ export default function EventsPage() {
                           {selectedEvent.ticketsAvailable ? t('events.ticketsAvailable') : t('events.soldOut')}
                         </p>
                       </div>
+                      {selectedEvent.status && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Status</h4>
+                          <Badge variant={selectedEvent.status === 'active' ? 'default' : selectedEvent.status === 'cancelled' ? 'destructive' : 'secondary'}>
+                            {selectedEvent.status.charAt(0).toUpperCase() + selectedEvent.status.slice(1)}
+                          </Badge>
+                        </div>
+                      )}
                     </div>
                   </div>
 

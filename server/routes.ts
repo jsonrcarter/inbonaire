@@ -4944,7 +4944,6 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const ticketTypes = await storage.getEventTicketTypes(eventId);
 
-      // Calculate available tickets for each type
       const ticketTypesWithAvailability = ticketTypes.map(ticketType => {
         const sold = ticketType.soldCount || 0;
         const available = ticketType.totalAvailable - sold;
@@ -4961,6 +4960,76 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching ticket types', error, req);
       res.status(500).json({ message: "Failed to fetch ticket types" });
+    }
+  });
+
+  app.post("/api/events/:eventId/ticket-types", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+      if (!isAdmin && event.createdBy !== user.id) return res.status(403).json({ message: "Not authorized" });
+      const { ticketType, price, totalAvailable, maxPerUser, description } = req.body;
+      if (!ticketType || !price || !totalAvailable) return res.status(400).json({ message: "ticketType, price, and totalAvailable are required" });
+      const newTicketType = await storage.createEventTicketType({
+        eventId,
+        ticketType,
+        price: String(price),
+        totalAvailable: parseInt(totalAvailable),
+        maxPerUser: maxPerUser ? parseInt(maxPerUser) : 10,
+        description: description || null,
+      });
+      res.status(201).json(newTicketType);
+    } catch (error) {
+      logRouteError('Error creating ticket type', error, req);
+      res.status(500).json({ message: "Failed to create ticket type" });
+    }
+  });
+
+  app.patch("/api/events/:eventId/ticket-types/:ticketTypeId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const ticketTypeId = parseInt(req.params.ticketTypeId);
+      if (isNaN(eventId) || isNaN(ticketTypeId)) return res.status(400).json({ message: "Invalid ID" });
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+      if (!isAdmin && event.createdBy !== user.id) return res.status(403).json({ message: "Not authorized" });
+      const updateData: any = {};
+      if (req.body.price !== undefined) updateData.price = String(req.body.price);
+      if (req.body.totalAvailable !== undefined) updateData.totalAvailable = parseInt(req.body.totalAvailable);
+      if (req.body.maxPerUser !== undefined) updateData.maxPerUser = parseInt(req.body.maxPerUser);
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      const updated = await storage.updateEventTicketType(ticketTypeId, updateData);
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating ticket type', error, req);
+      res.status(500).json({ message: "Failed to update ticket type" });
+    }
+  });
+
+  app.delete("/api/events/:eventId/ticket-types/:ticketTypeId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const ticketTypeId = parseInt(req.params.ticketTypeId);
+      if (isNaN(eventId) || isNaN(ticketTypeId)) return res.status(400).json({ message: "Invalid ID" });
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+      if (!isAdmin && event.createdBy !== user.id) return res.status(403).json({ message: "Not authorized" });
+      await storage.deleteEventTicketType(ticketTypeId);
+      res.json({ message: "Ticket type deleted" });
+    } catch (error) {
+      logRouteError('Error deleting ticket type', error, req);
+      res.status(500).json({ message: "Failed to delete ticket type" });
     }
   });
 

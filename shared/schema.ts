@@ -421,6 +421,8 @@ export const events = pgTable("events", {
   category: text("category"),
   organizer: text("organizer"),
   ticketLink: text("ticket_link"),
+  price: decimal("price", { precision: 10, scale: 2 }).default("0"),
+  ticketsAvailable: boolean("tickets_available").default(true),
   businessId: integer("business_id"),
   createdBy: integer("created_by"),
   status: text("status").default("active"),

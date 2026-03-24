@@ -266,6 +266,7 @@ export interface IStorage {
   getEventTicketType(id: number): Promise<EventTicketType | undefined>;
   createEventTicketType(ticketType: InsertEventTicketType): Promise<EventTicketType>;
   updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType>;
+  deleteEventTicketType(id: number): Promise<void>;
   incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void>;
 
   // Ticket purchase and management methods
@@ -2103,6 +2104,10 @@ export class MemStorage {
     };
     this.eventTicketTypes.set(id, updatedTicketType);
     return updatedTicketType;
+  }
+
+  async deleteEventTicketType(id: number): Promise<void> {
+    this.eventTicketTypes.delete(id);
   }
 
   async incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void> {
@@ -6699,6 +6704,10 @@ export class DatabaseStorage {
   async updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType> {
     const [ticketType] = await db.update(eventTicketTypes).set(data).where(eq(eventTicketTypes.id, id)).returning();
     return ticketType;
+  }
+
+  async deleteEventTicketType(id: number): Promise<void> {
+    await db.delete(eventTicketTypes).where(eq(eventTicketTypes.id, id));
   }
 
   async incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void> {

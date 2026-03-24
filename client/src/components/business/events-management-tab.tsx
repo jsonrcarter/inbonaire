@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +52,10 @@ import {
   Loader2,
   ImagePlus,
   X,
+  DollarSign,
+  Ticket,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -71,9 +76,21 @@ interface EventItem {
   category: string | null;
   organizer: string | null;
   ticketLink: string | null;
+  price: string | null;
+  ticketsAvailable: boolean | null;
   businessId: number | null;
   status: string | null;
   createdAt: string;
+}
+
+interface TicketTier {
+  id?: number;
+  ticketType: string;
+  price: string;
+  totalAvailable: string;
+  maxPerUser: string;
+  description: string;
+  _deleted?: boolean;
 }
 
 const EVENT_CATEGORIES = [
@@ -88,6 +105,13 @@ const EVENT_CATEGORIES = [
 ];
 
 const EVENT_STATUSES = ["active", "draft", "cancelled", "completed"];
+const CREATION_STATUSES = ["active", "draft"];
+
+const TICKET_TYPES = [
+  { value: "EARLY_BIRD", label: "Early Bird" },
+  { value: "GENERAL", label: "General" },
+  { value: "VIP", label: "VIP" },
+];
 
 const defaultFormValues = {
   title: "",
@@ -99,6 +123,8 @@ const defaultFormValues = {
   category: "",
   organizer: "",
   ticketLink: "",
+  price: "0",
+  ticketsAvailable: true,
   status: "active",
 };
 
@@ -109,6 +135,9 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
   const [deleteEventId, setDeleteEventId] = useState<number | null>(null);
   const [formData, setFormData] = useState(defaultFormValues);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [showTicketTiers, setShowTicketTiers] = useState(false);
+  const [ticketTiers, setTicketTiers] = useState<TicketTier[]>([]);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   const { data: events = [], isLoading } = useQuery<EventItem[]>({
@@ -123,9 +152,23 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      return apiRequest("POST", "/api/events", { ...data, businessId: business?.id });
+      const res = await apiRequest("POST", "/api/events", { ...data, businessId: business?.id });
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: async (newEvent) => {
+      if (ticketTiers.length > 0 && newEvent?.id) {
+        for (const tier of ticketTiers) {
+          try {
+            await apiRequest("POST", `/api/events/${newEvent.id}/ticket-types`, {
+              ticketType: tier.ticketType,
+              price: tier.price,
+              totalAvailable: tier.totalAvailable,
+              maxPerUser: tier.maxPerUser || "10",
+              description: tier.description || null,
+            });
+          } catch {}
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/events/business", business?.id] });
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       toast({ title: "Event created successfully" });
@@ -138,10 +181,31 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return apiRequest("PATCH", `/api/events/${id}`, data);
+      await apiRequest("PATCH", `/api/events/${id}`, data);
+      for (const tier of ticketTiers) {
+        if (tier._deleted && tier.id) {
+          await apiRequest("DELETE", `/api/events/${id}/ticket-types/${tier.id}`);
+        } else if (tier.id) {
+          await apiRequest("PATCH", `/api/events/${id}/ticket-types/${tier.id}`, {
+            price: tier.price,
+            totalAvailable: tier.totalAvailable,
+            maxPerUser: tier.maxPerUser || "10",
+            description: tier.description || null,
+          });
+        } else if (!tier._deleted) {
+          await apiRequest("POST", `/api/events/${id}/ticket-types`, {
+            ticketType: tier.ticketType,
+            price: tier.price,
+            totalAvailable: tier.totalAvailable,
+            maxPerUser: tier.maxPerUser || "10",
+            description: tier.description || null,
+          });
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events/business", business?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       toast({ title: "Event updated successfully" });
       closeForm();
     },
@@ -156,6 +220,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events/business", business?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       toast({ title: "Event deleted successfully" });
       setDeleteEventId(null);
     },
@@ -168,6 +233,9 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     setIsFormOpen(false);
     setEditingEvent(null);
     setFormData(defaultFormValues);
+    setShowUrlInput(false);
+    setShowTicketTiers(false);
+    setTicketTiers([]);
   };
 
   const openCreateForm = () => {
@@ -176,10 +244,13 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       ...defaultFormValues,
       organizer: business?.name || "",
     });
+    setTicketTiers([]);
+    setShowTicketTiers(false);
+    setShowUrlInput(false);
     setIsFormOpen(true);
   };
 
-  const openEditForm = (event: EventItem) => {
+  const openEditForm = async (event: EventItem) => {
     setEditingEvent(event);
     setFormData({
       title: event.title || "",
@@ -191,8 +262,31 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       category: event.category || "",
       organizer: event.organizer || business?.name || "",
       ticketLink: event.ticketLink || "",
+      price: event.price || "0",
+      ticketsAvailable: event.ticketsAvailable !== false,
       status: event.status || "active",
     });
+    setShowUrlInput(false);
+    setShowTicketTiers(false);
+    try {
+      const res = await fetch(`/api/events/${event.id}/ticket-types`, { credentials: "include" });
+      if (res.ok) {
+        const existingTiers = await res.json();
+        setTicketTiers(existingTiers.map((t: any) => ({
+          id: t.id,
+          ticketType: t.ticketType,
+          price: String(t.price),
+          totalAvailable: String(t.totalAvailable),
+          maxPerUser: String(t.maxPerUser || 10),
+          description: t.description || "",
+        })));
+        if (existingTiers.length > 0) setShowTicketTiers(true);
+      } else {
+        setTicketTiers([]);
+      }
+    } catch {
+      setTicketTiers([]);
+    }
     setIsFormOpen(true);
   };
 
@@ -206,6 +300,8 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     category: formData.category || null,
     organizer: formData.organizer || null,
     ticketLink: formData.ticketLink || null,
+    price: formData.price || "0",
+    ticketsAvailable: formData.ticketsAvailable,
     status: formData.status || "active",
   });
 
@@ -243,8 +339,31 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     }
   };
 
-  const updateField = (field: string, value: string) => {
+  const updateField = (field: string, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const addTicketTier = () => {
+    setTicketTiers((prev) => [
+      ...prev,
+      { ticketType: "GENERAL", price: "0", totalAvailable: "100", maxPerUser: "10", description: "" },
+    ]);
+  };
+
+  const updateTicketTier = (index: number, field: string, value: string) => {
+    setTicketTiers((prev) =>
+      prev.map((tier, i) => (i === index ? { ...tier, [field]: value } : tier))
+    );
+  };
+
+  const removeTicketTier = (index: number) => {
+    setTicketTiers((prev) =>
+      prev.map((tier, i) => {
+        if (i !== index) return tier;
+        if (tier.id) return { ...tier, _deleted: true };
+        return tier;
+      }).filter((tier, i) => i !== index || tier.id)
+    );
   };
 
   const getStatusVariant = (status: string | null) => {
@@ -274,6 +393,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const statusOptions = editingEvent ? EVENT_STATUSES : CREATION_STATUSES;
 
   return (
     <div className="space-y-6">
@@ -342,6 +462,12 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                         <div className="flex items-center gap-2">
                           <Tag className="h-3.5 w-3.5 flex-shrink-0" />
                           <span>{event.category}</span>
+                        </div>
+                      )}
+                      {event.price && parseFloat(event.price) > 0 && (
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span>${parseFloat(event.price).toFixed(2)}</span>
                         </div>
                       )}
                       {event.ticketLink && (
@@ -424,7 +550,6 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
               />
             </div>
 
-            {/* Image Upload */}
             <div className="space-y-2">
               <Label>Event Image</Label>
               {formData.imageUrl ? (
@@ -471,14 +596,32 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                 }}
               />
               {!formData.imageUrl && (
-                <p className="text-xs text-muted-foreground">Or paste a URL:</p>
-              )}
-              {!formData.imageUrl && (
-                <Input
-                  value={formData.imageUrl}
-                  onChange={(e) => updateField("imageUrl", e.target.value)}
-                  placeholder="https://example.com/image.jpg"
-                />
+                <div>
+                  {showUrlInput ? (
+                    <div className="space-y-1">
+                      <Input
+                        value={formData.imageUrl}
+                        onChange={(e) => updateField("imageUrl", e.target.value)}
+                        placeholder="https://example.com/image.jpg"
+                      />
+                      <button
+                        type="button"
+                        className="text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setShowUrlInput(false)}
+                      >
+                        Hide URL input
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-xs text-muted-foreground hover:text-foreground underline"
+                      onClick={() => setShowUrlInput(true)}
+                    >
+                      or paste a URL
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -540,13 +683,39 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
                   <SelectContent>
-                    {EVENT_STATUSES.map((s) => (
+                    {statusOptions.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s.charAt(0).toUpperCase() + s.slice(1)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="event-price">Price ($)</Label>
+                <Input
+                  id="event-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.price}
+                  onChange={(e) => updateField("price", e.target.value)}
+                  placeholder="0 for free"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Tickets Available</Label>
+                <div className="flex items-center gap-2 h-10">
+                  <Switch
+                    checked={formData.ticketsAvailable}
+                    onCheckedChange={(checked) => updateField("ticketsAvailable", checked)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    {formData.ticketsAvailable ? "Available" : "Sold Out"}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="space-y-2">
@@ -566,6 +735,65 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                 onChange={(e) => updateField("ticketLink", e.target.value)}
                 placeholder="https://tickets.example.com"
               />
+            </div>
+
+            <div className="border rounded-lg p-3 space-y-3">
+              <button
+                type="button"
+                className="flex items-center justify-between w-full text-sm font-medium"
+                onClick={() => setShowTicketTiers(!showTicketTiers)}
+              >
+                <span className="flex items-center gap-2">
+                  <Ticket className="h-4 w-4" />
+                  Ticket Tiers ({ticketTiers.filter(t => !t._deleted).length})
+                </span>
+                {showTicketTiers ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+              {showTicketTiers && (
+                <div className="space-y-3">
+                  {ticketTiers.map((tier, actualIndex) => ({ tier, actualIndex })).filter(({ tier }) => !tier._deleted).map(({ tier, actualIndex }, i) => {
+                    return (
+                    <div key={actualIndex} className="border rounded p-3 space-y-2 bg-muted/30">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-medium">{tier.id ? `${tier.ticketType.replace('_', ' ')}` : `Tier ${i + 1}`}</Label>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeTicketTier(actualIndex)}>
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <Select value={tier.ticketType} onValueChange={(val) => updateTicketTier(actualIndex, "ticketType", val)} disabled={!!tier.id}>
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TICKET_TYPES.map((t) => (
+                            <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <Label className="text-xs">Price ($)</Label>
+                          <Input className="h-8 text-xs" type="number" min="0" step="0.01" value={tier.price} onChange={(e) => updateTicketTier(actualIndex, "price", e.target.value)} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Qty</Label>
+                          <Input className="h-8 text-xs" type="number" min="1" value={tier.totalAvailable} onChange={(e) => updateTicketTier(actualIndex, "totalAvailable", e.target.value)} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Max/User</Label>
+                          <Input className="h-8 text-xs" type="number" min="1" value={tier.maxPerUser} onChange={(e) => updateTicketTier(actualIndex, "maxPerUser", e.target.value)} />
+                        </div>
+                      </div>
+                      <Input className="h-8 text-xs" placeholder="Description (optional)" value={tier.description} onChange={(e) => updateTicketTier(actualIndex, "description", e.target.value)} />
+                    </div>
+                    );
+                  })}
+                  <Button variant="outline" size="sm" className="w-full" onClick={addTicketTier}>
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add Ticket Tier
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 
