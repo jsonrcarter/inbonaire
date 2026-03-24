@@ -40,9 +40,11 @@ export function AboutEditor({
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setDescription(currentDescription);
-    setCuisineCategories(currentCuisineCategories);
-  }, [currentDescription, currentCuisineCategories, open]);
+    if (open) {
+      setDescription(currentDescription);
+      setCuisineCategories(currentCuisineCategories);
+    }
+  }, [open]);
 
   const availableCuisineTypes = [
     "Local Soul Food", "Fine Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
@@ -64,6 +66,7 @@ export function AboutEditor({
         cuisineCategories
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "About section updated" });
       onOpenChange(false);
       onSaved?.();
@@ -169,6 +172,7 @@ export function ContactInfoEditor({
         website
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Contact info updated" });
       onOpenChange(false);
       onSaved?.();
@@ -289,6 +293,7 @@ export function BusinessHoursEditor({
         operatingHours: hours
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Business hours updated" });
       onOpenChange(false);
       onSaved?.();
@@ -412,6 +417,7 @@ export function GalleryEditor({
         galleryImages: images
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Gallery updated" });
       onOpenChange(false);
       onSaved?.();
@@ -668,6 +674,7 @@ export function HeroImageEditor({
         profileImageUrl: profileImage
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       toast({ title: "Images updated successfully" });
       onOpenChange(false);
@@ -854,6 +861,7 @@ export function KeyFeaturesEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, { keyFeatures: features });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Key features updated" });
       onOpenChange(false);
       onSaved?.();
@@ -969,6 +977,7 @@ export function DeliverySettingsEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, settings);
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       toast({ title: "Order settings updated" });
       onOpenChange(false);
@@ -1141,6 +1150,7 @@ export function ChefProfileEditor({
         chefPhotoUrl: chefPhoto
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Chef profile updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1291,6 +1301,7 @@ export function ManagerProfileEditor({
         managerPhotoUrl: managerPhoto
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Manager profile updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1410,6 +1421,7 @@ export function PriceRangeEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, { priceRange });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Price range updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1525,6 +1537,7 @@ export function LocationEditor({
         longitude: lng 
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Location updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1627,6 +1640,7 @@ export function SocialMediaEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, { socialMedia });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Social media links updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1799,6 +1813,7 @@ export function TakeoutEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, { takeoutAvailable });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       toast({ title: "Takeout setting updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1892,6 +1907,7 @@ export function LogoEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}/logo`, { logoUrl });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
       toast({ title: "Business logo updated" });
       onOpenChange(false);
