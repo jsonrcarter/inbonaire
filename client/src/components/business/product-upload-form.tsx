@@ -235,15 +235,16 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
   const handleEdit = (product: any) => {
     setEditingItem(product);
     setAgeRestrictionTouched(true);
+    const productImages = product.images || (product.variants?.imageUrls) || (product.imageUrl ? [product.imageUrl] : []);
     form.reset({
       name: product.name || "",
       description: product.description || "",
-      basePrice: product.basePrice || 0,
+      basePrice: parseFloat(product.price || product.basePrice || 0),
       category: product.category || "",
-      images: product.images || [],
+      images: productImages,
       inStock: product.inStock ?? true,
       stockQuantity: product.stockQuantity || 0,
-      sizes: product.sizes || [],
+      sizes: product.availableSizes || product.sizes || [],
       tags: product.tags || [],
       sku: product.sku || "",
       weight: product.weight || "",
@@ -335,8 +336,8 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
             {existingProducts.map((product: any) => (
               <Card key={product.id} className={`border ${editingItem?.id === product.id ? "border-primary bg-primary/5" : ""}`}>
                 <CardContent className="flex items-center gap-3 p-3">
-                  {product.images?.[0] ? (
-                    <img src={product.images[0]} alt={product.name} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                  {(product.imageUrl || product.images?.[0]) ? (
+                    <img src={product.imageUrl || product.images[0]} alt={product.name} className="w-12 h-12 rounded object-cover flex-shrink-0" />
                   ) : (
                     <div className="w-12 h-12 rounded bg-muted flex items-center justify-center flex-shrink-0">
                       <Package className="w-5 h-5 text-muted-foreground" />
@@ -344,7 +345,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{product.name}</p>
-                    <p className="text-xs text-muted-foreground">${(product.basePrice || 0).toFixed(2)} · {product.category}</p>
+                    <p className="text-xs text-muted-foreground">${parseFloat(product.price || product.basePrice || 0).toFixed(2)} · {product.category}</p>
                   </div>
                   <div className="flex gap-1 flex-shrink-0">
                     <Button

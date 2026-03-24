@@ -76,6 +76,7 @@ interface Product {
   description: string;
   basePrice: number;
   images: string[];
+  imageUrl?: string | null;
   category: string;
   productCategoryId?: number | null;
   inStock: boolean;
@@ -90,9 +91,9 @@ interface Product {
   specifications?: { [key: string]: string };
   isSpecial?: boolean;
   isPopular?: boolean;
-  // Legacy support for existing layouts
   price?: string;
   image?: string;
+  variants?: { imageUrls?: string[] };
 }
 
 interface NewProduct {
@@ -418,11 +419,11 @@ export function RetailLayout({
   };
 
   const getDisplayPrice = (product: Product) => {
-    return product.price || `${product.basePrice}`;
+    return product.price || `${product.basePrice || 0}`;
   };
 
   const getDisplayImage = (product: Product) => {
-    return product.image || product.images?.[0] || '';
+    return product.imageUrl || product.image || product.images?.[0] || (product as any).variants?.imageUrls?.[0] || '';
   };
 
   return (
@@ -557,7 +558,7 @@ export function RetailLayout({
                       >
                         <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
                           <img 
-                            src={product.images?.[0] || product.image || ''}
+                            src={getDisplayImage(product)}
                             alt={product.name}
                             className="w-full h-full object-cover"
                           />
@@ -565,7 +566,7 @@ export function RetailLayout({
                         <h4 className="font-medium text-sm mb-1 line-clamp-1">{product.name}</h4>
                         <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-primary text-sm">${product.basePrice?.toFixed(2) || product.price}</span>
+                          <span className="font-bold text-primary text-sm">${getDisplayPrice(product)}</span>
                           <Button 
                             size="sm" 
                             variant="outline"

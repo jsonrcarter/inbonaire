@@ -124,7 +124,7 @@ export default function BusinessDetailPage() {
     }
 
     const price = Number(product.price) || product.basePrice || 0;
-    const imageUrl = product.image || (product.images && product.images[0]) || undefined;
+    const imageUrl = product.imageUrl || product.image || (product.images && product.images[0]) || (product.variants?.imageUrls?.[0]) || undefined;
     addItem({
       menuItemId: product.id,
       name: product.name,
@@ -151,7 +151,7 @@ export default function BusinessDetailPage() {
       setCurrentBusiness(businessId, true);
       const product = pendingProduct;
       const price = Number(product.price) || product.basePrice || 0;
-      const imageUrl = product.image || (product.images && product.images[0]) || undefined;
+      const imageUrl = product.imageUrl || product.image || (product.images && product.images[0]) || (product.variants?.imageUrls?.[0]) || undefined;
       addItem({
         menuItemId: product.id,
         name: product.name,
@@ -585,8 +585,8 @@ export default function BusinessDetailPage() {
                 itemType: 'product',
                 itemId: product.id,
                 itemName: product.name,
-                itemPrice: product.basePrice?.toString() || product.price?.toString(),
-                itemImageUrl: product.images?.[0] || product.image,
+                itemPrice: product.price?.toString() || product.basePrice?.toString(),
+                itemImageUrl: product.imageUrl || product.images?.[0] || product.variants?.imageUrls?.[0] || product.image,
                 businessId: parseInt(id || '0')
               });
             }}

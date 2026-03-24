@@ -8778,7 +8778,8 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       let parsedDuration = req.body.duration;
       if (typeof parsedDuration === 'string') {
-        parsedDuration = parseInt(parsedDuration.replace(/[^0-9]/g, ''), 10);
+        parsedDuration = parseFloat(parsedDuration.replace(/[^0-9.]/g, ''));
+        parsedDuration = Math.round(parsedDuration);
       }
       if (typeof parsedDuration !== 'number' || isNaN(parsedDuration) || parsedDuration <= 0) {
         return res.status(400).json({ message: "Duration must be a positive number (in minutes)" });
@@ -22639,18 +22640,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      // Restrict to RENTAL business type only (SUPERADMIN bypasses)
-      if (req.user!.role !== 'SUPERADMIN' && userBusiness && (userBusiness.businessType as string) !== 'RENTAL') {
-        return res.status(403).json({ error: "Only businesses with type RENTAL can create rental listings" });
-      }
-
-      // Check rental access payment (SUPERADMIN bypasses)
-      if (req.user!.role !== 'SUPERADMIN') {
-        const business = await storage.getBusiness(parsed.data.businessId);
-        if (business && !(business as any).rentalAccessPaid) {
-          return res.status(403).json({ error: "Rental access not purchased. Pay the one-time $80 fee to unlock unlimited rental listings." });
-        }
-      }
+      // Business type and rental access checks relaxed for beta
 
       const listing = await storage.createRentalListing(parsed.data);
       res.status(201).json(listing);

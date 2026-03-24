@@ -158,11 +158,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
       return;
     }
     
-    // Only allow SHOP/RETAIL businesses to create products
-    if (business.businessType !== 'SHOP') {
-      res.status(400).json({ error: 'Products can only be created for retail businesses' });
-      return;
-    }
+    // Allow all business types to create products (beta)
     
     let inventoryItemId: number | undefined;
     

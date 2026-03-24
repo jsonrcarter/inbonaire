@@ -675,7 +675,6 @@ export function HeroImageEditor({
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
-      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       toast({ title: "Images updated successfully" });
       onOpenChange(false);
       onSaved?.();
@@ -978,7 +977,6 @@ export function DeliverySettingsEditor({
       await apiRequest("PATCH", `/api/businesses/${businessId}`, settings);
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
-      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       toast({ title: "Order settings updated" });
       onOpenChange(false);
       onSaved?.();

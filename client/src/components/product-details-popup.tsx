@@ -54,6 +54,8 @@ interface Product {
   weight?: string;
   dimensions?: string;
   specifications?: { [key: string]: string };
+  price?: string;
+  variants?: { imageUrls?: string[] };
 }
 
 interface ProductDetailsPopupProps {
@@ -118,11 +120,12 @@ export function ProductDetailsPopup({
   const isLoggedIn = !!user;
   const images: string[] = product.images && product.images.length > 0 
     ? product.images 
-    : (product.imageUrl ? [product.imageUrl] : []);
+    : (product.variants?.imageUrls?.length > 0 ? product.variants.imageUrls : (product.imageUrl ? [product.imageUrl] : []));
 
+  const productPrice = Number(product.price) || product.basePrice || 0;
   const currentPrice = selectedSize 
-    ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)
-    : (product.basePrice ?? 0);
+    ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? productPrice)
+    : productPrice;
 
   const selectedSizeData = selectedSize ? product.sizes?.find(s => s.name === selectedSize) : null;
 
