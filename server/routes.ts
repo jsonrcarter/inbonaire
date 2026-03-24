@@ -3083,8 +3083,8 @@ app.post("/api/business/setup", async (req, res) => {
       if (galleryImages !== undefined) updateData.galleryImages = galleryImages;
       if (cuisineCategories !== undefined) updateData.cuisineCategories = cuisineCategories;
       if (priceRange !== undefined) updateData.priceRange = priceRange;
-      if (operatingHours !== undefined) updateData.businessHours = operatingHours;
-      if (businessHours !== undefined) updateData.businessHours = businessHours;
+      if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
+      if (businessHours !== undefined) updateData.operatingHours = businessHours;
       if (deliveryAvailable !== undefined) updateData.deliveryAvailable = deliveryAvailable;
       if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
       if (deliveryFee !== undefined) updateData.deliveryFee = String(deliveryFee);

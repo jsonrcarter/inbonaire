@@ -228,6 +228,7 @@ export function setupAuth(app: Express) {
       if (req.body.accountType === 'BUSINESS' && req.body.businessName) {
         try {
           const business = await storage.createBusiness({
+            ownerId: user.id,
             name: req.body.businessName,
             description: req.body.businessDescription || '',
             businessType: req.body.businessType || 'RESTAURANT',

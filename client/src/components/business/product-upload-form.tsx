@@ -178,14 +178,16 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
 
   const createProductMutation = useMutation({
     mutationFn: async (data: z.infer<typeof productSchema>) => {
-      const { isAgeRestricted, minimumAge, productCategoryId, ...rest } = data;
+      const { isAgeRestricted, minimumAge, productCategoryId, basePrice, images, sizes, ...rest } = data;
       const productData: Record<string, unknown> = {
         ...rest,
         businessId,
+        price: String(basePrice || 0),
+        imageUrl: images?.[0] || null,
+        imageUrls: images?.slice(0, 4) || [],
+        availableSizes: sizes || [],
+        enableSizeOptions: (sizes && sizes.length > 0) || false,
         displayOrder: 0,
-        rating: 0,
-        reviewCount: 0,
-        purchaseCount: 0,
         productCategoryId: productCategoryId || null,
       };
       

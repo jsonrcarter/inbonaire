@@ -1727,8 +1727,15 @@ export class MemStorage {
   }
 
   async getBusinessByOwner(ownerId: number): Promise<Business | undefined> {
-    return Array.from(this.businesses.values())
+    const byOwner = Array.from(this.businesses.values())
       .find(business => business.ownerId === ownerId);
+    if (byOwner) return byOwner;
+    const bizAccount = await this.getBusinessAccountByUserId(ownerId);
+    if (bizAccount) {
+      return Array.from(this.businesses.values())
+        .find(b => b.id === bizAccount.businessId);
+    }
+    return undefined;
   }
 
   async getBusinessesWithExpiringSubscriptions(beforeDate: Date): Promise<Business[]> {
@@ -6345,7 +6352,13 @@ export class DatabaseStorage {
 
   async getBusinessByOwner(ownerId: number): Promise<Business | undefined> {
     const [business] = await db.select().from(businesses).where(eq(businesses.ownerId, ownerId)).limit(1);
-    return business;
+    if (business) return business;
+    const bizAccount = await this.getBusinessAccountByUserId(ownerId);
+    if (bizAccount) {
+      const [biz] = await db.select().from(businesses).where(eq(businesses.id, bizAccount.businessId)).limit(1);
+      return biz;
+    }
+    return undefined;
   }
 
   async getBusinessesWithExpiringSubscriptions(beforeDate: Date): Promise<Business[]> {
