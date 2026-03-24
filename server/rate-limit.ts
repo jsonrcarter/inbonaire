@@ -71,7 +71,7 @@ export const apiLimiter = slidingWindowLimiter({
   errorMessage: 'Too Many Requests. Please slow down.',
   skip: (req) => {
     const url = req.originalUrl || req.path;
-    return url === '/api/health' || url.startsWith('/api/firestore');
+    return url === '/api/health' || url.startsWith('/api/firestore') || url.startsWith('/api/upload');
   },
 });
 

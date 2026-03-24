@@ -96,7 +96,7 @@ import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount } fr
 import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from './sentooClient';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '@shared/pricing';
-import firestoreRoutes from './firestore/routes';
+
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 import { translateText, detectLanguage, getTranslationCacheStats, clearTranslationCache, SUPPORTED_LANGUAGES } from './translation';
 
@@ -216,9 +216,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Content moderation middleware (after auth so req.user is populated)
   app.use(contentModerationMiddleware);
-
-  // Register Firestore API routes
-  app.use('/api/firestore', firestoreRoutes);
 
   registerObjectStorageRoutes(app);
 

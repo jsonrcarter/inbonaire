@@ -58,7 +58,7 @@ The platform utilizes a modern web stack with React 18, TypeScript, Tailwind CSS
 -   **Passport.js**: Authentication middleware.
 -   **Radix UI / shadcn/ui**: UI component library.
 -   **sunrise-sunset.org API**: For automatic theme switching.
--   **Replit Object Storage**: Server-side file storage for all image/video uploads. Client uses `uploadToServer()` from `client/src/lib/upload.ts` → `POST /api/upload` → `server/cloud-storage.ts` → Object Storage. Files served at `/objects/uploads/...`.
+-   **Replit Object Storage**: Server-side file storage for all image/video uploads. Client uses `uploadToServer()` from `client/src/lib/upload.ts` → `POST /api/upload` → `server/cloud-storage.ts` → Object Storage (GCS) with automatic local filesystem fallback. Files served at `/objects/uploads/...`. Storage validation is awaited at startup. The `useUpload` hook (`client/src/hooks/use-upload.ts`) accepts optional `type` and `businessId` parameters.
 -   **CXPay**: Card payments, wallet top-ups, subscriptions, POS card terminals, and Cybersource REST API integration for payment processing.
 -   **Sentoo**: Local bank-to-bank payments and POS SoftPOS.
 -   **jsPDF**: Client-side PDF generation for financial reports and pricing guides.

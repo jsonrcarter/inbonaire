@@ -66,7 +66,6 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// Rate limiting — sliding window counters (in-memory, no Redis needed)
 app.use('/api/login', authLimiter);
 app.use('/api/register', authLimiter);
 app.use('/api/forgot-password', authLimiter);
@@ -96,7 +95,7 @@ app.use(express.json({
 app.use(express.urlencoded({ extended: false }));
 app.use(sanitizeMiddleware);
 app.use(fileUpload({
-  limits: { fileSize: 50 * 1024 * 1024 }, // limit file size to 50MB
+  limits: { fileSize: 50 * 1024 * 1024 },
   createParentPath: true
 }));
 
@@ -161,16 +160,14 @@ app.use((req, res, next) => {
 
   await registerRoutes(app);
 
-  validateObjectStorageConfig().catch(() => {});
-
-  startBillingJobs();
-
-  // Firestore routes
   app.use('/api/firestore', firestoreRoutes);
 
-  // File upload routes
   app.use('/api/upload', uploadLimiter);
   app.use('/api', uploadRoutes);
+
+  await validateObjectStorageConfig();
+
+  startBillingJobs();
 
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -192,9 +189,6 @@ app.use((req, res, next) => {
   const httpServer = createServer(app);
   (globalThis as any).__httpServer = httpServer;
 
-  // Detect environment: use NODE_ENV if explicitly set. Otherwise, check if
-  // we're running a .ts source file (dev via tsx) or a compiled .js bundle.
-  // Both process.argv[1] and import.meta.url are checked for robustness.
   const isDevMode = (
     process.argv[1]?.endsWith('.ts') ||
     import.meta.url?.endsWith('.ts')
@@ -220,12 +214,8 @@ app.use((req, res, next) => {
     console.log("Using static file serving for production");
   }
 
-  // ALWAYS serve the app on port 5000
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
   const PORT = process.env.PORT || 5000;
 
-  // Proper error handling for the server
   httpServer.on('error', (error: any) => {
     if (error.code === 'EADDRINUSE') {
       logger.error(`Port ${PORT} is already in use. Please kill existing processes or use a different port.`);
