@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
@@ -34,6 +34,7 @@ import {
   LayoutGrid,
   Utensils,
   Trophy,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -67,6 +68,7 @@ import LoadingFallback from "@/components/loading-fallback";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { RestaurantMap } from "@/components/restaurant-map";
+import { uploadToServer } from "@/lib/upload";
 
 export default function EventsPage() {
   const { t } = useLanguage();
@@ -122,6 +124,8 @@ export default function EventsPage() {
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
   const [showAddHappyHour, setShowAddHappyHour] = useState(false);
   const [editingEvent, setEditingEvent] = useState(false);
+  const [isUploadingEventImage, setIsUploadingEventImage] = useState(false);
+  const eventImageInputRef = useRef<HTMLInputElement>(null);
   const [editEventData, setEditEventData] = useState<{
     title: string;
     description: string;
@@ -2049,8 +2053,55 @@ export default function EventsPage() {
                     <Input value={editEventData.location} onChange={(e) => setEditEventData(prev => ({ ...prev, location: e.target.value }))} />
                   </div>
                   <div className="space-y-2">
-                    <Label>{t('events.imageUrl')}</Label>
-                    <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://..." />
+                    <Label>{t('events.imageUrl', 'Event Image')}</Label>
+                    {editEventData.imageUrl ? (
+                      <div className="relative rounded-lg overflow-hidden h-36 bg-muted">
+                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" />
+                        <Button variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setEditEventData(prev => ({ ...prev, imageUrl: '' }))}>
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div
+                        className="border-2 border-dashed border-muted-foreground/30 rounded-lg h-24 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-primary/50 transition-colors"
+                        onClick={() => eventImageInputRef.current?.click()}
+                      >
+                        {isUploadingEventImage ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        ) : (
+                          <>
+                            <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                            <span className="text-sm text-muted-foreground">{t('events.clickToUpload', 'Click to upload image')}</span>
+                            <span className="text-xs text-muted-foreground/70">PNG, JPG up to 5MB</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <input
+                      ref={eventImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        e.target.value = "";
+                        setIsUploadingEventImage(true);
+                        try {
+                          const url = await uploadToServer(file, 'event-images');
+                          if (url) {
+                            setEditEventData(prev => ({ ...prev, imageUrl: url }));
+                          }
+                        } catch (err) {
+                          toast({ title: t('events.uploadFailed', 'Failed to upload image'), variant: 'destructive' });
+                        } finally {
+                          setIsUploadingEventImage(false);
+                        }
+                      }}
+                    />
+                    {!editEventData.imageUrl && (
+                      <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder={t('events.pasteUrl', 'Or paste image URL...')} className="text-xs h-8" />
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">

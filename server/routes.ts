@@ -3654,8 +3654,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Only admin can modify payment-related fields
       const updateData = isAdmin 
-        ? req.body 
-        : allowedUpdates;
+        ? { ...req.body }
+        : { ...allowedUpdates };
+      
+      if (updateData.startDate && typeof updateData.startDate === 'string') {
+        updateData.startDate = new Date(updateData.startDate);
+      }
+      if (updateData.endDate && typeof updateData.endDate === 'string') {
+        updateData.endDate = new Date(updateData.endDate);
+      }
+      if (updateData.paidAt && typeof updateData.paidAt === 'string') {
+        updateData.paidAt = new Date(updateData.paidAt);
+      }
       
       const ad = await storage.updateAdvertisement(id, updateData);
       res.json(ad);
@@ -4626,6 +4636,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       const eventData = { ...req.body };
       delete eventData.transactionId;
       eventData.createdBy = user.id;
+      if (eventData.startDate && typeof eventData.startDate === 'string') {
+        eventData.startDate = new Date(eventData.startDate);
+      }
+      if (eventData.endDate && typeof eventData.endDate === 'string') {
+        eventData.endDate = new Date(eventData.endDate);
+      }
       if (!isAdmin) {
         const bizAccount = await storage.getBusinessAccountByUserId(user.id);
         if (bizAccount) {
@@ -4657,7 +4673,14 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ message: "Not authorized to update this event" });
         }
       }
-      const updated = await storage.updateEvent(id, req.body);
+      const updateData = { ...req.body };
+      if (updateData.startDate && typeof updateData.startDate === 'string') {
+        updateData.startDate = new Date(updateData.startDate);
+      }
+      if (updateData.endDate && typeof updateData.endDate === 'string') {
+        updateData.endDate = new Date(updateData.endDate);
+      }
+      const updated = await storage.updateEvent(id, updateData);
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating event', error, req);
@@ -4826,6 +4849,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId,
         createdBy: user.id
       };
+      if (listingData.validFrom && typeof listingData.validFrom === 'string') {
+        listingData.validFrom = new Date(listingData.validFrom);
+      }
+      if (listingData.validUntil && typeof listingData.validUntil === 'string') {
+        listingData.validUntil = new Date(listingData.validUntil);
+      }
       const newListing = await storage.createHappyHourListing(listingData);
       res.status(201).json(newListing);
     } catch (error) {
@@ -4851,7 +4880,14 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ message: "Not authorized to update this listing" });
         }
       }
-      const updated = await storage.updateHappyHourListing(id, req.body);
+      const updateData = { ...req.body };
+      if (updateData.validFrom && typeof updateData.validFrom === 'string') {
+        updateData.validFrom = new Date(updateData.validFrom);
+      }
+      if (updateData.validUntil && typeof updateData.validUntil === 'string') {
+        updateData.validUntil = new Date(updateData.validUntil);
+      }
+      const updated = await storage.updateHappyHourListing(id, updateData);
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating happy hour listing', error, req);
