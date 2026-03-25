@@ -145,11 +145,9 @@ export default function EventsPage() {
     organizer: string;
     ticketsAvailable: boolean;
   }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', endDate: '', ticketLink: '', price: '0', status: 'active', organizer: '', ticketsAvailable: true });
-  const [isUploadingEventImage, setIsUploadingEventImage] = useState(false);
   const [showEditUrlInput, setShowEditUrlInput] = useState(false);
   const [showEditTicketTiers, setShowEditTicketTiers] = useState(false);
   const [editTicketTiers, setEditTicketTiers] = useState<Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }>>([]);
-  const eventImageInputRef = useRef<HTMLInputElement>(null);
 
   const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'] });
   const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
