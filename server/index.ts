@@ -34,12 +34,20 @@ function gracefulShutdown(reason: string) {
 }
 
 process.on('uncaughtException', (error) => {
-  logger.error('[FATAL] Uncaught Exception:', error);
+  try {
+    const msg = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : undefined;
+    logger.error(`[FATAL] Uncaught Exception: ${msg}`, { stack });
+  } catch { /* prevent recursive crash */ }
   gracefulShutdown('uncaughtException');
 });
 
 process.on('unhandledRejection', (reason) => {
-  logger.error('[FATAL] Unhandled Promise Rejection:', reason);
+  try {
+    const msg = reason instanceof Error ? reason.message : String(reason);
+    const stack = reason instanceof Error ? (reason as Error).stack : undefined;
+    logger.error(`[FATAL] Unhandled Promise Rejection: ${msg}`, { stack });
+  } catch { /* prevent recursive crash */ }
   gracefulShutdown('unhandledRejection');
 });
 

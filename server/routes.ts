@@ -26,8 +26,10 @@ function logRouteError(context: string, error: unknown, req?: Request): void {
     meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
   }
   if (error instanceof Error) {
-    meta.message = error.message;
+    meta.errorMessage = error.message;
     meta.stack = error.stack;
+  } else if (error && typeof error === 'object' && 'message' in error) {
+    try { meta.errorMessage = (error as any).message; } catch {}
   }
   logger.error(`[Route] ${context}`, meta);
 }
@@ -3032,81 +3034,41 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Not authorized to update this business" });
       }
 
-      // Extract updateable fields from request body
-      const {
-        name,
-        description,
-        address,
-        phone,
-        email,
-        website,
-        imageUrl,
-        profileImageUrl,
-        galleryImages,
-        cuisineCategories,
-        priceRange,
-        operatingHours,
-        businessHours,
-        deliveryAvailable,
-        deliveryRadius,
-        deliveryFee,
-        estimatedDeliveryTime,
-        pickupEnabled,
-        hasTableReservation,
-        acceptsOrders,
-        mobileServiceAvailable,
-        hasBookingCalendar,
-        giftsEnabled,
-        chefName,
-        chefBio,
-        chefPhotoUrl,
-        keyFeatures,
-        latitude,
-        longitude,
-        socialMedia,
-        takeoutAvailable,
-        logoUrl,
-        showOnMap
-      } = req.body;
+      const allowedFields = new Set([
+        'description', 'address', 'phone', 'email', 'website',
+        'imageUrl', 'profileImageUrl', 'logoUrl',
+        'galleryImages', 'cuisineCategories', 'priceRange',
+        'operatingHours', 'deliveryAvailable', 'deliveryRadius',
+        'deliveryFee', 'estimatedDeliveryTime', 'estimatedPickupTime',
+        'pickupEnabled', 'hasTableReservation', 'acceptsOrders',
+        'mobileServiceAvailable', 'hasBookingCalendar', 'giftsEnabled',
+        'bookingsEnabled', 'tabsEnabled', 'takeoutAvailable',
+        'onlineOrdersEnabled',
+        'chefName', 'chefBio', 'chefPhotoUrl',
+        'managerName', 'managerBio', 'managerPhotoUrl',
+        'keyFeatures', 'latitude', 'longitude',
+        'socialMedia', 'showOnMap',
+        'minimumOrderAmount', 'maxOrdersPerHour', 'autoAcceptOrders',
+        'layoutStyle', 'displayMode', 'taxRate',
+        'videoEnabled', 'videoUrl',
+        'mainCategory', 'subCategory', 'responseTime',
+        'hasMenuManagement', 'hasInventoryManagement', 'hasStaffAssignment',
+      ]);
 
-      // Build update object with only provided fields
-      // NOTE: Business name is immutable after creation - cannot be changed
       const updateData: any = {};
-      // if (name !== undefined) updateData.name = name; // DISABLED: name is immutable after creation
-      if (description !== undefined) updateData.description = description;
-      if (address !== undefined) updateData.address = address;
-      if (phone !== undefined) updateData.phone = phone;
-      if (email !== undefined) updateData.email = email;
-      if (website !== undefined) updateData.website = website;
-      if (imageUrl !== undefined) updateData.imageUrl = imageUrl;
-      if (profileImageUrl !== undefined) updateData.profileImageUrl = profileImageUrl;
-      if (galleryImages !== undefined) updateData.galleryImages = galleryImages;
-      if (cuisineCategories !== undefined) updateData.cuisineCategories = cuisineCategories;
-      if (priceRange !== undefined) updateData.priceRange = priceRange;
-      if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
-      if (businessHours !== undefined) updateData.operatingHours = businessHours;
-      if (deliveryAvailable !== undefined) updateData.deliveryAvailable = deliveryAvailable;
-      if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
-      if (deliveryFee !== undefined) updateData.deliveryFee = String(deliveryFee);
-      if (estimatedDeliveryTime !== undefined) updateData.estimatedDeliveryTime = parseInt(estimatedDeliveryTime);
-      if (pickupEnabled !== undefined) updateData.pickupEnabled = pickupEnabled;
-      if (hasTableReservation !== undefined) updateData.hasTableReservation = hasTableReservation;
-      if (acceptsOrders !== undefined) updateData.acceptsOrders = acceptsOrders;
-      if (mobileServiceAvailable !== undefined) updateData.mobileServiceAvailable = mobileServiceAvailable;
-      if (hasBookingCalendar !== undefined) updateData.hasBookingCalendar = hasBookingCalendar;
-      if (giftsEnabled !== undefined) updateData.giftsEnabled = giftsEnabled;
-      if (chefName !== undefined) updateData.chefName = chefName;
-      if (chefBio !== undefined) updateData.chefBio = chefBio;
-      if (chefPhotoUrl !== undefined) updateData.chefPhotoUrl = chefPhotoUrl;
-      if (keyFeatures !== undefined) updateData.keyFeatures = keyFeatures;
-      if (latitude !== undefined) updateData.latitude = latitude;
-      if (longitude !== undefined) updateData.longitude = longitude;
-      if (socialMedia !== undefined) updateData.socialMedia = socialMedia;
-      if (takeoutAvailable !== undefined) updateData.takeoutAvailable = takeoutAvailable;
-      if (logoUrl !== undefined) updateData.logoUrl = logoUrl;
-      if (showOnMap !== undefined) updateData.showOnMap = showOnMap;
+      for (const [key, value] of Object.entries(req.body)) {
+        if (value !== undefined && allowedFields.has(key)) {
+          updateData[key] = value;
+        }
+      }
+      if (req.body.businessHours !== undefined && updateData.operatingHours === undefined) {
+        updateData.operatingHours = req.body.businessHours;
+      }
 
-      // Perform update
+      if (Object.keys(updateData).length === 0) {
+        return res.json(business);
+      }
+
       const updatedBusiness = await storage.updateBusiness(id, updateData);
       res.json(updatedBusiness);
     } catch (error) {
@@ -16593,6 +16555,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     });
 
     // Handle disconnection
+    ws.on('error', (err: Error) => {
+      console.log(`WebSocket error for client ${clientId}:`, err?.message || err);
+    });
+
     ws.on('close', () => {
       console.log(`Client ${clientId} disconnected from WebSocket`);
       

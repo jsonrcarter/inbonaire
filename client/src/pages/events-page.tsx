@@ -73,7 +73,6 @@ import LoadingFallback from "@/components/loading-fallback";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { RestaurantMap } from "@/components/restaurant-map";
-import { uploadToServer } from "@/lib/upload";
 
 export default function EventsPage() {
   const { t } = useLanguage();
