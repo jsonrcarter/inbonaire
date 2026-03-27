@@ -1285,7 +1285,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           onOpenChange={setIsHeroEditorOpen}
           businessId={business.id}
           currentHeroImage={business.imageUrl || ''}
-          currentProfileImage={business.profileImageUrl || ''}
+          currentProfileImage={business.logoUrl || ''}
         />
       )}
 

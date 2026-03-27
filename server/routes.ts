@@ -20,17 +20,25 @@ function releasePaymentLock(key: string): void {
 }
 
 function logRouteError(context: string, error: unknown, req?: Request): void {
-  const meta: Record<string, unknown> = { context };
-  if (req) {
-    meta.method = req.method;
-    meta.path = req.originalUrl || req.path;
-    meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
+  try {
+    const meta: Record<string, unknown> = { context };
+    if (req) {
+      meta.method = req.method;
+      meta.path = req.originalUrl || req.path;
+      meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
+    }
+    if (error instanceof Error) {
+      meta.errorMessage = error.message;
+      meta.stack = error.stack;
+    } else if (error && typeof error === 'object') {
+      meta.errorMessage = safeErrorMessage(error);
+    } else {
+      meta.errorMessage = String(error);
+    }
+    logger.error(`[Route] ${context}`, meta);
+  } catch {
+    console.error(`[Route] ${context}:`, String(error));
   }
-  meta.errorMessage = safeErrorMessage(error);
-  if (error !== null && error !== undefined && typeof error === 'object') {
-    meta.stack = safeErrorStack(error);
-  }
-  logger.error(`[Route] ${context}`, meta);
 }
 
 declare global {
@@ -2465,7 +2473,7 @@ app.post("/api/business/setup", async (req, res) => {
       logRouteError('Error setting up business', error, req);
       res.status(500).json({ 
         message: "Error setting up business",
-        error: process.env.NODE_ENV === 'development' ? (error as any).message : undefined
+        error: process.env.NODE_ENV === 'development' ? safeErrorMessage(error) : undefined
       });
     }
   });
@@ -3035,7 +3043,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       const allowedFields = new Set([
         'description', 'address', 'phone', 'email', 'website',
-        'imageUrl', 'profileImageUrl', 'logoUrl',
+        'imageUrl', 'logoUrl',
         'galleryImages', 'cuisineCategories', 'priceRange',
         'operatingHours', 'deliveryAvailable', 'deliveryRadius',
         'deliveryFee', 'estimatedDeliveryTime', 'estimatedPickupTime',
@@ -5641,8 +5649,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const feedbackData = insertUserFeedbackSchema.parse({
         userId: req.user!.id,
-        userName: req.user.fullName || req.user!.username,
-        userEmail: req.user.email || '',
+        userName: req.user!.fullName || req.user!.username || 'Anonymous',
+        userEmail: req.user!.email || 'no-email@placeholder.local',
         feedbackText: req.body.message,
         rating: req.body.rating,
         feedbackType: req.body.feedbackType || 'general',
@@ -16426,7 +16434,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   globalWss = wss; // Set module-level reference for pool broadcasts
 
   wss.on('error', (err: unknown) => {
-    console.error(`WebSocket server error:`, safeErrorMessage(err));
+    try {
+      logger.error(`[WebSocket Server] Error: ${safeErrorMessage(err)}`);
+    } catch { /* prevent crash */ }
   });
 
   // Store connected clients for Teams sync
@@ -16557,9 +16567,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     });
 
-    // Handle disconnection
     ws.on('error', (err: unknown) => {
-      console.log(`WebSocket error for client ${clientId}:`, safeErrorMessage(err));
+      try {
+        console.log(`WebSocket error for client ${clientId}: ${safeErrorMessage(err)}`);
+      } catch { /* prevent crash */ }
     });
 
     ws.on('close', () => {

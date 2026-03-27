@@ -179,20 +179,28 @@ app.use((req, res, next) => {
   startBillingJobs();
 
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    let status = 500;
+    let message = "Internal Server Error";
+    try {
+      status = err?.status || err?.statusCode || 500;
+      message = safeErrorMessage(err) || "Internal Server Error";
+    } catch { /* safe defaults already set */ }
 
     if (status >= 500) {
-      logger.error(`[Express] Server error on ${req.method} ${req.path}`, {
-        status,
-        message: err.message,
-        stack: err.stack,
-        userId: (req as any).user?.id || req.session?.userId || 'anonymous',
-        route: `${req.method} ${req.originalUrl}`,
-      });
+      try {
+        logger.error(`[Express] Server error on ${req.method} ${req.path}`, {
+          status,
+          message,
+          stack: safeErrorStack(err),
+          userId: (req as any).user?.id || req.session?.userId || 'anonymous',
+          route: `${req.method} ${req.originalUrl}`,
+        });
+      } catch { /* prevent crash from logging */ }
     }
 
-    res.status(status).json({ message });
+    if (!res.headersSent) {
+      res.status(status).json({ message });
+    }
   });
 
   const httpServer = createServer(app);

@@ -671,7 +671,7 @@ export function HeroImageEditor({
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, {
         imageUrl: heroImage,
-        profileImageUrl: profileImage
+        logoUrl: profileImage
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });

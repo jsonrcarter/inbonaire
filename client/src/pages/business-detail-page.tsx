@@ -414,7 +414,7 @@ export default function BusinessDetailPage() {
       email: business.email || '',
       website: business.website || '',
       imageUrl: business.imageUrl || defaultHeroImage,
-      profileImageUrl: business.logoUrl || business.profileImageUrl,
+      profileImageUrl: business.logoUrl,
       logoUrl: business.logoUrl,
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
@@ -759,7 +759,7 @@ export default function BusinessDetailPage() {
             onOpenChange={setIsHeroEditorOpen}
             businessId={business.id}
             currentHeroImage={business.imageUrl || ''}
-            currentProfileImage={business.profileImageUrl || ''}
+            currentProfileImage={business.logoUrl || ''}
           />
 
           <KeyFeaturesEditor

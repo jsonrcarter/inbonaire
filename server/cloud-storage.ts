@@ -6,8 +6,10 @@ import fs from 'fs';
 import http from 'http';
 
 const LOCAL_UPLOAD_DIR = path.join(process.cwd(), '.uploads');
+const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
 let useLocalFallback = false;
+let useSidecarUpload = false;
 let storageReady = false;
 
 function getPrivateObjectDir(): string {
@@ -20,14 +22,14 @@ function getPrivateObjectDir(): string {
   return dir;
 }
 
-function parseObjectPath(path: string): {
+function parseObjectPath(pathStr: string): {
   bucketName: string;
   objectName: string;
 } {
-  if (!path.startsWith("/")) {
-    path = `/${path}`;
+  if (!pathStr.startsWith("/")) {
+    pathStr = `/${pathStr}`;
   }
-  const pathParts = path.split("/");
+  const pathParts = pathStr.split("/");
   if (pathParts.length < 3) {
     throw new Error("Invalid path: must contain at least a bucket name");
   }
@@ -65,12 +67,6 @@ function saveLocal(filePath: string, buffer: Buffer): string {
   return `/objects/uploads/${filePath}`;
 }
 
-const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
-
-/**
- * Probes the Replit GCS sidecar token endpoint to verify it is reachable.
- * Returns structured diagnostics for logging.
- */
 async function probeSidecarEndpoint(): Promise<{ reachable: boolean; statusCode?: number; error?: string }> {
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
@@ -107,12 +103,56 @@ async function tryGcsHealthCheck(bucketName: string): Promise<boolean> {
   }
 }
 
+async function signObjectURL(bucketName: string, objectName: string, method: 'GET' | 'PUT' | 'DELETE', ttlSec: number = 900): Promise<string> {
+  const request = {
+    bucket_name: bucketName,
+    object_name: objectName,
+    method,
+    expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
+  };
+  const response = await fetch(
+    `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to sign object URL, errorcode: ${response.status}`);
+  }
+  const { signed_url: signedURL } = await response.json();
+  return signedURL;
+}
+
+async function uploadViaSidecar(bucketName: string, objectName: string, buffer: Buffer, contentType?: string): Promise<void> {
+  const signedUrl = await signObjectURL(bucketName, objectName, 'PUT');
+  const headers: Record<string, string> = {};
+  if (contentType) headers['Content-Type'] = contentType;
+  const resp = await fetch(signedUrl, {
+    method: 'PUT',
+    headers,
+    body: buffer,
+  });
+  if (!resp.ok) {
+    throw new Error(`Sidecar PUT upload failed with status ${resp.status}`);
+  }
+}
+
+async function deleteViaSidecar(bucketName: string, objectName: string): Promise<void> {
+  try {
+    const signedUrl = await signObjectURL(bucketName, objectName, 'DELETE');
+    await fetch(signedUrl, { method: 'DELETE' });
+  } catch (error: unknown) {
+    logger.warn(`[Sidecar] Failed to delete: ${safeErrorMessage(error)}`);
+  }
+}
+
 export async function validateObjectStorageConfig(): Promise<void> {
   const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
   if (!privateDir) {
-    logger.warn("[ObjectStorage] PRIVATE_OBJECT_DIR is not set — using local filesystem for uploads");
+    logger.warn("[ObjectStorage] PRIVATE_OBJECT_DIR is not set — uploads will be rejected until persistent storage is available");
     useLocalFallback = true;
-    ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
     storageReady = true;
     return;
   }
@@ -123,9 +163,6 @@ export async function validateObjectStorageConfig(): Promise<void> {
   logger.info(`[ObjectStorage] PRIVATE_OBJECT_DIR: ${privateDir}`);
   logger.info(`[ObjectStorage] PUBLIC_OBJECT_SEARCH_PATHS: ${publicPaths}`);
 
-  ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
-
-  // Probe the sidecar to surface connectivity diagnostics before attempting GCS ops
   const sidecar = await probeSidecarEndpoint();
   if (sidecar.reachable) {
     logger.info(`[ObjectStorage] GCS sidecar reachable (HTTP ${sidecar.statusCode})`);
@@ -141,11 +178,26 @@ export async function validateObjectStorageConfig(): Promise<void> {
     return;
   }
 
-  logger.warn(`[ObjectStorage] GCS initial health check failed — using local filesystem fallback while retrying in background`);
+  logger.warn(`[ObjectStorage] GCS client health check failed — trying sidecar signed URL path`);
+  if (sidecar.reachable) {
+    try {
+      const testObjectName = '.private/uploads/.health-check-sidecar';
+      await uploadViaSidecar(bucketName, testObjectName, Buffer.from('ok'));
+      await deleteViaSidecar(bucketName, testObjectName);
+      logger.info(`[ObjectStorage] Sidecar upload verified OK — using sidecar for persistent storage`);
+      useSidecarUpload = true;
+      useLocalFallback = false;
+      storageReady = true;
+      return;
+    } catch (sidecarErr: unknown) {
+      logger.warn(`[ObjectStorage] Sidecar health check also failed: ${safeErrorMessage(sidecarErr)}`);
+    }
+  }
+
+  logger.warn(`[ObjectStorage] All persistent storage methods failed — uploads will be rejected until storage becomes available`);
   useLocalFallback = true;
   storageReady = true;
 
-  // Retry GCS connection in the background with increasing delays (30s, 60s, 120s)
   const retryDelays = [30000, 60000, 120000];
   (async () => {
     for (const delay of retryDelays) {
@@ -189,9 +241,13 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
     const fullPath = `${privateObjectDir}/uploads/${relPath}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
 
-    const bucket = objectStorageClient.bucket(bucketName);
-    const file = bucket.file(objectName);
-    await file.delete({ ignoreNotFound: true });
+    if (useSidecarUpload) {
+      await deleteViaSidecar(bucketName, objectName);
+    } else {
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
+      await file.delete({ ignoreNotFound: true });
+    }
     logger.info(`[ObjectStorage] Deleted file: ${objectName} from bucket: ${bucketName}`);
   } catch (error: unknown) {
     logger.warn(`[ObjectStorage] Failed to delete file: ${servedPath}`, { message: safeErrorMessage(error) });
@@ -200,19 +256,29 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
 
 export const uploadFile = async (filePath: string, buffer: Buffer, contentType?: string): Promise<string> => {
   if (!storageReady) {
-    logger.warn('[Upload] Storage not yet initialized, using local fallback');
-    return saveLocal(filePath, buffer);
+    throw new Error('Storage not yet initialized. Please try again in a moment.');
   }
 
   if (useLocalFallback) {
-    return saveLocal(filePath, buffer);
+    throw new Error('Upload storage is temporarily unavailable. All persistent storage methods (GCS, sidecar) have failed.');
+  }
+
+  const privateObjectDir = getPrivateObjectDir();
+  const fullPath = `${privateObjectDir}/uploads/${filePath}`;
+  const { bucketName, objectName } = parseObjectPath(fullPath);
+
+  if (useSidecarUpload) {
+    try {
+      await uploadViaSidecar(bucketName, objectName, buffer, contentType);
+      logger.info(`[ObjectStorage] File uploaded via sidecar: ${filePath}`);
+      return `/objects/uploads/${filePath}`;
+    } catch (error: unknown) {
+      logger.error(`[ObjectStorage] Sidecar upload failed for ${filePath}: ${safeErrorMessage(error)}`);
+      throw new Error(`File upload failed: persistent storage unavailable`);
+    }
   }
 
   try {
-    const privateObjectDir = getPrivateObjectDir();
-    const fullPath = `${privateObjectDir}/uploads/${filePath}`;
-    const { bucketName, objectName } = parseObjectPath(fullPath);
-
     const bucket = objectStorageClient.bucket(bucketName);
     const file = bucket.file(objectName);
 
@@ -221,18 +287,20 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
       metadata: contentType ? { contentType } : undefined,
     });
 
-    logger.info(`[ObjectStorage] File uploaded: ${filePath}`);
+    logger.info(`[ObjectStorage] File uploaded via GCS: ${filePath}`);
     return `/objects/uploads/${filePath}`;
   } catch (error: unknown) {
     const errMsg = safeErrorMessage(error);
-    logger.warn(`[ObjectStorage] GCS upload failed for ${filePath}: ${errMsg} — falling back to local storage`);
-    useLocalFallback = true;
+    logger.warn(`[ObjectStorage] GCS upload failed for ${filePath}: ${errMsg} — trying sidecar`);
     try {
-      return saveLocal(filePath, buffer);
-    } catch (localError: unknown) {
-      const localErrMsg = safeErrorMessage(localError);
-      logger.error(`[LocalStorage] Runtime fallback also failed for ${filePath}: ${localErrMsg}`);
-      throw new Error(`File upload failed: ${errMsg}`);
+      await uploadViaSidecar(bucketName, objectName, buffer, contentType);
+      useSidecarUpload = true;
+      logger.info(`[ObjectStorage] File uploaded via sidecar fallback: ${filePath}`);
+      return `/objects/uploads/${filePath}`;
+    } catch (sidecarError: unknown) {
+      logger.error(`[ObjectStorage] All persistent upload methods failed for ${filePath}: ${safeErrorMessage(sidecarError)}`);
+      useLocalFallback = true;
+      throw new Error(`File upload failed: persistent storage unavailable`);
     }
   }
 };
@@ -252,4 +320,8 @@ export function getLocalFilePath(objectPath: string): string | null {
 
 export function isUsingLocalFallback(): boolean {
   return useLocalFallback;
+}
+
+export function isStoragePersistent(): boolean {
+  return !useLocalFallback;
 }
