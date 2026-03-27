@@ -4634,7 +4634,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allowedEventFields = [
         'title', 'description', 'imageUrl', 'location',
         'startDate', 'endDate', 'category', 'organizer',
-        'ticketLink', 'price', 'ticketsAvailable', 'businessId', 'status'
+        'ticketLink', 'price', 'ticketsAvailable', 'businessId', 'status', 'refundsEnabled'
       ];
       const eventData: any = {};
       for (const field of allowedEventFields) {
@@ -4683,7 +4683,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allowedEventUpdateFields = [
         'title', 'description', 'imageUrl', 'location',
         'startDate', 'endDate', 'category', 'organizer',
-        'ticketLink', 'price', 'ticketsAvailable', 'status'
+        'ticketLink', 'price', 'ticketsAvailable', 'status', 'refundsEnabled'
       ];
       const updateData: any = {};
       for (const field of allowedEventUpdateFields) {
@@ -5785,6 +5785,32 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error checking waitlist status', error, req);
       res.status(500).json({ message: "Failed to check waitlist status" });
+    }
+  });
+
+  app.get("/api/waitlist/my", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const entries = await db.select().from(eventWaitlist)
+        .where(and(eq(eventWaitlist.userId, req.user!.id), or(eq(eventWaitlist.status, 'WAITING'), eq(eventWaitlist.status, 'NOTIFIED'))));
+
+      const enhanced = await Promise.all(entries.map(async (entry) => {
+        const event = await storage.getEvent(entry.eventId);
+        const aheadCount = await db.select({ count: count() }).from(eventWaitlist)
+          .where(and(eq(eventWaitlist.eventId, entry.eventId), eq(eventWaitlist.status, 'WAITING'), lt(eventWaitlist.position, entry.position)));
+        return {
+          ...entry,
+          displayPosition: (aheadCount[0]?.count || 0) + 1,
+          event: event || null,
+        };
+      }));
+
+      res.json(enhanced);
+    } catch (error) {
+      logRouteError('Error fetching user waitlist', error, req);
+      res.status(500).json({ message: "Failed to fetch waitlist" });
     }
   });
 

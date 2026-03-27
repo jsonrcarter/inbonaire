@@ -550,6 +550,37 @@ export default function EventsPage() {
     setShowTicketPurchaseModal(true);
   };
 
+  const joinWaitlistMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      const res = await apiRequest("POST", `/api/events/${eventId}/waitlist`);
+      return res.json();
+    },
+    onSuccess: (_, eventId) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/waitlist/my"] });
+      toast({ title: "You've been added to the waitlist!" });
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message || "Failed to join waitlist", variant: "destructive" });
+    },
+  });
+
+  const leaveWaitlistMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      const res = await apiRequest("DELETE", `/api/events/${eventId}/waitlist`);
+      return res.json();
+    },
+    onSuccess: (_, eventId) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/waitlist/my"] });
+      toast({ title: "Removed from waitlist" });
+    },
+    onError: () => toast({ title: "Failed to leave waitlist", variant: "destructive" }),
+  });
+
+  const { data: myWaitlistEntries = [] } = useQuery<any[]>({
+    queryKey: ["/api/waitlist/my"],
+    enabled: !!user,
+  });
+
   // Join free event mutation
   const joinEventMutation = useMutation({
     mutationFn: async (eventId: number) => {
@@ -1106,14 +1137,38 @@ export default function EventsPage() {
                     </Button>
                   )
                 ) : !event.ticketsAvailable ? (
-                  <Button 
-                    size="sm" 
-                    variant="secondary"
-                    className="h-6 px-2 text-xs flex-1"
-                    disabled
-                  >
-                    {t('events.soldOut', 'Sold Out')}
-                  </Button>
+                  (() => {
+                    const waitlistEntry = myWaitlistEntries.find((w: any) => w.eventId === event.id);
+                    return waitlistEntry ? (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        className="h-6 px-2 text-xs flex-1 border-primary text-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          leaveWaitlistMutation.mutate(event.id);
+                        }}
+                        disabled={leaveWaitlistMutation.isPending}
+                      >
+                        <Clock className="h-3 w-3 mr-1" />
+                        Waitlisted #{waitlistEntry.displayPosition}
+                      </Button>
+                    ) : (
+                      <Button 
+                        size="sm" 
+                        variant="default"
+                        className="h-6 px-2 text-xs flex-1"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          joinWaitlistMutation.mutate(event.id);
+                        }}
+                        disabled={joinWaitlistMutation.isPending}
+                      >
+                        <Clock className="h-3 w-3 mr-1" />
+                        {t('events.joinWaitlist', 'Join Waitlist')}
+                      </Button>
+                    );
+                  })()
                 ) : (
                   <Button 
                     size="sm" 
@@ -2496,13 +2551,29 @@ export default function EventsPage() {
                         </Button>
                       )
                     ) : (
-                      <Button 
-                        className="flex-1"
-                        variant="secondary"
-                        disabled
-                      >
-                        {t('events.soldOut')}
-                      </Button>
+                      (() => {
+                        const waitlistEntry = myWaitlistEntries.find((w: any) => w.eventId === selectedEvent.id);
+                        return waitlistEntry ? (
+                          <Button 
+                            className="flex-1"
+                            variant="outline"
+                            onClick={() => leaveWaitlistMutation.mutate(selectedEvent.id)}
+                            disabled={leaveWaitlistMutation.isPending}
+                          >
+                            <Clock className="h-4 w-4 mr-2" />
+                            Waitlisted #{waitlistEntry.displayPosition} - Leave
+                          </Button>
+                        ) : (
+                          <Button 
+                            className="flex-1"
+                            onClick={() => joinWaitlistMutation.mutate(selectedEvent.id)}
+                            disabled={joinWaitlistMutation.isPending}
+                          >
+                            <Clock className="h-4 w-4 mr-2" />
+                            {t('events.joinWaitlist', 'Join Waitlist')}
+                          </Button>
+                        );
+                      })()
                     )}
                     <Button 
                       variant="outline" 

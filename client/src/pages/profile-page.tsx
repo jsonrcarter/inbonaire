@@ -83,7 +83,8 @@ import {
   LifeBuoy,
   Send,
   Plus,
-  Tag
+  Tag,
+  X
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -340,6 +341,23 @@ export default function ProfilePage() {
   const { data: tickets = [], isLoading: loadingTickets } = useQuery<any[]>({
     queryKey: ["/api/tickets/my"],
     enabled: !!user
+  });
+
+  const { data: myWaitlistEntries = [] } = useQuery<any[]>({
+    queryKey: ["/api/waitlist/my"],
+    enabled: !!user,
+  });
+
+  const leaveWaitlistMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      const res = await apiRequest("DELETE", `/api/events/${eventId}/waitlist`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/waitlist/my"] });
+      toast({ title: "Removed from waitlist" });
+    },
+    onError: () => toast({ title: "Failed to leave waitlist", variant: "destructive" }),
   });
 
   // Fetch challenges
@@ -1697,6 +1715,57 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+
+            {myWaitlistEntries.length > 0 && (
+              <Card data-testid="waitlist-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <Clock className="h-6 w-6 text-amber-500" />
+                    <div>
+                      <CardTitle className="text-lg">Waitlisted Events</CardTitle>
+                      <CardDescription>{myWaitlistEntries.length} event{myWaitlistEntries.length !== 1 ? 's' : ''}</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {myWaitlistEntries.map((entry: any) => (
+                      <div key={entry.id} className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {entry.event?.imageUrl ? (
+                            <img src={entry.event.imageUrl} alt={entry.event.title} className="h-10 w-10 rounded object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="h-10 w-10 rounded bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                              <Clock className="h-5 w-5 text-amber-500" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm truncate">{entry.event?.title || 'Event'}</p>
+                            {entry.event?.startDate && (
+                              <p className="text-xs text-muted-foreground">{format(new Date(entry.event.startDate), 'PPP')}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Badge variant={entry.status === 'NOTIFIED' ? 'default' : 'secondary'}>
+                            {entry.status === 'NOTIFIED' ? 'Spot Available!' : `#${entry.displayPosition}`}
+                          </Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                            onClick={() => leaveWaitlistMutation.mutate(entry.eventId)}
+                            disabled={leaveWaitlistMutation.isPending}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Booking Confirmations */}
             <Card data-testid="bookings-card">
