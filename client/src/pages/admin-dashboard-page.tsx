@@ -379,6 +379,12 @@ export default function AdminDashboardPage() {
                   <span className="hidden sm:inline">Pricing & Settings</span>
                 </TabsTrigger>
               )}
+              {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="profile" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <Users className="h-4 w-4" />
+                  <span className="hidden sm:inline">My Profile</span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -437,6 +443,11 @@ export default function AdminDashboardPage() {
           {user?.role === 'SUPERADMIN' && (
             <TabsContent value="platform-settings">
               <PlatformPricingSettings />
+            </TabsContent>
+          )}
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="profile">
+              <SuperadminProfileTab />
             </TabsContent>
           )}
         </Tabs>
@@ -4773,6 +4784,130 @@ function PlatformPricingSettings() {
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Save Pricing
             </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SuperadminProfileTab() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [bannerImage, setBannerImage] = React.useState<string>(user?.bannerImage || "");
+  const [isUploading, setIsUploading] = React.useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("PATCH", "/api/user/profile", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
+      toast({ title: "Profile updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update profile", variant: "destructive" });
+    }
+  });
+
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include"
+      });
+
+      if (!res.ok) throw new Error("Upload failed");
+      const { url } = await res.json();
+      setBannerImage(url);
+
+      await updateProfileMutation.mutateAsync({ bannerImage: url });
+    } catch (error: any) {
+      toast({ title: "Failed to upload banner", description: error?.message, variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Superadmin Profile
+          </CardTitle>
+          <CardDescription>Manage your superadmin profile hero banner</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label>Profile Information</Label>
+            <div className="space-y-2 text-sm">
+              <div><span className="font-medium">Username:</span> {user?.username}</div>
+              <div><span className="font-medium">Email:</span> {user?.email}</div>
+              <div><span className="font-medium">Role:</span> {user?.role}</div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="banner">Hero Banner Image</Label>
+              <p className="text-xs text-muted-foreground">Upload a banner image to display on your superadmin profile</p>
+            </div>
+
+            {bannerImage && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Current Banner:</p>
+                <div className="w-full h-40 rounded-lg overflow-hidden border">
+                  <img src={bannerImage} alt="Banner" className="w-full h-full object-cover" />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleBannerUpload}
+                disabled={isUploading || updateProfileMutation.isPending}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading || updateProfileMutation.isPending}
+                className="w-full gap-2"
+              >
+                {isUploading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Uploading...
+                  </>
+                ) : updateProfileMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Image className="h-4 w-4" />
+                    {bannerImage ? "Change Banner" : "Upload Banner"}
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
