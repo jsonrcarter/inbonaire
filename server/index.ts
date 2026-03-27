@@ -12,7 +12,6 @@ import { logger } from './logger';
 import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
 import { validateObjectStorageConfig } from './cloud-storage';
 import { safeErrorMessage, safeErrorStack } from './utils/errors';
-import { storage } from './storage';
 import { businesses } from '@shared/schema';
 import { db } from './db';
 import { isNull, or, eq, and } from 'drizzle-orm';
@@ -187,7 +186,7 @@ app.use((req, res, next) => {
     const trialEndsAt = new Date();
     trialEndsAt.setDate(trialEndsAt.getDate() + 30);
 
-    const updated = await db.update(businesses)
+    await db.update(businesses)
       .set({
         isInFreeTrial: true,
         trialEndsAt,
