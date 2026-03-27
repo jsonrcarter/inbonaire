@@ -21,8 +21,18 @@ import { LanguageSelector } from "@/components/language-selector";
 import { BusinessAnalyticsTab, VacationModeControl } from "@/pages/business-dashboard-page";
 import InWallet from "@/components/inwallet";
 import {
+  AboutEditor,
+  ContactInfoEditor,
+  BusinessHoursEditor,
+  GalleryEditor,
+  HeroImageEditor,
+  KeyFeaturesEditor
+} from "@/components/profile-editors";
+import { queryClient } from "@/lib/queryClient";
+import {
   Lock, Settings, Wallet, BarChart3, ShoppingCart, Download,
-  Building2, Calendar, DollarSign, Globe, CreditCard, LogOut, Loader2
+  Building2, Calendar, DollarSign, Globe, CreditCard, LogOut, Loader2,
+  Pencil, Image, Clock, Phone, FileText, Star
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
@@ -45,6 +55,12 @@ export default function MyBusinessPage() {
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
 
+  const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
+  const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
+  const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+  const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
+  const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
+  const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isResetPinDialogOpen, setIsResetPinDialogOpen] = useState(false);
   const [resetPinStep, setResetPinStep] = useState<'send' | 'verify' | 'new'>('send');
   const [resetPinCode, setResetPinCode] = useState("");
@@ -390,6 +406,46 @@ export default function MyBusinessPage() {
 
                     <Card>
                       <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Pencil className="h-5 w-5" />
+                          {t('business.dashboard.profileEditors', 'Profile & Branding')}
+                        </CardTitle>
+                        <CardDescription>
+                          {t('business.dashboard.profileEditorsDesc', 'Edit your public business profile, images, hours, and more')}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Button variant="outline" className="justify-start" onClick={() => setIsAboutEditorOpen(true)}>
+                            <FileText className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editAbout', 'Edit About / Description')}
+                          </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsContactEditorOpen(true)}>
+                            <Phone className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editContact', 'Edit Contact Info')}
+                          </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsHoursEditorOpen(true)}>
+                            <Clock className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editHours', 'Edit Business Hours')}
+                          </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsGalleryEditorOpen(true)}>
+                            <Image className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editGallery', 'Edit Photo Gallery')}
+                          </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsHeroEditorOpen(true)}>
+                            <Image className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editHeroImage', 'Edit Hero / Profile Image')}
+                          </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsFeaturesEditorOpen(true)}>
+                            <Star className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editFeatures', 'Edit Key Features')}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
                         <div className="flex items-center gap-2">
                           <Globe className="h-5 w-5 text-primary" />
                           <CardTitle>Language</CardTitle>
@@ -520,6 +576,54 @@ export default function MyBusinessPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <AboutEditor
+        open={isAboutEditorOpen}
+        onOpenChange={setIsAboutEditorOpen}
+        businessId={business?.id || 0}
+        currentDescription={business?.description || ""}
+        currentCuisineCategories={business?.cuisineCategories || []}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <ContactInfoEditor
+        open={isContactEditorOpen}
+        onOpenChange={setIsContactEditorOpen}
+        businessId={business?.id || 0}
+        currentAddress={business?.address || ""}
+        currentPhone={business?.phone || ""}
+        currentEmail={business?.email || ""}
+        currentWebsite={business?.website || ""}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <BusinessHoursEditor
+        open={isHoursEditorOpen}
+        onOpenChange={setIsHoursEditorOpen}
+        businessId={business?.id || 0}
+        currentHours={business?.hours}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <GalleryEditor
+        open={isGalleryEditorOpen}
+        onOpenChange={setIsGalleryEditorOpen}
+        businessId={business?.id || 0}
+        currentImages={business?.gallery || []}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <HeroImageEditor
+        open={isHeroEditorOpen}
+        onOpenChange={setIsHeroEditorOpen}
+        businessId={business?.id || 0}
+        currentHeroImage={business?.imageUrl || ""}
+        currentProfileImage={business?.logoUrl || ""}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <KeyFeaturesEditor
+        open={isFeaturesEditorOpen}
+        onOpenChange={setIsFeaturesEditorOpen}
+        businessId={business?.id || 0}
+        currentFeatures={business?.keyFeatures || []}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
     </div>
   );
 }
