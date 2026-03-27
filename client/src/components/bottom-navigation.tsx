@@ -85,7 +85,7 @@ export function BottomNavigation() {
             data-testid="nav-orders"
           >
             <ShoppingCart className={iconClass('/orders')} />
-            <span className="font-medium">{t('navigation.orders', 'Orders')}</span>
+            <span className="font-medium">{t('navigation.orders', 'P.O.S')}</span>
             <span className={dotClass('/orders')} />
           </Link>
 
