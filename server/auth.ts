@@ -255,7 +255,7 @@ export function setupAuth(app: Express) {
           // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
           try {
             const existingTransactions = await storage.getBusinessCreditTransactions(business.id);
-            const hasSignupBonus = existingTransactions.some((t: any) => t.origin === 'SIGNUP_BONUS');
+            const hasSignupBonus = existingTransactions.some(t => t.origin === 'SIGNUP_BONUS');
             if (!hasSignupBonus) {
               await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
             }
