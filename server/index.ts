@@ -199,9 +199,7 @@ app.use((req, res, next) => {
         and(
           or(
             isNull(businesses.subscriptionStatus),
-            eq(businesses.subscriptionStatus, 'inactive'),
-            eq(businesses.subscriptionStatus, 'canceled'),
-            eq(businesses.subscriptionStatus, 'past_due')
+            eq(businesses.subscriptionStatus, 'inactive')
           ),
           isNull(businesses.trialEndsAt)
         )

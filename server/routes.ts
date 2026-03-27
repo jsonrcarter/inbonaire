@@ -426,18 +426,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Mark payout as connected
       await storage.updateBusiness(businessId, { payoutConnected: true });
 
-      // Grant $40 signup bonus ad credit (expires in 1 month)
-      const oneMonthFromNow = new Date();
-      oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
+      // Grant $40 payout completion bonus (adds to existing balance, not a new row)
       try {
-        await storage.createBusinessCredit({
-          businessId,
-          balance: '40.00',
-          creditType: 'AD_ONLY',
-          expiresAt: oneMonthFromNow
-        });
+        await storage.addBusinessCredit(businessId, 40, 'Payout account setup bonus — $40 in advertisement credits', 'PROMOTION');
       } catch (creditError) {
-        logger.error('Failed to grant signup bonus credit:', creditError);
+        logger.error('Failed to grant payout completion bonus credit:', creditError);
       }
 
       // Send success notification
@@ -2436,9 +2429,13 @@ app.post("/api/business/setup", async (req, res) => {
           subscriptionType: 'BUSINESS_ACCOUNT',
         } as any);
 
-        // Grant 30 free advertisement credits on signup
+        // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
         try {
-          await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+          const existingTransactions = await storage.getBusinessCreditTransactions(business.id);
+          const hasSignupBonus = existingTransactions.some((t: any) => t.origin === 'SIGNUP_BONUS');
+          if (!hasSignupBonus) {
+            await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+          }
         } catch (creditError) {
           logger.error(`Failed to grant signup advertisement credits for business ${business.id}:`, creditError);
         }

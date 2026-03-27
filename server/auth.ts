@@ -252,9 +252,13 @@ export function setupAuth(app: Express) {
             hasStaffAssignment: req.body.hasStaffAssignment || false,
           });
 
-          // Grant 30 free advertisement credits on signup
+          // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
           try {
-            await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+            const existingTransactions = await storage.getBusinessCreditTransactions(business.id);
+            const hasSignupBonus = existingTransactions.some((t: any) => t.origin === 'SIGNUP_BONUS');
+            if (!hasSignupBonus) {
+              await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+            }
           } catch (creditError) {
             logger.error(`Failed to grant signup advertisement credits for business ${business.id}:`, creditError);
           }
