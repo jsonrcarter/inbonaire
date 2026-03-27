@@ -1,6 +1,7 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -548,6 +549,7 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
 
 export function RetailDashboard({ businessAccount, business, initialTab = "overview" }: RetailDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [, navigate] = useLocation();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -736,8 +738,9 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
   };
 
   const handleTabChange = (value: string) => {
-    if (value === "settings" && !isSettingsUnlocked) {
-      setIsPasswordDialogOpen(true);
+    if (value === "settings" || value === "export") {
+      const tabMap: Record<string, string> = { settings: "settings", export: "export" };
+      navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
       return;
     }
     setActiveTab(value);

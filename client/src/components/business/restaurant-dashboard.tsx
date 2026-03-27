@@ -345,8 +345,9 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   };
 
   const handleTabChange = (value: string) => {
-    if (value === "settings" && !isSettingsUnlocked) {
-      setIsPasswordDialogOpen(true);
+    if (value === "settings" || value === "analytics" || value === "export") {
+      const tabMap: Record<string, string> = { settings: "settings", analytics: "analytics", export: "export" };
+      navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
       return;
     }
     setActiveTab(value);

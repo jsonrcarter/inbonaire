@@ -106,6 +106,7 @@ const StartTabPage = lazy(() => import('@/pages/start-tab-page'));
 const WishlistPage = lazy(() => import('@/pages/wishlist-page'));
 const PoolJoinPage = lazy(() => import('@/pages/pool-join-page'));
 const InWallet = lazy(() => import('@/components/inwallet'));
+const MyBusinessPage = lazy(() => import('@/pages/my-business-page'));
 const SearchPage = lazy(() => import('@/pages/search-page'));
 const CustomerDisplayPage = lazy(() => import('@/pages/customer-display-page'));
 
@@ -133,6 +134,21 @@ function DashboardRedirect() {
     navigate(`/profile?tab=${newTab}`, { replace: true });
   }, [navigate, user]);
   
+  return null;
+}
+
+function WalletRedirect() {
+  const [, navigate] = useLocation();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user?.role === 'BUSINESS') {
+      navigate('/my-business?tab=inwallet', { replace: true });
+    } else {
+      navigate('/profile?tab=inwallet', { replace: true });
+    }
+  }, [navigate, user]);
+
   return null;
 }
 
@@ -201,6 +217,7 @@ export default function App() {
                               <ProtectedRoute path="/business-setup" component={BusinessSetupPage} />
                               <BusinessRoute path="/business-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Dashboard error"><BusinessDashboardPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/business-analytics" component={() => <SectionErrorBoundary fallbackTitle="Analytics error"><BusinessAnalyticsPage /></SectionErrorBoundary>} />
+                              <BusinessRoute path="/my-business" component={() => <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/my-people" component={MyPeoplePage} />
                               <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
@@ -214,8 +231,8 @@ export default function App() {
                               <Route path="/challenge-board"><Redirect to="/events?tab=challenges" /></Route>
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
-                              <ProtectedRoute path="/inwallet" component={() => <SectionErrorBoundary fallbackTitle="Wallet error"><InWallet /></SectionErrorBoundary>} />
-                              <Route path="/wallet"><Redirect to="/inwallet" /></Route>
+                              <ProtectedRoute path="/inwallet" component={WalletRedirect} />
+                              <ProtectedRoute path="/wallet" component={WalletRedirect} />
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />

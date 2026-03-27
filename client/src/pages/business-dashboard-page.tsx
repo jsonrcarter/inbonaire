@@ -156,7 +156,7 @@ function PosterUsageCard() {
   );
 }
 
-function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
+export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
   const { t } = useLanguage();
   const [, setLocation] = useLocation();
   const { data: orders = [] } = useQuery<any[]>({
@@ -921,7 +921,14 @@ export default function BusinessDashboardPage() {
             </div>
           </div>
 
-          <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
+          <Tabs defaultValue="overview" value={activeTab} onValueChange={(val) => {
+            if (val === "settings" || val === "analytics" || val === "export") {
+              const tabMap: Record<string, string> = { settings: "settings", analytics: "analytics", export: "export" };
+              navigate(`/my-business?tab=${tabMap[val] || "settings"}`);
+              return;
+            }
+            setActiveTab(val);
+          }}>
             {/* Sticky Tab Bar */}
             <div className="sticky top-0 z-40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
               <div className="container mx-auto px-6">
@@ -2353,7 +2360,7 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
   );
 }
 
-function VacationModeControl({ businessId }: { businessId?: number }) {
+export function VacationModeControl({ businessId }: { businessId?: number }) {
   const { toast } = useToast();
   const { t } = useLanguage();
 

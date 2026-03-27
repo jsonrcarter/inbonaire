@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Wallet } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users, Globe, Wallet, Building2 } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -100,26 +100,15 @@ export function BottomNavigation() {
             <span className={dotClass('/my-people')} />
           </Link>
 
-          {/* 5. Wallet - inWallet financial access */}
+          {/* 5. My Business - consolidated settings, wallet, analytics, purchases, export */}
           <Link
-            href="/inwallet"
-            className={linkClass('/inwallet')}
-            data-testid="nav-wallet"
+            href="/my-business"
+            className={linkClass('/my-business')}
+            data-testid="nav-mybusiness"
           >
-            <Wallet className={iconClass('/inwallet')} />
-            <span className="font-medium">{t('navigation.wallet', 'Wallet')}</span>
-            <span className={dotClass('/inwallet')} />
-          </Link>
-
-          {/* 6. Analytics - AVAILABLE for all business types */}
-          <Link
-            href="/business-analytics"
-            className={linkClass('/business-analytics')}
-            data-testid="nav-analytics"
-          >
-            <BarChart3 className={iconClass('/business-analytics')} />
-            <span className="font-medium">{t('navigation.analytics', 'Analytics')}</span>
-            <span className={dotClass('/business-analytics')} />
+            <Building2 className={iconClass('/my-business')} />
+            <span className="font-medium">{t('navigation.myBusiness', 'My Business')}</span>
+            <span className={dotClass('/my-business')} />
           </Link>
         </div>
       </nav>

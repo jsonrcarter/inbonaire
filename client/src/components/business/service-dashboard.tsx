@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import {
@@ -155,6 +156,7 @@ interface BusinessCreditInfo {
 
 export function ServiceDashboard({ businessAccount, business, initialTab = "overview" }: ServiceDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [, navigate] = useLocation();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -319,8 +321,9 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
   });
 
   const handleTabChange = (value: string) => {
-    if (value === "settings" && !isSettingsUnlocked) {
-      setIsPasswordDialogOpen(true);
+    if (value === "settings" || value === "analytics" || value === "export" || value === "purchases") {
+      const tabMap: Record<string, string> = { settings: "settings", analytics: "analytics", export: "export", purchases: "purchases" };
+      navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
       return;
     }
     setActiveTab(value);
