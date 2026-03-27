@@ -3053,7 +3053,7 @@ app.post("/api/business/setup", async (req, res) => {
         'onlineOrdersEnabled',
         'chefName', 'chefBio', 'chefPhotoUrl',
         'managerName', 'managerBio', 'managerPhotoUrl',
-        'keyFeatures', 'latitude', 'longitude',
+        'latitude', 'longitude',
         'socialMedia', 'showOnMap',
         'minimumOrderAmount', 'maxOrdersPerHour', 'autoAcceptOrders',
         'layoutStyle', 'displayMode', 'taxRate',
@@ -4602,8 +4602,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const eventData = { ...req.body };
-      delete eventData.transactionId;
+      const allowedEventFields = [
+        'title', 'description', 'imageUrl', 'location',
+        'startDate', 'endDate', 'category', 'organizer',
+        'ticketLink', 'price', 'ticketsAvailable', 'businessId', 'status'
+      ];
+      const eventData: any = {};
+      for (const field of allowedEventFields) {
+        if (req.body[field] !== undefined) {
+          eventData[field] = req.body[field];
+        }
+      }
       eventData.createdBy = user.id;
       if (eventData.startDate && typeof eventData.startDate === 'string') {
         eventData.startDate = new Date(eventData.startDate);
@@ -4642,7 +4651,17 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ message: "Not authorized to update this event" });
         }
       }
-      const updateData = { ...req.body };
+      const allowedEventUpdateFields = [
+        'title', 'description', 'imageUrl', 'location',
+        'startDate', 'endDate', 'category', 'organizer',
+        'ticketLink', 'price', 'ticketsAvailable', 'status'
+      ];
+      const updateData: any = {};
+      for (const field of allowedEventUpdateFields) {
+        if (req.body[field] !== undefined) {
+          updateData[field] = req.body[field];
+        }
+      }
       if (updateData.startDate && typeof updateData.startDate === 'string') {
         updateData.startDate = new Date(updateData.startDate);
       }
@@ -8020,12 +8039,21 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (startTime < fiveMinutesAgo) {
         return res.status(400).json({ message: "Cannot create a booking in the past" });
       }
-      const bookingData = {
-        ...req.body,
+      const allowedBookingFields = [
+        'businessId', 'serviceId', 'staffId', 'fullName',
+        'phone', 'email', 'notes', 'status', 'paymentStatus',
+        'totalAmount', 'isVirtual', 'virtualMeetingLink'
+      ];
+      const bookingData: any = {
         userId: req.user!.id,
         startTime,
         endTime,
       };
+      for (const field of allowedBookingFields) {
+        if (req.body[field] !== undefined) {
+          bookingData[field] = req.body[field];
+        }
+      }
       
       const booking = await storage.createBooking(bookingData);
       
@@ -8220,7 +8248,25 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized to update this booking" });
       }
 
-      const updated = await storage.updateBooking(id, req.body);
+      const allowedBookingUpdateFields = [
+        'startTime', 'endTime', 'serviceId', 'staffId',
+        'fullName', 'phone', 'email',
+        'notes', 'status', 'paymentStatus', 'totalAmount',
+        'isVirtual', 'virtualMeetingLink'
+      ];
+      const bookingUpdateData: any = {};
+      for (const field of allowedBookingUpdateFields) {
+        if (req.body[field] !== undefined) {
+          bookingUpdateData[field] = req.body[field];
+        }
+      }
+      if (bookingUpdateData.startTime && typeof bookingUpdateData.startTime === 'string') {
+        bookingUpdateData.startTime = new Date(bookingUpdateData.startTime);
+      }
+      if (bookingUpdateData.endTime && typeof bookingUpdateData.endTime === 'string') {
+        bookingUpdateData.endTime = new Date(bookingUpdateData.endTime);
+      }
+      const updated = await storage.updateBooking(id, bookingUpdateData);
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating booking', error, req);
@@ -8759,12 +8805,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         parsedPrice = parsedPrice.replace(/[^0-9.]/g, '');
       }
 
-      const serviceData = {
-        ...req.body,
-        businessId,
-        duration: parsedDuration,
-        price: parsedPrice !== undefined && parsedPrice !== '' ? String(parsedPrice) : undefined,
-      };
+      const allowedServiceFields = [
+        'name', 'description', 'isActive', 'requiresPayment',
+        'isVirtual', 'maxCapacity'
+      ];
+      const serviceData: any = { businessId, duration: parsedDuration };
+      if (parsedPrice !== undefined && parsedPrice !== '') {
+        serviceData.price = String(parsedPrice);
+      }
+      for (const field of allowedServiceFields) {
+        if (req.body[field] !== undefined) {
+          serviceData[field] = req.body[field];
+        }
+      }
       
       const service = await storage.createBusinessService(serviceData);
       res.status(201).json(service);
@@ -8784,7 +8837,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
-      const updateData = { ...req.body };
+      const allowedServiceUpdateFields = [
+        'name', 'description', 'duration', 'price', 'isActive',
+        'requiresPayment', 'isVirtual', 'maxCapacity'
+      ];
+      const updateData: any = {};
+      for (const field of allowedServiceUpdateFields) {
+        if (req.body[field] !== undefined) {
+          updateData[field] = req.body[field];
+        }
+      }
       if (updateData.duration !== undefined) {
         if (typeof updateData.duration === 'string') {
           updateData.duration = parseInt(updateData.duration.replace(/[^0-9]/g, ''), 10);
@@ -22651,7 +22713,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: "Only businesses with type RENTAL can manage rental listings" });
       }
 
-      const listing = await storage.updateRentalListing(id, req.body);
+      const allowedRentalUpdateFields = [
+        'name', 'description', 'category', 'dailyRate', 'weeklyRate',
+        'monthlyRate', 'depositAmount', 'isAvailable', 'photos', 'features',
+        'specifications', 'location', 'minRentalDays', 'maxRentalDays',
+        'insuranceIncluded', 'insuranceFee', 'requiresDeposit', 'rules',
+        'quantity', 'availableQuantity'
+      ];
+      const rentalUpdateData: any = {};
+      for (const field of allowedRentalUpdateFields) {
+        if (req.body[field] !== undefined) {
+          rentalUpdateData[field] = req.body[field];
+        }
+      }
+      const listing = await storage.updateRentalListing(id, rentalUpdateData);
       res.json(listing);
     } catch (error) {
       logRouteError('Error updating rental listing', error, req);

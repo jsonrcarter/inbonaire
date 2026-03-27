@@ -20,7 +20,7 @@ const inventoryItemSchema = z.object({
   sellable: z.boolean().optional().default(false),
   price: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
-  lastRestockDate: z.date().optional().nullable()
+  lastRestockDate: z.coerce.date().optional().nullable()
 });
 
 // Validate inventory transaction input

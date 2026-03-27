@@ -327,6 +327,8 @@ export default function EventsPage() {
           description: data.message,
         });
         setShowWishlistPopup(false);
+        queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/gifts'] });
       }
     },
     onError: (error: Error) => {
