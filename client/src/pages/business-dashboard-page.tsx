@@ -613,7 +613,8 @@ export default function BusinessDashboardPage() {
     try {
       const folder = field === 'logoUrl' ? 'business-logos' : field === 'coverImageUrl' ? 'business-covers' : 'chef-photos';
       const url = await uploadToServer(file, folder, business.id);
-      await apiRequest('PATCH', `/api/businesses/${business.id}`, { [field]: url });
+      const dbField = field === 'coverImageUrl' ? 'imageUrl' : field;
+      await apiRequest('PATCH', `/api/businesses/${business.id}`, { [dbField]: url });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
       toast({ title: t('business.dashboard.uploadSuccess', 'Photo updated successfully!') });

@@ -1373,9 +1373,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                         formData.append('file', file);
                         formData.append('businessId', business.id.toString());
                         try {
-                          const res = await fetch('/api/upload', {
+                          const res = await fetch('/api/upload/service', {
                             method: 'POST',
-                            body: formData
+                            body: formData,
+                            credentials: 'include'
                           });
                           if (!res.ok) throw new Error('Upload failed');
                           const data = await res.json();

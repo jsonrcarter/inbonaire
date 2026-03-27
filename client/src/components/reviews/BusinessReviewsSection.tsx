@@ -88,9 +88,8 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         for (const file of data.media) {
           const formData = new FormData();
           formData.append('file', file);
-          formData.append('businessId', `review-${review.id}`);
           
-          const uploadRes = await fetch('/api/upload', {
+          const uploadRes = await fetch('/api/upload/review-media', {
             method: 'POST',
             body: formData,
             credentials: 'include'

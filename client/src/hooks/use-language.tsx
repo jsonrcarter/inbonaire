@@ -178,11 +178,19 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     return formatCurrency(amount, language);
   };
 
-  // Set language and save to localStorage
+  // Set language and save to localStorage + DB
   const setLanguage = (newLanguage: Language) => {
     localStorage.setItem('language', newLanguage);
     setLanguageState(newLanguage);
     setIsRTL(rtlLanguages.includes(newLanguage));
+
+    // Persist to DB (fire-and-forget, failure is non-critical)
+    fetch('/api/user/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ preferredLanguage: newLanguage }),
+    }).catch(() => {});
 
     // Update HTML lang attribute for accessibility
     document.documentElement.setAttribute('lang', newLanguage);
@@ -222,6 +230,31 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       setLanguage(savedLanguage as Language);
     }
   }, [language]);
+
+  // Initialize language from DB on mount (fallback to localStorage)
+  useEffect(() => {
+    fetch('/api/user', { credentials: 'include' })
+      .then(res => res.ok ? res.json() : null)
+      .then(user => {
+        if (user && user.preferredLanguage && languages.some(lang => lang.code === user.preferredLanguage)) {
+          const dbLang = user.preferredLanguage as Language;
+          if (dbLang !== languageRef.current) {
+            localStorage.setItem('language', dbLang);
+            setLanguageState(dbLang);
+            setIsRTL(rtlLanguages.includes(dbLang));
+            document.documentElement.setAttribute('lang', dbLang);
+            if (rtlLanguages.includes(dbLang)) {
+              document.documentElement.setAttribute('dir', 'rtl');
+              document.body.classList.add('rtl');
+            } else {
+              document.documentElement.setAttribute('dir', 'ltr');
+              document.body.classList.remove('rtl');
+            }
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Provide context value
   const contextValue: LanguageContextType = {

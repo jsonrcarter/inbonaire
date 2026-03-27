@@ -1453,15 +1453,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const userId = req.user!.id;
-      const { displayName, bio, bannerImage, profilePicture, dateOfBirth } = req.body;
+      const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, email, phoneNumber, preferredLanguage } = req.body;
 
       const updates: any = {};
       if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
+      if (typeof fullName === 'string') updates.fullName = fullName.slice(0, 100);
       if (typeof bio === 'string') updates.bio = bio.slice(0, 200);
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
       else if (profilePicture === null) updates.profilePicture = null;
+      if (typeof email === 'string' && email.includes('@')) updates.email = email.toLowerCase().trim();
+      if (typeof phoneNumber === 'string') updates.phoneNumber = phoneNumber.trim();
       if (typeof dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) updates.dateOfBirth = dateOfBirth;
+      if (typeof preferredLanguage === 'string' && preferredLanguage.length <= 10) updates.preferredLanguage = preferredLanguage;
 
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No valid profile fields provided" });
@@ -11611,6 +11615,42 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresBusiness: true,
           requiresSubscription: false,
           folder: 'rental-images'
+        },
+        'banner': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'banner-images'
+        },
+        'business-cover': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'business-covers'
+        },
+        'chef-photo': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'chef-photos'
+        },
+        'poster-ad': {
+          allowedRoles: ['BUSINESS', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'poster-ads'
+        },
+        'review-media': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'review-media'
+        },
+        'gallery': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'gallery-images'
         }
       };
 
@@ -11689,12 +11729,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       let fileName: string;
 
-      // Generate appropriate file path based on type
+      // Generate appropriate file path based on type — always embed owner id for authz
       switch (type) {
         case 'profile':
+        case 'banner':
+        case 'review-media':
           fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
           break;
         case 'business-logo':
+        case 'business-cover':
+        case 'chef-photo':
+        case 'poster-ad':
+        case 'gallery':
           fileName = `${config.folder}/${businessId}-${Date.now()}.${ext}`;
           break;
         case 'menu-item':
@@ -11706,8 +11752,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'deal-image':
           fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
           break;
+        case 'product':
+        case 'service':
+        case 'rental':
+          fileName = `${config.folder}/${businessId}/${itemId || Date.now()}.${ext}`;
+          break;
         default:
-          fileName = `${config.folder}/${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
       }
 
       // Upload to storage
@@ -11717,7 +11768,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (type === 'profile') {
         await storage.updateUser(req.user!.id, { profilePicture: url });
       } else if (type === 'business-logo' && businessId) {
-        await storage.updateBusiness(parseInt(businessId), { imageUrl: url });
+        await storage.updateBusiness(parseInt(businessId), { logoUrl: url });
       }
 
       res.json({ 
@@ -11825,6 +11876,57 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error deleting gallery photo', error, req);
       res.status(500).json({ message: "Failed to delete gallery photo" });
+    }
+  });
+
+  // Generic file delete endpoint — removes a file from object storage
+  // Enforces ownership: user can only delete files from their own profile/banner folders,
+  // or business folders they own/manage. Admins/SuperAdmins can delete any file.
+  app.delete("/api/upload/delete", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const { imageUrl } = req.body;
+      if (!imageUrl || typeof imageUrl !== 'string') {
+        return res.status(400).json({ message: "imageUrl is required" });
+      }
+
+      const role = req.user!.role;
+
+      // Admins can delete any file
+      if (!['ADMIN', 'SUPERADMIN'].includes(role || '')) {
+        // Determine if this URL belongs to the requesting user or their business
+        const userId = req.user!.id;
+
+        // User-owned folders: profile-pictures, banner-images, review-media — keyed by userId
+        const userOwnedPrefixRegex = new RegExp(`/(profile-pictures|banner-images|review-media)/${userId}[-_]`);
+        const isUserOwnedByPath = userOwnedPrefixRegex.test(imageUrl);
+
+        // Business-owned folders — extract businessId from path (either /folder/BID-... or /folder/BID/...)
+        const businessPathMatch = imageUrl.match(/\/(business-logos|business-covers|chef-photos|gallery-images|menu-items|service-images|product-images|rental-images|event-images|deal-images|poster-ads)\/(\d+)[-_/]/);
+        let isBusinessOwned = false;
+        if (businessPathMatch) {
+          const pathBusinessId = parseInt(businessPathMatch[2]);
+          const business = await storage.getBusiness(pathBusinessId).catch(() => null);
+          if (business) {
+            const isOwner = business.ownerId === userId;
+            const businessAccount = await storage.getBusinessAccountByUserId(userId).catch(() => null);
+            const hasAccess = businessAccount && businessAccount.businessId === pathBusinessId;
+            isBusinessOwned = isOwner || !!hasAccess;
+          }
+        }
+
+        if (!isUserOwnedByPath && !isBusinessOwned) {
+          return res.status(403).json({ message: "You do not have permission to delete this file" });
+        }
+      }
+
+      await deleteObjectStorageFile(imageUrl);
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error deleting file', error, req);
+      res.status(500).json({ message: "Failed to delete file" });
     }
   });
 

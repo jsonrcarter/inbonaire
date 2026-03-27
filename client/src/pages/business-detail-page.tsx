@@ -403,7 +403,7 @@ export default function BusinessDetailPage() {
 
   // Render business type-specific layout
   const renderBusinessLayout = () => {
-    const defaultHeroImage = business.coverImageUrl || business.bannerImageUrl || null;
+    const defaultHeroImage = business.imageUrl || business.coverImageUrl || business.bannerImageUrl || null;
 
     const businessData = {
       id: business.id,
