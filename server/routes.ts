@@ -1671,15 +1671,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User search endpoint (by displayName, username, or user ID#)
+  // User search endpoint (by displayName, username, user ID#, or profileNumber)
   app.get("/api/users/search", authMiddleware, async (req, res) => {
     try {
-      const query = req.query.q as string;
-      if (!query || query.length < 2) {
+      const query = (req.query.q as string)?.trim();
+      const isNumeric = /^\d+$/.test(query || '');
+      if (!query || (!isNumeric && query.length < 2)) {
         return res.json([]);
       }
 
-      // Query users from database by name, username, or email
+      const conditions = [
+        ilike(users.username, `%${query}%`),
+        ilike(users.displayName, `%${query}%`),
+        ilike(users.fullName, `%${query}%`),
+        ilike(users.email, `%${query}%`),
+      ];
+
+      if (isNumeric) {
+        const numVal = parseInt(query, 10);
+        if (numVal >= 0 && numVal <= 2147483647) {
+          conditions.push(eq(users.id, numVal));
+        }
+        conditions.push(ilike(users.profileNumber, `${query}%`));
+      }
+
       const results = await db
         .select({
           id: users.id,
@@ -1691,14 +1706,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           profileVisibility: users.profileVisibility,
         })
         .from(users)
-        .where(
-          or(
-            ilike(users.username, `%${query}%`),
-            ilike(users.displayName, `%${query}%`),
-            ilike(users.fullName, `%${query}%`),
-            ilike(users.email, `%${query}%`)
-          )
-        )
+        .where(or(...conditions))
         .limit(20);
       
       const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;
