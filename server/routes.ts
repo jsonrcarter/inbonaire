@@ -11705,11 +11705,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
 
-        // Check subscription for deal images
+        // Check subscription requirement (currently no upload types require subscription)
         if (config.requiresSubscription && !['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
-          if (!business.isPremium) {
+          if (business.subscriptionStatus !== 'active') {
             return res.status(403).json({ 
-              message: "An active subscription is required to upload deal images. Please upgrade your business plan." 
+              message: "An active subscription is required for this upload type." 
             });
           }
         }
