@@ -955,6 +955,10 @@ export default function BusinessDashboardPage() {
                       <Eye className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.scanner', 'Scanner')}</span>
                     </TabsTrigger>
+                    <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
+                      <Building2 className="h-4 w-4" />
+                      <span>{t('business.dashboard.tabs.myBusiness', 'My Business')}</span>
+                    </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
                 </ScrollArea>

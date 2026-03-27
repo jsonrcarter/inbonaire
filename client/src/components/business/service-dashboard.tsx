@@ -505,6 +505,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2">
+              <Building2 className="h-4 w-4" />
+              {t("business.dashboard.tabs.myBusiness", "My Business")}
+            </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>

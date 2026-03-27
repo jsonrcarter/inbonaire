@@ -47,7 +47,8 @@ import {
   Globe,
   Wallet,
   Lock,
-  CreditCard
+  CreditCard,
+  Building2
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -848,10 +849,13 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2">
+              <Building2 className="h-4 w-4" />
+              {t("business.dashboard.tabs.myBusiness", "My Business")}
+            </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
 
         <TabsContent value="overview">
           <div className="space-y-6">
