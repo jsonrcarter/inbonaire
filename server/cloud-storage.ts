@@ -194,7 +194,7 @@ export async function validateObjectStorageConfig(): Promise<void> {
     }
   }
 
-  logger.warn(`[ObjectStorage] All persistent storage methods failed — uploads will be rejected until storage becomes available`);
+  logger.warn(`[ObjectStorage] All cloud storage methods failed — using local filesystem fallback until cloud storage becomes available`);
   useLocalFallback = true;
   storageReady = true;
 
@@ -260,10 +260,15 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
   }
 
   if (useLocalFallback) {
-    throw new Error('Upload storage is temporarily unavailable. All persistent storage methods (GCS, sidecar) have failed.');
+    return saveLocal(filePath, buffer);
   }
 
-  const privateObjectDir = getPrivateObjectDir();
+  let privateObjectDir: string;
+  try {
+    privateObjectDir = getPrivateObjectDir();
+  } catch {
+    return saveLocal(filePath, buffer);
+  }
   const fullPath = `${privateObjectDir}/uploads/${filePath}`;
   const { bucketName, objectName } = parseObjectPath(fullPath);
 
@@ -273,8 +278,9 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
       logger.info(`[ObjectStorage] File uploaded via sidecar: ${filePath}`);
       return `/objects/uploads/${filePath}`;
     } catch (error: unknown) {
-      logger.error(`[ObjectStorage] Sidecar upload failed for ${filePath}: ${safeErrorMessage(error)}`);
-      throw new Error(`File upload failed: persistent storage unavailable`);
+      logger.warn(`[ObjectStorage] Sidecar upload failed for ${filePath}: ${safeErrorMessage(error)} — saving locally`);
+      useLocalFallback = true;
+      return saveLocal(filePath, buffer);
     }
   }
 
@@ -298,9 +304,9 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
       logger.info(`[ObjectStorage] File uploaded via sidecar fallback: ${filePath}`);
       return `/objects/uploads/${filePath}`;
     } catch (sidecarError: unknown) {
-      logger.error(`[ObjectStorage] All persistent upload methods failed for ${filePath}: ${safeErrorMessage(sidecarError)}`);
+      logger.warn(`[ObjectStorage] All cloud methods failed for ${filePath}: ${safeErrorMessage(sidecarError)} — saving locally`);
       useLocalFallback = true;
-      throw new Error(`File upload failed: persistent storage unavailable`);
+      return saveLocal(filePath, buffer);
     }
   }
 };

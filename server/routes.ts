@@ -1991,7 +1991,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         calories: z.any().optional(),
         preparationTime: z.any().optional(),
         hasVideo: z.boolean().optional(),
-        videoUrl: z.string().url().optional().nullable(),
+        videoUrl: z.union([z.string().url(), z.literal('')]).optional().nullable(),
         imageUrl: z.string().optional().nullable(),
         imageId: z.any().optional().nullable(),
         isAvailable: z.boolean().optional(),

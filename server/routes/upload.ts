@@ -1,6 +1,6 @@
 
 import { Request, Response, Router } from 'express';
-import { uploadFile, isStoragePersistent } from '../cloud-storage';
+import { uploadFile } from '../cloud-storage';
 import { logger } from '../logger';
 
 const router = Router();
@@ -29,23 +29,6 @@ function extractUploadedFile(req: Request, fieldName: string = 'file') {
   return file;
 }
 
-function sendUploadResponse(res: Response, url: string, extra: Record<string, unknown> = {}) {
-  const persistent = isStoragePersistent();
-  if (!persistent) {
-    res.status(503).json({
-      error: 'Upload storage is temporarily unavailable. Please try again later.',
-      persistent: false,
-    });
-    return;
-  }
-  res.status(200).json({
-    success: true,
-    url,
-    persistent: true,
-    ...extra,
-  });
-}
-
 router.post('/upload', requireAuth, async (req: Request, res: Response) => {
   try {
     const file = extractUploadedFile(req);
@@ -63,12 +46,10 @@ router.post('/upload', requireAuth, async (req: Request, res: Response) => {
 
     logger.info(`File uploaded successfully: ${fileName}`);
     
-    sendUploadResponse(res, fileUrl, { fileName });
+    res.status(200).json({ success: true, url: fileUrl, fileName });
   } catch (error) {
     logger.error('File upload error:', error);
-    const msg = error instanceof Error ? error.message : 'Failed to upload file';
-    const isStorageUnavailable = msg.includes('storage') || msg.includes('persistent');
-    res.status(isStorageUnavailable ? 503 : 500).json({ error: msg });
+    res.status(500).json({ error: 'Failed to upload file' });
   }
 });
 
@@ -83,11 +64,9 @@ router.post('/upload/menu-item', requireAuth, async (req: Request, res: Response
     const timestamp = Date.now();
     const fileName = `menu-items/${businessId}/${timestamp}-${file.name}`;
     const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
-    sendUploadResponse(res, fileUrl);
+    res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to upload menu item image';
-    const isStorageUnavailable = msg.includes('storage') || msg.includes('persistent');
-    res.status(isStorageUnavailable ? 503 : 500).json({ error: msg });
+    res.status(500).json({ error: 'Failed to upload menu item image' });
   }
 });
 
@@ -102,11 +81,9 @@ router.post('/upload/product', requireAuth, async (req: Request, res: Response) 
     const timestamp = Date.now();
     const fileName = `products/${businessId}/${timestamp}-${file.name}`;
     const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
-    sendUploadResponse(res, fileUrl);
+    res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to upload product image';
-    const isStorageUnavailable = msg.includes('storage') || msg.includes('persistent');
-    res.status(isStorageUnavailable ? 503 : 500).json({ error: msg });
+    res.status(500).json({ error: 'Failed to upload product image' });
   }
 });
 
@@ -121,11 +98,9 @@ router.post('/upload/service', requireAuth, async (req: Request, res: Response) 
     const timestamp = Date.now();
     const fileName = `services/${businessId}/${timestamp}-${file.name}`;
     const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
-    sendUploadResponse(res, fileUrl);
+    res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to upload service image';
-    const isStorageUnavailable = msg.includes('storage') || msg.includes('persistent');
-    res.status(isStorageUnavailable ? 503 : 500).json({ error: msg });
+    res.status(500).json({ error: 'Failed to upload service image' });
   }
 });
 
@@ -140,11 +115,9 @@ router.post('/upload/rental', requireAuth, async (req: Request, res: Response) =
     const timestamp = Date.now();
     const fileName = `rentals/${businessId}/${timestamp}-${file.name}`;
     const fileUrl = await uploadFile(fileName, file.data, file.mimetype);
-    sendUploadResponse(res, fileUrl);
+    res.status(200).json({ success: true, url: fileUrl });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to upload rental image';
-    const isStorageUnavailable = msg.includes('storage') || msg.includes('persistent');
-    res.status(isStorageUnavailable ? 503 : 500).json({ error: msg });
+    res.status(500).json({ error: 'Failed to upload rental image' });
   }
 });
 
