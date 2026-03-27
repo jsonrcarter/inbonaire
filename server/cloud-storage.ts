@@ -1,7 +1,9 @@
 import { logger } from './logger';
 import { objectStorageClient } from './replit_integrations/object_storage/objectStorage';
+import { safeErrorMessage, safeErrorCode } from './utils/errors';
 import path from 'path';
 import fs from 'fs';
+import http from 'http';
 
 const LOCAL_UPLOAD_DIR = path.join(process.cwd(), '.uploads');
 
@@ -63,6 +65,48 @@ function saveLocal(filePath: string, buffer: Buffer): string {
   return `/objects/uploads/${filePath}`;
 }
 
+const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+
+/**
+ * Probes the Replit GCS sidecar token endpoint to verify it is reachable.
+ * Returns structured diagnostics for logging.
+ */
+async function probeSidecarEndpoint(): Promise<{ reachable: boolean; statusCode?: number; error?: string }> {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      resolve({ reachable: false, error: 'timeout' });
+    }, 3000);
+
+    const req = http.get(`${REPLIT_SIDECAR_ENDPOINT}/credential`, (res) => {
+      clearTimeout(timeout);
+      res.resume();
+      resolve({ reachable: true, statusCode: res.statusCode });
+    });
+
+    req.on('error', (err: unknown) => {
+      clearTimeout(timeout);
+      resolve({ reachable: false, error: safeErrorMessage(err) });
+    });
+
+    req.end();
+  });
+}
+
+async function tryGcsHealthCheck(bucketName: string): Promise<boolean> {
+  try {
+    const bucket = objectStorageClient.bucket(bucketName);
+    const testFile = bucket.file('.private/uploads/.health-check');
+    await testFile.save(Buffer.from('ok'), { resumable: false });
+    await testFile.delete({ ignoreNotFound: true });
+    return true;
+  } catch (err: unknown) {
+    const code = safeErrorCode(err);
+    const msg = safeErrorMessage(err);
+    logger.warn(`[ObjectStorage] GCS health check error`, { code, message: msg });
+    return false;
+  }
+}
+
 export async function validateObjectStorageConfig(): Promise<void> {
   const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
   if (!privateDir) {
@@ -79,19 +123,44 @@ export async function validateObjectStorageConfig(): Promise<void> {
   logger.info(`[ObjectStorage] PRIVATE_OBJECT_DIR: ${privateDir}`);
   logger.info(`[ObjectStorage] PUBLIC_OBJECT_SEARCH_PATHS: ${publicPaths}`);
 
-  try {
-    const bucket = objectStorageClient.bucket(bucketName);
-    const testFile = bucket.file('.private/uploads/.health-check');
-    await testFile.save(Buffer.from('ok'), { resumable: false });
-    await testFile.delete({ ignoreNotFound: true });
-    logger.info(`[ObjectStorage] GCS upload verified OK for bucket "${bucketName}"`);
-  } catch (error: any) {
-    logger.warn(`[ObjectStorage] GCS upload test failed: ${error.message} — using local filesystem fallback`);
-    useLocalFallback = true;
-    ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
+  ensureLocalDir(path.join(LOCAL_UPLOAD_DIR, 'uploads', '.keep'));
+
+  // Probe the sidecar to surface connectivity diagnostics before attempting GCS ops
+  const sidecar = await probeSidecarEndpoint();
+  if (sidecar.reachable) {
+    logger.info(`[ObjectStorage] GCS sidecar reachable (HTTP ${sidecar.statusCode})`);
+  } else {
+    logger.warn(`[ObjectStorage] GCS sidecar not reachable`, { reason: sidecar.error });
   }
 
+  const initialOk = await tryGcsHealthCheck(bucketName);
+  if (initialOk) {
+    logger.info(`[ObjectStorage] GCS upload verified OK for bucket "${bucketName}"`);
+    useLocalFallback = false;
+    storageReady = true;
+    return;
+  }
+
+  logger.warn(`[ObjectStorage] GCS initial health check failed — using local filesystem fallback while retrying in background`);
+  useLocalFallback = true;
   storageReady = true;
+
+  // Retry GCS connection in the background with increasing delays (30s, 60s, 120s)
+  const retryDelays = [30000, 60000, 120000];
+  (async () => {
+    for (const delay of retryDelays) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      logger.info(`[ObjectStorage] Retrying GCS connection for bucket "${bucketName}"...`);
+      const ok = await tryGcsHealthCheck(bucketName);
+      if (ok) {
+        useLocalFallback = false;
+        logger.info(`[ObjectStorage] GCS connection restored — switching to cloud storage`);
+        return;
+      }
+      logger.warn(`[ObjectStorage] GCS retry failed — still using local filesystem fallback`);
+    }
+    logger.warn(`[ObjectStorage] GCS connection could not be established after retries — local filesystem fallback is permanent for this session`);
+  })().catch(() => {});
 }
 
 export const deleteObjectStorageFile = async (servedPath: string): Promise<void> => {
@@ -109,8 +178,8 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
         fs.unlinkSync(localPath);
         logger.info(`[LocalStorage] Deleted file: ${relPath}`);
       }
-    } catch (error: any) {
-      logger.warn(`[LocalStorage] Failed to delete file: ${servedPath}`, error?.message);
+    } catch (error: unknown) {
+      logger.warn(`[LocalStorage] Failed to delete file: ${servedPath}`, { message: safeErrorMessage(error) });
     }
     return;
   }
@@ -124,8 +193,8 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
     const file = bucket.file(objectName);
     await file.delete({ ignoreNotFound: true });
     logger.info(`[ObjectStorage] Deleted file: ${objectName} from bucket: ${bucketName}`);
-  } catch (error: any) {
-    logger.warn(`[ObjectStorage] Failed to delete file: ${servedPath}`, error?.message);
+  } catch (error: unknown) {
+    logger.warn(`[ObjectStorage] Failed to delete file: ${servedPath}`, { message: safeErrorMessage(error) });
   }
 };
 
@@ -154,14 +223,16 @@ export const uploadFile = async (filePath: string, buffer: Buffer, contentType?:
 
     logger.info(`[ObjectStorage] File uploaded: ${filePath}`);
     return `/objects/uploads/${filePath}`;
-  } catch (error: any) {
-    logger.warn(`[ObjectStorage] GCS upload failed for ${filePath}: ${error.message} — falling back to local storage`);
+  } catch (error: unknown) {
+    const errMsg = safeErrorMessage(error);
+    logger.warn(`[ObjectStorage] GCS upload failed for ${filePath}: ${errMsg} — falling back to local storage`);
     useLocalFallback = true;
     try {
       return saveLocal(filePath, buffer);
-    } catch (localError: any) {
-      logger.error(`[LocalStorage] Runtime fallback also failed for ${filePath}: ${localError.message}`);
-      throw new Error(`File upload failed: ${error.message}`);
+    } catch (localError: unknown) {
+      const localErrMsg = safeErrorMessage(localError);
+      logger.error(`[LocalStorage] Runtime fallback also failed for ${filePath}: ${localErrMsg}`);
+      throw new Error(`File upload failed: ${errMsg}`);
     }
   }
 };

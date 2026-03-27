@@ -11,6 +11,7 @@ import { sanitizeMiddleware } from './sanitize';
 import { logger } from './logger';
 import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
 import { validateObjectStorageConfig } from './cloud-storage';
+import { safeErrorMessage, safeErrorStack } from './utils/errors';
 
 let isShuttingDown = false;
 
@@ -35,8 +36,8 @@ function gracefulShutdown(reason: string) {
 
 process.on('uncaughtException', (error) => {
   try {
-    const msg = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
+    const msg = safeErrorMessage(error);
+    const stack = safeErrorStack(error);
     logger.error(`[FATAL] Uncaught Exception: ${msg}`, { stack });
   } catch { /* prevent recursive crash */ }
   gracefulShutdown('uncaughtException');
@@ -44,8 +45,8 @@ process.on('uncaughtException', (error) => {
 
 process.on('unhandledRejection', (reason) => {
   try {
-    const msg = reason instanceof Error ? reason.message : String(reason);
-    const stack = reason instanceof Error ? (reason as Error).stack : undefined;
+    const msg = safeErrorMessage(reason);
+    const stack = safeErrorStack(reason);
     logger.error(`[FATAL] Unhandled Promise Rejection: ${msg}`, { stack });
   } catch { /* prevent recursive crash */ }
   gracefulShutdown('unhandledRejection');

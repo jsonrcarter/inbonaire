@@ -7,6 +7,7 @@ import { contentModerationMiddleware } from "./content-moderation";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import type { User as SchemaUser } from "../shared/schema";
+import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 
 const activePaymentOps = new Set<string>();
 function acquirePaymentLock(key: string): boolean {
@@ -25,11 +26,9 @@ function logRouteError(context: string, error: unknown, req?: Request): void {
     meta.path = req.originalUrl || req.path;
     meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
   }
-  if (error instanceof Error) {
-    meta.errorMessage = error.message;
-    meta.stack = error.stack;
-  } else if (error && typeof error === 'object' && 'message' in error) {
-    try { meta.errorMessage = (error as any).message; } catch {}
+  meta.errorMessage = safeErrorMessage(error);
+  if (error !== null && error !== undefined && typeof error === 'object') {
+    meta.stack = safeErrorStack(error);
   }
   logger.error(`[Route] ${context}`, meta);
 }
@@ -16426,6 +16425,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   globalWss = wss; // Set module-level reference for pool broadcasts
 
+  wss.on('error', (err: unknown) => {
+    console.error(`WebSocket server error:`, safeErrorMessage(err));
+  });
+
   // Store connected clients for Teams sync
   // NOTE: User-scoped messaging (sendToUser/sendToBusiness) removed due to auth concerns
   // Gift notifications now use authenticated HTTP polling instead of WebSocket
@@ -16555,8 +16558,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     });
 
     // Handle disconnection
-    ws.on('error', (err: Error) => {
-      console.log(`WebSocket error for client ${clientId}:`, err?.message || err);
+    ws.on('error', (err: unknown) => {
+      console.log(`WebSocket error for client ${clientId}:`, safeErrorMessage(err));
     });
 
     ws.on('close', () => {
