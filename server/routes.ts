@@ -455,7 +455,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.error('Failed to send payout complete notification:', notifError);
       }
 
-      res.json({ success: true, message: "Payout account completed. $40 in ad credits have been added." });
+      res.json({ success: true, message: "Payout account completed. $40 in advertisement credits have been added." });
     } catch (error: any) {
       logRouteError('Error completing payout account', error, req);
       res.status(500).json({ message: error.message || "Failed to complete payout account" });
@@ -2421,11 +2421,27 @@ app.post("/api/business/setup", async (req, res) => {
         // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
       } else {
+        // Auto-start 30-day free trial for new businesses
+        const trialEndsAt = new Date();
+        trialEndsAt.setDate(trialEndsAt.getDate() + 30);
+
         // Create new business
         business = await storage.createBusiness({
           ...businessData,
-          ownerId: userId
+          ownerId: userId,
+          isInFreeTrial: true,
+          trialEndsAt,
+          subscriptionStatus: 'active',
+          subscriptionStartDate: new Date(),
+          subscriptionType: 'BUSINESS_ACCOUNT',
         } as any);
+
+        // Grant 30 free advertisement credits on signup
+        try {
+          await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+        } catch (creditError) {
+          logger.error(`Failed to grant signup advertisement credits for business ${business.id}:`, creditError);
+        }
 
         // Create new business account
         businessAccount = await storage.createBusinessAccount({
@@ -2440,7 +2456,7 @@ app.post("/api/business/setup", async (req, res) => {
           routingNumber: businessAccountData.routingNumber || null
         } as any);
 
-        // Send welcome notification prompting payout account setup to receive $40 ad credits
+        // Send welcome notification prompting payout account setup to receive $40 advertisement credits
         try {
           await db.insert(userNotifications).values({
             userId,
@@ -2840,6 +2856,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       const mapLocations = allBusinesses
         .filter((b: any) =>
+          b.subscriptionStatus === 'active' &&
           b.showOnMap !== false &&
           b.latitude != null &&
           b.latitude !== "" &&
@@ -2871,9 +2888,12 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const type = req.query.type as string; // "RESTAURANT", "SHOP", "SERVICE"
       
-      const businesses = type 
+      let businesses = type 
         ? await storage.getBusinessesByType(type)
         : await storage.getBusinesses();
+
+      // Consumer visibility filter: only show businesses with an active subscription (trial or paid)
+      businesses = businesses.filter((b: any) => b.subscriptionStatus === 'active');
 
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
@@ -11595,7 +11615,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         'deal-image': {
           allowedRoles: ['BUSINESS', 'ADMIN', 'SUPERADMIN'],
           requiresBusiness: true,
-          requiresSubscription: true,
+          requiresSubscription: false,
           folder: 'deal-images'
         },
         'product': {

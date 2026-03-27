@@ -12,6 +12,10 @@ import { logger } from './logger';
 import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
 import { validateObjectStorageConfig } from './cloud-storage';
 import { safeErrorMessage, safeErrorStack } from './utils/errors';
+import { storage } from './storage';
+import { businesses } from '@shared/schema';
+import { db } from './db';
+import { isNull, or, eq, and } from 'drizzle-orm';
 
 let isShuttingDown = false;
 
@@ -177,6 +181,35 @@ app.use((req, res, next) => {
   await validateObjectStorageConfig();
 
   startBillingJobs();
+
+  // One-time grace trial for existing businesses without an active subscription
+  try {
+    const trialEndsAt = new Date();
+    trialEndsAt.setDate(trialEndsAt.getDate() + 30);
+
+    const updated = await db.update(businesses)
+      .set({
+        isInFreeTrial: true,
+        trialEndsAt,
+        subscriptionStatus: 'active',
+        subscriptionStartDate: new Date(),
+        subscriptionType: 'BUSINESS_ACCOUNT',
+      })
+      .where(
+        and(
+          or(
+            isNull(businesses.subscriptionStatus),
+            eq(businesses.subscriptionStatus, 'inactive'),
+            eq(businesses.subscriptionStatus, 'canceled'),
+            eq(businesses.subscriptionStatus, 'past_due')
+          ),
+          isNull(businesses.trialEndsAt)
+        )
+      );
+    logger.info('Grace trial applied to existing businesses without an active subscription');
+  } catch (graceError) {
+    logger.error('Failed to apply grace trial to existing businesses:', graceError);
+  }
 
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     let status = 500;

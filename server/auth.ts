@@ -227,6 +227,9 @@ export function setupAuth(app: Express) {
 
       if (req.body.accountType === 'BUSINESS' && req.body.businessName) {
         try {
+          const trialEndsAt = new Date();
+          trialEndsAt.setDate(trialEndsAt.getDate() + 30);
+
           const business = await storage.createBusiness({
             ownerId: user.id,
             name: req.body.businessName,
@@ -237,12 +240,24 @@ export function setupAuth(app: Express) {
             phone: req.body.businessPhone || '',
             website: req.body.businessWebsite || null,
             isPremium: false,
+            isInFreeTrial: true,
+            trialEndsAt,
+            subscriptionStatus: 'active',
+            subscriptionStartDate: new Date(),
+            subscriptionType: 'BUSINESS_ACCOUNT',
             hasMenuManagement: req.body.hasMenuManagement || false,
             hasTableReservation: req.body.hasTableReservation || false,
             hasInventoryManagement: req.body.hasInventoryManagement || false,
             hasBookingCalendar: req.body.hasBookingCalendar || false,
             hasStaffAssignment: req.body.hasStaffAssignment || false,
           });
+
+          // Grant 30 free advertisement credits on signup
+          try {
+            await storage.addBusinessCredit(business.id, 30, 'Welcome gift — 30 free advertisement credits', 'SIGNUP_BONUS');
+          } catch (creditError) {
+            logger.error(`Failed to grant signup advertisement credits for business ${business.id}:`, creditError);
+          }
 
           // Create business account linking user to business
           await storage.createBusinessAccount({

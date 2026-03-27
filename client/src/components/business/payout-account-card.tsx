@@ -89,7 +89,7 @@ export function PayoutAccountCard({ businessId, businessName, payoutConnected, m
                 <div className="flex items-start gap-3">
                   <Gift className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-800">Get $40 in Ad Credits</p>
+                    <p className="text-sm font-semibold text-amber-800">Get $40 in Advertisement Credits</p>
                     <p className="text-sm text-amber-700 mt-0.5">
                       Complete your payout account setup to receive $40 in free advertisement credits.
                     </p>
