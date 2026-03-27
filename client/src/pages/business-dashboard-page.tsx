@@ -22,7 +22,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { 
   Store, 
-  Settings, 
   Image,
   Clock, 
   Package,
@@ -88,8 +87,6 @@ import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
-import { SubscriptionManagementTab } from "@/components/business/subscription-management-tab";
-import { FinancialExportSection } from "@/components/business/financial-export-section";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
 import { Separator } from "@/components/ui/separator";
@@ -950,18 +947,6 @@ export default function BusinessDashboardPage() {
                       <Heart className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.engagement', 'Engagement')}</span>
                     </TabsTrigger>
-                    <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
-                      <Settings className="h-4 w-4" />
-                      <span>{t('business.dashboard.tabs.settings', 'Settings')}</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="analytics" className="flex items-center gap-2 px-4" data-testid="tab-analytics">
-                      <BarChart3 className="h-4 w-4" />
-                      <span>{t('business.dashboard.tabs.analytics', 'Analytics')}</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="export" className="flex items-center gap-2 px-4" data-testid="tab-export">
-                      <Download className="h-4 w-4" />
-                      <span>{t('business.dashboard.tabs.export', 'Export')}</span>
-                    </TabsTrigger>
                     <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
                       <Camera className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.media', 'Media')}</span>
@@ -1180,16 +1165,6 @@ export default function BusinessDashboardPage() {
                 </SectionErrorBoundary>
               </TabsContent>
 
-              <TabsContent value="export" className="space-y-6 mt-6">
-                <SectionErrorBoundary sectionName="Financial Export">
-                  <FinancialExportSection
-                    businessId={business?.id || 0}
-                    businessName={business?.name || 'Business'}
-                    businessEmail={business?.email || user?.email}
-                  />
-                </SectionErrorBoundary>
-              </TabsContent>
-
               <TabsContent value="media" className="space-y-6 mt-6">
                 <SectionErrorBoundary sectionName="Media Management">
                 <Tabs value={activeMediaTab} onValueChange={setActiveMediaTab} className="w-full">
@@ -1362,190 +1337,6 @@ export default function BusinessDashboardPage() {
                 <StaffManagementTab />
               </TabsContent>
 
-              <TabsContent value="analytics" className="space-y-6 mt-6">
-                {business?.id ? (
-                  <BusinessAnalyticsTab businessId={business.id} onNavigateTab={setActiveTab} />
-                ) : (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <BarChart3 className="h-12 w-12 mx-auto mb-2 opacity-20" />
-                    <p>{t('business.dashboard.noBusinessData', 'No business data available')}</p>
-                  </div>
-                )}
-              </TabsContent>
-
-              {/* SETTINGS TAB */}
-              <TabsContent value="settings" className="mt-6">
-                <Tabs defaultValue="general">
-                  <TabsList className="mb-6">
-                    <TabsTrigger value="general" className="flex items-center gap-2">
-                      <Settings className="h-4 w-4" />
-                      General
-                    </TabsTrigger>
-                    <TabsTrigger value="subscription" className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4" />
-                      Subscription & Plan
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="general">
-                <div className="space-y-6">
-                  {/* Vacation Mode Card */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Calendar className="h-5 w-5" />
-                        {t('business.dashboard.vacationMode', 'Vacation Mode')}
-                      </CardTitle>
-                      <CardDescription>
-                        {t('business.dashboard.vacationDescription', "Temporarily mark your business as closed. Customers will see that you're on vacation.")}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <VacationModeControl businessId={businessAccount?.id} />
-                    </CardContent>
-                  </Card>
-
-                  {/* Business Info Card */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Building2 className="h-5 w-5" />
-                        {t('business.dashboard.businessInformation', 'Business Information')}
-                      </CardTitle>
-                      <CardDescription>
-                        {t('business.dashboard.businessDetailsDesc', 'Your business details and account information')}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div>
-                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.businessName', 'Business Name')}</Label>
-                          <p className="text-base font-medium">{business?.name || 'N/A'}</p>
-                        </div>
-                        <Separator />
-                        <div>
-                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.businessType', 'Business Type')}</Label>
-                          <p className="text-base font-medium">{business?.businessType || 'N/A'}</p>
-                        </div>
-                        <Separator />
-                        <div>
-                          <Label className="text-sm font-medium text-muted-foreground">{t('business.dashboard.createdDate', 'Created Date')}</Label>
-                          <p className="text-base font-medium">
-                            {business?.createdAt 
-                              ? new Date(business.createdAt).toLocaleDateString()
-                              : 'N/A'
-                            }
-                          </p>
-                        </div>
-                        <Separator />
-                        <div className="pt-2">
-                          <Dialog open={isResetPinDialogOpen} onOpenChange={setIsResetPinDialogOpen}>
-                            <DialogTrigger asChild>
-                              <Button variant="link" className="p-0 h-auto text-xs text-muted-foreground">
-                                {t('business.dashboard.forgotPin', 'Forgot business settings PIN?')}
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="sm:max-w-[425px]">
-                              <DialogHeader>
-                                <DialogTitle>{t('business.dashboard.resetPin', 'Reset Business PIN')}</DialogTitle>
-                              </DialogHeader>
-                              <div className="py-4 space-y-4">
-                                {resetPinStep === 'send' && (
-                                  <div className="space-y-4">
-                                    <p className="text-sm text-muted-foreground">
-                                      {t('business.dashboard.resetPinIntro', 'We will send a verification code to your registered email to reset your business PIN.')}
-                                    </p>
-                                    <Button 
-                                      onClick={handleSendResetCode} 
-                                      className="w-full" 
-                                      disabled={isResetingPin}
-                                    >
-                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                                      {t('business.dashboard.sendCode', 'Send Verification Code')}
-                                    </Button>
-                                  </div>
-                                )}
-
-                                {resetPinStep === 'verify' && (
-                                  <div className="space-y-4">
-                                    <p className="text-sm text-muted-foreground">
-                                      {t('business.dashboard.enterCode', 'Enter the 6-digit code sent to your email.')}
-                                    </p>
-                                    <Input
-                                      value={resetPinCode}
-                                      onChange={(e) => setResetPinCode(e.target.value)}
-                                      placeholder="000000"
-                                      className="text-center text-2xl tracking-[1em]"
-                                      maxLength={6}
-                                    />
-                                    <Button 
-                                      onClick={handleVerifyResetCode} 
-                                      className="w-full" 
-                                      disabled={isResetingPin || resetPinCode.length !== 6}
-                                    >
-                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                                      {t('common.verify', 'Verify Code')}
-                                    </Button>
-                                    <Button 
-                                      variant="ghost" 
-                                      className="w-full text-xs" 
-                                      onClick={() => setResetPinStep('send')}
-                                      disabled={isResetingPin}
-                                    >
-                                      {t('auth.resendCode', 'Resend Code')}
-                                    </Button>
-                                  </div>
-                                )}
-
-                                {resetPinStep === 'new' && (
-                                  <div className="space-y-4">
-                                    <div className="space-y-2">
-                                      <Label>{t('business.dashboard.newPin', 'New 4-Digit PIN')}</Label>
-                                      <Input
-                                        type="password"
-                                        value={newPin}
-                                        onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                        placeholder="****"
-                                        className="text-center text-2xl"
-                                        maxLength={4}
-                                      />
-                                    </div>
-                                    <div className="space-y-2">
-                                      <Label>{t('business.dashboard.confirmPin', 'Confirm New PIN')}</Label>
-                                      <Input
-                                        type="password"
-                                        value={confirmNewPin}
-                                        onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                        placeholder="****"
-                                        className="text-center text-2xl"
-                                        maxLength={4}
-                                      />
-                                    </div>
-                                    <Button 
-                                      onClick={handleSaveNewPin} 
-                                      className="w-full" 
-                                      disabled={isResetingPin || newPin.length < 4 || newPin !== confirmNewPin}
-                                    >
-                                      {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                                      {t('common.save', 'Save PIN')}
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            </DialogContent>
-                          </Dialog>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-                  </TabsContent>
-
-                  <TabsContent value="subscription">
-                    <SubscriptionManagementTab businessId={businessAccount?.id} businessType={business?.businessType} />
-                  </TabsContent>
-                </Tabs>
-              </TabsContent>
             </div>
           </Tabs>
         </div>

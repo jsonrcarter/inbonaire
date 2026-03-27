@@ -47,18 +47,14 @@ import {
   Globe,
   Wallet,
   Lock,
-  Building2,
   CreditCard
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { LanguageSelector } from "@/components/language-selector";
-import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
-import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { Link } from "wouter";
 import { 
   AboutEditor,
@@ -83,8 +79,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
-import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle, Download } from "lucide-react";
-import { FinancialExportSection } from "@/components/business/financial-export-section";
+import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle } from "lucide-react";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -698,7 +693,7 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
       setIsSettingsUnlocked(true);
       setIsPasswordDialogOpen(false);
       setPasswordInput("");
-      setActiveTab("settings");
+      navigate("/my-business?tab=settings");
     },
     onError: () => {
       toast({ title: "Incorrect password", variant: "destructive" });
@@ -853,27 +848,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Megaphone className="h-4 w-4" />
               Ads & Promos
             </TabsTrigger>
-            <TabsTrigger value="export" className="flex items-center gap-2">
-              <Download className="h-4 w-4" />
-              Export
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="flex items-center gap-2">
-              <Building2 className="h-4 w-4" />
-              {t("business.dashboard.tabs.myBusiness", "My Business")}
-            </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
-        <TabsContent value="export">
-          <SectionErrorBoundary sectionName="Financial Export">
-            <FinancialExportSection
-              businessId={business?.id || 0}
-              businessName={business?.name || 'Business'}
-              businessEmail={business?.email}
-            />
-          </SectionErrorBoundary>
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
@@ -1152,247 +1130,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           />
         </TabsContent>
 
-        <TabsContent value="settings">
-          {!isSettingsUnlocked ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Lock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Password Required</h3>
-                <p className="text-muted-foreground mb-4">Please verify your password to access My Business settings</p>
-                <Button onClick={() => setIsPasswordDialogOpen(true)}>
-                  Unlock Settings
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-5 w-5 text-primary" />
-                  <CardTitle>InWallet</CardTitle>
-                </div>
-                <CardDescription>Manage your wallet and payments</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <InWallet />
-              </CardContent>
-            </Card>
-
-            <RetailPurchasesSection businessId={business?.id} />
-
-            {/* Staff Management Section */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Users className="h-5 w-5 text-primary" />
-                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
-                  </div>
-                  <CardDescription>Manage your store team</CardDescription>
-                </div>
-                <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button onClick={openNewStaff}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("business.dashboard.staff.addStaff")}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingStaff ? "Edit Staff Member" : t("business.dashboard.staff.addStaff")}</DialogTitle>
-                      <DialogDescription>
-                        {editingStaff ? "Update staff member details" : "Add a new team member to your store"}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="name">Full Name</Label>
-                        <Input
-                          id="name"
-                          value={staffForm.name}
-                          onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                          placeholder="Enter full name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={staffForm.email}
-                          onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                          placeholder="Enter email address"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Phone</Label>
-                        <Input
-                          id="phone"
-                          value={staffForm.phone}
-                          onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
-                          placeholder="Enter phone number"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
-                        {t("common.cancel")}
-                      </Button>
-                      <Button 
-                        onClick={handleStaffSubmit}
-                        disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
-                      >
-                        {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : t("common.save")}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                {staffLoading ? (
-                  <div className="text-center py-8">Loading staff...</div>
-                ) : staff.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
-                    <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
-                    <Button onClick={openNewStaff}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("business.dashboard.staff.addStaff")}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {staff.map((member) => (
-                      <Card key={member.id}>
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                                <Users className="h-5 w-5 text-primary" />
-                              </div>
-                              <div>
-                                <p className="font-medium">{member.name}</p>
-                                <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
-                                  {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                                </Badge>
-                              </div>
-                            </div>
-                            <div className="flex gap-1">
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                onClick={() => openEditStaff(member)}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                onClick={() => deleteStaffMutation.mutate(member.id)}
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            </div>
-                          </div>
-                          <div className="space-y-2 text-sm">
-                            {member.email && (
-                              <div className="flex items-center gap-2 text-muted-foreground">
-                                <Mail className="h-4 w-4" />
-                                {member.email}
-                              </div>
-                            )}
-                            {member.phone && (
-                              <div className="flex items-center gap-2 text-muted-foreground">
-                                <Phone className="h-4 w-4" />
-                                {member.phone}
-                              </div>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Language Selection */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-primary" />
-                  <CardTitle>Language</CardTitle>
-                </div>
-                <CardDescription>Choose your preferred language</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <LanguageSelector variant="buttons" />
-              </CardContent>
-            </Card>
-
-            {/* Business Account / Payout Setup */}
-            <PayoutAccountCard
-              businessId={business?.id || 0}
-              businessName={business?.name || ""}
-              payoutConnected={business?.payoutConnected || false}
-              maskedAccountNumber={businessAccount?.accountNumber}
-            />
-
-            {/* Pricing */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-primary" />
-                  <CardTitle>Pricing & Fees</CardTitle>
-                </div>
-                <CardDescription>View platform fees, subscription costs, and advertising rates</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Link href="/pricing">
-                  <Button variant="outline" className="w-full justify-start">
-                    <DollarSign className="h-4 w-4 mr-2" />
-                    View Pricing Guide
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-
-            {/* Session Management */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Lock className="h-5 w-5 text-primary" />
-                  <CardTitle>Security & Session</CardTitle>
-                </div>
-                <CardDescription>Manage your account security</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-start"
-                  onClick={() => setIsChangePasswordDialogOpen(true)}
-                >
-                  <Lock className="h-4 w-4 mr-2" />
-                  Change Password
-                </Button>
-                <Button 
-                  variant="destructive" 
-                  className="w-full justify-start"
-                  onClick={() => logoutMutation.mutate(undefined, {
-                    onSuccess: () => window.location.href = "/"
-                  })}
-                  disabled={logoutMutation.isPending}
-                >
-                  <LogOut className="h-4 w-4 mr-2" />
-                  {logoutMutation.isPending ? "Signing out..." : t("auth.logout", "Log Out")}
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-          )}
-        </TabsContent>
 
         {/* MY TEAM TAB */}
         <TabsContent value="myteam">

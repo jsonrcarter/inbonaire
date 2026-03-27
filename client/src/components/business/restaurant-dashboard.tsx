@@ -59,14 +59,11 @@ import {
   Video
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { LanguageSelector } from "@/components/language-selector";
-import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
-import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { Link } from "wouter";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { AdsTab } from "./ads-tab";
@@ -93,8 +90,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ShoppingCart, Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag, Download } from "lucide-react";
-import { FinancialExportSection } from "@/components/business/financial-export-section";
+import { Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 
@@ -285,7 +281,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
       setIsSettingsUnlocked(true);
       setIsPasswordDialogOpen(false);
       setPasswordInput("");
-      setActiveTab("settings");
+      navigate("/my-business?tab=settings");
     },
     onError: () => {
       toast({ title: "Incorrect password", variant: "destructive" });
@@ -417,10 +413,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <ClipboardList className="h-4 w-4" />
               Reservations
             </TabsTrigger>
-            <TabsTrigger value="analytics" className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Analytics
-            </TabsTrigger>
             <TabsTrigger value="quicksell" className="flex items-center gap-2">
               <ShoppingBag className="h-4 w-4" />
               Quick Sell
@@ -428,10 +420,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos
-            </TabsTrigger>
-            <TabsTrigger value="export" className="flex items-center gap-2">
-              <Download className="h-4 w-4" />
-              Export
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
@@ -443,16 +431,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         <TabsContent value="myteam">
           <StaffManagementTab businessId={business.id} />
-        </TabsContent>
-
-        <TabsContent value="export">
-          <SectionErrorBoundary sectionName="Financial Export">
-            <FinancialExportSection
-              businessId={business?.id || 0}
-              businessName={business?.name || 'Business'}
-              businessEmail={business?.email}
-            />
-          </SectionErrorBoundary>
         </TabsContent>
 
         <TabsContent value="overview">
@@ -713,400 +691,12 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           <EnhancedFloorPlan businessId={business?.id} editMode={true} />
         </TabsContent>
 
-        <TabsContent value="analytics">
-          <Card>
-            <CardHeader>
-              <CardTitle>Business Analytics</CardTitle>
-              <CardDescription>Performance metrics for your restaurant</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{orders.length}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Completed Orders</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{orders.filter((o: any) => o.status === 'COMPLETED').length}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      ${orders
-                        .filter((o: any) => o.status === 'COMPLETED')
-                        .reduce((sum: number, o: any) => sum + (parseFloat(o.total_amount || o.totalAmount) || 0), 0)
-                        .toFixed(2)}
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Avg Order Value</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      ${(orders
-                        .filter((o: any) => o.status === 'COMPLETED')
-                        .reduce((sum: number, o: any) => sum + (parseFloat(o.total_amount || o.totalAmount) || 0), 0) / 
-                        (orders.filter((o: any) => o.status === 'COMPLETED').length || 1))
-                        .toFixed(2)}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="ads">
           <AdsTab 
             businessId={business?.id} 
             businessAccount={businessAccount} 
             businessType="RESTAURANT" 
           />
-        </TabsContent>
-
-        <TabsContent value="settings">
-          {!isSettingsUnlocked ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Lock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Password Required</h3>
-                <p className="text-muted-foreground mb-4">Please verify your password to access My Business settings</p>
-                <div className="flex flex-col items-center gap-2">
-                  <Button onClick={() => setIsPasswordDialogOpen(true)}>
-                    Unlock Settings
-                  </Button>
-                  <Button variant="link" size="sm" onClick={() => setIsResetPinDialogOpen(true)}>
-                    Forgot Business PIN?
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-5 w-5 text-primary" />
-                  <CardTitle>InWallet</CardTitle>
-                </div>
-                <CardDescription>Manage your wallet and payments</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <InWallet />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <ShoppingCart className="h-5 w-5 text-primary" />
-                  <CardTitle>{t("business.dashboard.tabs.myPurchases", "My Purchases")}</CardTitle>
-                </div>
-                <CardDescription>Track and manage your business-related purchases</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-center py-12 text-muted-foreground">
-                  You haven't made any business purchases yet.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Users className="h-5 w-5 text-primary" />
-                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
-                  </div>
-                  <CardDescription>Manage your restaurant team</CardDescription>
-                </div>
-                <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button onClick={openNewStaff}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("business.dashboard.staff.addStaff")}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingStaff ? "Edit Staff Member" : t("business.dashboard.staff.addStaff")}</DialogTitle>
-                      <DialogDescription>
-                        {editingStaff ? "Update staff member details" : "Add a new team member to your restaurant"}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="name">Full Name</Label>
-                        <Input
-                          id="name"
-                          value={staffForm.name}
-                          onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                          placeholder="Enter full name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={staffForm.email}
-                          onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                          placeholder="Enter email address"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Phone</Label>
-                        <Input
-                          id="phone"
-                          value={staffForm.phone}
-                          onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
-                          placeholder="Enter phone number"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
-                        {t("common.cancel")}
-                      </Button>
-                      <Button 
-                        onClick={handleStaffSubmit}
-                        disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
-                      >
-                        {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : t("common.save")}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                {staffLoading ? (
-                  <div className="text-center py-8">Loading staff...</div>
-                ) : staff.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
-                    <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
-                    <Button onClick={openNewStaff}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("business.dashboard.staff.addStaff")}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {staff.map((member) => (
-                      <Card key={member.id}>
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                                <Users className="h-5 w-5 text-primary" />
-                              </div>
-                              <div>
-                                <p className="font-medium">{member.name}</p>
-                                <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
-                                  {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                                </Badge>
-                              </div>
-                            </div>
-                            <div className="flex gap-1">
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                onClick={() => openEditStaff(member)}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                onClick={() => setStaffToDelete(member.id)}
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            </div>
-                          </div>
-                          <div className="space-y-2 text-sm">
-                            {member.email && (
-                              <div className="flex items-center gap-2 text-muted-foreground">
-                                <Mail className="h-4 w-4" />
-                                {member.email}
-                              </div>
-                            )}
-                            {member.phone && (
-                              <div className="flex items-center gap-2 text-muted-foreground">
-                                <Phone className="h-4 w-4" />
-                                {member.phone}
-                              </div>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Image className="h-5 w-5 text-primary" />
-                  <CardTitle>Profile & Branding</CardTitle>
-                </div>
-                <CardDescription>Customize your business appearance</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Button 
-                    variant="outline" 
-                    className="justify-start gap-2"
-                    onClick={() => setIsHeroEditorOpen(true)}
-                  >
-                    <Image className="h-4 w-4" />
-                    Edit Logo
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    className="justify-start gap-2"
-                    onClick={() => setIsHeroEditorOpen(true)}
-                  >
-                    <Image className="h-4 w-4" />
-                    Edit Cover Image
-                  </Button>
-                </div>
-                <div className="pt-2 border-t">
-                  <p className="text-sm text-muted-foreground">
-                    Add your logo and cover image to make your business page stand out.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-primary" />
-                  <CardTitle>Language</CardTitle>
-                </div>
-                <CardDescription>Choose your preferred language</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <LanguageSelector variant="buttons" />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Video className="h-5 w-5 text-primary" />
-                  <CardTitle>Video Promo</CardTitle>
-                </div>
-                <CardDescription>Add a promotional video to your business profile</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="video-toggle">Enable Video</Label>
-                    <p className="text-sm text-muted-foreground">Show a play button on your business page</p>
-                  </div>
-                  <Switch 
-                    id="video-toggle"
-                    checked={videoEnabled}
-                    onCheckedChange={handleVideoToggle}
-                  />
-                </div>
-                {videoEnabled && (
-                  <div className="space-y-2">
-                    <Label htmlFor="video-url">Video URL</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="video-url"
-                        value={videoUrl}
-                        onChange={(e) => setVideoUrl(e.target.value)}
-                        placeholder="https://example.com/video.mp4"
-                        className="flex-1"
-                      />
-                      <Button 
-                        onClick={handleVideoUrlSave}
-                        disabled={updateVideoSettingsMutation.isPending}
-                      >
-                        {updateVideoSettingsMutation.isPending ? "Saving..." : "Save"}
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Enter a direct link to your video file (MP4 format recommended)
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <PayoutAccountCard
-              businessId={business?.id || 0}
-              businessName={business?.name || ""}
-              payoutConnected={business?.payoutConnected || false}
-              maskedAccountNumber={businessAccount?.accountNumber}
-            />
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-primary" />
-                  <CardTitle>Pricing & Fees</CardTitle>
-                </div>
-                <CardDescription>View platform fees, subscription costs, and advertising rates</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Link href="/pricing">
-                  <Button variant="outline" className="w-full justify-start">
-                    <DollarSign className="h-4 w-4 mr-2" />
-                    View Pricing Guide
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Lock className="h-5 w-5 text-primary" />
-                  <CardTitle>Security & Session</CardTitle>
-                </div>
-                <CardDescription>Manage your account security</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Button variant="outline" className="w-full justify-start">
-                  <Lock className="h-4 w-4 mr-2" />
-                  Change Password
-                </Button>
-                <Button 
-                  variant="destructive" 
-                  className="w-full justify-start"
-                  onClick={() => logoutMutation.mutate(undefined, {
-                    onSuccess: () => window.location.href = "/"
-                  })}
-                  disabled={logoutMutation.isPending}
-                >
-                  <LogOut className="h-4 w-4 mr-2" />
-                  {logoutMutation.isPending ? "Signing out..." : t("auth.logout", "Log Out")}
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-          )}
         </TabsContent>
 
         {/* MY TEAM TAB */}
