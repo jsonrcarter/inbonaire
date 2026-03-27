@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ShoppingBag, ShoppingCart, Trash2, CreditCard, Banknote, Wallet, CheckCircle, Loader2, WifiOff } from "lucide-react";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { QuickSellGrid } from "./quick-sell-grid";
@@ -27,6 +28,7 @@ interface QuickSellDashboardProps {
 export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(businessId, 'quicksell');
   const { toast } = useToast();
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [cart, setCart] = useState<QuickSellCartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<string>("cash");
   const [customerName, setCustomerName] = useState("");
@@ -87,7 +89,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
 
     const orderData = {
       businessId,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.inventoryItemId,
         name: item.name,
@@ -143,6 +145,16 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
 
   return (
     <div className="space-y-4">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       {(!isOnline || offlineQueue.length > 0) && (
         <div className="flex items-center gap-2">
           {!isOnline && (

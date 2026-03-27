@@ -73,6 +73,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 
 interface EventsPOSProps {
   businessAccount: any;
@@ -245,6 +246,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   
   const [scannerInput, setScannerInput] = useState("");
   const [scannedTickets, setScannedTickets] = useState<ScannedTicket[]>([]);
@@ -390,7 +392,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
     const orderData = {
       businessId: business.id,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         eventId: item.eventId,
         name: `${item.eventName} - ${item.ticketType} ticket`,
@@ -525,6 +527,18 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+          if (customer.email) setCustomerEmail(customer.email);
+          if (customer.phone) setCustomerPhone(customer.phone);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       {(!isOnline || offlineQueue.length > 0) && (
         <div className="flex items-center gap-2">
           {!isOnline && (

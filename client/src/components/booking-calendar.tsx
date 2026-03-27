@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 
 interface BookingCalendarProps {
   businessId: number;
@@ -38,6 +39,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedTime, setSelectedTime] = useState<string>("");
   const [selectedService, setSelectedService] = useState<string>("");
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [formData, setFormData] = useState({
     fullName: user?.fullName || user?.username || "",
     phone: user?.phoneNumber || "",
@@ -167,6 +169,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
       notes: formData.notes || undefined,
       status: "PENDING",
       totalAmount: selectedSvc?.price || undefined,
+      customerId: selectedCustomer?.id || null,
     });
   };
 
@@ -354,6 +357,17 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
             </div>
 
             <div className="grid grid-cols-1 gap-4">
+              <CustomerProfileLookup
+                onCustomerSelect={(customer) => {
+                  setSelectedCustomer(customer);
+                  if (customer.fullName) setFormData(prev => ({ ...prev, fullName: customer.fullName }));
+                  if (customer.phone) setFormData(prev => ({ ...prev, phone: customer.phone }));
+                }}
+                selectedCustomer={selectedCustomer}
+                onClear={() => setSelectedCustomer(null)}
+                compact
+                placeholder="Enter customer's Inbonaire ID# for faster booking"
+              />
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name</Label>
                 <Input

@@ -73,6 +73,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import { QuickSellGrid } from "./quick-sell-grid";
 
 interface ServicesPOSProps {
@@ -190,6 +191,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [customerAddress, setCustomerAddress] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
   const [appointmentTime, setAppointmentTime] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const { data: services = [] } = useQuery<ServiceItem[]>({
     queryKey: [`/api/business/${business?.id}/services`],
@@ -400,7 +402,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
 
     const orderData = {
       businessId: business.id,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.id,
         name: item.name,
@@ -462,6 +464,18 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+          if (customer.phone) setCustomerPhone(customer.phone);
+          if (customer.email) setCustomerEmail(customer.email);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       {(!isOnline || offlineQueue.length > 0) && (
         <div className="flex items-center gap-2">
           {!isOnline && (

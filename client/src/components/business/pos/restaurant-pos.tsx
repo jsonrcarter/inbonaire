@@ -81,6 +81,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { QuickSellGrid } from "./quick-sell-grid";
 import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 
 interface RestaurantPOSProps {
   businessAccount: any;
@@ -393,34 +394,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const canAccessReports = ['OWNER', 'MANAGER'].includes(staffRole);
   const canManageInventory = ['OWNER', 'MANAGER'].includes(staffRole);
   
-  // Customer Profile ID lookup for POS
-  const [customerProfileId, setCustomerProfileId] = useState('');
-  const [linkedCustomer, setLinkedCustomer] = useState<{id: number; displayName: string; profileNumber: string; email?: string; phone?: string; profilePicture?: string} | null>(null);
-  const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
-  
-  const lookupCustomerByProfileId = async (profileId: string) => {
-    if (!profileId.trim()) return;
-    setIsLookingUpCustomer(true);
-    try {
-      const response = await fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(profileId)}`);
-      if (response.ok) {
-        const data = await response.json();
-        setLinkedCustomer({
-          id: data.id,
-          displayName: data.fullName || data.username,
-          profileNumber: data.profileNumber,
-          email: data.email,
-          phone: data.phoneNumber,
-          profilePicture: data.profilePicture
-        });
-      } else {
-        setLinkedCustomer(null);
-      }
-    } catch (error) {
-      setLinkedCustomer(null);
-    }
-    setIsLookingUpCustomer(false);
-  };
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   
   // Pool payment tab integration
   const openTabsStore = useOpenTabsStore();
@@ -998,7 +972,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
     const orderData = {
       businessId: business.id,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.id,
         name: item.name,
@@ -1066,6 +1040,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   return (
     <div className="flex flex-col gap-4">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+          if (customer.phone) setCustomerPhone(customer.phone);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       <div className="flex items-center gap-4 flex-wrap">
         {!isOnline && (
           <Badge variant="destructive" className="flex items-center gap-1">
@@ -2210,59 +2195,29 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </DialogDescription>
           </DialogHeader>
           
-          {/* Customer Profile ID Lookup */}
-          <div className="space-y-3 pb-3 border-b">
-            <Label className="text-sm font-medium">{t('pos.linkCustomerOptional', 'Link Customer (Optional)')}</Label>
-            <div className="flex gap-2">
-              <Input
-                placeholder={t('pos.enterProfileNumber', 'Enter Profile # (e.g. 101)')}
-                value={customerProfileId}
-                onChange={(e) => setCustomerProfileId(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => lookupCustomerByProfileId(customerProfileId)}
-                disabled={isLookingUpCustomer || !customerProfileId.trim()}
-              >
-                {isLookingUpCustomer ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              </Button>
-            </div>
-            {linkedCustomer && (
-              <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-12 w-12 border-2 border-primary/30">
-                      <AvatarImage src={linkedCustomer.profilePicture || undefined} alt={linkedCustomer.displayName} />
-                      <AvatarFallback className="bg-primary/20 text-primary font-semibold">
-                        {linkedCustomer.displayName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold truncate">{linkedCustomer.displayName}</p>
-                        <Badge variant="secondary" className="text-xs">#{linkedCustomer.profileNumber}</Badge>
-                      </div>
-                      {linkedCustomer.email && (
-                        <p className="text-xs text-muted-foreground truncate">{linkedCustomer.email}</p>
-                      )}
-                      {linkedCustomer.phone && (
-                        <p className="text-xs text-muted-foreground">{linkedCustomer.phone}</p>
-                      )}
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => { setLinkedCustomer(null); setCustomerProfileId(''); }}
-                    >
-                      <XCircle className="h-4 w-4" />
-                    </Button>
+          {/* Customer Profile - shown from top bar selection */}
+          {selectedCustomer && (
+            <div className="pb-3 border-b">
+              <Label className="text-sm font-medium mb-2 block">{t('pos.linkedCustomer', 'Linked Customer')}</Label>
+              <div className="flex items-center gap-3 p-2 bg-green-50/50 border border-green-200 rounded-lg">
+                <Avatar className="h-10 w-10 border-2 border-green-300">
+                  <AvatarImage src={selectedCustomer.profilePicture || undefined} alt={selectedCustomer.fullName} />
+                  <AvatarFallback className="bg-green-100 text-green-700 font-semibold">
+                    {selectedCustomer.fullName?.charAt(0)?.toUpperCase() || '?'}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold truncate">{selectedCustomer.fullName}</p>
+                    <Badge variant="secondary" className="text-xs">#{selectedCustomer.profileNumber}</Badge>
                   </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                  {selectedCustomer.email && (
+                    <p className="text-xs text-muted-foreground truncate">{selectedCustomer.email}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           
           <div className="space-y-4 py-3 border-b">
             <Label>{t('pos.promoCode', 'Promo Code')}</Label>
@@ -2667,14 +2622,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <>
                   <p className="text-sm">Order #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
-                  {linkedCustomer && (
+                  {selectedCustomer && (
                     <div className="flex items-center gap-2 p-2 bg-muted/50 rounded text-sm">
                       <Avatar className="h-6 w-6">
-                        <AvatarImage src={linkedCustomer.profilePicture || undefined} />
-                        <AvatarFallback className="text-xs">{linkedCustomer.displayName.charAt(0)}</AvatarFallback>
+                        <AvatarImage src={selectedCustomer.profilePicture || undefined} />
+                        <AvatarFallback className="text-xs">{selectedCustomer.fullName?.charAt(0) || '?'}</AvatarFallback>
                       </Avatar>
-                      <span className="truncate">{linkedCustomer.displayName}</span>
-                      <Badge variant="outline" className="text-xs ml-auto">#{linkedCustomer.profileNumber}</Badge>
+                      <span className="truncate">{selectedCustomer.fullName}</span>
+                      <Badge variant="outline" className="text-xs ml-auto">#{selectedCustomer.profileNumber}</Badge>
                     </div>
                   )}
                   <Separator />

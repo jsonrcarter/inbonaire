@@ -77,6 +77,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -174,6 +175,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [weightValue, setWeightValue] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const [posMode, setPosMode] = useState<"sell" | "return">("sell");
   const [returnOrderSearch, setReturnOrderSearch] = useState("");
@@ -614,7 +616,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       return;
     }
     const orderData = {
-      businessId: business.id, customerId: null,
+      businessId: business.id, customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.isWeighted ? item.id.split('_w_')[0] : item.id,
         name: item.name, price: item.price.toString(), quantity: item.quantity,
@@ -750,6 +752,17 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+          if (customer.phone) setCustomerPhone(customer.phone);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       <Card className="p-4">
         <div className="flex items-center gap-4">
           {!isOnline && (

@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { TRANSACTION_FEES } from "@shared/pricing";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import { 
   CreditCard, 
   Banknote, 
@@ -951,6 +952,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   }));
 
   // State
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orderType, setOrderType] = useState<'dine-in' | 'pickup'>('dine-in');
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
@@ -1160,7 +1162,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
     const orderData = {
       businessId: business.id,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.id,
         name: item.name,
@@ -1204,6 +1206,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   return (
     <div className="space-y-6 p-6">
+      <CustomerProfileLookup
+        onCustomerSelect={(customer) => {
+          setSelectedCustomer(customer);
+          if (customer.fullName) setCustomerName(customer.fullName);
+          if (customer.phone) setCustomerPhone(customer.phone);
+        }}
+        selectedCustomer={selectedCustomer}
+        onClear={() => setSelectedCustomer(null)}
+        compact
+        placeholder="Enter customer's Inbonaire ID# for faster checkout"
+      />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

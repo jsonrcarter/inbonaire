@@ -176,8 +176,11 @@ export function CustomerProfileLookup({
                   <Badge variant="secondary" className="font-mono text-xs">
                     #{selectedCustomer.profileNumber}
                   </Badge>
-                  {selectedCustomer.totalOrders && (
+                  {selectedCustomer.totalOrders != null && (
                     <span>{selectedCustomer.totalOrders} orders</span>
+                  )}
+                  {selectedCustomer.loyaltyPoints != null && (
+                    <span>{selectedCustomer.loyaltyPoints} pts</span>
                   )}
                 </div>
               </div>

@@ -911,6 +911,7 @@ export const bookings = pgTable("bookings", {
   businessId: integer("business_id").notNull(),
   serviceId: integer("service_id").notNull(),
   staffId: integer("staff_id"),
+  customerId: integer("customer_id"),
   fullName: text("full_name").notNull(),
   phone: text("phone").notNull(),
   email: text("email"),

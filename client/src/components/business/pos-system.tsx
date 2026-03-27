@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import {
   Card,
   CardContent,
@@ -92,6 +93,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
   const [lastReceiptData, setLastReceiptData] = useState<any>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const { broadcast, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
 
@@ -224,7 +226,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
 
     const orderData = {
       businessId: business.id,
-      customerId: null,
+      customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
         itemId: item.id,
         name: item.name,
@@ -293,7 +295,14 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
 
   return (
     <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-200px)] min-h-[600px]">
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col gap-4">
+        <CustomerProfileLookup
+          onCustomerSelect={(customer) => setSelectedCustomer(customer)}
+          selectedCustomer={selectedCustomer}
+          onClear={() => setSelectedCustomer(null)}
+          compact
+          placeholder="Enter customer's Inbonaire ID# for faster checkout"
+        />
         <Card className="flex-1 flex flex-col">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
