@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events } from "../shared/schema";
+import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
@@ -5240,6 +5240,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
+      try {
+        await db.update(eventWaitlist)
+          .set({ status: 'PURCHASED' })
+          .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), or(eq(eventWaitlist.status, 'WAITING'), eq(eventWaitlist.status, 'NOTIFIED'))));
+      } catch (e) { /* non-critical */ }
+
       res.status(201).json({ tickets: createdTickets });
     } catch (error) {
       logRouteError('Error purchasing tickets', error, req);
@@ -5471,6 +5477,306 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error marking ticket as used', error, req);
       res.status(500).json({ message: "Failed to mark ticket as used" });
+    }
+  });
+
+  // ========== TICKET REFUND ROUTES ==========
+
+  app.post("/api/tickets/:id/request-refund", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
+
+      const ticket = await storage.getTicket(ticketId);
+      if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+      if (ticket.userId !== req.user!.id) return res.status(403).json({ message: "Not your ticket" });
+      if (ticket.status !== 'ACTIVE') return res.status(400).json({ message: "Only active tickets can be refunded" });
+
+      const event = await storage.getEvent(ticket.eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.refundsEnabled === false) return res.status(400).json({ message: "Refunds are not enabled for this event" });
+
+      const [updated] = await db.update(tickets)
+        .set({ status: 'REFUND_REQUESTED' })
+        .where(and(eq(tickets.id, ticketId), eq(tickets.status, 'ACTIVE')))
+        .returning();
+      if (!updated) return res.status(409).json({ message: "Ticket status already changed" });
+      res.json({ message: "Refund request submitted", ticketId });
+    } catch (error) {
+      logRouteError('Error requesting ticket refund', error, req);
+      res.status(500).json({ message: "Failed to request refund" });
+    }
+  });
+
+  app.post("/api/tickets/:id/approve-refund", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
+
+      const ticket = await storage.getTicket(ticketId);
+      if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+      if (ticket.status !== 'REFUND_REQUESTED') return res.status(400).json({ message: "Ticket does not have a pending refund request" });
+
+      const event = await storage.getEvent(ticket.eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      const isEventOwner = event.businessId ? await (async () => {
+        const biz = await storage.getBusinessById(event.businessId!);
+        return biz && biz.ownerId === req.user!.id;
+      })() : false;
+      if (!isAdmin && !isEventOwner) return res.status(403).json({ message: "Access denied" });
+
+      const refundAmount = parseFloat(ticket.price || "0");
+
+      await db.transaction(async (tx) => {
+        const [lockedTicket] = await tx.select().from(tickets)
+          .where(eq(tickets.id, ticketId)).for('update');
+        if (!lockedTicket || lockedTicket.status !== 'REFUND_REQUESTED') {
+          throw new Error('TICKET_STATUS_CHANGED');
+        }
+
+        await tx.update(tickets).set({ status: 'REFUNDED' })
+          .where(and(eq(tickets.id, ticketId), eq(tickets.status, 'REFUND_REQUESTED')));
+
+        if (ticket.ticketTypeId) {
+          await tx.update(eventTicketTypes).set({
+            soldCount: sql`GREATEST(${eventTicketTypes.soldCount} - 1, 0)`
+          }).where(eq(eventTicketTypes.id, ticket.ticketTypeId));
+        }
+
+        if (refundAmount > 0) {
+          const [lockedUser] = await tx.select().from(users).where(eq(users.id, ticket.userId)).for('update');
+          if (lockedUser) {
+            const currentBalance = parseFloat(lockedUser.walletBalance || "0");
+            const newBalance = (currentBalance + refundAmount).toFixed(2);
+            await tx.update(users).set({ walletBalance: newBalance }).where(eq(users.id, ticket.userId));
+
+            await tx.insert(walletTransactions).values({
+              userId: ticket.userId,
+              type: 'CREDIT',
+              amount: refundAmount.toFixed(2),
+              balanceBefore: currentBalance.toFixed(2),
+              balanceAfter: newBalance,
+              description: `Ticket refund for ${event.title || 'event'} (ticket #${ticket.ticketNumber || ticketId})`,
+              status: 'COMPLETED',
+              createdAt: new Date(),
+            });
+          }
+        }
+      });
+
+      try {
+        await db.insert(userNotifications).values({
+          userId: ticket.userId,
+          senderName: 'inBonaire Events',
+          type: 'payment',
+          details: `Your refund of $${refundAmount.toFixed(2)} for "${event.title}" has been approved and credited to your wallet.`,
+          icon: 'payment',
+          deepLink: '/profile?tab=tickets',
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } catch (e) { /* notification non-critical */ }
+
+      const ticketTypes = await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.eventId, event.id));
+      const hasCapacity = ticketTypes.some(tt => (tt.soldCount || 0) < tt.totalAvailable);
+      if (hasCapacity) {
+        try {
+          const [nextWaiter] = await db.select().from(eventWaitlist)
+            .where(and(eq(eventWaitlist.eventId, event.id), eq(eventWaitlist.status, 'WAITING')))
+            .orderBy(eventWaitlist.position)
+            .limit(1);
+          if (nextWaiter) {
+            await db.update(eventWaitlist).set({ status: 'NOTIFIED', notifiedAt: new Date() }).where(eq(eventWaitlist.id, nextWaiter.id));
+            await db.insert(userNotifications).values({
+              userId: nextWaiter.userId,
+              senderName: 'inBonaire Events',
+              type: 'event',
+              details: `A spot opened up for "${event.title}"! Purchase your ticket now.`,
+              icon: 'event',
+              deepLink: `/events?highlight=${event.id}`,
+              isRead: false,
+              createdAt: new Date(),
+            });
+          }
+        } catch (e) { logger.error("Waitlist notification error", e); }
+      }
+
+      res.json({ message: "Refund approved", ticketId, refundAmount });
+    } catch (error: any) {
+      if (error?.message === 'TICKET_STATUS_CHANGED') return res.status(409).json({ message: "Ticket status already changed" });
+      logRouteError('Error approving ticket refund', error, req);
+      res.status(500).json({ message: "Failed to approve refund" });
+    }
+  });
+
+  app.post("/api/tickets/:id/deny-refund", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
+
+      const ticket = await storage.getTicket(ticketId);
+      if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+      if (ticket.status !== 'REFUND_REQUESTED') return res.status(400).json({ message: "Ticket does not have a pending refund request" });
+
+      const event = await storage.getEvent(ticket.eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      const isEventOwner = event.businessId ? await (async () => {
+        const biz = await storage.getBusinessById(event.businessId!);
+        return biz && biz.ownerId === req.user!.id;
+      })() : false;
+      if (!isAdmin && !isEventOwner) return res.status(403).json({ message: "Access denied" });
+
+      const [denied] = await db.update(tickets).set({ status: 'ACTIVE' })
+        .where(and(eq(tickets.id, ticketId), eq(tickets.status, 'REFUND_REQUESTED')))
+        .returning();
+      if (!denied) return res.status(409).json({ message: "Ticket status already changed" });
+
+      try {
+        await db.insert(userNotifications).values({
+          userId: ticket.userId,
+          senderName: 'inBonaire Events',
+          type: 'alert',
+          details: `Your refund request for "${event.title}" has been denied.`,
+          icon: 'alert',
+          deepLink: '/profile?tab=tickets',
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } catch (e) { /* notification non-critical */ }
+
+      res.json({ message: "Refund denied", ticketId });
+    } catch (error) {
+      logRouteError('Error denying ticket refund', error, req);
+      res.status(500).json({ message: "Failed to deny refund" });
+    }
+  });
+
+  app.get("/api/events/:id/refund-requests", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      const isEventOwner = event.businessId ? await (async () => {
+        const biz = await storage.getBusinessById(event.businessId!);
+        return biz && biz.ownerId === req.user!.id;
+      })() : false;
+      if (!isAdmin && !isEventOwner) return res.status(403).json({ message: "Access denied" });
+
+      const refundRequests = await db.select().from(tickets)
+        .where(and(eq(tickets.eventId, eventId), eq(tickets.status, 'REFUND_REQUESTED')));
+
+      const enhanced = await Promise.all(refundRequests.map(async (t) => {
+        const user = await storage.getUser(t.userId);
+        return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: user.firstName, lastName: user.lastName, profileImageUrl: user.profileImageUrl } : null };
+      }));
+
+      res.json(enhanced);
+    } catch (error) {
+      logRouteError('Error fetching refund requests', error, req);
+      res.status(500).json({ message: "Failed to fetch refund requests" });
+    }
+  });
+
+  // ========== WAITLIST ROUTES ==========
+
+  app.post("/api/events/:id/waitlist", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const ticketTypes = await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.eventId, eventId));
+      const hasCapacity = ticketTypes.length === 0 || ticketTypes.some(tt => (tt.soldCount || 0) < tt.totalAvailable);
+      if (hasCapacity) return res.status(400).json({ message: "Tickets are still available — no need for waitlist" });
+
+      const [entry] = await db.transaction(async (tx) => {
+        const existing = await tx.select().from(eventWaitlist)
+          .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), eq(eventWaitlist.status, 'WAITING')));
+        if (existing.length > 0) throw new Error('ALREADY_ON_WAITLIST');
+
+        const [maxPos] = await tx.select({ maxPosition: sql<number>`COALESCE(MAX(${eventWaitlist.position}), 0)` })
+          .from(eventWaitlist).where(eq(eventWaitlist.eventId, eventId));
+
+        return tx.insert(eventWaitlist).values({
+          eventId,
+          userId: req.user!.id,
+          position: (maxPos?.maxPosition || 0) + 1,
+          status: 'WAITING',
+          createdAt: new Date(),
+        }).returning();
+      });
+
+      res.status(201).json(entry);
+    } catch (error: any) {
+      if (error?.message === 'ALREADY_ON_WAITLIST') return res.status(400).json({ message: "Already on waitlist" });
+      logRouteError('Error joining waitlist', error, req);
+      res.status(500).json({ message: "Failed to join waitlist" });
+    }
+  });
+
+  app.delete("/api/events/:id/waitlist", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      await db.delete(eventWaitlist)
+        .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), eq(eventWaitlist.status, 'WAITING')));
+
+      res.json({ message: "Removed from waitlist" });
+    } catch (error) {
+      logRouteError('Error leaving waitlist', error, req);
+      res.status(500).json({ message: "Failed to leave waitlist" });
+    }
+  });
+
+  app.get("/api/events/:id/waitlist/status", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const [entry] = await db.select().from(eventWaitlist)
+        .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), or(eq(eventWaitlist.status, 'WAITING'), eq(eventWaitlist.status, 'NOTIFIED'))));
+
+      if (!entry) return res.json({ onWaitlist: false });
+
+      const aheadCount = await db.select({ count: count() }).from(eventWaitlist)
+        .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.status, 'WAITING'), lt(eventWaitlist.position, entry.position)));
+
+      res.json({ onWaitlist: true, position: (aheadCount[0]?.count || 0) + 1, status: entry.status, entryId: entry.id });
+    } catch (error) {
+      logRouteError('Error checking waitlist status', error, req);
+      res.status(500).json({ message: "Failed to check waitlist status" });
     }
   });
 

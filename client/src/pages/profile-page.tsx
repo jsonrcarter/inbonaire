@@ -4241,8 +4241,8 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : 'outline'}>
-                        {ticket.status}
+                      <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : ticket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
+                        {ticket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : ticket.status === 'REFUNDED' ? 'Refunded' : ticket.status}
                       </Badge>
                       {(ticket.isGift || ticket.giftMessage) && (
                         <div className="flex items-center gap-1 text-pink-500">
@@ -4319,10 +4319,22 @@ export default function ProfilePage() {
                     {/* Ticket Status */}
                     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                       <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
-                      <Badge variant={selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : 'outline'}>
-                        {selectedTicket.status}
+                      <Badge variant={selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : selectedTicket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
+                        {selectedTicket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : selectedTicket.status === 'REFUNDED' ? 'Refunded' : selectedTicket.status}
                       </Badge>
                     </div>
+
+                    {selectedTicket.status === 'REFUND_REQUESTED' && (
+                      <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                        <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">Refund request is pending review</p>
+                      </div>
+                    )}
+
+                    {selectedTicket.status === 'REFUNDED' && (
+                      <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                        <p className="text-sm font-medium text-green-800 dark:text-green-200">Refund has been processed to your wallet</p>
+                      </div>
+                    )}
 
                     {/* Gift Message */}
                     {(selectedTicket.isGift || selectedTicket.giftMessage) && (

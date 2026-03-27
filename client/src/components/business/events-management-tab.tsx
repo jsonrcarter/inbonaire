@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { uploadToServer } from "@/lib/upload";
 import {
@@ -56,6 +56,10 @@ import {
   Ticket,
   ChevronDown,
   ChevronUp,
+  RotateCcw,
+  Check,
+  XCircle,
+  User,
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -78,6 +82,7 @@ interface EventItem {
   ticketLink: string | null;
   price: string | null;
   ticketsAvailable: boolean | null;
+  refundsEnabled: boolean | null;
   businessId: number | null;
   status: string | null;
   createdAt: string;
@@ -125,6 +130,7 @@ const defaultFormValues = {
   ticketLink: "",
   price: "0",
   ticketsAvailable: true,
+  refundsEnabled: true,
   status: "active",
 };
 
@@ -139,6 +145,41 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
   const [showTicketTiers, setShowTicketTiers] = useState(false);
   const [ticketTiers, setTicketTiers] = useState<TicketTier[]>([]);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const [refundEventId, setRefundEventId] = useState<number | null>(null);
+
+  const { data: refundRequests = [], isLoading: loadingRefunds } = useQuery<any[]>({
+    queryKey: ["/api/events", refundEventId, "refund-requests"],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${refundEventId}/refund-requests`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch refund requests");
+      return res.json();
+    },
+    enabled: !!refundEventId,
+  });
+
+  const approveRefundMutation = useMutation({
+    mutationFn: async (ticketId: number) => {
+      const res = await apiRequest("POST", `/api/tickets/${ticketId}/approve-refund`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events", refundEventId, "refund-requests"] });
+      toast({ title: "Refund approved and wallet credited" });
+    },
+    onError: () => toast({ title: "Failed to approve refund", variant: "destructive" }),
+  });
+
+  const denyRefundMutation = useMutation({
+    mutationFn: async (ticketId: number) => {
+      const res = await apiRequest("POST", `/api/tickets/${ticketId}/deny-refund`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events", refundEventId, "refund-requests"] });
+      toast({ title: "Refund denied" });
+    },
+    onError: () => toast({ title: "Failed to deny refund", variant: "destructive" }),
+  });
 
   const { data: events = [], isLoading } = useQuery<EventItem[]>({
     queryKey: ["/api/events/business", business?.id],
@@ -264,6 +305,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       ticketLink: event.ticketLink || "",
       price: event.price || "0",
       ticketsAvailable: event.ticketsAvailable !== false,
+      refundsEnabled: event.refundsEnabled !== false,
       status: event.status || "active",
     });
     setShowUrlInput(false);
@@ -302,6 +344,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     ticketLink: formData.ticketLink || null,
     price: formData.price || "0",
     ticketsAvailable: formData.ticketsAvailable,
+    refundsEnabled: formData.refundsEnabled,
     status: formData.status || "active",
   });
 
@@ -500,6 +543,13 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                       >
                         <Edit className="h-3.5 w-3.5 mr-1" />
                         Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRefundEventId(event.id)}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         variant="outline"
@@ -719,6 +769,18 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
               </div>
             </div>
             <div className="space-y-2">
+              <Label>Refunds Allowed</Label>
+              <div className="flex items-center gap-2 h-10">
+                <Switch
+                  checked={formData.refundsEnabled}
+                  onCheckedChange={(checked) => updateField("refundsEnabled", checked)}
+                />
+                <span className="text-sm text-muted-foreground">
+                  {formData.refundsEnabled ? "Customers can request refunds" : "No refunds allowed"}
+                </span>
+              </div>
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="event-organizer">Organizer</Label>
               <Input
                 id="event-organizer"
@@ -844,6 +906,73 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={refundEventId !== null} onOpenChange={(open) => !open && setRefundEventId(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5" />
+              Refund Requests
+            </DialogTitle>
+            <DialogDescription>
+              Review and manage ticket refund requests for this event
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 max-h-[400px] overflow-y-auto">
+            {loadingRefunds ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                Loading refund requests...
+              </div>
+            ) : refundRequests.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No pending refund requests
+              </div>
+            ) : (
+              refundRequests.map((request: any) => (
+                <Card key={request.id} className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium text-sm">
+                          {request.buyer?.firstName || request.buyer?.username || "Unknown"}
+                          {request.buyer?.lastName ? ` ${request.buyer.lastName}` : ""}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Ticket #{request.ticketNumber} &middot; {request.ticketType} &middot; ${parseFloat(request.price || "0").toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        className="h-8"
+                        disabled={approveRefundMutation.isPending}
+                        onClick={() => approveRefundMutation.mutate(request.id)}
+                      >
+                        <Check className="h-3.5 w-3.5 mr-1" />
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-destructive"
+                        disabled={denyRefundMutation.isPending}
+                        onClick={() => denyRefundMutation.mutate(request.id)}
+                      >
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                        Deny
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

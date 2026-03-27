@@ -13,7 +13,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Ticket, Gift, CreditCard, Wallet, Minus, Plus, X, Check, Loader2 } from "lucide-react";
+import { Ticket, Gift, CreditCard, Wallet, Minus, Plus, X, Check, Loader2, Clock, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import QRCode from "qrcode";
 import { calculateOnlineFee } from "@shared/pricing";
@@ -147,6 +147,42 @@ export function TicketPurchaseModal({
       });
     }
   });
+
+  const { data: waitlistStatus } = useQuery<{ onWaitlist: boolean; position?: number; status?: string }>({
+    queryKey: ["/api/events", eventId, "waitlist", "status"],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${eventId}/waitlist/status`, { credentials: "include" });
+      if (!res.ok) return { onWaitlist: false };
+      return res.json();
+    },
+    enabled: open && !!eventId,
+  });
+
+  const joinWaitlistMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/events/${eventId}/waitlist`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events", eventId, "waitlist", "status"] });
+      toast({ title: "You've been added to the waitlist!" });
+    },
+    onError: () => toast({ title: "Failed to join waitlist", variant: "destructive" }),
+  });
+
+  const leaveWaitlistMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", `/api/events/${eventId}/waitlist`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events", eventId, "waitlist", "status"] });
+      toast({ title: "Removed from waitlist" });
+    },
+    onError: () => toast({ title: "Failed to leave waitlist", variant: "destructive" }),
+  });
+
+  const allSoldOut = ticketTypes && ticketTypes.length > 0 && ticketTypes.every(tt => (tt.totalAvailable - tt.soldCount) <= 0);
 
   const generateQRCode = async (qrCodeData: string, ticketNumber: string) => {
     try {
@@ -764,7 +800,60 @@ export function TicketPurchaseModal({
               </div>
             )}
           </div>
+
+          {allSoldOut && (
+            <>
+              <Separator />
+              <div className="space-y-3 p-4 bg-muted/50 rounded-lg border">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-5 w-5 text-primary" />
+                  <Label className="text-base font-semibold">Waitlist</Label>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  All tickets are sold out. Join the waitlist to be notified when a spot opens up.
+                </p>
+                {waitlistStatus?.onWaitlist ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between p-3 bg-primary/10 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium">You're on the waitlist</p>
+                        <p className="text-xs text-muted-foreground">Position #{waitlistStatus.position}</p>
+                      </div>
+                      <Badge variant="secondary">
+                        {waitlistStatus.status === 'NOTIFIED' ? 'Notified' : 'Waiting'}
+                      </Badge>
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => leaveWaitlistMutation.mutate()}
+                      disabled={leaveWaitlistMutation.isPending}
+                    >
+                      {leaveWaitlistMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Leave Waitlist
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    className="w-full"
+                    onClick={() => joinWaitlistMutation.mutate()}
+                    disabled={joinWaitlistMutation.isPending}
+                    data-testid="join-waitlist-btn"
+                  >
+                    {joinWaitlistMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Clock className="h-4 w-4 mr-2" />
+                    )}
+                    Join Waitlist
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
           
+          {!allSoldOut && (
+          <>
           <Separator />
           
           {/* Payment Method */}
@@ -885,6 +974,8 @@ export function TicketPurchaseModal({
               )}
             </Button>
           </div>
+          </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

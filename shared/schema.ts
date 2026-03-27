@@ -426,6 +426,7 @@ export const events = pgTable("events", {
   businessId: integer("business_id"),
   createdBy: integer("created_by"),
   status: text("status").default("active"),
+  refundsEnabled: boolean("refunds_enabled").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -470,7 +471,7 @@ export type InsertHappyHourListing = z.infer<typeof insertHappyHourListingSchema
 
 // Event Ticket Types
 export const ticketTypeEnum = pgEnum('ticket_type', ['EARLY_BIRD', 'GENERAL', 'VIP']);
-export const ticketStatusEnum = pgEnum('ticket_status', ['ACTIVE', 'GIFTED', 'USED', 'CANCELLED']);
+export const ticketStatusEnum = pgEnum('ticket_status', ['ACTIVE', 'GIFTED', 'USED', 'CANCELLED', 'REFUND_REQUESTED', 'REFUNDED']);
 
 export const eventTicketTypes = pgTable("event_ticket_types", {
   id: serial("id").primaryKey(),
@@ -530,6 +531,25 @@ export const eventAttendees = pgTable("event_attendees", {
   status: varchar("status", { length: 20 }).notNull().default("GOING"), // e.g., GOING, NOT_GOING, INTERESTED
   registeredAt: timestamp("registered_at").notNull().defaultNow(),
 });
+
+// Event Waitlist
+export const eventWaitlist = pgTable("event_waitlist", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  userId: integer("user_id").notNull(),
+  position: integer("position").notNull(),
+  status: text("status").default("WAITING"),
+  notifiedAt: timestamp("notified_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventWaitlistSchema = createInsertSchema(eventWaitlist).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type EventWaitlist = typeof eventWaitlist.$inferSelect;
+export type InsertEventWaitlist = z.infer<typeof insertEventWaitlistSchema>;
 
 // Review media type enum
 export const reviewMediaTypeEnum = pgEnum('review_media_type', ['PHOTO', 'VIDEO']);
