@@ -23,7 +23,6 @@ import {
   TakeoutEditor,
   PriceRangeEditor,
   LocationEditor,
-  LogoEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BookingCalendar } from "@/components/booking-calendar";
@@ -46,7 +45,6 @@ export default function BusinessProfilePage() {
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
-  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
@@ -118,7 +116,7 @@ export default function BusinessProfilePage() {
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
-            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
@@ -137,7 +135,7 @@ export default function BusinessProfilePage() {
             onEditHero={() => setIsHeroEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
@@ -155,7 +153,7 @@ export default function BusinessProfilePage() {
             onEditHero={() => setIsHeroEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
@@ -224,8 +222,8 @@ export default function BusinessProfilePage() {
         open={isHeroEditorOpen}
         onOpenChange={setIsHeroEditorOpen}
         businessId={business.id}
-        currentHeroImage={business.coverImage || ""}
-        currentProfileImage={business.profileImage || ""}
+        currentHeroImage={business.imageUrl || ""}
+        currentProfileImage={business.logoUrl || ""}
       />
       <KeyFeaturesEditor
         open={isFeaturesEditorOpen}
@@ -276,12 +274,6 @@ export default function BusinessProfilePage() {
           currentTakeoutAvailable={business.takeoutAvailable || false}
         />
       )}
-      <LogoEditor
-        open={isLogoEditorOpen}
-        onOpenChange={setIsLogoEditorOpen}
-        businessId={business.id}
-        currentLogoUrl={business.logoUrl || ""}
-      />
       <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>

@@ -617,6 +617,7 @@ export default function BusinessDashboardPage() {
       await apiRequest('PATCH', `/api/businesses/${business.id}`, { [dbField]: url });
       queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
       queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
       toast({ title: t('business.dashboard.uploadSuccess', 'Photo updated successfully!') });
     } catch (err: any) {
       toast({ title: t('common.error', 'Error'), description: err.message || 'Upload failed', variant: 'destructive' });
@@ -1271,7 +1272,7 @@ export default function BusinessDashboardPage() {
                           <Card className="border">
                             <CardContent className="p-4 text-center">
                               <div className="w-full h-20 mb-3 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-                                {business?.coverImageUrl ? <img src={business.coverImageUrl} alt="Cover" className="w-full h-full object-cover" /> : <Image className="h-10 w-10 text-muted-foreground" />}
+                                {business?.imageUrl ? <img src={business.imageUrl} alt="Cover" className="w-full h-full object-cover" /> : <Image className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.coverImage', 'Cover Image')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.wideImage', 'Wide image, 1200x400px')}</p>

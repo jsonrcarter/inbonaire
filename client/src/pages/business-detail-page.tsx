@@ -102,7 +102,6 @@ export default function BusinessDetailPage() {
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
-  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
   
@@ -602,7 +601,7 @@ export default function BusinessDetailPage() {
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
           />
         );
@@ -626,7 +625,7 @@ export default function BusinessDetailPage() {
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
           />
         );

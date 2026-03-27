@@ -78,7 +78,6 @@ import {
   HeroImageEditor,
   KeyFeaturesEditor,
   ChefProfileEditor,
-  LogoEditor,
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -150,7 +149,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
-  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isResetPinDialogOpen, setIsResetPinDialogOpen] = useState(false);
   const [resetPinStep, setResetPinStep] = useState<'request' | 'verify'>('request');
   const [verificationCode, setVerificationCode] = useState("");
@@ -974,7 +972,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                   <Button 
                     variant="outline" 
                     className="justify-start gap-2"
-                    onClick={() => setIsLogoEditorOpen(true)}
+                    onClick={() => setIsHeroEditorOpen(true)}
                   >
                     <Image className="h-4 w-4" />
                     Edit Logo
@@ -1316,15 +1314,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           onClose={() => setIsAddListingOpen(false)}
           businessId={business?.id}
           businessType="RESTAURANT"
-        />
-      )}
-
-      {isLogoEditorOpen && business && (
-        <LogoEditor
-          open={isLogoEditorOpen}
-          onOpenChange={setIsLogoEditorOpen}
-          businessId={business.id}
-          currentLogoUrl={business.logoUrl || ''}
         />
       )}
 
