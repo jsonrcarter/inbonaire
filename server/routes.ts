@@ -11976,8 +11976,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       menuItem: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && 
                 accessibleBusinesses.some(b => ['RESTAURANT', 'RETAIL', 'CAFE'].includes(b.businessType || '')),
       eventImage: ['BUSINESS', 'EVENT_ORGANIZER', 'ADMIN', 'SUPERADMIN'].includes(userRole || ''),
-      dealImage: ['BUSINESS', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && 
-                 accessibleBusinesses.some(b => b.isPremium),
+      dealImage: ['BUSINESS', 'ADMIN', 'SUPERADMIN'].includes(userRole || '') && accessibleBusinesses.length > 0,
       accessibleBusinesses: accessibleBusinesses.map(b => ({
         id: b.id,
         name: b.name,
