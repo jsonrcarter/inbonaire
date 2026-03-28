@@ -657,13 +657,39 @@ export function HeroImageEditor({
   const handleHeroSave = async (file: File) => {
     const url = await uploadToServer(file, 'business-covers', businessId);
     setHeroImage(url);
-    toast({ title: "Hero image ready — click Save Changes to apply" });
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        imageUrl: url,
+        logoUrl: profileImage
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      toast({ title: "Hero image saved successfully" });
+    } catch (error) {
+      toast({ title: "Failed to save hero image", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleProfileSave = async (file: File) => {
     const url = await uploadToServer(file, 'business-logos', businessId);
     setProfileImage(url);
-    toast({ title: "Profile photo ready — click Save Changes to apply" });
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        imageUrl: heroImage,
+        logoUrl: url
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      toast({ title: "Profile photo saved successfully" });
+    } catch (error) {
+      toast({ title: "Failed to save profile photo", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -1112,9 +1138,24 @@ export function ChefProfileEditor({
   const fileInputRef = { current: null as HTMLInputElement | null };
 
   const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setChefPhoto(response.objectPath);
-      toast({ title: "Photo uploaded successfully" });
+    onSuccess: async (response) => {
+      const photoUrl = response.objectPath;
+      setChefPhoto(photoUrl);
+      setIsSaving(true);
+      try {
+        await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+          chefName,
+          chefBio,
+          chefPhotoUrl: photoUrl
+        });
+        queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+        queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+        toast({ title: "Chef photo saved successfully" });
+      } catch (error) {
+        toast({ title: "Failed to save photo", variant: "destructive" });
+      } finally {
+        setIsSaving(false);
+      }
     },
     onError: (error) => {
       toast({ title: "Upload failed", description: error.message, variant: "destructive" });
@@ -1263,9 +1304,24 @@ export function ManagerProfileEditor({
   const fileInputRef = { current: null as HTMLInputElement | null };
 
   const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setManagerPhoto(response.objectPath);
-      toast({ title: "Photo uploaded successfully" });
+    onSuccess: async (response) => {
+      const photoUrl = response.objectPath;
+      setManagerPhoto(photoUrl);
+      setIsSaving(true);
+      try {
+        await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+          managerName,
+          managerBio,
+          managerPhotoUrl: photoUrl
+        });
+        queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+        queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+        toast({ title: "Manager photo saved successfully" });
+      } catch (error) {
+        toast({ title: "Failed to save photo", variant: "destructive" });
+      } finally {
+        setIsSaving(false);
+      }
     },
     onError: (error) => {
       toast({ title: "Upload failed", description: error.message, variant: "destructive" });
@@ -1875,9 +1931,23 @@ export function LogoEditor({
   const fileInputRef = { current: null as HTMLInputElement | null };
 
   const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setLogoUrl(response.objectPath);
-      toast({ title: "Logo uploaded successfully" });
+    onSuccess: async (response) => {
+      const url = response.objectPath;
+      setLogoUrl(url);
+      setIsSaving(true);
+      try {
+        await apiRequest("PATCH", `/api/businesses/${businessId}/logo`, { logoUrl: url });
+        queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+        queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
+        toast({ title: "Business logo updated" });
+        onOpenChange(false);
+        onSaved?.();
+      } catch (error) {
+        toast({ title: "Failed to save logo", variant: "destructive" });
+      } finally {
+        setIsSaving(false);
+      }
     },
     onError: (error) => {
       toast({ title: "Upload failed", description: error.message, variant: "destructive" });
