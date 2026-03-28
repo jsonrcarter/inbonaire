@@ -52,7 +52,7 @@ export default function MyBusinessPage() {
   const initialTab = params.get("tab") || "settings";
 
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(true);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
 

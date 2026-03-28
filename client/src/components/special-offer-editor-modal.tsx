@@ -115,6 +115,7 @@ export function SpecialOfferEditorModal({
   const { toast } = useToast();
   const isEditing = !!existingDeal;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const filePickerOpenRef = useRef(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -216,6 +217,7 @@ export function SpecialOfferEditorModal({
     if (file) handleFile(file);
   }, [handleFile]);
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    filePickerOpenRef.current = false;
     const file = e.target.files?.[0];
     if (file) handleFile(file);
     if (e.target) e.target.value = "";
@@ -320,10 +322,10 @@ export function SpecialOfferEditorModal({
   const displayName = businessName || "Your Business";
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isUploadingImage) onClose(); }}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isUploadingImage && !filePickerOpenRef.current) onClose(); }}>
       <DialogContent
         className="max-w-2xl max-h-[90vh] overflow-y-auto"
-        onPointerDownOutside={(e) => { if (isUploadingImage) e.preventDefault(); }}
+        onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
       >
         <DialogHeader>
@@ -363,7 +365,7 @@ export function SpecialOfferEditorModal({
                   </div>
                   {!isUploadingImage && (
                     <div className="flex gap-2 mt-2">
-                      <Button variant="outline" size="sm" className="flex-1" onClick={() => fileInputRef.current?.click()}>
+                      <Button variant="outline" size="sm" className="flex-1" onClick={() => { filePickerOpenRef.current = true; const clearFlag = () => { filePickerOpenRef.current = false; window.removeEventListener('focus', clearFlag); }; window.addEventListener('focus', clearFlag); fileInputRef.current?.click(); }}>
                         <Upload className="mr-2 h-3 w-3" />
                         Change
                       </Button>
@@ -387,7 +389,7 @@ export function SpecialOfferEditorModal({
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => { filePickerOpenRef.current = true; const clearFlag = () => { filePickerOpenRef.current = false; window.removeEventListener('focus', clearFlag); }; window.addEventListener('focus', clearFlag); fileInputRef.current?.click(); }}
                   className={`
                     relative cursor-pointer rounded-lg border-2 border-dashed transition-all duration-200 py-8
                     ${isDragging
