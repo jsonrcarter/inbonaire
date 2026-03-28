@@ -277,7 +277,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   return (
     <>
       <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0" data-testid="dialog-vibes-album">
+        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0" data-testid="dialog-vibes-album" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
           <DialogTitle className="sr-only">{eventTitle}</DialogTitle>
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
