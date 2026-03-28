@@ -475,6 +475,7 @@ export default function BusinessDetailPage() {
           <RestaurantLayout
             business={businessData}
             menuItems={menuItemsForLayout}
+            galleryPhotos={(business.galleryImages || []).map((url: string, i: number) => ({ url, title: `Gallery photo ${i + 1}` }))}
             deals={businessDeals.map(deal => ({
               id: deal.id,
               title: deal.title,
@@ -507,6 +508,7 @@ export default function BusinessDetailPage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
           />
         );
 
@@ -611,6 +613,7 @@ export default function BusinessDetailPage() {
           <ServiceLayout
             business={businessData}
             services={serviceItems}
+            photoGallery={business.galleryImages || []}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}

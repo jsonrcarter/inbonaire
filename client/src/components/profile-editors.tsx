@@ -378,54 +378,66 @@ export function GalleryEditor({
   const { toast } = useToast();
   const [images, setImages] = useState<string[]>(currentImages || []);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
   const fileInputRef = { current: null as HTMLInputElement | null };
-
-  const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setImages(prev => [...prev, response.objectPath]);
-      toast({ title: "Image uploaded successfully" });
-    },
-    onError: (error) => {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
-    }
-  });
 
   useEffect(() => {
     setImages(currentImages || []);
   }, [currentImages, open]);
 
-  const removeImage = (index: number) => {
-    setImages(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast({ title: "Please select an image file", variant: "destructive" });
-        return;
-      }
-      await uploadFile(file);
-    }
-    if (e.target) e.target.value = '';
-  };
-
-  const handleSave = async () => {
+  const saveGallery = async (updatedImages: string[]) => {
     setIsSaving(true);
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, {
-        galleryImages: images
+        galleryImages: updatedImages
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
-      toast({ title: "Gallery updated" });
-      onOpenChange(false);
-      onSaved?.();
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
     } catch (error) {
-      toast({ title: "Failed to save changes", variant: "destructive" });
+      toast({ title: "Failed to save gallery", variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const removeImage = async (index: number) => {
+    const updated = images.filter((_, i) => i !== index);
+    setImages(updated);
+    await saveGallery(updated);
+    toast({ title: "Photo removed" });
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const validFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      toast({ title: "Please select image files", variant: "destructive" });
+      return;
+    }
+
+    setUploadingCount(validFiles.length);
+    const newUrls: string[] = [];
+
+    for (const file of validFiles) {
+      try {
+        const url = await uploadToServer(file, 'gallery', businessId);
+        newUrls.push(url);
+      } catch (err: any) {
+        toast({ title: `Failed to upload ${file.name}`, description: err.message, variant: "destructive" });
+      }
+    }
+
+    if (newUrls.length > 0) {
+      const updated = [...images, ...newUrls];
+      setImages(updated);
+      await saveGallery(updated);
+      toast({ title: `${newUrls.length} photo${newUrls.length > 1 ? 's' : ''} uploaded and saved` });
+    }
+    setUploadingCount(0);
+    if (e.target) e.target.value = '';
   };
 
   return (
@@ -439,6 +451,7 @@ export function GalleryEditor({
             <input
               type="file"
               accept="image/*"
+              multiple
               onChange={handleFileUpload}
               className="hidden"
               id="gallery-file-upload"
@@ -447,18 +460,18 @@ export function GalleryEditor({
             <Button
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
+              disabled={uploadingCount > 0 || isSaving}
               className="w-full"
             >
-              {isUploading ? (
+              {uploadingCount > 0 ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading...
+                  Uploading {uploadingCount} photo{uploadingCount > 1 ? 's' : ''}...
                 </>
               ) : (
                 <>
                   <Upload className="mr-2 h-4 w-4" />
-                  Upload Photo from Device
+                  Upload Photos (select multiple)
                 </>
               )}
             </Button>
@@ -479,20 +492,16 @@ export function GalleryEditor({
               </div>
             ))}
           </div>
-          {images.length === 0 && (
+          {images.length === 0 && uploadingCount === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               <Upload className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p>No images yet. Upload photos to showcase your business.</p>
+              <p>No photos yet. Select multiple photos at once to upload them all.</p>
             </div>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel-gallery">
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={isSaving} data-testid="button-save-gallery">
-            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save Changes
+            Done
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1965,7 +1974,7 @@ export function LogoEditor({
         toast({ title: "Please select an image file", variant: "destructive" });
         return;
       }
-      await uploadFile(file);
+      await uploadFile(file, 'business-logos', businessId);
     }
     if (e.target) e.target.value = '';
   };

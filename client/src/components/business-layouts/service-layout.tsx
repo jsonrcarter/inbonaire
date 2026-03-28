@@ -374,8 +374,7 @@ export function ServiceLayout({
   // Use real products data only (no mock fallbacks)
   const displayProducts = newProducts;
 
-  // Use real photo gallery data only (no mock fallbacks)
-  const displayGallery = photoGallery;
+  const displayGallery = photoGallery.length > 0 ? photoGallery : (business as any).galleryImages || [];
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -1084,6 +1083,7 @@ export function ServiceLayout({
 
       {/* Photo Gallery */}
       <div className="order-11 md:order-11">
+      {(displayGallery.length > 0 || (isOwner && onEditGallery)) && (
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -1102,6 +1102,7 @@ export function ServiceLayout({
           </div>
         </CardHeader>
         <CardContent>
+          {displayGallery.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {displayGallery.map((photoUrl, index) => (
               <img 
@@ -1113,8 +1114,15 @@ export function ServiceLayout({
               />
             ))}
           </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground border-2 border-dashed rounded-lg">
+              <Image className="h-12 w-12 mb-4 opacity-20" />
+              <p>{t('businessProfile.noPhotos', 'No photos yet')}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
+      )}
 
       {services.length === 0 && (
         <Card>

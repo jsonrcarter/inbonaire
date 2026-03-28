@@ -454,7 +454,7 @@ export function RestaurantLayout({
     setShowPasswordVerification(false);
   };
 
-  const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : [];
+  const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : (business.galleryImages || []).map((url, i) => ({ url, title: `Gallery photo ${i + 1}` }));
   
   const displayDeals = deals;
   
