@@ -1176,7 +1176,7 @@ export default function ProfilePage() {
 
       <div className="container mx-auto px-4 py-6 max-w-7xl">
         {/* Banner Image */}
-        <div className="relative mb-6 rounded-xl overflow-hidden">
+        <div className="relative mb-6 rounded-xl overflow-hidden group">
           <div 
             className="h-32 md:h-48 bg-gradient-to-r from-primary/20 to-primary/40"
             style={(user as any)?.bannerImage ? { 
@@ -1184,6 +1184,33 @@ export default function ProfilePage() {
               backgroundSize: 'cover',
               backgroundPosition: 'center'
             } : undefined}
+          />
+          {!!user && (
+            <button
+              onClick={() => bannerInputRef.current?.click()}
+              disabled={isUploadingBanner}
+              className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              title="Change banner image"
+            >
+              {isUploadingBanner ? (
+                <div className="flex items-center gap-2 text-white text-sm font-medium">
+                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Uploading...
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-white text-sm font-medium">
+                  <Camera className="h-5 w-5" />
+                  Change Banner
+                </div>
+              )}
+            </button>
+          )}
+          <input
+            ref={bannerInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleBannerUpload}
           />
         </div>
 
