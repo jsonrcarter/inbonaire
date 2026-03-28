@@ -254,61 +254,16 @@ export const deleteObjectStorageFile = async (servedPath: string): Promise<void>
   }
 };
 
-export const uploadFile = async (filePath: string, buffer: Buffer, contentType?: string): Promise<string> => {
-  if (!storageReady) {
-    throw new Error('Storage not yet initialized. Please try again in a moment.');
-  }
-
-  if (useLocalFallback) {
-    return saveLocal(filePath, buffer);
-  }
-
-  let privateObjectDir: string;
-  try {
-    privateObjectDir = getPrivateObjectDir();
-  } catch {
-    return saveLocal(filePath, buffer);
-  }
-  const fullPath = `${privateObjectDir}/uploads/${filePath}`;
-  const { bucketName, objectName } = parseObjectPath(fullPath);
-
-  if (useSidecarUpload) {
-    try {
-      await uploadViaSidecar(bucketName, objectName, buffer, contentType);
-      logger.info(`[ObjectStorage] File uploaded via sidecar: ${filePath}`);
-      return `/objects/uploads/${filePath}`;
-    } catch (error: unknown) {
-      logger.warn(`[ObjectStorage] Sidecar upload failed for ${filePath}: ${safeErrorMessage(error)} — saving locally`);
-      useLocalFallback = true;
-      return saveLocal(filePath, buffer);
-    }
-  }
-
-  try {
-    const bucket = objectStorageClient.bucket(bucketName);
-    const file = bucket.file(objectName);
-
-    await file.save(buffer, {
-      resumable: false,
-      metadata: contentType ? { contentType } : undefined,
-    });
-
-    logger.info(`[ObjectStorage] File uploaded via GCS: ${filePath}`);
-    return `/objects/uploads/${filePath}`;
-  } catch (error: unknown) {
-    const errMsg = safeErrorMessage(error);
-    logger.warn(`[ObjectStorage] GCS upload failed for ${filePath}: ${errMsg} — trying sidecar`);
-    try {
-      await uploadViaSidecar(bucketName, objectName, buffer, contentType);
-      useSidecarUpload = true;
-      logger.info(`[ObjectStorage] File uploaded via sidecar fallback: ${filePath}`);
-      return `/objects/uploads/${filePath}`;
-    } catch (sidecarError: unknown) {
-      logger.warn(`[ObjectStorage] All cloud methods failed for ${filePath}: ${safeErrorMessage(sidecarError)} — saving locally`);
-      useLocalFallback = true;
-      return saveLocal(filePath, buffer);
-    }
-  }
+/**
+ * DEPRECATED — do not call this function.
+ * All file uploads now go through uploadToFirebaseStorage() in server/firebase.ts.
+ * This stub exists only to catch any accidental call sites at runtime.
+ */
+export const uploadFile = async (_filePath: string, _buffer: Buffer, _contentType?: string): Promise<string> => {
+  throw new Error(
+    '[uploadFile] This function is disabled. Use uploadToFirebaseStorage() from server/firebase.ts instead. ' +
+    'Replit object storage is no longer used for uploads.'
+  );
 };
 
 export function getLocalFilePath(objectPath: string): string | null {
