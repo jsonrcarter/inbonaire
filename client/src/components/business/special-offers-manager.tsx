@@ -301,6 +301,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
           </p>
         </div>
         <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+          if (!open && isUploadingImage) return;
           setIsCreateDialogOpen(open);
           if (!open) { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); }
         }}>
@@ -310,7 +311,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
               Create Offer
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md" onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-violet-500" />

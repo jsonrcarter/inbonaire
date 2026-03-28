@@ -320,8 +320,12 @@ export function SpecialOfferEditorModal({
   const displayName = businessName || "Your Business";
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isUploadingImage) onClose(); }}>
+      <DialogContent
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onPointerDownOutside={(e) => { if (isUploadingImage) e.preventDefault(); }}
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <div className="p-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-500">
@@ -567,7 +571,7 @@ export function SpecialOfferEditorModal({
                   Delete
                 </Button>
               )}
-              <Button variant="outline" onClick={onClose} disabled={isPending} size="sm">
+              <Button variant="outline" onClick={onClose} disabled={isPending || isUploadingImage} size="sm">
                 Cancel
               </Button>
               <Button
