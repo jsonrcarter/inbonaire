@@ -1,6 +1,7 @@
 import { initializeApp, cert, getApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getStorage } from 'firebase-admin/storage';
+import { v4 as uuidv4 } from 'uuid';
 import { logger, logSecurityEvent } from './logger';
 
 let firebaseInitialized = false;
@@ -54,6 +55,7 @@ export function initializeFirebase() {
 
 /**
  * Upload a file buffer to Firebase Storage and return the permanent public URL.
+ * Uses a download token embedded in file metadata (works with uniform bucket-level access).
  * Throws a real error if the upload fails — no silent fallback.
  */
 export async function uploadToFirebaseStorage(
@@ -69,19 +71,24 @@ export async function uploadToFirebaseStorage(
     `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
   try {
+    const downloadToken = uuidv4();
     const bucket = getStorage().bucket(bucketName);
     const file = bucket.file(filePath);
 
     await file.save(buffer, {
-      metadata: { contentType },
+      metadata: {
+        contentType,
+        metadata: {
+          firebaseStorageDownloadTokens: downloadToken,
+        },
+      },
       resumable: false,
     });
 
-    await file.makePublic();
-
-    const publicUrl = file.publicUrl();
-    logger.info(`[FirebaseStorage] Uploaded: ${filePath} → ${publicUrl}`);
-    return publicUrl;
+    const encodedPath = encodeURIComponent(filePath);
+    const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedPath}?alt=media&token=${downloadToken}`;
+    logger.info(`[FirebaseStorage] Uploaded: ${filePath} → ${downloadUrl}`);
+    return downloadUrl;
   } catch (error: any) {
     logger.error(`[FirebaseStorage] Upload failed for ${filePath}:`, error?.message || error);
     throw new Error(`Failed to upload file to storage: ${error?.message || 'Unknown error'}`);
