@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { PasswordInput } from "@/components/ui/password-input";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { FinancialExportSection } from "@/components/business/financial-export-section";
 import { SubscriptionManagementTab } from "@/components/business/subscription-management-tab";
@@ -35,10 +32,6 @@ import {
   Building2, Calendar, DollarSign, Globe, CreditCard, LogOut, Loader2,
   Pencil, Image, Clock, Phone, FileText, Star, Tag
 } from "lucide-react";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 
 export default function MyBusinessPage() {
@@ -52,9 +45,6 @@ export default function MyBusinessPage() {
   const initialTab = params.get("tab") || "settings";
 
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [isUnlocked, setIsUnlocked] = useState(true);
-  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-  const [passwordInput, setPasswordInput] = useState("");
 
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
@@ -63,74 +53,6 @@ export default function MyBusinessPage() {
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isCategoryEditorOpen, setIsCategoryEditorOpen] = useState(false);
-  const [isResetPinDialogOpen, setIsResetPinDialogOpen] = useState(false);
-  const [resetPinStep, setResetPinStep] = useState<'send' | 'verify' | 'new'>('send');
-  const [resetPinCode, setResetPinCode] = useState("");
-  const [newPin, setNewPin] = useState("");
-  const [confirmNewPin, setConfirmNewPin] = useState("");
-  const [isResetingPin, setIsResetingPin] = useState(false);
-
-  const verifyPasswordMutation = useMutation({
-    mutationFn: async (password: string) => {
-      return apiRequest("POST", "/api/verify-password", { password });
-    },
-    onSuccess: () => {
-      setIsUnlocked(true);
-      setIsPasswordDialogOpen(false);
-      setPasswordInput("");
-      toast({ title: t("business.dashboard.settingsUnlocked", "Settings unlocked") });
-    },
-    onError: () => {
-      toast({ title: t("business.dashboard.incorrectPassword", "Incorrect password"), variant: "destructive" });
-    },
-  });
-
-  const handleSendResetCode = async () => {
-    setIsResetingPin(true);
-    try {
-      await apiRequest("POST", "/api/business/reset-pin/send");
-      setResetPinStep('verify');
-      toast({ title: t('business.dashboard.codeSent', 'Verification code sent to your email') });
-    } catch {
-      toast({ title: t('common.error', 'Error'), description: t('business.dashboard.failedSendCode', 'Failed to send code'), variant: 'destructive' });
-    } finally {
-      setIsResetingPin(false);
-    }
-  };
-
-  const handleVerifyResetCode = async () => {
-    setIsResetingPin(true);
-    try {
-      await apiRequest("POST", "/api/business/reset-pin/verify", { code: resetPinCode });
-      setResetPinStep('new');
-      toast({ title: t('business.dashboard.codeVerified', 'Code verified') });
-    } catch {
-      toast({ title: t('common.error', 'Error'), description: t('business.dashboard.invalidCode', 'Invalid code'), variant: 'destructive' });
-    } finally {
-      setIsResetingPin(false);
-    }
-  };
-
-  const handleSaveNewPin = async () => {
-    if (newPin !== confirmNewPin) {
-      toast({ title: t('business.dashboard.pinMismatch', 'PINs do not match'), variant: 'destructive' });
-      return;
-    }
-    setIsResetingPin(true);
-    try {
-      await apiRequest("POST", "/api/business/reset-pin/save", { pin: newPin, code: resetPinCode });
-      setIsResetPinDialogOpen(false);
-      setResetPinStep('send');
-      setResetPinCode("");
-      setNewPin("");
-      setConfirmNewPin("");
-      toast({ title: t('business.dashboard.pinSaved', 'New PIN saved successfully') });
-    } catch {
-      toast({ title: t('common.error', 'Error'), variant: 'destructive' });
-    } finally {
-      setIsResetingPin(false);
-    }
-  };
 
   if (isLoading) {
     return (
@@ -151,155 +73,6 @@ export default function MyBusinessPage() {
           <Building2 className="h-12 w-12 mx-auto mb-4 opacity-30" />
           <p>No business found</p>
         </div>
-      </div>
-    );
-  }
-
-  if (!isUnlocked) {
-    return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <div className="container max-w-2xl mx-auto px-4 py-8">
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Lock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">{t("business.dashboard.passwordRequired", "Password Required")}</h3>
-              <p className="text-muted-foreground mb-4">Please verify your password to access My Business settings</p>
-              <div className="flex flex-col items-center gap-2">
-                <Button onClick={() => setIsPasswordDialogOpen(true)}>
-                  Unlock Settings
-                </Button>
-                <Button variant="link" size="sm" onClick={() => setIsResetPinDialogOpen(true)}>
-                  Forgot Business PIN?
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Password Required</DialogTitle>
-              <DialogDescription>
-                Please enter your password to access My Business settings
-              </DialogDescription>
-            </DialogHeader>
-            <div className="py-4">
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <PasswordInput
-                  id="password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Enter your password"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && passwordInput) {
-                      verifyPasswordMutation.mutate(passwordInput);
-                    }
-                  }}
-                />
-              </div>
-              <div className="mt-2 text-right">
-                <Button variant="link" size="sm" className="px-0" onClick={() => {
-                  setIsPasswordDialogOpen(false);
-                  setIsResetPinDialogOpen(true);
-                }}>
-                  Forgot Business PIN?
-                </Button>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setIsPasswordDialogOpen(false);
-                  setPasswordInput("");
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={() => verifyPasswordMutation.mutate(passwordInput)}
-                disabled={!passwordInput || verifyPasswordMutation.isPending}
-              >
-                {verifyPasswordMutation.isPending ? "Verifying..." : "Verify"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isResetPinDialogOpen} onOpenChange={setIsResetPinDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t('business.dashboard.resetPin', 'Reset Business PIN')}</DialogTitle>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-              {resetPinStep === 'send' && (
-                <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    {t('business.dashboard.resetPinIntro', 'We will send a verification code to your registered email to reset your business PIN.')}
-                  </p>
-                  <Button onClick={handleSendResetCode} className="w-full" disabled={isResetingPin}>
-                    {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    {t('business.dashboard.sendCode', 'Send Verification Code')}
-                  </Button>
-                </div>
-              )}
-              {resetPinStep === 'verify' && (
-                <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    {t('business.dashboard.enterCode', 'Enter the 6-digit code sent to your email.')}
-                  </p>
-                  <Input
-                    value={resetPinCode}
-                    onChange={(e) => setResetPinCode(e.target.value)}
-                    placeholder="000000"
-                    className="text-center text-2xl tracking-[1em]"
-                    maxLength={6}
-                  />
-                  <Button onClick={handleVerifyResetCode} className="w-full" disabled={isResetingPin || resetPinCode.length !== 6}>
-                    {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    {t('common.verify', 'Verify Code')}
-                  </Button>
-                  <Button variant="ghost" className="w-full text-xs" onClick={() => setResetPinStep('send')} disabled={isResetingPin}>
-                    {t('auth.resendCode', 'Resend Code')}
-                  </Button>
-                </div>
-              )}
-              {resetPinStep === 'new' && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>{t('business.dashboard.newPin', 'New 4-Digit PIN')}</Label>
-                    <Input
-                      type="password"
-                      value={newPin}
-                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="****"
-                      className="text-center text-2xl"
-                      maxLength={4}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>{t('business.dashboard.confirmPin', 'Confirm New PIN')}</Label>
-                    <Input
-                      type="password"
-                      value={confirmNewPin}
-                      onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="****"
-                      className="text-center text-2xl"
-                      maxLength={4}
-                    />
-                  </div>
-                  <Button onClick={handleSaveNewPin} className="w-full" disabled={isResetingPin || newPin.length < 4 || newPin !== confirmNewPin}>
-                    {isResetingPin ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    {t('common.save', 'Save PIN')}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     );
   }
@@ -367,7 +140,7 @@ export default function MyBusinessPage() {
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        <VacationModeControl businessId={businessAccount?.id} />
+                        <VacationModeControl businessId={business?.id} />
                       </CardContent>
                     </Card>
 
@@ -497,10 +270,12 @@ export default function MyBusinessPage() {
                         <CardDescription>Manage your account security</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        <Button variant="outline" className="w-full justify-start">
-                          <Lock className="h-4 w-4 mr-2" />
-                          Change Password
-                        </Button>
+                        <Link href="/profile?section=security">
+                          <Button variant="outline" className="w-full justify-start">
+                            <Lock className="h-4 w-4 mr-2" />
+                            Change Password
+                          </Button>
+                        </Link>
                         <Button
                           variant="destructive"
                           className="w-full justify-start"
@@ -563,8 +338,12 @@ export default function MyBusinessPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-center py-12 text-muted-foreground">
-                    <ShoppingCart className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                    <p>You haven't made any business purchases yet.</p>
+                    <Wallet className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                    <p className="mb-3">Your business transactions (ads, special offers, subscriptions) are tracked in your inWallet.</p>
+                    <Button variant="outline" onClick={() => { setActiveTab("inwallet"); window.history.replaceState(null, '', '/my-business?tab=inwallet'); }}>
+                      <Wallet className="h-4 w-4 mr-2" />
+                      View inWallet Transactions
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -589,7 +368,7 @@ export default function MyBusinessPage() {
         businessId={business?.id || 0}
         currentDescription={business?.description || ""}
         currentCuisineCategories={business?.cuisineCategories || []}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <ContactInfoEditor
         open={isContactEditorOpen}
@@ -599,21 +378,21 @@ export default function MyBusinessPage() {
         currentPhone={business?.phone || ""}
         currentEmail={business?.email || ""}
         currentWebsite={business?.website || ""}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <BusinessHoursEditor
         open={isHoursEditorOpen}
         onOpenChange={setIsHoursEditorOpen}
         businessId={business?.id || 0}
         currentHours={business?.hours}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <GalleryEditor
         open={isGalleryEditorOpen}
         onOpenChange={setIsGalleryEditorOpen}
         businessId={business?.id || 0}
         currentImages={business?.gallery || []}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <HeroImageEditor
         open={isHeroEditorOpen}
@@ -621,14 +400,14 @@ export default function MyBusinessPage() {
         businessId={business?.id || 0}
         currentHeroImage={business?.imageUrl || ""}
         currentProfileImage={business?.logoUrl || ""}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <KeyFeaturesEditor
         open={isFeaturesEditorOpen}
         onOpenChange={setIsFeaturesEditorOpen}
         businessId={business?.id || 0}
         currentFeatures={business?.keyFeatures || []}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+        onSaved={() => { queryClient.invalidateQueries({ queryKey: ["/api/user/business"] }); queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] }); }}
       />
       <CategoryEditor
         open={isCategoryEditorOpen}
