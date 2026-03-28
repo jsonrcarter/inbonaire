@@ -1175,7 +1175,7 @@ export function ChefProfileEditor({
         toast({ title: "Please select an image file", variant: "destructive" });
         return;
       }
-      await uploadFile(file);
+      await uploadFile(file, 'chef-photos', businessId);
     }
     if (e.target) e.target.value = '';
   };
@@ -1341,7 +1341,7 @@ export function ManagerProfileEditor({
         toast({ title: "Please select an image file", variant: "destructive" });
         return;
       }
-      await uploadFile(file);
+      await uploadFile(file, 'manager-photos', businessId);
     }
     if (e.target) e.target.value = '';
   };

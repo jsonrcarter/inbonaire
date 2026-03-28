@@ -11991,6 +11991,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresSubscription: false,
           folder: 'chef-photos'
         },
+        'manager-photo': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'manager-photos'
+        },
         'poster-ad': {
           allowedRoles: ['BUSINESS', 'ADMIN', 'SUPERADMIN'],
           requiresBusiness: true,
@@ -12008,6 +12014,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresBusiness: true,
           requiresSubscription: false,
           folder: 'gallery-images'
+        },
+        'general': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'general-uploads'
         }
       };
 
@@ -12096,6 +12108,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'business-logo':
         case 'business-cover':
         case 'chef-photo':
+        case 'manager-photo':
         case 'poster-ad':
         case 'gallery':
           fileName = `${config.folder}/${businessId}-${Date.now()}.${ext}`;

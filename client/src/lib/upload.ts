@@ -4,6 +4,7 @@ const TYPE_MAP: Record<string, string> = {
   'business-logos': 'business-logo',
   'business-covers': 'business-cover',
   'chef-photos': 'chef-photo',
+  'manager-photos': 'manager-photo',
   'menu-items': 'menu-item',
   'products': 'product',
   'services': 'service',
@@ -14,7 +15,7 @@ const TYPE_MAP: Record<string, string> = {
   'poster-ads': 'poster-ad',
   'review-media': 'review-media',
   'gallery': 'gallery',
-  'general': 'banner',
+  'general': 'general',
 };
 
 export async function uploadToServer(file: File, type?: string, businessId?: string | number): Promise<string> {
