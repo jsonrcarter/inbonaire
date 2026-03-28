@@ -158,6 +158,10 @@ function BookingReminderWrapper() {
   return null;
 }
 
+function MyBusinessPageWrapper() {
+  return <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>;
+}
+
 export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -217,7 +221,7 @@ export default function App() {
                               <ProtectedRoute path="/business-setup" component={BusinessSetupPage} />
                               <BusinessRoute path="/business-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Dashboard error"><BusinessDashboardPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/business-analytics" component={() => <SectionErrorBoundary fallbackTitle="Analytics error"><BusinessAnalyticsPage /></SectionErrorBoundary>} />
-                              <BusinessRoute path="/my-business" component={() => <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>} />
+                              <BusinessRoute path="/my-business" component={MyBusinessPageWrapper} />
                               <BusinessRoute path="/my-people" component={MyPeoplePage} />
                               <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
