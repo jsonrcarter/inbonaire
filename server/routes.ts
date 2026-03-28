@@ -50,11 +50,11 @@ declare global {
 import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
-import { uploadFile, deleteObjectStorageFile } from './cloud-storage';
+import { deleteObjectStorageFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
-import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile } from "./firebase";
+import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
@@ -5918,7 +5918,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const filePath = `vibes/${albumId}/${Date.now()}-${photoFile.name}`;
-      const fileUrl = await uploadFile(filePath, photoFile.data);
+      const fileUrl = await uploadToFirebaseStorage(filePath, photoFile.data, photoFile.mimetype);
 
       const createdPhoto = await storage.createEventPhoto({
         albumId,
@@ -11838,8 +11838,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       const fileName = `profile-pictures/${req.user!.id}-${Date.now()}.${ext}`;
 
-      // Upload to storage
-      const url = await uploadFile(fileName, file.data);
+      // Upload to Firebase Storage
+      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
 
       // Update user profile with new picture URL
       await storage.updateUser(req.user!.id, {
@@ -11884,8 +11884,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const folder = uploadType === 'banner' ? 'banner-images' : 'profile-pictures';
       const fileName = `${folder}/${req.user!.id}-${Date.now()}.${ext}`;
 
-      // Upload to storage
-      const url = await uploadFile(fileName, file.data);
+      // Upload to Firebase Storage
+      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
 
       // Update user profile with new image URL
       if (uploadType === 'banner') {
@@ -12118,8 +12118,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
       }
 
-      // Upload to storage
-      const url = await uploadFile(fileName, file.data);
+      // Upload to Firebase Storage
+      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
 
       // Update relevant record if needed
       if (type === 'profile') {
@@ -12182,10 +12182,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      // Upload to GCS
+      // Upload to Firebase Storage
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       const fileName = `gallery-images/${businessId}/${req.user!.id}-${Date.now()}.${ext}`;
-      const url = await uploadFile(fileName, file.data);
+      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
 
       // Append to existing gallery array
       const currentGallery: string[] = (business.galleryImages as string[]) || [];
@@ -12536,7 +12536,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ error: 'File too large. Maximum size is 10MB.' });
         }
         const filePath = `inventory/${businessId}/${itemId}-${Date.now()}-${photoFile.name}`;
-        const fileUrl = await uploadFile(filePath, photoFile.data);
+        const fileUrl = await uploadToFirebaseStorage(filePath, photoFile.data, photoFile.mimetype);
         await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
         res.json({ imageUrl: fileUrl });
       } catch (error) {

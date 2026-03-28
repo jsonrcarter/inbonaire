@@ -10,7 +10,7 @@ import helmet from 'helmet';
 import { sanitizeMiddleware } from './sanitize';
 import { logger } from './logger';
 import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from './rate-limit';
-import { validateObjectStorageConfig } from './cloud-storage';
+
 import { safeErrorMessage, safeErrorStack } from './utils/errors';
 import { businesses } from '@shared/schema';
 import { db } from './db';
@@ -177,7 +177,6 @@ app.use((req, res, next) => {
   app.use('/api/upload', uploadLimiter);
   app.use('/api', uploadRoutes);
 
-  await validateObjectStorageConfig();
 
   startBillingJobs();
 
