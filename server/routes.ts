@@ -8299,6 +8299,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
 
       if (!user) {
+        // Check by email for existing users
+        const existingByEmail = await storage.getUserByEmail(decodedToken.email || '');
+        if (existingByEmail) {
+          // Block social login for business accounts
+          if (existingByEmail.role === 'BUSINESS') {
+            return res.status(403).json({ message: "Business accounts must be logged in to manually. Please use your email and password." });
+          }
+          user = existingByEmail;
+        }
+      }
+
+      if (!user) {
         // Determine auth provider from Firebase sign-in provider
         let authProvider = 'LOCAL';
         if (decodedToken.firebase?.sign_in_provider === 'google.com') {
@@ -8307,7 +8319,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           authProvider = 'FACEBOOK';
         }
         
-        // Create new user with CONSUMER role
+        // Social login always creates CUSTOMER accounts only
         user = await storage.createUser({
           email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
           username: decodedToken.name || decodedToken.email?.split('@')[0] || `user-${decodedToken.uid}`,
@@ -8318,7 +8330,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           role: "CUSTOMER"
         });
 
-        logger.info(`New consumer user created: ${user.id} (${user.email}) via ${authProvider}`);
+        logger.info(`New CUSTOMER user created: ${user.id} (${user.email}) via ${authProvider}`);
+      } else if (user.role === 'BUSINESS') {
+        // Block existing business accounts from using social login
+        return res.status(403).json({ message: "Business accounts must be logged in to manually. Please use your email and password." });
       }
 
       // Log the user in using Passport

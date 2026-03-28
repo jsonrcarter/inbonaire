@@ -416,6 +416,11 @@ export function setupAuth(app: Express) {
         const existingUser = await storage.getUserByEmail(decodedToken.email || '');
 
         if (existingUser) {
+          // Block social login for existing business accounts
+          if (existingUser.role === 'BUSINESS') {
+            return res.status(403).json({ message: "Business accounts must be logged in to manually. Please use your email and password." });
+          }
+
           // check if the existing user has authProvider === 'local'
           if (existingUser.authProvider === 'LOCAL' || !existingUser.authProvider) {
             return res.status(409).json({ message: "An account with this email already exists. Please login with your password instead." });
@@ -430,8 +435,7 @@ export function setupAuth(app: Express) {
             fullName: decodedToken.name || existingUser.fullName
           });
         } else {
-          // Create new user with role from request or default to CUSTOMER
-          const role = (req.body.userRole === 'BUSINESS' || req.body.role === 'BUSINESS') ? 'BUSINESS' : 'CUSTOMER';
+          // Social login always creates CUSTOMER accounts only
           const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.createUser({
             email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
@@ -440,11 +444,11 @@ export function setupAuth(app: Express) {
             profilePicture: decodedToken.picture || null,
             authProvider: authProvider,
             authProviderId: decodedToken.uid,
-            role: role,
+            role: 'CUSTOMER',
             password: await hashPassword(Math.random().toString(36))
           });
 
-          logger.info(`New ${role} user created via ${authProvider}: ${user.id} (${user.email})`);
+          logger.info(`New CUSTOMER user created via ${authProvider}: ${user.id} (${user.email})`);
         }
       }
 
@@ -527,40 +531,30 @@ export function setupAuth(app: Express) {
         return res.status(401).json({ message: "Invalid ID token" });
       }
 
-      // Find or create user
+      // Block social (Google/Facebook) login for business accounts
+      const signInProvider = decodedToken.firebase?.sign_in_provider;
+      if (signInProvider && signInProvider !== 'password') {
+        return res.status(403).json({ 
+          message: "Business accounts must be created and logged in to manually. Please use your email and password." 
+        });
+      }
+
+      // Find user by Firebase UID or email
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
 
       if (!user) {
-        // Also check by email for existing users
         const existingUser = await storage.getUserByEmail(decodedToken.email || '');
-
         if (existingUser) {
-          // Update existing user with Firebase auth details
-          user = await storage.updateUser(existingUser.id, {
-            authProvider: "GOOGLE",
-            authProviderId: decodedToken.uid,
-            role: "BUSINESS", // Ensure business role
-            profilePicture: decodedToken.picture || existingUser.profilePicture,
-            fullName: decodedToken.name || existingUser.fullName
-          });
-        } else {
-          // Create new user with BUSINESS role
-          user = await storage.createUser({
-            email: decodedToken.email || `business-${decodedToken.uid}@example.com`,
-            username: decodedToken.name?.replace(/\s+/g, '').toLowerCase() || `business-${decodedToken.uid}`,
-            fullName: decodedToken.name || null,
-            profilePicture: decodedToken.picture || null,
-            authProvider: "GOOGLE",
-            authProviderId: decodedToken.uid,
-            role: "BUSINESS",
-            password: await hashPassword(Math.random().toString(36)) // Random password for Firebase users
-          });
-
-          logger.info(`New business user created: ${user.id} (${user.email})`);
+          user = existingUser;
         }
-      } else if (user.role !== 'BUSINESS') {
-        // Update role to BUSINESS if not already
-        user = await storage.updateUser(user.id, { role: "BUSINESS" });
+      }
+
+      if (!user) {
+        return res.status(404).json({ message: "No business account found. Please register with email and password." });
+      }
+
+      if (user.role !== 'BUSINESS') {
+        return res.status(403).json({ message: "This account does not have business access." });
       }
 
       // Create session using passport login
