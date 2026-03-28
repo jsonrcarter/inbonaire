@@ -206,6 +206,7 @@ export interface IStorage {
   getBusinessesByOwner(ownerId: number): Promise<Business[]>;
   getBusinessByOwner(ownerId: number): Promise<Business | undefined>;
   getBusinessCategories(businessId: number): Promise<BusinessCategory[]>;
+  deleteBusinessCategoriesByBusiness(businessId: number): Promise<void>;
   getBusinessHours(businessId: number): Promise<BusinessHours[]>;
   createBusiness(business: InsertBusiness): Promise<Business>;
   updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business>;
@@ -1759,6 +1760,14 @@ export class MemStorage {
   async getBusinessCategories(businessId: number): Promise<BusinessCategory[]> {
     return Array.from(this.businessCategories.values())
       .filter(category => category.businessId === businessId);
+  }
+
+  async deleteBusinessCategoriesByBusiness(businessId: number): Promise<void> {
+    for (const [id, category] of this.businessCategories.entries()) {
+      if (category.businessId === businessId) {
+        this.businessCategories.delete(id);
+      }
+    }
   }
 
   async getBusinessHours(businessId: number): Promise<BusinessHours[]> {
@@ -6611,6 +6620,10 @@ export class DatabaseStorage {
 
   async getBusinessCategories(businessId: number): Promise<BusinessCategory[]> {
     return await db.select().from(businessCategories).where(eq(businessCategories.businessId, businessId));
+  }
+
+  async deleteBusinessCategoriesByBusiness(businessId: number): Promise<void> {
+    await db.delete(businessCategories).where(eq(businessCategories.businessId, businessId));
   }
 
   // Business hours methods

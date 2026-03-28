@@ -31,12 +31,15 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
+import { CATEGORY_OPTIONS } from "@/lib/utils/constants";
+
 // Create a combined schema for business setup
 const businessSetupSchema = z.object({
   // Business information
   name: z.string().min(1, "Business name is required"),
   description: z.string().min(1, "Business description is required"),
   businessType: z.enum(["RESTAURANT", "SHOP", "SERVICE"]),
+  businessCategory: z.string().min(1, "Please select a business category"),
   email: z.string().email("Invalid email address"),
   phone: z.string().min(1, "Phone number is required"),
   website: z.string().optional(),
@@ -72,6 +75,7 @@ export default function BusinessSetupPage() {
       name: "",
       description: "",
       businessType: "SERVICE",
+      businessCategory: "",
       email: user?.email || "",
       phone: "",
       website: "",
@@ -84,6 +88,8 @@ export default function BusinessSetupPage() {
     },
   });
 
+  const selectedBusinessType = form.watch("businessType");
+
   const setupMutation = useMutation({
     mutationFn: async (data: BusinessSetupValues) => {
       // First, update/create the business
@@ -92,6 +98,7 @@ export default function BusinessSetupPage() {
           name: data.name,
           description: data.description,
           businessType: data.businessType,
+          businessCategory: data.businessCategory,
           email: data.email,
           phone: data.phone,
           website: data.website,
@@ -197,7 +204,10 @@ export default function BusinessSetupPage() {
                   <FormItem>
                     <FormLabel>Business Type</FormLabel>
                     <Select
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        form.setValue("businessCategory", "", { shouldValidate: false });
+                      }}
                       defaultValue={field.value}
                     >
                       <FormControl>
@@ -209,6 +219,34 @@ export default function BusinessSetupPage() {
                         <SelectItem value="RESTAURANT">Restaurant</SelectItem>
                         <SelectItem value="SHOP">Retail Shop</SelectItem>
                         <SelectItem value="SERVICE">Service Provider</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="businessCategory"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Business Category</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {(CATEGORY_OPTIONS[selectedBusinessType] || []).map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -2397,6 +2397,7 @@ app.post("/api/business/setup", async (req, res) => {
       const businessSetupSchema = z.object({
         name: z.string().min(1, "Business name is required").max(100),
         businessType: z.string().min(1, "Business type is required"),
+        businessCategory: z.string().optional(),
         email: z.string().email("Valid email is required"),
         phone: z.string().optional(),
         address: z.string().optional(),
@@ -2415,9 +2416,37 @@ app.post("/api/business/setup", async (req, res) => {
       let businessAccount;
       let userUpdated = false;
 
+      // Use validated data; extract businessCategory separately
+      const { businessCategory, ...validatedBusinessFields } = validation.data;
+
+      // Derive mainCategory from the service category for SERVICE businesses
+      const SERVICE_WELLNESS = new Set(['SPA_WELLNESS', 'BEAUTY', 'MASSAGE', 'FITNESS', 'YOGA', 'DIVE_SHOPS', 'TOUR_GUIDES']);
+      const SERVICE_RENTAL = new Set(['RENTAL', 'CAR_RENTAL', 'EQUIPMENT_RENTAL', 'EVENT_SPACE', 'COMMERCIAL_GEAR']);
+      const resolveMainCategory = (bType: string, bCategory?: string): string | undefined => {
+        if (!bCategory) return undefined;
+        if (bType === 'SERVICE') {
+          if (SERVICE_WELLNESS.has(bCategory)) return 'WELLNESS';
+          if (SERVICE_RENTAL.has(bCategory)) return 'RENTAL';
+          return 'SPECIALISTS';
+        }
+        return bCategory;
+      };
+
+      const mainCategory = resolveMainCategory(validatedBusinessFields.businessType, businessCategory);
+      const businessDataToSave = {
+        ...validatedBusinessFields,
+        ...(mainCategory ? { mainCategory } : {}),
+      };
+
       if (existingBusinessAccount) {
         // Update existing business
-        business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData as any);
+        business = await storage.updateBusiness(existingBusinessAccount.businessId, businessDataToSave as any);
+
+        // Upsert business_categories record
+        if (businessCategory) {
+          await storage.deleteBusinessCategoriesByBusiness(existingBusinessAccount.businessId);
+          await storage.createBusinessCategory({ businessId: existingBusinessAccount.businessId, category: businessCategory as InsertBusinessCategory['category'] });
+        }
 
         // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
@@ -2428,7 +2457,7 @@ app.post("/api/business/setup", async (req, res) => {
 
         // Create new business
         business = await storage.createBusiness({
-          ...businessData,
+          ...businessDataToSave,
           ownerId: userId,
           isInFreeTrial: true,
           trialEndsAt,
@@ -2446,6 +2475,11 @@ app.post("/api/business/setup", async (req, res) => {
           }
         } catch (creditError) {
           logger.error(`Failed to grant signup advertisement credits for business ${business.id}:`, creditError);
+        }
+
+        // Upsert business_categories record for new business
+        if (businessCategory) {
+          await storage.createBusinessCategory({ businessId: business.id, category: businessCategory as InsertBusinessCategory['category'] });
         }
 
         // Create new business account
@@ -3106,6 +3140,28 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const updatedBusiness = await storage.updateBusiness(id, updateData);
+
+      // Sync business_categories when category is updated via the category editor
+      // categoryValue is the specific enum-valid category (e.g. SPA_WELLNESS, CLOTHING)
+      // mainCategory may be a meta-category for services (e.g. WELLNESS, SPECIALISTS)
+      const VALID_BUSINESS_CATEGORIES = new Set([
+        'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','VEGAN','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
+        'CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','SERVICES','OTHER',
+        'SPA_WELLNESS','MASSAGE','YOGA','BEAUTY','FITNESS','DIVE_SHOPS','TOUR_GUIDES',
+        'RENTAL','EQUIPMENT_RENTAL','EVENT_SPACE','COMMERCIAL_GEAR','CAR_RENTAL',
+        'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
+        'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
+      ]);
+      const categoryToSync = req.body.categoryValue || req.body.mainCategory;
+      if (categoryToSync && typeof categoryToSync === 'string' && VALID_BUSINESS_CATEGORIES.has(categoryToSync)) {
+        try {
+          await storage.deleteBusinessCategoriesByBusiness(id);
+          await storage.createBusinessCategory({ businessId: id, category: categoryToSync as InsertBusinessCategory['category'] });
+        } catch (catErr) {
+          logger.warn(`Failed to sync business_categories for business ${id}:`, catErr);
+        }
+      }
+
       res.json(updatedBusiness);
     } catch (error) {
       logRouteError('Error updating business', error, req);

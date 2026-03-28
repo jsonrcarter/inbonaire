@@ -1,8 +1,9 @@
 export const RESTAURANT_CATEGORIES = [
   { id: "LOCAL_CUISINE", label: "Local Cuisine" },
-  { id: "FINE_DINING", label: "Fine Dining" },
+  { id: "DINING", label: "Fine Dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast Food" },
+  { id: "VEGAN", label: "Vegan / Health Food" },
   { id: "FOOD_TRUCK", label: "Food Truck" },
   { id: "HOME_KITCHEN", label: "Home Kitchen" },
   { id: "BAKERY", label: "Bakery" }
@@ -11,13 +12,13 @@ export const RESTAURANT_CATEGORIES = [
 export const SHOP_CATEGORIES = [
   { id: "ALL", label: "All", icon: "ShoppingBag" },
   { id: "CLOTHING", label: "Clothing", icon: "Shirt" },
-  { id: "FOOD_SUPPLIES", label: "Food & Supplies", icon: "Apple" },
-  { id: "GIFTS_JEWELRY", label: "Gifts & Jewelry", icon: "Gift" },
-  { id: "FURNITURE_HOME", label: "Furniture & Home", icon: "Sofa" },
-  { id: "HARDWARE", label: "Hardware", icon: "Wrench" },
-  { id: "TECH", label: "Electronics", icon: "Laptop" },
-  { id: "HEALTH", label: "Health", icon: "Heart" },
-  { id: "HOME_SHOP", label: "Home Shop", icon: "Home" },
+  { id: "GROCERIES", label: "Groceries & Food", icon: "Apple" },
+  { id: "JEWELRY", label: "Gifts & Jewelry", icon: "Gift" },
+  { id: "ART", label: "Art & Crafts", icon: "Heart" },
+  { id: "SOUVENIRS", label: "Souvenirs", icon: "Gift" },
+  { id: "ELECTRONICS", label: "Electronics", icon: "Laptop" },
+  { id: "PRODUCTS", label: "General Products", icon: "ShoppingBag" },
+  { id: "OTHER", label: "Other", icon: "Home" },
 ];
 
 export const RENTAL_CATEGORIES = [
@@ -39,6 +40,53 @@ export const SERVICE_CATEGORIES = [
   { id: "SPECIALISTS", label: "Specialist", icon: "Wrench" },
   { id: "RENTAL", label: "Rentals", icon: "Car" }
 ];
+
+export const CATEGORY_OPTIONS: Record<string, { value: string; label: string }[]> = {
+  RESTAURANT: [
+    { value: "LOCAL_CUISINE", label: "Local Cuisine" },
+    { value: "DINING", label: "Fine Dining" },
+    { value: "INTERNATIONAL", label: "International" },
+    { value: "FAST_FOOD", label: "Fast Food" },
+    { value: "FOOD_TRUCK", label: "Food Truck" },
+    { value: "HOME_KITCHEN", label: "Home Kitchen" },
+    { value: "BAKERY", label: "Bakery / Café" },
+    { value: "VEGAN", label: "Vegan / Health Food" },
+  ],
+  SHOP: [
+    { value: "CLOTHING", label: "Clothing & Fashion" },
+    { value: "GROCERIES", label: "Groceries & Food" },
+    { value: "JEWELRY", label: "Gifts & Jewelry" },
+    { value: "ART", label: "Art & Crafts" },
+    { value: "SOUVENIRS", label: "Souvenirs" },
+    { value: "ELECTRONICS", label: "Electronics" },
+    { value: "PRODUCTS", label: "General Products" },
+    { value: "OTHER", label: "Other" },
+  ],
+  SERVICE: [
+    { value: "SPA_WELLNESS", label: "Spa & Wellness" },
+    { value: "BEAUTY", label: "Beauty & Salon" },
+    { value: "MASSAGE", label: "Massage" },
+    { value: "FITNESS", label: "Gym & Fitness" },
+    { value: "YOGA", label: "Yoga & Sports" },
+    { value: "DIVE_SHOPS", label: "Dive & Water Sports" },
+    { value: "RENTAL", label: "Rentals (Vehicles, Housing)" },
+    { value: "CAR_RENTAL", label: "Car Rental" },
+    { value: "REPAIR", label: "Repair Services" },
+    { value: "MECHANICS", label: "Auto Mechanic" },
+    { value: "CONTRACTORS", label: "Contractors & Builders" },
+    { value: "ELECTRICIANS", label: "Electricians" },
+    { value: "PLUMBING", label: "Plumbing" },
+    { value: "ELECTRONICS", label: "IT & Electronics Repair" },
+    { value: "PHOTOGRAPHY", label: "Photography & Media" },
+    { value: "CHILDCARE", label: "Childcare" },
+    { value: "PETCARE", label: "Pet Care" },
+    { value: "TAILORING", label: "Tailor" },
+    { value: "CLEANING", label: "Cleaning" },
+    { value: "OTHER_SERVICES", label: "Health & Clinic" },
+    { value: "DIGITAL", label: "Digital Services" },
+    { value: "OTHER", label: "Other Services" },
+  ],
+};
 
 // Wellness Sub-tabs (Beauty, Care, Fitness)
 export const WELLNESS_SUB_TABS = [

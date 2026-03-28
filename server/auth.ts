@@ -6,7 +6,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { z } from "zod";
 import { storage } from "./storage";
-import { User as SelectUser, isProfileNumberReserved, isValidProfileNumber } from "@shared/schema";
+import { User as SelectUser, InsertBusinessCategory, isProfileNumberReserved, isValidProfileNumber } from "@shared/schema";
 import { verifyFirebaseToken } from "./firebase";
 import { logger } from "./logger";
 import { sendPasswordResetEmail } from "./gmail";
@@ -252,6 +252,24 @@ export function setupAuth(app: Express) {
             hasStaffAssignment: req.body.hasStaffAssignment || false,
           });
 
+          // Sync business_categories so the business appears in consumer category filters
+          const catValue = req.body.businessCategory || 'OTHER';
+          const VALID_BUSINESS_CATEGORIES = new Set([
+            'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','VEGAN','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
+            'CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','SERVICES','OTHER',
+            'SPA_WELLNESS','MASSAGE','YOGA','BEAUTY','FITNESS','DIVE_SHOPS','TOUR_GUIDES',
+            'RENTAL','EQUIPMENT_RENTAL','EVENT_SPACE','COMMERCIAL_GEAR','CAR_RENTAL',
+            'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
+            'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
+          ]);
+          if (VALID_BUSINESS_CATEGORIES.has(catValue)) {
+            try {
+              await storage.createBusinessCategory({ businessId: business.id, category: catValue as InsertBusinessCategory['category'] });
+            } catch (catErr) {
+              logger.warn(`Failed to create business_categories for business ${business.id}:`, catErr);
+            }
+          }
+
           // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
           try {
             const existingTransactions = await storage.getBusinessCreditTransactions(business.id);
@@ -382,10 +400,13 @@ export function setupAuth(app: Express) {
         return res.status(404).json({ message: "Business not found" });
       }
 
-      // Return combined business and business account data
+      const categories = await storage.getBusinessCategories(business.id);
+      const currentCategoryValue = categories.length > 0 ? categories[0].category : null;
+
       res.json({
         businessAccount,
-        business
+        business,
+        currentCategoryValue
       });
     } catch (error) {
       logger.error("Error fetching business account", { error, method: req.method, path: req.originalUrl, userId: (req as any).user?.id });

@@ -183,17 +183,19 @@ export function SubCategorySelector({ businessType, selectedCategory, onSelect }
     switch (businessType) {
       case "RESTAURANT":
         return [
+          { value: "LOCAL_CUISINE", label: "Local Cuisine", icon: Coffee },
+          { value: "DINING", label: "Fine Dining", icon: ChefHat },
           { value: "FAST_FOOD", label: "Fast Food", icon: Coffee },
-          { value: "FINE_DINING", label: "Fine Dining", icon: ChefHat },
-          { value: "CAFE", label: "Cafe/Bakery", icon: Coffee },
-          { value: "BAR", label: "Bar/Lounge", icon: UtensilsCrossed }
+          { value: "INTERNATIONAL", label: "International", icon: UtensilsCrossed },
+          { value: "BAKERY", label: "Bakery / Cafe", icon: Coffee }
         ];
       case "SHOP":
         return [
-          { value: "FASHION", label: "Fashion/Clothing", icon: Package },
+          { value: "CLOTHING", label: "Clothing / Fashion", icon: Package },
           { value: "ELECTRONICS", label: "Electronics", icon: Package },
-          { value: "GROCERY", label: "Grocery/Food", icon: ShoppingBag },
-          { value: "GIFTS", label: "Gifts/Souvenirs", icon: Package }
+          { value: "GROCERIES", label: "Groceries / Food", icon: ShoppingBag },
+          { value: "JEWELRY", label: "Gifts / Jewelry", icon: Package },
+          { value: "SOUVENIRS", label: "Souvenirs", icon: Package }
         ];
       case "SERVICE":
         return [

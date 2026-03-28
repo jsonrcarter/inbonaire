@@ -50,6 +50,7 @@ export interface BusinessAccount {
 interface BusinessAccountData {
   business: Business;
   businessAccount: BusinessAccount;
+  currentCategoryValue: string | null;
 }
 
 export function useBusinessAccount() {
@@ -64,7 +65,6 @@ export function useBusinessAccount() {
     queryKey: ["/api/user/business"],
     enabled: !!user && isBusinessUser,
     retry: (failureCount, error: Error) => {
-      // Don't retry on 404 (business account not found)
       if (error.message.includes("404")) {
         return false;
       }
@@ -78,6 +78,7 @@ export function useBusinessAccount() {
   return {
     business: businessData?.business,
     businessAccount: businessData?.businessAccount,
+    currentCategoryValue: businessData?.currentCategoryValue ?? null,
     isLoading: isAuthLoading || (isBusinessUser && isBusinessLoading),
     error,
     hasBusinessAccount,

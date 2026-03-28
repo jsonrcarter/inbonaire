@@ -26,13 +26,14 @@ import {
   BusinessHoursEditor,
   GalleryEditor,
   HeroImageEditor,
-  KeyFeaturesEditor
+  KeyFeaturesEditor,
+  CategoryEditor,
 } from "@/components/profile-editors";
 import { queryClient } from "@/lib/queryClient";
 import {
   Lock, Settings, Wallet, BarChart3, ShoppingCart, Download,
   Building2, Calendar, DollarSign, Globe, CreditCard, LogOut, Loader2,
-  Pencil, Image, Clock, Phone, FileText, Star
+  Pencil, Image, Clock, Phone, FileText, Star, Tag
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
@@ -42,7 +43,7 @@ import { Link } from "wouter";
 
 export default function MyBusinessPage() {
   const { user, logoutMutation } = useAuth();
-  const { business, businessAccount, isLoading } = useBusinessAccount();
+  const { business, businessAccount, currentCategoryValue, isLoading } = useBusinessAccount();
   const { t } = useLanguage();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -61,6 +62,7 @@ export default function MyBusinessPage() {
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
+  const [isCategoryEditorOpen, setIsCategoryEditorOpen] = useState(false);
   const [isResetPinDialogOpen, setIsResetPinDialogOpen] = useState(false);
   const [resetPinStep, setResetPinStep] = useState<'send' | 'verify' | 'new'>('send');
   const [resetPinCode, setResetPinCode] = useState("");
@@ -440,6 +442,10 @@ export default function MyBusinessPage() {
                             <Star className="h-4 w-4 mr-2" />
                             {t('business.dashboard.editFeatures', 'Edit Key Features')}
                           </Button>
+                          <Button variant="outline" className="justify-start" onClick={() => setIsCategoryEditorOpen(true)}>
+                            <Tag className="h-4 w-4 mr-2" />
+                            {t('business.dashboard.editCategory', 'Edit Category')}
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
@@ -623,6 +629,14 @@ export default function MyBusinessPage() {
         businessId={business?.id || 0}
         currentFeatures={business?.keyFeatures || []}
         onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/business/account"] })}
+      />
+      <CategoryEditor
+        open={isCategoryEditorOpen}
+        onOpenChange={setIsCategoryEditorOpen}
+        businessId={business?.id || 0}
+        businessType={business?.businessType || "SERVICE"}
+        currentCategory={currentCategoryValue || business?.mainCategory || ""}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["/api/user/business"] })}
       />
     </div>
   );

@@ -280,12 +280,13 @@ export default function FoodPage() {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
-  // Restaurant categories with icons - 7 official inBonaire restaurant categories
+  // Restaurant categories with icons - official inBonaire restaurant categories (IDs match DB enum)
   const RESTAURANT_CATEGORIES = [
     { id: "LOCAL_CUISINE", label: t('food.categories.localCuisine', 'Local Cuisine'), icon: TreePalm },
-    { id: "FINE_DINING", label: t('food.categories.fineDining'), icon: Wine },
+    { id: "DINING", label: t('food.categories.fineDining', 'Fine Dining'), icon: Wine },
     { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
     { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
+    { id: "VEGAN", label: t('food.categories.vegan', 'Vegan / Health'), icon: TreePalm },
     { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck },
     { id: "HOME_KITCHEN", label: t('food.categories.homeKitchen', 'Home Kitchen'), icon: Home },
     { id: "BAKERY", label: t('food.categories.bakery', 'Bakery'), icon: Cake }

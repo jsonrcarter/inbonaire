@@ -15,7 +15,9 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { parseContentViolationError } from "@/lib/content-moderation";
 import { uploadToServer } from "@/lib/upload";
 import { ImageUploadDialog } from "@/components/image-upload-dialog";
-import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package, Tag } from "lucide-react";
+
+import { CATEGORY_OPTIONS } from "@/lib/utils/constants";
 
 interface AboutEditorProps {
   open: boolean;
@@ -2062,6 +2064,124 @@ export function LogoEditor({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface CategoryEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  businessType: string;
+  currentCategory: string;
+  onSaved?: () => void;
+}
+
+export function CategoryEditor({
+  open,
+  onOpenChange,
+  businessId,
+  businessType,
+  currentCategory,
+  onSaved,
+}: CategoryEditorProps) {
+  const { toast } = useToast();
+  const [selectedCategory, setSelectedCategory] = useState(currentCategory || "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setSelectedCategory(currentCategory || "");
+    }
+  }, [open, currentCategory]);
+
+  const options = CATEGORY_OPTIONS[businessType] || [];
+
+  const getCurrentLabel = () => {
+    if (!selectedCategory) return "None set";
+    const found = Object.values(CATEGORY_OPTIONS).flat().find(o => o.value === selectedCategory);
+    return found ? found.label : selectedCategory;
+  };
+
+  const SERVICE_WELLNESS = new Set(['SPA_WELLNESS', 'BEAUTY', 'MASSAGE', 'FITNESS', 'YOGA', 'DIVE_SHOPS', 'TOUR_GUIDES']);
+  const SERVICE_RENTAL = new Set(['RENTAL', 'CAR_RENTAL', 'EQUIPMENT_RENTAL', 'EVENT_SPACE', 'COMMERCIAL_GEAR']);
+
+  const resolveMainCategory = (bType: string, cat: string): string => {
+    if (bType === 'SERVICE') {
+      if (SERVICE_WELLNESS.has(cat)) return 'WELLNESS';
+      if (SERVICE_RENTAL.has(cat)) return 'RENTAL';
+      return 'SPECIALISTS';
+    }
+    return cat;
+  };
+
+  const handleSave = async () => {
+    if (!selectedCategory) {
+      toast({ title: "Please select a category", variant: "destructive" });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const derivedMainCategory = resolveMainCategory(businessType, selectedCategory);
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        mainCategory: derivedMainCategory,
+        categoryValue: selectedCategory,
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      toast({ title: "Category updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save category", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Business Category</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div>
+            <Label className="text-sm text-muted-foreground">Current Category</Label>
+            <p className="font-medium mt-1">{getCurrentLabel()}</p>
+          </div>
+          <div>
+            <Label htmlFor="category-select">Select New Category</Label>
+            {options.length === 0 ? (
+              <p className="text-sm text-muted-foreground mt-2">
+                No categories available for your business type.
+              </p>
+            ) : (
+              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                <SelectTrigger id="category-select" className="mt-1.5" data-testid="select-business-category">
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel-category">
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving || !selectedCategory} data-testid="button-save-category">
             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Changes
           </Button>
