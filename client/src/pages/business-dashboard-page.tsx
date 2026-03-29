@@ -62,7 +62,9 @@ import {
   Loader2,
   FileSpreadsheet,
   Percent,
-  Sparkles
+  Sparkles,
+  Save,
+  Palmtree
 } from "lucide-react";
 import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
@@ -2163,8 +2165,10 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
 export function VacationModeControl({ businessId }: { businessId?: number }) {
   const { toast } = useToast();
   const { t } = useLanguage();
+  const [returnDate, setReturnDate] = React.useState("");
+  const [vacationMessage, setVacationMessage] = React.useState("");
+  const [autoReactivate, setAutoReactivate] = React.useState(true);
 
-  // Query to get current vacation status
   const { data: vacationData, isLoading: isLoadingStatus } = useQuery({
     queryKey: ['/api/business', businessId, 'vacation'],
     queryFn: async () => {
@@ -2175,34 +2179,49 @@ export function VacationModeControl({ businessId }: { businessId?: number }) {
     enabled: !!businessId,
   });
 
-  // Mutation to update vacation status
+  React.useEffect(() => {
+    if (vacationData) {
+      setReturnDate(vacationData.returnDate ? new Date(vacationData.returnDate).toISOString().split('T')[0] : "");
+      setVacationMessage(vacationData.vacationMessage || "");
+      setAutoReactivate(vacationData.autoReactivate !== false);
+    }
+  }, [vacationData]);
+
   const vacationMutation = useMutation({
-    mutationFn: async (isOnVacation: boolean) => {
-      return await apiRequest("POST", `/api/business/${businessId}/vacation`, {
-        isOnVacation,
-      });
+    mutationFn: async (payload: { isOnVacation: boolean; returnDate?: string; vacationMessage?: string; autoReactivate?: boolean }) => {
+      return await apiRequest("POST", `/api/business/${businessId}/vacation`, payload);
     },
-    onSuccess: (_data, isOnVacation) => {
-      queryClient.invalidateQueries({
-        queryKey: ['/api/business', businessId, 'vacation'],
-      });
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'vacation'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       toast({
         title: t('business.dashboard.vacationModeUpdated', 'Vacation mode updated'),
-        description: isOnVacation
+        description: variables.isOnVacation
           ? t('business.dashboard.markedOnVacation', 'Your business is now marked as on vacation')
           : t('business.dashboard.nowVisibleToCustomers', 'Your business is now visible to customers'),
       });
     },
     onError: () => {
-      toast({
-        title: t('business.dashboard.failedUpdateVacation', 'Failed to update vacation mode'),
-        variant: "destructive",
-      });
+      toast({ title: t('business.dashboard.failedUpdateVacation', 'Failed to update vacation mode'), variant: "destructive" });
     },
   });
 
-  const handleToggleVacation = async (checked: boolean) => {
-    vacationMutation.mutate(checked);
+  const handleToggleVacation = (checked: boolean) => {
+    vacationMutation.mutate({
+      isOnVacation: checked,
+      returnDate: returnDate || undefined,
+      vacationMessage: vacationMessage || undefined,
+      autoReactivate,
+    });
+  };
+
+  const handleSaveSettings = () => {
+    vacationMutation.mutate({
+      isOnVacation: vacationData?.isOnVacation || false,
+      returnDate: returnDate || undefined,
+      vacationMessage: vacationMessage || undefined,
+      autoReactivate,
+    });
   };
 
   if (isLoadingStatus) {
@@ -2233,13 +2252,69 @@ export function VacationModeControl({ businessId }: { businessId?: number }) {
 
       <div className="p-4 rounded-lg border">
         {isOnVacation ? (
-          <div className="flex items-start gap-3">
-            <Calendar className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-medium text-sm">{t('business.dashboard.currentlyOnVacation', 'Your business is currently marked as on vacation')}</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t('business.dashboard.vacationNotice', "Customers will see that you're temporarily closed and won't be able to place new orders.")}
-              </p>
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <Palmtree className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="font-medium text-sm">{t('business.dashboard.currentlyOnVacation', 'Your business is currently marked as on vacation')}</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {t('business.dashboard.vacationNotice', "Customers will see that you're temporarily closed and won't be able to place new orders.")}
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t pt-4 space-y-3">
+              <div>
+                <Label className="text-sm font-medium">{t('business.dashboard.returnDate', 'Return Date')}</Label>
+                <Input
+                  type="date"
+                  value={returnDate}
+                  onChange={e => setReturnDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="mt-1"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t('business.dashboard.returnDateHelp', 'Set when you plan to return. Customers will see this date.')}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={autoReactivate}
+                  onCheckedChange={setAutoReactivate}
+                />
+                <div>
+                  <Label className="text-sm font-medium">{t('business.dashboard.autoReactivate', 'Auto-reactivate on return date')}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t('business.dashboard.autoReactivateHelp', 'Automatically turn off vacation mode when the return date arrives.')}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">{t('business.dashboard.vacationMessage', 'Vacation Message')}</Label>
+                <Textarea
+                  value={vacationMessage}
+                  onChange={e => setVacationMessage(e.target.value)}
+                  placeholder={t('business.dashboard.vacationMessagePlaceholder', "We're on vacation until we return! Feel free to leave us a message and we'll get back to you soon.")}
+                  rows={3}
+                  maxLength={500}
+                  className="mt-1"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {vacationMessage.length}/500 {t('business.dashboard.characters', 'characters')}
+                </p>
+              </div>
+
+              <Button
+                onClick={handleSaveSettings}
+                disabled={vacationMutation.isPending}
+                size="sm"
+                variant="outline"
+              >
+                {vacationMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                {t('business.dashboard.saveVacationSettings', 'Save Vacation Settings')}
+              </Button>
             </div>
           </div>
         ) : (

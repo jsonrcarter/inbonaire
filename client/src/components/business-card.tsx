@@ -1,11 +1,12 @@
 import { sanitizePlainText } from '@/lib/sanitize';
-import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Store, ShoppingBag, Calendar, Wrench, Gift } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Store, ShoppingBag, Calendar, Wrench, Gift, Palmtree } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PremiumTag } from "@/components/premium-tag";
 import { PriceRangeBadge } from "@/components/price-range-badge";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme-minimal";
@@ -50,6 +51,16 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
   const [, navigate] = useLocation();
   const { theme } = useTheme();
   const { t } = useLanguage();
+
+  const { data: vacationData } = useQuery({
+    queryKey: ['/api/business', business.id, 'vacation-info'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business.id}/vacation-info`);
+      if (!res.ok) return { isOnVacation: false };
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
   const handleCardClick = () => {
     navigate(`/business/${business.id}`);
@@ -125,6 +136,12 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                     </h3>
                     {business.isPremium && (
                       <PremiumTag isPremium={business.isPremium} size="sm" />
+                    )}
+                    {vacationData?.isOnVacation && (
+                      <Badge className="bg-amber-500 text-white border-0 text-[10px] px-1.5 py-0 flex items-center gap-0.5">
+                        <Palmtree className="h-2.5 w-2.5" />
+                        {t('business.card.vacation', 'Vacation')}
+                      </Badge>
                     )}
                   </div>
 
@@ -218,6 +235,16 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         )}>
           <Store className="h-12 w-12" />
         </div>
+
+        {/* Vacation Badge */}
+        {vacationData?.isOnVacation && (
+          <div className="absolute top-2 right-2 z-10">
+            <Badge className="bg-amber-500 text-white border-0 shadow-md flex items-center gap-1 px-2 py-1">
+              <Palmtree className="h-3 w-3" />
+              <span className="text-xs font-medium">{t('business.card.onVacation', 'On Vacation')}</span>
+            </Badge>
+          </div>
+        )}
 
         {/* Favorite Button */}
         {onToggleFavorite && (

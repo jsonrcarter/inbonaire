@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -3162,6 +3162,16 @@ app.post("/api/business/setup", async (req, res) => {
       // Get premium status from ad campaign service
       const premiumStatus = getPremiumStatus(id);
 
+      let vacationInfo: { isOnVacation: boolean; returnDate?: Date | null; vacationMessage?: string | null } = { isOnVacation: false };
+      if (business.isActive === false) {
+        const [vacRow] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, id)).limit(1);
+        vacationInfo = {
+          isOnVacation: true,
+          returnDate: vacRow?.endDate || null,
+          vacationMessage: vacRow?.message || null,
+        };
+      }
+
       const businessDetails = {
         ...business,
         categories: categories.map(c => c.category),
@@ -3183,7 +3193,8 @@ app.post("/api/business/setup", async (req, res) => {
         deals,
         isFavorite,
         isPremium: premiumStatus.isPremium,
-        premiumStatus: premiumStatus.status
+        premiumStatus: premiumStatus.status,
+        vacationInfo,
       };
 
       res.json(businessDetails);
@@ -17594,6 +17605,36 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   console.log('[Gift Expiration Job] Background scheduler started');
 
+  // ===== VACATION AUTO-REACTIVATION JOB =====
+  const runVacationAutoReactivation = async () => {
+    try {
+      const now = new Date();
+      const expiredVacations = await db.select().from(businessVacationMode).where(
+        and(
+          eq(businessVacationMode.isActive, true),
+          eq(businessVacationMode.autoReply, true),
+          gt(now, businessVacationMode.endDate!)
+        )
+      );
+
+      for (const vac of expiredVacations) {
+        if (!vac.endDate || vac.endDate > now) continue;
+        await storage.updateBusiness(vac.businessId, { isActive: true });
+        await db.update(businessVacationMode).set({
+          isActive: false,
+          updatedAt: new Date(),
+        }).where(eq(businessVacationMode.id, vac.id));
+        console.log(`[VacationReactivation] Business ${vac.businessId} auto-reactivated (return date: ${vac.endDate.toISOString()})`);
+      }
+    } catch (error) {
+      logRouteError('[VacationReactivation] Error', error);
+    }
+  };
+
+  setTimeout(runVacationAutoReactivation, 15000);
+  setInterval(runVacationAutoReactivation, 30 * 60 * 1000);
+  console.log('[VacationReactivation] Auto-reactivation scheduler started');
+
   // ===== AUTOMATIC FIRESTORE SYNC JOB =====
   const runFirestoreSync = async () => {
     try {
@@ -18793,12 +18834,12 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // 5. BUSINESS SETTINGS
-  // Business vacation mode - uses isActive field
+  // Business vacation mode - uses isActive field + businessVacationMode table
   app.get('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const bId = parseInt(req.params.businessId);
       const userId = req.user?.id;
-      const business = await storage.getBusiness(parseInt(businessId));
+      const business = await storage.getBusiness(bId);
       
       if (!business) {
         return res.status(404).json({ error: 'Business not found' });
@@ -18806,16 +18847,21 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const isOwner = business.ownerId === userId;
       const businessAccount = await storage.getBusinessAccountByUserId(userId!);
-      const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
+      const hasBusinessAccount = businessAccount && businessAccount.businessId === bId;
       const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
       if (!isOwner && !hasBusinessAccount && !isAdmin) {
         return res.status(403).json({ error: 'Not authorized to access this business' });
       }
 
+      const [vacationRow] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, bId)).limit(1);
+
       res.json({
         isOnVacation: !business.isActive,
         businessId: business.id,
-        businessName: business.name
+        businessName: business.name,
+        returnDate: vacationRow?.endDate || null,
+        vacationMessage: vacationRow?.message || null,
+        autoReactivate: vacationRow?.autoReply ?? true,
       });
     } catch (error: any) {
       logRouteError('Error getting vacation status', error, req);
@@ -18825,34 +18871,85 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
-      const { isOnVacation } = req.body;
+      const bId = parseInt(req.params.businessId);
+      const { isOnVacation, returnDate, vacationMessage, autoReactivate } = req.body;
       const userId = req.user?.id;
 
-      const existingBusiness = await storage.getBusiness(parseInt(businessId));
+      const existingBusiness = await storage.getBusiness(bId);
       if (!existingBusiness) {
         return res.status(404).json({ error: 'Business not found' });
       }
       const isOwner = existingBusiness.ownerId === userId;
       const businessAccount = await storage.getBusinessAccountByUserId(userId!);
-      const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
+      const hasBusinessAccount = businessAccount && businessAccount.businessId === bId;
       const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
       if (!isOwner && !hasBusinessAccount && !isAdmin) {
         return res.status(403).json({ error: 'Not authorized to modify this business' });
       }
 
-      const business = await storage.updateBusiness(parseInt(businessId), {
+      const business = await storage.updateBusiness(bId, {
         isActive: !isOnVacation
       });
+
+      const endDate = returnDate ? new Date(returnDate) : null;
+      const [existing] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, bId)).limit(1);
+
+      if (existing) {
+        await db.update(businessVacationMode).set({
+          isActive: isOnVacation,
+          endDate,
+          message: vacationMessage || null,
+          autoReply: autoReactivate !== undefined ? autoReactivate : true,
+          startDate: isOnVacation ? new Date() : existing.startDate,
+          updatedAt: new Date(),
+        }).where(eq(businessVacationMode.businessId, bId));
+      } else {
+        await db.insert(businessVacationMode).values({
+          businessId: bId,
+          isActive: isOnVacation,
+          startDate: isOnVacation ? new Date() : null,
+          endDate,
+          message: vacationMessage || null,
+          autoReply: autoReactivate !== undefined ? autoReactivate : true,
+        });
+      }
 
       res.json({
         success: true,
         isOnVacation: !business.isActive,
-        businessId: business.id
+        businessId: business.id,
+        returnDate: endDate,
+        vacationMessage: vacationMessage || null,
+        autoReactivate: autoReactivate !== undefined ? autoReactivate : true,
       });
     } catch (error: any) {
       logRouteError('Error setting vacation mode', error, req);
       res.status(500).json({ error: 'Failed to set vacation mode' });
+    }
+  });
+
+  // Public vacation info endpoint (no auth required for business card/profile display)
+  app.get('/api/business/:businessId/vacation-info', async (req, res) => {
+    try {
+      const bId = parseInt(req.params.businessId);
+      if (isNaN(bId)) return res.status(400).json({ error: 'Invalid ID' });
+      const business = await storage.getBusiness(bId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      if (business.isActive !== false) {
+        return res.json({ isOnVacation: false });
+      }
+
+      const [vacationRow] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, bId)).limit(1);
+
+      res.json({
+        isOnVacation: true,
+        returnDate: vacationRow?.endDate || null,
+        vacationMessage: vacationRow?.message || null,
+      });
+    } catch (error: any) {
+      logRouteError('Error getting public vacation info', error, req);
+      res.status(500).json({ error: 'Failed to get vacation info' });
     }
   });
 
