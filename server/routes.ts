@@ -1060,6 +1060,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate or get the user's profile QR token
+  app.post("/api/profile/qr-token", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    if (req.user!.role !== 'CUSTOMER') {
+      return res.status(403).json({ message: "Profile QR codes are only available for consumer accounts" });
+    }
+
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.profileQrToken) {
+        return res.json({ profileQrToken: user.profileQrToken });
+      }
+
+      const token = `pqr_${randomUUID().replace(/-/g, '')}`;
+      const updated = await storage.updateUser(userId, { profileQrToken: token });
+      res.json({ profileQrToken: updated.profileQrToken });
+    } catch (error) {
+      logRouteError('Error generating profile QR token', error, req);
+      res.status(500).json({ message: "Failed to generate profile QR token" });
+    }
+  });
+
+  // Regenerate the user's profile QR token (invalidates the old one)
+  app.post("/api/profile/qr-token/regenerate", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    if (req.user!.role !== 'CUSTOMER') {
+      return res.status(403).json({ message: "Profile QR codes are only available for consumer accounts" });
+    }
+
+    try {
+      const userId = req.user!.id;
+      const token = `pqr_${randomUUID().replace(/-/g, '')}`;
+      const updated = await storage.updateUser(userId, { profileQrToken: token });
+      res.json({ profileQrToken: updated.profileQrToken });
+    } catch (error) {
+      logRouteError('Error regenerating profile QR token', error, req);
+      res.status(500).json({ message: "Failed to regenerate profile QR token" });
+    }
+  });
+
+  // Look up a user by their profile QR token
+  app.get("/api/customers/lookup-by-qr", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ message: "Token is required" });
+      }
+
+      if (!/^pqr_[a-f0-9]{32}$/.test(token)) {
+        return res.status(400).json({ message: "Invalid profile QR token format" });
+      }
+
+      const user = await storage.getUserByProfileQrToken(token);
+      if (!user) {
+        return res.status(404).json({ message: "Customer not found" });
+      }
+
+      let completedOrdersCount = 0;
+      let totalSpent = 0;
+      
+      if (typeof storage.getOrdersByUserId === 'function') {
+        try {
+          const orders = await storage.getOrdersByUserId(user.id);
+          const completedOrders = orders.filter((o: any) => o.status === 'COMPLETED');
+          completedOrdersCount = completedOrders.length;
+          totalSpent = completedOrders.reduce((sum: number, o: any) => 
+            sum + (parseFloat(o.totalAmount) || 0), 0
+          );
+        } catch (orderError) {
+          logger.error("Error fetching order statistics:", orderError);
+        }
+      }
+
+      const isTopClient = completedOrdersCount >= 10 || totalSpent >= 500;
+
+      const customerProfile = {
+        id: user.id,
+        profileNumber: user.profileNumber,
+        fullName: user.fullName || user.username,
+        email: user.email,
+        phone: (user as any).phone || null,
+        profilePicture: user.profilePicture,
+        totalOrders: completedOrdersCount,
+        loyaltyPoints: (user as any).loyaltyPoints || 0,
+        isTopClient,
+        lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
+      };
+
+      res.json(customerProfile);
+    } catch (error) {
+      logRouteError('Error looking up customer by QR token', error, req);
+      res.status(500).json({ message: "Error looking up customer" });
+    }
+  });
+
   // Admin: Get all active advertisements and special offers
   app.get("/api/admin/ads", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {

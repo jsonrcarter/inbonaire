@@ -122,12 +122,48 @@ export function CustomerProfileLookup({
     lookupMutation.mutate(trimmedNumber);
   };
 
+  const qrTokenLookupMutation = useMutation({
+    mutationFn: async (token: string) => {
+      const response = await fetch(`/api/customers/lookup-by-qr?token=${encodeURIComponent(token)}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error('Customer not found');
+        }
+        throw new Error('Failed to lookup customer');
+      }
+      return response.json() as Promise<CustomerProfile>;
+    },
+    onSuccess: (customer) => {
+      onCustomerSelect(customer);
+      setProfileNumber("");
+      toast({
+        title: "Customer Found",
+        description: `${customer.fullName} has been linked to this order`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Customer Not Found",
+        description: error.message === 'Customer not found'
+          ? "No customer found with that QR code. It may have been regenerated."
+          : "Unable to search for customer. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
   const handleQRScan = () => {
     setShowQRScanner(true);
   };
 
   const handleQRResult = (scannedData: string) => {
     setShowQRScanner(false);
+    if (scannedData.startsWith('pqr_')) {
+      qrTokenLookupMutation.mutate(scannedData);
+      return;
+    }
     const profileMatch = scannedData.match(/\d{1,8}/);
     if (profileMatch) {
       lookupMutation.mutate(profileMatch[0]);

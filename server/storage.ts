@@ -185,6 +185,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByProfileNumber(profileNumber: string): Promise<User | undefined>;
+  getUserByProfileQrToken(token: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
@@ -1543,6 +1544,12 @@ export class MemStorage {
   async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
       (user) => user.profileNumber === profileNumber,
+    );
+  }
+
+  async getUserByProfileQrToken(token: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      (user) => user.profileQrToken === token,
     );
   }
 
@@ -6254,6 +6261,11 @@ export class DatabaseStorage {
 
   async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.profileNumber, profileNumber));
+    return user || undefined;
+  }
+
+  async getUserByProfileQrToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.profileQrToken, token));
     return user || undefined;
   }
 

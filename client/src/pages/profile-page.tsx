@@ -84,7 +84,10 @@ import {
   Send,
   Plus,
   Tag,
-  X
+  X,
+  Download,
+  RefreshCw,
+  Maximize2
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -1104,6 +1107,53 @@ export default function ProfilePage() {
     }
   });
 
+  const [showQrExpanded, setShowQrExpanded] = React.useState(false);
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = React.useState(false);
+
+  const profileQrQuery = useQuery<{ profileQrToken: string }>({
+    queryKey: ['/api/profile/qr-token'],
+    queryFn: async () => {
+      const res = await apiRequest('POST', '/api/profile/qr-token');
+      return res.json();
+    },
+    enabled: !!user && user.role === 'CUSTOMER',
+    staleTime: Infinity,
+  });
+
+  const regenerateQrMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/profile/qr-token/regenerate');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/profile/qr-token'] });
+      toast({ title: "QR code regenerated", description: "Your old QR code has been invalidated." });
+      setShowRegenerateConfirm(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to regenerate QR code.", variant: "destructive" });
+    }
+  });
+
+  const handleDownloadQr = () => {
+    const svg = document.getElementById('profile-qr-svg');
+    if (!svg) return;
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      ctx?.drawImage(img, 0, 0, 512, 512);
+      const link = document.createElement('a');
+      link.download = 'my-profile-qr.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+    img.src = 'data:image/svg+xml;base64,' + btoa(svgData);
+  };
+
   // Handler functions for detail dialogs
   const openFavoriteDetails = (fav: any) => {
     setSelectedFavorite(fav);
@@ -1284,6 +1334,116 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+
+        {/* My QR Code Section */}
+        {user?.role === 'CUSTOMER' && (
+          <Card className="border-dashed" data-testid="profile-qr-section">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <QrCode className="h-4 w-4" />
+                My QR Code
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Show this QR code to businesses for instant profile lookup
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-3">
+              {profileQrQuery.isLoading ? (
+                <div className="flex items-center justify-center w-[160px] h-[160px] bg-muted rounded-lg">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : profileQrQuery.data?.profileQrToken ? (
+                <>
+                  <button
+                    onClick={() => setShowQrExpanded(true)}
+                    className="p-3 bg-white rounded-lg shadow-sm border cursor-pointer hover:shadow-md transition-shadow relative group"
+                    data-testid="qr-code-expand-button"
+                  >
+                    <QRCodeSVG
+                      id="profile-qr-svg"
+                      value={profileQrQuery.data.profileQrToken}
+                      size={160}
+                      level="H"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/5 rounded-lg">
+                      <Maximize2 className="h-6 w-6 text-gray-600" />
+                    </div>
+                  </button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={handleDownloadQr} data-testid="qr-download-button">
+                      <Download className="h-4 w-4 mr-1" />
+                      Download
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowRegenerateConfirm(true)}
+                      data-testid="qr-regenerate-button"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Regenerate
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Failed to load QR code</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* QR Code Expanded Dialog */}
+        <Dialog open={showQrExpanded} onOpenChange={setShowQrExpanded}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <QrCode className="h-5 w-5" />
+                My Profile QR Code
+              </DialogTitle>
+              <DialogDescription>
+                Show this to a business for them to scan
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-center p-4">
+              {profileQrQuery.data?.profileQrToken && (
+                <div className="p-4 bg-white rounded-lg shadow-sm border">
+                  <QRCodeSVG
+                    value={profileQrQuery.data.profileQrToken}
+                    size={280}
+                    level="H"
+                  />
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Regenerate Confirmation Dialog */}
+        <AlertDialog open={showRegenerateConfirm} onOpenChange={setShowRegenerateConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Regenerate QR Code?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will create a new QR code and immediately invalidate your current one. Any previously shared or printed QR codes will no longer work.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => regenerateQrMutation.mutate()}
+                disabled={regenerateQrMutation.isPending}
+                data-testid="qr-regenerate-confirm"
+              >
+                {regenerateQrMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                Regenerate
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
