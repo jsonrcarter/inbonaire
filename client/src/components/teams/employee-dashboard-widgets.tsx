@@ -1,10 +1,12 @@
 import * as React from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   Clock,
@@ -18,9 +20,13 @@ import {
   LogOut,
   BarChart3,
   Target,
-  Award
+  Award,
+  ScanLine
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
+import { useLocation } from "wouter";
+import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
 
 interface EmployeeSchedule {
   dayOfWeek: number;
@@ -52,6 +58,9 @@ const defaultClockStatus = { isClockedIn: false, session: undefined };
 const defaultRecentSessions: ClockSession[] = [];
 
 export function EmployeeClockWidget() {
+  const [, navigate] = useLocation();
+  const [showScanOut, setShowScanOut] = useState(false);
+
   const { data: apiClockStatus } = useQuery<{ isClockedIn: boolean; session?: ClockSession }>({
     queryKey: ["/api/teams/clock-status"],
     refetchInterval: 30000,
@@ -80,58 +89,94 @@ export function EmployeeClockWidget() {
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Clock className="h-4 w-4" />
-          Clock Status
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className={`p-4 rounded-lg text-center ${clockStatus?.isClockedIn ? 'bg-green-50 dark:bg-green-950/20 border border-green-200' : 'bg-gray-50 dark:bg-gray-900/20 border border-gray-200'}`}>
-          <div className="flex items-center justify-center gap-2 mb-2">
-            {clockStatus?.isClockedIn ? (
-              <Badge className="bg-green-500 text-lg px-4 py-1">
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Clocked In
-              </Badge>
-            ) : (
-              <Badge variant="secondary" className="text-lg px-4 py-1">
-                <AlertCircle className="h-4 w-4 mr-2" />
-                Clocked Out
-              </Badge>
+    <>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Clock className="h-4 w-4" />
+            Clock Status
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className={`p-4 rounded-lg text-center ${clockStatus?.isClockedIn ? 'bg-green-50 dark:bg-green-950/20 border border-green-200' : 'bg-gray-50 dark:bg-gray-900/20 border border-gray-200'}`}>
+            <div className="flex items-center justify-center gap-2 mb-2">
+              {clockStatus?.isClockedIn ? (
+                <Badge className="bg-green-500 text-lg px-4 py-1">
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Clocked In
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-lg px-4 py-1">
+                  <AlertCircle className="h-4 w-4 mr-2" />
+                  Clocked Out
+                </Badge>
+              )}
+            </div>
+            {clockStatus?.isClockedIn && clockStatus.session && (
+              <div className="text-sm text-muted-foreground">
+                <p>Started at {format(new Date(clockStatus.session.clockInTime), "h:mm a")}</p>
+                <p className="font-medium text-lg mt-1">{getCurrentShiftDuration()}</p>
+              </div>
             )}
           </div>
-          {clockStatus?.isClockedIn && clockStatus.session && (
-            <div className="text-sm text-muted-foreground">
-              <p>Started at {format(new Date(clockStatus.session.clockInTime), "h:mm a")}</p>
-              <p className="font-medium text-lg mt-1">{getCurrentShiftDuration()}</p>
+
+          {clockStatus?.isClockedIn && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full border-green-300 text-green-700 hover:bg-green-50"
+              onClick={() => setShowScanOut(true)}
+            >
+              <ScanLine className="h-4 w-4 mr-2" />
+              Scan to Clock Out
+            </Button>
+          )}
+
+          {recentSessions.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-muted-foreground">Recent Shifts</p>
+              {recentSessions.slice(0, 3).map((session) => (
+                <div key={session.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded">
+                  <div className="flex items-center gap-2">
+                    {session.isActive ? (
+                      <LogIn className="h-4 w-4 text-green-500" />
+                    ) : (
+                      <LogOut className="h-4 w-4 text-gray-500" />
+                    )}
+                    <span>{format(new Date(session.clockInTime), "EEE, MMM d")}</span>
+                  </div>
+                  <span className="font-medium">
+                    {session.totalMinutes ? formatDuration(session.totalMinutes) : 'Active'}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        {recentSessions.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">Recent Shifts</p>
-            {recentSessions.slice(0, 3).map((session) => (
-              <div key={session.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded">
-                <div className="flex items-center gap-2">
-                  {session.isActive ? (
-                    <LogIn className="h-4 w-4 text-green-500" />
-                  ) : (
-                    <LogOut className="h-4 w-4 text-gray-500" />
-                  )}
-                  <span>{format(new Date(session.clockInTime), "EEE, MMM d")}</span>
-                </div>
-                <span className="font-medium">
-                  {session.totalMinutes ? formatDuration(session.totalMinutes) : 'Active'}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      <Dialog open={showScanOut} onOpenChange={(open) => { if (!open) setShowScanOut(false); }}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="h-5 w-5 text-green-600" />
+              Scan to Clock Out
+            </DialogTitle>
+          </DialogHeader>
+          <ClockQRScanner
+            mode="clock-out-only"
+            onClockOut={() => {
+              setTimeout(() => {
+                setShowScanOut(false);
+                queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] });
+                navigate("/");
+              }, 2000);
+            }}
+            onClose={() => setShowScanOut(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

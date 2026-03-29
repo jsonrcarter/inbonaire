@@ -8,8 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
 import {
   ShoppingCart,
   ShoppingBag,
@@ -27,7 +29,9 @@ import {
   CheckCircle,
   AlertCircle,
   Timer,
-  ChevronLeft
+  ChevronLeft,
+  QrCode,
+  ScanLine
 } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
@@ -96,12 +100,25 @@ export default function TeamsDashboardPage() {
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [customMessage, setCustomMessage] = useState("");
   const [elapsedTime, setElapsedTime] = useState("");
+  const [showClockInScanner, setShowClockInScanner] = useState(false);
+  const [showClockOutScanner, setShowClockOutScanner] = useState(false);
   const { toast } = useToast();
 
-  const { data: portalData, isLoading: portalLoading, isError: portalError } = useQuery<PortalData>({
+  const { data: portalData, isLoading: portalLoading, isError: portalError, error: portalErrorObj } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
     retry: false,
   });
+
+  const isNotClockedIn = portalError && (
+    !portalErrorObj ||
+    (portalErrorObj instanceof Error && (
+      portalErrorObj.message.includes('401') ||
+      portalErrorObj.message.includes('403') ||
+      portalErrorObj.message.toLowerCase().includes('authentication') ||
+      portalErrorObj.message.toLowerCase().includes('not clocked') ||
+      portalErrorObj.message.toLowerCase().includes('unauthorized')
+    ))
+  );
 
   const { data: orders = [], isLoading: ordersLoading, refetch: refetchOrders } = useQuery<any[]>({
     queryKey: ["/api/teams/orders"],
@@ -201,21 +218,76 @@ export default function TeamsDashboardPage() {
     );
   }
 
-  if (portalError || !portalData) {
+  if (portalError && !isNotClockedIn) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-red-100">
         <div className="text-center max-w-md p-8">
-          <LogOut className="h-16 w-16 text-red-500 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-red-800 mb-2">Access Denied</h1>
+          <AlertCircle className="h-16 w-16 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-red-800 mb-2">Unable to Load Portal</h1>
           <p className="text-red-600 mb-6">
-            You need to be clocked in to access the inBonaireTeams portal. 
-            Please scan a clock-in QR code at your workplace.
+            There was a problem connecting to the inBonaireTeams portal. Please check your connection and try again.
           </p>
-          <Button onClick={() => navigate("/")} variant="outline">
+          <div className="flex gap-3 justify-center">
+            <Button onClick={() => navigate("/")} variant="outline">
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Return Home
+            </Button>
+            <Button onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] })}>
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isNotClockedIn || (!portalLoading && !portalData)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-green-100">
+        <div className="text-center max-w-md w-full p-8">
+          <div className="mb-6">
+            <QrCode className="h-16 w-16 text-green-500 mx-auto mb-4" />
+            <h1 className="text-2xl font-bold text-green-800 mb-2">Clock In to Start Your Shift</h1>
+            <p className="text-green-700">
+              Scan the Clock IN QR code at your workplace to access the inBonaireTeams portal.
+            </p>
+          </div>
+
+          <Button
+            size="lg"
+            className="w-full bg-green-600 hover:bg-green-700 text-white mb-4 py-6 text-lg"
+            onClick={() => setShowClockInScanner(true)}
+          >
+            <ScanLine className="h-6 w-6 mr-3" />
+            Scan QR Code
+          </Button>
+
+          <Button onClick={() => navigate("/")} variant="outline" className="w-full">
             <ChevronLeft className="h-4 w-4 mr-2" />
             Return Home
           </Button>
         </div>
+
+        <Dialog open={showClockInScanner} onOpenChange={(open) => { if (!open) setShowClockInScanner(false); }}>
+          <DialogContent className="max-w-sm p-4">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <ScanLine className="h-5 w-5 text-green-600" />
+                Clock In
+              </DialogTitle>
+            </DialogHeader>
+            <ClockQRScanner
+              mode="clock-in-only"
+              onClockIn={() => {
+                setTimeout(() => {
+                  setShowClockInScanner(false);
+                  queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] });
+                }, 2000);
+              }}
+              onClose={() => setShowClockInScanner(false)}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -316,15 +388,26 @@ export default function TeamsDashboardPage() {
                 </div>
               </div>
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => clockOutMutation.mutate()}
-              disabled={clockOutMutation.isPending}
-              className="bg-white text-green-700 hover:bg-green-50"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Clock Out
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowClockOutScanner(true)}
+                className="bg-green-500/30 text-white hover:bg-green-500/50 border-0"
+              >
+                <ScanLine className="h-4 w-4 mr-1" />
+                Scan Out
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => clockOutMutation.mutate()}
+                disabled={clockOutMutation.isPending}
+                className="bg-white text-green-700 hover:bg-green-50"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Clock Out
+              </Button>
+            </div>
           </div>
         </div>
       </header>
@@ -732,6 +815,28 @@ export default function TeamsDashboardPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={showClockOutScanner} onOpenChange={(open) => { if (!open) setShowClockOutScanner(false); }}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="h-5 w-5 text-green-600" />
+              Scan to Clock Out
+            </DialogTitle>
+          </DialogHeader>
+          <ClockQRScanner
+            mode="clock-out-only"
+            onClockOut={() => {
+              setTimeout(() => {
+                setShowClockOutScanner(false);
+                queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] });
+                navigate("/");
+              }, 2000);
+            }}
+            onClose={() => setShowClockOutScanner(false)}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
