@@ -2609,7 +2609,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <div className="text-center border-b pb-3">
                 <div className="flex justify-center mb-2">
                   <Avatar className="h-14 w-14 border-2">
-                    <AvatarImage src={business?.coverImage || business?.logo || undefined} alt={business?.name} />
+                    <AvatarImage src={business?.logoUrl || business?.imageUrl || undefined} alt={business?.name} />
                     <AvatarFallback className="bg-primary/10 text-primary text-lg font-bold">
                       {(business?.name || 'B').charAt(0).toUpperCase()}
                     </AvatarFallback>

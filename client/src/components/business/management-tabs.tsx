@@ -464,7 +464,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-3">{t('business.management.photoGallery', 'Photo Gallery')}</h3>
               <div className="grid grid-cols-3 gap-2 mb-3">
-                {(business?.galleryImages || business?.photos || []).slice(0, 2).map((img: string, idx: number) => (
+                {(business?.galleryImages || []).slice(0, 2).map((img: string, idx: number) => (
                   <div key={idx} className="aspect-square bg-muted rounded-md overflow-hidden">
                     <img
                       src={img}
@@ -473,7 +473,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                     />
                   </div>
                 ))}
-                {(business?.galleryImages || business?.photos || []).length === 0 && (
+                {(business?.galleryImages || []).length === 0 && (
                   <div className="aspect-square bg-muted rounded-md flex items-center justify-center col-span-2">
                     <p className="text-xs text-muted-foreground text-center px-2">{t('business.management.noPhotosYet', 'No photos yet')}</p>
                   </div>

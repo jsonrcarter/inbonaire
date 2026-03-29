@@ -3108,7 +3108,7 @@ app.post("/api/business/setup", async (req, res) => {
           name: businesses.name,
           accountNumber: businesses.accountNumber,
           type: businesses.businessType,
-          logoUrl: businesses.imageUrl,
+          logoUrl: businesses.logoUrl,
         })
         .from(businesses)
         .where(
@@ -3330,7 +3330,7 @@ app.post("/api/business/setup", async (req, res) => {
             id: business.id,
             name: business.name,
             isPremium: premiumStatus.isPremium,
-            logo: business.imageUrl,
+            logo: business.logoUrl || business.imageUrl,
             dietary: deal.dietaryTags || [],
             dealPrice: deal.dealPrice ?? null,
             originalPrice: deal.originalPrice ?? null,
