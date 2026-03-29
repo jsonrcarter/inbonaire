@@ -606,6 +606,30 @@ export const insertReviewMediaSchema = createInsertSchema(reviewMedia).omit({
 export type ReviewMedia = typeof reviewMedia.$inferSelect;
 export type InsertReviewMedia = z.infer<typeof insertReviewMediaSchema>;
 
+export const reviewReportReasonEnum = pgEnum('review_report_reason', ['spam', 'fake', 'inappropriate', 'harassment', 'other']);
+export const reviewReportStatusEnum = pgEnum('review_report_status', ['pending', 'dismissed', 'actioned']);
+
+export const reviewReports = pgTable("review_reports", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").notNull(),
+  reporterId: integer("reporter_id").notNull(),
+  reason: reviewReportReasonEnum("reason").notNull(),
+  description: text("description"),
+  status: reviewReportStatusEnum("status").default('pending').notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("review_reports_review_reporter_unique").on(table.reviewId, table.reporterId),
+]);
+
+export const insertReviewReportSchema = createInsertSchema(reviewReports).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+});
+
+export type ReviewReport = typeof reviewReports.$inferSelect;
+export type InsertReviewReport = z.infer<typeof insertReviewReportSchema>;
+
 
 
 // Favorites

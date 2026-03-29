@@ -100,6 +100,8 @@ import {
   giftNotifications, GiftNotification, InsertGiftNotification,
   // Review Media
   reviewMedia, ReviewMedia, InsertReviewMedia,
+  // Review Reports
+  reviewReports, ReviewReport, InsertReviewReport,
   // Review Responses
   reviewResponses, ReviewResponse, InsertReviewResponse,
   // Admin Dashboard Tables
@@ -908,6 +910,16 @@ export interface IStorage {
   createReviewMedia(media: any): Promise<any>;
   deleteReviewMedia(id: number): Promise<void>;
   deleteReviewMediaByReview(reviewId: number): Promise<void>;
+
+  // Review Report methods
+  createReviewReport(report: InsertReviewReport): Promise<ReviewReport>;
+  getReviewReportByReviewAndUser(reviewId: number, reporterId: number): Promise<ReviewReport | undefined>;
+  getReviewReportCountByReview(reviewId: number): Promise<number>;
+  getPendingReviewReports(limit: number, offset: number): Promise<{ reports: any[]; total: number }>;
+  updateReviewReportStatus(id: number, status: 'pending' | 'dismissed' | 'actioned'): Promise<ReviewReport>;
+  dismissReviewReportsByReview(reviewId: number): Promise<void>;
+  getReviewReport(id: number): Promise<ReviewReport | undefined>;
+  getUserReportedReviewIds(userId: number, reviewIds: number[]): Promise<number[]>;
 
   // Order enhancements
   getOrdersByBusinessAndDateRange(businessId: number, startDate: Date, endDate: Date): Promise<any[]>;
@@ -9686,6 +9698,81 @@ export class DatabaseStorage {
 
   async deleteReviewMediaByReview(reviewId: number): Promise<void> {
     await db.delete(reviewMedia).where(eq(reviewMedia.reviewId, reviewId));
+  }
+
+  // Review Report methods
+  async createReviewReport(report: InsertReviewReport): Promise<ReviewReport> {
+    const [created] = await db.insert(reviewReports).values(report).returning();
+    return created;
+  }
+
+  async getReviewReportByReviewAndUser(reviewId: number, reporterId: number): Promise<ReviewReport | undefined> {
+    const [report] = await db.select().from(reviewReports)
+      .where(and(eq(reviewReports.reviewId, reviewId), eq(reviewReports.reporterId, reporterId)));
+    return report || undefined;
+  }
+
+  async getReviewReportCountByReview(reviewId: number): Promise<number> {
+    const [result] = await db.select({ count: count() }).from(reviewReports)
+      .where(and(eq(reviewReports.reviewId, reviewId), eq(reviewReports.status, 'pending')));
+    return result?.count || 0;
+  }
+
+  async getPendingReviewReports(limit: number, offset: number): Promise<{ reports: any[]; total: number }> {
+    const [totalResult] = await db.select({ count: count() }).from(reviewReports)
+      .where(eq(reviewReports.status, 'pending'));
+    const total = totalResult?.count || 0;
+
+    const reports = await db.select({
+      id: reviewReports.id,
+      reviewId: reviewReports.reviewId,
+      reporterId: reviewReports.reporterId,
+      reason: reviewReports.reason,
+      description: reviewReports.description,
+      status: reviewReports.status,
+      createdAt: reviewReports.createdAt,
+      reviewComment: reviews.comment,
+      reviewRating: reviews.rating,
+      reviewUserId: reviews.userId,
+      reviewBusinessId: reviews.businessId,
+      reporterUsername: users.username,
+      reporterFullName: users.fullName,
+    }).from(reviewReports)
+      .leftJoin(reviews, eq(reviewReports.reviewId, reviews.id))
+      .leftJoin(users, eq(reviewReports.reporterId, users.id))
+      .where(eq(reviewReports.status, 'pending'))
+      .orderBy(desc(reviewReports.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    return { reports, total };
+  }
+
+  async updateReviewReportStatus(id: number, status: 'pending' | 'dismissed' | 'actioned'): Promise<ReviewReport> {
+    const [updated] = await db.update(reviewReports)
+      .set({ status })
+      .where(eq(reviewReports.id, id))
+      .returning();
+    return updated;
+  }
+
+  async dismissReviewReportsByReview(reviewId: number): Promise<void> {
+    await db.update(reviewReports)
+      .set({ status: 'dismissed' })
+      .where(and(eq(reviewReports.reviewId, reviewId), eq(reviewReports.status, 'pending')));
+  }
+
+  async getReviewReport(id: number): Promise<ReviewReport | undefined> {
+    const [report] = await db.select().from(reviewReports).where(eq(reviewReports.id, id));
+    return report || undefined;
+  }
+
+  async getUserReportedReviewIds(userId: number, reviewIds: number[]): Promise<number[]> {
+    if (reviewIds.length === 0) return [];
+    const reports = await db.select({ reviewId: reviewReports.reviewId })
+      .from(reviewReports)
+      .where(and(eq(reviewReports.reporterId, userId), inArray(reviewReports.reviewId, reviewIds)));
+    return reports.map(r => r.reviewId);
   }
 
   // Order enhancements

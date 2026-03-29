@@ -72,6 +72,17 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
     enabled: businessType === 'RESTAURANT' || businessType === 'SERVICE'
   });
 
+  const reviewIds = reviews?.map(r => r.id) || [];
+  const { data: reportedData } = useQuery<{ reportedIds: number[] }>({
+    queryKey: ['/api/reviews/check-reported', ...reviewIds],
+    queryFn: async () => {
+      const res = await apiRequest('POST', '/api/reviews/check-reported', { reviewIds });
+      return res.json();
+    },
+    enabled: !!currentUserId && reviewIds.length > 0,
+  });
+  const reportedReviewIds = new Set(reportedData?.reportedIds || []);
+
   const createReviewMutation = useMutation({
     mutationFn: async (data: { rating: number; comment: string; media?: File[] }) => {
       const reviewRes = await apiRequest('POST', '/api/reviews', {
@@ -269,6 +280,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
                 onClick={() => setSelectedReview(review)}
                 showReplyButton={isBusinessOwner && !review.ownerResponse}
                 onReply={() => setReplyingToReview(review)}
+                isReported={reportedReviewIds.has(review.id)}
               />
             ))}
           </div>

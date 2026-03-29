@@ -6357,12 +6357,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Business not found" });
       }
 
+      const isOwner = req.isAuthenticated() && req.user && business.ownerId === req.user.id;
       const reviews = await storage.getReviewsByBusiness(businessId);
       
-      // Enhance reviews with user info and media
       const enhancedReviews = await Promise.all(reviews.map(async (review) => {
         const user = await storage.getUser(review.userId);
         const media = await storage.getReviewMedia(review.id);
+        const reportCount = isOwner ? await storage.getReviewReportCountByReview(review.id) : undefined;
         
         return {
           ...review,
@@ -6373,7 +6374,8 @@ The image must be print-ready and commercially polished. Do not include any spel
             profilePicture: user.profilePicture,
             initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
           } : null,
-          media
+          media,
+          ...(reportCount !== undefined ? { reportCount } : {}),
         };
       }));
 
@@ -6598,6 +6600,115 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error deleting review media', error, req);
       res.status(500).json({ message: "Failed to delete media" });
+    }
+  });
+
+  // Report a review
+  app.post("/api/reviews/:id/report", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const review = await storage.getReview(reviewId);
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      if (review.userId === req.user!.id) {
+        return res.status(400).json({ message: "You cannot report your own review" });
+      }
+
+      const { reason, description } = req.body;
+      const validReasons = ['spam', 'fake', 'inappropriate', 'harassment', 'other'];
+      if (!reason || !validReasons.includes(reason)) {
+        return res.status(400).json({ message: "Invalid reason. Must be one of: spam, fake, inappropriate, harassment, other" });
+      }
+
+      if (description && (typeof description !== 'string' || description.length > 500)) {
+        return res.status(400).json({ message: "Description must be a string of max 500 characters" });
+      }
+
+      const existing = await storage.getReviewReportByReviewAndUser(reviewId, req.user!.id);
+      if (existing) {
+        return res.status(409).json({ message: "You have already reported this review" });
+      }
+
+      const report = await storage.createReviewReport({
+        reviewId,
+        reporterId: req.user!.id,
+        reason,
+        description: description || null,
+      });
+
+      res.status(201).json(report);
+    } catch (error) {
+      logRouteError('Error reporting review', error, req);
+      res.status(500).json({ message: "Failed to report review" });
+    }
+  });
+
+  // Check if current user has reported specific reviews
+  app.post("/api/reviews/check-reported", authMiddleware, async (req, res) => {
+    try {
+      const { reviewIds } = req.body;
+      if (!Array.isArray(reviewIds) || reviewIds.length > 100 || !reviewIds.every((id: any) => typeof id === 'number')) {
+        return res.status(400).json({ message: "reviewIds must be an array of numbers (max 100)" });
+      }
+      const reportedIds = await storage.getUserReportedReviewIds(req.user!.id, reviewIds);
+      res.json({ reportedIds });
+    } catch (error) {
+      logRouteError('Error checking reported reviews', error, req);
+      res.status(500).json({ message: "Failed to check reported reviews" });
+    }
+  });
+
+  // Admin: Get pending review reports
+  app.get("/api/admin/review-reports", authMiddleware, async (req, res) => {
+    try {
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isAdmin) return res.status(403).json({ message: "Admin access required" });
+
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const data = await storage.getPendingReviewReports(limit, offset);
+      res.json(data);
+    } catch (error) {
+      logRouteError('Error fetching review reports', error, req);
+      res.status(500).json({ message: "Failed to fetch review reports" });
+    }
+  });
+
+  // Admin: Action a review report (dismiss or action/remove)
+  app.patch("/api/admin/review-reports/:id", authMiddleware, async (req, res) => {
+    try {
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isAdmin) return res.status(403).json({ message: "Admin access required" });
+
+      const reportId = parseInt(req.params.id);
+      if (isNaN(reportId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const report = await storage.getReviewReport(reportId);
+      if (!report) {
+        return res.status(404).json({ message: "Report not found" });
+      }
+
+      const { action } = req.body;
+      if (!action || !['dismiss', 'action'].includes(action)) {
+        return res.status(400).json({ message: "Action must be 'dismiss' or 'action'" });
+      }
+
+      if (action === 'dismiss') {
+        const updated = await storage.updateReviewReportStatus(reportId, 'dismissed');
+        res.json(updated);
+      } else {
+        await storage.updateReviewReportStatus(reportId, 'actioned');
+        await storage.dismissReviewReportsByReview(report.reviewId);
+        await storage.deleteReview(report.reviewId);
+        res.json({ success: true, message: "Review removed and report actioned" });
+      }
+    } catch (error) {
+      logRouteError('Error actioning review report', error, req);
+      res.status(500).json({ message: "Failed to action review report" });
     }
   });
 

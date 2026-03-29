@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, AlertTriangle, Users, ChevronLeft, ChevronRight, XCircle, AlertOctagon, Trash2, Ban, CheckCircle, Clock, History } from "lucide-react";
+import { Shield, AlertTriangle, Users, ChevronLeft, ChevronRight, XCircle, AlertOctagon, Trash2, Ban, CheckCircle, Clock, History, Flag, Star } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -52,6 +52,202 @@ const actionLabels: Record<string, { label: string; color: string }> = {
   remove_content: { label: "Content Removed", color: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300" },
   suspend: { label: "User Suspended", color: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" },
 };
+
+interface ReviewReport {
+  id: number;
+  reviewId: number;
+  reporterId: number;
+  reason: string;
+  description: string | null;
+  status: string;
+  createdAt: string;
+  reviewComment: string | null;
+  reviewRating: number | null;
+  reviewUserId: number | null;
+  reviewBusinessId: number | null;
+  reporterUsername: string | null;
+  reporterFullName: string | null;
+}
+
+const reasonLabels: Record<string, string> = {
+  spam: "Spam",
+  fake: "Fake Review",
+  inappropriate: "Inappropriate",
+  harassment: "Harassment",
+  other: "Other",
+};
+
+const reasonColors: Record<string, string> = {
+  spam: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  fake: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+  inappropriate: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  harassment: "bg-red-200 text-red-900 dark:bg-red-950 dark:text-red-200",
+  other: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+};
+
+function FlaggedReviewsSection() {
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  const { toast } = useToast();
+
+  const { data, isLoading } = useQuery<{ reports: ReviewReport[]; total: number }>({
+    queryKey: ['/api/admin/review-reports', page],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/review-reports?limit=${pageSize}&offset=${page * pageSize}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+  });
+
+  const actionMutation = useMutation({
+    mutationFn: async ({ reportId, action }: { reportId: number; action: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/review-reports/${reportId}`, { action });
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/review-reports'] });
+      const label = variables.action === 'dismiss' ? 'Report dismissed' : 'Review removed';
+      toast({ title: "Action Taken", description: label });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to perform action", variant: "destructive" });
+    },
+  });
+
+  if (isLoading) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+
+  const reports = data?.reports || [];
+  const total = data?.total || 0;
+  const totalPages = Math.ceil(total / pageSize);
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Flag className="h-5 w-5 text-destructive" />
+          Flagged Reviews
+          {total > 0 && (
+            <Badge variant="destructive" className="ml-1">
+              {total} pending
+            </Badge>
+          )}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ScrollArea className="max-h-[500px]">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Review</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Reported By</TableHead>
+                <TableHead>When</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    <div className="flex flex-col items-center gap-2">
+                      <CheckCircle className="h-8 w-8 text-green-500" />
+                      <p>No flagged reviews. All clear!</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                reports.map((report) => (
+                  <TableRow key={report.id}>
+                    <TableCell className="max-w-[250px]">
+                      <div className="space-y-1">
+                        {report.reviewRating && (
+                          <div className="flex items-center gap-0.5">
+                            {Array.from({ length: 5 }, (_, i) => (
+                              <Star
+                                key={i}
+                                className={`h-3 w-3 ${i < report.reviewRating! ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <p className="text-xs text-muted-foreground truncate" title={report.reviewComment || ''}>
+                          {report.reviewComment || '(no comment)'}
+                        </p>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <Badge className={`text-[10px] ${reasonColors[report.reason] || 'bg-gray-100 text-gray-800'}`}>
+                          {reasonLabels[report.reason] || report.reason}
+                        </Badge>
+                        {report.description && (
+                          <p className="text-[10px] text-muted-foreground max-w-[150px] truncate" title={report.description}>
+                            {report.description}
+                          </p>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {report.reporterFullName || report.reporterUsername || 'Unknown'}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {report.createdAt ? formatDistanceToNow(new Date(report.createdAt), { addSuffix: true }) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                          title="Dismiss report"
+                          disabled={actionMutation.isPending}
+                          onClick={() => actionMutation.mutate({ reportId: report.id, action: 'dismiss' })}
+                        >
+                          <XCircle className="h-3.5 w-3.5 mr-1" />
+                          Dismiss
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                          title="Remove the reported review"
+                          disabled={actionMutation.isPending}
+                          onClick={() => actionMutation.mutate({ reportId: report.id, action: 'action' })}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" />
+                          Remove Review
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between mt-4 pt-4 border-t">
+            <p className="text-sm text-muted-foreground">
+              Page {page + 1} of {totalPages} ({total} total)
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export function ContentModerationTab() {
   const [activeTab, setActiveTab] = useState("pending");
@@ -464,6 +660,8 @@ export function ContentModerationTab() {
           </Card>
         </div>
       </div>
+
+      <FlaggedReviewsSection />
     </div>
   );
 }
