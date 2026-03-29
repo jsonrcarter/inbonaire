@@ -18702,8 +18702,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      // Verify ownership
-      if (business.ownerId !== userId) {
+      const isOwner = business.ownerId === userId;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId!);
+      const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isOwner && !hasBusinessAccount && !isAdmin) {
         return res.status(403).json({ error: 'Not authorized to access this business' });
       }
 
@@ -18724,12 +18727,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       const { isOnVacation } = req.body;
       const userId = req.user?.id;
 
-      // Verify ownership
       const existingBusiness = await storage.getBusiness(parseInt(businessId));
       if (!existingBusiness) {
         return res.status(404).json({ error: 'Business not found' });
       }
-      if (existingBusiness.ownerId !== userId) {
+      const isOwner = existingBusiness.ownerId === userId;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId!);
+      const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isOwner && !hasBusinessAccount && !isAdmin) {
         return res.status(403).json({ error: 'Not authorized to modify this business' });
       }
 

@@ -2168,7 +2168,7 @@ export function VacationModeControl({ businessId }: { businessId?: number }) {
   const { data: vacationData, isLoading: isLoadingStatus } = useQuery({
     queryKey: ['/api/business', businessId, 'vacation'],
     queryFn: async () => {
-      const res = await fetch(`/api/business/${businessId}/vacation`);
+      const res = await fetch(`/api/business/${businessId}/vacation`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch vacation status');
       return res.json();
     },
