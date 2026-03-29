@@ -269,7 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
       
-      const messages = (business as any).quickMessages || [];
+      const messages = business.quickMessages || [];
       
       res.json(messages);
     } catch (error) {
@@ -481,7 +481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid message format", errors: validated.error.flatten() });
       }
       
-      await storage.updateBusiness(businessId, { quickMessages: validated.data } as any);
+      await storage.updateBusiness(businessId, { quickMessages: validated.data });
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to update quick messages" });
@@ -906,7 +906,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const contactInfo = {
         name: user.fullName || user.username,
         email: user.email,
-        phone: (user as any).phoneNumber || (user as any).phone || "",
+        phone: user.phoneNumber || "",
       };
 
       res.json(contactInfo);
@@ -1045,10 +1045,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         profileNumber: user.profileNumber,
         fullName: user.fullName || user.username,
         email: user.email,
-        phone: (user as any).phone || null,
+        phone: user.phoneNumber || null,
         profilePicture: user.profilePicture,
         totalOrders: completedOrdersCount,
-        loyaltyPoints: (user as any).loyaltyPoints || 0,
+        loyaltyPoints: 0,
         isTopClient,
         lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
       };
@@ -1153,10 +1153,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         profileNumber: user.profileNumber,
         fullName: user.fullName || user.username,
         email: user.email,
-        phone: (user as any).phone || null,
+        phone: user.phoneNumber || null,
         profilePicture: user.profilePicture,
         totalOrders: completedOrdersCount,
-        loyaltyPoints: (user as any).loyaltyPoints || 0,
+        loyaltyPoints: 0,
         isTopClient,
         lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
       };
@@ -17143,11 +17143,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       const user = await storage.getUser(req.user!.id);
       if (!user) return res.status(404).json({ error: 'User not found' });
 
-      if ((user as any).verificationCode !== verificationCode) {
+      const storedData = verificationCodes.get(req.user!.id);
+      if (!storedData || storedData.code !== verificationCode || storedData.action !== 'reset_business_pin') {
         return res.status(400).json({ error: 'Invalid verification code' });
       }
+      if (storedData.expires < new Date()) {
+        verificationCodes.delete(req.user!.id);
+        return res.status(400).json({ error: 'Verification code expired' });
+      }
+      verificationCodes.delete(req.user!.id);
 
-      await storage.updateBusiness(businessId, { businessPin: newPin } as any);
+      await storage.updateBusiness(businessId, { managerOverridePin: newPin });
       res.json({ success: true, message: 'Business PIN reset successfully' });
     } catch (error) {
       logRouteError('Error resetting business PIN', error, req);
@@ -18591,7 +18597,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       res.json({
-        isOnVacation: !(business as any).isActive,
+        isOnVacation: !business.isActive,
         businessId: business.id,
         businessName: business.name
       });
@@ -18618,11 +18624,11 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const business = await storage.updateBusiness(parseInt(businessId), {
         isActive: !isOnVacation
-      } as any);
+      });
 
       res.json({
         success: true,
-        isOnVacation: !(business as any).isActive,
+        isOnVacation: !business.isActive,
         businessId: business.id
       });
     } catch (error: any) {
@@ -18945,7 +18951,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           fullName: user.fullName,
           role: user.role,
           profileNumber: user.profileNumber,
-          phone: (user as any).phone,
+          phone: user.phoneNumber,
           walletBalance: user.walletBalance,
           createdAt: user.createdAt,
           emailVerified: user.emailVerified

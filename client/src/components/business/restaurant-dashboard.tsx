@@ -327,7 +327,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     }
     setIsResetingPin(true);
     try {
-      await apiRequest("POST", `/api/business/${business.id}/reset-pin`, { code: verificationCode, newPin });
+      await apiRequest("POST", `/api/business/${business.id}/reset-pin`, { verificationCode, newPin });
       setIsResetPinDialogOpen(false);
       setResetPinStep('request');
       setVerificationCode("");

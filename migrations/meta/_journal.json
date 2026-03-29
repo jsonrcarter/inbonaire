@@ -43,6 +43,13 @@
       "when": 1774740995556,
       "tag": "0005_fine_xorn",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1774747862414,
+      "tag": "0006_business_vacation_quickmessages",
+      "breakpoints": true
     }
   ]
 }

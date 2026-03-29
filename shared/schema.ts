@@ -306,6 +306,12 @@ export const businesses = pgTable("businesses", {
   // Rental access payment
   rentalAccessPaid: boolean("rental_access_paid").default(false),
   rentalAccessPaidAt: timestamp("rental_access_paid_at"),
+
+  // Vacation mode (isActive=false means on vacation)
+  isActive: boolean("is_active").default(true),
+
+  // Quick messages for customer communication
+  quickMessages: json("quick_messages"),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
