@@ -82,26 +82,36 @@ interface EventsPOSProps {
 
 interface Event {
   id: number;
-  name: string;
-  description: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  location: string;
-  capacity: number;
-  ticketsSold: number;
-  ticketPrice: number;
-  vipPrice?: number;
-  status: 'draft' | 'published' | 'sold_out' | 'cancelled' | 'completed';
-  imageUrl?: string;
-  category: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  location: string | null;
+  startDate: string;
+  endDate: string | null;
+  category: string | null;
+  organizer: string | null;
+  ticketLink: string | null;
+  price: string | null;
+  ticketsAvailable: boolean | null;
+  businessId: number | null;
+  createdBy: number | null;
+  status: string | null;
+  refundsEnabled: boolean | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-interface TicketType {
-  id: string;
-  name: string;
-  price: number;
-  available: number;
+interface EventTicketTypeData {
+  id: number;
+  eventId: number;
+  ticketType: string;
+  price: string;
+  totalAvailable: number;
+  soldCount: number | null;
+  maxPerUser: number | null;
+  description: string | null;
+  availableTickets: number;
+  isSoldOut: boolean;
 }
 
 interface CartItem {
@@ -186,7 +196,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       toast({ title: t('pos.eventCreatedSuccessfully', 'Event created successfully!') });
       setShowCreateEventDialog(false);
       setEventForm({
-        name: "",
+        title: "",
         description: "",
         date: "",
         startTime: "",
@@ -197,7 +207,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         vipPrice: "",
         category: "party"
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/events`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/events/business/${business?.id}`] });
     },
     onError: (error: Error) => {
       toast({ title: t('pos.createEventError', 'Failed to create event'), description: error.message, variant: "destructive" });
@@ -205,17 +215,24 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   });
 
   const handleCreateEvent = () => {
-    if (!eventForm.name || !eventForm.date || !eventForm.startTime || !eventForm.ticketPrice) {
+    if (!eventForm.title || !eventForm.date || !eventForm.startTime || !eventForm.ticketPrice) {
       toast({ title: t('pos.missingInformation', 'Missing Information'), description: t('pos.fillRequiredFieldsEvent', 'Please fill in all required fields (Name, Date, Start Time, Price)'), variant: "destructive" });
       return;
     }
 
+    const startDate = new Date(`${eventForm.date}T${eventForm.startTime}`);
+    const endDate = eventForm.endTime ? new Date(`${eventForm.date}T${eventForm.endTime}`) : null;
+
     createEventMutation.mutate({
-      ...eventForm,
+      title: eventForm.title,
+      description: eventForm.description || null,
+      location: eventForm.location || null,
+      startDate: startDate.toISOString(),
+      endDate: endDate?.toISOString() || null,
+      category: eventForm.category,
+      price: eventForm.ticketPrice || "0",
       businessId: business.id,
-      capacity: parseInt(eventForm.capacity) || 0,
-      ticketPrice: parseFloat(eventForm.ticketPrice) || 0,
-      vipPrice: eventForm.vipPrice ? parseFloat(eventForm.vipPrice) : null,
+      createdBy: business.ownerId,
       status: 'published'
     });
   };
@@ -231,7 +248,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   
   const [showCreateEventDialog, setShowCreateEventDialog] = useState(false);
   const [eventForm, setEventForm] = useState({
-    name: "",
+    title: "",
     description: "",
     date: "",
     startTime: "",
@@ -254,9 +271,95 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const [lastScannedTicket, setLastScannedTicket] = useState<ScannedTicket | null>(null);
 
   const { data: events = [] } = useQuery<Event[]>({
-    queryKey: [`/api/business/${business?.id}/events`],
+    queryKey: [`/api/events/business/${business?.id}`],
     enabled: !!business?.id
   });
+
+  const [ticketTypesMap, setTicketTypesMap] = useState<Record<number, EventTicketTypeData[]>>({});
+
+  const { data: allTicketTypes } = useQuery<EventTicketTypeData[]>({
+    queryKey: ['/api/events/ticket-types-batch', events.map(e => e.id).join(',')],
+    queryFn: async () => {
+      if (events.length === 0) return [];
+      const results: EventTicketTypeData[] = [];
+      for (const event of events) {
+        try {
+          const res = await fetch(`/api/events/${event.id}/ticket-types`);
+          if (res.ok) {
+            const types = await res.json();
+            results.push(...types);
+          }
+        } catch {}
+      }
+      return results;
+    },
+    enabled: events.length > 0
+  });
+
+  React.useEffect(() => {
+    if (allTicketTypes) {
+      const map: Record<number, EventTicketTypeData[]> = {};
+      for (const tt of allTicketTypes) {
+        if (!map[tt.eventId]) map[tt.eventId] = [];
+        map[tt.eventId].push(tt);
+      }
+      setTicketTypesMap(map);
+    }
+  }, [allTicketTypes]);
+
+  const getEventTicketPrice = (event: Event): number => {
+    const types = ticketTypesMap[event.id];
+    if (types && types.length > 0) {
+      const general = types.find(t => t.ticketType === 'GENERAL') || types[0];
+      return parseFloat(general.price) || 0;
+    }
+    return parseFloat(event.price || '0');
+  };
+
+  const getEventVipPrice = (event: Event): number | null => {
+    const types = ticketTypesMap[event.id];
+    if (types) {
+      const vip = types.find(t => t.ticketType === 'VIP');
+      if (vip) return parseFloat(vip.price) || 0;
+    }
+    return null;
+  };
+
+  const getEventCapacity = (event: Event): number => {
+    const types = ticketTypesMap[event.id];
+    if (types && types.length > 0) {
+      return types.reduce((sum, t) => sum + t.totalAvailable, 0);
+    }
+    return 0;
+  };
+
+  const getEventTicketsSold = (event: Event): number => {
+    const types = ticketTypesMap[event.id];
+    if (types && types.length > 0) {
+      return types.reduce((sum, t) => sum + (t.soldCount || 0), 0);
+    }
+    return 0;
+  };
+
+  const getEventAvailable = (event: Event): number => {
+    return getEventCapacity(event) - getEventTicketsSold(event);
+  };
+
+  const formatEventDate = (dateStr: string): string => {
+    try {
+      return new Date(dateStr).toLocaleDateString();
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const formatEventTime = (dateStr: string): string => {
+    try {
+      return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  };
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
@@ -283,21 +386,21 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   const filteredEvents = useMemo(() => {
     return events.filter(event => {
-      const matchesSearch = event.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           event.description.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = (event.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           (event.description || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = selectedCategory === 'all' || event.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });
   }, [events, searchTerm, selectedCategory]);
 
-  const publishedEvents = filteredEvents.filter(e => e.status === 'published' || e.status === 'sold_out');
+  const publishedEvents = filteredEvents.filter(e => e.status === 'published' || e.status === 'active' || e.status === 'sold_out');
 
   const openTicketDialog = (event: Event) => {
     if (event.status === 'sold_out') {
       toast({ title: t('pos.eventSoldOut', 'This event is sold out'), variant: "destructive" });
       return;
     }
-    if (event.status !== 'published') {
+    if (event.status !== 'published' && event.status !== 'active') {
       toast({ title: t('pos.eventNotAvailable', 'This event is not available for sale'), variant: "destructive" });
       return;
     }
@@ -311,12 +414,18 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     if (!selectedEvent) return;
 
     const quantity = parseInt(ticketQuantity) || 1;
-    const price = selectedTicketType === 'vip' && selectedEvent.vipPrice 
-      ? selectedEvent.vipPrice 
-      : selectedEvent.ticketPrice;
+    const vipPrice = getEventVipPrice(selectedEvent);
+    const price = selectedTicketType === 'vip' && vipPrice !== null
+      ? vipPrice
+      : getEventTicketPrice(selectedEvent);
 
-    const available = selectedEvent.capacity - selectedEvent.ticketsSold;
-    if (quantity > available) {
+    const capacity = getEventCapacity(selectedEvent);
+    const available = getEventAvailable(selectedEvent);
+    if (capacity > 0 && available <= 0) {
+      toast({ title: t('pos.eventSoldOut', 'This event is sold out'), variant: "destructive" });
+      return;
+    }
+    if (capacity > 0 && quantity > available) {
       toast({ title: `${t('pos.only', 'Only')} ${available} ${t('pos.ticketsAvailable', 'tickets available')}`, variant: "destructive" });
       return;
     }
@@ -332,7 +441,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     } else {
       setCart(prev => [...prev, {
         eventId: selectedEvent.id,
-        eventName: selectedEvent.name,
+        eventName: selectedEvent.title,
         ticketType: selectedTicketType,
         price,
         quantity
@@ -340,7 +449,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     }
 
     setShowEventDialog(false);
-    toast({ title: `${t('pos.added', 'Added')} ${quantity} ${selectedTicketType} ${t('pos.ticketsFor', 'ticket(s) for')} ${selectedEvent.name}` });
+    toast({ title: `${t('pos.added', 'Added')} ${quantity} ${selectedTicketType} ${t('pos.ticketsFor', 'ticket(s) for')} ${selectedEvent.title}` });
   };
 
   const updateQuantity = (index: number, delta: number) => {
@@ -503,7 +612,8 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'published': return 'bg-green-100 text-green-800';
+      case 'published':
+      case 'active': return 'bg-green-100 text-green-800';
       case 'sold_out': return 'bg-red-100 text-red-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
       case 'cancelled': return 'bg-red-100 text-red-800';
@@ -521,9 +631,9 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     }
   };
 
-  const totalRevenue = events.reduce((sum, e) => sum + (e.ticketsSold * e.ticketPrice), 0);
-  const totalTicketsSold = events.reduce((sum, e) => sum + e.ticketsSold, 0);
-  const totalCapacity = events.reduce((sum, e) => sum + e.capacity, 0);
+  const totalRevenue = events.reduce((sum, e) => sum + (getEventTicketsSold(e) * getEventTicketPrice(e)), 0);
+  const totalTicketsSold = events.reduce((sum, e) => sum + getEventTicketsSold(e), 0);
+  const totalCapacity = events.reduce((sum, e) => sum + getEventCapacity(e), 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -674,32 +784,34 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                             }`}
                           >
                             <div className="flex items-start justify-between mb-2">
-                              <Badge className={getStatusColor(event.status)}>{event.status}</Badge>
-                              <Badge variant="outline">{event.category}</Badge>
+                              <Badge className={getStatusColor(event.status || 'draft')}>{event.status || 'draft'}</Badge>
+                              {event.category && <Badge variant="outline">{event.category}</Badge>}
                             </div>
-                            <p className="font-medium">{event.name}</p>
-                            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{event.description}</p>
+                            <p className="font-medium">{event.title}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{event.description || ''}</p>
                             <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
                               <Calendar className="h-3 w-3" />
-                              <span>{event.date}</span>
+                              <span>{formatEventDate(event.startDate)}</span>
                               <Clock className="h-3 w-3 ml-2" />
-                              <span>{event.startTime}</span>
+                              <span>{formatEventTime(event.startDate)}</span>
                             </div>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-                              <MapPin className="h-3 w-3" />
-                              <span>{event.location}</span>
-                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                                <MapPin className="h-3 w-3" />
+                                <span>{event.location}</span>
+                              </div>
+                            )}
                             <div className="flex items-center justify-between mt-2">
                               <div>
-                                <p className="font-semibold text-primary">${event.ticketPrice}</p>
-                                {event.vipPrice && (
-                                  <p className="text-xs text-muted-foreground">VIP: ${event.vipPrice}</p>
+                                <p className="font-semibold text-primary">${getEventTicketPrice(event).toFixed(2)}</p>
+                                {getEventVipPrice(event) !== null && (
+                                  <p className="text-xs text-muted-foreground">VIP: ${getEventVipPrice(event)!.toFixed(2)}</p>
                                 )}
                               </div>
                               <div className="text-right">
                                 <p className="text-xs text-muted-foreground">
                                   <Users className="h-3 w-3 inline mr-1" />
-                                  {event.ticketsSold}/{event.capacity}
+                                  {getEventTicketsSold(event)}/{getEventCapacity(event)}
                                 </p>
                               </div>
                             </div>
@@ -834,7 +946,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
               <Card key={event.id}>
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between">
-                    <Badge className={getStatusColor(event.status)}>{event.status}</Badge>
+                    <Badge className={getStatusColor(event.status || 'draft')}>{event.status || 'draft'}</Badge>
                     <div className="flex gap-1">
                       <Button 
                         variant="ghost" 
@@ -853,17 +965,22 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                         size="icon" 
                         className="h-7 w-7"
                         onClick={() => {
+                          const dateObj = new Date(event.startDate);
+                          const dateStr = dateObj.toISOString().split('T')[0];
+                          const startTimeStr = dateObj.toTimeString().slice(0, 5);
+                          const endTimeStr = event.endDate ? new Date(event.endDate).toTimeString().slice(0, 5) : '';
+                          const vipPrice = getEventVipPrice(event);
                           setEventForm({
-                            name: event.name,
-                            description: event.description,
-                            date: event.date,
-                            startTime: event.startTime,
-                            endTime: event.endTime,
-                            location: event.location,
-                            capacity: String(event.capacity),
-                            ticketPrice: String(event.ticketPrice),
-                            vipPrice: event.vipPrice ? String(event.vipPrice) : "",
-                            category: event.category
+                            title: event.title,
+                            description: event.description || '',
+                            date: dateStr,
+                            startTime: startTimeStr,
+                            endTime: endTimeStr,
+                            location: event.location || '',
+                            capacity: String(getEventCapacity(event)),
+                            ticketPrice: String(getEventTicketPrice(event)),
+                            vipPrice: vipPrice !== null ? String(vipPrice) : "",
+                            category: event.category || 'party'
                           });
                           setSelectedEvent(event);
                           setShowCreateEventDialog(true);
@@ -874,27 +991,29 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                       </Button>
                     </div>
                   </div>
-                  <CardTitle className="text-lg">{event.name}</CardTitle>
-                  <CardDescription>{event.description}</CardDescription>
+                  <CardTitle className="text-lg">{event.title}</CardTitle>
+                  <CardDescription>{event.description || ''}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-4 w-4" />
-                    <span>{event.date}</span>
+                    <span>{formatEventDate(event.startDate)}</span>
                     <Clock className="h-4 w-4 ml-2" />
-                    <span>{event.startTime} - {event.endTime}</span>
+                    <span>{formatEventTime(event.startDate)}{event.endDate ? ` - ${formatEventTime(event.endDate)}` : ''}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4" />
-                    <span>{event.location}</span>
-                  </div>
+                  {event.location && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <MapPin className="h-4 w-4" />
+                      <span>{event.location}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between pt-2 border-t">
                     <div>
-                      <p className="font-semibold">${event.ticketPrice}</p>
-                      {event.vipPrice && <p className="text-xs text-muted-foreground">{t('pos.vip', 'VIP')}: ${event.vipPrice}</p>}
+                      <p className="font-semibold">${getEventTicketPrice(event).toFixed(2)}</p>
+                      {getEventVipPrice(event) !== null && <p className="text-xs text-muted-foreground">{t('pos.vip', 'VIP')}: ${getEventVipPrice(event)!.toFixed(2)}</p>}
                     </div>
                     <div className="text-right">
-                      <p className="font-semibold">{event.ticketsSold}/{event.capacity}</p>
+                      <p className="font-semibold">{getEventTicketsSold(event)}/{getEventCapacity(event)}</p>
                       <p className="text-xs text-muted-foreground">{t('pos.ticketsSold', 'tickets sold')}</p>
                     </div>
                   </div>
@@ -1055,30 +1174,35 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {events.map(event => (
-                  <div key={event.id} className="flex items-center gap-4">
-                    <div className="flex-1">
-                      <p className="font-medium">{event.name}</p>
-                      <p className="text-xs text-muted-foreground">{event.date}</p>
-                    </div>
-                    <div className="w-40">
-                      <div className="flex items-center justify-between text-sm mb-1">
-                        <span>{event.ticketsSold}/{event.capacity}</span>
-                        <span>{Math.round((event.ticketsSold / event.capacity) * 100)}%</span>
+                {events.map(event => {
+                  const sold = getEventTicketsSold(event);
+                  const cap = getEventCapacity(event);
+                  const pct = cap > 0 ? Math.round((sold / cap) * 100) : 0;
+                  return (
+                    <div key={event.id} className="flex items-center gap-4">
+                      <div className="flex-1">
+                        <p className="font-medium">{event.title}</p>
+                        <p className="text-xs text-muted-foreground">{formatEventDate(event.startDate)}</p>
                       </div>
-                      <div className="h-2 bg-muted rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-primary rounded-full"
-                          style={{ width: `${(event.ticketsSold / event.capacity) * 100}%` }}
-                        />
+                      <div className="w-40">
+                        <div className="flex items-center justify-between text-sm mb-1">
+                          <span>{sold}/{cap}</span>
+                          <span>{pct}%</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-primary rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="text-right w-24">
+                        <p className="font-semibold">${(sold * getEventTicketPrice(event)).toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground">{t('pos.revenueLabel', 'revenue')}</p>
                       </div>
                     </div>
-                    <div className="text-right w-24">
-                      <p className="font-semibold">${event.ticketsSold * event.ticketPrice}</p>
-                      <p className="text-xs text-muted-foreground">{t('pos.revenueLabel', 'revenue')}</p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
@@ -1088,9 +1212,9 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       <Dialog open={showEventDialog} onOpenChange={setShowEventDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{selectedEvent?.name}</DialogTitle>
+            <DialogTitle>{selectedEvent?.title}</DialogTitle>
             <DialogDescription>
-              {selectedEvent?.date} at {selectedEvent?.startTime} - {selectedEvent?.location}
+              {selectedEvent ? formatEventDate(selectedEvent.startDate) : ''} at {selectedEvent ? formatEventTime(selectedEvent.startDate) : ''} - {selectedEvent?.location || ''}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -1104,9 +1228,9 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   }`}
                 >
                   <p className="font-medium">{t('pos.standard', 'Standard')}</p>
-                  <p className="text-lg font-bold text-primary">${selectedEvent?.ticketPrice}</p>
+                  <p className="text-lg font-bold text-primary">${selectedEvent ? getEventTicketPrice(selectedEvent).toFixed(2) : '0.00'}</p>
                 </button>
-                {selectedEvent?.vipPrice && (
+                {selectedEvent && getEventVipPrice(selectedEvent) !== null && (
                   <button
                     onClick={() => setSelectedTicketType("vip")}
                     className={`p-4 border rounded-lg text-center transition-colors ${
@@ -1114,7 +1238,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     }`}
                   >
                     <p className="font-medium">{t('pos.vip', 'VIP')}</p>
-                    <p className="text-lg font-bold text-primary">${selectedEvent.vipPrice}</p>
+                    <p className="text-lg font-bold text-primary">${getEventVipPrice(selectedEvent)!.toFixed(2)}</p>
                   </button>
                 )}
               </div>
@@ -1134,14 +1258,14 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
             </div>
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>{t('pos.availableLabel', 'Available:')}</span>
-              <span>{selectedEvent ? selectedEvent.capacity - selectedEvent.ticketsSold : 0} {t('pos.tickets', 'tickets')}</span>
+              <span>{selectedEvent ? getEventAvailable(selectedEvent) : 0} {t('pos.tickets', 'tickets')}</span>
             </div>
             <div className="p-3 bg-muted rounded-lg">
               <p className="text-sm">
                 {t('pos.total', 'Total')}: <span className="font-bold text-lg">
                   ${((parseInt(ticketQuantity) || 1) * (selectedTicketType === 'vip' 
-                    ? (selectedEvent?.vipPrice || 0) 
-                    : (selectedEvent?.ticketPrice || 0))).toFixed(2)}
+                    ? (selectedEvent ? getEventVipPrice(selectedEvent) || 0 : 0)
+                    : (selectedEvent ? getEventTicketPrice(selectedEvent) : 0))).toFixed(2)}
                 </span>
               </p>
             </div>
@@ -1167,8 +1291,8 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
             <div className="space-y-2">
               <Label>{t('pos.eventName', 'Event Name')}</Label>
               <Input
-                value={eventForm.name}
-                onChange={(e) => setEventForm(prev => ({ ...prev, name: e.target.value }))}
+                value={eventForm.title}
+                onChange={(e) => setEventForm(prev => ({ ...prev, title: e.target.value }))}
                 placeholder={t('pos.eventNamePlaceholder', 'Event name')}
               />
             </div>
