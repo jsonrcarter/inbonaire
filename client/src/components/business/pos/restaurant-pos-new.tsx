@@ -1397,7 +1397,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
         {/* Order Section */}
         <div className="space-y-4">
-          <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px)]">
+          <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px-var(--bottom-nav-height))]">
             <div className="p-4 border-b">
               <h3 className="font-semibold">{t('pos.currentOrder', 'Current Order')}</h3>
               <p className="text-sm text-muted-foreground">

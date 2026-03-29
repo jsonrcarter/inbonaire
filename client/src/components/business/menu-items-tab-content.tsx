@@ -1351,7 +1351,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       </Card>
 
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-modal-safe overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('business.menu.addMenuItem', 'Add Menu Item')}</DialogTitle>
             <DialogDescription>{t('business.menu.createNewItem', 'Create a new item for your menu')}</DialogDescription>
@@ -1361,7 +1361,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       </Dialog>
 
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-modal-safe overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('business.menu.editMenuItem', 'Edit Menu Item')}</DialogTitle>
             <DialogDescription>{t('business.menu.update', 'Update')} "{selectedItem?.name}"</DialogDescription>

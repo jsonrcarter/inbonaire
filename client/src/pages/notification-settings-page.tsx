@@ -34,7 +34,7 @@ export default function NotificationSettingsPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-64px)] bg-background pt-14 pb-20">
+    <div className="flex flex-col min-h-[calc(100vh-64px)] bg-background pt-14 pb-nav-safe">
       <AppHeader title={t('navigation.settings')} showBackButton />
       <main className="flex-1 container max-w-lg mx-auto px-4 py-6">
         <div className="flex items-center mb-4">

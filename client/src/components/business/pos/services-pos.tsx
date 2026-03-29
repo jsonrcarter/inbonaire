@@ -607,7 +607,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
         <TabsContent value="shop" className="mt-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2">
-              <Card className="h-[calc(100vh-300px)] min-h-[400px]">
+              <Card className="h-[calc(100vh-300px-var(--bottom-nav-height))] min-h-[400px]">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2">
                     <ShoppingBag className="h-5 w-5" />
@@ -764,7 +764,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
             </div>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-500px)] min-h-[400px]">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-500px-var(--bottom-nav-height))] min-h-[400px]">
             <div className="lg:col-span-2 flex flex-col">
               <Card className="flex-1 flex flex-col">
                 <CardHeader className="pb-2">

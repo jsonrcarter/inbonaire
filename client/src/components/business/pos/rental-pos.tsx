@@ -438,7 +438,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-350px)] min-h-[500px]">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-350px-var(--bottom-nav-height))] min-h-[500px]">
         <div className="lg:col-span-2 flex flex-col">
           <Card className="flex-1 flex flex-col">
             <CardHeader className="pb-2">

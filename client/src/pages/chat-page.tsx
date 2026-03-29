@@ -813,7 +813,7 @@ export default function ChatPage() {
 
   // ─── ROOT LAYOUT ──────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-col bg-background" style={{ height: 'calc(100dvh - 60px - var(--bottom-nav-height, 4rem))' }}>
+    <div className="flex flex-col bg-background pb-nav-safe" style={{ height: 'calc(100dvh - 60px - var(--bottom-nav-height, 4rem))' }}>
       {/* Connection Banner */}
       {(connectionStatus === 'disconnected' || connectionStatus === 'error') && (
         <div className="flex items-center justify-center gap-2 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-xs py-2 px-4 border-b border-amber-200 dark:border-amber-800">

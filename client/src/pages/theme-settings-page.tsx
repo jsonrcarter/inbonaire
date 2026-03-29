@@ -66,7 +66,7 @@ export default function ThemeSettingsPage() {
       isDarkMode ? "bg-background text-white" : "bg-background text-foreground")}>
       <AppHeader title={t('settings.themeSettings')} showBackButton />
       
-      <main className="container mx-auto px-4 pb-20 pt-4">
+      <main className="container mx-auto px-4 pb-nav-safe pt-4">
         <div className="mb-4">
           <CustomBreadcrumbs
             items={[

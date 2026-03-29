@@ -982,8 +982,8 @@ export default function SupportDashboardPage() {
   const recentTickets = [...tickets].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="flex h-screen">
+    <div className="min-h-screen bg-background pb-nav-safe">
+      <div className="flex h-[calc(100vh-var(--bottom-nav-height))]">
         <div className="w-80 border-r flex flex-col bg-card">
           <div className="p-4 border-b">
             <div className="flex items-center justify-between mb-4">

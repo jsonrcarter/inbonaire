@@ -569,7 +569,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-modal-safe overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingEvent ? "Edit Event" : "Create Event"}

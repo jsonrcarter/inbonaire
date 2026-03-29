@@ -194,34 +194,34 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 md:grid-cols-7 h-auto p-1 gap-1 bg-muted/50">
-          <TabsTrigger value="overview" className="flex items-center gap-2 py-2">
+        <TabsList className="flex w-full overflow-x-auto h-auto p-1 gap-1 bg-muted/50">
+          <TabsTrigger value="overview" className="flex items-center gap-2 py-2 shrink-0">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden md:inline">Overview</span>
           </TabsTrigger>
-          <TabsTrigger value="special-offers" className="flex items-center gap-2 py-2">
+          <TabsTrigger value="special-offers" className="flex items-center gap-2 py-2 shrink-0">
             <Tag className="h-4 w-4" />
             <span className="hidden md:inline">Special Offers</span>
           </TabsTrigger>
-          <TabsTrigger value="promo-codes" className="flex items-center gap-2 py-2">
+          <TabsTrigger value="promo-codes" className="flex items-center gap-2 py-2 shrink-0">
             <TicketPercent className="h-4 w-4" />
             <span className="hidden md:inline">Promo Codes</span>
           </TabsTrigger>
           {businessType === "RESTAURANT" && (
-            <TabsTrigger value="happy-hours" className="flex items-center gap-2 py-2">
+            <TabsTrigger value="happy-hours" className="flex items-center gap-2 py-2 shrink-0">
               <Beer className="h-4 w-4" />
               <span className="hidden md:inline">Happy Hours</span>
             </TabsTrigger>
           )}
-          <TabsTrigger value="promotional-banners" className="flex items-center gap-2 py-2">
+          <TabsTrigger value="promotional-banners" className="flex items-center gap-2 py-2 shrink-0">
             <Megaphone className="h-4 w-4" />
             <span className="hidden md:inline">Promo Banners</span>
           </TabsTrigger>
-          <TabsTrigger value="challenges" className="flex items-center gap-2 py-2">
+          <TabsTrigger value="challenges" className="flex items-center gap-2 py-2 shrink-0">
             <Trophy className="h-4 w-4" />
             <span className="hidden md:inline">Challenges</span>
           </TabsTrigger>
-          <TabsTrigger value="poster-maker" className="flex items-center gap-2 py-2 text-violet-600">
+          <TabsTrigger value="poster-maker" className="flex items-center gap-2 py-2 shrink-0 text-violet-600">
             <Sparkles className="h-4 w-4" />
             <span className="hidden md:inline">Poster Maker</span>
           </TabsTrigger>

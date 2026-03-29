@@ -39,7 +39,7 @@ export default function LocationSettingsPage() {
         showBackButton={true}
       />
 
-      <div className="container px-4 pb-20">
+      <div className="container px-4 pb-nav-safe">
         <div className="max-w-2xl mx-auto space-y-6 mt-6">
 
           {/* Current Location Card */}

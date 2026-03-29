@@ -453,10 +453,10 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-nav-safe">
       <AppHeader showSearch={false} showBackButton={true} title={t('common.search')} />
 
-      <div className="container mx-auto px-4 pb-20">
+      <div className="container mx-auto px-4">
         <div className="my-4 relative max-w-xs mx-auto">
           <Input
             ref={inputRef}

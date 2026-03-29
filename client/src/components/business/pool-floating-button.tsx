@@ -56,7 +56,8 @@ export function PoolFloatingButton({ businessId, onAddItems }: PoolFloatingButto
       <>
         <Button
           onClick={() => setIsMinimized(false)}
-          className="fixed bottom-20 right-4 z-30 h-12 w-12 rounded-full shadow-lg bg-green-600 hover:bg-green-700"
+          className="fixed right-4 z-30 h-12 w-12 rounded-full shadow-lg bg-green-600 hover:bg-green-700"
+          style={{ bottom: 'calc(var(--bottom-nav-height) + 4.5rem)' }}
           size="icon"
         >
           <ChevronUp className="h-5 w-5" />
@@ -84,7 +85,7 @@ export function PoolFloatingButton({ businessId, onAddItems }: PoolFloatingButto
 
   return (
     <>
-      <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
+      <div className="fixed right-4 z-30 flex flex-col items-end gap-2" style={{ bottom: 'calc(var(--bottom-nav-height) + 4.5rem)' }}>
         <div className="bg-card rounded-lg shadow-xl border-2 border-green-500 p-3 min-w-[200px] animate-in slide-in-from-right">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">

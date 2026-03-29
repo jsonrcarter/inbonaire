@@ -56,7 +56,7 @@ const SubscriptionSuccessPage = () => {
   const planDetails = getPlanDetails();
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 pb-nav-safe">
       <AppHeader title={t('business.subscription.subscriptionActivated')} showBackButton />
 
       <div className="container max-w-md mx-auto py-6 px-4">

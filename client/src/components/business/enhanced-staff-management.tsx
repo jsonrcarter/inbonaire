@@ -561,20 +561,20 @@ export function EnhancedStaffManagement() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="clock" className="gap-2">
+        <TabsList className="flex w-full overflow-x-auto">
+          <TabsTrigger value="clock" className="gap-2 shrink-0">
             <Clock className="h-4 w-4" />
             {t('staff.clockInOut', 'Clock-In/Out')}
           </TabsTrigger>
-          <TabsTrigger value="staff" className="gap-2">
+          <TabsTrigger value="staff" className="gap-2 shrink-0">
             <Users className="h-4 w-4" />
             {t('staff.staff', 'Staff')}
           </TabsTrigger>
-          <TabsTrigger value="scheduling" className="gap-2">
+          <TabsTrigger value="scheduling" className="gap-2 shrink-0">
             <Calendar className="h-4 w-4" />
             {t('staff.scheduling', 'Scheduling')}
           </TabsTrigger>
-          <TabsTrigger value="tips" className="gap-2">
+          <TabsTrigger value="tips" className="gap-2 shrink-0">
             <DollarSign className="h-4 w-4" />
             {t('staff.tips', 'Tips')}
           </TabsTrigger>

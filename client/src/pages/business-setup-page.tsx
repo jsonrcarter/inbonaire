@@ -149,7 +149,7 @@ export default function BusinessSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div className="min-h-screen bg-gray-50 pb-nav-safe">
       <AppHeader title="Business Setup" showBackButton showSearch={false} />
 
       <div className="container max-w-md mx-auto p-4">

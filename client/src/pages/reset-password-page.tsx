@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
 
   if (isValidating) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4 pb-nav-safe">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="flex flex-col items-center space-y-4">
@@ -121,7 +121,7 @@ export default function ResetPasswordPage() {
 
   if (!isValidToken && !isSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4 pb-nav-safe">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
@@ -152,7 +152,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4 pb-nav-safe">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 w-20 h-20 bg-primary rounded-full flex items-center justify-center">

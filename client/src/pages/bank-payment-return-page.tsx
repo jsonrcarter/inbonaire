@@ -64,7 +64,7 @@ export default function BankPaymentReturnPage() {
   }, [transactionId, initialStatus]);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 pb-nav-safe">
       <Card className="w-full max-w-sm">
         <CardContent className="pt-8 pb-8 text-center space-y-6">
           {status === "pending" && (

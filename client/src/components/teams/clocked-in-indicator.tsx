@@ -65,7 +65,7 @@ export function ClockedInIndicator() {
 
   if (isMinimized) {
     return (
-      <div className="fixed bottom-20 right-4 z-50">
+      <div className="fixed right-4 z-50" style={{ bottom: 'calc(var(--bottom-nav-height) + 0.5rem)' }}>
         <Button
           onClick={() => setIsMinimized(false)}
           className="h-14 w-14 rounded-full bg-green-600 hover:bg-green-700 shadow-lg animate-pulse"
@@ -77,7 +77,7 @@ export function ClockedInIndicator() {
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 w-72">
+    <div className="fixed right-4 z-50 w-72" style={{ bottom: 'calc(var(--bottom-nav-height) + 0.5rem)' }}>
       <div className="bg-gradient-to-r from-green-600 to-green-700 rounded-2xl shadow-xl p-4 text-white">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">

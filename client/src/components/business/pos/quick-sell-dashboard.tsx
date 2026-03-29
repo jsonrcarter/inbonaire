@@ -172,7 +172,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
       )}
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2">
-        <Card className="h-[calc(100vh-350px)] min-h-[400px]">
+        <Card className="h-[calc(100vh-350px-var(--bottom-nav-height))] min-h-[400px]">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2">
               <ShoppingBag className="h-5 w-5" />
@@ -198,7 +198,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
         </Card>
       </div>
 
-      <Card className="flex flex-col h-[calc(100vh-350px)] min-h-[400px]">
+      <Card className="flex flex-col h-[calc(100vh-350px-var(--bottom-nav-height))] min-h-[400px]">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />

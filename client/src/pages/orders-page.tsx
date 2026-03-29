@@ -621,20 +621,20 @@ export default function OrdersPage() {
     if (businessType === 'service' || businessType === 'services') {
       return (
         <Tabs defaultValue="services-pos" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 h-auto p-1">
-            <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+          <TabsList className="flex w-full overflow-x-auto h-auto p-1">
+            <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Briefcase className="h-4 w-4" />
               <span>{t('orders.servicesPOS', 'Services POS')}</span>
             </TabsTrigger>
-            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3 shrink-0">
               <ClipboardList className="h-4 w-4" />
               <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
-            <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Car className="h-4 w-4" />
               <span>{t('orders.rentalPOS', 'Rental POS')}</span>
             </TabsTrigger>
-            <TabsTrigger value="events-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="events-pos" className="flex items-center gap-2 py-3 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Ticket className="h-4 w-4" />
               <span>{t('orders.eventsPOS', 'Events POS')}</span>
             </TabsTrigger>
@@ -802,12 +802,12 @@ export default function OrdersPage() {
       
       <div className="container mx-auto px-4 py-6">
         <Tabs defaultValue="orders" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 h-auto p-1 mb-4">
-            <TabsTrigger value="orders" className="flex items-center gap-1 py-3 text-xs">
+          <TabsList className="flex w-full overflow-x-auto h-auto p-1 mb-4">
+            <TabsTrigger value="orders" className="flex items-center gap-1 py-3 text-xs shrink-0">
               <ClipboardList className="h-4 w-4" />
               <span>{t('orders.orders', 'Orders')}</span>
             </TabsTrigger>
-            <TabsTrigger value="bookings" className="flex items-center gap-1 py-3 text-xs">
+            <TabsTrigger value="bookings" className="flex items-center gap-1 py-3 text-xs shrink-0">
               <CalendarCheck className="h-4 w-4" />
               <span>{t('orders.bookings', 'Bookings')}</span>
               {myBookings.length > 0 && (
@@ -816,7 +816,7 @@ export default function OrdersPage() {
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="rentals" className="flex items-center gap-1 py-3 text-xs">
+            <TabsTrigger value="rentals" className="flex items-center gap-1 py-3 text-xs shrink-0">
               <Key className="h-4 w-4" />
               <span>{t('orders.rentals', 'Rentals')}</span>
               {myRentalBookings.length > 0 && (
@@ -825,7 +825,7 @@ export default function OrdersPage() {
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="tabs" className="flex items-center gap-1 py-3 text-xs">
+            <TabsTrigger value="tabs" className="flex items-center gap-1 py-3 text-xs shrink-0">
               <CreditCard className="h-4 w-4" />
               <span>{t('orders.tabs', 'Tabs')}</span>
               {allTabs.length > 0 && (

@@ -217,7 +217,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row pb-nav-safe">
       <div className="lg:w-1/2 p-8 flex flex-col justify-center">
         <div className="flex flex-col items-center justify-center mb-8 group" ref={logoRef}>
           <img 

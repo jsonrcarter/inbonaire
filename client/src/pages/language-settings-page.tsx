@@ -35,7 +35,7 @@ export default function LanguageSettingsPage() {
   }, [user, isLoading, navigate]);
   
   return (
-    <div className={`min-h-screen bg-background pb-16 ${isRTL ? 'rtl' : 'ltr'}`}>
+    <div className={`min-h-screen bg-background pb-nav-safe ${isRTL ? 'rtl' : 'ltr'}`}>
       <AppHeader 
         title={t("profile.language")} 
         showBackButton 

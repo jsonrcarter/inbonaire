@@ -57,7 +57,7 @@ function CustomerDisplayPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted flex flex-col pb-nav-safe">
       <div className="bg-primary/5 border-b px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           {displayState.businessLogo && (

@@ -347,7 +347,8 @@ export function FeedbackButton({ inline = false }: { inline?: boolean }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-28 right-4 z-40 bg-primary text-primary-foreground rounded-full p-3 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
+        className="fixed right-4 z-40 bg-primary text-primary-foreground rounded-full p-3 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
+        style={{ bottom: 'calc(var(--bottom-nav-height) + 3rem)' }}
         aria-label={t('feedback.sendFeedback', 'Send Feedback')}
       >
         <MessageSquarePlus className="h-5 w-5" />

@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary/10 to-background p-4 pb-nav-safe">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 w-20 h-20 bg-primary rounded-full flex items-center justify-center">

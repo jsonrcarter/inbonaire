@@ -1050,7 +1050,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
       {isEditRentalOpen && editingRental && (
         <Dialog open={isEditRentalOpen} onOpenChange={setIsEditRentalOpen}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-4xl max-h-modal-safe overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Rental Listing</DialogTitle>
               <DialogDescription>Update the details of your rental item</DialogDescription>
