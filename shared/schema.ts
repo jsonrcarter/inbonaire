@@ -245,6 +245,9 @@ export const businesses = pgTable("businesses", {
   // Cuisine categories
   cuisineCategories: text("cuisine_categories").array(),
   
+  // Key features / amenities
+  keyFeatures: text("key_features").array(),
+
   // Gallery
   galleryImages: text("gallery_images").array(),
   

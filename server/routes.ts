@@ -3123,6 +3123,7 @@ app.post("/api/business/setup", async (req, res) => {
         'videoEnabled', 'videoUrl',
         'mainCategory', 'subCategory', 'responseTime',
         'hasMenuManagement', 'hasInventoryManagement', 'hasStaffAssignment',
+        'keyFeatures',
       ]);
 
       const updateData: any = {};

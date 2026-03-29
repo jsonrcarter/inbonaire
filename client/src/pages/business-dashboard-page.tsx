@@ -357,7 +357,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
             <Button
               size="sm"
               className="flex-1 gap-2"
-              onClick={() => { setLocation('/business/analytics'); }}
+              onClick={() => { setLocation('/business-analytics'); }}
             >
               <BarChart3 className="h-4 w-4" />
               Full Financial Report

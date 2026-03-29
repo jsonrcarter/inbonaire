@@ -477,7 +477,7 @@ export default function TeamsDashboardPage() {
                     <Button
                       variant="outline"
                       className="border-dashed flex items-center gap-2"
-                      onClick={() => navigate("/business/dashboard?tab=settings")}
+                      onClick={() => navigate("/business-dashboard?tab=settings")}
                     >
                       + Add Quick Response
                     </Button>
@@ -526,7 +526,7 @@ export default function TeamsDashboardPage() {
                       <Button 
                         variant="ghost" 
                         className="w-full h-full flex flex-col gap-1"
-                        onClick={() => navigate("/business/dashboard?tab=settings")}
+                        onClick={() => navigate("/business-dashboard?tab=settings")}
                       >
                         <span className="font-semibold text-primary">+ Add</span>
                         <span className="text-xs text-muted-foreground text-center">Quick Response</span>

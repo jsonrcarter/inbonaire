@@ -31,7 +31,7 @@ export function FirebaseBusinessRoute({ component: Component, ...rest }: Firebas
         if (!currentUser) {
           // Use a more reliable redirection approach instead of returning null
           React.useEffect(() => {
-            navigate("/business/auth");
+            navigate("/auth");
           }, []);
           
           return (

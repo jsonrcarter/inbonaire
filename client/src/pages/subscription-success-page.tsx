@@ -122,7 +122,7 @@ const SubscriptionSuccessPage = () => {
                 <Button
                   variant="outline"
                   className="w-full"
-                  onClick={() => setLocation('/business-settings')}
+                  onClick={() => setLocation('/my-business?tab=settings')}
                 >
                   {t('business.subscription.manage')}
                 </Button>
