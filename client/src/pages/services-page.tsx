@@ -33,6 +33,7 @@ import {
   formatCategory 
 } from "@/lib/utils/constants";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { Search, X } from "lucide-react";
 import {
   Dialog,
@@ -69,9 +70,13 @@ export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_services_budget") === "true");
+  const [budgetLimit, setBudgetLimit] = useState<number>(() => {
+    const saved = localStorage.getItem("inbonaire_services_budget_limit");
+    const parsed = saved ? Number(saved) : 25;
+    return Number.isFinite(parsed) && parsed >= 5 && parsed <= 150 ? parsed : 25;
+  });
   const [searchQuery, setSearchQuery] = useState("");
-  const BUDGET_LIMIT = 25.00;
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { hasBusinessAccount } = useBusinessAccount();
@@ -93,6 +98,16 @@ export default function ServicesPage() {
     servicesTab: activeTab,
     servicesSubTab: activeSubTab,
   });
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_services_budget", budgetFilterActive.toString());
+  }, [budgetFilterActive]);
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_services_budget_limit", budgetLimit.toString());
+  }, [budgetLimit]);
+
+  const BUDGET_PRESETS = [15, 25, 50, 75, 100];
 
   const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();
   
@@ -183,6 +198,11 @@ export default function ServicesPage() {
         if (!nameMatch && !descMatch) return false;
       }
 
+      if (budgetFilterActive) {
+        const price = parseFloat(String(rental.price || rental.startingPrice || rental.priceRangeMin || '0').replace(/[^0-9.]/g, ''));
+        if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
+      }
+
       const vehicleCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'VEHICLES'];
       const housingCategories = ['LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HOUSING'];
       const equipmentCategories = ['HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT', 'EQUIPMENT'];
@@ -201,7 +221,7 @@ export default function ServicesPage() {
       }
       return true;
     });
-  }, [rentalListings, activeSubTab, searchQuery]);
+  }, [rentalListings, activeSubTab, searchQuery, budgetFilterActive, budgetLimit]);
 
   // Get icon for sub-tabs
   const getSubTabIcon = (tabId: string, subTabId: string) => {
@@ -309,10 +329,8 @@ export default function ServicesPage() {
       setActiveSubTab(''); // Specialists have no sub-tabs
     }
 
-    // Reset all filter state when switching tabs
     setSelectedCategory("");
     setSearchQuery("");
-    setBudgetFilterActive(false);
   };
 
   // Handle sub-tab change - reset category and search per sub-tab
@@ -351,10 +369,9 @@ export default function ServicesPage() {
           if (!service.categories?.includes(selectedCategory)) return false;
         }
         
-        // Budget filter - only applies to Wellness tab
         if (budgetFilterActive) {
-          const price = parseFloat(service.price || service.startingPrice || 0);
-          if (price > BUDGET_LIMIT || price === 0) return false;
+          const price = parseFloat(String(service.price || service.startingPrice || '0').replace(/[^0-9.]/g, ''));
+          if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
         }
       } else if (activeTab === 'SPECIALISTS') {
         const specialistMainCategories = ['SPECIALISTS', 'TECHNICIANS'];
@@ -374,6 +391,11 @@ export default function ServicesPage() {
             if (!technicianAliases.includes(service.subCategory) && !technicianAliases.includes(service.mainCategory) && !service.categories?.some((c: string) => technicianAliases.includes(c))) return false;
           } else if (!matchesCategory) return false;
         }
+        
+        if (budgetFilterActive) {
+          const price = parseFloat(String(service.price || service.startingPrice || '0').replace(/[^0-9.]/g, ''));
+          if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
+        }
       }
       if (activeTab === 'RENTAL') {
         const rentalCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT', 'RENTAL', 'VEHICLES', 'HOUSING', 'EQUIPMENT'];
@@ -385,7 +407,7 @@ export default function ServicesPage() {
       
       return true;
     });
-  }, [services, activeTab, activeSubTab, selectedCategory, budgetFilterActive, BUDGET_LIMIT, searchQuery]);
+  }, [services, activeTab, activeSubTab, selectedCategory, budgetFilterActive, budgetLimit, searchQuery]);
 
   // Check if service provider is verified
   const isVerified = (service: any) => {
@@ -629,7 +651,7 @@ export default function ServicesPage() {
                       )}
                     >
                       <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />
-                      ≤${BUDGET_LIMIT}
+                      Budget ${budgetLimit}
                     </Button>
                     
                     {getActiveCategories().map((category, idx) => {
@@ -657,6 +679,39 @@ export default function ServicesPage() {
                     })}
                   </div>
                 </ScrollArea>
+
+                {budgetFilterActive && (
+                  <div className="mb-4 space-y-3">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {BUDGET_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => setBudgetLimit(preset)}
+                          className={cn(
+                            "px-3 py-1 rounded-full text-xs font-medium border transition-all",
+                            budgetLimit === preset
+                              ? "bg-orange-500 border-orange-500 text-white"
+                              : "bg-card border-border text-foreground hover:border-orange-400"
+                          )}
+                        >
+                          ${preset}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-3 px-1">
+                      <span className="text-xs text-muted-foreground w-6">$5</span>
+                      <Slider
+                        value={[budgetLimit]}
+                        onValueChange={([val]) => setBudgetLimit(val)}
+                        min={5}
+                        max={150}
+                        step={5}
+                        className="flex-1"
+                      />
+                      <span className="text-xs text-muted-foreground w-8">$150</span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Search Bar - Above Business Cards */}
                 <div className="mb-4">
@@ -883,6 +938,55 @@ export default function ServicesPage() {
                   </Tabs>
                 </div>
 
+                <div className="mb-4 space-y-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
+                      className={cn(
+                        "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
+                        budgetFilterActive
+                          ? "bg-orange-500 border-orange-500 text-white"
+                          : "bg-card border-orange-500/50 text-foreground hover:border-orange-500"
+                      )}
+                    >
+                      <DollarSign className="h-4 w-4" />
+                      <span className="text-sm font-medium">Budget ${budgetLimit}</span>
+                    </button>
+                    {budgetFilterActive && (
+                      <div className="flex items-center gap-1">
+                        {BUDGET_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            onClick={() => setBudgetLimit(preset)}
+                            className={cn(
+                              "px-3 py-1 rounded-full text-xs font-medium border transition-all",
+                              budgetLimit === preset
+                                ? "bg-orange-500 border-orange-500 text-white"
+                                : "bg-card border-border text-foreground hover:border-orange-400"
+                            )}
+                          >
+                            ${preset}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {budgetFilterActive && (
+                    <div className="flex items-center gap-3 px-1">
+                      <span className="text-xs text-muted-foreground w-6">$5</span>
+                      <Slider
+                        value={[budgetLimit]}
+                        onValueChange={([val]) => setBudgetLimit(val)}
+                        min={5}
+                        max={150}
+                        step={5}
+                        className="flex-1"
+                      />
+                      <span className="text-xs text-muted-foreground w-8">$150</span>
+                    </div>
+                  )}
+                </div>
+
                 {rentalsError ? (
                   <LoadingFallback
                     type="error"
@@ -996,9 +1100,23 @@ export default function ServicesPage() {
 
               {/* SPECIALISTS TAB CONTENT */}
               <TabsContent value="SPECIALISTS" className="mt-0">
-                {/* Specialist Categories - No sub-tabs, direct category buttons */}
+                {/* Budget + Specialist Categories */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-1.5 sm:space-x-2 pb-2">
+                    <Button
+                      variant={budgetFilterActive ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
+                      className={cn(
+                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200 text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
+                        budgetFilterActive
+                          ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
+                          : "text-orange-600 border-orange-500 hover:bg-orange-50"
+                      )}
+                    >
+                      <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />
+                      Budget ${budgetLimit}
+                    </Button>
                     {SPECIALIST_CATEGORIES.map((category, idx) => {
                       const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];
@@ -1025,6 +1143,39 @@ export default function ServicesPage() {
                     })}
                   </div>
                 </ScrollArea>
+
+                {budgetFilterActive && (
+                  <div className="mb-4 space-y-3">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {BUDGET_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => setBudgetLimit(preset)}
+                          className={cn(
+                            "px-3 py-1 rounded-full text-xs font-medium border transition-all",
+                            budgetLimit === preset
+                              ? "bg-orange-500 border-orange-500 text-white"
+                              : "bg-card border-border text-foreground hover:border-orange-400"
+                          )}
+                        >
+                          ${preset}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-3 px-1">
+                      <span className="text-xs text-muted-foreground w-6">$5</span>
+                      <Slider
+                        value={[budgetLimit]}
+                        onValueChange={([val]) => setBudgetLimit(val)}
+                        min={5}
+                        max={150}
+                        step={5}
+                        className="flex-1"
+                      />
+                      <span className="text-xs text-muted-foreground w-8">$150</span>
+                    </div>
+                  </div>
+                )}
                 
                 {/* Search Bar - Above Business Cards */}
                 <div className="mb-4">
