@@ -9472,7 +9472,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const allowedServiceFields = [
         'name', 'description', 'isActive', 'requiresPayment',
-        'isVirtual', 'maxCapacity'
+        'isVirtual', 'maxCapacity', 'imageUrl'
       ];
       const serviceData: any = { businessId, duration: parsedDuration };
       if (parsedPrice !== undefined && parsedPrice !== '') {
@@ -9504,7 +9504,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const allowedServiceUpdateFields = [
         'name', 'description', 'duration', 'price', 'isActive',
-        'requiresPayment', 'isVirtual', 'maxCapacity'
+        'requiresPayment', 'isVirtual', 'maxCapacity', 'imageUrl'
       ];
       const updateData: any = {};
       for (const field of allowedServiceUpdateFields) {

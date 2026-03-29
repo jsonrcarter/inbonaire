@@ -1598,8 +1598,15 @@ function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
       onClick={onViewDetails}
       data-testid={`service-card-${service.id}`}
     >
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
+      <div className="flex items-start gap-4">
+        {service.imageUrl && (
+          <img
+            src={service.imageUrl}
+            alt={service.name}
+            className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+          />
+        )}
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
             <h3 className="font-semibold text-lg">{service.name}</h3>
             {service.popular && (
@@ -1637,7 +1644,7 @@ function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
           )}
         </div>
         
-        <div className="text-right ml-4">
+        <div className="text-right ml-4 flex-shrink-0">
           <div className="text-2xl font-bold mb-2">${service.price}</div>
           <Button 
             onClick={(e) => {

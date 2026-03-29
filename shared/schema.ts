@@ -930,6 +930,7 @@ export const businessServices = pgTable("business_services", {
   requiresPayment: boolean("requires_payment").default(false),
   isVirtual: boolean("is_virtual").default(false),
   maxCapacity: integer("max_capacity").default(1),
+  imageUrl: text("image_url"),
   requestCount: integer("request_count").default(0), // Tracks total times this service has been requested (for automatic Popular tag)
   isPopular: boolean("is_popular").default(false), // System-controlled Popular indicator
   createdAt: timestamp("created_at").defaultNow(),
