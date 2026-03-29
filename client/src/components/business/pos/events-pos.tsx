@@ -1,7 +1,8 @@
 import * as React from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import jsQR from "jsqr";
 import {
   Card,
   CardContent,
@@ -66,7 +67,11 @@ import {
   Check,
   X,
   Loader2,
-  WifiOff
+  WifiOff,
+  Camera,
+  CameraOff,
+  RefreshCw,
+  Keyboard
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -269,6 +274,15 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const [scannedTickets, setScannedTickets] = useState<ScannedTicket[]>([]);
   const [showScanResult, setShowScanResult] = useState(false);
   const [lastScannedTicket, setLastScannedTicket] = useState<ScannedTicket | null>(null);
+  const [scannerMode, setScannerMode] = useState<"camera" | "manual">("camera");
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const lastScannedRef = useRef<string | null>(null);
+  const scanCooldownRef = useRef(false);
 
   const { data: events = [] } = useQuery<Event[]>({
     queryKey: [`/api/events/business/${business?.id}`],
@@ -534,21 +548,22 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     createOrderMutation.mutate(orderData);
   };
 
-  const [pendingScanToken, setPendingScanToken] = useState<string>("");
+  const pendingScanTokenRef = useRef<string>("");
 
   const validateTicketMutation = useMutation({
     mutationFn: async (token: string) => {
-      setPendingScanToken(token);
+      pendingScanTokenRef.current = token;
       return apiRequest("POST", "/api/qr/tokens/validate", { 
         token,
         businessId: business?.id
       });
     },
     onSuccess: async (response) => {
+      const currentToken = pendingScanTokenRef.current;
       const result = await response.json();
       if (result.valid) {
         const scannedTicket: ScannedTicket = {
-          ticketId: pendingScanToken,
+          ticketId: currentToken,
           eventName: result.contextData?.eventName || result.eventName || "Event",
           attendeeName: result.contextData?.attendeeName || result.ticketNumber || "Guest",
           ticketType: result.contextData?.ticketType || "Standard",
@@ -560,7 +575,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         toast({ title: t('pos.ticketValidated', 'Ticket validated successfully!') });
       } else {
         const errorTicket: ScannedTicket = {
-          ticketId: pendingScanToken,
+          ticketId: currentToken,
           eventName: "",
           attendeeName: "",
           ticketType: "",
@@ -571,11 +586,11 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       }
       setShowScanResult(true);
       setScannerInput("");
-      setPendingScanToken("");
+      pendingScanTokenRef.current = "";
     },
     onError: () => {
       const errorTicket: ScannedTicket = {
-        ticketId: pendingScanToken,
+        ticketId: pendingScanTokenRef.current,
         eventName: "",
         attendeeName: "",
         ticketType: "",
@@ -584,7 +599,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       setLastScannedTicket(errorTicket);
       setShowScanResult(true);
       setScannerInput("");
-      setPendingScanToken("");
+      pendingScanTokenRef.current = "";
       toast({ title: t('pos.failedToValidateTicket', 'Failed to validate ticket'), variant: "destructive" });
     }
   });
@@ -609,6 +624,136 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       toast({ title: t('pos.invalidTicketFormat', 'Invalid ticket format'), description: t('pos.invalidTicketFormatDesc', 'Expected a valid ticket code starting with "eve_" or a 32-character QR code. Please scan again.'), variant: "destructive" });
     }
   };
+
+  const cameraStartingRef = useRef(false);
+
+  const startCamera = useCallback(async () => {
+    if (cameraStartingRef.current || streamRef.current) return;
+    cameraStartingRef.current = true;
+    try {
+      setCameraError(null);
+      const mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = mediaStream;
+        await videoRef.current.play();
+        streamRef.current = mediaStream;
+        setIsCameraActive(true);
+        lastScannedRef.current = null;
+        scanCooldownRef.current = false;
+      } else {
+        mediaStream.getTracks().forEach(track => track.stop());
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+        setCameraError('Camera permission denied. Please allow camera access in your browser settings.');
+      } else if (err instanceof DOMException && err.name === 'NotFoundError') {
+        setCameraError('No camera found on this device.');
+      } else {
+        setCameraError('Unable to access camera. Please check permissions.');
+      }
+    } finally {
+      cameraStartingRef.current = false;
+    }
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+    }
+    setIsCameraActive(false);
+  }, []);
+
+  const handleCameraScan = useCallback((token: string) => {
+    if (scanCooldownRef.current || validateTicketMutation.isPending || showScanResult) return;
+    scanCooldownRef.current = true;
+
+    if (token.startsWith("eve_") || token.startsWith("qr_") || token.length >= 32) {
+      validateTicketMutation.mutate(token);
+    } else {
+      const errorTicket: ScannedTicket = {
+        ticketId: token,
+        eventName: "",
+        attendeeName: "",
+        ticketType: "",
+        status: 'invalid'
+      };
+      setLastScannedTicket(errorTicket);
+      setShowScanResult(true);
+      toast({ title: 'Invalid ticket format', variant: "destructive" });
+    }
+  }, [validateTicketMutation, toast, showScanResult]);
+
+  const scanFrame = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current || !isCameraActive) return;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx || video.readyState !== video.HAVE_ENOUGH_DATA) {
+      animationRef.current = requestAnimationFrame(scanFrame);
+      return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: 'dontInvert'
+    });
+
+    if (code && code.data && code.data !== lastScannedRef.current) {
+      lastScannedRef.current = code.data;
+      handleCameraScan(code.data);
+    }
+
+    animationRef.current = requestAnimationFrame(scanFrame);
+  }, [isCameraActive, handleCameraScan]);
+
+  useEffect(() => {
+    if (isCameraActive) {
+      animationRef.current = requestAnimationFrame(scanFrame);
+    }
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [isCameraActive, scanFrame]);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'scanner') {
+      stopCamera();
+    }
+  }, [activeTab, stopCamera]);
+
+  const resetDoorScan = useCallback(() => {
+    setShowScanResult(false);
+    setLastScannedTicket(null);
+    lastScannedRef.current = null;
+    scanCooldownRef.current = false;
+    pendingScanTokenRef.current = "";
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -1024,59 +1169,195 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         </TabsContent>
 
         <TabsContent value="scanner" className="mt-4">
+          <div className="grid gap-4 md:grid-cols-3 mb-4">
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.checkedIn', 'Checked In')}</p>
+                    <p className="text-2xl font-bold text-green-600">{scannedTickets.filter(t => t.status === 'valid').length}</p>
+                  </div>
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.rejected', 'Rejected')}</p>
+                    <p className="text-2xl font-bold text-red-600">{scannedTickets.filter(t => t.status === 'invalid' || t.status === 'used').length}</p>
+                  </div>
+                  <X className="h-8 w-8 text-red-600" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">{t('pos.totalScanned', 'Total Scanned')}</p>
+                    <p className="text-2xl font-bold">{scannedTickets.length}</p>
+                  </div>
+                  <ScanLine className="h-8 w-8 text-primary" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ScanLine className="h-5 w-5" />
-                  {t('pos.ticketScanner', 'Ticket Scanner')}
-                </CardTitle>
-                <CardDescription>{t('pos.scanQrOrEnterIds', 'Scan QR codes or enter ticket IDs manually')}</CardDescription>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <ScanLine className="h-5 w-5" />
+                      {t('pos.doorScanner', 'Door Scanner')}
+                    </CardTitle>
+                    <CardDescription>{t('pos.pointCameraAtTicketQr', 'Point camera at ticket QR code to check in')}</CardDescription>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      variant={scannerMode === 'camera' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => { setScannerMode('camera'); resetDoorScan(); }}
+                    >
+                      <Camera className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant={scannerMode === 'manual' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => { setScannerMode('manual'); stopCamera(); resetDoorScan(); }}
+                    >
+                      <Keyboard className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex gap-2">
-                  <div className="flex-1 relative">
-                    <QrCode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                      value={scannerInput}
-                      onChange={(e) => setScannerInput(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleScanTicket()}
-                      placeholder={t('pos.scanQrPlaceholder', 'Scan QR code or enter ticket ID...')}
-                      className="pl-10 text-lg"
-                    />
+                {scannerMode === 'camera' ? (
+                  <div className="space-y-3">
+                    <div className="relative aspect-[4/3] bg-black rounded-lg overflow-hidden">
+                      <video
+                        ref={videoRef}
+                        className="w-full h-full object-cover"
+                        playsInline
+                        muted
+                      />
+                      <canvas ref={canvasRef} className="hidden" />
+
+                      {!isCameraActive && !cameraError && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-3">
+                          <Camera className="h-12 w-12 text-white/60" />
+                          <Button onClick={startCamera} variant="secondary" size="lg">
+                            <Camera className="h-5 w-5 mr-2" />
+                            {t('pos.startScanning', 'Start Scanning')}
+                          </Button>
+                          <p className="text-white/50 text-xs text-center px-4">
+                            {t('pos.cameraPermNote', 'Camera permission is required to scan tickets')}
+                          </p>
+                        </div>
+                      )}
+
+                      {cameraError && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 p-4 text-center">
+                          <CameraOff className="h-12 w-12 text-red-400 mb-3" />
+                          <p className="text-white text-sm mb-3">{cameraError}</p>
+                          <Button onClick={startCamera} variant="secondary" size="sm">
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                            {t('pos.tryAgain', 'Try Again')}
+                          </Button>
+                        </div>
+                      )}
+
+                      {isCameraActive && !showScanResult && (
+                        <div className="absolute inset-0 pointer-events-none">
+                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 border-2 border-white/30 rounded-lg">
+                            <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-green-400 rounded-tl-lg" />
+                            <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-green-400 rounded-tr-lg" />
+                            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-green-400 rounded-bl-lg" />
+                            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-green-400 rounded-br-lg" />
+                          </div>
+                          <div className="absolute bottom-4 left-0 right-0 text-center">
+                            <span className="bg-black/60 text-white text-sm px-3 py-1 rounded-full">
+                              {t('pos.pointAtQr', 'Point at ticket QR code')}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {validateTicketMutation.isPending && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+                          <div className="flex flex-col items-center gap-2 text-white">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                            <span>{t('pos.validating', 'Validating...')}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {isCameraActive && (
+                      <Button variant="outline" size="sm" className="w-full" onClick={stopCamera}>
+                        <CameraOff className="h-4 w-4 mr-2" />
+                        {t('pos.stopCamera', 'Stop Camera')}
+                      </Button>
+                    )}
                   </div>
-                  <Button onClick={handleScanTicket} size="lg">
-                    <Check className="h-5 w-5" />
-                  </Button>
-                </div>
-                
+                ) : (
+                  <div className="flex gap-2">
+                    <div className="flex-1 relative">
+                      <QrCode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input
+                        value={scannerInput}
+                        onChange={(e) => setScannerInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleScanTicket()}
+                        placeholder={t('pos.scanQrPlaceholder', 'Scan QR code or enter ticket ID...')}
+                        className="pl-10 text-lg"
+                        autoFocus
+                      />
+                    </div>
+                    <Button onClick={handleScanTicket} size="lg" disabled={validateTicketMutation.isPending}>
+                      {validateTicketMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
+                    </Button>
+                  </div>
+                )}
+
                 {showScanResult && lastScannedTicket && (
                   <div className={`p-6 rounded-lg text-center text-white ${getScanStatusColor(lastScannedTicket.status)}`}>
                     {lastScannedTicket.status === 'valid' && (
                       <>
-                        <CheckCircle className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">{t('pos.validTicket', 'VALID TICKET')}</p>
-                        <p className="text-lg">{lastScannedTicket.attendeeName}</p>
-                        <p className="text-sm opacity-90">{lastScannedTicket.eventName}</p>
+                        <CheckCircle className="h-16 w-16 mx-auto mb-3" />
+                        <p className="text-2xl font-bold mb-1">{t('pos.validTicket', 'VALID TICKET')}</p>
+                        <p className="text-xl font-semibold">{lastScannedTicket.attendeeName}</p>
+                        <p className="text-sm opacity-90 mt-1">{lastScannedTicket.eventName}</p>
                         <p className="text-sm opacity-90">{lastScannedTicket.ticketType} {t('pos.ticket', 'Ticket')}</p>
-                        <p className="text-xs mt-2">{t('pos.checkedInAt', 'Checked in at')} {lastScannedTicket.checkedInAt}</p>
+                        <p className="text-xs mt-2 opacity-75">{t('pos.checkedInAt', 'Checked in at')} {lastScannedTicket.checkedInAt}</p>
                       </>
                     )}
                     {lastScannedTicket.status === 'used' && (
                       <>
-                        <X className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">{t('pos.alreadyUsed', 'ALREADY USED')}</p>
-                        <p className="text-lg">{lastScannedTicket.attendeeName}</p>
+                        <X className="h-16 w-16 mx-auto mb-3" />
+                        <p className="text-2xl font-bold mb-1">{t('pos.alreadyUsed', 'ALREADY USED')}</p>
+                        <p className="text-lg">{lastScannedTicket.attendeeName || t('pos.unknownAttendee', 'Unknown')}</p>
                         <p className="text-sm opacity-90">{t('pos.ticketAlreadyCheckedIn', 'This ticket has already been checked in')}</p>
                       </>
                     )}
                     {lastScannedTicket.status === 'invalid' && (
                       <>
-                        <X className="h-16 w-16 mx-auto mb-4" />
-                        <p className="text-2xl font-bold mb-2">{t('pos.invalidTicket', 'INVALID TICKET')}</p>
+                        <X className="h-16 w-16 mx-auto mb-3" />
+                        <p className="text-2xl font-bold mb-1">{t('pos.invalidTicket', 'INVALID TICKET')}</p>
                         <p className="text-sm opacity-90">{t('pos.ticketIdNotFound', 'This ticket ID was not found')}</p>
                       </>
                     )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="mt-4"
+                      onClick={resetDoorScan}
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      {t('pos.scanNext', 'Scan Next')}
+                    </Button>
                   </div>
                 )}
               </CardContent>
@@ -1084,7 +1365,12 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t('pos.recentCheckIns', 'Recent Check-ins')}</CardTitle>
+                <CardTitle className="flex items-center justify-between">
+                  <span>{t('pos.recentCheckIns', 'Recent Check-ins')}</span>
+                  {scannedTickets.length > 0 && (
+                    <Badge variant="secondary">{scannedTickets.length}</Badge>
+                  )}
+                </CardTitle>
                 <CardDescription>{t('pos.todaysScannedTickets', "Today's scanned tickets")}</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1093,18 +1379,21 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                     <div className="text-center py-8 text-muted-foreground">
                       <ScanLine className="h-12 w-12 mx-auto mb-2 opacity-50" />
                       <p>{t('pos.noTicketsScannedYet', 'No tickets scanned yet')}</p>
+                      <p className="text-xs mt-1">{t('pos.scanToStart', 'Start scanning to check in attendees')}</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
                       {scannedTickets.map((ticket, i) => (
-                        <div key={i} className="p-3 border rounded-lg flex items-center justify-between">
+                        <div key={i} className={`p-3 border rounded-lg flex items-center justify-between ${
+                          i === 0 ? 'ring-2 ring-primary/20 bg-primary/5' : ''
+                        }`}>
                           <div>
-                            <p className="font-medium">{ticket.attendeeName}</p>
-                            <p className="text-xs text-muted-foreground">{ticket.eventName} - {ticket.ticketType}</p>
+                            <p className="font-medium">{ticket.attendeeName || t('pos.unknownAttendee', 'Unknown')}</p>
+                            <p className="text-xs text-muted-foreground">{ticket.eventName}{ticket.ticketType ? ` - ${ticket.ticketType}` : ''}</p>
                           </div>
                           <div className="text-right">
                             <Badge className={getScanStatusColor(ticket.status) + " text-white"}>
-                              {ticket.status}
+                              {ticket.status === 'valid' ? t('pos.checkedInBadge', 'Checked In') : ticket.status === 'used' ? t('pos.alreadyUsedBadge', 'Already Used') : t('pos.invalidBadge', 'Invalid')}
                             </Badge>
                             {ticket.checkedInAt && (
                               <p className="text-xs text-muted-foreground mt-1">{ticket.checkedInAt}</p>
