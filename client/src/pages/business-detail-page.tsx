@@ -261,7 +261,7 @@ export default function BusinessDetailPage() {
     enabled: !!id && (business?.businessType === 'RESTAURANT' || business?.businessType === 'SHOP')
   });
 
-  // Fetch products for SERVICE and SHOP businesses (public endpoint)
+  // Fetch products for SHOP businesses (public endpoint)
   const { data: businessProducts = [] } = useQuery<any[]>({
     queryKey: ['/api/businesses', id, 'products'],
     queryFn: async () => {
@@ -269,18 +269,29 @@ export default function BusinessDetailPage() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!id && (business?.businessType === 'SERVICE' || business?.businessType === 'SHOP')
+    enabled: !!id && business?.businessType === 'SHOP'
   });
 
-  const serviceItems = businessProducts.map((p: any) => ({
-    id: p.id,
-    name: p.name,
-    description: p.description || '',
-    price: String(p.price),
-    duration: '60 min',
-    category: p.category || 'General',
-    imageUrl: p.imageUrl,
-    popular: p.isPopular || false,
+  // Fetch services for SERVICE businesses from business_services table
+  const { data: businessServicesData = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${id}/services`],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${id}/services`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id && business?.businessType === 'SERVICE'
+  });
+
+  const serviceItems = businessServicesData.map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description || '',
+    price: s.price ? String(s.price) : '0',
+    duration: s.duration ? (typeof s.duration === 'number' || !String(s.duration).includes('min') ? `${s.duration} min` : String(s.duration)) : '60 min',
+    category: s.category || 'General',
+    imageUrl: s.imageUrl,
+    popular: s.isPopular || false,
   }));
 
   // Fetch active special offers for this business

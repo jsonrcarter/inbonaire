@@ -73,26 +73,33 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
   const getEndpoint = () => {
     switch (businessType) {
       case 'RESTAURANT':
-        return `/api/menu-items`;
+        return `/api/business/menu-items`;
       case 'SHOP':
         return `/api/business/${businessId}/products`;
       case 'SERVICE':
         return `/api/business/${businessId}/services`;
       default:
-        return `/api/menu-items`;
+        return `/api/business/menu-items`;
     }
   };
 
-  const getQueryKey = () => {
+  const invalidateAllRelatedCaches = () => {
     switch (businessType) {
       case 'RESTAURANT':
-        return [`/api/menu-items/${businessId}`];
+        queryClient.invalidateQueries({ queryKey: ['/api/menu-items', String(businessId)] });
+        queryClient.invalidateQueries({ queryKey: ['/api/menu-items', Number(businessId)] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+        break;
       case 'SHOP':
-        return [`/api/business/${businessId}/products`];
+        queryClient.invalidateQueries({ queryKey: ['/api/businesses', String(businessId), 'products'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/businesses', Number(businessId), 'products'] });
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/products`] });
+        break;
       case 'SERVICE':
-        return [`/api/business/${businessId}/services`];
-      default:
-        return [`/api/menu-items/${businessId}`];
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/services`] });
+        queryClient.invalidateQueries({ queryKey: ['/api/businesses', String(businessId), 'products'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/businesses', Number(businessId), 'products'] });
+        break;
     }
   };
 
@@ -102,7 +109,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: getQueryKey() });
+      invalidateAllRelatedCaches();
       toast({ title: "Listing created successfully!" });
       resetForm();
       onClose();
