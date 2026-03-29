@@ -593,6 +593,7 @@ export default function EventsPage() {
         description: "You're registered as attending this event.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tickets/my"] });
     },
     onError: (error: Error) => {
       toast({
@@ -778,6 +779,7 @@ export default function EventsPage() {
         description: t('events.noLongerAttending', 'You are no longer attending this event.'),
       });
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tickets/my"] });
     },
     onError: (error: Error) => {
       toast({

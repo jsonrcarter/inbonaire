@@ -5248,13 +5248,70 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "You have already joined this event" });
       }
 
-      // Register user as attending
-      await db.insert(eventAttendees).values({
-        eventId,
-        userId,
-        status: "GOING",
-        registeredAt: new Date()
-      } as any);
+      // Determine if event is free (no price or price is 0)
+      const eventPrice = parseFloat(event.price || '0');
+      const eventTicketTypesList = await storage.getEventTicketTypes(eventId);
+      const hasPaidTicketTypes = eventTicketTypesList.some(t => parseFloat(t.price) > 0);
+      const isFreeEvent = eventPrice <= 0 && !hasPaidTicketTypes;
+
+      // Only allow join for free events — paid events must go through ticket purchase
+      if (!isFreeEvent) {
+        return res.status(400).json({ message: "This event requires purchasing a ticket" });
+      }
+
+      // Register user as attending and create free ticket atomically
+      await db.transaction(async (tx) => {
+        await tx.insert(eventAttendees).values({
+          eventId,
+          userId,
+          status: "GOING",
+          registeredAt: new Date()
+        } as any);
+
+        // Check for existing ACTIVE ticket (skip cancelled ones so rejoin works)
+        const existingTickets = await storage.getUserTickets(userId);
+        const alreadyHasActiveTicket = existingTickets.some(t => t.eventId === eventId && t.status === 'ACTIVE');
+        if (!alreadyHasActiveTicket) {
+          const secureToken = storage.generateSecureToken('eve');
+          const ticketNumber = generateTicketNumber();
+          
+          const generalType = eventTicketTypesList.find(t => t.ticketType === 'GENERAL') || eventTicketTypesList[0];
+          const ticketTypeId = generalType?.id || 0;
+
+          const [freeTicket] = await tx.insert(tickets).values({
+            eventId,
+            userId,
+            ticketTypeId,
+            ticketType: 'GENERAL',
+            price: '0.00',
+            status: 'ACTIVE',
+            qrCode: secureToken,
+            ticketNumber,
+            paymentMethod: 'free',
+            purchasedAt: new Date(),
+            createdAt: new Date()
+          }).returning();
+
+          await tx.insert(qrTokens).values({
+            token: secureToken,
+            qrType: 'EVENT_TICKET',
+            referenceId: freeTicket.id,
+            userId,
+            businessId: event?.businessId || null,
+            singleUse: true,
+            expiresAt: event?.endDate || event?.startDate || null,
+            metadata: {
+              eventName: event?.title || '',
+              ticketType: 'GENERAL',
+              ticketNumber,
+              attendeeName: ''
+            },
+            status: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+        }
+      });
 
       res.json({ 
         message: "Successfully joined event",
@@ -5283,6 +5340,24 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       await db.delete(eventAttendees)
         .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, userId)));
+
+      // Cancel the free ticket if one was created when joining
+      try {
+        const userTicketsList = await storage.getUserTickets(userId);
+        const freeTicket = userTicketsList.find(t => t.eventId === eventId && t.price === '0.00' && t.paymentMethod === 'free' && t.status === 'ACTIVE');
+        if (freeTicket) {
+          await db.update(tickets).set({ status: 'CANCELLED' }).where(eq(tickets.id, freeTicket.id));
+          // Also revoke the QR token
+          const qrToken = await db.select().from(qrTokens)
+            .where(and(eq(qrTokens.qrType, 'EVENT_TICKET'), eq(qrTokens.referenceId, freeTicket.id)))
+            .limit(1);
+          if (qrToken.length > 0) {
+            await db.update(qrTokens).set({ status: 'REVOKED', updatedAt: new Date() }).where(eq(qrTokens.id, qrToken[0].id));
+          }
+        }
+      } catch (ticketErr) {
+        logger.error("Failed to cancel free ticket on event leave:", ticketErr);
+      }
 
       res.json({ message: "Successfully left event", eventId });
     } catch (error) {
