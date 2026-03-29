@@ -60,6 +60,7 @@ import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { EventsManagementTab } from "@/components/business/events-management-tab";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
 import { AdsTab } from "./ads-tab";
+import { AdvertisementCreditCard } from "./advertisement-credit-card";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -587,6 +588,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                 </CardContent>
               </Card>
             </div>
+
+            {creditInfo && (
+              <AdvertisementCreditCard creditInfo={creditInfo} onViewDetails={() => setActiveTab("ads")} />
+            )}
 
             <div className="grid gap-6 md:grid-cols-2">
               <Card>

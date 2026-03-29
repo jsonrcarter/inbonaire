@@ -502,7 +502,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                   onClick={() => setBannerPaymentMethod('wallet')}
                 >
                   <Wallet className="h-5 w-5" />
-                  <span className="text-xs">Ad Credits (${Number(balance).toFixed(2)})</span>
+                  <span className="text-xs">Advertisement Credits (${Number(balance).toFixed(2)})</span>
                 </Button>
               </div>
             </div>

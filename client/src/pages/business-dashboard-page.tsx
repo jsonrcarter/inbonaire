@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { uploadToServer } from "@/lib/upload";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
+import { AdvertisementCreditCard } from "@/components/business/advertisement-credit-card";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -1032,6 +1033,10 @@ export default function BusinessDashboardPage() {
                     </CardContent>
                   </Card>
                 </div>
+
+                {creditInfo && (
+                  <AdvertisementCreditCard creditInfo={creditInfo} onViewDetails={() => setActiveTab("ads")} />
+                )}
 
                 <Separator className="my-6" />
 

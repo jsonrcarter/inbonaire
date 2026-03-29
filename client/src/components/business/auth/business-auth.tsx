@@ -208,7 +208,7 @@ export function BusinessAuthForm() {
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="text-emerald-500">✓</span>
-                    {t('business.auth.freeTrialBenefit2') || '$40 advertisement credit included'}
+                    {t('business.auth.freeTrialBenefit2') || '$30 Advertisement Credit on signup + $40 bonus with payout setup'}
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="text-emerald-500">✓</span>

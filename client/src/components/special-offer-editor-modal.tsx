@@ -282,7 +282,7 @@ export function SpecialOfferEditorModal({
       return;
     }
     if (!isEditing && !canAfford) {
-      toast({ title: "Insufficient Funds", description: `You need $${totalCost.toFixed(2)} in your ${paymentMethod === "wallet" ? "inWallet" : "Ad Credit"} to post this offer.`, variant: "destructive" });
+      toast({ title: "Insufficient Funds", description: `You need $${totalCost.toFixed(2)} in your ${paymentMethod === "wallet" ? "inWallet" : "Advertisement Credit"} to post this offer.`, variant: "destructive" });
       return;
     }
 
@@ -549,7 +549,7 @@ export function SpecialOfferEditorModal({
                       >
                         <CreditCard className="w-4 h-4 mr-2 shrink-0" />
                         <div className="text-left">
-                          <div className="text-xs font-medium">Ad Credit</div>
+                          <div className="text-xs font-medium">Advertisement Credit</div>
                           <div className="text-[11px] opacity-70">${userAdCredit.toFixed(2)}</div>
                         </div>
                       </Button>
@@ -559,7 +559,7 @@ export function SpecialOfferEditorModal({
                   {!canAfford && (
                     <div className="flex items-center gap-2 text-destructive text-xs p-2 rounded bg-destructive/10">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Insufficient balance. Please add funds to your inWallet or purchase Ad Credits to continue.</span>
+                      <span>Insufficient balance. Please add funds to your inWallet or purchase Advertisement Credits to continue.</span>
                     </div>
                   )}
                 </CardContent>

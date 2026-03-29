@@ -395,7 +395,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Complete payout account setup — grants $40 ad credit on first completion
+  // Complete payout account setup — grants $40 Advertisement Credit on first completion
   app.post("/api/business/:id/complete-payout", authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -17735,7 +17735,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      logger.info(`SUPERADMIN (${req.user?.username}) sent ${creditAmount} ad credits to business ${business.name} (ID: ${businessId})`);
+      logger.info(`SUPERADMIN (${req.user?.username}) sent ${creditAmount} advertisement credits to business ${business.name} (ID: ${businessId})`);
       
       res.json({
         success: true,
@@ -17796,7 +17796,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      logger.info(`SUPERADMIN (${req.user?.username}) broadcast ${creditAmount} ad credits to ${results.successful} businesses`);
+      logger.info(`SUPERADMIN (${req.user?.username}) broadcast ${creditAmount} advertisement credits to ${results.successful} businesses`);
       
       res.json({
         success: true,

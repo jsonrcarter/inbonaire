@@ -266,7 +266,7 @@ export default function PricingPage() {
                 <div className="text-2xl text-muted-foreground">&bull;</div>
                 <div>
                   <h4 className="font-semibold">New Business Signup Bonus</h4>
-                  <p className="text-muted-foreground">$40 ad credit automatically granted (expires in 1 month)</p>
+                  <p className="text-muted-foreground">$30 Advertisement Credit on signup + $40 bonus when you complete payout setup (expires in 1 month)</p>
                 </div>
               </div>
             </CardContent>

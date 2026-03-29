@@ -67,6 +67,7 @@ import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
 import { Link } from "wouter";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { AdsTab } from "./ads-tab";
+import { AdvertisementCreditCard } from "./advertisement-credit-card";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -484,6 +485,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                 </CardContent>
               </Card>
             </div>
+
+            {creditInfo && (
+              <AdvertisementCreditCard creditInfo={creditInfo} onViewDetails={() => setActiveTab("ads")} />
+            )}
 
             <Card className="mb-6">
               <CardHeader>

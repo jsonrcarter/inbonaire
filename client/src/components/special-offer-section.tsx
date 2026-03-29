@@ -357,7 +357,7 @@ export function SpecialOfferSection({
             {t('businessProfile.noSpecialOffers', 'Create your first special offer to attract more customers')}
           </p>
           <p className="text-sm text-muted-foreground/70 mt-1">
-            {t('businessProfile.specialOffers', '$3.50 per day • Paid via inWallet or Ad Credit')}
+            {t('businessProfile.specialOffers', '$3.50 per day • Paid via inWallet or Advertisement Credit')}
           </p>
         </div>
       ) : (

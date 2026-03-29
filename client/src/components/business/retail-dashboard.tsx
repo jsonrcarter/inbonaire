@@ -55,6 +55,7 @@ import { InventoryTabContent } from "@/components/business/inventory-tab-content
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
+import { AdvertisementCreditCard } from "./advertisement-credit-card";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { Link } from "wouter";
 import { 
@@ -908,6 +909,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
                 </CardContent>
               </Card>
             </div>
+
+            {creditInfo && (
+              <AdvertisementCreditCard creditInfo={creditInfo} onViewDetails={() => setActiveTab("ads")} />
+            )}
 
             <div className="grid gap-6 md:grid-cols-2">
               <Card className="md:col-span-2">

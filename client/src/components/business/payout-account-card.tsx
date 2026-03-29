@@ -31,6 +31,7 @@ export function PayoutAccountCard({ businessId, businessName, payoutConnected, m
       });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId] });
       queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/credits', businessId] });
     },
     onError: (error: any) => {
       toast({

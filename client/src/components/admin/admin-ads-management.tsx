@@ -536,7 +536,7 @@ export function AdminAdsManagement() {
             <Card>
               <CardHeader>
                 <CardTitle>Send Credits to Business</CardTitle>
-                <CardDescription>Grant ad credits to a specific business.</CardDescription>
+                <CardDescription>Grant Advertisement Credits to a specific business.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
