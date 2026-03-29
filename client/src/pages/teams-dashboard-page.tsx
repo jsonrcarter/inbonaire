@@ -90,7 +90,9 @@ const QUICK_MESSAGES = [
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team"];
+  const urlTab = new URLSearchParams(window.location.search).get("tab");
+  const [activeTab, setActiveTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "dashboard");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [customMessage, setCustomMessage] = useState("");
   const [elapsedTime, setElapsedTime] = useState("");

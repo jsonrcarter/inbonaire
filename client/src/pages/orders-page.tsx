@@ -680,11 +680,11 @@ export default function OrdersPage() {
   if (isBusinessUser) {
     return (
       <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
-        <AppHeader title={t('orders.orders')} showBackButton={false} />
+        <AppHeader title="P.O.S." showBackButton={false} />
         
         <div className="container mx-auto px-4 py-6">
           <div className="mb-4">
-            <h2 className="text-lg font-semibold">{t('orders.ordersAndPOS', 'Orders & Point of Sale')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
+            <h2 className="text-lg font-semibold">{t('orders.ordersAndPOS', 'Point of Sale')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
             <p className="text-sm text-muted-foreground">{t('orders.manageOrdersAndPOS', 'Manage orders and process sales')}</p>
           </div>
           {isBusinessLoading ? (

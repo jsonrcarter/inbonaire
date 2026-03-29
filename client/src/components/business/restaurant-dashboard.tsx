@@ -248,7 +248,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
   const cancelReservationMutation = useMutation({
     mutationFn: async (id: number) => {
-      return apiRequest("PATCH", `/api/business/reservations/${id}/cancel`);
+      return apiRequest("POST", `/api/bookings/${id}/cancel`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/bookings/business/${business?.id}`] });

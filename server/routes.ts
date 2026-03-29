@@ -8875,8 +8875,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Booking not found" });
       }
 
-      // Check ownership
-      if (booking.userId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+      // Check ownership: allow booking creator, business owner, or superadmin
+      let isBusinessOwner = false;
+      if (booking.businessId) {
+        const bookingBusiness = await storage.getBusiness(booking.businessId);
+        if (bookingBusiness && bookingBusiness.ownerId === req.user!.id) {
+          isBusinessOwner = true;
+        }
+        if (!isBusinessOwner) {
+          const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+          if (businessAccount && businessAccount.businessId === booking.businessId) {
+            isBusinessOwner = true;
+          }
+        }
+      }
+      if (booking.userId !== req.user!.id && !isBusinessOwner && req.user!.role !== 'SUPERADMIN') {
         return res.status(403).json({ message: "Not authorized to cancel this booking" });
       }
 

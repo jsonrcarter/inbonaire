@@ -311,21 +311,21 @@ export function EmployeeQuickActions({ permissions = [] }: { permissions?: strin
       <CardContent>
         <div className="grid grid-cols-2 gap-2">
           {permissions.includes('orders') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/my-business?tab=orders'; }}>
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=orders'; }}>
               <TrendingUp className="h-5 w-5" />
               <span className="text-xs">View Orders</span>
             </Button>
           )}
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=schedule'; toast({ title: "Time-off Request", description: "Navigate to the Schedule tab to submit your time-off request to your manager." }); }}>
+          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; toast({ title: "Time-off Request", description: "Navigate to the Team tab to submit your time-off request to your manager." }); }}>
             <Calendar className="h-5 w-5" />
             <span className="text-xs">Request Off</span>
           </Button>
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=schedule'; }}>
+          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; }}>
             <Clock className="h-5 w-5" />
             <span className="text-xs">Time Sheets</span>
           </Button>
           {permissions.includes('inventory') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/my-business?tab=inventory'; }}>
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=inventory'; }}>
               <BarChart3 className="h-5 w-5" />
               <span className="text-xs">Inventory</span>
             </Button>
