@@ -3864,11 +3864,12 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
   const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [type, setType] = useState("SOCIAL");
+  const [type, setType] = useState("SCAVENGER_HUNT");
   const [prizeDescription, setPrizeDescription] = useState("");
   const [businessId, setBusinessId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
 
   const { data: recentChallenges = [] } = useQuery<any[]>({
     queryKey: ['/api/challenges'],
@@ -3883,7 +3884,7 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
     onSuccess: () => {
       toast({ title: "Challenge posted successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/challenges'] });
-      setTitle(""); setDescription(""); setPrizeDescription(""); setBusinessId(""); setStartDate(""); setEndDate("");
+      setTitle(""); setDescription(""); setPrizeDescription(""); setBusinessId(""); setStartDate(""); setEndDate(""); setImageUrl("");
     },
     onError: (err: any) => {
       toast({ title: "Failed to post challenge", description: err.message, variant: "destructive" });
@@ -3901,6 +3902,7 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
       type,
       businessId: parseInt(businessId),
       prizeDescription: prizeDescription || undefined,
+      imageUrl: imageUrl || undefined,
       startDate: new Date(startDate).toISOString(),
       endDate: new Date(endDate).toISOString(),
       status: 'ACTIVE',
@@ -3930,8 +3932,15 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
                 <Select value={type} onValueChange={setType}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {['SOCIAL', 'ACTIVITY', 'PURCHASE', 'VISIT', 'REVIEW', 'ECO', 'CULTURAL', 'WELLNESS'].map(t => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    {[
+                      { value: 'PHOTO_CONTEST', label: 'Photo Contest' },
+                      { value: 'CHECK_IN', label: 'Check-in' },
+                      { value: 'PURCHASE_GOAL', label: 'Purchase Goal' },
+                      { value: 'TRIVIA', label: 'Trivia' },
+                      { value: 'SCAVENGER_HUNT', label: 'Scavenger Hunt' },
+                      { value: 'OTHER', label: 'Other' },
+                    ].map(t => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -3964,6 +3973,7 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
               <Label>Description *</Label>
               <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Challenge description and rules..." rows={3} />
             </div>
+            <ContentHubImageUpload imageUrl={imageUrl} onImageChange={setImageUrl} label="Challenge Image" />
             <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full sm:w-auto">
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
               Post Challenge
@@ -3972,9 +3982,15 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
           <div>
             <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
             <Card className="mt-2 overflow-hidden">
-              <div className="h-24 bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-950 dark:to-amber-900 flex items-center justify-center">
-                <Trophy className="h-8 w-8 text-amber-300" />
-              </div>
+              {imageUrl ? (
+                <div className="h-24 overflow-hidden">
+                  <img src={imageUrl} alt="Challenge" className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="h-24 bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-950 dark:to-amber-900 flex items-center justify-center">
+                  <Trophy className="h-8 w-8 text-amber-300" />
+                </div>
+              )}
               <CardContent className="p-3">
                 <p className="font-semibold text-sm truncate">{title || "Challenge Title"}</p>
                 <div className="flex items-center gap-2 mt-1">

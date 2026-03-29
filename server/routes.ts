@@ -294,6 +294,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pricing = await getAdPricing();
       const plans: Record<string, { price: number; duration: number }> = {
         promotional_banner: { price: pricing.promotionalBanner30, duration: 30 },
+        promotional_banner_daily: { price: pricing.promotionalBannerDaily, duration: 1 },
+        promotional_banner_15: { price: pricing.promotionalBanner15, duration: 15 },
+        promotional_banner_30: { price: pricing.promotionalBanner30, duration: 30 },
       };
 
       const plan = plans[planId];
@@ -11508,13 +11511,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      // Validate request body with Zod schema
       const challengeInput = {
         ...req.body,
         businessId,
         status: req.body.status || 'DRAFT',
         startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
         endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
+        prizeValue: req.body.prizeValue != null ? String(req.body.prizeValue) : undefined,
+        sponsorshipAmount: req.body.sponsorshipAmount != null ? String(req.body.sponsorshipAmount) : undefined,
       };
 
       const validationResult = insertCommunityChallengeSchema.safeParse(challengeInput);
@@ -11666,7 +11670,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Not authorized to create challenges' });
       }
 
-      const challenge = await storage.createChallenge(req.body);
+      if (user.role === 'BUSINESS') {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || businessAccount.businessId !== req.body.businessId) {
+          return res.status(403).json({ error: 'Not authorized to create challenges for this business' });
+        }
+      }
+
+      const challengeInput = {
+        ...req.body,
+        startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
+        endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
+        prizeValue: req.body.prizeValue != null ? String(req.body.prizeValue) : undefined,
+        sponsorshipAmount: req.body.sponsorshipAmount != null ? String(req.body.sponsorshipAmount) : undefined,
+      };
+
+      const validationResult = insertCommunityChallengeSchema.safeParse(challengeInput);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: 'Invalid challenge data', 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const challenge = await storage.createChallenge(validationResult.data);
       res.status(201).json(challenge);
     } catch (error) {
       logRouteError('Error creating challenge', error, req);
