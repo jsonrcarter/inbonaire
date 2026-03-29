@@ -1,3 +1,4 @@
+import { formatCategory } from "@/lib/utils/constants";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -143,6 +144,8 @@ interface RestaurantLayoutProps {
     videoUrl?: string;
     tabsEnabled?: boolean;
     bookingsEnabled?: boolean;
+    keyFeatures?: string[];
+    categories?: string[];
   };
   menuItems?: MenuItem[];
   galleryPhotos?: GalleryPhoto[];
@@ -824,10 +827,17 @@ export function RestaurantLayout({
                 <h4 className="font-medium">{t('businessProfile.cuisineType', 'Cuisine Type')}</h4>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">Caribbean</Badge>
-                <Badge variant="secondary">Seafood</Badge>
-                <Badge variant="secondary">Local Cuisine</Badge>
-                <Badge variant="secondary">Fine Dining</Badge>
+                {business.cuisineCategories && business.cuisineCategories.length > 0 ? (
+                  business.cuisineCategories.map((category: string, index: number) => (
+                    <Badge key={index} variant="secondary">{category}</Badge>
+                  ))
+                ) : business.categories && business.categories.length > 0 ? (
+                  business.categories.map((category: string, index: number) => (
+                    <Badge key={index} variant="secondary">{formatCategory(category)}</Badge>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-foreground">No cuisine categories set</span>
+                )}
               </div>
             </div>
 
@@ -1033,7 +1043,7 @@ export function RestaurantLayout({
 
       <div className="order-8 md:order-6">
       {/* Features & Amenities Section */}
-      {(((business as any).features && (business as any).features.length > 0) || (ownerVerified && onEditFeatures)) && (
+      {((business.keyFeatures && business.keyFeatures.length > 0) || (ownerVerified && onEditFeatures)) && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -1050,18 +1060,18 @@ export function RestaurantLayout({
             </div>
           </CardHeader>
           <CardContent>
-            {(business as any).features && (business as any).features.length > 0 ? (
+            {business.keyFeatures && business.keyFeatures.length > 0 ? (
               <div className="flex flex-wrap gap-2">
-                {(business as any).features.map((feature: string, index: number) => (
+                {business.keyFeatures.map((feature: string, index: number) => (
                   <Badge key={index} variant="secondary" className="flex items-center gap-1">
                     <CheckCircle className="h-3 w-3 text-green-500" />
                     {feature}
                   </Badge>
                 ))}
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No features added yet.</p>
-            )}
+            ) : ownerVerified ? (
+              <p className="text-sm text-muted-foreground">No features added yet. Click Edit to add your restaurant's features and amenities.</p>
+            ) : null}
           </CardContent>
         </Card>
       )}

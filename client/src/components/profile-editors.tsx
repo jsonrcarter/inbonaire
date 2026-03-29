@@ -856,11 +856,18 @@ export function BusinessNameEditor({
   );
 }
 
+const SUGGESTED_FEATURES: Record<string, string[]> = {
+  RESTAURANT: ["Outdoor Seating", "Family Friendly", "Live Music", "Waterfront Dining", "Fresh Local Ingredients", "Vegetarian Options", "WiFi Available", "Private Events", "Takeout Available", "Pet Friendly Patio"],
+  SHOP: ["Quality Guaranteed", "Local Products", "Gift Wrapping", "Loyalty Program", "Free Parking", "Online Ordering", "Locally Sourced", "Custom Orders"],
+  SERVICE: ["Licensed & Certified", "Professional Staff", "Appointment Only", "Walk-Ins Welcome", "Mobile Service", "Free Consultation", "Insured & Bonded", "Same Day Service"],
+};
+
 interface KeyFeaturesEditorProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   businessId: number;
   currentFeatures: string[];
+  businessType?: string;
   onSaved?: () => void;
 }
 
@@ -869,6 +876,7 @@ export function KeyFeaturesEditor({
   onOpenChange,
   businessId,
   currentFeatures,
+  businessType,
   onSaved
 }: KeyFeaturesEditorProps) {
   const { toast } = useToast();
@@ -918,11 +926,35 @@ export function KeyFeaturesEditor({
           <p className="text-sm text-muted-foreground">
             Highlight what makes your business special (max 6 features)
           </p>
+          {businessType && SUGGESTED_FEATURES[businessType] && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Suggested features:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTED_FEATURES[businessType]
+                  .filter(s => !features.includes(s))
+                  .map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="text-xs px-2.5 py-1 rounded-full border border-border bg-muted/50 hover:bg-primary/10 hover:border-primary/30 transition-colors disabled:opacity-50"
+                      disabled={features.length >= 6}
+                      onClick={() => {
+                        if (features.length < 6) {
+                          setFeatures([...features, suggestion]);
+                        }
+                      }}
+                    >
+                      + {suggestion}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
           <div className="flex gap-2">
             <Input
               value={newFeature}
               onChange={(e) => setNewFeature(e.target.value)}
-              placeholder="Add a feature..."
+              placeholder="Add a custom feature..."
               onKeyDown={(e) => e.key === 'Enter' && addFeature()}
               disabled={features.length >= 6}
             />

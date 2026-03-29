@@ -133,6 +133,7 @@ export default function BusinessProfilePage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLogo={() => setIsHeroEditorOpen(true)}
@@ -151,6 +152,7 @@ export default function BusinessProfilePage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLogo={() => setIsHeroEditorOpen(true)}
@@ -230,6 +232,7 @@ export default function BusinessProfilePage() {
         onOpenChange={setIsFeaturesEditorOpen}
         businessId={business.id}
         currentFeatures={business.keyFeatures || []}
+        businessType={business.businessType}
       />
       <AddListingModal
         isOpen={isAddListingOpen}

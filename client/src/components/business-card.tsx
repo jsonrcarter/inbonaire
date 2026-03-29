@@ -37,6 +37,7 @@ interface BusinessCardProps {
     hasBookingCalendar?: boolean;
     mobileServiceAvailable?: boolean;
     giftsEnabled?: boolean;
+    keyFeatures?: string[];
   };
   compact?: boolean;
   onViewMenu?: (business: any) => void;
@@ -168,6 +169,20 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                       className="text-xs px-2 py-0 bg-muted text-muted-foreground"
                     >
                       {formatCategory(category)}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+
+              {business.keyFeatures && business.keyFeatures.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {business.keyFeatures.slice(0, 2).map((feature) => (
+                    <Badge 
+                      key={feature} 
+                      variant="outline" 
+                      className="text-[10px] px-1.5 py-0 font-normal text-muted-foreground border-border/60"
+                    >
+                      {feature}
                     </Badge>
                   ))}
                 </div>
@@ -349,6 +364,20 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 className="text-xs bg-muted text-muted-foreground"
               >
                 {formatCategory(category)}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {business.keyFeatures && business.keyFeatures.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-2">
+            {business.keyFeatures.slice(0, 3).map((feature) => (
+              <Badge 
+                key={feature} 
+                variant="outline" 
+                className="text-[10px] px-1.5 py-0 font-normal text-muted-foreground border-border/60"
+              >
+                {feature}
               </Badge>
             ))}
           </div>

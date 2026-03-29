@@ -97,7 +97,7 @@ interface ServiceLayoutProps {
     bookingsEnabled?: boolean;
     latitude?: number;
     longitude?: number;
-    features?: string[];
+    keyFeatures?: string[];
     managerName?: string;
     managerBio?: string;
     managerPhotoUrl?: string;
@@ -520,12 +520,14 @@ export function ServiceLayout({
               {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultServiceDescription', "Professional services tailored to your wellness and beauty needs. Our experienced staff provides personalized care in a relaxing environment.")}
             </p>
             <div className="flex flex-wrap gap-2">
-              {business.features && business.features.length > 0 ? (
-                business.features.map((feature, index) => (
+              {business.keyFeatures && business.keyFeatures.length > 0 ? (
+                business.keyFeatures.map((feature: string, index: number) => (
                   <Badge key={index} variant="secondary" className="px-3 py-1">
                     {feature}
                   </Badge>
                 ))
+              ) : isOwner && onEditFeatures ? (
+                <p className="text-sm text-muted-foreground">No features added yet. Click "Features" above to highlight what makes your service special.</p>
               ) : (
                 <>
                   <Badge variant="secondary" className="px-3 py-1">Licensed & Certified</Badge>

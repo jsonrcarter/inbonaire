@@ -436,7 +436,10 @@ export default function BusinessDetailPage() {
       deliveryEnabled: business.deliveryAvailable,
       giftsEnabled: business.giftsEnabled,
       takeoutEnabled: business.takeoutAvailable,
-      dineInEnabled: business.dineInEnabled
+      dineInEnabled: business.dineInEnabled,
+      keyFeatures: business.keyFeatures || [],
+      cuisineCategories: business.cuisineCategories || [],
+      categories: business.categories || []
     };
 
     // Transform database menu items to RestaurantLayout format
@@ -769,6 +772,7 @@ export default function BusinessDetailPage() {
             onOpenChange={setIsFeaturesEditorOpen}
             businessId={business.id}
             currentFeatures={business.keyFeatures || []}
+            businessType={business.businessType}
           />
 
           <DeliverySettingsEditor

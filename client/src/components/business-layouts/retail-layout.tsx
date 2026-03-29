@@ -46,7 +46,8 @@ import {
   Gift,
   X,
   Trash2,
-  ShieldAlert
+  ShieldAlert,
+  Sparkles
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -131,6 +132,7 @@ interface RetailLayoutProps {
     deliveryEnabled?: boolean;
     giftsEnabled?: boolean;
     pickupEnabled?: boolean;
+    keyFeatures?: string[];
   };
   products?: Product[];
   newProducts?: NewProduct[];
@@ -173,6 +175,7 @@ export function RetailLayout({
   onEditLocation,
   onEditLogo,
   onEditManager,
+  onEditFeatures,
   tabsEnabled,
   onStartTab
 }: RetailLayoutProps) {
@@ -1034,12 +1037,20 @@ export function RetailLayout({
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>{t('businessProfile.aboutUs', 'About Us')}</CardTitle>
-              {isOwner && onEditAbout && (
-                <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
+              <div className="flex gap-1">
+                {isOwner && onEditFeatures && (
+                  <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
+                    <Sparkles className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Features</span>
+                  </Button>
+                )}
+                {isOwner && onEditAbout && (
+                  <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1089,18 +1100,31 @@ export function RetailLayout({
             })()}
             
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
-                <span className="text-sm">Quality Guaranteed</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
-                <span className="text-sm">Local Business</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
-                <span className="text-sm">Fast Service</span>
-              </div>
+              {business.keyFeatures && business.keyFeatures.length > 0 ? (
+                business.keyFeatures.map((feature: string, index: number) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm">{feature}</span>
+                  </div>
+                ))
+              ) : isOwner && onEditFeatures ? (
+                <p className="text-sm text-muted-foreground">No features added yet. Add your shop's key features to attract customers.</p>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm">Quality Guaranteed</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm">Local Business</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm">Fast Service</span>
+                  </div>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
