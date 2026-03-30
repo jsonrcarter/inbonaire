@@ -6089,6 +6089,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   const MAX_PHOTOS_PER_USER = 3;
+  const MAX_PHOTOS_HOST_BUSINESS = 20;
   // Vibes routes (Event Photo Albums)
   app.get("/api/vibes", async (req, res) => {
     try {
@@ -6153,7 +6154,23 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
-      res.json({ count: result.count, max: isSuperAdmin ? 999999 : MAX_PHOTOS_PER_USER });
+
+      let isHostBusiness = false;
+      if (!isSuperAdmin) {
+        const album = await storage.getEventAlbum(albumId);
+        if (album) {
+          const event = await storage.getEvent(album.eventId);
+          if (event?.businessId) {
+            const business = await storage.getBusiness(event.businessId);
+            if (business && business.ownerId === req.user!.id) {
+              isHostBusiness = true;
+            }
+          }
+        }
+      }
+
+      const maxPhotos = isSuperAdmin ? 999999 : isHostBusiness ? MAX_PHOTOS_HOST_BUSINESS : MAX_PHOTOS_PER_USER;
+      res.json({ count: result.count, max: maxPhotos, isHostBusiness });
     } catch (error) {
       logRouteError('Error fetching photo count', error, req);
       res.status(500).json({ message: "Failed to fetch photo count" });
@@ -6173,10 +6190,23 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+
+      let isHostBusiness = false;
+      if (!isSuperAdmin) {
+        const event = await storage.getEvent(album.eventId);
+        if (event?.businessId) {
+          const business = await storage.getBusiness(event.businessId);
+          if (business && business.ownerId === req.user!.id) {
+            isHostBusiness = true;
+          }
+        }
+      }
+
+      const effectiveMax = isSuperAdmin ? 999999 : isHostBusiness ? MAX_PHOTOS_HOST_BUSINESS : MAX_PHOTOS_PER_USER;
       const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
 
-      if (!isSuperAdmin && userCount.count >= MAX_PHOTOS_PER_USER) {
-        return res.status(403).json({ message: `You can only upload ${MAX_PHOTOS_PER_USER} photos per album` });
+      if (!isSuperAdmin && userCount.count >= effectiveMax) {
+        return res.status(403).json({ message: `You can only upload ${effectiveMax} photos per album` });
       }
 
       if (!req.files || !(req.files as any).photo) {
@@ -6187,7 +6217,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const photoFiles = Array.isArray(photoInput) ? photoInput : [photoInput];
 
       if (!isSuperAdmin) {
-        const remainingSlots = MAX_PHOTOS_PER_USER - userCount.count;
+        const remainingSlots = effectiveMax - userCount.count;
         if (photoFiles.length > remainingSlots) {
           return res.status(403).json({ message: `You can only upload ${remainingSlots} more photo(s) to this album` });
         }

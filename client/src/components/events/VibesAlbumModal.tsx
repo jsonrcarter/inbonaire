@@ -147,6 +147,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   });
 
   const isUnlimited = photoCountData ? photoCountData.max >= 999999 : false;
+  const isHostBusiness = photoCountData ? (photoCountData as any).isHostBusiness === true : false;
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -527,7 +528,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium">Upload Photos</p>
                         <Badge variant="secondary" className="text-xs">
-                          {isUnlimited ? 'Unlimited uploads' : `${remainingUploads} of ${photoCountData?.max || 3} uploads remaining`}
+                          {isUnlimited ? 'Unlimited uploads' : isHostBusiness ? `Host: ${remainingUploads} of ${photoCountData?.max || 20} remaining` : `${remainingUploads} of ${photoCountData?.max || 3} uploads remaining`}
                         </Badge>
                       </div>
                       
