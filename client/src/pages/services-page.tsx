@@ -1004,7 +1004,7 @@ export default function ServicesPage() {
                       <Card 
                         key={rental.id} 
                         className="overflow-hidden cursor-pointer hover:shadow-lg transition-all border-none shadow-md group"
-                        onClick={() => navigate(`/business/${rental.id}`)}
+                        onClick={() => navigate(`/business/${rental.businessId || rental.id}`)}
                       >
                         <div
                           className="relative aspect-video bg-muted overflow-hidden"

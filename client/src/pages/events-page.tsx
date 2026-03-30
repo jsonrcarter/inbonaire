@@ -1085,7 +1085,7 @@ export default function EventsPage() {
 
               {event.price !== undefined && event.price !== null && (
                 <div className="text-xs text-green-600 font-medium">
-                  {event.price === 0 ? (
+                  {parseFloat(event.price) === 0 || event.price === 0 ? (
                     <Badge className="bg-green-500 hover:bg-green-600 text-white">{t('events.free', 'FREE')}</Badge>
                   ) : (
                     `$${event.price}`

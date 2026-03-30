@@ -3036,10 +3036,11 @@ app.post("/api/business/setup", async (req, res) => {
   // Business routes
   app.get("/api/businesses", async (req, res) => {
     try {
-      const type = req.query.type as string; // "RESTAURANT", "SHOP", "SERVICE"
+      const type = req.query.type as string;
+      const validTypes = ['RESTAURANT', 'SHOP', 'SERVICE'];
       
       let businesses = type 
-        ? await storage.getBusinessesByType(type)
+        ? (validTypes.includes(type) ? await storage.getBusinessesByType(type) : [])
         : await storage.getBusinesses();
 
       // Consumer visibility filter: only show businesses with an active subscription (trial or paid)
