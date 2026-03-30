@@ -3,7 +3,7 @@ import { uploadLimiter } from './rate-limit';
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
-import { contentModerationMiddleware } from "./content-moderation";
+import { contentModerationMiddleware, checkContent } from "./content-moderation";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
 import type { User as SchemaUser } from "../shared/schema";
@@ -6152,7 +6152,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const albumId = parseInt(req.params.albumId);
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
-      res.json({ count: result.count, max: MAX_PHOTOS_PER_USER });
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+      res.json({ count: result.count, max: isSuperAdmin ? 999999 : MAX_PHOTOS_PER_USER });
     } catch (error) {
       logRouteError('Error fetching photo count', error, req);
       res.status(500).json({ message: "Failed to fetch photo count" });
@@ -6171,8 +6172,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Album not found" });
       }
 
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
       const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
-      if (userCount.count >= MAX_PHOTOS_PER_USER) {
+
+      if (!isSuperAdmin && userCount.count >= MAX_PHOTOS_PER_USER) {
         return res.status(403).json({ message: `You can only upload ${MAX_PHOTOS_PER_USER} photos per album` });
       }
 
@@ -6180,31 +6183,76 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "No photo file provided" });
       }
 
-      const photoFile = (req.files as any).photo;
-      if (Array.isArray(photoFile)) {
-        return res.status(400).json({ message: "Only single file uploads are supported" });
-      }
-      if (!photoFile.mimetype.startsWith('image/')) {
-        return res.status(400).json({ message: "Only image files are allowed" });
-      }
-      if (photoFile.size > 10 * 1024 * 1024) {
-        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
+      const photoInput = (req.files as any).photo;
+      const photoFiles = Array.isArray(photoInput) ? photoInput : [photoInput];
+
+      if (!isSuperAdmin) {
+        const remainingSlots = MAX_PHOTOS_PER_USER - userCount.count;
+        if (photoFiles.length > remainingSlots) {
+          return res.status(403).json({ message: `You can only upload ${remainingSlots} more photo(s) to this album` });
+        }
       }
 
-      const filePath = `vibes/${albumId}/${Date.now()}-${photoFile.name}`;
-      const fileUrl = await uploadToFirebaseStorage(filePath, photoFile.data, photoFile.mimetype);
+      const results: Array<{ success: boolean; photo?: any; error?: string; fileName: string }> = [];
 
-      const createdPhoto = await storage.createEventPhoto({
-        albumId,
-        eventId: album.eventId,
-        userId: req.user!.id,
-        storageKey: fileUrl,
-        thumbnailKey: fileUrl,
-        caption: req.body.caption || null,
-        isHidden: false,
-      });
+      const caption = req.body.caption || null;
+      if (caption) {
+        const moderationResult = checkContent(caption);
+        if (moderationResult.flagged) {
+          const categories = moderationResult.violations.map((v: any) => v.category).join(', ');
+          return res.status(400).json({ message: `Caption contains prohibited content (${categories}). Please revise your caption.` });
+        }
+      }
 
-      res.status(201).json(createdPhoto);
+      for (const photoFile of photoFiles) {
+        try {
+          if (!photoFile.mimetype.startsWith('image/')) {
+            results.push({ success: false, error: "Only image files are allowed", fileName: photoFile.name });
+            continue;
+          }
+          if (photoFile.size > 10 * 1024 * 1024) {
+            results.push({ success: false, error: "File too large. Maximum size is 10MB.", fileName: photoFile.name });
+            continue;
+          }
+
+          const moderationCheck = checkContent(photoFile.name);
+          if (moderationCheck.flagged) {
+            results.push({ success: false, error: "File name contains prohibited content", fileName: photoFile.name });
+            continue;
+          }
+
+          const filePath = `vibes/${albumId}/${Date.now()}-${photoFile.name}`;
+          const fileUrl = await uploadToFirebaseStorage(filePath, photoFile.data, photoFile.mimetype);
+
+          const createdPhoto = await storage.createEventPhoto({
+            albumId,
+            eventId: album.eventId,
+            userId: req.user!.id,
+            storageKey: fileUrl,
+            thumbnailKey: fileUrl,
+            caption: caption,
+            isHidden: false,
+          });
+
+          results.push({ success: true, photo: createdPhoto, fileName: photoFile.name });
+        } catch (fileError: any) {
+          results.push({ success: false, error: fileError.message || 'Upload failed', fileName: photoFile.name });
+        }
+      }
+
+      if (photoFiles.length === 1) {
+        const result = results[0];
+        if (result.success) {
+          return res.status(201).json(result.photo);
+        } else {
+          return res.status(400).json({ message: result.error });
+        }
+      }
+
+      const allSucceeded = results.every(r => r.success);
+      const noneSucceeded = results.every(r => !r.success);
+      const statusCode = allSucceeded ? 201 : noneSucceeded ? 400 : 207;
+      res.status(statusCode).json({ results });
     } catch (error) {
       logRouteError('Error uploading photo', error, req);
       res.status(500).json({ message: "Failed to upload photo" });

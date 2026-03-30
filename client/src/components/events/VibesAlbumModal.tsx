@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -105,19 +105,36 @@ const REPORT_REASONS = [
   { value: "OTHER", label: "Other" },
 ];
 
+interface UploadFileEntry {
+  file: File;
+  preview: string;
+  status: 'pending' | 'uploading' | 'done' | 'error';
+  error?: string;
+}
+
 export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: VibesAlbumModalProps) {
   const [, navigate] = useLocation();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
   const [showUploadForm, setShowUploadForm] = useState(false);
-  const [uploadFileState, setUploadFileState] = useState<File | null>(null);
+  const [uploadFiles, setUploadFiles] = useState<UploadFileEntry[]>([]);
   const [uploadCaption, setUploadCaption] = useState('');
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportPhotoId, setReportPhotoId] = useState<number | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [reportMessage, setReportMessage] = useState('');
+
+  const revokeAllPreviews = useCallback((files: UploadFileEntry[]) => {
+    files.forEach(f => URL.revokeObjectURL(f.preview));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeAllPreviews(uploadFiles);
+    };
+  }, []);
 
   const { data: album, isLoading } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
@@ -129,60 +146,132 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     enabled: open,
   });
 
-  const uploadMutation = useMutation({
-    mutationFn: async ({ file, caption }: { file: File; caption: string }) => {
+  const isUnlimited = photoCountData ? photoCountData.max >= 999999 : false;
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const MAX_SIZE = 10 * 1024 * 1024;
+    const newEntries: UploadFileEntry[] = [];
+    const errors: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > MAX_SIZE) {
+        errors.push(`${file.name} is too large (max 10 MB)`);
+        continue;
+      }
+      if (!file.type.startsWith('image/')) {
+        errors.push(`${file.name} is not an image`);
+        continue;
+      }
+      const preview = URL.createObjectURL(file);
+      newEntries.push({ file, preview, status: 'pending' });
+    }
+
+    if (errors.length > 0) {
+      toast({ title: "Some files skipped", description: errors.join('. '), variant: "destructive" });
+    }
+
+    if (newEntries.length > 0) {
+      setUploadFiles(prev => [...prev, ...newEntries]);
+    }
+    if (e.target) e.target.value = '';
+  };
+
+  const removeFile = (index: number) => {
+    setUploadFiles(prev => {
+      const updated = [...prev];
+      URL.revokeObjectURL(updated[index].preview);
+      updated.splice(index, 1);
+      return updated;
+    });
+  };
+
+  const handleUploadSubmit = async () => {
+    const pendingFiles = uploadFiles.filter(f => f.status === 'pending');
+    if (pendingFiles.length === 0) return;
+
+    setIsUploading(true);
+    setUploadFiles(prev => prev.map(f => f.status === 'pending' ? { ...f, status: 'uploading' as const } : f));
+
+    try {
       const formData = new FormData();
-      formData.append('photo', file);
-      formData.append('caption', caption);
+      const pendingIndices: number[] = [];
+      uploadFiles.forEach((entry, idx) => {
+        if (entry.status === 'pending' || entry.status === 'uploading') {
+          formData.append('photo', entry.file);
+          pendingIndices.push(idx);
+        }
+      });
+      if (uploadCaption) formData.append('caption', uploadCaption);
+
       const res = await fetch(`/api/vibes/${albumId}/photos`, {
         method: 'POST',
         body: formData,
         credentials: 'include',
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Upload failed');
+
+      const data = await res.json();
+
+      if (!res.ok && !data.results) {
+        throw new Error(data.message || 'Upload failed');
       }
-      return res.json();
-    },
-    onSuccess: () => {
-      toast({ title: "Photo uploaded!", description: "Your photo has been added to the album" });
+
+      if (pendingIndices.length === 1) {
+        setUploadFiles(prev => {
+          const updated = [...prev];
+          updated[pendingIndices[0]] = { ...updated[pendingIndices[0]], status: 'done' };
+          return updated;
+        });
+      } else if (data.results) {
+        setUploadFiles(prev => {
+          const updated = [...prev];
+          data.results.forEach((result: { success: boolean; error?: string }, i: number) => {
+            const idx = pendingIndices[i];
+            if (idx !== undefined) {
+              updated[idx] = {
+                ...updated[idx],
+                status: result.success ? 'done' : 'error',
+                error: result.success ? undefined : result.error,
+              };
+            }
+          });
+          return updated;
+        });
+      }
+
+      const successCount = pendingIndices.length === 1 ? 1 :
+        (data.results?.filter((r: { success: boolean }) => r.success).length || 0);
+      const failCount = pendingIndices.length === 1 ? 0 :
+        (data.results?.filter((r: { success: boolean }) => !r.success).length || 0);
+
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId, 'my-photo-count'] });
-      setShowUploadForm(false);
-      setUploadFileState(null);
-      setUploadCaption('');
-      setUploadPreview(null);
-    },
-    onError: (error: Error) => {
+
+      if (successCount > 0 && failCount === 0) {
+        toast({ title: `${successCount} photo(s) uploaded!`, description: "Your photos have been added to the album" });
+        setShowUploadForm(false);
+        revokeAllPreviews(uploadFiles);
+        setUploadFiles([]);
+        setUploadCaption('');
+      } else if (successCount > 0 && failCount > 0) {
+        toast({ title: `${successCount} uploaded, ${failCount} failed`, description: "Some photos could not be uploaded", variant: "destructive" });
+      } else {
+        toast({ title: "Upload failed", description: "No photos could be uploaded", variant: "destructive" });
+      }
+    } catch (error: any) {
       const cv = parseContentViolationError(error);
+      setUploadFiles(prev => prev.map(f =>
+        f.status === 'uploading' ? { ...f, status: 'error' as const, error: cv.isContentViolation ? cv.message : (error.message || 'Upload failed') } : f
+      ));
       toast({ title: cv.isContentViolation ? "Content not allowed" : "Upload failed", description: cv.isContentViolation ? cv.message : error.message, variant: "destructive" });
     }
-  });
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const MAX_SIZE = 10 * 1024 * 1024; // 10MB
-      if (file.size > MAX_SIZE) {
-        toast({ title: "File too large", description: "Photos must be under 10 MB. Please choose a smaller image.", variant: "destructive" });
-        if (e.target) e.target.value = '';
-        return;
-      }
-      setUploadFileState(file);
-      const reader = new FileReader();
-      reader.onload = (ev) => setUploadPreview(ev.target?.result as string);
-      reader.readAsDataURL(file);
-    }
+    setIsUploading(false);
   };
 
-  const handleUploadSubmit = () => {
-    if (uploadFileState) {
-      uploadMutation.mutate({ file: uploadFileState, caption: uploadCaption });
-    }
-  };
-
-  const remainingUploads = photoCountData ? photoCountData.max - photoCountData.count : 3;
+  const remainingUploads = photoCountData ? (isUnlimited ? Infinity : photoCountData.max - photoCountData.count) : 3;
   const canUpload = remainingUploads > 0;
 
   const likeMutation = useMutation({
@@ -436,32 +525,62 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                   {showUploadForm && (
                     <Card className="p-4 mb-4 space-y-3 border-dashed border-2">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium">Upload a Photo</p>
+                        <p className="text-sm font-medium">Upload Photos</p>
                         <Badge variant="secondary" className="text-xs">
-                          {remainingUploads} of {photoCountData?.max || 3} uploads remaining
+                          {isUnlimited ? 'Unlimited uploads' : `${remainingUploads} of ${photoCountData?.max || 3} uploads remaining`}
                         </Badge>
                       </div>
                       
-                      {uploadPreview ? (
-                        <div className="relative">
-                          <img src={uploadPreview} alt="Preview" className="w-full max-h-48 object-contain rounded-lg bg-muted" />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="absolute top-1 right-1 h-6 w-6 bg-black/50 hover:bg-black/70 text-white"
-                            onClick={() => { setUploadFileState(null); setUploadPreview(null); }}
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
+                      {uploadFiles.length > 0 && (
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                          {uploadFiles.map((entry, idx) => (
+                            <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border">
+                              <img src={entry.preview} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                              {entry.status === 'uploading' && (
+                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                  <div className="animate-spin rounded-full h-6 w-6 border-2 border-white border-t-transparent" />
+                                </div>
+                              )}
+                              {entry.status === 'done' && (
+                                <div className="absolute inset-0 bg-green-500/30 flex items-center justify-center">
+                                  <div className="bg-green-500 rounded-full p-1">
+                                    <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                                  </div>
+                                </div>
+                              )}
+                              {entry.status === 'error' && (
+                                <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
+                                  <div className="bg-red-500 rounded-full p-1">
+                                    <X className="h-4 w-4 text-white" />
+                                  </div>
+                                </div>
+                              )}
+                              {entry.status === 'pending' && !isUploading && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="absolute top-1 right-1 h-5 w-5 bg-black/50 hover:bg-black/70 text-white rounded-full"
+                                  onClick={() => removeFile(idx)}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              )}
+                              {entry.error && (
+                                <div className="absolute bottom-0 left-0 right-0 bg-red-600 text-white text-[9px] px-1 py-0.5 truncate">
+                                  {entry.error}
+                                </div>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      ) : (
-                        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
-                          <Upload className="h-8 w-8 text-muted-foreground mb-2" />
-                          <span className="text-sm text-muted-foreground">Click to select an image</span>
-                          <span className="text-xs text-muted-foreground mt-1">Max 10MB</span>
-                          <input type="file" className="hidden" accept="image/*" onChange={handleFileSelect} />
-                        </label>
                       )}
+
+                      <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                        <Upload className="h-6 w-6 text-muted-foreground mb-1" />
+                        <span className="text-sm text-muted-foreground">Click to select images</span>
+                        <span className="text-xs text-muted-foreground mt-0.5">Max 10MB per file</span>
+                        <input type="file" className="hidden" accept="image/*" multiple onChange={handleFileSelect} />
+                      </label>
 
                       <Input
                         placeholder="Add a caption (optional, max 50 chars)"
@@ -475,16 +594,17 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => { setShowUploadForm(false); setUploadFileState(null); setUploadCaption(''); setUploadPreview(null); }}
+                          disabled={isUploading}
+                          onClick={() => { setShowUploadForm(false); revokeAllPreviews(uploadFiles); setUploadFiles([]); setUploadCaption(''); }}
                         >
                           Cancel
                         </Button>
                         <Button
                           size="sm"
-                          disabled={!uploadFileState || uploadMutation.isPending}
+                          disabled={uploadFiles.filter(f => f.status === 'pending').length === 0 || isUploading}
                           onClick={handleUploadSubmit}
                         >
-                          {uploadMutation.isPending ? 'Uploading...' : 'Upload Photo'}
+                          {isUploading ? 'Uploading...' : `Upload ${uploadFiles.filter(f => f.status === 'pending').length} Photo(s)`}
                         </Button>
                       </div>
                     </Card>

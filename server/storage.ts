@@ -579,6 +579,12 @@ export interface IStorage {
   togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }>;
   createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag>;
   deleteEventPhoto(photoId: number, userId: number): Promise<void>;
+  getEventsNeedingAlbum(): Promise<Event[]>;
+  getExpiredAlbums(): Promise<EventAlbum[]>;
+  getAlbumsToArchive(): Promise<Array<{ album: EventAlbum; event: Event }>>;
+  archiveAlbum(albumId: number): Promise<void>;
+  deleteAlbumAndPhotos(albumId: number): Promise<string[]>;
+  finalizeAlbumDeletion(albumId: number): Promise<void>;
   
   // Feedback and Support
   createUserFeedback(feedback: InsertUserFeedback): Promise<UserFeedback>;
@@ -5517,6 +5523,7 @@ export class MemStorage {
   // Vibes Feature methods (Event Photo Albums)
   async getEventAlbums(limit: number = 10): Promise<EventAlbum[]> {
     return Array.from(this.eventAlbumsMap.values())
+      .filter(a => a.status !== 'DELETED')
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
       .slice(0, limit);
   }
@@ -5526,11 +5533,12 @@ export class MemStorage {
   }
 
   async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
-    return this.eventAlbumsMap.get(albumId);
+    const album = this.eventAlbumsMap.get(albumId);
+    return album && album.status !== 'DELETED' ? album : undefined;
   }
 
   async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
-    return Array.from(this.eventAlbumsMap.values()).find(album => album.eventId === eventId);
+    return Array.from(this.eventAlbumsMap.values()).find(album => album.eventId === eventId && album.status !== 'DELETED');
   }
 
   async listEventPhotos(albumId: number): Promise<EventPhoto[]> {
@@ -5589,6 +5597,60 @@ export class MemStorage {
     };
     this.eventRatingsMap.set(id, newRating);
     return newRating;
+  }
+
+  async getEventsNeedingAlbum(): Promise<Event[]> {
+    const now = new Date();
+    const albumEventIds = new Set(Array.from(this.eventAlbumsMap.values()).map(a => a.eventId));
+    return Array.from(this.events.values()).filter(e => new Date(e.startDate) <= now && !albumEventIds.has(e.id));
+  }
+
+  async getExpiredAlbums(): Promise<EventAlbum[]> {
+    const now = new Date();
+    return Array.from(this.eventAlbumsMap.values()).filter(a => a.autoDeleteAt && new Date(a.autoDeleteAt) <= now && a.status !== 'DELETED');
+  }
+
+  async getAlbumsToArchive(): Promise<Array<{ album: EventAlbum; event: Event }>> {
+    const now = new Date();
+    const results: Array<{ album: EventAlbum; event: Event }> = [];
+    for (const album of this.eventAlbumsMap.values()) {
+      if (album.status !== 'LIVE') continue;
+      const event = this.events.get(album.eventId);
+      if (event && event.endDate && new Date(event.endDate) <= now) {
+        results.push({ album, event });
+      }
+    }
+    return results;
+  }
+
+  async archiveAlbum(albumId: number): Promise<void> {
+    const album = this.eventAlbumsMap.get(albumId);
+    if (album) {
+      album.status = 'ARCHIVED';
+      album.closedAt = new Date();
+      album.updatedAt = new Date();
+      this.eventAlbumsMap.set(albumId, album);
+    }
+  }
+
+  async deleteAlbumAndPhotos(albumId: number): Promise<string[]> {
+    const photos = Array.from(this.eventPhotosMap.values()).filter(p => p.albumId === albumId);
+    const storageKeys = photos.map(p => p.storageKey).filter(Boolean) as string[];
+    return storageKeys;
+  }
+
+  async finalizeAlbumDeletion(albumId: number): Promise<void> {
+    const photos = Array.from(this.eventPhotosMap.values()).filter(p => p.albumId === albumId);
+    for (const photo of photos) {
+      this.eventPhotosMap.delete(photo.id);
+    }
+    const album = this.eventAlbumsMap.get(albumId);
+    if (album) {
+      album.status = 'DELETED';
+      album.photoCount = 0;
+      album.updatedAt = new Date();
+      this.eventAlbumsMap.set(albumId, album);
+    }
   }
 
   // Business Credits methods (MemStorage implementation)
@@ -8085,6 +8147,7 @@ export class DatabaseStorage {
       .from(eventAlbums)
       .innerJoin(events, eq(eventAlbums.eventId, events.id))
       .leftJoin(eventRatings, eq(eventRatings.eventId, eventAlbums.eventId))
+      .where(not(eq(eventAlbums.status, 'DELETED')))
       .groupBy(eventAlbums.id, events.id)
       .orderBy(desc(eventAlbums.createdAt));
 
@@ -8097,16 +8160,16 @@ export class DatabaseStorage {
   }
 
   async getEventAlbums(limit: number = 10): Promise<EventAlbum[]> {
-    return await db.select().from(eventAlbums).orderBy(desc(eventAlbums.createdAt)).limit(limit);
+    return await db.select().from(eventAlbums).where(not(eq(eventAlbums.status, 'DELETED'))).orderBy(desc(eventAlbums.createdAt)).limit(limit);
   }
 
   async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
-    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, albumId)).limit(1);
+    const [album] = await db.select().from(eventAlbums).where(and(eq(eventAlbums.id, albumId), not(eq(eventAlbums.status, 'DELETED')))).limit(1);
     return album;
   }
 
   async getEventAlbumByEventId(eventId: number): Promise<any> {
-    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.eventId, eventId)).limit(1);
+    const [album] = await db.select().from(eventAlbums).where(and(eq(eventAlbums.eventId, eventId), not(eq(eventAlbums.status, 'DELETED')))).limit(1);
     return album;
   }
 
@@ -8222,6 +8285,74 @@ export class DatabaseStorage {
       .update(eventAlbums)
       .set({ photoCount: sql`GREATEST(COALESCE(${eventAlbums.photoCount}, 0) - 1, 0)` })
       .where(eq(eventAlbums.id, photo.albumId));
+  }
+
+  async getEventsNeedingAlbum(): Promise<Event[]> {
+    const now = new Date();
+    const existingAlbumEventIds = db
+      .select({ eventId: eventAlbums.eventId })
+      .from(eventAlbums);
+    return await db
+      .select()
+      .from(events)
+      .where(
+        and(
+          lte(events.startDate, now),
+          not(inArray(events.id, existingAlbumEventIds))
+        )
+      );
+  }
+
+  async getExpiredAlbums(): Promise<EventAlbum[]> {
+    const now = new Date();
+    return await db
+      .select()
+      .from(eventAlbums)
+      .where(
+        and(
+          lte(eventAlbums.autoDeleteAt, now),
+          not(eq(eventAlbums.status, 'DELETED'))
+        )
+      );
+  }
+
+  async getAlbumsToArchive(): Promise<Array<{ album: EventAlbum; event: Event }>> {
+    const now = new Date();
+    const results = await db
+      .select({ album: eventAlbums, event: events })
+      .from(eventAlbums)
+      .innerJoin(events, eq(eventAlbums.eventId, events.id))
+      .where(
+        and(
+          eq(eventAlbums.status, 'LIVE'),
+          lte(events.endDate, now)
+        )
+      );
+    return results;
+  }
+
+  async archiveAlbum(albumId: number): Promise<void> {
+    await db
+      .update(eventAlbums)
+      .set({ status: 'ARCHIVED', closedAt: new Date(), updatedAt: new Date() })
+      .where(eq(eventAlbums.id, albumId));
+  }
+
+  async deleteAlbumAndPhotos(albumId: number): Promise<string[]> {
+    const photos = await db
+      .select()
+      .from(eventPhotos)
+      .where(eq(eventPhotos.albumId, albumId));
+    const storageKeys = photos.map(p => p.storageKey).filter(Boolean) as string[];
+    return storageKeys;
+  }
+
+  async finalizeAlbumDeletion(albumId: number): Promise<void> {
+    await db.delete(eventPhotos).where(eq(eventPhotos.albumId, albumId));
+    await db
+      .update(eventAlbums)
+      .set({ status: 'DELETED', photoCount: 0, updatedAt: new Date() })
+      .where(eq(eventAlbums.id, albumId));
   }
 
   // Feedback and Support methods
