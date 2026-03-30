@@ -35,8 +35,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const PRICE_PER_DAY = 3.50;
-const FLAT_RATE_30_DAYS = 75.00;
+const DEFAULT_PRICE_PER_DAY = 3.50;
+const DEFAULT_FLAT_RATE_30_DAYS = 75.00;
 const COLOR_THEMES = [
   { value: "pink", label: "Pink", class: "bg-gradient-to-br from-pink-500 to-rose-500" },
   { value: "blue", label: "Blue", class: "bg-gradient-to-br from-blue-500 to-cyan-500" },
@@ -274,8 +274,8 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const activeDeals = deals.filter(d => d.isActive && d.paymentStatus === 'PAID');
   const pendingDeals = deals.filter(d => d.paymentStatus === 'PENDING');
 
-  const pricePerDay = pricing?.pricePerDay || PRICE_PER_DAY;
-  const flatRate30 = pricing?.flatRate30Days || FLAT_RATE_30_DAYS;
+  const pricePerDay = pricing?.pricePerDay || DEFAULT_PRICE_PER_DAY;
+  const flatRate30 = pricing?.flatRate30Days || DEFAULT_FLAT_RATE_30_DAYS;
   const durationDays = form.watch("durationDays");
   const totalCost = durationDays === 30 ? flatRate30 : durationDays * pricePerDay;
 
@@ -318,7 +318,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                 {editingDeal ? "Edit Special Offer" : "Create Special Offer"}
               </DialogTitle>
               <DialogDescription>
-                Create a promotional offer for ${pricePerDay}/day (or $75 flat for 30 days). Your offer will be displayed on your business profile and the shopping page.
+                Create a promotional offer for ${pricePerDay}/day (or ${flatRate30} flat for 30 days). Your offer will be displayed on your business profile and the shopping page.
               </DialogDescription>
             </DialogHeader>
             

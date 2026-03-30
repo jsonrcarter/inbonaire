@@ -238,7 +238,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{activeSpecialOffers}</div>
-                <p className="text-xs text-muted-foreground mt-1">$3.50/day or $75 for 30 days</p>
+                <p className="text-xs text-muted-foreground mt-1">Pricing based on duration</p>
                 <Button variant="link" className="px-0 h-auto text-xs" onClick={() => setActiveTab("special-offers")}>
                   Manage Offers →
                 </Button>

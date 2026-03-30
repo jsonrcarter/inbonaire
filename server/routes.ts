@@ -3323,6 +3323,14 @@ app.post("/api/business/setup", async (req, res) => {
       const businessType = req.query.businessType as string | undefined;
       let deals = await storage.getDeals();
 
+      const now = new Date();
+      deals = deals.filter((deal) => {
+        if (deal.isActive === false) return false;
+        if (deal.paymentStatus !== 'PAID') return false;
+        if (deal.validUntil && new Date(deal.validUntil) < now) return false;
+        return true;
+      });
+
       // Pre-filter deals by business type if specified (more efficient)
       if (businessType) {
         const filteredDealsPromises = deals.map(async (deal) => {
@@ -4244,13 +4252,18 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Confirm payment for special offer — deducts from business owner's inWallet
   app.post("/api/special-offers/confirm-payment", authMiddleware, async (req, res) => {
+    const { dealId, paymentIntentId } = req.body;
+
+    if (!dealId) {
+      return res.status(400).json({ error: "Deal ID is required" });
+    }
+
+    const lockKey = `special_offer_payment_${dealId}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(409).json({ error: "Payment is already being processed. Please wait." });
+    }
+
     try {
-      const { dealId, paymentIntentId } = req.body;
-
-      if (!dealId) {
-        return res.status(400).json({ error: "Deal ID is required" });
-      }
-
       const deal = await storage.getDeal(dealId);
       if (!deal) {
         return res.status(404).json({ error: "Deal not found" });
@@ -4260,6 +4273,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const business = await storage.getBusiness(deal.businessId);
       if (!business || (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN")) {
         return res.status(403).json({ error: "Access denied" });
+      }
+
+      if (deal.paymentStatus === 'PAID') {
+        return res.status(400).json({ error: "This deal has already been paid for." });
       }
 
       const pricing = await getAdPricing();
@@ -4308,6 +4325,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error confirming special offer payment', error, req);
       res.status(500).json({ error: "Failed to process payment" });
+    } finally {
+      releasePaymentLock(lockKey);
     }
   });
 

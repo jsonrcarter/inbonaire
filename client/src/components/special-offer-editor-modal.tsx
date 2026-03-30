@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,7 +63,6 @@ interface SpecialOfferEditorModalProps {
   businessLogo?: string;
 }
 
-const PRICE_PER_DAY = 3.50;
 const DIETARY_OPTIONS = [
   { id: "vegan", label: "🌱 Vegan" },
   { id: "vegetarian", label: "🥬 Vegetarian" },
@@ -116,6 +115,17 @@ export function SpecialOfferEditorModal({
   const isEditing = !!existingDeal;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filePickerOpenRef = useRef(false);
+
+  const { data: pricingData } = useQuery({
+    queryKey: ["/api/special-offers/pricing"],
+    queryFn: async () => {
+      const res = await fetch("/api/special-offers/pricing");
+      if (!res.ok) return { pricePerDay: 3.50, flatRate30Days: 75.00 };
+      return res.json();
+    }
+  });
+  const PRICE_PER_DAY = pricingData?.pricePerDay ?? 3.50;
+  const FLAT_RATE_30_DAYS = pricingData?.flatRate30Days ?? 75.00;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -170,7 +180,7 @@ export function SpecialOfferEditorModal({
     setPreviewTab("card");
   };
 
-  const totalCost = durationDays * PRICE_PER_DAY;
+  const totalCost = durationDays === 30 ? FLAT_RATE_30_DAYS : durationDays * PRICE_PER_DAY;
   const canAffordWithWallet = userWalletBalance >= totalCost;
   const canAffordWithCredit = userAdCredit >= totalCost;
   const canAfford = paymentMethod === "wallet" ? canAffordWithWallet : canAffordWithCredit;
@@ -509,9 +519,9 @@ export function SpecialOfferEditorModal({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {[1, 3, 7, 14].map(days => (
+                        {[1, 3, 7, 14, 30].map(days => (
                           <SelectItem key={days} value={days.toString()}>
-                            {days} day{days > 1 ? "s" : ""} — ${(days * PRICE_PER_DAY).toFixed(2)}
+                            {days} day{days > 1 ? "s" : ""} — ${(days === 30 ? FLAT_RATE_30_DAYS : days * PRICE_PER_DAY).toFixed(2)}{days === 30 ? " (flat rate)" : ""}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -523,7 +533,9 @@ export function SpecialOfferEditorModal({
                     <span className="text-lg font-bold text-violet-600 dark:text-violet-400">${totalCost.toFixed(2)}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    ${PRICE_PER_DAY.toFixed(2)} per day × {durationDays} day{durationDays > 1 ? "s" : ""}
+                    {durationDays === 30
+                      ? `$${FLAT_RATE_30_DAYS.toFixed(2)} flat rate for 30 days`
+                      : `$${PRICE_PER_DAY.toFixed(2)} per day × ${durationDays} day${durationDays > 1 ? "s" : ""}`}
                   </p>
 
                   <div className="space-y-2">

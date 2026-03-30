@@ -117,8 +117,7 @@ export default function ShoppingPage() {
     queryFn: async () => {
       const res = await fetch("/api/deals?businessType=SHOP");
       if (!res.ok) throw new Error("Failed to fetch deals");
-      const deals = await res.json();
-      return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
+      return res.json();
     }
   });
 

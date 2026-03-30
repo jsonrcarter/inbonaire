@@ -115,7 +115,7 @@ export default function BusinessDetailPage() {
   const [pendingProduct, setPendingProduct] = useState<any>(null);
 
   // Cart handlers using global store
-  const handleAddToCart = (product: any) => {
+  const handleAddToCart = (product: { id: number; name: string; price?: number | string; basePrice?: number; image?: string; images?: string[]; imageUrl?: string; variants?: { imageUrls?: string[] } }) => {
     const { needsWarning, currentBusinessName } = needsBusinessSwitchWarning(businessId);
     
     if (needsWarning) {

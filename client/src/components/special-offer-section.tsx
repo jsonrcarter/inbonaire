@@ -184,7 +184,15 @@ export function SpecialOfferSection({
   const userWalletBalance = walletData?.availableBalance || 0;
   const userAdCredit = 0;
 
-  const sortedDeals = [...deals].sort((a, b) => b.id - a.id);
+  const now = new Date();
+  const visibleDeals = isOwner
+    ? deals
+    : deals.filter(d => {
+        if (d.isActive === false) return false;
+        if (d.validUntil && new Date(d.validUntil) < now) return false;
+        return true;
+      });
+  const sortedDeals = [...visibleDeals].sort((a, b) => b.id - a.id);
   const activeDeals = deals.filter(d => d.isActive !== false);
 
   const handleCardClick = (deal: Deal) => {
@@ -322,14 +330,30 @@ export function SpecialOfferSection({
               }}
             />
           ))}
-          {sortedDeals.map(deal => (
+          {sortedDeals.map(deal => {
+            const isExpired = deal.validUntil ? new Date(deal.validUntil) < now : false;
+            const isInactive = deal.isActive === false;
+            const dealStatus = isExpired ? 'expired' : isInactive ? 'inactive' : 'active';
+
+            return (
             <div key={deal.id} className="relative flex-shrink-0 w-[240px] sm:w-[280px] lg:w-[320px]">
               <SpecialOfferCard
                 deal={deal}
                 businessType={businessType}
                 onClick={() => handleCardClick(deal)}
-                isExpired={deal.isActive === false}
+                isExpired={isExpired || isInactive}
               />
+              {isOwner && dealStatus !== 'active' && (
+                <Badge
+                  className={`absolute bottom-2 left-2 text-[10px] ${
+                    dealStatus === 'expired'
+                      ? 'bg-red-500 text-white'
+                      : 'bg-yellow-500 text-white'
+                  }`}
+                >
+                  {dealStatus === 'expired' ? 'Expired' : 'Inactive'}
+                </Badge>
+              )}
               {isOwner && (
                 <Button
                   size="icon"
@@ -345,7 +369,8 @@ export function SpecialOfferSection({
                 </Button>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : isOwner ? (
         <div 
@@ -357,7 +382,7 @@ export function SpecialOfferSection({
             {t('businessProfile.noSpecialOffers', 'Create your first special offer to attract more customers')}
           </p>
           <p className="text-sm text-muted-foreground/70 mt-1">
-            {t('businessProfile.specialOffers', '$3.50 per day • Paid via inWallet or Advertisement Credit')}
+            {t('businessProfile.specialOffers', 'Paid via inWallet or Advertisement Credit')}
           </p>
         </div>
       ) : (
