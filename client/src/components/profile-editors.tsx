@@ -1089,7 +1089,7 @@ export function DeliverySettingsEditor({
                       </div>
                     </div>
                     <Switch
-                      checked={settings[key as keyof typeof settings] || false}
+                      checked={!!settings[key as keyof typeof settings]}
                       onCheckedChange={(checked) => setSettings(prev => ({ ...prev, [key]: checked }))}
                     />
                   </div>

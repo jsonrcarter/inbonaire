@@ -4556,7 +4556,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
       }
 
-      const updateData: Partial<InsertPromoCode> = { ...parsed.data };
+      const updateData: Partial<InsertPromoCode> = { ...parsed.data } as any;
       if (parsed.data.validUntil) {
         updateData.validUntil = new Date(parsed.data.validUntil);
       }
@@ -5829,7 +5829,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               description: `Ticket refund for ${event.title || 'event'} (ticket #${ticket.ticketNumber || ticketId})`,
               status: 'COMPLETED',
               createdAt: new Date(),
-            });
+            } as any);
           }
         }
       });
@@ -5949,7 +5949,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const enhanced = await Promise.all(refundRequests.map(async (t) => {
         const user = await storage.getUser(t.userId);
-        return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: user.firstName, lastName: user.lastName, profileImageUrl: user.profileImageUrl } : null };
+        return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: (user as any).firstName || user.fullName?.split(' ')[0], lastName: (user as any).lastName || user.fullName?.split(' ').slice(1).join(' '), profileImageUrl: user.profilePicture } : null };
       }));
 
       res.json(enhanced);
@@ -8852,7 +8852,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         type: 'RESERVATION',
       };
 
-      const booking = await storage.createBooking(bookingData);
+      const booking = await storage.createBooking(bookingData as any);
       res.status(201).json(booking);
     } catch (error) {
       logRouteError('Error creating reservation', error, req);
@@ -17613,7 +17613,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         and(
           eq(businessVacationMode.isActive, true),
           eq(businessVacationMode.autoReply, true),
-          gt(now, businessVacationMode.endDate!)
+          lt(businessVacationMode.endDate, sql`NOW()`)
         )
       );
 

@@ -327,6 +327,7 @@ export default function TeamsDashboardPage() {
   };
 
   const renderPOS = () => {
+    if (!portalData) return null;
     const businessType = portalData.business.businessType?.toUpperCase();
     const posProps = {
       businessAccount: portalData.businessAccount || { id: portalData.session.businessId },
@@ -357,6 +358,8 @@ export default function TeamsDashboardPage() {
         return <ServicesPOS {...posProps} />;
     }
   };
+
+  if (!portalData) return null;
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe">

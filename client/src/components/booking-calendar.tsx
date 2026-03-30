@@ -361,7 +361,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
                 onCustomerSelect={(customer) => {
                   setSelectedCustomer(customer);
                   if (customer.fullName) setFormData(prev => ({ ...prev, fullName: customer.fullName }));
-                  if (customer.phone) setFormData(prev => ({ ...prev, phone: customer.phone }));
+                  if (customer.phone) setFormData(prev => ({ ...prev, phone: customer.phone || prev.phone }));
                 }}
                 selectedCustomer={selectedCustomer}
                 onClear={() => setSelectedCustomer(null)}

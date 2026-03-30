@@ -120,7 +120,7 @@ export function ProductDetailsPopup({
   const isLoggedIn = !!user;
   const images: string[] = product.images && product.images.length > 0 
     ? product.images 
-    : (product.variants?.imageUrls?.length > 0 ? product.variants.imageUrls : (product.imageUrl ? [product.imageUrl] : []));
+    : ((product.variants?.imageUrls && product.variants.imageUrls.length > 0) ? product.variants.imageUrls : (product.imageUrl ? [product.imageUrl] : []));
 
   const productPrice = Number(product.price) || product.basePrice || 0;
   const currentPrice = selectedSize 

@@ -87,6 +87,7 @@ export interface BusinessHoursData {
 }
 
 export interface BusinessCapabilities {
+  businessId?: number;
   businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE';
   enableDineIn?: boolean;
   enableTakeout?: boolean;
@@ -1500,7 +1501,7 @@ export function CheckoutWizard({
                   </div>
 
                   <LoyaltyRewardSection
-                    businessId={capabilities.businessId}
+                    businessId={capabilities.businessId || businessId}
                     subtotal={subtotal}
                     loyaltyReward={loyaltyReward}
                     onApply={setLoyaltyReward}

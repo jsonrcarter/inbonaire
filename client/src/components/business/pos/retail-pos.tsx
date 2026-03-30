@@ -1283,15 +1283,15 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                       <SelectContent>
                         {products.filter(p => p.stock > 0).map(p => (
                           <SelectItem key={p.id} value={String(p.id)}>
-                            {p.name} — ${parseFloat(p.price || '0').toFixed(2)}
+                            {p.name} — ${parseFloat(String(p.price || '0')).toFixed(2)}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     {returnExchangeItemId && (() => {
-                      const excItem = products.find(p => p.id === returnExchangeItemId);
+                      const excItem = products.find(p => String(p.id) === String(returnExchangeItemId));
                       if (!excItem) return null;
-                      const excPrice = parseFloat(excItem.price || '0');
+                      const excPrice = parseFloat(String(excItem.price || '0'));
                       const retTotal = calculateReturnTotal();
                       const diff = excPrice - retTotal;
                       return (
@@ -1321,9 +1321,9 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   <span>${calculateReturnTotal().toFixed(2)}</span>
                 </div>
                 {returnResolutionType === 'EXCHANGE' && returnExchangeItemId && (() => {
-                  const excItem = products.find(p => p.id === returnExchangeItemId);
+                  const excItem = products.find(p => String(p.id) === String(returnExchangeItemId));
                   if (!excItem) return null;
-                  const excPrice = parseFloat(excItem.price || '0');
+                  const excPrice = parseFloat(String(excItem.price || '0'));
                   const retTotal = calculateReturnTotal();
                   const diff = excPrice - retTotal;
                   return (

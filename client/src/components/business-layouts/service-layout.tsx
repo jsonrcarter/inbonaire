@@ -1106,7 +1106,7 @@ export function ServiceLayout({
         <CardContent>
           {displayGallery.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {displayGallery.map((photoUrl, index) => (
+            {displayGallery.map((photoUrl: string, index: number) => (
               <img 
                 key={index}
                 src={photoUrl}
