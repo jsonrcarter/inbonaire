@@ -124,7 +124,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
     queryKey: ["/api/special-offers/pricing"],
     queryFn: async () => {
       const res = await fetch("/api/special-offers/pricing");
-      if (!res.ok) return { pricePerDay: PRICE_PER_DAY };
+      if (!res.ok) return { pricePerDay: DEFAULT_PRICE_PER_DAY };
       return res.json();
     }
   });
