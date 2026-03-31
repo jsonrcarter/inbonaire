@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,7 +37,11 @@ import {
   Square,
   Infinity,
   Package,
-  Link2
+  Link2,
+  FileText,
+  Upload,
+  ExternalLink,
+  Loader2
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ModifierGroupsManager } from './modifier-groups-manager';
@@ -114,6 +118,76 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+
+  const { data: pdfMenuData } = useQuery<any>({
+    queryKey: ['/api/business', businessAccount?.id, 'pdf-menu'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessAccount?.id}/pdf-menu`, { credentials: 'include' });
+      if (!res.ok) {
+        if (res.status === 404) return null;
+        throw new Error('Failed to fetch PDF menu');
+      }
+      return res.json();
+    },
+    enabled: !!businessAccount?.id,
+  });
+
+  const deletePdfMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('DELETE', `/api/business/${businessAccount?.id}/pdf-menu`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessAccount?.id, 'pdf-menu'] });
+      toast({ title: t('common.success', 'Success'), description: 'PDF menu removed successfully' });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || 'Failed to delete PDF menu', variant: "destructive" });
+    },
+  });
+
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf') {
+      toast({ title: t('common.error', 'Error'), description: 'Please select a PDF file', variant: "destructive" });
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast({ title: t('common.error', 'Error'), description: 'PDF must be under 20MB', variant: "destructive" });
+      return;
+    }
+
+    setIsUploadingPdf(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', String(businessAccount?.id));
+
+      const response = await fetch(`/api/business/${businessAccount?.id}/pdf-menu`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'Upload failed' }));
+        throw new Error(err.message || 'Upload failed');
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessAccount?.id, 'pdf-menu'] });
+      toast({ title: t('common.success', 'Success'), description: 'PDF menu uploaded successfully' });
+    } catch (error: any) {
+      toast({ title: t('common.error', 'Error'), description: error.message || 'Failed to upload PDF menu', variant: "destructive" });
+    } finally {
+      setIsUploadingPdf(false);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
+    }
+  };
 
   const menuItemSchema = createMenuItemSchema(t);
   const form = useForm<MenuItemFormValues>({
@@ -1074,6 +1148,88 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           </CardContent>
         </Card>
       </div>
+
+      {/* PDF Menu Upload Card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                PDF Menu
+              </CardTitle>
+              <CardDescription>Upload a PDF version of your menu for customers to view or download</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {pdfMenuData ? (
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/30">
+              <div className="flex items-center gap-3">
+                <FileText className="h-8 w-8 text-red-500" />
+                <div>
+                  <p className="font-medium text-sm">{pdfMenuData.fileName || 'Menu.pdf'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {pdfMenuData.sizeInBytes ? `${(pdfMenuData.sizeInBytes / 1024 / 1024).toFixed(1)} MB` : 'PDF Menu'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(pdfMenuData.filePath, '_blank')}
+                >
+                  <ExternalLink className="h-4 w-4 mr-1" />
+                  View
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => pdfInputRef.current?.click()}
+                  disabled={isUploadingPdf}
+                >
+                  {isUploadingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
+                  Replace
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => deletePdfMutation.mutate()}
+                  disabled={deletePdfMutation.isPending}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
+              onClick={() => pdfInputRef.current?.click()}
+            >
+              {isUploadingPdf ? (
+                <div className="flex flex-col items-center gap-2">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">Uploading PDF...</p>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <Upload className="h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm font-medium">Click to upload PDF menu</p>
+                  <p className="text-xs text-muted-foreground">PDF files up to 20MB</p>
+                </div>
+              )}
+            </div>
+          )}
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={handlePdfUpload}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <Collapsible open={categoriesOpen} onOpenChange={setCategoriesOpen}>

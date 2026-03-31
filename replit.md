@@ -35,7 +35,8 @@ The platform uses a modern web stack: React 18, TypeScript, Tailwind CSS, shadcn
 -   **CRP (Customer Relationship & Loyalty Program)**: Full loyalty system with points-per-dollar, tiered rewards, digital punch cards, and checkout reward redemption.
 -   **Analytics & Reporting**: Financial Reports tab with gross sales, tax collected, platform fees, net earnings, period selector, monthly tax summary, and per-order transaction table with CSV/PDF export. Export feature on business dashboard (Sales Summary, Transaction Detail, Tax Report).
 -   **Security Hardening**: Enforced CUSTOMER role for registration, Admin/BusinessRoute protection, business ownership verification, robust password verification, account deletion flows, XSS sanitization, Helmet CSP, process crash handlers, and content moderation middleware blocking profanity. API rate limiting implemented.
--   **AI Integration**: AI Poster Maker for promotional posters using OpenAI DALL-E 3.
+-   **AI Integration**: AI Poster Maker for promotional posters using OpenAI gpt-image-1 via Replit AI Integrations. Supports Replicate Flux fallback.
+-   **PDF Menu Upload**: Restaurant businesses can upload a single active PDF menu (up to 20MB) via `/api/business/:id/pdf-menu`. Appears as "View Full Menu (PDF)" on the public business detail page.
 -   **File Storage**: All image/file uploads directly to Firebase Storage via Admin SDK, returning permanent public URLs.
 -   **Email Verification**: Full token-based email verification flow.
 -   **Unified Search**: Search page covers businesses, events, menu items, products, rental listings, and tour listings.

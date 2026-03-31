@@ -284,7 +284,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
     setGenerationStep("Crafting your prompt...");
     try {
       setTimeout(() => setGenerationStep("Sending to AI image generator..."), 1500);
-      setTimeout(() => setGenerationStep("DALL-E 3 is rendering your poster..."), 3500);
+      setTimeout(() => setGenerationStep("AI is rendering your poster..."), 3500);
       setTimeout(() => setGenerationStep("Almost there — finalizing details..."), 8000);
 
       const allOpts = [...USE_CASE_MAP, ...(BUSINESS_TYPE_AD_OPTIONS[businessType] || [])];
@@ -302,7 +302,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
       if (data.configured === false) {
         toast({
           title: "OpenAI Not Configured",
-          description: data.message || "DALL-E 3 image generation is not available.",
+          description: data.message || "AI image generation is not available.",
           variant: "destructive"
         });
         setState('form');
@@ -583,7 +583,7 @@ export function PosterMaker({ businessId, businessType, businessAccount, isSuper
               AI Poster Maker
             </CardTitle>
             <CardDescription>
-              Generate professional marketing materials using DALL-E 3
+              Generate professional marketing materials using AI
             </CardDescription>
           </CardHeader>
           <CardContent>

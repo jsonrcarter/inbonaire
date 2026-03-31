@@ -3757,12 +3757,6 @@ app.post("/api/business/setup", async (req, res) => {
         }
       }
 
-      // Replit AI Integrations uses a simplified model "gpt-image-1"
-      // We check if OpenAI is configured (though Replit usually handles this)
-      if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
-        return res.json({ configured: false, message: "OpenAI not configured" });
-      }
-
       const { generateImageBuffer } = await import('./replit_integrations/image/client');
 
       const validSizes = ["1024x1024", "512x512", "256x256", "1792x1024", "1024x1792"] as const;
@@ -3829,10 +3823,111 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error: any) {
       logRouteError('Error generating poster', error, req);
+      const errorMsg = error.message || "Failed to generate poster";
+      if (errorMsg.includes('API key') || errorMsg.includes('authentication') || errorMsg.includes('Incorrect API key')) {
+        return res.json({ configured: false, message: "AI image generation is not properly configured. Please contact support." });
+      }
       res.status(500).json({ 
-        message: "Failed to generate poster", 
-        error: error.message 
+        message: errorMsg
       });
+    }
+  });
+
+  // ===== PDF MENU ROUTES =====
+  app.post("/api/business/:businessId/pdf-menu", uploadLimiter, async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      if (!req.files || !(req.files as any)?.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const file = (req.files as any).file;
+      if (file.mimetype !== 'application/pdf') {
+        return res.status(400).json({ message: "Only PDF files are allowed" });
+      }
+
+      const maxSize = 20 * 1024 * 1024;
+      if (file.size > maxSize) {
+        return res.status(400).json({ message: "File too large. Maximum size is 20MB." });
+      }
+
+      const fileName = `pdf-menus/${businessId}-${Date.now()}.pdf`;
+      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
+
+      const existingMenu = await storage.getActivePdfMenu(businessId);
+      if (existingMenu) {
+        try { await deleteFirebaseStorageFile(existingMenu.filePath); } catch (e) {
+          logger.warn(`Failed to delete old PDF file for business ${businessId}:`, e);
+        }
+        await storage.deletePdfMenu(existingMenu.id);
+      }
+
+      const pdfMenu = await storage.createPdfMenu({
+        businessId,
+        fileName: file.name,
+        filePath: url,
+        sizeInBytes: file.size,
+        isActive: true,
+        title: (req.body as any)?.title || file.name,
+      });
+
+      res.json(pdfMenu);
+    } catch (error: any) {
+      logRouteError('Error uploading PDF menu', error, req);
+      res.status(500).json({ message: error.message || "Failed to upload PDF menu" });
+    }
+  });
+
+  app.get("/api/business/:businessId/pdf-menu", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const pdfMenu = await storage.getActivePdfMenu(businessId);
+      if (!pdfMenu) return res.json(null);
+
+      res.json(pdfMenu);
+    } catch (error: any) {
+      logRouteError('Error fetching PDF menu', error, req);
+      res.status(500).json({ message: "Failed to fetch PDF menu" });
+    }
+  });
+
+  app.delete("/api/business/:businessId/pdf-menu", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const pdfMenu = await storage.getActivePdfMenu(businessId);
+      if (!pdfMenu) return res.status(404).json({ message: "No PDF menu found" });
+
+      try { await deleteFirebaseStorageFile(pdfMenu.filePath); } catch (e) {
+        logger.warn(`Failed to delete PDF file for business ${businessId}:`, e);
+      }
+      await storage.deletePdfMenu(pdfMenu.id);
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logRouteError('Error deleting PDF menu', error, req);
+      res.status(500).json({ message: "Failed to delete PDF menu" });
     }
   });
 

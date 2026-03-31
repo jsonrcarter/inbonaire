@@ -271,6 +271,16 @@ export function RestaurantLayout({
     }
   });
 
+  const { data: pdfMenuData } = useQuery<any>({
+    queryKey: ['/api/business', business.id, 'pdf-menu'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business.id}/pdf-menu`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!business.id,
+  });
+
   // Review submission mutation
   const submitReviewMutation = useMutation({
     mutationFn: (review: { businessId: number; rating: number; comment: string }) => 
@@ -1109,15 +1119,23 @@ export function RestaurantLayout({
                 <ChefHat className="h-5 w-5" />
                 <CardTitle>{t('businessProfile.ourMenu', 'Our Menu')}</CardTitle>
               </div>
-              {ownerVerified && (
-                <Button size="sm" onClick={() => {
-                  setEditingMenuItem(null);
-                  setShowEditMenuItemDialog(true);
-                }} data-testid="add-menu-item-btn">
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('businessProfile.addItem', 'Add Item')}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                {pdfMenuData?.filePath && (
+                  <Button size="sm" variant="outline" onClick={() => window.open(pdfMenuData.filePath, '_blank')}>
+                    <FileText className="h-4 w-4 mr-1" />
+                    {t('businessProfile.viewFullMenu', 'View Full Menu (PDF)')}
+                  </Button>
+                )}
+                {ownerVerified && (
+                  <Button size="sm" onClick={() => {
+                    setEditingMenuItem(null);
+                    setShowEditMenuItemDialog(true);
+                  }} data-testid="add-menu-item-btn">
+                    <Plus className="h-4 w-4 mr-1" />
+                    {t('businessProfile.addItem', 'Add Item')}
+                  </Button>
+                )}
+              </div>
             </div>
             <CardDescription>
               {t('businessProfile.menuDescription', 'Fresh, local ingredients prepared with passion')}

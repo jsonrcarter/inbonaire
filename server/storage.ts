@@ -12473,6 +12473,54 @@ export class DatabaseStorage {
       .where(and(inArray(payments.orderId, orderIds), eq(payments.status as any, 'COMPLETED')));
     return Number(result?.total || 0);
   }
+
+  async getPdfMenu(id: number): Promise<PdfMenu | undefined> {
+    const [menu] = await db.select().from(pdfMenus).where(eq(pdfMenus.id, id));
+    return menu || undefined;
+  }
+
+  async getPdfMenusByBusiness(businessId: number): Promise<PdfMenu[]> {
+    return db.select().from(pdfMenus)
+      .where(eq(pdfMenus.businessId, businessId))
+      .orderBy(desc(pdfMenus.createdAt));
+  }
+
+  async getActivePdfMenu(businessId: number): Promise<PdfMenu | undefined> {
+    const [menu] = await db.select().from(pdfMenus)
+      .where(and(eq(pdfMenus.businessId, businessId), eq(pdfMenus.isActive, true)))
+      .orderBy(desc(pdfMenus.createdAt))
+      .limit(1);
+    return menu || undefined;
+  }
+
+  async createPdfMenu(menu: InsertPdfMenu): Promise<PdfMenu> {
+    if (menu.isActive) {
+      await db.update(pdfMenus)
+        .set({ isActive: false, updatedAt: new Date() })
+        .where(and(eq(pdfMenus.businessId, menu.businessId), eq(pdfMenus.isActive, true)));
+    }
+    const [created] = await db.insert(pdfMenus).values(menu).returning();
+    return created;
+  }
+
+  async updatePdfMenu(id: number, data: Partial<InsertPdfMenu>): Promise<PdfMenu> {
+    const [updated] = await db.update(pdfMenus).set({ ...data, updatedAt: new Date() }).where(eq(pdfMenus.id, id)).returning();
+    if (!updated) throw new Error(`PDF menu not found: ${id}`);
+    return updated;
+  }
+
+  async setActivePdfMenu(id: number, businessId: number): Promise<void> {
+    await db.update(pdfMenus)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(and(eq(pdfMenus.businessId, businessId), eq(pdfMenus.isActive, true)));
+    await db.update(pdfMenus)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(pdfMenus.id, id));
+  }
+
+  async deletePdfMenu(id: number): Promise<void> {
+    await db.delete(pdfMenus).where(eq(pdfMenus.id, id));
+  }
 }
 
 export const storage = new DatabaseStorage();
