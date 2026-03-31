@@ -12274,7 +12274,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           amount: price.toFixed(2),
           balanceBefore: walletBal,
           balanceAfter: walletBal,
-          description: `Escrow hold for "${item.title}"`,
+          description: `Pending handoff for "${item.title}"`,
           holdId: holdRecord.id,
         });
 
@@ -19945,19 +19945,29 @@ The image must be print-ready and commercially polished. Do not include any spel
             const item = await storage.getTradingItem(hold.tradingItemId);
             if (item && item.status === 'RESERVED') {
               if (item.buyerConfirmed || item.sellerConfirmed) {
-                logger.info(`[TradingEscrow] Hold ${hold.id} expired but item ${hold.tradingItemId} has partial confirmation (buyer: ${item.buyerConfirmed}, seller: ${item.sellerConfirmed}) — keeping in escrow for admin review`);
-                const notifyUsers = [item.userId];
-                if (item.buyerId) notifyUsers.push(item.buyerId);
-                for (const uid of notifyUsers) {
-                  await storage.createUserNotification({
-                    userId: uid,
-                    senderName: 'inBonaire',
-                    type: 'alert',
-                    details: `Escrow for "${item.title}" has expired but one party confirmed. Funds remain held for admin review. Please contact support.`,
-                    icon: 'alert',
-                    deepLink: '/trading',
-                    isRead: false
-                  });
+                const existingNotifs = await db.select({ id: userNotifications.id })
+                  .from(userNotifications)
+                  .where(and(
+                    eq(userNotifications.userId, item.userId),
+                    ilike(userNotifications.details, `%Escrow for "${item.title}" has expired but one party confirmed%`)
+                  ))
+                  .limit(1);
+
+                if (existingNotifs.length === 0) {
+                  logger.info(`[TradingEscrow] Hold ${hold.id} expired but item ${hold.tradingItemId} has partial confirmation (buyer: ${item.buyerConfirmed}, seller: ${item.sellerConfirmed}) — keeping in escrow for admin review`);
+                  const notifyUsers = [item.userId];
+                  if (item.buyerId) notifyUsers.push(item.buyerId);
+                  for (const uid of notifyUsers) {
+                    await storage.createUserNotification({
+                      userId: uid,
+                      senderName: 'inBonaire',
+                      type: 'alert',
+                      details: `Escrow for "${item.title}" has expired but one party confirmed. Funds remain held for admin review. Please contact support.`,
+                      icon: 'alert',
+                      deepLink: '/trading',
+                      isRead: false
+                    });
+                  }
                 }
                 continue;
               }
