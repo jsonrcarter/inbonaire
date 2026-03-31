@@ -12242,11 +12242,6 @@ The image must be print-ready and commercially polished. Do not include any spel
       const price = parseFloat(item.price || '0');
       if (price <= 0) return res.status(400).json({ error: 'Item has no valid price' });
 
-      const availableBalance = await storage.getUserAvailableBalance(buyerUserId);
-      if (availableBalance < price) {
-        return res.status(400).json({ error: 'Insufficient wallet balance', availableBalance, required: price });
-      }
-
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
 
@@ -12254,6 +12249,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         const [freshItem] = await tx.select().from(tradingItems).where(eq(tradingItems.id, id)).for('update');
         if (!freshItem || freshItem.status !== 'ACTIVE') {
           throw new Error('ITEM_NOT_AVAILABLE');
+        }
+
+        const [buyer] = await tx.select().from(users).where(eq(users.id, buyerUserId)).for('update');
+        if (!buyer) throw new Error('BUYER_NOT_FOUND');
+        const walletBal = parseFloat(buyer.walletBalance || '0');
+
+        const activeHoldsResult = await tx.select({ total: sql<string>`COALESCE(SUM(${walletHolds.amount}), '0')` })
+          .from(walletHolds)
+          .where(and(eq(walletHolds.userId, buyerUserId), eq(walletHolds.status, 'ACTIVE')));
+        const totalHeld = parseFloat(activeHoldsResult[0]?.total || '0');
+        const availableBalance = walletBal - totalHeld;
+
+        if (availableBalance < price) {
+          throw new Error('INSUFFICIENT_BALANCE');
         }
 
         const [holdRecord] = await tx.insert(walletHolds).values({
@@ -12265,15 +12274,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           status: 'ACTIVE',
         }).returning();
 
-        const [buyer] = await tx.select().from(users).where(eq(users.id, buyerUserId));
-        const walletBal = buyer?.walletBalance || '0.00';
-
         await tx.insert(walletTransactions).values({
           userId: buyerUserId,
           type: 'HOLD',
           amount: price.toFixed(2),
-          balanceBefore: walletBal,
-          balanceAfter: walletBal,
+          balanceBefore: walletBal.toFixed(2),
+          balanceAfter: walletBal.toFixed(2),
           description: `Pending handoff for "${item.title}"`,
           holdId: holdRecord.id,
         });
@@ -12287,7 +12293,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           updatedAt: new Date(),
         }).where(eq(tradingItems.id, id));
 
-        return { holdId: holdRecord.id, buyerName: buyer?.displayName || buyer?.username || 'A buyer' };
+        return { holdId: holdRecord.id, buyerName: buyer.displayName || buyer.username || 'A buyer' };
       });
 
       const priceText = `$${price.toFixed(2)}`;
@@ -12324,8 +12330,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       res.json({ success: true, holdId: result.holdId, status: 'RESERVED' });
     } catch (error: unknown) {
-      if (error instanceof Error && error.message === 'ITEM_NOT_AVAILABLE') {
-        return res.status(409).json({ error: 'Item was already reserved by another buyer' });
+      if (error instanceof Error) {
+        if (error.message === 'ITEM_NOT_AVAILABLE') return res.status(409).json({ error: 'Item was already reserved by another buyer' });
+        if (error.message === 'INSUFFICIENT_BALANCE') return res.status(400).json({ error: 'Insufficient wallet balance' });
+        if (error.message === 'BUYER_NOT_FOUND') return res.status(400).json({ error: 'Buyer account not found' });
       }
       logRouteError('Error buying trading item', error, req);
       res.status(500).json({ error: 'Failed to process purchase' });
@@ -12363,6 +12371,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           const holdAmount = parseFloat(hold.amount);
           const [buyerUser] = await tx.select().from(users).where(eq(users.id, hold.userId)).for('update');
           const buyerBalance = parseFloat(buyerUser?.walletBalance || '0');
+          if (buyerBalance < holdAmount) throw new Error('BUYER_INSUFFICIENT_FUNDS');
           const newBuyerBalance = buyerBalance - holdAmount;
 
           await tx.update(users).set({ walletBalance: newBuyerBalance.toFixed(2) }).where(eq(users.id, hold.userId));
@@ -12464,6 +12473,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (error.message === 'ALREADY_CONFIRMED') return res.status(400).json({ error: 'You have already confirmed' });
         if (error.message === 'NO_ESCROW') return res.status(400).json({ error: 'No escrow hold found for this item' });
         if (error.message === 'INVALID_HOLD') return res.status(400).json({ error: 'Escrow hold is not valid or has expired' });
+        if (error.message === 'BUYER_INSUFFICIENT_FUNDS') return res.status(400).json({ error: 'Buyer has insufficient funds to complete this transaction' });
       }
       logRouteError('Error confirming handoff', error, req);
       res.status(500).json({ error: 'Failed to confirm handoff' });
