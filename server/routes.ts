@@ -2734,7 +2734,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Subscription Management Routes
-  const subscriptionService = new SubscriptionService(storage as any);
+  const subscriptionService = new SubscriptionService(storage);
 
   // Create subscription for a business
   app.post("/api/subscriptions/create/:businessId", async (req, res) => {

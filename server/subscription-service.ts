@@ -22,7 +22,7 @@ export interface SubscriptionDetails {
 }
 
 export class SubscriptionService {
-  constructor(private storage: IStorage) {}
+  constructor(private storage: Pick<IStorage, 'getBusiness' | 'updateBusiness' | 'getBusinessAccountByBusinessId' | 'getUser' | 'updateUser'>) {}
 
   /**
    * Create a new subscription for a business (with first month free for eligible plans)

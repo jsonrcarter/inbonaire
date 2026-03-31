@@ -300,7 +300,7 @@ async function runSubscriptionExpiryWarningJob() {
 
 async function runSubscriptionRenewalJob() {
   logger.info('[SubscriptionRenewal] Running daily subscription renewal job');
-  const subscriptionService = new SubscriptionService(storage as any);
+  const subscriptionService = new SubscriptionService(storage);
 
   try {
     const now = new Date();
