@@ -12359,6 +12359,65 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.post('/api/messages/voice', authMiddleware, uploadLimiter, async (req, res) => {
+    try {
+      const recipientId = parseInt(req.body.recipientId);
+      if (isNaN(recipientId)) {
+        return res.status(400).json({ error: 'Valid recipientId is required' });
+      }
+
+      const file = req.files && (req.files as any).audio;
+      if (!file) {
+        return res.status(400).json({ error: 'Audio file is required' });
+      }
+
+      const audioFile = Array.isArray(file) ? file[0] : file;
+
+      if (!audioFile.mimetype.startsWith('audio/')) {
+        return res.status(400).json({ error: 'File must be an audio file' });
+      }
+
+      const maxSize = 10 * 1024 * 1024;
+      if (audioFile.size > maxSize) {
+        return res.status(400).json({ error: 'Voice message too large (max 10MB)' });
+      }
+
+      const timestamp = Date.now();
+      const extMap: Record<string, string> = { 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
+      const ext = extMap[audioFile.mimetype] || audioFile.name?.split('.').pop() || 'webm';
+      const fileName = `voice-messages/${req.user!.id}/${timestamp}-voice.${ext}`;
+      const fileUrl = await uploadToFirebaseStorage(fileName, audioFile.data, audioFile.mimetype);
+
+      const duration = req.body.duration ? parseFloat(req.body.duration) : 0;
+
+      const newMessage = await storage.createMessage({
+        senderId: req.user!.id,
+        recipientId,
+        content: `🎤 Voice message (${Math.ceil(duration)}s)`,
+        messageType: 'VOICE',
+        fileUrl,
+        fileSize: audioFile.size,
+        fileType: audioFile.mimetype,
+        metadata: { duration },
+        isRead: false,
+      });
+
+      const sender = await storage.getUser(req.user!.id);
+      const senderName = sender?.fullName || sender?.username || 'Someone';
+      sendNotificationToUser(
+        recipientId,
+        `New voice message from ${senderName}`,
+        '🎤 Voice message',
+        `/chat?userId=${req.user!.id}`
+      ).catch(err => logger.error('Failed to send voice message push notification:', err));
+
+      res.json({ success: true, message: newMessage });
+    } catch (error) {
+      logRouteError('Error sending voice message', error, req);
+      res.status(500).json({ error: 'Failed to send voice message' });
+    }
+  });
+
   // Mark message as read
   app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
     try {
@@ -12372,6 +12431,38 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error marking message as read', error, req);
       res.status(500).json({ error: 'Failed to mark message as read' });
+    }
+  });
+
+  app.delete('/api/messages/conversation/:recipientId', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const recipientId = parseInt(req.params.recipientId);
+      if (isNaN(recipientId)) return res.status(400).json({ error: 'Invalid recipient ID' });
+
+      const conversationMessages = await db.select({ id: messages.id, metadata: messages.metadata }).from(messages).where(
+        or(
+          and(eq(messages.senderId, userId), eq(messages.recipientId, recipientId)),
+          and(eq(messages.senderId, recipientId), eq(messages.recipientId, userId))
+        )
+      );
+
+      for (const msg of conversationMessages) {
+        const existingMeta = (msg.metadata as any) || {};
+        const deletedBy: number[] = existingMeta.deletedBy || [];
+        if (!deletedBy.includes(userId)) {
+          deletedBy.push(userId);
+        }
+        await db.update(messages).set({
+          metadata: { ...existingMeta, deletedBy },
+          ...(deletedBy.length >= 2 ? { isDeleted: true } : {}),
+        }).where(eq(messages.id, msg.id));
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error clearing conversation', error, req);
+      res.status(500).json({ error: 'Failed to clear conversation' });
     }
   });
 

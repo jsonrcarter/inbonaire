@@ -8988,14 +8988,23 @@ export class DatabaseStorage {
   }
 
   async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<any[]> {
-    // Get messages with sender info
     const messageList = await db.select().from(messages)
-      .where(eq(messages.recipientId, recipientId))
+      .where(and(
+        eq(messages.recipientId, recipientId),
+        eq(messages.isDeleted, false)
+      ))
       .orderBy(desc(messages.createdAt))
-      .limit(limit);
+      .limit(limit * 2);
+
+    const filtered = messageList.filter(msg => {
+      const meta = (msg.metadata as any);
+      if (meta?.deletedBy && Array.isArray(meta.deletedBy) && meta.deletedBy.includes(recipientId)) {
+        return false;
+      }
+      return true;
+    }).slice(0, limit);
     
-    // Enrich with sender names
-    const enrichedMessages = await Promise.all(messageList.map(async (msg) => {
+    const enrichedMessages = await Promise.all(filtered.map(async (msg) => {
       let senderName = 'inBonaire';
       let businessName = null;
       

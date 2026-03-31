@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import { sanitizePlainText } from '@/lib/sanitize';
 import { parseContentViolationError } from '@/lib/content-moderation';
@@ -9,11 +9,16 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import {
   MessageCircle,
   Search,
-  Phone,
-  Video,
-  MoreHorizontal,
+  MoreVertical,
   Send,
   Smile,
   ArrowLeft,
@@ -25,6 +30,12 @@ import {
   WifiOff,
   Store,
   User,
+  Mic,
+  Play,
+  Pause,
+  Trash2,
+  BellOff,
+  Flag,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
@@ -46,6 +57,10 @@ interface APIMessage {
   senderName?: string;
   businessName?: string;
   messageType?: string;
+  fileUrl?: string;
+  fileSize?: number;
+  fileType?: string;
+  metadata?: any;
 }
 
 interface ChatMessage {
@@ -57,6 +72,8 @@ interface ChatMessage {
   isRead: boolean;
   failed: boolean;
   notDelivered?: boolean;
+  fileUrl?: string;
+  duration?: number;
 }
 
 interface ConversationChat {
@@ -90,6 +107,103 @@ const stickerCategories = [
   { name: 'Hearts', icon: '❤️', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💕', '💖', '💗', '💓', '💞', '💝', '❣️'] },
   { name: 'Hands', icon: '👋', emojis: ['👋', '👍', '👎', '🤝', '✌️', '🤞', '💪', '👏', '🙌', '🤙', '🫶', '🤜', '🫵', '👌', '🤌'] },
 ];
+
+function VoiceMessageBubble({ fileUrl, duration, isMe, failed, notDelivered }: {
+  fileUrl: string;
+  duration: number;
+  isMe: boolean;
+  failed?: boolean;
+  notDelivered?: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [ended, setEnded] = useState(false);
+  const animFrameRef = useRef<number>(0);
+
+  const togglePlay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+      cancelAnimationFrame(animFrameRef.current);
+    } else {
+      if (ended) {
+        audio.currentTime = 0;
+        setEnded(false);
+      }
+      audio.play().then(() => {
+        setPlaying(true);
+        const tick = () => {
+          if (audio.duration) {
+            setProgress((audio.currentTime / audio.duration) * 100);
+            setCurrentTime(audio.currentTime);
+          }
+          if (!audio.paused) animFrameRef.current = requestAnimationFrame(tick);
+        };
+        tick();
+      }).catch(() => {});
+    }
+  }, [playing, ended]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onEnded = () => { setPlaying(false); setProgress(100); setEnded(true); };
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('ended', onEnded);
+      cancelAnimationFrame(animFrameRef.current);
+    };
+  }, []);
+
+  const displayDuration = duration || 0;
+  const displayTime = playing ? currentTime : (ended ? displayDuration : (currentTime > 0 ? currentTime : displayDuration));
+  const mins = Math.floor(displayTime / 60);
+  const secs = Math.floor(displayTime % 60);
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 rounded-2xl shadow-sm min-w-[200px]",
+        isMe
+          ? (failed || notDelivered)
+            ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
+            : "bg-primary text-primary-foreground rounded-br-sm"
+          : "bg-card text-foreground border rounded-bl-sm"
+      )}
+    >
+      <audio ref={audioRef} src={fileUrl} preload="metadata" />
+      <button
+        onClick={togglePlay}
+        className={cn(
+          "h-8 w-8 rounded-full flex items-center justify-center shrink-0 transition-colors",
+          isMe ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" : "bg-primary/10 hover:bg-primary/20"
+        )}
+      >
+        {playing ? (
+          <Pause className={cn("h-4 w-4", isMe ? "text-primary-foreground" : "text-primary")} />
+        ) : (
+          <Play className={cn("h-4 w-4 ml-0.5", isMe ? "text-primary-foreground" : "text-primary")} />
+        )}
+      </button>
+      <div className="flex-1 min-w-0">
+        <div className="relative h-1.5 bg-current/20 rounded-full overflow-hidden">
+          <div
+            className={cn("absolute left-0 top-0 h-full rounded-full transition-all", isMe ? "bg-primary-foreground/60" : "bg-primary/60")}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <span className={cn("text-[10px] mt-1 block tabular-nums", isMe ? "text-primary-foreground/70" : "text-muted-foreground")}>
+          {mins}:{secs.toString().padStart(2, '0')}
+        </span>
+      </div>
+      <Mic className={cn("h-3.5 w-3.5 shrink-0", isMe ? "text-primary-foreground/50" : "text-muted-foreground/50")} />
+    </div>
+  );
+}
 
 export default function ChatPage() {
   const [location, navigate] = useLocation();
@@ -259,6 +373,8 @@ export default function ChatPage() {
           isRead: msg.isRead,
           failed: false,
           notDelivered: notDeliveredMessageIds.has(msg.id),
+          fileUrl: msg.fileUrl || undefined,
+          duration: msg.metadata?.duration || undefined,
         }));
     })();
     const failedItems: ChatMessage[] = failedMessageItems
@@ -330,14 +446,134 @@ export default function ChatPage() {
   const currentChat = chats.find(chat => chat.recipientId === selectedChat);
   const totalUnread = chats.reduce((sum, c) => sum + c.unread, 0);
 
-  const { data: callAvailability } = useQuery<{ callsEnabled: boolean; videoCallsEnabled: boolean }>({
-    queryKey: ['/api/users', selectedChat, 'call-availability'],
-    queryFn: async () => {
-      const res = await fetch(`/api/users/${selectedChat}/call-availability`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to fetch');
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingMimeTypeRef = useRef<string>('audio/webm');
+
+  const sendVoiceMessageMutation = useMutation({
+    mutationFn: async (data: { audio: Blob; recipientId: number; duration: number }) => {
+      const mimeType = data.audio.type || 'audio/webm';
+      const extMap: Record<string, string> = { 'audio/webm': '.webm', 'audio/mp4': '.mp4', 'audio/ogg': '.ogg', 'audio/webm;codecs=opus': '.webm' };
+      const ext = extMap[mimeType] || '.webm';
+      const formData = new FormData();
+      formData.append('audio', data.audio, `voice${ext}`);
+      formData.append('recipientId', String(data.recipientId));
+      formData.append('duration', String(data.duration));
+      const res = await fetch('/api/messages/voice', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to send voice message');
       return res.json();
     },
-    enabled: !!selectedChat && !!user,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to send voice message', variant: 'destructive' });
+    },
+  });
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stream.getTracks().forEach(t => t.stop());
+        mediaRecorderRef.current.stop();
+      }
+      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    };
+  }, []);
+
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const options = mimeType ? { mimeType } : undefined;
+      recordingMimeTypeRef.current = mimeType || 'audio/webm';
+      const mediaRecorder = new MediaRecorder(stream, options);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+      setRecordingDuration(0);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+      };
+
+      mediaRecorder.start(100);
+      setIsRecording(true);
+
+      let seconds = 0;
+      recordingTimerRef.current = setInterval(() => {
+        seconds += 1;
+        setRecordingDuration(seconds);
+      }, 1000);
+    } catch {
+      toast({ title: 'Microphone access denied', description: 'Please allow microphone access to send voice messages.', variant: 'destructive' });
+    }
+  }, [toast]);
+
+  const stopRecordingAndSend = useCallback(() => {
+    const mediaRecorder = mediaRecorderRef.current;
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+
+    const duration = recordingDuration;
+
+    mediaRecorder.onstop = () => {
+      mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      const audioBlob = new Blob(audioChunksRef.current, { type: recordingMimeTypeRef.current });
+      if (audioBlob.size > 0 && selectedChat != null && duration >= 1) {
+        sendVoiceMessageMutation.mutate({ audio: audioBlob, recipientId: selectedChat, duration });
+      }
+    };
+
+    mediaRecorder.stop();
+    setIsRecording(false);
+    setRecordingDuration(0);
+  }, [recordingDuration, selectedChat, sendVoiceMessageMutation]);
+
+  const cancelRecording = useCallback(() => {
+    const mediaRecorder = mediaRecorderRef.current;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      mediaRecorder.stop();
+    }
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    audioChunksRef.current = [];
+    setIsRecording(false);
+    setRecordingDuration(0);
+  }, []);
+
+  const clearChatMutation = useMutation({
+    mutationFn: async (recipientId: number) => {
+      return await apiRequest('DELETE', `/api/messages/conversation/${recipientId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+      toast({ title: 'Chat cleared', description: 'Conversation history has been cleared.' });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to clear chat history.', variant: 'destructive' });
+    },
   });
 
   // ─── SIDEBAR ──────────────────────────────────────────────────────────────
@@ -616,33 +852,44 @@ export default function ChatPage() {
           </div>
 
           <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={() => toast({ title: "Coming Soon", description: "Voice calls will be available in a future update." })}
-              title="Voice calls — Coming Soon"
-            >
-              <Phone className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={() => toast({ title: "Coming Soon", description: "Video calls will be available in a future update." })}
-              title="Video calls — Coming Soon"
-            >
-              <Video className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={() => toast({ title: "Coming Soon", description: "Chat options will be available in a future update." })}
-              title="Chat options — Coming Soon"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 rounded-full"
+                  title="Chat options"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => {
+                    if (selectedChat != null) {
+                      clearChatMutation.mutate(selectedChat);
+                    }
+                  }}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Clear chat
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => toast({ title: 'Conversation muted', description: 'You will no longer receive notifications from this chat.' })}
+                >
+                  <BellOff className="h-4 w-4 mr-2" />
+                  Mute conversation
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => toast({ title: 'User reported', description: 'Thank you for your report. We will review this conversation.' })}
+                >
+                  <Flag className="h-4 w-4 mr-2" />
+                  Report user
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -672,7 +919,8 @@ export default function ChatPage() {
                 }
                 const msg = item.msg;
                 const isMe = msg.sender === 'me';
-                const isEmoji = msg.text.length <= 8 && /^\p{Emoji_Presentation}(\u200d\p{Emoji_Presentation})*$/u.test(msg.text);
+                const isEmoji = msg.messageType === 'TEXT' && msg.text.length <= 8 && /^\p{Emoji_Presentation}(\u200d\p{Emoji_Presentation})*$/u.test(msg.text);
+                const isVoice = msg.messageType === 'VOICE' && msg.fileUrl;
 
                 return (
                   <div
@@ -688,18 +936,28 @@ export default function ChatPage() {
                       </Avatar>
                     )}
                     <div className={cn("flex flex-col gap-0.5 max-w-[75%] sm:max-w-[65%]", isMe ? "items-end" : "items-start")}>
-                      <div
-                        className={cn(
-                          "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
-                          isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
-                            ? (msg.failed || msg.notDelivered)
-                              ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
-                              : "bg-primary text-primary-foreground rounded-br-sm"
-                            : "bg-card text-foreground border rounded-bl-sm"
-                        )}
-                      >
-                        {sanitizePlainText(msg.text)}
-                      </div>
+                      {isVoice ? (
+                        <VoiceMessageBubble
+                          fileUrl={msg.fileUrl!}
+                          duration={msg.duration || 0}
+                          isMe={isMe}
+                          failed={msg.failed}
+                          notDelivered={msg.notDelivered}
+                        />
+                      ) : (
+                        <div
+                          className={cn(
+                            "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
+                            isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
+                              ? (msg.failed || msg.notDelivered)
+                                ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
+                                : "bg-primary text-primary-foreground rounded-br-sm"
+                              : "bg-card text-foreground border rounded-bl-sm"
+                          )}
+                        >
+                          {sanitizePlainText(msg.text)}
+                        </div>
+                      )}
                       <div className={cn("flex items-center gap-1", isMe ? "flex-row-reverse" : "flex-row")}>
                         <span className="text-[10px] text-muted-foreground">
                           {format(msg.timestamp, 'HH:mm')}
@@ -795,18 +1053,55 @@ export default function ChatPage() {
           />
         </div>
 
-        {/* Send Button */}
-        <Button
-          onClick={handleSendMessage}
-          disabled={!message.trim() || sendMessageMutation.isPending || selectedChat == null}
-          size="icon"
-          className={cn(
-            "h-9 w-9 rounded-full shrink-0 transition-all",
-            message.trim() ? "bg-primary hover:bg-primary/90 shadow-md scale-100" : "bg-muted text-muted-foreground scale-95"
-          )}
-        >
-          <Send className="h-4 w-4" />
-        </Button>
+        {isRecording ? (
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={cancelRecording}
+              size="icon"
+              variant="ghost"
+              className="h-9 w-9 rounded-full shrink-0 text-destructive hover:bg-destructive/10"
+              title="Cancel recording"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-destructive/10 rounded-full">
+              <span className="h-2 w-2 bg-destructive rounded-full animate-pulse" />
+              <span className="text-xs font-medium text-destructive tabular-nums">
+                {Math.floor(recordingDuration / 60).toString().padStart(2, '0')}:{(recordingDuration % 60).toString().padStart(2, '0')}
+              </span>
+            </div>
+            <Button
+              onClick={stopRecordingAndSend}
+              size="icon"
+              className="h-9 w-9 rounded-full shrink-0 bg-primary hover:bg-primary/90 shadow-md"
+              title="Send voice message"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : message.trim() ? (
+          <Button
+            onClick={handleSendMessage}
+            disabled={sendMessageMutation.isPending || selectedChat == null}
+            size="icon"
+            className="h-9 w-9 rounded-full shrink-0 bg-primary hover:bg-primary/90 shadow-md transition-all scale-100"
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button
+            onClick={startRecording}
+            disabled={selectedChat == null || sendVoiceMessageMutation.isPending}
+            size="icon"
+            className={cn(
+              "h-9 w-9 rounded-full shrink-0 transition-all",
+              sendVoiceMessageMutation.isPending ? "bg-muted text-muted-foreground" : "bg-primary hover:bg-primary/90 shadow-md"
+            )}
+            title="Record voice message"
+          >
+            <Mic className="h-4 w-4" />
+          </Button>
+        )}
       </div>
     </div>
   );

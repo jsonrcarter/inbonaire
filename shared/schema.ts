@@ -1274,7 +1274,8 @@ export const messageTypeEnum = pgEnum('message_type', [
   'IMAGE',
   'FILE',
   'SYSTEM',
-  'LOCATION'
+  'LOCATION',
+  'VOICE'
 ]);
 
 // Messages schema for user-to-user chat
