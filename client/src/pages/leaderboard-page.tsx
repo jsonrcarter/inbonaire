@@ -283,7 +283,7 @@ export default function LeaderboardPage() {
                 ))}
               </>
             )
-            )}
+            }
 
             {hasMore && (
               <div className="flex justify-center pt-4">
