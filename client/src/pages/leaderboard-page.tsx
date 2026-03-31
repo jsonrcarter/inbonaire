@@ -113,7 +113,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-background pb-nav-safe">
       <div className="sticky top-0 z-10 bg-background border-b border-border p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">

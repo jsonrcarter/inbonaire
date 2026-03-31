@@ -243,7 +243,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-background pb-nav-safe">
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" onClick={() => navigate('/profile')}>

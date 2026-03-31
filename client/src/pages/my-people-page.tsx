@@ -19,7 +19,7 @@ export default function MyPeoplePage() {
 
   if (isLoading) {
     return (
-      <div className="container max-w-7xl mx-auto p-4 pb-24">
+      <div className="container max-w-7xl mx-auto p-4 pb-nav-safe">
         <div className="flex items-center gap-2 mb-6">
           <Users className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold">{t('myPeople.title')}</h1>
@@ -35,7 +35,7 @@ export default function MyPeoplePage() {
 
   if (!businessData?.businessAccount) {
     return (
-      <div className="container max-w-7xl mx-auto p-4 pb-24">
+      <div className="container max-w-7xl mx-auto p-4 pb-nav-safe">
         <div className="flex items-center gap-2 mb-6">
           <Users className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold">{t('myPeople.title')}</h1>
@@ -57,7 +57,7 @@ export default function MyPeoplePage() {
   }
 
   return (
-    <div className="container max-w-7xl mx-auto p-4 pb-24 px-2 sm:px-4">
+    <div className="container max-w-7xl mx-auto p-4 pb-nav-safe px-2 sm:px-4">
       <div className="flex items-center gap-4 mb-6">
         <Button
           variant="ghost"

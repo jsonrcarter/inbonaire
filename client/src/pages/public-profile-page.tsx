@@ -94,7 +94,7 @@ export default function PublicProfilePage() {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
-        <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
+        <div className="container mx-auto px-4 py-6 pb-nav-safe max-w-2xl">
           <Button
             variant="ghost"
             onClick={() => window.history.back()}
@@ -122,7 +122,7 @@ export default function PublicProfilePage() {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
-        <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
+        <div className="container mx-auto px-4 py-6 pb-nav-safe max-w-2xl">
           <Button
             variant="ghost"
             onClick={() => window.history.back()}
@@ -170,7 +170,7 @@ export default function PublicProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <div className="container mx-auto px-4 py-6 pb-24 max-w-2xl">
+      <div className="container mx-auto px-4 py-6 pb-nav-safe max-w-2xl">
         <Button
           variant="ghost"
           onClick={() => window.history.back()}

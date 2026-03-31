@@ -78,7 +78,7 @@ export default function MyBusinessPage() {
   }
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-nav-safe">
       <AppHeader />
       <div className="container max-w-4xl mx-auto px-4 py-6">
         <div className="mb-6">
