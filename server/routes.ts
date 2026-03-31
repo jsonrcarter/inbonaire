@@ -2053,13 +2053,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/business/menu-items", authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      const userRole = req.user!.role;
+      let businessId: number | null = null;
 
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
+      if (req.query.businessId) {
+        if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
+          return res.status(403).json({ message: "Only admins can query other businesses" });
+        }
+        businessId = parseInt(req.query.businessId as string);
+        if (isNaN(businessId) || businessId <= 0) {
+          return res.status(400).json({ message: "Invalid business ID" });
+        }
+      } else {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (businessAccount) {
+          businessId = businessAccount.businessId;
+        } else if (userRole === 'ADMIN' || userRole === 'SUPERADMIN') {
+          return res.json([]);
+        } else {
+          return res.status(404).json({ message: "Business account not found" });
+        }
       }
 
-      const menuItems = await storage.getMenuItemsByBusiness(businessAccount.businessId);
+      const menuItems = await storage.getMenuItemsByBusiness(businessId!);
       
       // Get dietary tags and category for each menu item
       const menuItemsWithDetails = await Promise.all(
@@ -2364,13 +2380,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/business/menu-categories", authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      const userRole = req.user!.role;
+      let businessId: number | null = null;
 
-      if (!businessAccount) {
-        return res.status(404).json({ message: "Business account not found" });
+      if (req.query.businessId) {
+        if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
+          return res.status(403).json({ message: "Only admins can query other businesses" });
+        }
+        businessId = parseInt(req.query.businessId as string);
+        if (isNaN(businessId) || businessId <= 0) {
+          return res.status(400).json({ message: "Invalid business ID" });
+        }
+      } else {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (businessAccount) {
+          businessId = businessAccount.businessId;
+        } else if (userRole === 'ADMIN' || userRole === 'SUPERADMIN') {
+          return res.json([]);
+        } else {
+          return res.status(404).json({ message: "Business account not found" });
+        }
       }
 
-      const categories = await storage.getMenuCategoriesByBusiness(businessAccount.businessId);
+      const categories = await storage.getMenuCategoriesByBusiness(businessId!);
       res.json(categories);
     } catch (error) {
       logRouteError('Error fetching menu categories', error, req);
@@ -6146,6 +6178,36 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching Vibes albums', error, req);
       res.status(500).json({ message: "Failed to fetch Vibes albums" });
+    }
+  });
+
+  app.get("/api/vibes/latest", async (req, res) => {
+    try {
+      const albums = await storage.listEventAlbums();
+      const activeAlbums = albums.filter((a: any) => a.status === 'active');
+      if (activeAlbums.length === 0) return res.json(null);
+      const latest = activeAlbums.sort((a: any, b: any) => 
+        new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      )[0];
+      const photos = await storage.listEventPhotos(latest.id);
+      res.json({ ...latest, photos: photos || [] });
+    } catch (error) {
+      logRouteError('Error fetching latest vibes', error, req);
+      res.status(500).json({ message: "Failed to fetch latest vibes" });
+    }
+  });
+
+  app.get("/api/vibes/photos", async (req, res) => {
+    try {
+      const albumId = req.query.albumId ? parseInt(req.query.albumId as string) : null;
+      if (albumId && !isNaN(albumId)) {
+        const photos = await storage.listEventPhotos(albumId);
+        return res.json(photos || []);
+      }
+      res.json([]);
+    } catch (error) {
+      logRouteError('Error fetching vibes photos', error, req);
+      res.status(500).json({ message: "Failed to fetch vibes photos" });
     }
   });
 
@@ -11056,10 +11118,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       
-      // Verify user owns this business
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       if (!businessAccount || businessAccount.businessId !== businessId) {
-        return res.status(403).json({ error: 'Access denied' });
+        if (req.user!.role !== 'SUPERADMIN' && req.user!.role !== 'ADMIN') {
+          return res.status(403).json({ error: 'Access denied' });
+        }
       }
       
       // Get all orders for this business
@@ -12711,7 +12774,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
         // Verify menu-item uploads are for restaurant/retail
         if (type === 'menu-item') {
-          if (!['RESTAURANT', 'RETAIL', 'CAFE'].includes(business.businessType || '')) {
+          if (!['RESTAURANT', 'RETAIL', 'CAFE', 'SHOP'].includes(business.businessType || '')) {
             return res.status(403).json({ 
               message: "Menu item uploads are only available for restaurant, cafe, and retail businesses" 
             });
@@ -12780,8 +12843,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Update relevant record if needed
       if (type === 'profile') {
         await storage.updateUser(req.user!.id, { profilePicture: url });
+      } else if (type === 'banner') {
+        await storage.updateUser(req.user!.id, { bannerImage: url });
       } else if (type === 'business-logo' && businessId) {
         await storage.updateBusiness(parseInt(businessId), { logoUrl: url });
+      } else if (type === 'business-cover' && businessId) {
+        await storage.updateBusiness(parseInt(businessId), { imageUrl: url });
       }
 
       res.json({ 
