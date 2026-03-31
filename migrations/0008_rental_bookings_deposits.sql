@@ -1,0 +1,13 @@
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS customer_name TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS customer_phone TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS customer_email TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS customer_id_doc TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS customer_user_id INTEGER;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS payment_method TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS duration INTEGER;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS duration_type TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS late_fee_amount DECIMAL(10, 2);
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS late_fee_status TEXT;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS returned_at TIMESTAMP;
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS daily_rate DECIMAL(10, 2);
+ALTER TABLE rental_bookings ADD COLUMN IF NOT EXISTS deposit_retained_reason TEXT;

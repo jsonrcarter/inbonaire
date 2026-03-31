@@ -92,6 +92,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
 import { Car, Ticket, Key, Megaphone, ShoppingBag } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
@@ -1079,6 +1080,11 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: number; onEdit?: (rental: any) => void; onDelete?: (id: number) => void }) {
   const [showUploadForm, setShowUploadForm] = useState(false);
   const { toast } = useToast();
+  const [returnBookingId, setReturnBookingId] = useState<number | null>(null);
+  const [depositAction, setDepositAction] = useState<'refund' | 'retain'>('refund');
+  const [retainReason, setRetainReason] = useState("");
+  const [lateFeeBookingId, setLateFeeBookingId] = useState<number | null>(null);
+  const [lateFeeAmount, setLateFeeAmount] = useState("");
 
   const { data: rentalAccess, isLoading: accessLoading } = useQuery<{ rentalAccessPaid: boolean; fee: number }>({
     queryKey: ["/api/rental-access/status", businessId],
@@ -1147,8 +1153,8 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
     },
   });
 
-  const [rejectingBookingId, setRejectingBookingId] = useState<number | null>(null);
-  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectingRentalBookingId, setRejectingRentalBookingId] = useState<number | null>(null);
+  const [rentalRejectionReason, setRentalRejectionReason] = useState("");
 
   const updateBookingMutation = useMutation({
     mutationFn: async ({ id, status, reason }: { id: number; status: string; reason?: string }) => {
@@ -1160,9 +1166,49 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
       queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings/overdue", { businessId }] });
       toast({ title: "Booking updated" });
-      setRejectingBookingId(null);
-      setRejectionReason("");
+      setRejectingRentalBookingId(null);
+      setRentalRejectionReason("");
+    },
+  });
+
+  const returnBookingMutation = useMutation({
+    mutationFn: async ({ id, depositAction, retainReason }: { id: number; depositAction: string; retainReason?: string }) => {
+      return apiRequest("POST", `/api/rental-bookings/${id}/return`, { depositAction, retainReason });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings/overdue", { businessId }] });
+      toast({ title: "Rental returned successfully" });
+      setReturnBookingId(null);
+      setDepositAction('refund');
+      setRetainReason("");
+    },
+  });
+
+  const { data: overdueBookings = [] } = useQuery<any[]>({
+    queryKey: ["/api/rental-bookings/overdue", { businessId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-bookings/overdue?businessId=${businessId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+    refetchInterval: 60000,
+  });
+
+  const chargeLateFee = useMutation({
+    mutationFn: async ({ id, amount }: { id: number; amount: number }) => {
+      return apiRequest("POST", `/api/rental-bookings/${id}/late-fee`, { amount });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings/overdue", { businessId }] });
+      toast({ title: "Late fee charged" });
+      setLateFeeBookingId(null);
+      setLateFeeAmount("");
     },
   });
 
@@ -1349,27 +1395,32 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
               {activeBookings.map((booking: any) => {
                 const listing = rentals.find((r: any) => r.id === booking.rentalListingId);
                 return (
-                  <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="flex-1">
-                      <p className="font-medium">{listing?.name || `Rental #${booking.rentalListingId}`}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(booking.startDate).toLocaleDateString()} - {new Date(booking.endDate).toLocaleDateString()}
-                      </p>
-                      {booking.notes && <p className="text-xs text-muted-foreground mt-1">{booking.notes}</p>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right mr-2">
-                        <p className="font-medium">${booking.totalAmount}</p>
-                        <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                  <div key={booking.id} className="p-4 border rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium">{listing?.name || `Rental #${booking.rentalListingId}`}</p>
+                        {booking.customerName && (
+                          <p className="text-sm text-muted-foreground">Customer: {booking.customerName} {booking.customerPhone ? `• ${booking.customerPhone}` : ''}</p>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(booking.startDate).toLocaleDateString()} - {new Date(booking.endDate).toLocaleDateString()}
+                          {booking.duration && ` (${booking.duration} ${booking.durationType || 'day'}${booking.duration > 1 ? 's' : ''})`}
+                        </p>
+                        {booking.notes && <p className="text-xs text-muted-foreground mt-1">{booking.notes}</p>}
                       </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right mr-2">
+                          <p className="font-medium">${booking.totalAmount}</p>
+                          <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                        </div>
                       {booking.status === "PENDING" && (
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "CONFIRMED" })}>
                             <CheckCircle className="h-4 w-4 mr-1" /> Confirm
                           </Button>
-                          <Dialog open={rejectingBookingId === booking.id} onOpenChange={(open) => !open && setRejectingBookingId(null)}>
+                          <Dialog open={rejectingRentalBookingId === booking.id} onOpenChange={(open) => !open && setRejectingRentalBookingId(null)}>
                             <DialogTrigger asChild>
-                              <Button size="sm" variant="outline" className="text-red-600" onClick={() => setRejectingBookingId(booking.id)}>
+                              <Button size="sm" variant="outline" className="text-red-600" onClick={() => setRejectingRentalBookingId(booking.id)}>
                                 <XCircle className="h-4 w-4" />
                               </Button>
                             </DialogTrigger>
@@ -1385,19 +1436,19 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                                 <Input
                                   id="reason"
                                   placeholder="e.g., Item unavailable, maintenance scheduled..."
-                                  value={rejectionReason}
-                                  onChange={(e) => setRejectionReason(e.target.value)}
+                                  value={rentalRejectionReason}
+                                  onChange={(e) => setRentalRejectionReason(e.target.value)}
                                 />
                               </div>
                               <DialogFooter>
-                                <Button variant="outline" onClick={() => setRejectingBookingId(null)}>Cancel</Button>
+                                <Button variant="outline" onClick={() => setRejectingRentalBookingId(null)}>Cancel</Button>
                                 <Button
                                   variant="destructive"
-                                  disabled={!rejectionReason || updateBookingMutation.isPending}
+                                  disabled={!rentalRejectionReason || updateBookingMutation.isPending}
                                   onClick={() => updateBookingMutation.mutate({
                                     id: booking.id,
                                     status: "CANCELLED",
-                                    reason: rejectionReason
+                                    reason: rentalRejectionReason
                                   })}
                                 >
                                   Reject Booking
@@ -1413,10 +1464,109 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                         </Button>
                       )}
                       {booking.status === "ACTIVE" && (
-                        <Button size="sm" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "COMPLETED" })}>
+                        <Button size="sm" onClick={() => setReturnBookingId(booking.id)}>
                           Mark Returned
                         </Button>
                       )}
+                    </div>
+                    </div>
+                    {(booking.depositAmount || booking.lateFeeAmount) && (
+                      <div className="mt-3 pt-3 border-t flex flex-wrap gap-4 text-xs">
+                        <span>Base: <strong>${booking.totalAmount}</strong></span>
+                        {booking.depositAmount && parseFloat(booking.depositAmount) > 0 && (
+                          <span className={booking.depositStatus === 'REFUNDED' ? 'text-green-600' : booking.depositStatus === 'RETAINED' ? 'text-red-600' : 'text-blue-600'}>
+                            Deposit: ${booking.depositAmount} ({booking.depositStatus || 'HELD'})
+                            {booking.depositRetainedReason && ` — ${booking.depositRetainedReason}`}
+                          </span>
+                        )}
+                        {booking.lateFeeAmount && parseFloat(booking.lateFeeAmount) > 0 && (
+                          <span className="text-orange-600">
+                            Late Fee: ${booking.lateFeeAmount} ({booking.lateFeeStatus || 'PENDING'})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {overdueBookings.length > 0 && (
+        <Card className="border-orange-200 bg-orange-50/50 dark:bg-orange-950/10">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-orange-700">
+              <AlertCircle className="h-5 w-5" />
+              Overdue Rentals ({overdueBookings.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {overdueBookings.map((booking: any) => {
+                const listing = rentals.find((r: any) => r.id === booking.rentalListingId);
+                return (
+                  <div key={booking.id} className="p-4 border border-orange-200 rounded-lg bg-white dark:bg-background">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium">{listing?.name || `Rental #${booking.rentalListingId}`}</p>
+                        {booking.customerName && (
+                          <p className="text-sm text-muted-foreground">Customer: {booking.customerName}</p>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          Due: {new Date(booking.endDate).toLocaleDateString()} • <span className="text-orange-600 font-medium">{booking.daysOverdue} day{booking.daysOverdue > 1 ? 's' : ''} overdue</span>
+                        </p>
+                        <p className="text-sm font-medium text-orange-700 mt-1">
+                          Suggested late fee: ${booking.calculatedLateFee} ({booking.daysOverdue} days × ${parseFloat(booking.dailyRate || '0').toFixed(2)}/day)
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Dialog open={lateFeeBookingId === booking.id} onOpenChange={(open) => !open && setLateFeeBookingId(null)}>
+                          <DialogTrigger asChild>
+                            <Button size="sm" variant="outline" className="text-orange-600" onClick={() => {
+                              setLateFeeBookingId(booking.id);
+                              setLateFeeAmount(booking.calculatedLateFee);
+                            }}>
+                              <DollarSign className="h-4 w-4 mr-1" /> Charge Late Fee
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Charge Late Fee</DialogTitle>
+                              <DialogDescription>
+                                Confirm the late fee amount to charge for this overdue rental.
+                              </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4 py-4">
+                              <div className="space-y-2">
+                                <Label>Late Fee Amount ($)</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={lateFeeAmount}
+                                  onChange={(e) => setLateFeeAmount(e.target.value)}
+                                />
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                Calculated: {booking.daysOverdue} day{booking.daysOverdue > 1 ? 's' : ''} × ${parseFloat(booking.dailyRate || '0').toFixed(2)}/day = ${booking.calculatedLateFee}
+                              </p>
+                            </div>
+                            <DialogFooter>
+                              <Button variant="outline" onClick={() => setLateFeeBookingId(null)}>Cancel</Button>
+                              <Button
+                                disabled={!lateFeeAmount || parseFloat(lateFeeAmount) <= 0 || chargeLateFee.isPending}
+                                onClick={() => chargeLateFee.mutate({ id: booking.id, amount: parseFloat(lateFeeAmount) })}
+                              >
+                                Confirm Charge ${lateFeeAmount}
+                              </Button>
+                            </DialogFooter>
+                          </DialogContent>
+                        </Dialog>
+                        <Button size="sm" onClick={() => setReturnBookingId(booking.id)}>
+                          Mark Returned
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1425,6 +1575,74 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={returnBookingId !== null} onOpenChange={(open) => !open && setReturnBookingId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Process Rental Return</DialogTitle>
+            <DialogDescription>
+              Mark this rental as returned and handle the security deposit.
+            </DialogDescription>
+          </DialogHeader>
+          {(() => {
+            const booking = [...activeBookings, ...overdueBookings].find((b: any) => b.id === returnBookingId);
+            const hasDeposit = booking?.depositAmount && parseFloat(booking.depositAmount) > 0;
+            return (
+              <div className="space-y-4 py-4">
+                {hasDeposit ? (
+                  <>
+                    <p className="text-sm">Deposit held: <strong>${booking.depositAmount}</strong></p>
+                    <div className="space-y-3">
+                      <Label>Deposit Action</Label>
+                      <RadioGroup value={depositAction} onValueChange={(v) => setDepositAction(v as 'refund' | 'retain')}>
+                        <div className="flex items-center gap-2 p-3 border rounded-lg">
+                          <RadioGroupItem value="refund" id="refund-deposit" />
+                          <Label htmlFor="refund-deposit" className="flex-1 cursor-pointer">
+                            <p className="font-medium">Refund Deposit</p>
+                            <p className="text-xs text-muted-foreground">Credit ${booking.depositAmount} back to customer's InWallet</p>
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2 p-3 border rounded-lg">
+                          <RadioGroupItem value="retain" id="retain-deposit" />
+                          <Label htmlFor="retain-deposit" className="flex-1 cursor-pointer">
+                            <p className="font-medium">Retain Deposit</p>
+                            <p className="text-xs text-muted-foreground">Keep the deposit due to damage or policy violation</p>
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                      {depositAction === 'retain' && (
+                        <div className="space-y-2">
+                          <Label>Reason for retaining deposit</Label>
+                          <Input
+                            placeholder="e.g., Scratches on equipment, missing accessories..."
+                            value={retainReason}
+                            onChange={(e) => setRetainReason(e.target.value)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No deposit was collected for this rental.</p>
+                )}
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReturnBookingId(null)}>Cancel</Button>
+            <Button
+              disabled={returnBookingMutation.isPending || (depositAction === 'retain' && !retainReason)}
+              onClick={() => returnBookingId && returnBookingMutation.mutate({
+                id: returnBookingId,
+                depositAction,
+                retainReason: depositAction === 'retain' ? retainReason : undefined
+              })}
+            >
+              {returnBookingMutation.isPending ? "Processing..." : "Confirm Return"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {isLoading ? (
         <div className="text-center py-8 text-muted-foreground">Loading rentals...</div>

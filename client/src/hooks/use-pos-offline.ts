@@ -244,8 +244,9 @@ export function usePosOffline(businessId: number | undefined, posType: string) {
         const updated: OfflineTransaction = { ...item, status: "syncing" };
         await idbPut(QUEUE_STORE, updated);
 
-        const { offlineTimestamp, retryCount, status, failReason, _scopeKey, ...orderData } = item;
-        await apiRequest("POST", "/api/orders", { ...orderData, idempotencyKey: item.offlineId });
+        const { offlineTimestamp, retryCount, status, failReason, _scopeKey, _syncEndpoint, ...orderData } = item;
+        const endpoint = _syncEndpoint || "/api/orders";
+        await apiRequest("POST", endpoint, { ...orderData, idempotencyKey: item.offlineId });
 
         await idbDelete(QUEUE_STORE, item.offlineId);
         synced++;

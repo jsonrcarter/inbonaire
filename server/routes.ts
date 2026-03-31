@@ -24931,24 +24931,220 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post("/api/rental-bookings", authMiddleware, async (req, res) => {
     try {
-      const userId = req.user!.id;
-      const bookingData = { ...req.body, userId };
+      const bookingData = { ...req.body };
+      bookingData.userId = req.user!.id;
+
       const listing = await storage.getRentalListing(bookingData.rentalListingId);
-      
       if (!listing) return res.status(404).json({ error: "Rental listing not found" });
       if (!listing.isAvailable || !listing.availableQuantity || listing.availableQuantity <= 0) {
         return res.status(400).json({ error: "This rental is currently unavailable" });
       }
+      bookingData.businessId = listing.businessId;
 
-      const booking = await storage.createRentalBooking(bookingData);
-      await storage.updateRentalListing(listing.id, { 
-        availableQuantity: listing.availableQuantity - 1 
+      if (req.body.customerUserId) {
+        const custId = parseInt(req.body.customerUserId);
+        const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+        let isBizOwner = false;
+        if (['BUSINESS', 'MANAGER'].includes(req.user!.role || '')) {
+          const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+          isBizOwner = !!(userBusiness && userBusiness.id === listing.businessId);
+        }
+        if (!isAdmin && !isBizOwner && custId !== req.user!.id) {
+          return res.status(403).json({ error: "Not authorized to create bookings for other users" });
+        }
+        const customerExists = await storage.getUser(custId);
+        if (!customerExists) {
+          return res.status(404).json({ error: "Customer user not found" });
+        }
+        bookingData.customerUserId = custId;
+      }
+
+      if (!bookingData.dailyRate && listing.dailyRate) {
+        bookingData.dailyRate = listing.dailyRate;
+      }
+
+      delete bookingData.depositAmount;
+      const depositAmt = (listing.requiresDeposit && listing.depositAmount) ? parseFloat(listing.depositAmount) : 0;
+      if (depositAmt > 0) {
+        bookingData.depositAmount = depositAmt.toFixed(2);
+        bookingData.depositStatus = 'PENDING';
+      }
+
+      const result = await db.transaction(async (tx) => {
+        if (depositAmt > 0 && bookingData.customerUserId) {
+          const [customer] = await tx.select().from(users).where(eq(users.id, bookingData.customerUserId));
+          if (customer) {
+            const currentBalance = parseFloat(customer.walletBalance || '0');
+            if (currentBalance >= depositAmt) {
+              await tx.update(users).set({
+                walletBalance: (currentBalance - depositAmt).toFixed(2)
+              }).where(eq(users.id, customer.id));
+              bookingData.depositStatus = 'HELD';
+            }
+          }
+        }
+
+        const [booking] = await tx.insert(rentalBookings).values(bookingData).returning();
+
+        if (depositAmt > 0 && bookingData.depositStatus === 'HELD' && bookingData.customerUserId) {
+          await tx.insert(walletTransactions).values({
+            userId: bookingData.customerUserId,
+            type: 'DEBIT',
+            amount: depositAmt.toFixed(2),
+            description: `Rental deposit hold - ${listing.title || 'Rental item'} (Booking #${booking.id})`,
+            status: 'COMPLETED',
+            referenceId: `rental_deposit_hold_${booking.id}`
+          });
+        }
+
+        await tx.update(rentalListings).set({
+          availableQuantity: (listing.availableQuantity || 1) - 1
+        }).where(eq(rentalListings.id, listing.id));
+
+        return booking;
       });
-      
-      res.status(201).json(booking);
+
+      res.status(201).json(result);
     } catch (error) {
       logRouteError('Error creating rental booking', error, req);
       res.status(500).json({ error: "Failed to create rental booking" });
+    }
+  });
+
+  app.post("/api/rental-bookings/batch", authMiddleware, async (req, res) => {
+    try {
+      const { items } = req.body;
+      if (!Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "No booking items provided" });
+      }
+
+      const listingCountMap = new Map<number, number>();
+      for (const item of items) {
+        listingCountMap.set(item.rentalListingId, (listingCountMap.get(item.rentalListingId) || 0) + 1);
+      }
+
+      const listingCache = new Map<number, any>();
+      for (const [listingId, requestedCount] of listingCountMap) {
+        const listing = await storage.getRentalListing(listingId);
+        if (!listing) {
+          return res.status(404).json({ error: `Rental listing ${listingId} not found` });
+        }
+        if (!listing.isAvailable || !listing.availableQuantity || listing.availableQuantity < requestedCount) {
+          return res.status(400).json({ error: `${listing.title || 'Rental item'} does not have enough stock (need ${requestedCount}, have ${listing.availableQuantity || 0})` });
+        }
+        listingCache.set(listingId, listing);
+      }
+
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+      const customerUserIds = new Set(items.map((i: any) => i.customerUserId).filter(Boolean));
+      if (customerUserIds.size > 1) {
+        return res.status(400).json({ error: "All items in a batch must have the same customer" });
+      }
+      const businessIds = new Set(Array.from(listingCache.values()).map((l: any) => l.businessId));
+      if (businessIds.size > 1) {
+        return res.status(400).json({ error: "All items must belong to the same business" });
+      }
+
+      let validatedCustomerUserId: number | null = null;
+      const rawCustId = customerUserIds.size > 0 ? parseInt(Array.from(customerUserIds)[0] as string) : null;
+      if (rawCustId) {
+        let isBizOwner = false;
+        if (['BUSINESS', 'MANAGER'].includes(req.user!.role || '')) {
+          const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+          const bizId = Array.from(businessIds)[0];
+          isBizOwner = !!(userBusiness && userBusiness.id === bizId);
+        }
+        if (!isAdmin && !isBizOwner && rawCustId !== req.user!.id) {
+          return res.status(403).json({ error: "Not authorized to create bookings for other users" });
+        }
+        const customerExists = await storage.getUser(rawCustId);
+        if (!customerExists) {
+          return res.status(404).json({ error: "Customer user not found" });
+        }
+        validatedCustomerUserId = rawCustId;
+      }
+
+      const results = await db.transaction(async (tx) => {
+        const bookings = [];
+        const listingDecrements = new Map<number, number>();
+
+        for (const item of items) {
+          const listing = listingCache.get(item.rentalListingId)!;
+          const bookingData: any = {
+            rentalListingId: item.rentalListingId,
+            businessId: listing.businessId,
+            userId: req.user!.id,
+            startDate: item.startDate,
+            endDate: item.endDate,
+            totalAmount: item.totalAmount,
+            status: item.status || 'CONFIRMED',
+            customerName: item.customerName || null,
+            customerPhone: item.customerPhone || null,
+            customerEmail: item.customerEmail || null,
+            customerIdDoc: item.customerIdDoc || null,
+            paymentMethod: item.paymentMethod || null,
+            duration: item.duration || null,
+            durationType: item.durationType || null,
+            pickupLocation: item.pickupLocation || null,
+            notes: item.notes || null,
+          };
+          if (validatedCustomerUserId) {
+            bookingData.customerUserId = validatedCustomerUserId;
+          }
+
+          if (!bookingData.dailyRate && listing.dailyRate) {
+            bookingData.dailyRate = listing.dailyRate;
+          }
+
+          const depositAmt = (listing.requiresDeposit && listing.depositAmount) ? parseFloat(listing.depositAmount) : 0;
+          if (depositAmt > 0) {
+            bookingData.depositAmount = depositAmt.toFixed(2);
+            bookingData.depositStatus = 'PENDING';
+            if (validatedCustomerUserId) {
+              const [customer] = await tx.select().from(users).where(eq(users.id, validatedCustomerUserId));
+              if (customer) {
+                const currentBalance = parseFloat(customer.walletBalance || '0');
+                if (currentBalance >= depositAmt) {
+                  await tx.update(users).set({
+                    walletBalance: (currentBalance - depositAmt).toFixed(2)
+                  }).where(eq(users.id, customer.id));
+                  bookingData.depositStatus = 'HELD';
+                }
+              }
+            }
+          }
+
+          const [booking] = await tx.insert(rentalBookings).values(bookingData).returning();
+
+          if (depositAmt > 0 && bookingData.depositStatus === 'HELD' && validatedCustomerUserId) {
+            await tx.insert(walletTransactions).values({
+              userId: validatedCustomerUserId,
+              type: 'DEBIT',
+              amount: depositAmt.toFixed(2),
+              description: `Rental deposit hold - ${listing.title || 'Rental item'} (Booking #${booking.id})`,
+              status: 'COMPLETED',
+              referenceId: `rental_deposit_hold_${booking.id}`
+            });
+          }
+
+          listingDecrements.set(listing.id, (listingDecrements.get(listing.id) || 0) + 1);
+          bookings.push(booking);
+        }
+
+        for (const [listingId, totalDecrement] of listingDecrements) {
+          const listing = listingCache.get(listingId)!;
+          await tx.update(rentalListings).set({
+            availableQuantity: (listing.availableQuantity || totalDecrement) - totalDecrement
+          }).where(eq(rentalListings.id, listingId));
+        }
+
+        return bookings;
+      });
+
+      res.status(201).json(results);
+    } catch (error) {
+      logRouteError('Error creating batch rental bookings', error, req);
+      res.status(500).json({ error: "Failed to create rental bookings" });
     }
   });
 
@@ -24962,7 +25158,6 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: "Rental booking not found" });
       }
 
-      // Permissions check
       const isOwner = existingBooking.userId === req.user!.id;
       const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
       
@@ -24978,7 +25173,6 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const booking = await storage.updateRentalBooking(bookingId, req.body);
       
-      // Update inventory if cancelled or completed
       if (req.body.status === 'COMPLETED' || req.body.status === 'CANCELLED') {
         const listing = await storage.getRentalListing(booking.rentalListingId);
         if (listing) {
@@ -24992,6 +25186,208 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error updating rental booking', error, req);
       res.status(500).json({ error: "Failed to update rental booking" });
+    }
+  });
+
+  app.post("/api/rental-bookings/:id/return", authMiddleware, async (req, res) => {
+    try {
+      const bookingId = parseInt(req.params.id);
+      if (isNaN(bookingId)) return res.status(400).json({ error: "Invalid booking ID" });
+
+      const booking = await storage.getRentalBooking(bookingId);
+      if (!booking) return res.status(404).json({ error: "Booking not found" });
+
+      if (booking.status === 'COMPLETED' || booking.status === 'CANCELLED') {
+        return res.status(400).json({ error: "This booking has already been completed or cancelled" });
+      }
+
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+      let isBusinessManager = false;
+      if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        isBusinessManager = !!(userBusiness && booking.businessId === userBusiness.id);
+      }
+      if (!isBusinessManager && !isAdmin) {
+        return res.status(403).json({ error: "Only the business can mark a rental as returned" });
+      }
+
+      const { depositAction, retainReason } = req.body;
+      const updateData: any = {
+        status: 'COMPLETED',
+        returnedAt: new Date(),
+      };
+
+      const hasDeposit = booking.depositAmount && parseFloat(booking.depositAmount) > 0;
+      const depositUnresolved = hasDeposit && booking.depositStatus !== 'REFUNDED' && booking.depositStatus !== 'RETAINED';
+      if (depositUnresolved && booking.depositStatus === 'HELD' && !depositAction) {
+        return res.status(400).json({ error: "Deposit action required: specify 'refund' or 'retain' for held deposit" });
+      }
+      if (depositUnresolved) {
+        const depositAmt = parseFloat(booking.depositAmount!);
+        if (depositAction === 'refund') {
+          if (booking.depositStatus !== 'HELD') {
+            updateData.depositStatus = 'RETAINED';
+            updateData.depositRetainedReason = 'Deposit was never held from wallet - handle refund manually';
+          } else {
+            const refundUserId = booking.customerUserId || null;
+            if (!refundUserId) {
+              updateData.depositStatus = 'RETAINED';
+              updateData.depositRetainedReason = 'No linked customer account for wallet refund - refund manually';
+            } else {
+              const customer = await storage.getUser(refundUserId);
+              if (!customer) {
+                updateData.depositStatus = 'RETAINED';
+                updateData.depositRetainedReason = 'Customer account not found - refund manually';
+              } else {
+                updateData.depositStatus = 'REFUNDED';
+                updateData._refundCustomerId = customer.id;
+                updateData._refundAmount = depositAmt;
+              }
+            }
+          }
+        } else if (depositAction === 'retain') {
+          updateData.depositStatus = 'RETAINED';
+          updateData.depositRetainedReason = retainReason || 'Damage noted';
+        }
+      }
+
+      const updatedBooking = await db.transaction(async (tx) => {
+        if (updateData._refundCustomerId && updateData._refundAmount) {
+          const [customer] = await tx.select().from(users).where(eq(users.id, updateData._refundCustomerId));
+          if (customer) {
+            const currentBalance = parseFloat(customer.walletBalance || '0');
+            await tx.update(users).set({
+              walletBalance: (currentBalance + updateData._refundAmount).toFixed(2)
+            }).where(eq(users.id, customer.id));
+            await tx.insert(walletTransactions).values({
+              userId: customer.id,
+              type: 'CREDIT',
+              amount: updateData._refundAmount.toFixed(2),
+              description: `Rental deposit refund - Booking #${bookingId}`,
+              status: 'COMPLETED',
+              referenceId: `rental_deposit_refund_${bookingId}`
+            });
+          }
+        }
+        delete updateData._refundCustomerId;
+        delete updateData._refundAmount;
+
+        const listing = await storage.getRentalListing(booking.rentalListingId);
+        if (listing) {
+          await tx.update(rentalListings).set({
+            availableQuantity: (listing.availableQuantity || 0) + 1
+          }).where(eq(rentalListings.id, listing.id));
+        }
+
+        const [updated] = await tx.update(rentalBookings).set(updateData).where(eq(rentalBookings.id, bookingId)).returning();
+        return updated;
+      });
+
+      res.json(updatedBooking);
+    } catch (error) {
+      logRouteError('Error processing rental return', error, req);
+      res.status(500).json({ error: "Failed to process rental return" });
+    }
+  });
+
+  app.get("/api/rental-bookings/overdue", authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.query;
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+
+      let allBookings: any[];
+      if (businessId) {
+        const bId = parseInt(businessId as string);
+        if (!isAdmin) {
+          const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+          if (!userBusiness || userBusiness.id !== bId) {
+            return res.status(403).json({ error: "Not authorized to view overdue rentals for this business" });
+          }
+        }
+        allBookings = await storage.getRentalBookingsByBusiness(bId);
+      } else if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        if (!userBusiness) return res.json([]);
+        allBookings = await storage.getRentalBookingsByBusiness(userBusiness.id);
+      } else if (isAdmin) {
+        allBookings = await storage.getRentalBookings();
+      } else {
+        return res.json([]);
+      }
+
+      const now = new Date();
+      const overdueBookings = allBookings
+        .filter((b: any) => {
+          const isActive = ['CONFIRMED', 'ACTIVE'].includes(b.status);
+          const isPastDue = new Date(b.endDate) < now;
+          const noLateFeeCharged = !b.lateFeeStatus || b.lateFeeStatus === 'PENDING';
+          return isActive && isPastDue && noLateFeeCharged;
+        })
+        .map((b: any) => {
+          const endDate = new Date(b.endDate);
+          const daysOverdue = Math.ceil((now.getTime() - endDate.getTime()) / (1000 * 60 * 60 * 24));
+          const dailyRate = parseFloat(b.dailyRate || '0');
+          const calculatedLateFee = dailyRate * daysOverdue;
+          return {
+            ...b,
+            daysOverdue,
+            calculatedLateFee: calculatedLateFee.toFixed(2),
+          };
+        });
+
+      res.json(overdueBookings);
+    } catch (error) {
+      logRouteError('Error fetching overdue rentals', error, req);
+      res.status(500).json({ error: "Failed to fetch overdue rentals" });
+    }
+  });
+
+  app.post("/api/rental-bookings/:id/late-fee", authMiddleware, async (req, res) => {
+    try {
+      const bookingId = parseInt(req.params.id);
+      if (isNaN(bookingId)) return res.status(400).json({ error: "Invalid booking ID" });
+
+      const booking = await storage.getRentalBooking(bookingId);
+      if (!booking) return res.status(404).json({ error: "Booking not found" });
+
+      if (booking.lateFeeStatus === 'CHARGED') {
+        return res.status(400).json({ error: "Late fee has already been charged for this booking" });
+      }
+
+      if (!['CONFIRMED', 'ACTIVE'].includes(booking.status || '')) {
+        return res.status(400).json({ error: "Late fees can only be charged on active/confirmed bookings" });
+      }
+
+      const now = new Date();
+      if (new Date(booking.endDate) >= now) {
+        return res.status(400).json({ error: "This booking is not yet overdue" });
+      }
+
+      const isAdmin = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user!.role || '');
+      let isBusinessManager = false;
+      if (req.user!.role === 'BUSINESS' || req.user!.role === 'MANAGER') {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        isBusinessManager = !!(userBusiness && booking.businessId === userBusiness.id);
+      }
+      if (!isBusinessManager && !isAdmin) {
+        return res.status(403).json({ error: "Only the business can charge late fees" });
+      }
+
+      const { amount } = req.body;
+      const feeAmount = parseFloat(amount);
+      if (isNaN(feeAmount) || feeAmount <= 0) {
+        return res.status(400).json({ error: "Invalid late fee amount" });
+      }
+
+      const updatedBooking = await storage.updateRentalBooking(bookingId, {
+        lateFeeAmount: feeAmount.toFixed(2),
+        lateFeeStatus: 'CHARGED',
+      });
+
+      res.json(updatedBooking);
+    } catch (error) {
+      logRouteError('Error charging late fee', error, req);
+      res.status(500).json({ error: "Failed to charge late fee" });
     }
   });
 

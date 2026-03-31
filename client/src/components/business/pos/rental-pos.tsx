@@ -86,16 +86,21 @@ interface RentalAsset {
   available: boolean;
   imageUrl?: string;
   features: string[];
+  depositAmount: number;
+  requiresDeposit: boolean;
+  listingId: number;
 }
 
 interface RentalCartItem {
   id: string;
+  listingId: number;
   name: string;
   pricePerDay: number;
   pricePerHour: number;
   duration: number;
   durationType: 'hour' | 'day';
   totalPrice: number;
+  depositAmount: number;
   startDate: string;
   startTime: string;
   features: string[];
@@ -158,12 +163,26 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const { data: assets = [] } = useQuery<RentalAsset[]>({
-    queryKey: ['/api/rentals/listings', business?.id],
+    queryKey: ['/api/rental-listings', { businessId: business?.id }],
     queryFn: async () => {
-      const res = await apiRequest("GET", `/api/rentals/listings`);
+      const res = await apiRequest("GET", `/api/rental-listings?businessId=${business?.id}`);
       if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data) ? data : [];
+      const listings = Array.isArray(data) ? data : [];
+      return listings.map((l: any) => ({
+        id: String(l.id),
+        name: l.name,
+        category: l.category || 'equipment',
+        description: l.description || '',
+        pricePerDay: parseFloat(l.dailyRate) || 0,
+        pricePerHour: l.weeklyRate ? parseFloat(l.weeklyRate) / 7 / 24 : 0,
+        available: l.isAvailable && (l.availableQuantity ?? 1) > 0,
+        imageUrl: Array.isArray(l.photos) ? l.photos[0] : undefined,
+        features: l.features || [],
+        depositAmount: parseFloat(l.depositAmount) || 0,
+        requiresDeposit: l.requiresDeposit ?? false,
+        listingId: l.id,
+      }));
     },
     enabled: !!business?.id
   });
@@ -201,13 +220,17 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
     });
   }, [assets]);
 
-  const createOrderMutation = useMutation({
-    mutationFn: async (orderData: any) => {
-      return apiRequest("POST", "/api/orders", orderData);
+  const createBookingMutation = useMutation({
+    mutationFn: async (bookingDataList: any[]) => {
+      if (bookingDataList.length === 1) {
+        const res = await apiRequest("POST", "/api/rental-bookings", bookingDataList[0]);
+        return [await res.json()];
+      }
+      const res = await apiRequest("POST", "/api/rental-bookings/batch", { items: bookingDataList });
+      return await res.json();
     },
-    onSuccess: async (response) => {
-      const order = await response.json();
-      setLastOrder(order);
+    onSuccess: (bookings) => {
+      setLastOrder(bookings[0]);
       setShowCheckout(false);
       setShowReceipt(true);
       setCart([]);
@@ -216,8 +239,9 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       setCustomerPhone("");
       setCustomerEmail("");
       setCustomerID("");
-      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
-      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
+      setSelectedCustomer(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/rental-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/rental-listings', { businessId: business?.id }] });
       toast({ title: t('pos.rentalBookedSuccessfully', 'Rental booked successfully!') });
     },
     onError: () => {
@@ -259,12 +283,14 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
     const cartItem: RentalCartItem = {
       id: crypto.randomUUID(),
+      listingId: selectedAsset.listingId,
       name: selectedAsset.name,
       pricePerDay: selectedAsset.pricePerDay,
       pricePerHour: selectedAsset.pricePerHour,
       duration,
       durationType,
       totalPrice,
+      depositAmount: selectedAsset.requiresDeposit ? selectedAsset.depositAmount : 0,
       startDate: rentalDate,
       startTime: rentalTime || "09:00",
       features: selectedAsset.features
@@ -282,9 +308,10 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const clearCart = () => setCart([]);
 
   const subtotal = cart.reduce((sum, item) => sum + item.totalPrice, 0);
+  const depositTotal = cart.reduce((sum, item) => sum + item.depositAmount, 0);
   const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
   const tax = subtotal * taxRateValue;
-  const baseTotal = subtotal - discountAmount + tax;
+  const baseTotal = subtotal - discountAmount + tax + depositTotal;
   const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;
   const inPersonFeeFixed = TRANSACTION_FEES.IN_PERSON.fixedFee;
   const transactionFee = Math.round(((baseTotal * inPersonFeePercent / 100) + inPersonFeeFixed) * 100) / 100;
@@ -310,34 +337,45 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       return;
     }
 
-    const orderData = {
-      businessId: business.id,
-      customerId: selectedCustomer?.id || null,
-      items: cart.map(item => ({
-        itemId: item.id,
-        name: item.name,
-        price: item.totalPrice.toString(),
-        quantity: 1,
+    const bookingDataList = cart.map(item => {
+      const startDateTime = new Date(`${item.startDate}T${item.startTime}`);
+      let endDateTime: Date;
+      if (item.durationType === 'hour') {
+        endDateTime = new Date(startDateTime.getTime() + item.duration * 60 * 60 * 1000);
+      } else {
+        endDateTime = new Date(startDateTime);
+        endDateTime.setDate(endDateTime.getDate() + item.duration);
+      }
+
+      return {
+        rentalListingId: item.listingId,
+        businessId: business.id,
+        customerUserId: selectedCustomer?.id || null,
+        startDate: startDateTime.toISOString(),
+        endDate: endDateTime.toISOString(),
+        totalAmount: item.totalPrice.toFixed(2),
+        depositAmount: item.depositAmount > 0 ? item.depositAmount.toFixed(2) : null,
+        depositStatus: item.depositAmount > 0 ? 'HELD' : null,
+        status: 'CONFIRMED',
+        customerName,
+        customerPhone,
+        customerEmail: customerEmail || null,
+        customerIdDoc: customerID,
+        paymentMethod,
         duration: item.duration,
         durationType: item.durationType,
-        startDate: item.startDate,
-        startTime: item.startTime
-      })),
-      subtotal: subtotal.toFixed(2),
-      tax: tax.toFixed(2),
-      totalAmount: total.toFixed(2),
-      paymentMethod,
-      orderType: 'RENTAL',
-      customerName,
-      customerPhone,
-      customerEmail: customerEmail || null,
-      customerID,
-      status: 'CONFIRMED'
-    };
+        dailyRate: item.pricePerDay.toFixed(2),
+        pickupLocation: business.address || null,
+      };
+    });
 
     if (!isOnline) {
-      const { offlineOrder } = queueOfflineOrder(orderData);
-      setLastOrder(offlineOrder);
+      let lastOfflineOrder: any;
+      for (const bookingData of bookingDataList) {
+        const { offlineOrder } = queueOfflineOrder({ ...bookingData, _syncEndpoint: '/api/rental-bookings' });
+        lastOfflineOrder = offlineOrder;
+      }
+      setLastOrder(lastOfflineOrder);
       setShowCheckout(false);
       setShowReceipt(true);
       setCart([]);
@@ -346,7 +384,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
       setCustomerPhone("");
       return;
     }
-    createOrderMutation.mutate(orderData);
+    createBookingMutation.mutate(bookingDataList);
   };
 
   const getCategoryIcon = (category: string) => {
@@ -637,6 +675,12 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                 <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
+              {depositTotal > 0 && (
+                <div className="flex justify-between text-sm text-blue-600">
+                  <span>Security Deposit (refundable)</span>
+                  <span>${depositTotal.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
                 <span>${tax.toFixed(2)}</span>
@@ -740,14 +784,20 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               </div>
             )}
 
-            <div className="p-3 bg-muted rounded-lg">
+            <div className="p-3 bg-muted rounded-lg space-y-1">
               <p className="text-sm">
-                {t('pos.total', 'Total')}: <span className="font-bold text-lg">
+                {t('pos.rentalCost', 'Rental Cost')}: <span className="font-bold text-lg">
                   ${((parseInt(rentalDuration) || 1) * (durationType === 'hour' 
                     ? (selectedAsset?.pricePerHour || 0) 
                     : (selectedAsset?.pricePerDay || 0))).toFixed(2)}
                 </span>
               </p>
+              {selectedAsset?.requiresDeposit && selectedAsset.depositAmount > 0 && (
+                <p className="text-sm text-blue-600">
+                  + Security Deposit: <span className="font-semibold">${selectedAsset.depositAmount.toFixed(2)}</span>
+                  <span className="text-xs ml-1">(refundable on return)</span>
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter>
@@ -868,9 +918,9 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
             </Button>
             <Button 
               onClick={processPayment}
-              disabled={createOrderMutation.isPending}
+              disabled={createBookingMutation.isPending}
             >
-              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.confirm', 'Confirm')} $${total.toFixed(2)}`}
+              {createBookingMutation.isPending ? t('pos.processing', 'Processing...') : `${t('pos.confirm', 'Confirm')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -895,12 +945,23 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                   <p className="text-sm">{t('pos.booking', 'Booking')} #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
                   <Separator />
-                  <div className="flex justify-between font-bold">
-                    <span>{t('pos.total', 'Total')}</span>
+                  <div className="flex justify-between text-sm">
+                    <span>{t('pos.rentalCost', 'Rental Cost')}</span>
                     <span>${lastOrder.totalAmount}</span>
                   </div>
+                  {lastOrder.depositAmount && parseFloat(lastOrder.depositAmount) > 0 && (
+                    <div className="flex justify-between text-sm text-blue-600">
+                      <span>Security Deposit (refundable)</span>
+                      <span>${lastOrder.depositAmount}</span>
+                    </div>
+                  )}
+                  <Separator />
+                  <div className="flex justify-between font-bold">
+                    <span>{t('pos.total', 'Total')}</span>
+                    <span>${(parseFloat(lastOrder.totalAmount) + parseFloat(lastOrder.depositAmount || '0')).toFixed(2)}</span>
+                  </div>
                   <p className="text-sm text-muted-foreground">
-                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {lastOrder.paymentMethod || paymentMethod}
                   </p>
                 </>
               )}
