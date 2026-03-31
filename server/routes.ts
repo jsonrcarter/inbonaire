@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -6523,7 +6523,18 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Reviews routes
+  app.get("/api/business/:businessId/reviews", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const reviews = await storage.getReviewsByBusiness(businessId);
+      res.json(reviews);
+    } catch (error) {
+      logRouteError('Error fetching business reviews', error, req);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
   app.post("/api/reviews", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to post a review" });
@@ -10710,6 +10721,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to prepare new order email to business:', emailError);
       }
 
+      syncManager.syncOrderCreated(order);
+
       res.json({ 
         order,
         groupOrderToken: groupOrderToken,
@@ -11546,7 +11559,51 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Rentals API Routes — returns real data from rental_listings/rental_bookings tables
+  app.get('/api/rentals', async (req, res) => {
+    try {
+      const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;
+      const conditions = [];
+      if (businessId && !isNaN(businessId)) conditions.push(eq(rentalListings.businessId, businessId));
+      const listings = conditions.length > 0
+        ? await db.select().from(rentalListings).where(and(...conditions))
+        : await db.select().from(rentalListings);
+      res.json(listings);
+    } catch (error) {
+      logRouteError('Error fetching rentals', error, req);
+      res.status(500).json({ message: "Failed to fetch rentals" });
+    }
+  });
+
+  app.get('/api/tours', async (req, res) => {
+    try {
+      const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;
+      const conditions = [];
+      if (businessId && !isNaN(businessId)) conditions.push(eq(tourListings.businessId, businessId));
+      const listings = conditions.length > 0
+        ? await db.select().from(tourListings).where(and(...conditions))
+        : await db.select().from(tourListings);
+      res.json(listings);
+    } catch (error) {
+      logRouteError('Error fetching tours', error, req);
+      res.status(500).json({ message: "Failed to fetch tours" });
+    }
+  });
+
+  app.get('/api/gift-cards', async (req, res) => {
+    try {
+      const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;
+      if (businessId && !isNaN(businessId)) {
+        const gifts = await db.select().from(giftOrders).where(eq(giftOrders.businessId, businessId));
+        return res.json(gifts);
+      }
+      const allGifts = await db.select().from(giftOrders);
+      res.json(allGifts);
+    } catch (error) {
+      logRouteError('Error fetching gift cards', error, req);
+      res.status(500).json({ message: "Failed to fetch gift cards" });
+    }
+  });
+
   app.get('/api/rentals/listings', authMiddleware, async (req, res) => {
     try {
       const allListings = await db.select().from(rentalListings);
@@ -12583,6 +12640,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresBusiness: false,
           requiresSubscription: false,
           folder: 'general-uploads'
+        },
+        'admin-content': {
+          allowedRoles: ['ADMIN', 'SUPERADMIN'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'admin-content'
+        },
+        'support-attachments': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'support-attachments'
         }
       };
 
@@ -14578,7 +14647,34 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Menu Items global search across all businesses
+  app.get('/api/menu-items', async (req, res) => {
+    try {
+      const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;
+      if (businessId && !isNaN(businessId)) {
+        const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
+        return res.json(items);
+      }
+      res.json([]);
+    } catch (error) {
+      logRouteError('Error fetching menu items', error, req);
+      res.status(500).json({ message: "Failed to fetch menu items" });
+    }
+  });
+
+  app.get('/api/products', async (req, res) => {
+    try {
+      const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;
+      if (businessId && !isNaN(businessId)) {
+        const items = await db.select().from(productsTable).where(eq(productsTable.businessId, businessId));
+        return res.json(items);
+      }
+      res.json([]);
+    } catch (error) {
+      logRouteError('Error fetching products', error, req);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
   app.get('/api/menu-items/search', async (req, res) => {
     try {
       const q = String(req.query.q || '').trim();
@@ -17623,7 +17719,13 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
 
-        // Handle order status updates
+        if (data.type === 'register_sync') {
+          syncManager.addClient(clientId, ws, data.clientType || 'customer', data.userId, data.businessId);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'sync_registered', clientId }));
+          }
+        }
+
         if (data.type === 'ORDER_STATUS_UPDATE') {
           // Broadcast to all connected clients
           wss.clients.forEach(client => {
@@ -17690,7 +17792,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      // Remove from online presence if no other connections for this user
+      syncManager.removeClient(clientId);
+
       if (client?.userId) {
         const stillConnected = Array.from(connectedClients.values()).some(
           c => c !== client && c.userId === client.userId

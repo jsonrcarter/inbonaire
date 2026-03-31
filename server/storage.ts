@@ -37,6 +37,7 @@ import {
   businessAccounts, BusinessAccount, InsertBusinessAccount,
   orders, Order, InsertOrder,
   payments, Payment, InsertPayment,
+  newOrders,
   businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic,
   // Media Management types
   businessMedia, BusinessMedia, InsertBusinessMedia,
@@ -12223,8 +12224,105 @@ export class DatabaseStorage {
       .returning();
     return updated || null;
   }
+  async cancelAccountDeletionRequest(userId: number): Promise<void> {
+    await db.delete(accountDeletionRequests).where(eq(accountDeletionRequests.userId, userId));
+  }
+
+  async completeAccountDeletion(userId: number): Promise<void> {
+    await db.delete(accountDeletionRequests).where(eq(accountDeletionRequests.userId, userId));
+    await db.update(users).set({ isActive: false } as any).where(eq(users.id, userId));
+  }
+
+  async getSavedEvent(id: number): Promise<SavedEvent | undefined> {
+    const [event] = await db.select().from(savedEvents).where(eq(savedEvents.id, id));
+    return event;
+  }
+
+  async updateSavedEvent(id: number, data: Partial<InsertSavedEvent>): Promise<SavedEvent> {
+    const [updated] = await db.update(savedEvents).set(data).where(eq(savedEvents.id, id)).returning();
+    if (!updated) throw new Error(`Saved event not found: ${id}`);
+    return updated;
+  }
+
+  async updateUserFile(id: number, data: Partial<InsertUserFile>): Promise<UserFile> {
+    const [updated] = await db.update(userFiles).set(data).where(eq(userFiles.id, id)).returning();
+    if (!updated) throw new Error(`User file not found: ${id}`);
+    return updated;
+  }
+
+  async uploadFile(filePath: string, buffer: Buffer, contentType?: string): Promise<string> {
+    const { uploadFile: cloudUpload } = await import('./cloud-storage');
+    return cloudUpload(filePath, buffer, contentType);
+  }
+
+  async logSecurityEvent(event: { type: string; userId?: number; details?: string; ipAddress?: string; severity?: string }): Promise<void> {
+    try {
+      await db.insert(securityAuditLogs).values({
+        eventType: event.type,
+        userId: event.userId || null,
+        details: event.details || null,
+        ipAddress: event.ipAddress || null,
+        severity: event.severity || 'info',
+      } as any);
+    } catch (e) {
+      logger.warn('Failed to log security event', { event, error: e });
+    }
+  }
+
+  async getOrdersByBusiness(businessId: number): Promise<any[]> {
+    return db.select().from(newOrders).where(eq(newOrders.businessId, businessId)).orderBy(desc(newOrders.createdAt));
+  }
+
+  async getOrdersByCustomer(userId: number): Promise<any[]> {
+    return db.select().from(newOrders).where(eq(newOrders.userId, userId)).orderBy(desc(newOrders.createdAt));
+  }
+
+  async getOrdersCountByBusiness(businessId: number): Promise<number> {
+    const [result] = await db.select({ count: count() }).from(newOrders).where(eq(newOrders.businessId, businessId));
+    return result?.count || 0;
+  }
+
+  async getPayment(id: number): Promise<any | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment;
+  }
+
+  async getPaymentByOrderId(orderId: number): Promise<any | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.orderId, orderId));
+    return payment;
+  }
+
+  async getPaymentsByBusiness(businessId: number): Promise<any[]> {
+    const businessOrders = await db.select({ id: newOrders.id }).from(newOrders).where(eq(newOrders.businessId, businessId));
+    const orderIds = businessOrders.map(o => o.id);
+    if (orderIds.length === 0) return [];
+    return db.select().from(payments).where(inArray(payments.orderId, orderIds)).orderBy(desc(payments.createdAt));
+  }
+
+  async updateOrderPaymentStatus(orderId: number, paymentStatus: string): Promise<void> {
+    await db.update(newOrders).set({ paymentStatus } as any).where(eq(newOrders.id, orderId));
+  }
+
+  async updateOrderStatus(orderId: number, status: string): Promise<void> {
+    await db.update(newOrders).set({ status } as any).where(eq(newOrders.id, orderId));
+  }
+
+  async updatePayment(id: number, data: any): Promise<any> {
+    const [updated] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
+    return updated;
+  }
+
+  async getBusinessRevenue(businessId: number, startDate?: Date, endDate?: Date): Promise<number> {
+    const orderConditions: any[] = [eq(newOrders.businessId, businessId)];
+    if (startDate) orderConditions.push(gte(newOrders.createdAt, startDate));
+    if (endDate) orderConditions.push(lte(newOrders.createdAt, endDate));
+    const businessOrders = await db.select({ id: newOrders.id }).from(newOrders).where(and(...orderConditions));
+    const orderIds = businessOrders.map(o => o.id);
+    if (orderIds.length === 0) return 0;
+    const [result] = await db.select({ total: sum(payments.amount) }).from(payments)
+      .where(and(inArray(payments.orderId, orderIds), eq(payments.status as any, 'COMPLETED')));
+    return Number(result?.total || 0);
+  }
 }
 
-// Using DatabaseStorage for persistent data storage
-// Database schema has been successfully synchronized with PostgreSQL
 export const storage = new DatabaseStorage();
