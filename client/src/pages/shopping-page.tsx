@@ -7,7 +7,7 @@ import LoadingFallback from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
-  MapPin, ChevronUp, ShoppingBag, Store,
+  MapPin, ChevronUp, ShoppingBag, Store, Tag,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles, Building2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -222,6 +222,24 @@ export default function ShoppingPage() {
           <section className="mb-6">
             <AdBanner />
           </section>
+
+          <Card
+            className="mb-6 p-4 cursor-pointer hover:shadow-md transition-all border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10"
+            onClick={() => navigate('/trading')}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Tag className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm">{t('shopping.marketplace', 'Marketplace')}</h3>
+                  <p className="text-xs text-muted-foreground">{t('shopping.marketplaceDesc', 'Buy, sell & trade locally')}</p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-primary border-primary/30">Browse</Badge>
+            </div>
+          </Card>
 
           {/* Special Offers Section - Same layout as business profile page */}
           {(sortedRealDeals.length > 0 || dealsError) && (

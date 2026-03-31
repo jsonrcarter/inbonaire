@@ -109,6 +109,7 @@ const InWallet = lazy(() => import('@/components/inwallet'));
 const MyBusinessPage = lazy(() => import('@/pages/my-business-page'));
 const SearchPage = lazy(() => import('@/pages/search-page'));
 const CustomerDisplayPage = lazy(() => import('@/pages/customer-display-page'));
+const TradingPage = lazy(() => import('@/pages/trading-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -231,6 +232,7 @@ export default function App() {
                               <Route path="/settings/notifications" component={NotificationSettingsPage} />
                               <Route path="/challenges"><Redirect to="/events?tab=challenges" /></Route>
                               <Route path="/challenge-board"><Redirect to="/events?tab=challenges" /></Route>
+                              <Route path="/trading" component={TradingPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={WalletRedirect} />
