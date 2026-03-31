@@ -619,18 +619,18 @@ export default function ChatPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed"
-              disabled
-              title="Voice calls are not yet available"
+              className="h-8 w-8 rounded-full"
+              onClick={() => toast({ title: "Coming Soon", description: "Voice calls will be available in a future update." })}
+              title="Voice calls — Coming Soon"
             >
               <Phone className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-full opacity-40 cursor-not-allowed"
-              disabled
-              title="Video calls are not yet available"
+              className="h-8 w-8 rounded-full"
+              onClick={() => toast({ title: "Coming Soon", description: "Video calls will be available in a future update." })}
+              title="Video calls — Coming Soon"
             >
               <Video className="h-4 w-4" />
             </Button>
@@ -638,8 +638,8 @@ export default function ChatPage() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full"
-              disabled
-              title="Chat options are not yet available"
+              onClick={() => toast({ title: "Coming Soon", description: "Chat options will be available in a future update." })}
+              title="Chat options — Coming Soon"
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>

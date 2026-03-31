@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, reviews, friendships } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -6743,13 +6743,20 @@ The image must be print-ready and commercially polished. Do not include any spel
           const ownerAccount = await storage.getBusinessAccountByBusinessId(reviewData.businessId);
           if (ownerAccount) {
             const owner = await storage.getUser(ownerAccount.userId);
+            const reviewerName = user?.fullName || user?.username || 'A customer';
             if (owner?.email) {
-              const reviewerName = user?.fullName || user?.username || 'A customer';
               sendBusinessNewReviewEmail(
                 owner.email, business.name, reviewerName,
                 reviewData.rating, reviewData.comment || ''
               ).catch(err => logger.error('Failed to send business review notification:', err));
             }
+            const stars = '★'.repeat(reviewData.rating) + '☆'.repeat(5 - reviewData.rating);
+            sendNotificationToUser(
+              ownerAccount.userId,
+              `New ${reviewData.rating}-Star Review`,
+              `${reviewerName} left a ${stars} review for ${business.name}`,
+              `/business-profile`
+            ).catch(err => logger.error('Failed to send review push notification:', err));
           }
         }
       } catch (notifyErr) {
@@ -9132,6 +9139,25 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.recalculatePopularItems(booking.businessId);
       }
       
+      try {
+        const business = await storage.getBusiness(booking.businessId);
+        if (business) {
+          const ownerAccount = await storage.getBusinessAccountByBusinessId(booking.businessId);
+          if (ownerAccount) {
+            const booker = await storage.getUser(req.user!.id);
+            const bookerName = booker?.fullName || booker?.username || 'A customer';
+            sendNotificationToUser(
+              ownerAccount.userId,
+              'New Booking Received',
+              `${bookerName} booked at ${business.name}`,
+              '/business-dashboard?tab=bookings'
+            ).catch(err => logger.error('Failed to send booking push notification:', err));
+          }
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to send booking notification:', notifyErr);
+      }
+      
       res.status(201).json(booking);
     } catch (error) {
       logRouteError('Error creating booking', error, req);
@@ -9181,6 +9207,24 @@ The image must be print-ready and commercially polished. Do not include any spel
       };
 
       const booking = await storage.createBooking(bookingData as any);
+      
+      try {
+        const business = await storage.getBusiness(businessId);
+        if (business) {
+          const ownerAccount = await storage.getBusinessAccountByBusinessId(businessId);
+          if (ownerAccount) {
+            sendNotificationToUser(
+              ownerAccount.userId,
+              'New Reservation',
+              `${customerName} reserved a table for ${partySize || 1} at ${business.name}`,
+              '/business-dashboard?tab=bookings'
+            ).catch(err => logger.error('Failed to send reservation push notification:', err));
+          }
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to send reservation notification:', notifyErr);
+      }
+      
       res.status(201).json(booking);
     } catch (error) {
       logRouteError('Error creating reservation', error, req);
@@ -12207,6 +12251,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         messageType: 'TEXT',
         isRead: false
       });
+      
+      if (recipientId) {
+        const sender = await storage.getUser(req.user!.id);
+        const senderName = sender?.fullName || sender?.username || 'Someone';
+        sendNotificationToUser(
+          recipientId,
+          `New message from ${senderName}`,
+          content.trim().substring(0, 100),
+          `/chat?userId=${req.user!.id}`
+        ).catch(err => logger.error('Failed to send message push notification:', err));
+      }
       
       res.json({ success: true, message: newMessage });
     } catch (error) {
@@ -17387,6 +17442,93 @@ The image must be print-ready and commercially polished. Do not include any spel
 
 
   // Get user's friends for recipient selection
+  app.get('/api/friends/activity-feed', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'Authentication required' });
+
+      const friends = await storage.getUserFriends(userId);
+      if (!friends || friends.length === 0) return res.json([]);
+
+      const friendIds = friends.map((f: any) => f.friendId || f.id).filter(Boolean);
+      if (friendIds.length === 0) return res.json([]);
+
+      const activities: any[] = [];
+
+      const friendOrders = await db.select({
+        id: newOrders.id,
+        userId: newOrders.userId,
+        businessId: newOrders.businessId,
+        status: newOrders.status,
+        createdAt: newOrders.createdAt,
+      }).from(newOrders)
+        .where(and(
+          inArray(newOrders.userId, friendIds),
+          eq(newOrders.status, 'COMPLETED')
+        ))
+        .orderBy(desc(newOrders.createdAt))
+        .limit(20);
+
+      const friendReviews = await db.select({
+        id: reviews.id,
+        userId: reviews.userId,
+        businessId: reviews.businessId,
+        rating: reviews.rating,
+        comment: reviews.comment,
+        createdAt: reviews.createdAt,
+      }).from(reviews)
+        .where(inArray(reviews.userId, friendIds))
+        .orderBy(desc(reviews.createdAt))
+        .limit(20);
+
+      const allBusinessIds = new Set<number>();
+      friendOrders.forEach(o => allBusinessIds.add(o.businessId));
+      friendReviews.forEach(r => allBusinessIds.add(r.businessId));
+      const businessMap = new Map<number, any>();
+      for (const bId of allBusinessIds) {
+        const biz = await storage.getBusiness(bId);
+        if (biz) businessMap.set(bId, biz);
+      }
+
+      for (const order of friendOrders) {
+        const friend = friends.find((f: any) => (f.friendId || f.id) === order.userId);
+        const business = businessMap.get(order.businessId);
+        activities.push({
+          id: `order-${order.id}`,
+          type: 'order',
+          userId: order.userId,
+          userName: friend?.fullName || friend?.username || 'Friend',
+          userAvatar: friend?.profilePicture || null,
+          description: `ordered from ${business?.name || 'a business'}`,
+          timestamp: order.createdAt,
+        });
+      }
+
+      for (const review of friendReviews) {
+        const friend = friends.find((f: any) => (f.friendId || f.id) === review.userId);
+        const business = businessMap.get(review.businessId);
+        const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
+        activities.push({
+          id: `review-${review.id}`,
+          type: 'review',
+          userId: review.userId,
+          userName: friend?.fullName || friend?.username || 'Friend',
+          userAvatar: friend?.profilePicture || null,
+          description: `gave ${stars} to ${business?.name || 'a business'}`,
+          detail: review.comment || null,
+          timestamp: review.createdAt,
+        });
+      }
+
+      activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+      res.json(activities.slice(0, 20));
+    } catch (error) {
+      logRouteError('Get friend activity feed error', error, req);
+      res.status(500).json({ error: 'Failed to get activity feed' });
+    }
+  });
+
   app.get('/api/friends', authMiddleware, async (req, res) => {
     try {
       const userId = req.user?.id;

@@ -37,7 +37,7 @@ import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
 import { FeedbackForm } from '@/components/feedback-button';
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import {
   LayoutDashboard,
@@ -87,8 +87,128 @@ import {
   X,
   Download,
   RefreshCw,
-  Maximize2
+  Maximize2,
+  Activity,
 } from "lucide-react";
+
+interface ActivityItem {
+  id: string;
+  type: 'order' | 'review';
+  userId: number;
+  userName: string;
+  userAvatar: string | null;
+  description: string;
+  detail?: string | null;
+  timestamp: string;
+}
+
+function FriendActivityFeed() {
+  const { t } = useLanguage();
+  const [expanded, setExpanded] = React.useState(false);
+
+  const { data: activities = [], isLoading } = useQuery<ActivityItem[]>({
+    queryKey: ['/api/friends/activity-feed'],
+    refetchInterval: 60000,
+  });
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-3">
+            <Activity className="h-6 w-6 text-green-500" />
+            <div>
+              <CardTitle className="text-lg">{t('profile.activityFeed', 'Friend Activity')}</CardTitle>
+              <CardDescription>{t('profile.activityFeedDesc', 'See what your friends are up to')}</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-14 w-full" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (activities.length === 0) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-3">
+            <Activity className="h-6 w-6 text-green-500" />
+            <div>
+              <CardTitle className="text-lg">{t('profile.activityFeed', 'Friend Activity')}</CardTitle>
+              <CardDescription>{t('profile.activityFeedDesc', 'See what your friends are up to')}</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground text-center py-4">
+            {t('profile.noFriendActivity', 'No recent friend activity. Add friends to see their orders and reviews here!')}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const visibleActivities = expanded ? activities : activities.slice(0, 5);
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Activity className="h-6 w-6 text-green-500" />
+            <div>
+              <CardTitle className="text-lg">{t('profile.activityFeed', 'Friend Activity')}</CardTitle>
+              <CardDescription>{activities.length} {t('profile.recentActions', 'recent actions')}</CardDescription>
+            </div>
+          </div>
+          {activities.length > 5 && (
+            <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
+              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {visibleActivities.map((activity) => (
+            <div key={activity.id} className="flex items-start gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+              <Avatar className="h-8 w-8 mt-0.5">
+                <AvatarImage src={activity.userAvatar || undefined} />
+                <AvatarFallback className="text-xs bg-primary/10 text-primary">
+                  {activity.userName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm">
+                  <span className="font-semibold">{activity.userName}</span>{' '}
+                  <span className="text-muted-foreground">{activity.description}</span>
+                </p>
+                {activity.detail && (
+                  <p className="text-xs text-muted-foreground mt-0.5 italic truncate">
+                    "{activity.detail}"
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
+                </p>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-[10px]">
+                {activity.type === 'order' ? '🛒' : '⭐'}
+              </Badge>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
@@ -2219,6 +2339,9 @@ export default function ProfilePage() {
                 />
               </div>
             )}
+
+            {/* Friend Activity Feed */}
+            {user && <FriendActivityFeed />}
 
             {/* Friends List */}
             <Card data-testid="friends-card">
