@@ -12116,11 +12116,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Not authorized to update this item' });
       }
 
-      const { title, description, category, condition, price, isFree, isNegotiable, images, status, expiresAt } = req.body;
-
-      if (status !== undefined && item.escrowHoldId && item.status === 'RESERVED') {
-        return res.status(400).json({ error: 'Cannot change status while escrow is active. Use the handoff confirmation or cancel purchase flow.' });
+      if (item.escrowHoldId && item.status === 'RESERVED') {
+        return res.status(400).json({ error: 'Cannot edit listing while escrow is active. Use the handoff confirmation or cancel purchase flow.' });
       }
+
+      const { title, description, category, condition, price, isFree, isNegotiable, images, status, expiresAt } = req.body;
 
       const updated = await storage.updateTradingItem(id, {
         ...(title && { title: title.trim() }),
@@ -12354,42 +12354,42 @@ The image must be print-ready and commercially polished. Do not include any spel
         const newSellerConfirmed = isSeller ? true : (freshItem.sellerConfirmed || false);
         const bothConfirmed = newBuyerConfirmed && newSellerConfirmed;
 
-        if (bothConfirmed && freshItem.escrowHoldId) {
+        if (bothConfirmed) {
+          if (!freshItem.escrowHoldId) throw new Error('NO_ESCROW');
           const [hold] = await tx.select().from(walletHolds).where(eq(walletHolds.id, freshItem.escrowHoldId)).for('update');
-          if (hold && hold.status === 'ACTIVE') {
-            const [buyerUser] = await tx.select().from(users).where(eq(users.id, hold.userId)).for('update');
-            const buyerBalance = parseFloat(buyerUser?.walletBalance || '0');
-            const holdAmount = parseFloat(hold.amount);
-            const newBuyerBalance = buyerBalance - holdAmount;
+          if (!hold || hold.status !== 'ACTIVE') throw new Error('INVALID_HOLD');
 
-            await tx.update(users).set({ walletBalance: newBuyerBalance.toFixed(2) }).where(eq(users.id, hold.userId));
-            await tx.update(walletHolds).set({ status: 'APPLIED', releasedAt: new Date() }).where(eq(walletHolds.id, freshItem.escrowHoldId));
-            await tx.insert(walletTransactions).values({
-              userId: hold.userId,
-              type: 'DEBIT',
-              amount: hold.amount,
-              balanceBefore: buyerBalance.toFixed(2),
-              balanceAfter: newBuyerBalance.toFixed(2),
-              description: `Purchase: "${freshItem.title}"`,
-              holdId: freshItem.escrowHoldId,
-            });
+          const holdAmount = parseFloat(hold.amount);
+          const [buyerUser] = await tx.select().from(users).where(eq(users.id, hold.userId)).for('update');
+          const buyerBalance = parseFloat(buyerUser?.walletBalance || '0');
+          const newBuyerBalance = buyerBalance - holdAmount;
 
-            const [sellerUser] = await tx.select().from(users).where(eq(users.id, freshItem.userId)).for('update');
-            const sellerBalance = parseFloat(sellerUser?.walletBalance || '0');
-            const price = parseFloat(freshItem.price || '0');
-            const newSellerBalance = sellerBalance + price;
+          await tx.update(users).set({ walletBalance: newBuyerBalance.toFixed(2) }).where(eq(users.id, hold.userId));
+          await tx.update(walletHolds).set({ status: 'APPLIED', releasedAt: new Date() }).where(eq(walletHolds.id, freshItem.escrowHoldId));
+          await tx.insert(walletTransactions).values({
+            userId: hold.userId,
+            type: 'DEBIT',
+            amount: hold.amount,
+            balanceBefore: buyerBalance.toFixed(2),
+            balanceAfter: newBuyerBalance.toFixed(2),
+            description: `Purchase: "${freshItem.title}"`,
+            holdId: freshItem.escrowHoldId,
+          });
 
-            await tx.update(users).set({ walletBalance: newSellerBalance.toFixed(2) }).where(eq(users.id, freshItem.userId));
-            await tx.insert(walletTransactions).values({
-              userId: freshItem.userId,
-              type: 'CREDIT',
-              amount: price.toFixed(2),
-              balanceBefore: sellerBalance.toFixed(2),
-              balanceAfter: newSellerBalance.toFixed(2),
-              description: `Sale: "${freshItem.title}"`,
-              holdId: freshItem.escrowHoldId,
-            });
-          }
+          const [sellerUser] = await tx.select().from(users).where(eq(users.id, freshItem.userId)).for('update');
+          const sellerBalance = parseFloat(sellerUser?.walletBalance || '0');
+          const newSellerBalance = sellerBalance + holdAmount;
+
+          await tx.update(users).set({ walletBalance: newSellerBalance.toFixed(2) }).where(eq(users.id, freshItem.userId));
+          await tx.insert(walletTransactions).values({
+            userId: freshItem.userId,
+            type: 'CREDIT',
+            amount: holdAmount.toFixed(2),
+            balanceBefore: sellerBalance.toFixed(2),
+            balanceAfter: newSellerBalance.toFixed(2),
+            description: `Sale: "${freshItem.title}"`,
+            holdId: freshItem.escrowHoldId,
+          });
         }
 
         const itemUpdate: Record<string, boolean | string | Date> = {
@@ -12461,6 +12461,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (error.message === 'NO_BUYER') return res.status(400).json({ error: 'No buyer assigned' });
         if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Only the buyer or seller can confirm' });
         if (error.message === 'ALREADY_CONFIRMED') return res.status(400).json({ error: 'You have already confirmed' });
+        if (error.message === 'NO_ESCROW') return res.status(400).json({ error: 'No escrow hold found for this item' });
+        if (error.message === 'INVALID_HOLD') return res.status(400).json({ error: 'Escrow hold is not valid or has expired' });
       }
       logRouteError('Error confirming handoff', error, req);
       res.status(500).json({ error: 'Failed to confirm handoff' });
