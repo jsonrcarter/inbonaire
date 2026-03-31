@@ -1618,7 +1618,7 @@ export default function ProfilePage() {
                           <div className="flex items-center gap-2">
                             <Avatar className="h-8 w-8">
                               {req.requesterProfilePicture ? (
-                                <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" />
+                                <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                               ) : (
                                 <AvatarFallback className="text-xs">
                                   {(req.requesterFullName || req.requesterUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
@@ -1665,7 +1665,7 @@ export default function ProfilePage() {
                           <div className="flex items-center gap-2">
                             <Avatar className="h-8 w-8">
                               {req.addresseeProfilePicture ? (
-                                <img src={req.addresseeProfilePicture} alt="" className="h-full w-full object-cover" />
+                                <img src={req.addresseeProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                               ) : (
                                 <AvatarFallback className="text-xs">
                                   {(req.addresseeFullName || req.addresseeUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
@@ -1920,7 +1920,7 @@ export default function ProfilePage() {
                       <div key={entry.id} className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
                         <div className="flex items-center gap-3 min-w-0">
                           {entry.event?.imageUrl ? (
-                            <img src={entry.event.imageUrl} alt={entry.event.title} className="h-10 w-10 rounded object-cover flex-shrink-0" />
+                            <img src={entry.event.imageUrl} alt={entry.event.title} className="h-10 w-10 rounded object-cover flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           ) : (
                             <div className="h-10 w-10 rounded bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
                               <Clock className="h-5 w-5 text-amber-500" />
@@ -3003,7 +3003,7 @@ export default function ProfilePage() {
                               </p>
                               <p className="text-sm">{msg.message}</p>
                               {msg.attachmentUrl && (
-                                <img src={msg.attachmentUrl} alt="attachment" className="mt-2 max-h-40 rounded-lg object-cover cursor-pointer" onClick={() => window.open(msg.attachmentUrl, '_blank')} />
+                                <img src={msg.attachmentUrl} alt="attachment" className="mt-2 max-h-40 rounded-lg object-cover cursor-pointer" onClick={() => window.open(msg.attachmentUrl, '_blank')} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                               )}
                               <p className="text-[10px] opacity-70 mt-1 text-right">
                                 {format(new Date(msg.createdAt), 'h:mm a')}
@@ -3025,7 +3025,7 @@ export default function ProfilePage() {
                       />
                       {ticketAttachmentUrl && (
                         <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
-                          <img src={ticketAttachmentUrl} alt="attachment" className="h-10 w-10 object-cover rounded" />
+                          <img src={ticketAttachmentUrl} alt="attachment" className="h-10 w-10 object-cover rounded" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           <p className="text-xs text-muted-foreground flex-1 truncate">Photo attached</p>
                           <button onClick={() => setTicketAttachmentUrl('')} className="text-destructive hover:text-destructive/80">
                             <XCircle className="h-4 w-4" />
@@ -3977,7 +3977,7 @@ export default function ProfilePage() {
                 <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
                     {item.itemImageUrl ? (
-                      <img src={item.itemImageUrl} alt={item.itemName} className="h-10 w-10 rounded object-cover" />
+                      <img src={item.itemImageUrl} alt={item.itemName} className="h-10 w-10 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     ) : (
                       <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
                         <Star className="h-5 w-5 text-amber-500" />
@@ -4130,7 +4130,7 @@ export default function ProfilePage() {
                       <p className="text-sm text-muted-foreground">{event?.description?.slice(0, 100) || ''}</p>
                     </div>
                     {event?.imageUrl && (
-                      <img src={event.imageUrl} alt={event.title} className="h-12 w-12 rounded object-cover" />
+                      <img src={event.imageUrl} alt={event.title} className="h-12 w-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     )}
                   </div>
                   {event?.startDate && (
@@ -4482,7 +4482,7 @@ export default function ProfilePage() {
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       {ticket.event?.imageUrl ? (
-                        <img src={ticket.event.imageUrl} alt={ticket.event.title} className="h-12 w-12 rounded object-cover" />
+                        <img src={ticket.event.imageUrl} alt={ticket.event.title} className="h-12 w-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       ) : (
                         <div className="h-12 w-12 rounded bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
                           <Ticket className="h-6 w-6 text-purple-500" />
@@ -4569,6 +4569,7 @@ export default function ProfilePage() {
                         src={selectedTicket.event.imageUrl} 
                         alt={selectedTicket.event.title} 
                         className="w-full h-40 object-cover rounded-lg" 
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                     )}
 

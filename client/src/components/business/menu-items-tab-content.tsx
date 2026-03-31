@@ -1255,7 +1255,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   )}
                   <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted flex-shrink-0">
                     {item.imageUrl ? (
-                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <ChefHat className="h-6 w-6 text-muted-foreground" />

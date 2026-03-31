@@ -159,7 +159,7 @@ function PhotoGalleryViewer({ photos, initialIndex, open, onClose }: {
                   : "border-white/30 opacity-60 hover:opacity-100"
               )}
             >
-              <img src={photo} alt="" className="w-full h-full object-cover" />
+              <img src={photo} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             </button>
           ))}
         </div>

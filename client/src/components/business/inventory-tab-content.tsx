@@ -788,7 +788,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       <div key={item.id} className="grid grid-cols-6 gap-4 p-4 items-center">
                         <div className="flex items-center gap-2">
                           {item.imageUrl && (
-                            <img src={item.imageUrl} alt={item.name} className="w-8 h-8 rounded object-cover" />
+                            <img src={item.imageUrl} alt={item.name} className="w-8 h-8 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           )}
                           <span className="font-medium">{item.name}</span>
                         </div>

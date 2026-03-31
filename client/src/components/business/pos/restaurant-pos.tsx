@@ -1306,7 +1306,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       >
                         {item.imageUrl && (
                           <div className="aspect-square mb-2 rounded-md overflow-hidden bg-muted">
-                            <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           </div>
                         )}
                         <p className="font-medium truncate">{item.name}</p>
@@ -1327,7 +1327,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       >
                         <div className="flex items-center gap-3">
                           {item.imageUrl && (
-                            <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded object-cover" />
+                            <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           )}
                           <div className="text-left">
                             <p className="font-medium">{item.name}</p>

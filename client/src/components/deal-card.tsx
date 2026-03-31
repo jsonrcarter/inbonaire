@@ -118,6 +118,7 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
             src={deal.imageUrl}
             alt={deal.title}
             className="w-full h-full object-cover mix-blend-overlay opacity-80"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">

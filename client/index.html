@@ -29,19 +29,18 @@
 <body>
   <div id="root"></div>
   <script>
-    document.addEventListener('error', function(e) {
-      var t = e.target;
-      if (t && t.tagName === 'IMG' && !t.dataset.fallback) {
-        t.dataset.fallback = '1';
-        if (t.width > 0) t.style.width = t.width + 'px';
-        if (t.height > 0) t.style.height = t.height + 'px';
-        t.style.minWidth = '2rem';
-        t.style.minHeight = '2rem';
-        t.style.background = '#f1f5f9';
-        t.style.borderRadius = '8px';
-        t.removeAttribute('src');
-      }
-    }, true);
+    (function() {
+      var PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' fill='none'%3E%3Crect width='200' height='200' fill='%23e2e8f0'/%3E%3Cpath d='M70 120l16-24 14 17 20-28 20 35H70z' fill='%2394a3b8'/%3E%3Ccircle cx='82' cy='82' r='10' fill='%2394a3b8'/%3E%3C/svg%3E";
+      var AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' fill='none'%3E%3Crect width='200' height='200' rx='100' fill='%23e2e8f0'/%3E%3Ccircle cx='100' cy='80' r='28' fill='%2394a3b8'/%3E%3Cellipse cx='100' cy='150' rx='45' ry='35' fill='%2394a3b8'/%3E%3C/svg%3E";
+      document.addEventListener('error', function(e) {
+        var t = e.target;
+        if (t && t.tagName === 'IMG' && !t.dataset.fb) {
+          t.dataset.fb = '1';
+          var cn = t.className || '';
+          t.src = cn.indexOf('rounded-full') !== -1 ? AVATAR : PLACEHOLDER;
+        }
+      }, true);
+    })();
   </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>

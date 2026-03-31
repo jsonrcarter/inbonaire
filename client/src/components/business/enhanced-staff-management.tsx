@@ -692,7 +692,7 @@ export function EnhancedStaffManagement() {
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
                             {employee.user?.profilePicture ? (
-                              <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                              <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                             ) : (
                               <UserIcon className="h-6 w-6 text-primary" />
                             )}
@@ -928,7 +928,7 @@ export function EnhancedStaffManagement() {
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden border flex-shrink-0">
                           {employee.user?.profilePicture ? (
-                            <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                            <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           ) : (
                             <UserIcon className="h-5 w-5" />
                           )}
@@ -1123,7 +1123,7 @@ export function EnhancedStaffManagement() {
                       <div key={record.id} className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden flex-shrink-0">
                           {emp?.user?.profilePicture ? (
-                            <img src={emp.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                            <img src={emp.user.profilePicture} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           ) : (
                             <UserIcon className="h-5 w-5 text-primary" />
                           )}
@@ -1315,7 +1315,7 @@ export function EnhancedStaffManagement() {
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
                 {selectedStaff?.user?.profilePicture ? (
-                  <img src={selectedStaff.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                  <img src={selectedStaff.user.profilePicture} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 ) : (
                   <UserIcon className="h-8 w-8 text-primary" />
                 )}

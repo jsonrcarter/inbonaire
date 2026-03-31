@@ -653,7 +653,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
                         {emp.user?.profilePicture ? (
-                          <img src={emp.user.profilePicture} alt="" className="w-full h-full rounded-full object-cover" />
+                          <img src={emp.user.profilePicture} alt="" className="w-full h-full rounded-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                         ) : (
                           <UserIcon className="h-6 w-6 text-primary" />
                         )}

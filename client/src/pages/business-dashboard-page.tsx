@@ -1196,7 +1196,7 @@ export default function BusinessDashboardPage() {
                           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                             {(business?.galleryImages as string[] || []).map((imgUrl: string, idx: number) => (
                               <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden bg-muted">
-                                <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                                <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                                 <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                   <Button
                                     size="sm"
@@ -1253,7 +1253,7 @@ export default function BusinessDashboardPage() {
                           <Card className="border">
                             <CardContent className="p-4 text-center">
                               <div className="w-20 h-20 mx-auto mb-3 rounded-full overflow-hidden bg-muted flex items-center justify-center">
-                                {business?.logoUrl ? <img src={business.logoUrl} alt="Logo" className="w-full h-full object-cover" /> : <Store className="h-10 w-10 text-muted-foreground" />}
+                                {business?.logoUrl ? <img src={business.logoUrl} alt="Logo" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <Store className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.logoProfile', 'Logo / Profile')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.squareImage', 'Square image, 400x400px')}</p>
@@ -1265,7 +1265,7 @@ export default function BusinessDashboardPage() {
                           <Card className="border">
                             <CardContent className="p-4 text-center">
                               <div className="w-full h-20 mb-3 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-                                {business?.imageUrl ? <img src={business.imageUrl} alt="Cover" className="w-full h-full object-cover" /> : <Image className="h-10 w-10 text-muted-foreground" />}
+                                {business?.imageUrl ? <img src={business.imageUrl} alt="Cover" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <Image className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.coverImage', 'Cover Image')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.wideImage', 'Wide image, 1200x400px')}</p>
@@ -1277,7 +1277,7 @@ export default function BusinessDashboardPage() {
                           <Card className="border">
                             <CardContent className="p-4 text-center">
                               <div className="w-20 h-20 mx-auto mb-3 rounded-full overflow-hidden bg-muted flex items-center justify-center">
-                                {business?.chefPhotoUrl ? <img src={business.chefPhotoUrl} alt="Chef" className="w-full h-full object-cover" /> : <ChefHat className="h-10 w-10 text-muted-foreground" />}
+                                {business?.chefPhotoUrl ? <img src={business.chefPhotoUrl} alt="Chef" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <ChefHat className="h-10 w-10 text-muted-foreground" />}
                               </div>
                               <h4 className="font-semibold mb-1">{t('business.dashboard.chefPhoto', 'Chef Photo')}</h4>
                               <p className="text-xs text-muted-foreground mb-3">{t('business.dashboard.portraitImage', 'Portrait image, 400x500px')}</p>

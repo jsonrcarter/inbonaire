@@ -3133,7 +3133,7 @@ function ContentHubImageUpload({ imageUrl, onImageChange, label = "Image" }: { i
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
       {imageUrl ? (
         <div className="relative mt-1 rounded-lg overflow-hidden border bg-muted h-24 group cursor-pointer" onClick={() => fileRef.current?.click()}>
-          <img src={imageUrl} alt="Uploaded" className="w-full h-full object-cover" />
+          <img src={imageUrl} alt="Uploaded" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
             <span className="text-white text-xs font-medium flex items-center gap-1">
               {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Image className="h-3 w-3" />}
@@ -3382,7 +3382,7 @@ function ContentHubEventForm() {
             <Card className="mt-2 overflow-hidden">
               {imageUrl ? (
                 <div className="h-32 overflow-hidden">
-                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               ) : (
                 <div className="h-32 bg-gradient-to-br from-blue-100 to-blue-50 dark:from-blue-950 dark:to-blue-900 flex items-center justify-center">
@@ -3513,7 +3513,7 @@ function ContentHubTourForm({ businesses }: { businesses: any[] }) {
             <Card className="mt-2 overflow-hidden">
               {thumbnail ? (
                 <div className="h-32 overflow-hidden">
-                  <img src={thumbnail} alt="Preview" className="w-full h-full object-cover" />
+                  <img src={thumbnail} alt="Preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               ) : (
                 <div className="h-32 bg-gradient-to-br from-green-100 to-green-50 dark:from-green-950 dark:to-green-900 flex items-center justify-center">
@@ -3687,7 +3687,7 @@ function ContentHubRentalForm({ businesses }: { businesses: any[] }) {
             <Label className="text-xs text-muted-foreground uppercase tracking-wider">Live Preview</Label>
             <Card className="mt-2 overflow-hidden">
               {imageUrl ? (
-                <img src={imageUrl} alt={name} className="h-24 w-full object-cover" />
+                <img src={imageUrl} alt={name} className="h-24 w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               ) : (
                 <div className="h-24 bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950 dark:to-orange-900 flex items-center justify-center">
                   <Car className="h-8 w-8 text-orange-300" />
@@ -3837,7 +3837,7 @@ function ContentHubBannerForm({ businesses }: { businesses: any[] }) {
             <Card className="mt-2 overflow-hidden">
               {imageUrl ? (
                 <div className="h-32 overflow-hidden">
-                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                  <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               ) : (
                 <div className="h-32 bg-gradient-to-br from-purple-100 to-purple-50 dark:from-purple-950 dark:to-purple-900 flex items-center justify-center">
@@ -3984,7 +3984,7 @@ function ContentHubChallengeForm({ businesses }: { businesses: any[] }) {
             <Card className="mt-2 overflow-hidden">
               {imageUrl ? (
                 <div className="h-24 overflow-hidden">
-                  <img src={imageUrl} alt="Challenge" className="w-full h-full object-cover" />
+                  <img src={imageUrl} alt="Challenge" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               ) : (
                 <div className="h-24 bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-950 dark:to-amber-900 flex items-center justify-center">
@@ -4885,7 +4885,7 @@ function SuperadminProfileTab() {
               <div className="space-y-2">
                 <p className="text-sm font-medium">Current Banner:</p>
                 <div className="w-full h-40 rounded-lg overflow-hidden border">
-                  <img src={bannerImage} alt="Banner" className="w-full h-full object-cover" />
+                  <img src={bannerImage} alt="Banner" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               </div>
             )}

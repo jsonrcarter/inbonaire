@@ -381,7 +381,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   />
                   {offerImagePreview ? (
                     <div className="relative mt-2 w-full h-32 rounded-lg overflow-hidden border">
-                      <img src={offerImagePreview} alt="Offer preview" className="w-full h-full object-cover" />
+                      <img src={offerImagePreview} alt="Offer preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       <button
                         type="button"
                         onClick={() => { setOfferImageFile(null); setOfferImagePreview(null); if (imageInputRef.current) imageInputRef.current.value = ''; }}

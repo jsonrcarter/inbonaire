@@ -93,7 +93,7 @@ export function QuickSellGrid({ businessId, onAddToCart }: QuickSellGridProps) {
             <Card key={item.id} className="overflow-hidden hover:border-primary transition-colors">
               {item.imageUrl ? (
                 <div className="aspect-square bg-muted overflow-hidden">
-                  <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                  <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 </div>
               ) : (
                 <div className="aspect-square bg-muted flex items-center justify-center">

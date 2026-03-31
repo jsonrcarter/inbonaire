@@ -197,7 +197,7 @@ function AdminListingRow({ listing, onEdit }: { listing: TourListing; onEdit: (l
       <div className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors">
         <div className="h-12 w-12 rounded-md overflow-hidden flex-shrink-0 bg-muted">
           {listing.thumbnail ? (
-            <img src={listing.thumbnail} alt={listing.title} className="h-full w-full object-cover" />
+            <img src={listing.thumbnail} alt={listing.title} className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
           ) : (
             <div className="h-full w-full flex items-center justify-center">
               <IconComponent className="h-6 w-6 text-muted-foreground" />

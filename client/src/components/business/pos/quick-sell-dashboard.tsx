@@ -215,7 +215,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
                   <div key={item.inventoryItemId} className="flex items-center justify-between p-2 border rounded">
                     <div className="flex items-center gap-2">
                       {item.imageUrl && (
-                        <img src={item.imageUrl} alt={item.name} className="h-8 w-8 rounded object-cover" />
+                        <img src={item.imageUrl} alt={item.name} className="h-8 w-8 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       )}
                       <div>
                         <p className="font-medium text-sm">{item.name}</p>

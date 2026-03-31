@@ -2193,7 +2193,7 @@ export default function EventsPage() {
                     <Label>Event Image</Label>
                     {editEventData.imageUrl ? (
                       <div className="relative rounded-lg overflow-hidden h-32 bg-muted">
-                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" />
+                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                         <Button variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setEditEventData(prev => ({ ...prev, imageUrl: '' }))}>
                           <X className="h-3.5 w-3.5" />
                         </Button>
@@ -2283,7 +2283,7 @@ export default function EventsPage() {
                     <Label>{t('events.imageUrl', 'Event Image')}</Label>
                     {editEventData.imageUrl ? (
                       <div className="relative rounded-lg overflow-hidden h-36 bg-muted">
-                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" />
+                        <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                         <Button variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setEditEventData(prev => ({ ...prev, imageUrl: '' }))}>
                           <X className="h-3.5 w-3.5" />
                         </Button>

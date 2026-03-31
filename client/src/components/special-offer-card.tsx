@@ -193,7 +193,7 @@ export function SpecialOfferCard({
           {businessName && (
             <div className="flex items-center gap-1.5 mb-1.5">
               {businessLogo ? (
-                <img src={businessLogo} alt={businessName} className="w-5 h-5 rounded-full object-cover border border-border flex-shrink-0" />
+                <img src={businessLogo} alt={businessName} className="w-5 h-5 rounded-full object-cover border border-border flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               ) : (
                 <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary border border-border flex-shrink-0">
                   {businessName.charAt(0)}
@@ -246,6 +246,7 @@ export function SpecialOfferCard({
               src={image} 
               alt={name}
               className="w-full h-full object-cover mix-blend-overlay opacity-80"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           ) : (
             <div className="relative z-10 flex flex-col items-center">
@@ -292,7 +293,7 @@ export function SpecialOfferCard({
         {businessName && (
           <div className="flex items-center gap-2 mb-2">
             {businessLogo ? (
-              <img src={businessLogo} alt={businessName} className="w-6 h-6 rounded-full object-cover border border-border flex-shrink-0" />
+              <img src={businessLogo} alt={businessName} className="w-6 h-6 rounded-full object-cover border border-border flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             ) : (
               <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border border-border flex-shrink-0">
                 {businessName.charAt(0)}

@@ -672,7 +672,7 @@ export function RentalUploadForm({ businessId, initialData, onSuccess }: RentalU
                     onClick={() => setPreviewIndex(i)}
                     className={`w-14 h-10 rounded overflow-hidden border-2 transition-all ${i === previewIndex ? 'border-white' : 'border-transparent opacity-60 hover:opacity-100'}`}
                   >
-                    <img src={url} alt={`Thumb ${i + 1}`} className="w-full h-full object-cover" />
+                    <img src={url} alt={`Thumb ${i + 1}`} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                   </button>
                 ))}
               </div>
