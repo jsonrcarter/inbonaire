@@ -23,6 +23,7 @@ export async function setupVite(app: Express, server: Server) {
   const serverOptions: NonNullable<InlineConfig['server']> = {
     middlewareMode: true,
     hmr: { server },
+    allowedHosts: true,
   };
 
   const vite = await createViteServer({
