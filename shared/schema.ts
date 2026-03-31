@@ -3483,6 +3483,57 @@ export const insertEmployeeClockSessionSchema = createInsertSchema(employeeClock
 
 export type EmployeeClockSession = typeof employeeClockSessions.$inferSelect;
 export type InsertEmployeeClockSession = z.infer<typeof insertEmployeeClockSessionSchema>;
+
+// ==================== TIME-OFF REQUESTS ====================
+
+export const timeOffStatusEnum = pgEnum('time_off_status', ['PENDING', 'APPROVED', 'DENIED']);
+
+export const timeOffRequests = pgTable("time_off_requests", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  reason: text("reason"),
+  status: timeOffStatusEnum("status").default('PENDING'),
+  reviewedBy: integer("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNote: text("review_note"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTimeOffRequestSchema = createInsertSchema(timeOffRequests).omit({
+  id: true,
+  status: true,
+  reviewedBy: true,
+  reviewedAt: true,
+  reviewNote: true,
+  createdAt: true,
+});
+
+export type TimeOffRequest = typeof timeOffRequests.$inferSelect;
+export type InsertTimeOffRequest = z.infer<typeof insertTimeOffRequestSchema>;
+
+// ==================== TEAM CHAT MESSAGES ====================
+
+export const teamChatMessages = pgTable("team_chat_messages", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  senderUserId: integer("sender_user_id").notNull(),
+  senderName: text("sender_name").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTeamChatMessageSchema = createInsertSchema(teamChatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type TeamChatMessage = typeof teamChatMessages.$inferSelect;
+export type InsertTeamChatMessage = z.infer<typeof insertTeamChatMessageSchema>;
+
 // ==================== QR PAYMENT INTENTS ====================
 
 // QR Payment status enum

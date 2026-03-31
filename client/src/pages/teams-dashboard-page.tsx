@@ -49,6 +49,7 @@ import { Home, BarChart3, CalendarDays } from "lucide-react";
 interface PortalData {
   session: {
     id: number;
+    userId: number;
     clockInTime: string;
     businessId: number;
   };
@@ -94,11 +95,12 @@ const QUICK_MESSAGES = [
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
-  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team"];
+  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team", "chat"];
   const urlTab = new URLSearchParams(window.location.search).get("tab");
   const [activeTab, setActiveTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "dashboard");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [customMessage, setCustomMessage] = useState("");
+  const [chatMessage, setChatMessage] = useState("");
   const [elapsedTime, setElapsedTime] = useState("");
   const [showClockInScanner, setShowClockInScanner] = useState(false);
   const [showClockOutScanner, setShowClockOutScanner] = useState(false);
@@ -137,7 +139,13 @@ export default function TeamsDashboardPage() {
 
   const { data: members = [], isLoading: membersLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/members"],
-    enabled: !!portalData && activeTab === "team",
+    enabled: !!portalData && (activeTab === "team" || activeTab === "chat"),
+  });
+
+  const { data: chatMessages = [], isLoading: chatLoading, refetch: refetchChat } = useQuery<any[]>({
+    queryKey: ["/api/teams/chat"],
+    enabled: !!portalData && activeTab === "chat",
+    refetchInterval: activeTab === "chat" ? 5000 : false,
   });
 
   const { data: orderMessages = [], refetch: refetchMessages } = useQuery<OrderMessage[]>({
@@ -181,6 +189,19 @@ export default function TeamsDashboardPage() {
     },
     onError: () => {
       toast({ title: "Failed to update order", variant: "destructive" });
+    }
+  });
+
+  const sendChatMutation = useMutation({
+    mutationFn: async (content: string) => {
+      return apiRequest("POST", "/api/teams/chat", { content });
+    },
+    onSuccess: () => {
+      setChatMessage("");
+      refetchChat();
+    },
+    onError: () => {
+      toast({ title: "Failed to send message", variant: "destructive" });
     }
   });
 
@@ -449,6 +470,10 @@ export default function TeamsDashboardPage() {
             <TabsTrigger value="team" className="flex items-center gap-2 py-3 px-4">
               <Users className="h-4 w-4" />
               My Team
+            </TabsTrigger>
+            <TabsTrigger value="chat" className="flex items-center gap-2 py-3 px-4">
+              <MessageSquare className="h-4 w-4" />
+              Team Chat
             </TabsTrigger>
           </TabsList>
 
@@ -813,6 +838,71 @@ export default function TeamsDashboardPage() {
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="chat" className="space-y-4">
+            <Card className="flex flex-col" style={{ height: 'calc(100vh - 280px)', minHeight: '400px' }}>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5" />
+                  Team Chat
+                </CardTitle>
+                <CardDescription>
+                  Chat with team members currently on shift at {portalData?.business?.name}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col overflow-hidden">
+                <ScrollArea className="flex-1 pr-4 mb-4">
+                  {chatLoading ? (
+                    <p className="text-muted-foreground text-center py-4">Loading messages...</p>
+                  ) : chatMessages.length === 0 ? (
+                    <div className="text-center py-12">
+                      <MessageSquare className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                      <p className="text-muted-foreground">No messages yet. Start a conversation with your team!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {chatMessages.map((msg: any) => {
+                        const fromMe = msg.senderUserId === portalData?.session?.userId;
+                        return (
+                          <div key={msg.id} className={`flex ${fromMe ? 'justify-end' : 'justify-start'}`}>
+                            <div className={`max-w-[75%] rounded-lg px-3 py-2 ${fromMe ? 'bg-green-600 text-white' : 'bg-muted'}`}>
+                              {!fromMe && (
+                                <p className="text-xs font-medium mb-1 opacity-70">{msg.senderName}</p>
+                              )}
+                              <p className="text-sm">{msg.content}</p>
+                              <p className={`text-[10px] mt-1 ${fromMe ? 'text-green-200' : 'text-muted-foreground'}`}>
+                                {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ScrollArea>
+                <div className="flex gap-2 pt-3 border-t">
+                  <Input
+                    placeholder="Type a message to your team..."
+                    value={chatMessage}
+                    onChange={(e) => setChatMessage(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && chatMessage.trim()) {
+                        sendChatMutation.mutate(chatMessage.trim());
+                      }
+                    }}
+                    className="flex-1"
+                  />
+                  <Button
+                    onClick={() => chatMessage.trim() && sendChatMutation.mutate(chatMessage.trim())}
+                    disabled={!chatMessage.trim() || sendChatMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

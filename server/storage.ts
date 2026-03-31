@@ -126,6 +126,10 @@ import {
   orderDeliveries, OrderDelivery, InsertOrderDelivery,
   // Employee Clock Sessions (inBonaireTeams)
   employeeClockSessions, EmployeeClockSession, InsertEmployeeClockSession,
+  // Time-off Requests
+  timeOffRequests, TimeOffRequest, InsertTimeOffRequest,
+  // Team Chat Messages
+  teamChatMessages, TeamChatMessage, InsertTeamChatMessage,
   // QR Payment Intents
   qrPaymentIntents, QrPaymentIntent, InsertQrPaymentIntent,
   // Payment Pools (Open Tabs)
@@ -1060,6 +1064,19 @@ export interface IStorage {
     breakStartTime: Date | null;
     totalBreakMinutes: number;
   }>): Promise<EmployeeClockSession>;
+
+  // Time-off request methods
+  getTimeOffRequest(id: number): Promise<TimeOffRequest | undefined>;
+  getTimeOffRequests(businessId: number): Promise<TimeOffRequest[]>;
+  getTimeOffRequestsByEmployee(employeeId: number): Promise<TimeOffRequest[]>;
+  createTimeOffRequest(request: InsertTimeOffRequest): Promise<TimeOffRequest>;
+  updateTimeOffRequest(id: number, data: Partial<{ status: string; reviewedBy: number; reviewedAt: Date; reviewNote: string }>): Promise<TimeOffRequest>;
+  getApprovedTimeOffForDate(businessId: number, date: string): Promise<TimeOffRequest[]>;
+  getApprovedTimeOffForEmployee(employeeId: number): Promise<TimeOffRequest[]>;
+
+  // Team chat message methods
+  getTeamChatMessages(businessId: number, limit?: number): Promise<TeamChatMessage[]>;
+  createTeamChatMessage(message: InsertTeamChatMessage): Promise<TeamChatMessage>;
 
   // Knowledge Base methods
   getKnowledgeBaseArticle(id: number): Promise<KnowledgeBaseArticle | undefined>;
@@ -11056,6 +11073,77 @@ export class DatabaseStorage {
   async getEmployeesByUserId(userId: number): Promise<BusinessEmployee[]> {
     return await db.select().from(businessEmployees)
       .where(eq(businessEmployees.userId, userId));
+  }
+
+  // ============================================================================
+  // TIME-OFF REQUESTS
+  // ============================================================================
+
+  async getTimeOffRequest(id: number): Promise<TimeOffRequest | undefined> {
+    const [request] = await db.select().from(timeOffRequests).where(eq(timeOffRequests.id, id));
+    return request;
+  }
+
+  async getTimeOffRequests(businessId: number): Promise<TimeOffRequest[]> {
+    return db.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.businessId, businessId))
+      .orderBy(desc(timeOffRequests.createdAt));
+  }
+
+  async getTimeOffRequestsByEmployee(employeeId: number): Promise<TimeOffRequest[]> {
+    return db.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.employeeId, employeeId))
+      .orderBy(desc(timeOffRequests.createdAt));
+  }
+
+  async createTimeOffRequest(request: InsertTimeOffRequest): Promise<TimeOffRequest> {
+    const [created] = await db.insert(timeOffRequests).values(request).returning();
+    return created;
+  }
+
+  async updateTimeOffRequest(id: number, data: Partial<{ status: string; reviewedBy: number; reviewedAt: Date; reviewNote: string | null }>): Promise<TimeOffRequest> {
+    const updatePayload: Record<string, unknown> = {};
+    if (data.status !== undefined) updatePayload.status = data.status;
+    if (data.reviewedBy !== undefined) updatePayload.reviewedBy = data.reviewedBy;
+    if (data.reviewedAt !== undefined) updatePayload.reviewedAt = data.reviewedAt;
+    if (data.reviewNote !== undefined) updatePayload.reviewNote = data.reviewNote;
+    const [updated] = await db.update(timeOffRequests).set(updatePayload).where(eq(timeOffRequests.id, id)).returning();
+    if (!updated) throw new Error(`Time-off request not found: ${id}`);
+    return updated;
+  }
+
+  async getApprovedTimeOffForDate(businessId: number, date: string): Promise<TimeOffRequest[]> {
+    return db.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.businessId, businessId),
+        eq(timeOffRequests.status, 'APPROVED'),
+        sql`${timeOffRequests.startDate} <= ${date}`,
+        sql`${timeOffRequests.endDate} >= ${date}`
+      ));
+  }
+
+  async getApprovedTimeOffForEmployee(employeeId: number): Promise<TimeOffRequest[]> {
+    return db.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.employeeId, employeeId),
+        eq(timeOffRequests.status, 'APPROVED')
+      ));
+  }
+
+  // ============================================================================
+  // TEAM CHAT MESSAGES
+  // ============================================================================
+
+  async getTeamChatMessages(businessId: number, limit: number = 50): Promise<TeamChatMessage[]> {
+    return db.select().from(teamChatMessages)
+      .where(eq(teamChatMessages.businessId, businessId))
+      .orderBy(desc(teamChatMessages.createdAt))
+      .limit(limit);
+  }
+
+  async createTeamChatMessage(message: InsertTeamChatMessage): Promise<TeamChatMessage> {
+    const [created] = await db.insert(teamChatMessages).values(message).returning();
+    return created;
   }
 
   // ============================================================================

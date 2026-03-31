@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -22421,6 +22421,25 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Employee not found' });
       }
 
+      if (!isOff && startTime && endTime) {
+        const targetDayIndex = typeof dayOfWeek === 'number' ? dayOfWeek : parseInt(dayOfWeek);
+        if (!isNaN(targetDayIndex) && targetDayIndex >= 0 && targetDayIndex <= 6) {
+          const allApprovedTimeOff = await storage.getApprovedTimeOffForEmployee(employeeId);
+          for (const request of allApprovedTimeOff) {
+            const start = new Date(request.startDate);
+            const end = new Date(request.endDate);
+            for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+              if (d.getDay() === targetDayIndex && d >= new Date()) {
+                const dateStr = d.toISOString().split('T')[0];
+                return res.status(409).json({
+                  error: `Employee has approved time off covering ${dateStr} (${request.startDate} to ${request.endDate}). Remove or deny the time-off request before scheduling.`
+                });
+              }
+            }
+          }
+        }
+      }
+
       const schedule = await storage.upsertEmployeeSchedule({
         employeeId,
         businessId: business.id,
@@ -23388,6 +23407,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json({
         session: {
           id: session.id,
+          userId: session.userId,
           clockInTime: session.clockInTime,
           businessId: session.businessId,
           isOnBreak: session.isOnBreak || false,
@@ -23762,6 +23782,307 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error fetching performance', error, req);
       res.status(500).json({ error: 'Failed to fetch performance data' });
+    }
+  });
+
+  // ==================== TIME-OFF REQUEST ROUTES ====================
+
+  app.post('/api/teams/time-off', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Time-off requests require active clock-in session' });
+      }
+
+      const { startDate, endDate, reason } = req.body;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start date and end date are required' });
+      }
+
+      if (new Date(startDate) > new Date(endDate)) {
+        return res.status(400).json({ error: 'Start date must be before end date' });
+      }
+
+      const request = await storage.createTimeOffRequest({
+        employeeId: session.employeeId,
+        businessId: session.businessId,
+        userId,
+        startDate,
+        endDate,
+        reason: reason || null,
+      });
+
+      res.json(request);
+    } catch (error: any) {
+      logRouteError('Error creating time-off request', error, req);
+      res.status(500).json({ error: 'Failed to create time-off request' });
+    }
+  });
+
+  app.get('/api/teams/time-off', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Access requires active clock-in session' });
+      }
+
+      const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
+      res.json(requests);
+    } catch (error: any) {
+      logRouteError('Error fetching time-off requests', error, req);
+      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+    }
+  });
+
+  app.get('/api/business/staff/time-off', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const business = await storage.getBusinessByOwner(userId);
+      if (!business) {
+        return res.status(403).json({ error: 'Business owner access required' });
+      }
+
+      const requests = await storage.getTimeOffRequests(business.id);
+      const enriched = await Promise.all(requests.map(async (r) => {
+        const emp = await storage.getBusinessEmployee(r.employeeId);
+        const user = emp ? await storage.getUser(emp.userId) : null;
+        return {
+          ...r,
+          employeeName: user?.fullName || user?.username || 'Unknown',
+          position: emp?.position || 'Unknown',
+        };
+      }));
+
+      res.json(enriched);
+    } catch (error: any) {
+      logRouteError('Error fetching staff time-off requests', error, req);
+      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+    }
+  });
+
+  app.patch('/api/business/staff/time-off/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const requestId = parseInt(req.params.id);
+      if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
+
+      const business = await storage.getBusinessByOwner(userId);
+      if (!business) {
+        return res.status(403).json({ error: 'Business owner access required' });
+      }
+
+      const existing = await storage.getTimeOffRequest(requestId);
+      if (!existing || existing.businessId !== business.id) {
+        return res.status(404).json({ error: 'Time-off request not found' });
+      }
+
+      const { status, reviewNote } = req.body;
+      if (!['APPROVED', 'DENIED'].includes(status)) {
+        return res.status(400).json({ error: 'Status must be APPROVED or DENIED' });
+      }
+
+      const updated = await storage.updateTimeOffRequest(requestId, {
+        status,
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+        reviewNote: reviewNote || null,
+      });
+
+      let scheduleConflicts: string[] = [];
+      if (status === 'APPROVED') {
+        const schedules = await storage.getEmployeeSchedulesByEmployee(existing.employeeId);
+        const startDt = new Date(existing.startDate);
+        const endDt = new Date(existing.endDate);
+        for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+          const daySchedule = schedules.find(s => s.dayOfWeek === d.getDay() && !s.isOff);
+          if (daySchedule) {
+            scheduleConflicts.push(`${d.toISOString().split('T')[0]} (${daySchedule.startTime}-${daySchedule.endTime})`);
+          }
+        }
+      }
+
+      res.json({ ...updated, scheduleConflicts });
+    } catch (error: any) {
+      logRouteError('Error updating time-off request', error, req);
+      res.status(500).json({ error: 'Failed to update time-off request' });
+    }
+  });
+
+  // ==================== PAYROLL SUMMARY ROUTE ====================
+
+  app.get('/api/business/staff/payroll-summary', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const business = await storage.getBusinessByOwner(userId);
+      if (!business) {
+        return res.status(403).json({ error: 'Business owner access required' });
+      }
+
+      const { startDate, endDate } = req.query;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'startDate and endDate query params are required' });
+      }
+
+      const start = new Date(startDate as string);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(endDate as string);
+      end.setHours(23, 59, 59, 999);
+
+      const employees = await storage.getBusinessEmployees(business.id);
+      const settings = await db.select().from(businessStaffSettings).where(eq(businessStaffSettings.businessId, business.id)).limit(1);
+      const regularHoursPerWeek = settings[0]?.regularHoursPerWeek || 40;
+      const overtimeMultiplier = parseFloat(settings[0]?.overtimeMultiplier || '1.50');
+
+      const periodType = (req.query.period as string) || 'custom';
+      let periodWeeks: number;
+      if (periodType === 'weekly') {
+        periodWeeks = 1;
+      } else if (periodType === 'biweekly') {
+        periodWeeks = 2;
+      } else {
+        const startDay = new Date(startDate as string);
+        startDay.setHours(0, 0, 0, 0);
+        const endDay = new Date(endDate as string);
+        endDay.setHours(0, 0, 0, 0);
+        const inclusiveDays = Math.round((endDay.getTime() - startDay.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        periodWeeks = Math.max(inclusiveDays / 7, 1);
+      }
+      const regularHoursForPeriod = regularHoursPerWeek * periodWeeks;
+
+      const sessions = await db.select().from(employeeClockSessions)
+        .where(and(
+          eq(employeeClockSessions.businessId, business.id),
+          gte(employeeClockSessions.clockInTime, start),
+          sql`${employeeClockSessions.clockInTime} <= ${end}`
+        ));
+
+      const periodTipAllocations = await db.select().from(tipAllocationsTable)
+        .where(and(
+          eq(tipAllocationsTable.businessId, business.id),
+          gte(tipAllocationsTable.createdAt, start),
+          sql`${tipAllocationsTable.createdAt} <= ${end}`
+        )).catch(() => [] as any[]);
+
+      const payrollData = employees.map((emp) => {
+        const empSessions = sessions.filter(s => s.employeeId === emp.id);
+        let totalMinutes = 0;
+        let totalBreakMinutes = 0;
+
+        empSessions.forEach(s => {
+          if (s.clockOutTime && s.clockInTime) {
+            const worked = (new Date(s.clockOutTime).getTime() - new Date(s.clockInTime).getTime()) / (1000 * 60);
+            totalMinutes += worked;
+            totalBreakMinutes += s.totalBreakMinutes || 0;
+          } else if (s.totalMinutes) {
+            totalMinutes += s.totalMinutes;
+            totalBreakMinutes += s.totalBreakMinutes || 0;
+          }
+        });
+
+        const netMinutes = totalMinutes - totalBreakMinutes;
+        const totalHours = Math.max(netMinutes / 60, 0);
+        const regularHours = Math.min(totalHours, regularHoursForPeriod);
+        const overtimeHours = Math.max(totalHours - regularHoursForPeriod, 0);
+        const hourlyRate = parseFloat(emp.hourlyRate || '0');
+        const regularPay = regularHours * hourlyRate;
+        const overtimePay = overtimeHours * hourlyRate * overtimeMultiplier;
+        const grossPay = regularPay + overtimePay;
+
+        const empTips = periodTipAllocations.filter((t: any) => t.employeeId === emp.id);
+        const totalTips = empTips.reduce((sum: number, t: any) => sum + parseFloat(t.amount || '0'), 0);
+
+        return {
+          employeeId: emp.id,
+          userId: emp.userId,
+          position: emp.position,
+          hourlyRate,
+          totalHours: Math.round(totalHours * 100) / 100,
+          regularHours: Math.round(regularHours * 100) / 100,
+          overtimeHours: Math.round(overtimeHours * 100) / 100,
+          breakHours: Math.round((totalBreakMinutes / 60) * 100) / 100,
+          regularPay: Math.round(regularPay * 100) / 100,
+          overtimePay: Math.round(overtimePay * 100) / 100,
+          totalPay: Math.round(grossPay * 100) / 100,
+          totalTips: Math.round(totalTips * 100) / 100,
+          sessionsCount: empSessions.length,
+        };
+      });
+
+      const enrichedPayroll = await Promise.all(payrollData.map(async (p) => {
+        const user = await storage.getUser(p.userId);
+        return {
+          ...p,
+          employeeName: user?.fullName || user?.username || 'Unknown',
+        };
+      }));
+
+      res.json({
+        startDate: startDate as string,
+        endDate: endDate as string,
+        regularHoursPerWeek,
+        overtimeMultiplier,
+        employees: enrichedPayroll,
+        totals: {
+          totalHours: enrichedPayroll.reduce((s, e) => s + e.totalHours, 0),
+          regularHours: enrichedPayroll.reduce((s, e) => s + e.regularHours, 0),
+          overtimeHours: enrichedPayroll.reduce((s, e) => s + e.overtimeHours, 0),
+          totalPay: enrichedPayroll.reduce((s, e) => s + e.totalPay, 0),
+          totalTips: enrichedPayroll.reduce((s, e) => s + e.totalTips, 0),
+        }
+      });
+    } catch (error: any) {
+      logRouteError('Error generating payroll summary', error, req);
+      res.status(500).json({ error: 'Failed to generate payroll summary' });
+    }
+  });
+
+  // ==================== TEAM CHAT ROUTES ====================
+
+  app.get('/api/teams/chat', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Team chat requires active clock-in session' });
+      }
+
+      const messages = await storage.getTeamChatMessages(session.businessId, 100);
+      res.json(messages.reverse());
+    } catch (error: any) {
+      logRouteError('Error fetching team chat', error, req);
+      res.status(500).json({ error: 'Failed to fetch team chat messages' });
+    }
+  });
+
+  app.post('/api/teams/chat', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Team chat requires active clock-in session' });
+      }
+
+      const { content } = req.body;
+      if (!content || !content.trim()) {
+        return res.status(400).json({ error: 'Message content is required' });
+      }
+
+      const user = await storage.getUser(userId);
+      const senderName = user?.fullName || user?.username || 'Unknown';
+
+      const message = await storage.createTeamChatMessage({
+        businessId: session.businessId,
+        senderUserId: userId,
+        senderName,
+        content: content.trim(),
+      });
+
+      res.json(message);
+    } catch (error: any) {
+      logRouteError('Error sending team chat message', error, req);
+      res.status(500).json({ error: 'Failed to send message' });
     }
   });
 

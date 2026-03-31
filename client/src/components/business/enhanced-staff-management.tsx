@@ -262,7 +262,7 @@ export function EnhancedStaffManagement() {
   const queryClient = useQueryClient();
   
   // Tab state - Clock-In/Out is now the first tab
-  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling">("clock");
+  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling" | "timeoff" | "payroll">("clock");
   
   // Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
@@ -286,6 +286,15 @@ export function EnhancedStaffManagement() {
   const [showShiftDialog, setShowShiftDialog] = useState(false);
   const [selectedShiftEmployee, setSelectedShiftEmployee] = useState<number | null>(null);
   const [selectedShiftTemplate, setSelectedShiftTemplate] = useState<string>("");
+
+  // Payroll state
+  const [payrollPeriod, setPayrollPeriod] = useState<"weekly" | "biweekly" | "custom">("biweekly");
+  const [payrollStartDate, setPayrollStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 13);
+    return d.toISOString().split('T')[0];
+  });
+  const [payrollEndDate, setPayrollEndDate] = useState(() => new Date().toISOString().split('T')[0]);
   
     
   // New employee form
@@ -308,6 +317,21 @@ export function EnhancedStaffManagement() {
 
   const { data: apiSchedules = [] } = useQuery<Schedule[]>({
     queryKey: ["/api/business/staff/schedules"],
+  });
+
+  const { data: timeOffRequests = [], isLoading: timeOffLoading } = useQuery<any[]>({
+    queryKey: ["/api/business/staff/time-off"],
+    enabled: activeTab === "timeoff",
+  });
+
+  const { data: payrollData, isLoading: payrollLoading } = useQuery<any>({
+    queryKey: ["/api/business/staff/payroll-summary", payrollStartDate, payrollEndDate, payrollPeriod],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/staff/payroll-summary?startDate=${payrollStartDate}&endDate=${payrollEndDate}&period=${payrollPeriod}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch payroll');
+      return res.json();
+    },
+    enabled: activeTab === "payroll" && !!payrollStartDate && !!payrollEndDate,
   });
 
   // Staff settings for work hours configuration
@@ -424,6 +448,27 @@ export function EnhancedStaffManagement() {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/schedules"] });
       setShowShiftDialog(false);
       toast({ title: t('staff.scheduleUpdated', 'Schedule updated') });
+    },
+  });
+
+  const reviewTimeOffMutation = useMutation({
+    mutationFn: async ({ id, status, reviewNote }: { id: number; status: string; reviewNote?: string }) => {
+      const res = await apiRequest("PATCH", `/api/business/staff/time-off/${id}`, { status, reviewNote });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/time-off"] });
+      if (data?.scheduleConflicts?.length > 0) {
+        toast({
+          title: t('staff.timeOffApprovedWithConflicts', 'Time-off approved — schedule conflicts detected'),
+          description: `Conflicting shifts: ${data.scheduleConflicts.join(', ')}. Please update the schedule.`,
+        });
+      } else {
+        toast({ title: t('staff.timeOffUpdated', 'Time-off request updated') });
+      }
+    },
+    onError: () => {
+      toast({ title: t('staff.failedToUpdateTimeOff', 'Failed to update time-off request'), variant: "destructive" });
     },
   });
 
@@ -577,6 +622,14 @@ export function EnhancedStaffManagement() {
           <TabsTrigger value="tips" className="gap-2 shrink-0">
             <DollarSign className="h-4 w-4" />
             {t('staff.tips', 'Tips')}
+          </TabsTrigger>
+          <TabsTrigger value="timeoff" className="gap-2 shrink-0">
+            <Calendar className="h-4 w-4" />
+            {t('staff.timeOff', 'Time Off')}
+          </TabsTrigger>
+          <TabsTrigger value="payroll" className="gap-2 shrink-0">
+            <Wallet className="h-4 w-4" />
+            {t('staff.payroll', 'Payroll')}
           </TabsTrigger>
         </TabsList>
 
@@ -1303,6 +1356,225 @@ export function EnhancedStaffManagement() {
                   <p className="text-xs text-muted-foreground">{t('staff.staffSharing', 'Staff Sharing')}</p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="timeoff" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5" />
+                {t('staff.timeOffRequests', 'Time-Off Requests')}
+              </CardTitle>
+              <CardDescription>{t('staff.reviewTimeOff', 'Review and manage employee time-off requests')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {timeOffLoading ? (
+                <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
+              ) : timeOffRequests.length === 0 ? (
+                <div className="text-center py-12">
+                  <Calendar className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-muted-foreground">{t('staff.noTimeOffRequests', 'No time-off requests')}</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {timeOffRequests.map((req: any) => (
+                    <div key={req.id} className="border rounded-lg p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="font-semibold">{req.employeeName || `Employee #${req.employeeId}`}</p>
+                            <Badge variant={req.status === 'PENDING' ? 'outline' : req.status === 'APPROVED' ? 'default' : 'destructive'}>
+                              {req.status}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {req.startDate} — {req.endDate}
+                          </p>
+                          {req.reason && (
+                            <p className="text-sm mt-1">{req.reason}</p>
+                          )}
+                          {req.reviewNote && (
+                            <p className="text-xs text-muted-foreground mt-1 italic">Manager note: {req.reviewNote}</p>
+                          )}
+                        </div>
+                        {req.status === 'PENDING' && (
+                          <div className="flex gap-2 shrink-0">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-green-600 border-green-600 hover:bg-green-50"
+                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'APPROVED' })}
+                              disabled={reviewTimeOffMutation.isPending}
+                            >
+                              <Check className="h-4 w-4 mr-1" />
+                              {t('staff.approve', 'Approve')}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600 border-red-600 hover:bg-red-50"
+                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'DENIED' })}
+                              disabled={reviewTimeOffMutation.isPending}
+                            >
+                              <X className="h-4 w-4 mr-1" />
+                              {t('staff.deny', 'Deny')}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="payroll" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Wallet className="h-5 w-5" />
+                {t('staff.payrollSummary', 'Payroll Summary')}
+              </CardTitle>
+              <CardDescription>{t('staff.payrollDesc', 'View staff hours and estimated payroll for a date range')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="space-y-1">
+                  <Label>{t('staff.payPeriod', 'Pay Period')}</Label>
+                  <Select value={payrollPeriod} onValueChange={(v: "weekly" | "biweekly" | "custom") => {
+                    setPayrollPeriod(v);
+                    const today = new Date();
+                    if (v === 'weekly') {
+                      const start = new Date(today);
+                      start.setDate(today.getDate() - 6);
+                      setPayrollStartDate(start.toISOString().split('T')[0]);
+                      setPayrollEndDate(today.toISOString().split('T')[0]);
+                    } else if (v === 'biweekly') {
+                      const start = new Date(today);
+                      start.setDate(today.getDate() - 13);
+                      setPayrollStartDate(start.toISOString().split('T')[0]);
+                      setPayrollEndDate(today.toISOString().split('T')[0]);
+                    }
+                  }}>
+                    <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="weekly">{t('staff.weekly', 'Weekly')}</SelectItem>
+                      <SelectItem value="biweekly">{t('staff.biweekly', 'Bi-Weekly')}</SelectItem>
+                      <SelectItem value="custom">{t('staff.custom', 'Custom')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>{t('staff.startDate', 'Start Date')}</Label>
+                  <Input type="date" value={payrollStartDate} onChange={(e) => { setPayrollStartDate(e.target.value); setPayrollPeriod('custom'); }} />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t('staff.endDate', 'End Date')}</Label>
+                  <Input type="date" value={payrollEndDate} onChange={(e) => { setPayrollEndDate(e.target.value); setPayrollPeriod('custom'); }} />
+                </div>
+                {payrollData && (
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => {
+                      if (!payrollData?.employees) return;
+                      const headers = ['Employee', 'Position', 'Regular Hours', 'Overtime Hours', 'Break Hours', 'Total Hours', 'Hourly Rate', 'Regular Pay', 'Overtime Pay', 'Total Pay', 'Tips'];
+                      const rows = payrollData.employees.map((e: any) => [
+                        e.employeeName,
+                        e.position,
+                        e.regularHours.toFixed(2),
+                        e.overtimeHours.toFixed(2),
+                        (e.breakHours || 0).toFixed(2),
+                        e.totalHours.toFixed(2),
+                        e.hourlyRate.toFixed(2),
+                        e.regularPay.toFixed(2),
+                        e.overtimePay.toFixed(2),
+                        e.totalPay.toFixed(2),
+                        e.totalTips.toFixed(2),
+                      ]);
+                      const csv = [headers.join(','), ...rows.map((r: string[]) => r.join(','))].join('\n');
+                      const blob = new Blob([csv], { type: 'text/csv' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `payroll_${payrollStartDate}_${payrollEndDate}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    <FileDown className="h-4 w-4" />
+                    {t('staff.exportCSV', 'Export CSV')}
+                  </Button>
+                )}
+              </div>
+
+              {payrollLoading ? (
+                <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
+              ) : !payrollData ? (
+                <div className="text-center py-12">
+                  <Wallet className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-muted-foreground">{t('staff.selectDateRange', 'Select a date range to view payroll')}</p>
+                </div>
+              ) : payrollData.employees?.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">{t('staff.noPayrollData', 'No payroll data for this period')}</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="p-3 bg-muted/50 rounded-lg text-center">
+                      <p className="text-2xl font-bold">{payrollData.totals?.totalHours?.toFixed(1) || '0'}</p>
+                      <p className="text-xs text-muted-foreground">{t('staff.totalHours', 'Total Hours')}</p>
+                    </div>
+                    <div className="p-3 bg-muted/50 rounded-lg text-center">
+                      <p className="text-2xl font-bold">{payrollData.totals?.overtimeHours?.toFixed(1) || '0'}</p>
+                      <p className="text-xs text-muted-foreground">{t('staff.overtimeHours', 'Overtime Hours')}</p>
+                    </div>
+                    <div className="p-3 bg-muted/50 rounded-lg text-center">
+                      <p className="text-2xl font-bold">${payrollData.totals?.totalPay?.toFixed(2) || '0.00'}</p>
+                      <p className="text-xs text-muted-foreground">{t('staff.totalPay', 'Total Pay')}</p>
+                    </div>
+                    <div className="p-3 bg-muted/50 rounded-lg text-center">
+                      <p className="text-2xl font-bold">${payrollData.totals?.totalTips?.toFixed(2) || '0.00'}</p>
+                      <p className="text-xs text-muted-foreground">{t('staff.totalTips', 'Total Tips')}</p>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="text-left py-2 px-2">{t('staff.employee', 'Employee')}</th>
+                          <th className="text-left py-2 px-2">{t('staff.position', 'Position')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.regHrs', 'Reg Hrs')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.otHrs', 'OT Hrs')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.breakHrs', 'Break Hrs')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.rate', 'Rate')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.pay', 'Pay')}</th>
+                          <th className="text-right py-2 px-2">{t('staff.tips', 'Tips')}</th>
+                          <th className="text-right py-2 px-2 font-bold">{t('staff.total', 'Total')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {payrollData.employees?.map((emp: any, idx: number) => (
+                          <tr key={idx} className="border-b last:border-0">
+                            <td className="py-2 px-2 font-medium">{emp.employeeName}</td>
+                            <td className="py-2 px-2 text-muted-foreground">{emp.position}</td>
+                            <td className="py-2 px-2 text-right">{emp.regularHours.toFixed(1)}</td>
+                            <td className="py-2 px-2 text-right">{emp.overtimeHours > 0 ? emp.overtimeHours.toFixed(1) : '—'}</td>
+                            <td className="py-2 px-2 text-right">{(emp.breakHours || 0) > 0 ? (emp.breakHours || 0).toFixed(1) : '—'}</td>
+                            <td className="py-2 px-2 text-right">${emp.hourlyRate.toFixed(2)}</td>
+                            <td className="py-2 px-2 text-right">${emp.totalPay.toFixed(2)}</td>
+                            <td className="py-2 px-2 text-right">{emp.totalTips > 0 ? `$${emp.totalTips.toFixed(2)}` : '—'}</td>
+                            <td className="py-2 px-2 text-right font-bold">${(emp.totalPay + emp.totalTips).toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

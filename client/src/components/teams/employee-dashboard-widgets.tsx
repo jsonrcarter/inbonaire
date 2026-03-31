@@ -1,12 +1,15 @@
 import * as React from "react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   Clock,
@@ -21,10 +24,11 @@ import {
   BarChart3,
   Target,
   Award,
-  ScanLine
+  ScanLine,
+  X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
 
@@ -348,36 +352,122 @@ export function EmployeePerformanceWidget() {
 
 export function EmployeeQuickActions({ permissions = [] }: { permissions?: string[] }) {
   const { toast } = useToast();
+  const [showTimeOffDialog, setShowTimeOffDialog] = useState(false);
+  const [timeOffStartDate, setTimeOffStartDate] = useState("");
+  const [timeOffEndDate, setTimeOffEndDate] = useState("");
+  const [timeOffReason, setTimeOffReason] = useState("");
+
+  const { data: myTimeOffRequests = [] } = useQuery<any[]>({
+    queryKey: ["/api/teams/time-off"],
+  });
+
+  const submitTimeOffMutation = useMutation({
+    mutationFn: async (data: { startDate: string; endDate: string; reason: string }) => {
+      return apiRequest("POST", "/api/teams/time-off", data);
+    },
+    onSuccess: () => {
+      toast({ title: "Time-off request submitted", description: "Your manager will review your request." });
+      setShowTimeOffDialog(false);
+      setTimeOffStartDate("");
+      setTimeOffEndDate("");
+      setTimeOffReason("");
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/time-off"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to submit request", variant: "destructive" });
+    },
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'APPROVED': return <Badge className="bg-green-100 text-green-800">Approved</Badge>;
+      case 'DENIED': return <Badge className="bg-red-100 text-red-800">Denied</Badge>;
+      default: return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+    }
+  };
+
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">Quick Actions</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-2">
-          {permissions.includes('orders') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=orders'; }}>
-              <TrendingUp className="h-5 w-5" />
-              <span className="text-xs">View Orders</span>
+    <>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Quick Actions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-2">
+            {permissions.includes('orders') && (
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=orders'; }}>
+                <TrendingUp className="h-5 w-5" />
+                <span className="text-xs">View Orders</span>
+              </Button>
+            )}
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => setShowTimeOffDialog(true)}>
+              <Calendar className="h-5 w-5" />
+              <span className="text-xs">Request Off</span>
             </Button>
-          )}
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; toast({ title: "Time-off Request", description: "Navigate to the Team tab to submit your time-off request to your manager." }); }}>
-            <Calendar className="h-5 w-5" />
-            <span className="text-xs">Request Off</span>
-          </Button>
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; }}>
-            <Clock className="h-5 w-5" />
-            <span className="text-xs">Time Sheets</span>
-          </Button>
-          {permissions.includes('inventory') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=inventory'; }}>
-              <BarChart3 className="h-5 w-5" />
-              <span className="text-xs">Inventory</span>
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; }}>
+              <Clock className="h-5 w-5" />
+              <span className="text-xs">Time Sheets</span>
             </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+            {permissions.includes('inventory') && (
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=inventory'; }}>
+                <BarChart3 className="h-5 w-5" />
+                <span className="text-xs">Inventory</span>
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={showTimeOffDialog} onOpenChange={setShowTimeOffDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Request Time Off
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Start Date</Label>
+                <Input type="date" value={timeOffStartDate} onChange={(e) => setTimeOffStartDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>End Date</Label>
+                <Input type="date" value={timeOffEndDate} onChange={(e) => setTimeOffEndDate(e.target.value)} min={timeOffStartDate} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Reason (optional)</Label>
+              <Textarea placeholder="Brief reason for your time-off request..." value={timeOffReason} onChange={(e) => setTimeOffReason(e.target.value)} rows={3} />
+            </div>
+
+            {myTimeOffRequests.length > 0 && (
+              <div className="border-t pt-3">
+                <p className="text-sm font-medium mb-2">Recent Requests</p>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {myTimeOffRequests.slice(0, 5).map((req: any) => (
+                    <div key={req.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded">
+                      <span>{req.startDate} — {req.endDate}</span>
+                      {getStatusBadge(req.status)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTimeOffDialog(false)}>Cancel</Button>
+            <Button
+              onClick={() => submitTimeOffMutation.mutate({ startDate: timeOffStartDate, endDate: timeOffEndDate, reason: timeOffReason })}
+              disabled={!timeOffStartDate || !timeOffEndDate || submitTimeOffMutation.isPending}
+            >
+              {submitTimeOffMutation.isPending ? "Submitting..." : "Submit Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
