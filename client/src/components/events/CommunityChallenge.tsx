@@ -24,7 +24,12 @@ import {
   Loader2,
   Download,
   Printer,
-  X
+  X,
+  Wallet,
+  Tag,
+  Package,
+  Gift,
+  Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import QRCode from "qrcode";
@@ -51,6 +56,8 @@ interface Challenge {
   status: string;
   prizeDescription?: string;
   prizeValue?: string;
+  prizeType?: string;
+  prizeAmount?: string;
   currentParticipants: number;
   maxParticipants?: number;
   steps: ChallengeStep[];
@@ -59,6 +66,16 @@ interface Challenge {
     joinedAt?: string;
     completedAt?: string;
   };
+}
+
+interface PrizeClaim {
+  id: number;
+  prizeType: string;
+  status: string;
+  prizeAmount: string | null;
+  promoCode: string | null;
+  claimQrCode: string | null;
+  claimedAt: string | null;
 }
 
 interface CommunityChallengeProps {
@@ -75,10 +92,22 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
   const [showQrCode, setShowQrCode] = useState(false);
   const [selectedStep, setSelectedStep] = useState<ChallengeStep | null>(null);
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
+  const [claimQrUrl, setClaimQrUrl] = useState<string>("");
 
   const completedSteps = challenge.userProgress?.completedSteps || [];
   const totalSteps = challenge.steps.length;
   const progressPercent = totalSteps > 0 ? (completedSteps.length / totalSteps) * 100 : 0;
+  const isCompleted = completedSteps.length === totalSteps && totalSteps > 0;
+
+  const { data: prizeClaim } = useQuery<PrizeClaim | null>({
+    queryKey: ['/api/challenges', challenge.id, 'prize-claim'],
+    queryFn: async () => {
+      const res = await fetch(`/api/challenges/${challenge.id}/prize-claim`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: isCompleted && !!user,
+  });
 
   const joinChallengeMutation = useMutation({
     mutationFn: async () => {
@@ -110,12 +139,15 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
     },
     onSuccess: (data) => {
       toast({
-        title: "Step Completed!",
+        title: data.challengeCompleted ? "Challenge Completed!" : "Step Completed!",
         description: data.message || "Great progress! Keep going!",
       });
       setShowScanner(false);
       setScanningStepId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/challenges"] });
+      if (data.challengeCompleted) {
+        queryClient.invalidateQueries({ queryKey: ['/api/challenges', challenge.id, 'prize-claim'] });
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -199,7 +231,6 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
 
 
   const isParticipating = !!challenge.userProgress;
-  const isCompleted = completedSteps.length === totalSteps && totalSteps > 0;
 
   return (
     <>
@@ -345,12 +376,52 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
               )}
 
               {isCompleted && (
-                <div className="p-4 bg-green-100 dark:bg-green-900 rounded-lg text-center">
+                <div className="p-4 bg-green-100 dark:bg-green-900 rounded-lg text-center space-y-3">
                   <Trophy className="h-8 w-8 mx-auto mb-2 text-yellow-500" />
                   <h4 className="font-bold text-green-800 dark:text-green-200">Challenge Completed!</h4>
                   <p className="text-sm text-green-700 dark:text-green-300">
                     Congratulations! You've completed all steps.
                   </p>
+
+                  {prizeClaim && prizeClaim.prizeType === 'INWALLET_CREDIT' && (
+                    <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded-lg">
+                      <div className="flex items-center justify-center gap-2 mb-1">
+                        <Wallet className="h-5 w-5 text-green-600" />
+                        <span className="font-semibold text-green-700 dark:text-green-300">Wallet Credit Awarded!</span>
+                      </div>
+                      <p className="text-lg font-bold text-green-600">${prizeClaim.prizeAmount}</p>
+                      <p className="text-xs text-muted-foreground">Added to your InWallet balance</p>
+                    </div>
+                  )}
+
+                  {prizeClaim && prizeClaim.prizeType === 'PROMO_CODE' && prizeClaim.promoCode && (
+                    <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded-lg">
+                      <div className="flex items-center justify-center gap-2 mb-1">
+                        <Tag className="h-5 w-5 text-blue-600" />
+                        <span className="font-semibold text-blue-700 dark:text-blue-300">Your Promo Code</span>
+                      </div>
+                      <div className="flex items-center justify-center gap-2 mt-2">
+                        <code className="text-lg font-mono font-bold bg-muted px-3 py-1 rounded">{prizeClaim.promoCode}</code>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            navigator.clipboard.writeText(prizeClaim.promoCode!);
+                            toast({ title: "Copied!", description: "Promo code copied to clipboard" });
+                          }}
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      {prizeClaim.prizeAmount && (
+                        <p className="text-xs text-muted-foreground mt-1">${prizeClaim.prizeAmount} discount - single use</p>
+                      )}
+                    </div>
+                  )}
+
+                  {prizeClaim && prizeClaim.prizeType === 'PHYSICAL_PRIZE' && prizeClaim.claimQrCode && (
+                    <PhysicalPrizeQR claimQrCode={prizeClaim.claimQrCode} status={prizeClaim.status} />
+                  )}
                 </div>
               )}
             </div>
@@ -515,5 +586,54 @@ export function BusinessChallengeQR({ step, challengeTitle }: BusinessChallengeQ
         </div>
       </div>
     </Card>
+  );
+}
+
+function PhysicalPrizeQR({ claimQrCode, status }: { claimQrCode: string; status: string }) {
+  const [qrUrl, setQrUrl] = useState<string>("");
+
+  useEffect(() => {
+    const generate = async () => {
+      try {
+        const url = await QRCode.toDataURL(claimQrCode, {
+          width: 300,
+          margin: 2,
+          color: { dark: "#000000", light: "#FFFFFF" }
+        });
+        setQrUrl(url);
+      } catch {}
+    };
+    generate();
+  }, [claimQrCode]);
+
+  if (status === 'CLAIMED' || status === 'REDEEMED') {
+    return (
+      <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-center gap-2 mb-1">
+          <Check className="h-5 w-5 text-green-600" />
+          <span className="font-semibold text-green-700 dark:text-green-300">Prize Claimed!</span>
+        </div>
+        <p className="text-xs text-muted-foreground">Your physical prize has been verified and claimed.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded-lg">
+      <div className="flex items-center justify-center gap-2 mb-1">
+        <Package className="h-5 w-5 text-orange-600" />
+        <span className="font-semibold text-orange-700 dark:text-orange-300">Claim Your Prize</span>
+      </div>
+      <p className="text-xs text-muted-foreground mb-2">Show this QR code to the business to claim your prize</p>
+      <div className="flex justify-center">
+        {qrUrl ? (
+          <img src={qrUrl} alt="Claim QR Code" className="w-48 h-48 rounded" />
+        ) : (
+          <div className="w-48 h-48 flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

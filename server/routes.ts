@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, reviews, friendships } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -10991,6 +10991,18 @@ The image must be print-ready and commercially polished. Do not include any spel
             orderId: order.id,
             discountApplied: promoDiscountAmount.toFixed(2)
           });
+          if (promoCodeStr) {
+            await db.update(challengePrizeClaims)
+              .set({ status: 'REDEEMED', claimedAt: new Date() })
+              .where(
+                and(
+                  eq(challengePrizeClaims.promoCode, String(promoCodeStr).toUpperCase()),
+                  eq(challengePrizeClaims.userId, req.user!.id),
+                  eq(challengePrizeClaims.prizeType, 'PROMO_CODE'),
+                  eq(challengePrizeClaims.status, 'AWARDED')
+                )
+              );
+          }
         } catch (promoErr) {
           logger.warn('Failed to record promo code usage:', promoErr);
         }
@@ -12051,6 +12063,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
+      if ((req.body.prizeType === 'INWALLET_CREDIT' || req.body.prizeType === 'PROMO_CODE') &&
+          (!req.body.prizeAmount || parseFloat(req.body.prizeAmount) <= 0)) {
+        return res.status(400).json({ message: "A positive prize amount is required for this prize type" });
+      }
+
       const challengeInput = {
         ...req.body,
         businessId,
@@ -12058,6 +12075,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
         endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
         prizeValue: req.body.prizeValue != null ? String(req.body.prizeValue) : undefined,
+        prizeAmount: req.body.prizeAmount != null ? String(req.body.prizeAmount) : undefined,
         sponsorshipAmount: req.body.sponsorshipAmount != null ? String(req.body.sponsorshipAmount) : undefined,
       };
 
@@ -12812,10 +12830,107 @@ The image must be print-ready and commercially polished. Do not include any spel
         scannedQrData,
       }).returning();
 
+      const allSteps = await db.select().from(challengeSteps).where(eq(challengeSteps.challengeId, challengeId));
+      const allProgress = await db.select().from(userChallengeProgress).where(
+        and(eq(userChallengeProgress.challengeId, challengeId), eq(userChallengeProgress.userId, userId))
+      );
+
+      let prizeResult: { type: string; amount?: number; promoCode?: string; claimQrCode?: string; message: string } | null = null;
+
+      if (allProgress.length >= allSteps.length && allSteps.length > 0) {
+        await db.update(challengeParticipations)
+          .set({ status: 'COMPLETED', completedAt: new Date(), updatedAt: new Date() })
+          .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
+
+        const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+
+        if (challenge?.prizeType) {
+          try {
+            if (challenge.prizeType === 'INWALLET_CREDIT') {
+              const creditAmount = parseFloat(challenge.prizeAmount || '0');
+              if (creditAmount > 0) {
+                const txResult = await db.transaction(async (tx) => {
+                  const claimInsert = await tx.insert(challengePrizeClaims).values({
+                    challengeId, userId, prizeType: 'INWALLET_CREDIT', status: 'REDEEMED',
+                    prizeAmount: creditAmount.toFixed(2), claimedAt: new Date(),
+                  }).onConflictDoNothing().returning();
+                  if (claimInsert.length === 0) return null;
+
+                  const [user] = await tx.select().from(users).where(eq(users.id, userId));
+                  const currentBalance = parseFloat(user?.walletBalance || '0');
+                  const newBalance = currentBalance + creditAmount;
+                  await tx.update(users).set({ walletBalance: newBalance.toFixed(2) }).where(eq(users.id, userId));
+                  const [walletTx] = await tx.insert(walletTransactions).values({
+                    userId, type: 'CREDIT', amount: creditAmount.toFixed(2),
+                    balanceBefore: currentBalance.toFixed(2), balanceAfter: newBalance.toFixed(2),
+                    description: `Challenge prize: ${challenge.title}`,
+                  }).returning();
+                  await tx.update(challengePrizeClaims).set({ walletTransactionId: walletTx.id })
+                    .where(eq(challengePrizeClaims.id, claimInsert[0].id));
+                  return { amount: creditAmount };
+                });
+                if (txResult) {
+                  prizeResult = { type: 'INWALLET_CREDIT', amount: creditAmount, message: `$${creditAmount.toFixed(2)} has been added to your wallet!` };
+                }
+              }
+            } else if (challenge.prizeType === 'PROMO_CODE') {
+              const code = `PRIZE-${challengeId}-${randomUUID().slice(0, 8).toUpperCase()}`;
+              const discountValue = parseFloat(challenge.prizeAmount || challenge.prizeValue || '10');
+              const txResult = await db.transaction(async (tx) => {
+                const claimInsert = await tx.insert(challengePrizeClaims).values({
+                  challengeId, userId, prizeType: 'PROMO_CODE', status: 'AWARDED',
+                  prizeAmount: discountValue.toFixed(2), promoCode: code, claimedAt: new Date(),
+                }).onConflictDoNothing().returning();
+                if (claimInsert.length === 0) return null;
+
+                await tx.insert(promoCodes).values({
+                  businessId: challenge.businessId, code, type: 'FIXED_AMOUNT',
+                  value: discountValue.toFixed(2), usageLimit: 1, perUserLimit: 1, isActive: true,
+                  description: `Challenge prize: ${challenge.title}`,
+                  validFrom: new Date(), validUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+                });
+                return { code, amount: discountValue };
+              });
+              if (txResult) {
+                prizeResult = { type: 'PROMO_CODE', promoCode: code, amount: discountValue, message: `Your promo code: ${code}` };
+              }
+            } else if (challenge.prizeType === 'PHYSICAL_PRIZE') {
+              const claimQr = createHash('sha256').update(`PRIZE-CLAIM-${challengeId}-${userId}-${Date.now()}`).digest('hex');
+              const claimInsert = await db.insert(challengePrizeClaims).values({
+                challengeId, userId, prizeType: 'PHYSICAL_PRIZE', status: 'AWARDED',
+                prizeAmount: challenge.prizeValue || null, claimQrCode: claimQr,
+              }).onConflictDoNothing().returning();
+
+              if (claimInsert.length > 0) {
+                prizeResult = { type: 'PHYSICAL_PRIZE', claimQrCode: claimQr, message: 'Show the QR code to the business to claim your prize!' };
+              }
+            }
+
+            if (prizeResult) {
+              try {
+                await db.insert(userNotifications).values({
+                  userId,
+                  senderName: 'inBonaire',
+                  type: 'success',
+                  icon: 'trophy',
+                  details: `Congratulations! You completed "${challenge.title}" and earned a prize!`,
+                  deepLink: `/challenges/${challengeId}`,
+                  isRead: false,
+                });
+              } catch {}
+            }
+          } catch (prizeError) {
+            logRouteError('Error fulfilling challenge prize', prizeError, req);
+          }
+        }
+      }
+
       res.json({ 
         success: true, 
-        message: "Step completed successfully! Great progress!",
-        progress 
+        message: prizeResult ? "Challenge completed! Prize awarded!" : "Step completed successfully! Great progress!",
+        progress,
+        challengeCompleted: allProgress.length >= allSteps.length && allSteps.length > 0,
+        prizeResult,
       });
     } catch (error) {
       logRouteError('Error completing challenge step', error, req);
@@ -12868,7 +12983,111 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Get challenge leaderboard — top 10 participants per challenge or overall
+  app.get("/api/challenges/:id/prize-claim", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const claims = await db.select().from(challengePrizeClaims).where(
+        and(eq(challengePrizeClaims.challengeId, challengeId), eq(challengePrizeClaims.userId, userId))
+      );
+      if (claims.length === 0) return res.json(null);
+      res.json(claims[0]);
+    } catch (error) {
+      logRouteError('Error fetching prize claim', error, req);
+      res.status(500).json({ message: "Failed to fetch prize claim" });
+    }
+  });
+
+  app.get("/api/business/:businessId/challenges/prize-claims", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+      if (!isSuperAdmin) {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || businessAccount.businessId !== businessId) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const businessChallenges = await db.select({ id: communityChallenges.id })
+        .from(communityChallenges).where(eq(communityChallenges.businessId, businessId));
+      const challengeIds = businessChallenges.map(c => c.id);
+      if (challengeIds.length === 0) return res.json([]);
+      const claims = await db.select().from(challengePrizeClaims)
+        .where(inArray(challengePrizeClaims.challengeId, challengeIds))
+        .orderBy(desc(challengePrizeClaims.createdAt));
+
+      const enrichedClaims = await Promise.all(claims.map(async (claim) => {
+        const user = await storage.getUser(claim.userId);
+        const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, claim.challengeId));
+        return {
+          ...claim,
+          userName: user?.displayName || user?.username || `User #${claim.userId}`,
+          userEmail: user?.email,
+          challengeTitle: challenge?.title || 'Unknown Challenge',
+        };
+      }));
+      res.json(enrichedClaims);
+    } catch (error) {
+      logRouteError('Error fetching prize claims', error, req);
+      res.status(500).json({ message: "Failed to fetch prize claims" });
+    }
+  });
+
+  app.post("/api/challenges/:id/verify-physical-claim", authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const { claimQrCode } = req.body;
+      if (!claimQrCode) return res.status(400).json({ message: "Claim QR code is required" });
+
+      const userId = req.user!.id;
+      const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+      if (!challenge) return res.status(404).json({ message: "Challenge not found" });
+
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+      if (!isSuperAdmin) {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (!businessAccount || businessAccount.businessId !== challenge.businessId) {
+          return res.status(403).json({ error: 'Not authorized to verify claims for this challenge' });
+        }
+      }
+
+      const [updated] = await db.update(challengePrizeClaims)
+        .set({ status: 'CLAIMED', claimedAt: new Date() })
+        .where(
+          and(
+            eq(challengePrizeClaims.challengeId, challengeId),
+            eq(challengePrizeClaims.claimQrCode, claimQrCode),
+            eq(challengePrizeClaims.status, 'AWARDED')
+          )
+        )
+        .returning();
+
+      if (!updated) {
+        const [existing] = await db.select().from(challengePrizeClaims).where(
+          and(eq(challengePrizeClaims.challengeId, challengeId), eq(challengePrizeClaims.claimQrCode, claimQrCode))
+        );
+        if (!existing) return res.status(404).json({ message: "Invalid claim QR code" });
+        return res.status(409).json({ message: "This prize has already been claimed" });
+      }
+
+      const claimUser = await storage.getUser(updated.userId);
+      res.json({
+        success: true,
+        message: "Prize verified and claimed successfully!",
+        claim: updated,
+        userName: claimUser?.displayName || claimUser?.username || `User #${updated.userId}`,
+      });
+    } catch (error) {
+      logRouteError('Error verifying physical prize claim', error, req);
+      res.status(500).json({ message: "Failed to verify prize claim" });
+    }
+  });
+
   // Profile picture upload endpoint
   app.post("/api/user/profile-picture", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {

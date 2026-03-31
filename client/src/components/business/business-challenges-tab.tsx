@@ -45,9 +45,14 @@ import {
   BarChart3,
   Sparkles,
   RefreshCw,
+  Wallet,
+  Tag,
+  Package,
+  ClipboardList,
 } from "lucide-react";
 import { format } from "date-fns";
 import { SecureQRCode } from "@/components/secure-qr-code";
+import { QRScanner } from "@/components/qr-scanner";
 
 interface CommunityChallenge {
   id: number;
@@ -63,6 +68,8 @@ interface CommunityChallenge {
   currentParticipants: number;
   prizeDescription: string | null;
   prizeValue: string | null;
+  prizeType: string | null;
+  prizeAmount: string | null;
   rules: string | null;
   viewCount: number;
   shareCount: number;
@@ -95,6 +102,23 @@ interface ChallengeParticipant {
   completedAt?: string;
 }
 
+interface PrizeClaim {
+  id: number;
+  challengeId: number;
+  userId: number;
+  prizeType: string;
+  status: string;
+  prizeAmount: string | null;
+  promoCode: string | null;
+  walletTransactionId: number | null;
+  claimQrCode: string | null;
+  claimedAt: string | null;
+  createdAt: string;
+  userName?: string;
+  userEmail?: string;
+  challengeTitle?: string;
+}
+
 interface BusinessChallengesTabProps {
   businessId: number;
   businessName: string;
@@ -122,6 +146,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
   const [selectedChallenge, setSelectedChallenge] = useState<CommunityChallenge | null>(null);
   const [selectedSteps, setSelectedSteps] = useState<ChallengeStep[]>([]);
 
+  const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false);
+  const [verifyingChallengeId, setVerifyingChallengeId] = useState<number | null>(null);
+  const [manualClaimCode, setManualClaimCode] = useState('');
+
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -131,6 +159,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
     maxParticipants: "",
     prizeDescription: "",
     prizeValue: "",
+    prizeType: "" as string,
+    prizeAmount: "",
     rules: "",
     isSponsored: false,
     totalSteps: 8,
@@ -144,6 +174,34 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
   const { data: participants = [] } = useQuery<ChallengeParticipant[]>({
     queryKey: [`/api/challenges/${selectedChallenge?.id}/participants`],
     enabled: !!selectedChallenge && isParticipantsDialogOpen,
+  });
+
+  const { data: prizeClaims = [] } = useQuery<PrizeClaim[]>({
+    queryKey: [`/api/business/${businessId}/challenges/prize-claims`],
+    enabled: activeTab === 'prize-claims',
+  });
+
+  const verifyClaimMutation = useMutation({
+    mutationFn: async ({ challengeId, claimQrCode }: { challengeId: number; claimQrCode: string }) => {
+      const response = await apiRequest("POST", `/api/challenges/${challengeId}/verify-physical-claim`, { claimQrCode });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges/prize-claims`] });
+      setIsVerifyDialogOpen(false);
+      setVerifyingChallengeId(null);
+      toast({
+        title: "Prize Verified!",
+        description: `Physical prize claimed by ${data.userName}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Verification Failed",
+        description: error.message || "Could not verify this prize claim",
+        variant: "destructive",
+      });
+    },
   });
 
   const createChallengeMutation = useMutation({
@@ -201,6 +259,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       maxParticipants: "",
       prizeDescription: "",
       prizeValue: "",
+      prizeType: "",
+      prizeAmount: "",
       rules: "",
       isSponsored: false,
       totalSteps: 8,
@@ -217,6 +277,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       ...formData,
       maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
       prizeValue: formData.prizeValue ? parseFloat(formData.prizeValue) : null,
+      prizeType: formData.prizeType || null,
+      prizeAmount: formData.prizeAmount ? parseFloat(formData.prizeAmount) : null,
     });
   };
 
@@ -231,6 +293,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       maxParticipants: challenge.maxParticipants?.toString() || "",
       prizeDescription: challenge.prizeDescription || "",
       prizeValue: challenge.prizeValue || "",
+      prizeType: challenge.prizeType || "",
+      prizeAmount: challenge.prizeAmount || "",
       rules: challenge.rules || "",
       isSponsored: challenge.isSponsored,
       totalSteps: 8,
@@ -381,6 +445,10 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
           <TabsTrigger value="overview">{t('business.challenges.allChallenges', 'All Challenges')}</TabsTrigger>
           <TabsTrigger value="active">{t('business.challenges.active', 'Active')} ({activeChallenges.length})</TabsTrigger>
           <TabsTrigger value="drafts">{t('business.challenges.drafts', 'Drafts')} ({draftChallenges.length})</TabsTrigger>
+          <TabsTrigger value="prize-claims" className="flex items-center gap-1">
+            <ClipboardList className="h-3.5 w-3.5" />
+            Prize Claims
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
@@ -420,6 +488,83 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             getStatusBadge={getStatusBadge}
             getTypeIcon={getTypeIcon}
           />
+        </TabsContent>
+
+        <TabsContent value="prize-claims" className="mt-4">
+          {prizeClaims.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <Gift className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Prize Claims Yet</h3>
+                <p className="text-muted-foreground">
+                  Prize claims will appear here when participants complete challenges with prizes.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {prizeClaims.map((claim) => (
+                <Card key={claim.id}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-primary/10">
+                          {claim.prizeType === 'INWALLET_CREDIT' && <Wallet className="h-5 w-5 text-green-600" />}
+                          {claim.prizeType === 'PROMO_CODE' && <Tag className="h-5 w-5 text-blue-600" />}
+                          {claim.prizeType === 'PHYSICAL_PRIZE' && <Package className="h-5 w-5 text-orange-600" />}
+                        </div>
+                        <div>
+                          <p className="font-medium">{claim.userName || `User #${claim.userId}`}</p>
+                          {claim.userEmail && <p className="text-xs text-muted-foreground">{claim.userEmail}</p>}
+                          <p className="text-sm text-muted-foreground">{claim.challengeTitle}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant={
+                          claim.status === 'REDEEMED' ? 'default' :
+                          claim.status === 'CLAIMED' ? 'default' :
+                          'secondary'
+                        } className={
+                          claim.status === 'REDEEMED' ? 'bg-green-500' :
+                          claim.status === 'CLAIMED' ? 'bg-blue-500' : ''
+                        }>
+                          {claim.status}
+                        </Badge>
+                        <div className="mt-1 space-y-0.5">
+                          {claim.prizeType === 'INWALLET_CREDIT' && claim.prizeAmount && (
+                            <p className="text-sm font-medium text-green-600">${claim.prizeAmount}</p>
+                          )}
+                          {claim.prizeType === 'PROMO_CODE' && claim.promoCode && (
+                            <p className="text-xs font-mono bg-muted px-2 py-0.5 rounded">{claim.promoCode}</p>
+                          )}
+                          {claim.prizeType === 'PHYSICAL_PRIZE' && (
+                            <p className="text-xs text-muted-foreground">Physical Prize</p>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {format(new Date(claim.createdAt), "MMM d, yyyy")}
+                        </p>
+                        {claim.prizeType === 'PHYSICAL_PRIZE' && claim.status === 'AWARDED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 text-orange-600 border-orange-200 hover:bg-orange-50"
+                            onClick={() => {
+                              setVerifyingChallengeId(claim.challengeId);
+                              setIsVerifyDialogOpen(true);
+                            }}
+                          >
+                            <Camera className="h-3 w-3 mr-1" />
+                            Scan to Verify
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 
@@ -463,6 +608,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
                     ...formData,
                     maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
                     prizeValue: formData.prizeValue ? parseFloat(formData.prizeValue) : null,
+                    prizeType: formData.prizeType || null,
+                    prizeAmount: formData.prizeAmount ? parseFloat(formData.prizeAmount) : null,
                   }
                 });
               }
@@ -635,6 +782,73 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={isVerifyDialogOpen} onOpenChange={(open) => {
+        setIsVerifyDialogOpen(open);
+        if (!open) setVerifyingChallengeId(null);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Camera className="h-5 w-5" />
+              Verify Prize Claim
+            </DialogTitle>
+            <DialogDescription>
+              Scan the customer's prize claim QR code to verify and mark their physical prize as claimed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <QRScanner
+              onScanSuccess={(result) => {
+                const scannedData = result?.rawData || '';
+                if (scannedData && verifyingChallengeId) {
+                  verifyClaimMutation.mutate({ challengeId: verifyingChallengeId, claimQrCode: scannedData });
+                }
+              }}
+              onScanError={(error: string) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
+              onClose={() => { setIsVerifyDialogOpen(false); setVerifyingChallengeId(null); }}
+              title="Scan Prize Claim QR"
+              autoValidate={false}
+              showFeedback={true}
+            />
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="bg-background px-2 text-muted-foreground">or enter code manually</span></div>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Paste claim code here..."
+                value={manualClaimCode}
+                onChange={(e) => setManualClaimCode(e.target.value)}
+              />
+              <Button
+                disabled={!manualClaimCode.trim() || !verifyingChallengeId || verifyClaimMutation.isPending}
+                onClick={() => {
+                  if (verifyingChallengeId && manualClaimCode.trim()) {
+                    verifyClaimMutation.mutate({ challengeId: verifyingChallengeId, claimQrCode: manualClaimCode.trim() });
+                    setManualClaimCode('');
+                  }
+                }}
+              >
+                {verifyClaimMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+              </Button>
+            </div>
+            {verifyClaimMutation.isPending && (
+              <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verifying claim...
+              </div>
+            )}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => { setIsVerifyDialogOpen(false); setVerifyingChallengeId(null); setManualClaimCode(''); }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -764,6 +978,8 @@ interface ChallengeFormProps {
     maxParticipants: string;
     prizeDescription: string;
     prizeValue: string;
+    prizeType: string;
+    prizeAmount: string;
     rules: string;
     isSponsored: boolean;
     totalSteps: number;
@@ -900,6 +1116,59 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
             placeholder={t('business.challenges.prizeDescriptionPlaceholder', 'e.g., $50 Gift Card + Free Meal')}
           />
         </div>
+
+        <div>
+          <Label htmlFor="prizeType">Prize Fulfillment Type</Label>
+          <Select
+            value={formData.prizeType}
+            onValueChange={(value) => setFormData({ ...formData, prizeType: value })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select prize type (optional)" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="INWALLET_CREDIT">InWallet Credit</SelectItem>
+              <SelectItem value="PROMO_CODE">Promo Code</SelectItem>
+              <SelectItem value="PHYSICAL_PRIZE">Physical Prize</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {formData.prizeType === 'INWALLET_CREDIT' && (
+          <div>
+            <Label htmlFor="prizeAmount">Credit Amount ($)</Label>
+            <Input
+              id="prizeAmount"
+              type="number"
+              step="0.01"
+              value={formData.prizeAmount}
+              onChange={(e) => setFormData({ ...formData, prizeAmount: e.target.value })}
+              placeholder="e.g., 25.00"
+            />
+            <p className="text-xs text-muted-foreground mt-1">Amount credited to user's wallet on completion</p>
+          </div>
+        )}
+
+        {formData.prizeType === 'PROMO_CODE' && (
+          <div>
+            <Label htmlFor="prizeAmount">Discount Value ($)</Label>
+            <Input
+              id="prizeAmount"
+              type="number"
+              step="0.01"
+              value={formData.prizeAmount}
+              onChange={(e) => setFormData({ ...formData, prizeAmount: e.target.value })}
+              placeholder="e.g., 15.00"
+            />
+            <p className="text-xs text-muted-foreground mt-1">A unique single-use promo code will be generated for each winner</p>
+          </div>
+        )}
+
+        {formData.prizeType === 'PHYSICAL_PRIZE' && (
+          <div>
+            <p className="text-xs text-muted-foreground mt-1">Winners will receive a QR code to show at your business for prize verification</p>
+          </div>
+        )}
 
         <div>
           <Label htmlFor="prizeValue">{t('business.challenges.prizeValue', 'Prize Value ($)')}</Label>

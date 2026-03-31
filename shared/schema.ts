@@ -2283,6 +2283,8 @@ export const communityChallenges = pgTable("community_challenges", {
   shareCount: integer("share_count").default(0),
   isSponsored: boolean("is_sponsored").default(false),
   sponsorshipAmount: decimal("sponsorship_amount", { precision: 10, scale: 2 }),
+  prizeType: text("prize_type"), // 'INWALLET_CREDIT' | 'PROMO_CODE' | 'PHYSICAL_PRIZE'
+  prizeAmount: decimal("prize_amount", { precision: 10, scale: 2 }), // Amount for InWallet Credit
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -2431,6 +2433,32 @@ export type InsertChallengeStep = z.infer<typeof insertChallengeStepSchema>;
 
 export type UserChallengeProgress = typeof userChallengeProgress.$inferSelect;
 export type InsertUserChallengeProgress = z.infer<typeof insertUserChallengeProgressSchema>;
+
+export const challengePrizeClaims = pgTable("challenge_prize_claims", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  prizeType: text("prize_type").notNull(), // 'INWALLET_CREDIT' | 'PROMO_CODE' | 'PHYSICAL_PRIZE'
+  status: text("status").default('AWARDED').notNull(), // 'AWARDED' | 'CLAIMED' | 'REDEEMED'
+  prizeAmount: decimal("prize_amount", { precision: 10, scale: 2 }),
+  promoCode: text("promo_code"),
+  walletTransactionId: integer("wallet_transaction_id"),
+  claimQrCode: text("claim_qr_code"),
+  claimedAt: timestamp("claimed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueClaim: uniqueIndex("unique_challenge_prize_claim").on(table.challengeId, table.userId)
+  };
+});
+
+export const insertChallengePrizeClaimSchema = createInsertSchema(challengePrizeClaims).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ChallengePrizeClaim = typeof challengePrizeClaims.$inferSelect;
+export type InsertChallengePrizeClaim = z.infer<typeof insertChallengePrizeClaimSchema>;
 
 export type InventoryItem = typeof inventoryItems.$inferSelect;
 export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
