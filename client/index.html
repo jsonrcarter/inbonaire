@@ -28,6 +28,21 @@
 </head>
 <body>
   <div id="root"></div>
+  <script>
+    document.addEventListener('error', function(e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG' && !t.dataset.fallback) {
+        t.dataset.fallback = '1';
+        if (t.width > 0) t.style.width = t.width + 'px';
+        if (t.height > 0) t.style.height = t.height + 'px';
+        t.style.minWidth = '2rem';
+        t.style.minHeight = '2rem';
+        t.style.background = '#f1f5f9';
+        t.style.borderRadius = '8px';
+        t.removeAttribute('src');
+      }
+    }, true);
+  </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

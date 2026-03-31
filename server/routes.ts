@@ -6184,7 +6184,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/vibes/latest", async (req, res) => {
     try {
       const albums = await storage.listEventAlbums();
-      const activeAlbums = albums.filter((a: any) => a.status === 'active');
+      const activeAlbums = albums.filter((a: any) => a.status === 'LIVE' || a.status === 'active');
       if (activeAlbums.length === 0) return res.json(null);
       const latest = activeAlbums.sort((a: any, b: any) => 
         new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
@@ -11472,6 +11472,27 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching dashboard overview', error, req);
       res.status(500).json({ error: 'Failed to fetch dashboard data' });
+    }
+  });
+
+  app.get('/api/business-accounts', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      if (userRole === 'SUPERADMIN') {
+        const allBusinesses = await storage.getBusinesses();
+        const accounts = allBusinesses.map(b => ({ id: 0, userId: 0, businessId: b.id, business: b }));
+        return res.json(accounts);
+      }
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (businessAccount) {
+        const business = await storage.getBusiness(businessAccount.businessId);
+        return res.json([{ ...businessAccount, business }]);
+      }
+      res.json([]);
+    } catch (error) {
+      logRouteError('Error fetching business accounts', error, req);
+      res.status(500).json({ error: 'Failed to fetch business accounts' });
     }
   });
 
