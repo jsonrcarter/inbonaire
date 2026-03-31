@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -11981,12 +11981,58 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  async function ensureTradingConversation(senderId: number, recipientId: number, messageId: number) {
+    let [conv] = await db.select().from(conversations)
+      .where(or(
+        and(eq(conversations.user1Id, senderId), eq(conversations.user2Id, recipientId)),
+        and(eq(conversations.user1Id, recipientId), eq(conversations.user2Id, senderId))
+      ))
+      .limit(1);
+
+    if (!conv) {
+      [conv] = await db.insert(conversations).values({
+        user1Id: senderId,
+        user2Id: recipientId,
+        lastMessageId: messageId,
+        lastMessageAt: new Date(),
+        user1UnreadCount: 0,
+        user2UnreadCount: 1,
+      }).returning();
+    } else {
+      const unreadUpdate: any = { lastMessageId: messageId, lastMessageAt: new Date(), updatedAt: new Date() };
+      if (conv.user1Id === recipientId) {
+        unreadUpdate.user1UnreadCount = (conv.user1UnreadCount || 0) + 1;
+      } else {
+        unreadUpdate.user2UnreadCount = (conv.user2UnreadCount || 0) + 1;
+      }
+      await db.update(conversations).set(unreadUpdate).where(eq(conversations.id, conv.id));
+    }
+    return conv;
+  }
+
   // Trading API Routes - Connected to real database
+  async function enrichTradingItemsWithSeller(items: any[]) {
+    const sellerIds = [...new Set(items.map(i => i.userId))];
+    if (sellerIds.length === 0) return items;
+    const sellers = await db.select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      profilePicture: users.profilePicture,
+    }).from(users).where(inArray(users.id, sellerIds));
+    const sellerMap = new Map(sellers.map(s => [s.id, s]));
+    return items.map(item => ({
+      ...item,
+      seller: sellerMap.get(item.userId) || null,
+    }));
+  }
+
   app.get('/api/trading/items', authMiddleware, async (req, res) => {
     try {
       const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
       const items = await storage.getTradingItems(userId);
-      res.json(items);
+      const enriched = await enrichTradingItemsWithSeller(items);
+      res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching trading items', error, req);
       res.status(500).json({ error: 'Failed to fetch trading items' });
@@ -11997,7 +12043,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const items = await storage.getTradingItems(userId);
-      res.json(items);
+      const enriched = await enrichTradingItemsWithSeller(items);
+      res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching user trading items', error, req);
       res.status(500).json({ error: 'Failed to fetch trading items' });
@@ -12134,10 +12181,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       await storage.incrementTradingItemInterest(id);
 
       const buyer = await storage.getUser(buyerUserId);
-      const seller = await storage.getUser(item.userId);
       const buyerName = buyer?.displayName || buyer?.username || 'Someone';
 
       const priceText = item.isFree ? 'Free' : `$${Number(item.price || 0).toFixed(2)}`;
+      const listingImage = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
       const autoMessage = `Hi! I'm interested in your listing: "${item.title}" (${priceText}). Is it still available?`;
 
       const newMessage = await storage.createMessage({
@@ -12146,8 +12193,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
-        metadata: { tradingItemId: id, tradingItemTitle: item.title }
+        metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_INTEREST' }
       });
+
+      await ensureTradingConversation(buyerUserId, item.userId, newMessage.id);
 
       await storage.createUserNotification({
         userId: item.userId,
@@ -12159,13 +12208,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         isRead: false
       });
 
-      sendNotificationToUser(
+      sendNewMessageNotification(
         item.userId,
-        `${buyerName} is interested!`,
-        `Someone wants your listing: "${item.title}"`,
-        `/chat?userId=${buyerUserId}`,
-        '/images/icon-192x192.svg',
-        'messages'
+        buyerName,
+        autoMessage.substring(0, 100),
+        `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading interest push:', err));
 
       res.json({ success: true, conversationStarted: true, recipientId: item.userId });
@@ -12227,16 +12274,19 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const buyerName = buyer?.displayName || buyer?.username || 'A buyer';
       const priceText = `$${price.toFixed(2)}`;
+      const listingImage = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
       const autoMessage = `I've committed to buying "${item.title}" for ${priceText}. The funds are held in escrow. Let's arrange a meetup to complete the handoff!`;
 
-      await storage.createMessage({
+      const buyMsg = await storage.createMessage({
         senderId: buyerUserId,
         recipientId: item.userId,
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
-        metadata: { tradingItemId: id, tradingItemTitle: item.title, type: 'TRADING_BUY' }
+        metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_BUY' }
       });
+
+      await ensureTradingConversation(buyerUserId, item.userId, buyMsg.id);
 
       await storage.createUserNotification({
         userId: item.userId,
@@ -12248,13 +12298,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         isRead: false
       });
 
-      sendNotificationToUser(
+      sendNewMessageNotification(
         item.userId,
-        'Item Reserved!',
-        `${buyerName} committed to buy "${item.title}" for ${priceText}`,
-        `/chat?userId=${buyerUserId}`,
-        '/images/icon-192x192.svg',
-        'messages'
+        buyerName,
+        autoMessage.substring(0, 100),
+        `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading purchase push:', err));
 
       res.json({ success: true, holdId: hold.id, status: 'RESERVED' });
@@ -12294,7 +12342,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         const price = parseFloat(item.price || '0');
         
         if (item.escrowHoldId) {
-          await storage.deductWalletHold(item.escrowHoldId);
+          const hold = await storage.getWalletHold(item.escrowHoldId);
+          if (hold && hold.status === 'ACTIVE') {
+            const buyerUser = await storage.getUser(hold.userId);
+            const buyerBalance = parseFloat(buyerUser?.walletBalance || '0');
+            const newBuyerBalance = buyerBalance - parseFloat(hold.amount);
+            await storage.updateUser(hold.userId, { walletBalance: newBuyerBalance.toFixed(2) } as any);
+            await db.update(walletHolds).set({ status: 'APPLIED', releasedAt: new Date() }).where(eq(walletHolds.id, item.escrowHoldId));
+
+            await storage.createWalletTransaction({
+              userId: hold.userId,
+              type: 'DEBIT',
+              amount: hold.amount,
+              balanceBefore: buyerBalance.toFixed(2),
+              balanceAfter: newBuyerBalance.toFixed(2),
+              description: `Purchase: "${item.title}"`,
+              holdId: item.escrowHoldId
+            });
+          }
 
           const seller = await storage.getUser(item.userId);
           const sellerBalance = parseFloat(seller?.walletBalance || '0');
@@ -12377,8 +12442,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (!item) return res.status(404).json({ error: 'Trading item not found' });
       if (item.status !== 'RESERVED') return res.status(400).json({ error: 'Item is not reserved' });
-      if (item.buyerId !== userId && item.userId !== userId) {
+
+      const isBuyerCancel = item.buyerId === userId;
+      const isSellerCancel = item.userId === userId;
+      if (!isBuyerCancel && !isSellerCancel) {
         return res.status(403).json({ error: 'Not authorized' });
+      }
+      if ((item.buyerConfirmed || item.sellerConfirmed) && !isBuyerCancel) {
+        return res.status(400).json({ error: 'Cannot cancel after a confirmation has been made. Contact support for disputes.' });
       }
 
       if (item.escrowHoldId) {
@@ -19797,6 +19868,59 @@ The image must be print-ready and commercially polished. Do not include any spel
   setInterval(runGiftExpirationJob, 10 * 60 * 1000); // Run every 10 minutes
 
   console.log('[Gift Expiration Job] Background scheduler started');
+
+  const runTradingEscrowExpiry = async () => {
+    try {
+      const expiredHolds = await db.select().from(walletHolds)
+        .where(and(
+          eq(walletHolds.status, 'ACTIVE'),
+          lt(walletHolds.expiresAt, new Date()),
+          sql`${walletHolds.tradingItemId} IS NOT NULL`
+        ));
+
+      for (const hold of expiredHolds) {
+        try {
+          await storage.releaseWalletHold(hold.id);
+
+          if (hold.tradingItemId) {
+            const item = await storage.getTradingItem(hold.tradingItemId);
+            if (item && item.status === 'RESERVED') {
+              await storage.updateTradingItem(hold.tradingItemId, {
+                status: 'ACTIVE',
+                buyerId: null as any,
+                escrowHoldId: null as any,
+                buyerConfirmed: false,
+                sellerConfirmed: false
+              });
+
+              const notifyUsers = [item.userId];
+              if (item.buyerId) notifyUsers.push(item.buyerId);
+              for (const uid of notifyUsers) {
+                await storage.createUserNotification({
+                  userId: uid,
+                  senderName: 'inBonaire',
+                  type: 'alert',
+                  details: `Escrow expired for "${item.title}". The item is back on the marketplace.`,
+                  icon: 'alert',
+                  deepLink: '/trading',
+                  isRead: false
+                });
+                sendNotificationToUser(uid, 'Escrow Expired', `The 7-day escrow for "${item.title}" has expired. Funds released.`, '/trading').catch(() => {});
+              }
+              logger.info(`[TradingEscrow] Expired hold ${hold.id} for item ${hold.tradingItemId}`);
+            }
+          }
+        } catch (err) {
+          logger.error(`[TradingEscrow] Error processing expired hold ${hold.id}:`, err);
+        }
+      }
+    } catch (error) {
+      logger.error('[TradingEscrow] Error in escrow expiry job:', error);
+    }
+  };
+  setTimeout(runTradingEscrowExpiry, 15000);
+  setInterval(runTradingEscrowExpiry, 30 * 60 * 1000);
+  console.log('[TradingEscrow] Escrow expiry scheduler started — runs every 30 minutes');
 
   // ===== VACATION AUTO-REACTIVATION JOB =====
   const runVacationAutoReactivation = async () => {

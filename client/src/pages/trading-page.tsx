@@ -57,9 +57,15 @@ const CONDITION_COLORS: Record<string, string> = {
   POOR: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
 };
 
-function TradingItemCard({ item, onClick }: { item: TradingItem; onClick: () => void }) {
+function TradingItemCard({ item, onClick, currentUserId }: { item: any; onClick: () => void; currentUserId?: number }) {
   const mainImage = item.images && item.images.length > 0 ? item.images[0] : null;
   const conditionLabel = CONDITIONS.find(c => c.value === item.condition)?.label || item.condition;
+  const sellerName = item.seller?.displayName || item.seller?.username || null;
+
+  const needsMyConfirmation = item.status === 'RESERVED' && currentUserId && (
+    (item.buyerId === currentUserId && !item.buyerConfirmed) ||
+    (item.userId === currentUserId && !item.sellerConfirmed)
+  );
 
   return (
     <Card
@@ -82,9 +88,14 @@ function TradingItemCard({ item, onClick }: { item: TradingItem; onClick: () => 
             <Badge className="bg-red-600 text-white text-lg px-4 py-1">SOLD</Badge>
           </div>
         )}
-        {item.status === "RESERVED" && (
+        {item.status === "RESERVED" && !needsMyConfirmation && (
           <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
             <Badge className="bg-yellow-600 text-white text-lg px-4 py-1">RESERVED</Badge>
+          </div>
+        )}
+        {needsMyConfirmation && (
+          <div className="absolute inset-0 bg-orange-500/30 flex items-center justify-center">
+            <Badge className="bg-orange-600 text-white text-sm px-3 py-1 animate-pulse">Awaiting Your Confirmation</Badge>
           </div>
         )}
       </div>
@@ -105,6 +116,16 @@ function TradingItemCard({ item, onClick }: { item: TradingItem; onClick: () => 
             </Badge>
           )}
         </div>
+        {sellerName && (
+          <div className="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground">
+            {item.seller?.profilePicture ? (
+              <img src={item.seller.profilePicture} alt="" className="w-4 h-4 rounded-full object-cover" />
+            ) : (
+              <User className="w-3.5 h-3.5" />
+            )}
+            <span className="line-clamp-1">{sellerName}</span>
+          </div>
+        )}
         <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{item.viewCount || 0}</span>
           <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{item.interestedParties || 0}</span>
@@ -190,11 +211,14 @@ function HandoffStatus({ item, userId, onConfirm, onCancel, confirmPending, canc
       {myConfirmed && !otherConfirmed && (
         <p className="text-xs text-center text-muted-foreground">Waiting for the other party to confirm...</p>
       )}
-      {(isBuyer || isSeller) && (
+      {(isBuyer || (isSeller && !item.buyerConfirmed && !item.sellerConfirmed)) && (
         <Button variant="outline" size="sm" className="w-full text-red-600 hover:text-red-700" onClick={onCancel} disabled={cancelPending}>
           {cancelPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
           Cancel Purchase
         </Button>
+      )}
+      {isSeller && (item.buyerConfirmed || item.sellerConfirmed) && !myConfirmed && (
+        <p className="text-xs text-center text-muted-foreground">Contact support if you need to dispute this transaction.</p>
       )}
     </div>
   );
@@ -976,7 +1000,7 @@ export default function TradingPage() {
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-12">
               {filteredItems.map(item => (
-                <TradingItemCard key={item.id} item={item} onClick={() => handleItemClick(item)} />
+                <TradingItemCard key={item.id} item={item} onClick={() => handleItemClick(item)} currentUserId={user?.id} />
               ))}
             </div>
           )}
