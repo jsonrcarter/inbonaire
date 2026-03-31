@@ -147,6 +147,36 @@ export function NotificationSettings() {
             </div>
 
             <div className="pt-2 border-t">
+              <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">{t('notifications.deliveryChannels', 'Delivery Channels')}</p>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Bell className="h-4 w-4 text-muted-foreground" />
+                    <Label htmlFor="pushEnabled" className="text-sm font-medium">{t('notifications.pushEnabled', 'Push Notifications')}</Label>
+                  </div>
+                  <Switch 
+                    id="pushEnabled" 
+                    checked={preferences.pushEnabled ?? true} 
+                    onCheckedChange={(checked) => updatePreferences({ pushEnabled: checked })} 
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
+                    <Label htmlFor="emailEnabled" className="text-sm font-medium">{t('notifications.emailEnabled', 'Email Notifications')}</Label>
+                  </div>
+                  <Switch 
+                    id="emailEnabled" 
+                    checked={preferences.emailEnabled ?? true} 
+                    onCheckedChange={(checked) => updatePreferences({ emailEnabled: checked })} 
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t">
               <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">{t('notifications.communication', 'Communication')}</p>
 
               <div className="space-y-4">
