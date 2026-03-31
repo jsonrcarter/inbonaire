@@ -4599,7 +4599,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
       }
 
-      const updateData: Partial<InsertPromoCode> = { ...parsed.data } as any;
+      const updateData: Record<string, unknown> = { ...parsed.data };
       if (parsed.data.validUntil) {
         updateData.validUntil = new Date(parsed.data.validUntil);
       }
