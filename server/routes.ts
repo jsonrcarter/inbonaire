@@ -12242,8 +12242,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       const price = parseFloat(item.price || '0');
       if (price <= 0) return res.status(400).json({ error: 'Item has no valid price' });
 
+      const ESCROW_HOLD_DAYS = 7;
       const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
+      expiresAt.setDate(expiresAt.getDate() + ESCROW_HOLD_DAYS);
 
       const result = await db.transaction(async (tx) => {
         const [freshItem] = await tx.select().from(tradingItems).where(eq(tradingItems.id, id)).for('update');
@@ -12328,7 +12329,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading purchase push:', err));
 
-      res.json({ success: true, holdId: result.holdId, status: 'RESERVED' });
+      res.json({ success: true, holdId: result.holdId, status: 'RESERVED', sellerId: item.userId });
     } catch (error: unknown) {
       if (error instanceof Error) {
         if (error.message === 'ITEM_NOT_AVAILABLE') return res.status(409).json({ error: 'Item was already reserved by another buyer' });

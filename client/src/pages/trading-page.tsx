@@ -739,11 +739,14 @@ export default function TradingPage() {
       const res = await apiRequest("POST", `/api/trading/items/${id}/buy`);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: { sellerId?: number }) => {
       toast({ title: "Purchase confirmed! Funds held in escrow.", description: "Arrange a meetup with the seller and confirm the handoff." });
       queryClient.invalidateQueries({ queryKey: ["/api/trading/items"] });
       queryClient.invalidateQueries({ queryKey: ["/api/trading/items/mine"] });
       setDetailOpen(false);
+      if (data?.sellerId) {
+        navigate(`/chat?userId=${data.sellerId}`);
+      }
     },
     onError: (err: Error) => {
       toast({ title: "Purchase failed", description: err.message, variant: "destructive" });
