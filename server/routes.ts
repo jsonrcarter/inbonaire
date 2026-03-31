@@ -19940,11 +19940,29 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       for (const hold of expiredHolds) {
         try {
-          await storage.releaseWalletHold(hold.id);
-
           if (hold.tradingItemId) {
             const item = await storage.getTradingItem(hold.tradingItemId);
             if (item && item.status === 'RESERVED') {
+              if (item.buyerConfirmed || item.sellerConfirmed) {
+                logger.info(`[TradingEscrow] Hold ${hold.id} expired but item ${hold.tradingItemId} has partial confirmation (buyer: ${item.buyerConfirmed}, seller: ${item.sellerConfirmed}) — keeping in escrow for admin review`);
+                const notifyUsers = [item.userId];
+                if (item.buyerId) notifyUsers.push(item.buyerId);
+                for (const uid of notifyUsers) {
+                  await storage.createUserNotification({
+                    userId: uid,
+                    senderName: 'inBonaire',
+                    type: 'alert',
+                    details: `Escrow for "${item.title}" has expired but one party confirmed. Funds remain held for admin review. Please contact support.`,
+                    icon: 'alert',
+                    deepLink: '/trading',
+                    isRead: false
+                  });
+                }
+                continue;
+              }
+
+              await storage.releaseWalletHold(hold.id);
+
               await db.update(tradingItems).set({
                 status: 'ACTIVE',
                 buyerId: null,
@@ -19961,15 +19979,19 @@ The image must be print-ready and commercially polished. Do not include any spel
                   userId: uid,
                   senderName: 'inBonaire',
                   type: 'alert',
-                  details: `Escrow expired for "${item.title}". The item is back on the marketplace.`,
+                  details: `Escrow expired for "${item.title}". No confirmations were made — the item is back on the marketplace.`,
                   icon: 'alert',
                   deepLink: '/trading',
                   isRead: false
                 });
                 sendNotificationToUser(uid, 'Escrow Expired', `The 7-day escrow for "${item.title}" has expired. Funds released.`, '/trading').catch(() => {});
               }
-              logger.info(`[TradingEscrow] Expired hold ${hold.id} for item ${hold.tradingItemId}`);
+              logger.info(`[TradingEscrow] Expired hold ${hold.id} for item ${hold.tradingItemId} — no confirmations, released`);
+            } else {
+              await storage.releaseWalletHold(hold.id);
             }
+          } else {
+            await storage.releaseWalletHold(hold.id);
           }
         } catch (err) {
           logger.error(`[TradingEscrow] Error processing expired hold ${hold.id}:`, err);
