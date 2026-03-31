@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2, Key } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2, Key, UserPlus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -296,6 +296,12 @@ export default function OrdersPage() {
       return res.json();
     },
     enabled: !!user,
+  });
+
+  const { data: myWaitlistEntries = [], isLoading: loadingWaitlist, isError: waitlistError, refetch: refetchWaitlist } = useQuery<any[]>({
+    queryKey: ['/api/dine-in-waitlist/my'],
+    enabled: !!user,
+    refetchInterval: 30000,
   });
 
   // Fetch open tabs from API - moved here to follow hooks rules
@@ -816,6 +822,15 @@ export default function OrdersPage() {
                 </Badge>
               )}
             </TabsTrigger>
+            <TabsTrigger value="waitlist" className="flex items-center gap-1 py-3 text-xs shrink-0">
+              <UserPlus className="h-4 w-4" />
+              <span>{t('orders.waitlist', 'Waitlist')}</span>
+              {myWaitlistEntries.length > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  {myWaitlistEntries.length}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="rentals" className="flex items-center gap-1 py-3 text-xs shrink-0">
               <Key className="h-4 w-4" />
               <span>{t('orders.rentals', 'Rentals')}</span>
@@ -931,6 +946,102 @@ export default function OrdersPage() {
                     </CardContent>
                   </Card>
                 ))}
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="waitlist">
+            {waitlistError ? (
+              <LoadingFallback
+                type="error"
+                title="Unable to load waitlist"
+                description="Please check your connection and try again."
+                onRetry={() => refetchWaitlist()}
+              />
+            ) : loadingWaitlist ? (
+              <div className="space-y-4">
+                {[1, 2].map((i) => (
+                  <Card key={i} className="animate-pulse">
+                    <CardContent className="p-4">
+                      <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
+                      <div className="h-3 bg-muted rounded w-1/2"></div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : myWaitlistEntries.length === 0 ? (
+              <Card>
+                <CardContent className="text-center py-12">
+                  <UserPlus className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                  <p className="text-muted-foreground">{t('orders.noWaitlistEntries', 'Not on any waitlists')}</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {t('orders.waitlistDesc', 'When a restaurant is full, you can join their waitlist to be notified when a table opens up')}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {myWaitlistEntries.map((entry: any) => {
+                  const waitMinutes = Math.round((Date.now() - new Date(entry.created_at).getTime()) / 60000);
+                  const estimatedWait = (entry.position || 1) * 15;
+                  return (
+                    <Card key={entry.id} className="overflow-hidden border-l-4 border-l-amber-400">
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <h3 className="font-semibold">{entry.business_name || `Restaurant`}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              {t('orders.joinedWaitlist', 'Joined')} {waitMinutes < 1 ? 'just now' : `${waitMinutes} min ago`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={entry.status === 'NOTIFIED' ? 'default' : 'secondary'} className={entry.status === 'NOTIFIED' ? 'bg-green-500 animate-pulse' : ''}>
+                              {entry.status === 'NOTIFIED' ? 'Table Ready!' : `#${entry.position || '—'} in line`}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-sm mb-3">
+                          <div className="flex items-center gap-1">
+                            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>{entry.party_size} {entry.party_size === 1 ? 'guest' : 'guests'}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>~{Math.max(0, estimatedWait - waitMinutes)} min remaining</span>
+                          </div>
+                        </div>
+
+                        {entry.status === 'NOTIFIED' && (
+                          <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg mb-3">
+                            <p className="text-sm text-green-700 dark:text-green-400 font-medium flex items-center gap-2">
+                              <CheckCircle className="h-4 w-4" />
+                              {t('orders.tableReady', 'Your table is ready! Head to the restaurant.')}
+                            </p>
+                          </div>
+                        )}
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full text-red-500 hover:text-red-700 hover:bg-red-50"
+                          onClick={async () => {
+                            try {
+                              await apiRequest('DELETE', `/api/dine-in-waitlist/my/${entry.id}`);
+                              queryClient.invalidateQueries({ queryKey: ['/api/dine-in-waitlist/my'] });
+                              toast({ title: t('orders.leftWaitlist', 'Left the waitlist') });
+                            } catch {
+                              toast({ title: t('common.error', 'Error'), description: t('orders.couldNotLeaveWaitlist', 'Could not leave waitlist'), variant: 'destructive' });
+                            }
+                          }}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          {t('orders.leaveWaitlist', 'Leave Waitlist')}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </TabsContent>

@@ -151,6 +151,7 @@ interface RestaurantLayoutProps {
   galleryPhotos?: GalleryPhoto[];
   deals?: Deal[];
   onReserveTable?: () => void;
+  onJoinWaitlist?: () => void;
   onStartTab?: () => void;
   onOrderItem?: (item: MenuItem, quantity: number) => void;
   isOwner?: boolean;
@@ -226,6 +227,7 @@ export function RestaurantLayout({
   galleryPhotos = [],
   deals = [],
   onReserveTable,
+  onJoinWaitlist,
   onStartTab,
   onOrderItem,
   isOwner = false,
@@ -784,6 +786,16 @@ export function RestaurantLayout({
           >
             <Calendar className="h-4 w-4" />
             {t('businessProfile.makeReservation', 'Reserve Table')}
+          </Button>
+        )}
+        {onJoinWaitlist && (
+          <Button 
+            onClick={onJoinWaitlist}
+            variant="outline"
+            className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+          >
+            <Clock className="h-4 w-4" />
+            {t('businessProfile.joinWaitlist', 'Join Waitlist')}
           </Button>
         )}
         {(business as any).tabsEnabled && onStartTab && (

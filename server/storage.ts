@@ -742,6 +742,7 @@ export interface IStorage {
   
   // Dine-in waitlist methods
   getDineInWaitlist(businessId: number): Promise<any[]>;
+  getWaitlistByUser(userId: number): Promise<any[]>;
   addToWaitlist(entry: any): Promise<any>;
   updateWaitlistEntry(id: number, data: any): Promise<any>;
   removeFromWaitlist(id: number): Promise<void>;
@@ -9304,6 +9305,17 @@ export class DatabaseStorage {
     return result.rows || [];
   }
 
+  async getWaitlistByUser(userId: number): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT w.*, b.name as business_name 
+      FROM dine_in_waitlist w
+      LEFT JOIN businesses b ON b.id = w.business_id
+      WHERE w.user_id = ${userId} AND w.status IN ('WAITING', 'NOTIFIED')
+      ORDER BY w.created_at DESC
+    `);
+    return result.rows || [];
+  }
+
   async addToWaitlist(entry: any): Promise<any> {
     const positionResult = await db.execute(sql`
       SELECT COALESCE(MAX(position), 0) + 1 as next_position 
@@ -9314,7 +9326,7 @@ export class DatabaseStorage {
     
     const result = await db.execute(sql`
       INSERT INTO dine_in_waitlist (business_id, user_id, customer_name, customer_phone, customer_email, party_size, preferred_date, preferred_time_slot, notes, status, position, created_at)
-      VALUES (${entry.businessId}, ${entry.userId || null}, ${entry.customerName}, ${entry.customerPhone}, ${entry.customerEmail || null}, ${entry.partySize || 2}, ${entry.preferredDate}, ${entry.preferredTimeSlot || null}, ${entry.notes || null}, 'WAITING', ${nextPosition}, NOW())
+      VALUES (${entry.businessId}, ${entry.userId || null}, ${entry.customerName}, ${entry.customerPhone || null}, ${entry.customerEmail || null}, ${entry.partySize || 2}, ${entry.preferredDate}, ${entry.preferredTimeSlot || null}, ${entry.notes || null}, 'WAITING', ${nextPosition}, NOW())
       RETURNING *
     `);
     return result.rows?.[0];

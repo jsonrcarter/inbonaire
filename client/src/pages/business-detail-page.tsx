@@ -15,6 +15,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { ServiceAppointment } from "@/components/service-appointment";
 import { TableReservation } from "@/components/table-reservation";
+import { JoinWaitlist } from "@/components/join-waitlist";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -66,6 +67,7 @@ export default function BusinessDetailPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [isWaitlistOpen, setIsWaitlistOpen] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const { lastMessage } = useWebSocket();
   const { setCurrentBusiness, setPoolPaymentActive } = useCartStore();
@@ -303,11 +305,21 @@ export default function BusinessDetailPage() {
       const res = await fetch(`/api/businesses/${id}/deals`);
       if (!res.ok) return [];
       const deals = await res.json();
-      // Only return active, paid deals
       return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
     },
     enabled: !!id
   });
+
+  const { data: floorPlanTables = [] } = useQuery<any[]>({
+    queryKey: ['/api/floor-plan/tables', id],
+    queryFn: async () => {
+      const res = await fetch(`/api/floor-plan/tables/${id}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id && business?.businessType === 'RESTAURANT',
+  });
+  const allTablesOccupied = floorPlanTables.length > 0 && floorPlanTables.every((t: any) => t.status !== 'available');
 
   // Listen for menu updates via WebSocket
   useEffect(() => {
@@ -504,6 +516,7 @@ export default function BusinessDetailPage() {
               discount: deal.discount
             }))}
             onReserveTable={() => setIsBookingOpen(true)}
+            onJoinWaitlist={allTablesOccupied ? () => setIsWaitlistOpen(true) : undefined}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
             onOrderItem={(item, quantity) => {
               toast({
@@ -726,6 +739,15 @@ export default function BusinessDetailPage() {
         </div>
       )}
 
+      {business?.businessType === 'RESTAURANT' && (
+        <JoinWaitlist
+          businessId={parseInt(id || '0')}
+          businessName={business?.name || ''}
+          isOpen={isWaitlistOpen}
+          onClose={() => setIsWaitlistOpen(false)}
+        />
+      )}
+
       {business?.businessType === 'SERVICE' ? (
         <ServiceAppointment
           businessId={parseInt(id || '0')}
@@ -740,6 +762,7 @@ export default function BusinessDetailPage() {
           businessName={business?.name || ''}
           isOpen={isBookingOpen}
           onClose={() => setIsBookingOpen(false)}
+          onJoinWaitlist={() => setIsWaitlistOpen(true)}
         />
       ) : (
         <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>

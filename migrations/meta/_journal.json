@@ -64,6 +64,13 @@
       "when": 1775152000000,
       "tag": "0008_challenge_prize_fulfillment",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1775145600000,
+      "tag": "0009_waitlist_phone_optional",
+      "breakpoints": true
     }
   ]
 }

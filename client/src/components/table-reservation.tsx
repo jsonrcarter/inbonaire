@@ -66,6 +66,7 @@ interface TableReservationProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: (reservation: ReservationDetails) => void;
+  onJoinWaitlist?: () => void;
   maxPartySize?: number;
   openingTime?: string;
   closingTime?: string;
@@ -105,6 +106,7 @@ export function TableReservation({
   isOpen,
   onClose,
   onSuccess,
+  onJoinWaitlist,
   maxPartySize = 20,
   openingTime = "11:00",
   closingTime = "22:00",
@@ -502,6 +504,20 @@ export function TableReservation({
               {isLoadingSlots ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : (timeSlots.length === 0 || !timeSlots.some(s => s.available)) ? (
+                <div className="text-center py-6 space-y-3">
+                  <div className="w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mx-auto">
+                    <Clock className="h-8 w-8 text-amber-600" />
+                  </div>
+                  <p className="font-medium">No tables available for this date</p>
+                  <p className="text-sm text-muted-foreground">All time slots are fully booked. Join the waitlist to be notified when a spot opens up.</p>
+                  {onJoinWaitlist && (
+                    <Button onClick={() => { onClose(); onJoinWaitlist(); }} className="bg-amber-600 hover:bg-amber-700">
+                      <Users className="h-4 w-4 mr-2" />
+                      Join Waitlist
+                    </Button>
+                  )}
                 </div>
               ) : mealPeriods.map(period => {
                 const slots = getTimeSlotsForPeriod(period.startHour, period.endHour);

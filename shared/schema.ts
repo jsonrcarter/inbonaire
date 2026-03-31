@@ -1048,7 +1048,7 @@ export const dineInWaitlist = pgTable("dine_in_waitlist", {
   businessId: integer("business_id").notNull(),
   userId: integer("user_id"),
   customerName: text("customer_name").notNull(),
-  customerPhone: text("customer_phone").notNull(),
+  customerPhone: text("customer_phone"),
   customerEmail: text("customer_email"),
   partySize: integer("party_size").notNull().default(2),
   preferredDate: timestamp("preferred_date").notNull(),

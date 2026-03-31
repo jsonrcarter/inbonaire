@@ -9569,16 +9569,36 @@ The image must be print-ready and commercially polished. Do not include any spel
   // DINE-IN WAITLIST API ROUTES
   // =====================================================
 
-  // Get waitlist for a business
+  // Get waitlist for a business (staff only — contains PII)
   app.get("/api/business/:businessId/waitlist", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized" });
+      }
       const waitlist = await storage.getDineInWaitlist(businessId);
       res.json(waitlist);
     } catch (error) {
       logRouteError('Error fetching waitlist', error, req);
       res.status(500).json({ message: "Failed to fetch waitlist" });
+    }
+  });
+
+  // Public queue summary (no PII, consumer-safe)
+  app.get("/api/business/:businessId/waitlist/summary", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const waitlist = await storage.getDineInWaitlist(businessId);
+      const waiting = waitlist.filter((e: any) => e.status === 'WAITING');
+      res.json({ count: waiting.length, estimatedWaitMinutes: waiting.length * 15 });
+    } catch (error) {
+      logRouteError('Error fetching waitlist summary', error, req);
+      res.status(500).json({ message: "Failed to fetch waitlist summary" });
     }
   });
 
@@ -9603,12 +9623,31 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Update waitlist entry (mark as notified, seated, etc.)
+  // Update waitlist entry (mark as notified, seated, etc.) — staff only
   app.patch("/api/business/:businessId/waitlist/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
+      const businessId = parseInt(req.params.businessId);
       const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-      const updated = await storage.updateWaitlistEntry(id, req.body);
+      if (isNaN(id) || isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      const waitlist = await storage.getDineInWaitlist(businessId);
+      const entry = waitlist.find((e: any) => e.id === id);
+      if (!entry) return res.status(404).json({ message: "Waitlist entry not found for this business" });
+      const updateData = { ...req.body };
+      if (updateData.status === 'SEATED' && updateData.tableId) {
+        const table = await storage.getFloorPlanTable(updateData.tableId);
+        if (!table || table.businessId !== businessId) {
+          return res.status(400).json({ message: "Table does not belong to this business" });
+        }
+        await storage.updateFloorPlanTableStatus(updateData.tableId, 'occupied');
+        delete updateData.tableId;
+      }
+      const updated = await storage.updateWaitlistEntry(id, updateData);
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating waitlist entry', error, req);
@@ -9616,16 +9655,55 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Remove from waitlist
+  // Remove from waitlist — staff only
   app.delete("/api/business/:businessId/waitlist/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
+      const businessId = parseInt(req.params.businessId);
       const id = parseInt(req.params.id);
-      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      if (isNaN(id) || isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      const waitlist = await storage.getDineInWaitlist(businessId);
+      const entry = waitlist.find((e: any) => e.id === id);
+      if (!entry) return res.status(404).json({ message: "Waitlist entry not found for this business" });
       await storage.removeFromWaitlist(id);
       res.status(204).send();
     } catch (error) {
       logRouteError('Error removing from waitlist', error, req);
       res.status(500).json({ message: "Failed to remove from waitlist" });
+    }
+  });
+
+  // Get consumer's own dine-in waitlist entries
+  app.get("/api/dine-in-waitlist/my", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
+    try {
+      const entries = await storage.getWaitlistByUser(req.user!.id);
+      res.json(entries);
+    } catch (error) {
+      logRouteError('Error fetching user dine-in waitlist', error, req);
+      res.status(500).json({ message: "Failed to fetch waitlist entries" });
+    }
+  });
+
+  // Consumer leave waitlist (ownership-verified)
+  app.delete("/api/dine-in-waitlist/my/:entryId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
+    try {
+      const entryId = parseInt(req.params.entryId);
+      if (isNaN(entryId)) return res.status(400).json({ message: "Invalid entry ID" });
+      const entries = await storage.getWaitlistByUser(req.user!.id);
+      const owned = entries.find((e: any) => e.id === entryId);
+      if (!owned) return res.status(404).json({ message: "Waitlist entry not found" });
+      await storage.removeFromWaitlist(entryId);
+      res.status(204).send();
+    } catch (error) {
+      logRouteError('Error consumer leaving waitlist', error, req);
+      res.status(500).json({ message: "Failed to leave waitlist" });
     }
   });
 

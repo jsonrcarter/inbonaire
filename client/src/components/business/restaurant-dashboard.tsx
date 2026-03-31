@@ -93,6 +93,7 @@ import {
 import { Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { WaitlistManagement } from "@/components/business/waitlist-management";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -418,6 +419,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <ClipboardList className="h-4 w-4" />
               Reservations
             </TabsTrigger>
+            <TabsTrigger value="waitlist" className="flex items-center gap-2">
+              <Clock className="h-4 w-4" />
+              Waitlist
+            </TabsTrigger>
             <TabsTrigger value="quicksell" className="flex items-center gap-2">
               <ShoppingBag className="h-4 w-4" />
               Quick Sell
@@ -694,6 +699,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="waitlist">
+          {business?.id && <WaitlistManagement businessId={business.id} />}
         </TabsContent>
 
         <TabsContent value="floorplan">

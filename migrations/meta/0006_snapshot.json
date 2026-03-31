@@ -3502,7 +3502,7 @@
           "name": "customer_phone",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "customer_email": {
           "name": "customer_email",
