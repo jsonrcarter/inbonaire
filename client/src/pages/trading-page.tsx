@@ -30,7 +30,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import {
   Search, Plus, Eye, Heart, ChevronLeft, Package, Tag, DollarSign,
-  ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2
+  ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2,
+  Wallet, CheckCircle2, MessageCircle, User, XCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LoadingFallback from "@/components/loading-fallback";
@@ -113,28 +114,130 @@ function TradingItemCard({ item, onClick }: { item: TradingItem; onClick: () => 
   );
 }
 
+function SellerInfo({ itemId }: { itemId: number }) {
+  const { data: seller } = useQuery<{ id: number; username: string; displayName: string | null; profilePicture: string | null; createdAt: string }>({
+    queryKey: ['/api/trading/items', itemId, 'seller'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/trading/items/${itemId}/seller`);
+      return res.json();
+    },
+  });
+
+  if (!seller) return null;
+
+  const memberSince = seller.createdAt ? new Date(seller.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
+
+  return (
+    <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+      <div className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center flex-shrink-0">
+        {seller.profilePicture ? (
+          <img src={seller.profilePicture} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <User className="w-5 h-5 text-muted-foreground" />
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-medium text-sm truncate">{seller.displayName || seller.username}</p>
+        {memberSince && <p className="text-xs text-muted-foreground">Member since {memberSince}</p>}
+      </div>
+    </div>
+  );
+}
+
+function HandoffStatus({ item, userId, onConfirm, onCancel, confirmPending, cancelPending }: {
+  item: TradingItem;
+  userId: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+  confirmPending: boolean;
+  cancelPending: boolean;
+}) {
+  const isBuyer = item.buyerId === userId;
+  const isSeller = item.userId === userId;
+  const myConfirmed = isBuyer ? item.buyerConfirmed : item.sellerConfirmed;
+  const otherConfirmed = isBuyer ? item.sellerConfirmed : item.buyerConfirmed;
+
+  return (
+    <div className="space-y-3 p-3 border rounded-lg bg-yellow-50/50 dark:bg-yellow-900/10">
+      <div className="flex items-center gap-2">
+        <CheckCircle2 className="w-5 h-5 text-yellow-600" />
+        <h4 className="font-semibold text-sm">Handoff Confirmation</h4>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Both buyer and seller must confirm they've met and completed the handoff. Once both confirm, the payment is released to the seller.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className={cn("p-2 rounded-md text-center text-xs font-medium border",
+          item.buyerConfirmed ? "bg-green-100 border-green-300 text-green-800 dark:bg-green-900/30 dark:border-green-700 dark:text-green-400" : "bg-muted border-muted-foreground/20"
+        )}>
+          {item.buyerConfirmed ? <CheckCircle2 className="w-4 h-4 mx-auto mb-1 text-green-600" /> : <XCircle className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />}
+          Buyer {item.buyerConfirmed ? "Confirmed" : "Pending"}
+        </div>
+        <div className={cn("p-2 rounded-md text-center text-xs font-medium border",
+          item.sellerConfirmed ? "bg-green-100 border-green-300 text-green-800 dark:bg-green-900/30 dark:border-green-700 dark:text-green-400" : "bg-muted border-muted-foreground/20"
+        )}>
+          {item.sellerConfirmed ? <CheckCircle2 className="w-4 h-4 mx-auto mb-1 text-green-600" /> : <XCircle className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />}
+          Seller {item.sellerConfirmed ? "Confirmed" : "Pending"}
+        </div>
+      </div>
+      {(isBuyer || isSeller) && !myConfirmed && (
+        <Button className="w-full bg-green-600 hover:bg-green-700" onClick={onConfirm} disabled={confirmPending}>
+          {confirmPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          <CheckCircle2 className="w-4 h-4 mr-2" />
+          Confirm Handoff
+        </Button>
+      )}
+      {myConfirmed && !otherConfirmed && (
+        <p className="text-xs text-center text-muted-foreground">Waiting for the other party to confirm...</p>
+      )}
+      {(isBuyer || isSeller) && (
+        <Button variant="outline" size="sm" className="w-full text-red-600 hover:text-red-700" onClick={onCancel} disabled={cancelPending}>
+          {cancelPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          Cancel Purchase
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ListingDetailDialog({
   item,
   open,
   onOpenChange,
   onInterest,
+  onBuyNow,
   onMarkSold,
   onEdit,
   onDelete,
+  onConfirmHandoff,
+  onCancelPurchase,
+  onChat,
   isOwner,
   isLoggedIn,
+  userId,
   interestPending,
+  buyPending,
+  confirmPending,
+  cancelPending,
 }: {
   item: TradingItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInterest: () => void;
+  onBuyNow: () => void;
   onMarkSold: (status: string) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onConfirmHandoff: () => void;
+  onCancelPurchase: () => void;
+  onChat: (sellerId: number) => void;
   isOwner: boolean;
   isLoggedIn: boolean;
+  userId: number | undefined;
   interestPending: boolean;
+  buyPending: boolean;
+  confirmPending: boolean;
+  cancelPending: boolean;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
 
@@ -146,6 +249,10 @@ function ListingDetailDialog({
 
   const images = item.images && item.images.length > 0 ? item.images : [];
   const conditionLabel = CONDITIONS.find(c => c.value === item.condition)?.label || item.condition;
+  const isBuyerOrSeller = userId && (item.buyerId === userId || item.userId === userId);
+  const isReservedForMe = item.status === 'RESERVED' && item.buyerId === userId;
+  const price = Number(item.price || 0);
+  const canBuy = !item.isFree && price > 0 && item.status === 'ACTIVE' && !isOwner && isLoggedIn;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -188,7 +295,7 @@ function ListingDetailDialog({
               <span className="text-xl font-bold text-green-600">Free</span>
             ) : (
               <span className="text-xl font-bold text-primary">
-                ${Number(item.price || 0).toFixed(2)}
+                ${price.toFixed(2)}
                 {item.isNegotiable && <span className="text-sm text-muted-foreground font-normal ml-2">Negotiable</span>}
               </span>
             )}
@@ -214,6 +321,19 @@ function ListingDetailDialog({
           {item.status === "SOLD" && (
             <Badge className="bg-red-600 text-white">Sold / Traded</Badge>
           )}
+
+          {!isOwner && <SellerInfo itemId={item.id} />}
+
+          {item.status === 'RESERVED' && isBuyerOrSeller && userId && (
+            <HandoffStatus
+              item={item}
+              userId={userId}
+              onConfirm={onConfirmHandoff}
+              onCancel={onCancelPurchase}
+              confirmPending={confirmPending}
+              cancelPending={cancelPending}
+            />
+          )}
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">
@@ -227,7 +347,7 @@ function ListingDetailDialog({
                   <Trash2 className="w-4 h-4 mr-1" /> Delete
                 </Button>
               </div>
-              {item.status !== "SOLD" && (
+              {item.status === 'ACTIVE' && (
                 <Button
                   className="w-full bg-green-600 hover:bg-green-700"
                   onClick={() => onMarkSold("SOLD")}
@@ -235,7 +355,7 @@ function ListingDetailDialog({
                   Mark as Sold/Traded
                 </Button>
               )}
-              {item.status === "SOLD" && (
+              {item.status === "SOLD" && !item.buyerId && (
                 <Button
                   variant="outline"
                   className="w-full"
@@ -247,19 +367,42 @@ function ListingDetailDialog({
             </div>
           ) : (
             isLoggedIn && item.status === "ACTIVE" && (
-              <Button
-                className="w-full"
-                onClick={onInterest}
-                disabled={interestPending}
-              >
-                {interestPending ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Heart className="w-4 h-4 mr-2" />
+              <div className="flex flex-col gap-2 w-full">
+                {canBuy && (
+                  <Button
+                    className="w-full bg-green-600 hover:bg-green-700"
+                    onClick={onBuyNow}
+                    disabled={buyPending}
+                  >
+                    {buyPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Wallet className="w-4 h-4 mr-2" />
+                    )}
+                    Buy Now — ${price.toFixed(2)}
+                  </Button>
                 )}
-                I'm Interested
-              </Button>
+                <Button
+                  variant={canBuy ? "outline" : "default"}
+                  className="w-full"
+                  onClick={onInterest}
+                  disabled={interestPending}
+                >
+                  {interestPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Heart className="w-4 h-4 mr-2" />
+                  )}
+                  I'm Interested
+                </Button>
+              </div>
             )
+          )}
+          {isLoggedIn && !isOwner && item.userId && (
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => onChat(item.userId)}>
+              <MessageCircle className="w-4 h-4 mr-2" />
+              Chat with Seller
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>
@@ -545,14 +688,76 @@ export default function TradingPage() {
 
   const interestMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("POST", `/api/trading/items/${id}/interest`);
+      const res = await apiRequest("POST", `/api/trading/items/${id}/interest`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: "Interest sent! A message has been sent to the seller." });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items"] });
+      if (data?.recipientId) {
+        navigate(`/chat?userId=${data.recipientId}`);
+      }
+    },
+    onError: (err: Error) => {
+      toast({ title: "Failed to express interest", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const buyMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/trading/items/${id}/buy`);
+      return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Interest sent! The seller has been notified." });
+      toast({ title: "Purchase confirmed! Funds held in escrow.", description: "Arrange a meetup with the seller and confirm the handoff." });
       queryClient.invalidateQueries({ queryKey: ["/api/trading/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items/mine"] });
+      setDetailOpen(false);
     },
-    onError: () => {
-      toast({ title: "Failed to express interest", variant: "destructive" });
+    onError: (err: Error) => {
+      toast({ title: "Purchase failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const confirmHandoffMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/trading/items/${id}/confirm-handoff`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data?.completed) {
+        toast({ title: "Trade complete!", description: "Funds have been transferred." });
+      } else {
+        toast({ title: "Handoff confirmed!", description: "Waiting for the other party to confirm." });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items/mine"] });
+      if (selectedItem) {
+        const refreshed = { ...selectedItem };
+        if (data?.buyerConfirmed !== undefined) refreshed.buyerConfirmed = data.buyerConfirmed;
+        if (data?.sellerConfirmed !== undefined) refreshed.sellerConfirmed = data.sellerConfirmed;
+        if (data?.status) refreshed.status = data.status;
+        setSelectedItem(refreshed);
+      }
+    },
+    onError: (err: Error) => {
+      toast({ title: "Failed to confirm handoff", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const cancelPurchaseMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/trading/items/${id}/cancel-purchase`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Purchase cancelled", description: "Escrow funds have been released." });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/items/mine"] });
+      setDetailOpen(false);
+    },
+    onError: (err: Error) => {
+      toast({ title: "Failed to cancel", description: err.message, variant: "destructive" });
     },
   });
 
@@ -587,7 +792,7 @@ export default function TradingPage() {
   });
 
   const activeItems = useMemo(() => {
-    return allItems.filter(item => item.status === "ACTIVE");
+    return allItems.filter(item => item.status === "ACTIVE" || item.status === "RESERVED");
   }, [allItems]);
 
   const filteredItems = useMemo(() => {
@@ -622,6 +827,16 @@ export default function TradingPage() {
     if (selectedItem && confirm("Are you sure you want to delete this listing?")) {
       deleteMutation.mutate(selectedItem.id);
     }
+  };
+
+  const handleBuyNow = () => {
+    if (selectedItem && confirm(`Buy "${selectedItem.title}" for $${Number(selectedItem.price || 0).toFixed(2)} from your inWallet? Funds will be held in escrow until both parties confirm the handoff.`)) {
+      buyMutation.mutate(selectedItem.id);
+    }
+  };
+
+  const handleChat = (sellerId: number) => {
+    navigate(`/chat?userId=${sellerId}`);
   };
 
   const isOwner = !!(user && selectedItem && selectedItem.userId === user.id);
@@ -773,12 +988,20 @@ export default function TradingPage() {
         open={detailOpen}
         onOpenChange={setDetailOpen}
         onInterest={() => selectedItem && interestMutation.mutate(selectedItem.id)}
+        onBuyNow={handleBuyNow}
         onMarkSold={(status) => selectedItem && statusMutation.mutate({ id: selectedItem.id, status })}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        onConfirmHandoff={() => selectedItem && confirmHandoffMutation.mutate(selectedItem.id)}
+        onCancelPurchase={() => selectedItem && cancelPurchaseMutation.mutate(selectedItem.id)}
+        onChat={handleChat}
         isOwner={isOwner}
         isLoggedIn={!!user}
+        userId={user?.id}
         interestPending={interestMutation.isPending}
+        buyPending={buyMutation.isPending}
+        confirmPending={confirmHandoffMutation.isPending}
+        cancelPending={cancelPurchaseMutation.isPending}
       />
 
       <CreateEditListingDialog

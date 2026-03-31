@@ -8896,6 +8896,7 @@ export class DatabaseStorage {
     const [newHold] = await db.insert(walletHolds).values({
       userId: hold.userId,
       giftId: hold.giftId || null,
+      tradingItemId: hold.tradingItemId || null,
       amount: hold.amount,
       reason: hold.reason,
       status: 'ACTIVE',

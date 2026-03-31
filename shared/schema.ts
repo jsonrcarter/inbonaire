@@ -1127,7 +1127,7 @@ export const tradingItems = pgTable("trading_items", {
   title: text("title").notNull(),
   description: text("description"),
   category: text("category"),
-  condition: text("condition"), // 'NEW', 'LIKE_NEW', 'GOOD', 'FAIR', 'POOR'
+  condition: text("condition"),
   price: decimal("price", { precision: 10, scale: 2 }),
   isFree: boolean("is_free").default(false),
   isNegotiable: boolean("is_negotiable").default(true),
@@ -1135,6 +1135,10 @@ export const tradingItems = pgTable("trading_items", {
   status: tradingItemStatusEnum("status").default('PENDING'),
   interestedParties: integer("interested_parties").default(0),
   viewCount: integer("view_count").default(0),
+  buyerId: integer("buyer_id"),
+  buyerConfirmed: boolean("buyer_confirmed").default(false),
+  sellerConfirmed: boolean("seller_confirmed").default(false),
+  escrowHoldId: integer("escrow_hold_id"),
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -2718,9 +2722,10 @@ export const insertGiftOrderSchema = createInsertSchema(giftOrders).omit({
 export const walletHolds = pgTable("wallet_holds", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
-  giftId: integer("gift_id"), // Links to gift_orders
+  giftId: integer("gift_id"),
+  tradingItemId: integer("trading_item_id"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  reason: text("reason").notNull(), // Description of why funds are held
+  reason: text("reason").notNull(),
   status: walletHoldStatusEnum("status").default('ACTIVE').notNull(),
   expiresAt: timestamp("expires_at"),
   releasedAt: timestamp("released_at"),
