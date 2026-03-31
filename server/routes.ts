@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -12219,7 +12219,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const challenges = await storage.getChallengesByBusiness(businessId);
-      res.json(challenges);
+      const enriched = await Promise.all(challenges.map(async (c) => {
+        const [likeResult] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, c.id));
+        const [commentResult] = await db.select({ count: count() }).from(challengeComments).where(eq(challengeComments.challengeId, c.id));
+        return { ...c, likeCount: likeResult?.count || 0, commentCount: commentResult?.count || 0 };
+      }));
+      res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching business challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch business challenges' });
@@ -13013,12 +13018,67 @@ The image must be print-ready and commercially polished. Do not include any spel
         and(eq(userChallengeProgress.challengeId, challengeId), eq(userChallengeProgress.userId, userId))
       );
 
+      const stepScore = allProgress.length * 100;
+      try {
+        const existingLb = await db.select().from(challengeLeaderboards).where(
+          and(eq(challengeLeaderboards.challengeId, challengeId), eq(challengeLeaderboards.userId, userId))
+        );
+        if (existingLb.length > 0) {
+          await db.update(challengeLeaderboards)
+            .set({ score: stepScore, lastUpdated: new Date() })
+            .where(eq(challengeLeaderboards.id, existingLb[0].id));
+        } else {
+          await db.insert(challengeLeaderboards).values({
+            challengeId, userId, score: stepScore, rank: 1,
+            achievementData: { stepsCompleted: allProgress.length },
+          }).onConflictDoNothing();
+        }
+        const allEntries = await db.select().from(challengeLeaderboards)
+          .where(eq(challengeLeaderboards.challengeId, challengeId))
+          .orderBy(desc(challengeLeaderboards.score));
+        for (let i = 0; i < allEntries.length; i++) {
+          await db.update(challengeLeaderboards)
+            .set({ rank: i + 1 })
+            .where(eq(challengeLeaderboards.id, allEntries[i].id));
+        }
+      } catch (lbErr) {
+        logRouteError('Error updating step leaderboard', lbErr, req);
+      }
+
       let prizeResult: { type: string; amount?: number; promoCode?: string; claimQrCode?: string; message: string } | null = null;
 
       if (allProgress.length >= allSteps.length && allSteps.length > 0) {
         await db.update(challengeParticipations)
           .set({ status: 'COMPLETED', completedAt: new Date(), updatedAt: new Date() })
           .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
+
+        const completionScore = allSteps.length * 100;
+        const completionAchievement = { stepsCompleted: allSteps.length, completedAt: new Date().toISOString() };
+        try {
+          const existingLb = await db.select().from(challengeLeaderboards).where(
+            and(eq(challengeLeaderboards.challengeId, challengeId), eq(challengeLeaderboards.userId, userId))
+          );
+          if (existingLb.length > 0) {
+            await db.update(challengeLeaderboards)
+              .set({ score: completionScore, lastUpdated: new Date(), achievementData: completionAchievement })
+              .where(eq(challengeLeaderboards.id, existingLb[0].id));
+          } else {
+            await db.insert(challengeLeaderboards).values({
+              challengeId, userId, score: completionScore, rank: 1,
+              achievementData: completionAchievement,
+            }).onConflictDoNothing();
+          }
+          const allEntries = await db.select().from(challengeLeaderboards)
+            .where(eq(challengeLeaderboards.challengeId, challengeId))
+            .orderBy(desc(challengeLeaderboards.score));
+          for (let i = 0; i < allEntries.length; i++) {
+            await db.update(challengeLeaderboards)
+              .set({ rank: i + 1 })
+              .where(eq(challengeLeaderboards.id, allEntries[i].id));
+          }
+        } catch (lbErr) {
+          logRouteError('Error updating challenge leaderboard', lbErr, req);
+        }
 
         const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
 
@@ -13158,6 +13218,224 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching challenge progress', error, req);
       res.status(500).json({ message: "Failed to fetch progress" });
+    }
+  });
+
+  // --- Challenge Social Layer: Comments, Likes, Leaderboard ---
+
+  app.get('/api/challenges/:id/comments', async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const comments = await db.select({
+        id: challengeComments.id,
+        challengeId: challengeComments.challengeId,
+        userId: challengeComments.userId,
+        content: challengeComments.content,
+        likeCount: challengeComments.likeCount,
+        isBusinessResponse: challengeComments.isBusinessResponse,
+        createdAt: challengeComments.createdAt,
+        username: users.username,
+        fullName: users.fullName,
+        profilePicture: users.profilePicture,
+      }).from(challengeComments)
+        .innerJoin(users, eq(challengeComments.userId, users.id))
+        .where(eq(challengeComments.challengeId, challengeId))
+        .orderBy(desc(challengeComments.createdAt));
+      res.json(comments);
+    } catch (error) {
+      logRouteError('Error fetching challenge comments', error, req);
+      res.status(500).json({ error: 'Failed to fetch comments' });
+    }
+  });
+
+  app.post('/api/challenges/:id/comments', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const { content } = req.body;
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ error: 'Comment content is required' });
+      }
+      if (content.trim().length > 1000) {
+        return res.status(400).json({ error: 'Comment must be 1000 characters or less' });
+      }
+      const user = await storage.getUser(userId);
+      let isBusinessResponse = false;
+      if (user?.role === 'BUSINESS') {
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+        if (businessAccount && challenge && businessAccount.businessId === challenge.businessId) {
+          isBusinessResponse = true;
+        }
+      }
+      const [comment] = await db.insert(challengeComments).values({
+        challengeId,
+        userId,
+        content: content.trim(),
+        isBusinessResponse,
+      }).returning();
+      res.status(201).json({
+        ...comment,
+        username: user?.username || 'Unknown',
+        fullName: user?.fullName || user?.username || 'Unknown',
+        profilePicture: user?.profilePicture || null,
+      });
+    } catch (error) {
+      logRouteError('Error posting challenge comment', error, req);
+      res.status(500).json({ error: 'Failed to post comment' });
+    }
+  });
+
+  app.delete('/api/challenges/:id/comments/:commentId', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      const commentId = parseInt(req.params.commentId);
+      if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const [comment] = await db.select().from(challengeComments).where(
+        and(eq(challengeComments.id, commentId), eq(challengeComments.challengeId, challengeId))
+      );
+      if (!comment) return res.status(404).json({ error: 'Comment not found' });
+      const isOwner = comment.userId === userId;
+      let isAuthorized = false;
+      if (!isOwner) {
+        if (req.user!.role === 'SUPERADMIN' || req.user!.role === 'ADMIN') {
+          isAuthorized = true;
+        } else {
+          const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+          if (challenge) {
+            const [biz] = await db.select().from(businesses).where(eq(businesses.id, challenge.businessId));
+            if (biz && biz.ownerId === userId) isAuthorized = true;
+          }
+        }
+      }
+      if (!isOwner && !isAuthorized) {
+        return res.status(403).json({ error: 'Not authorized to delete this comment' });
+      }
+      await db.delete(challengeComments).where(eq(challengeComments.id, commentId));
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error deleting challenge comment', error, req);
+      res.status(500).json({ error: 'Failed to delete comment' });
+    }
+  });
+
+  app.post('/api/challenges/:id/like', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const existing = await db.select().from(challengeLikes).where(
+        and(eq(challengeLikes.challengeId, challengeId), eq(challengeLikes.userId, userId))
+      );
+      if (existing.length > 0) {
+        return res.status(409).json({ message: 'Already liked this challenge' });
+      }
+      await db.insert(challengeLikes).values({ challengeId, userId }).onConflictDoNothing();
+      const [result] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
+      res.json({ success: true, likeCount: result?.count || 0 });
+    } catch (error) {
+      logRouteError('Error liking challenge', error, req);
+      res.status(500).json({ error: 'Failed to like challenge' });
+    }
+  });
+
+  app.delete('/api/challenges/:id/like', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      await db.delete(challengeLikes).where(
+        and(eq(challengeLikes.challengeId, challengeId), eq(challengeLikes.userId, userId))
+      );
+      const [result] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
+      res.json({ success: true, likeCount: result?.count || 0 });
+    } catch (error) {
+      logRouteError('Error unliking challenge', error, req);
+      res.status(500).json({ error: 'Failed to unlike challenge' });
+    }
+  });
+
+  app.get('/api/challenges/:id/like-status', async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const [countResult] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
+      let userLiked = false;
+      if (req.isAuthenticated()) {
+        const existing = await db.select().from(challengeLikes).where(
+          and(eq(challengeLikes.challengeId, challengeId), eq(challengeLikes.userId, req.user!.id))
+        );
+        userLiked = existing.length > 0;
+      }
+      res.json({ likeCount: countResult?.count || 0, userLiked });
+    } catch (error) {
+      logRouteError('Error fetching like status', error, req);
+      res.status(500).json({ error: 'Failed to fetch like status' });
+    }
+  });
+
+  app.get('/api/challenges/:id/leaderboard', async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const [challenge] = await db.select({
+        prizeDescription: communityChallenges.prizeDescription,
+        prizeValue: communityChallenges.prizeValue,
+        prizeType: communityChallenges.prizeType,
+      }).from(communityChallenges).where(eq(communityChallenges.id, challengeId));
+      const entries = await db.select({
+        id: challengeLeaderboards.id,
+        challengeId: challengeLeaderboards.challengeId,
+        userId: challengeLeaderboards.userId,
+        score: challengeLeaderboards.score,
+        rank: challengeLeaderboards.rank,
+        achievementData: challengeLeaderboards.achievementData,
+        lastUpdated: challengeLeaderboards.lastUpdated,
+        username: users.username,
+        fullName: users.fullName,
+        profilePicture: users.profilePicture,
+      }).from(challengeLeaderboards)
+        .innerJoin(users, eq(challengeLeaderboards.userId, users.id))
+        .where(eq(challengeLeaderboards.challengeId, challengeId))
+        .orderBy(challengeLeaderboards.rank);
+      res.json({
+        entries,
+        prize: challenge ? {
+          description: challenge.prizeDescription,
+          value: challenge.prizeValue,
+          type: challenge.prizeType,
+        } : null,
+      });
+    } catch (error) {
+      logRouteError('Error fetching challenge leaderboard', error, req);
+      res.status(500).json({ error: 'Failed to fetch leaderboard' });
+    }
+  });
+
+  app.get('/api/challenges/:id/social-stats', async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
+      const [likeResult] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
+      const [commentResult] = await db.select({ count: count() }).from(challengeComments).where(eq(challengeComments.challengeId, challengeId));
+      let userLiked = false;
+      if (req.isAuthenticated()) {
+        const existing = await db.select().from(challengeLikes).where(
+          and(eq(challengeLikes.challengeId, challengeId), eq(challengeLikes.userId, req.user!.id))
+        );
+        userLiked = existing.length > 0;
+      }
+      res.json({
+        likeCount: likeResult?.count || 0,
+        commentCount: commentResult?.count || 0,
+        userLiked,
+      });
+    } catch (error) {
+      logRouteError('Error fetching social stats', error, req);
+      res.status(500).json({ error: 'Failed to fetch social stats' });
     }
   });
 

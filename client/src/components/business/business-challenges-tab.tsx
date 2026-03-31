@@ -49,6 +49,8 @@ import {
   Tag,
   Package,
   ClipboardList,
+  Heart,
+  MessageCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { SecureQRCode } from "@/components/secure-qr-code";
@@ -76,6 +78,8 @@ interface CommunityChallenge {
   isSponsored: boolean;
   createdAt: string;
   steps?: { stepNumber: number; description: string }[];
+  likeCount?: number;
+  commentCount?: number;
 }
 
 interface ChallengeStep {
@@ -357,6 +361,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
   const draftChallenges = challenges.filter(c => c.status === "DRAFT");
   const completedChallenges = challenges.filter(c => c.status === "COMPLETED");
   const totalParticipants = challenges.reduce((sum, c) => sum + (c.currentParticipants || 0), 0);
+  const totalLikes = challenges.reduce((sum, c) => sum + (c.likeCount || 0), 0);
+  const totalComments = challenges.reduce((sum, c) => sum + (c.commentCount || 0), 0);
 
   if (isLoading) {
     return (
@@ -384,7 +390,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -407,6 +413,32 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               <div>
                 <p className="text-2xl font-bold">{totalParticipants}</p>
                 <p className="text-sm text-muted-foreground">{t('business.challenges.participants', 'Participants')}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-red-100 rounded-lg">
+                <Heart className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{totalLikes}</p>
+                <p className="text-sm text-muted-foreground">Likes</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-purple-100 rounded-lg">
+                <MessageCircle className="h-5 w-5 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{totalComments}</p>
+                <p className="text-sm text-muted-foreground">Comments</p>
               </div>
             </div>
           </CardContent>
@@ -927,6 +959,14 @@ function ChallengesList({
                       <span className="flex items-center gap-1">
                         <Eye className="h-4 w-4" />
                         {challenge.viewCount || 0} {t('business.challenges.views', 'views')}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Heart className="h-4 w-4" />
+                        {challenge.likeCount || 0} likes
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MessageCircle className="h-4 w-4" />
+                        {challenge.commentCount || 0} comments
                       </span>
                     </div>
                   </div>

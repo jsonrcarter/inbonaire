@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   Search,
   Users,
-  Loader2
+  Loader2,
+  CheckCircle,
+  Gift
 } from "lucide-react";
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/hooks/use-language";
@@ -29,22 +32,73 @@ interface LeaderboardEntry {
   avatar?: string;
 }
 
+interface ChallengeLeaderboardEntry {
+  id: number;
+  challengeId: number;
+  userId: number;
+  score: number;
+  rank: number;
+  achievementData: any;
+  lastUpdated: string;
+  username: string;
+  fullName: string | null;
+  profilePicture: string | null;
+}
+
+interface ChallengeOption {
+  id: number;
+  title: string;
+  status: string;
+}
+
 const PAGE_SIZE = 20;
 
 export default function LeaderboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [timeframe, setTimeframe] = useState("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string>("overall");
   const { t } = useLanguage();
+
+  const { data: challenges = [] } = useQuery<ChallengeOption[]>({
+    queryKey: ["/api/challenges"],
+    queryFn: async () => {
+      const res = await fetch('/api/challenges');
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+  });
 
   const { data: leaderboardData, isLoading } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/leaderboard", timeframe],
+    enabled: selectedChallengeId === "overall",
   });
 
-  const filteredLeaderboard = leaderboardData?.filter(entry =>
-    entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    entry.fullName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const { data: challengeLeaderboardData, isLoading: challengeLbLoading } = useQuery<{ entries: ChallengeLeaderboardEntry[]; prize: { description: string | null; value: string | null; type: string | null } | null }>({
+    queryKey: ['/api/challenges', selectedChallengeId, 'leaderboard'],
+    queryFn: async () => {
+      const res = await fetch(`/api/challenges/${selectedChallengeId}/leaderboard`);
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+    enabled: selectedChallengeId !== "overall",
+  });
+
+  const challengeLeaderboard = challengeLeaderboardData?.entries;
+  const challengePrize = challengeLeaderboardData?.prize;
+
+  const isOverall = selectedChallengeId === "overall";
+  const loading = isOverall ? isLoading : challengeLbLoading;
+
+  const filteredLeaderboard = isOverall
+    ? leaderboardData?.filter(entry =>
+        entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (entry.fullName || '').toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : challengeLeaderboard?.filter(entry =>
+        entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (entry.fullName || '').toLowerCase().includes(searchQuery.toLowerCase())
+      );
 
   const paginatedLeaderboard = filteredLeaderboard?.slice(0, visibleCount);
   const hasMore = (filteredLeaderboard?.length ?? 0) > visibleCount;
@@ -73,6 +127,20 @@ export default function LeaderboardPage() {
           <Trophy className="h-8 w-8 text-primary" />
         </div>
 
+        <Select value={selectedChallengeId} onValueChange={(val) => { setSelectedChallengeId(val); setVisibleCount(PAGE_SIZE); }}>
+          <SelectTrigger className="w-full mb-4 bg-background border-border">
+            <SelectValue placeholder="Select challenge" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="overall">Overall Leaderboard</SelectItem>
+            {challenges.map((c) => (
+              <SelectItem key={c.id} value={String(c.id)}>
+                {c.title} {c.status === 'ACTIVE' ? '' : `(${c.status})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -83,17 +151,19 @@ export default function LeaderboardPage() {
           />
         </div>
 
-        <Tabs value={timeframe} onValueChange={(val) => { setTimeframe(val); setVisibleCount(PAGE_SIZE); }}>
-          <TabsList className="grid w-full grid-cols-3 bg-muted">
-            <TabsTrigger value="weekly" className="data-[state=active]:bg-background">{t('leaderboard.weekly')}</TabsTrigger>
-            <TabsTrigger value="monthly" className="data-[state=active]:bg-background">{t('leaderboard.monthly')}</TabsTrigger>
-            <TabsTrigger value="all" className="data-[state=active]:bg-background">{t('leaderboard.allTime')}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {isOverall && (
+          <Tabs value={timeframe} onValueChange={(val) => { setTimeframe(val); setVisibleCount(PAGE_SIZE); }}>
+            <TabsList className="grid w-full grid-cols-3 bg-muted">
+              <TabsTrigger value="weekly" className="data-[state=active]:bg-background">{t('leaderboard.weekly')}</TabsTrigger>
+              <TabsTrigger value="monthly" className="data-[state=active]:bg-background">{t('leaderboard.monthly')}</TabsTrigger>
+              <TabsTrigger value="all" className="data-[state=active]:bg-background">{t('leaderboard.allTime')}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
       </div>
 
       <div className="p-4 max-w-2xl mx-auto space-y-4">
-        {isLoading ? (
+        {loading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
               <Card key={i} className="animate-pulse">
@@ -117,44 +187,103 @@ export default function LeaderboardPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {paginatedLeaderboard?.map((entry) => (
-              <Card
-                key={entry.id}
-                className={`transition-all duration-200 border-border ${
-                  entry.rank <= 3 ? 'bg-primary/5 border-primary/20 shadow-sm' : 'bg-card'
-                }`}
-              >
-                <CardContent className="p-4 flex items-center gap-4">
-                  <div className="flex-shrink-0">
-                    {getRankIcon(entry.rank)}
-                  </div>
-
-                  <Avatar className="h-12 w-12 border-2 border-background">
-                    <AvatarImage src={entry.avatar} />
-                    <AvatarFallback>{entry.username.substring(0, 2).toUpperCase()}</AvatarFallback>
-                  </Avatar>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-foreground truncate">{entry.username}</h4>
-                      {entry.rank <= 3 && (
-                        <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] h-4 px-1">
-                          TOP {entry.rank}
+            {isOverall ? (
+              (paginatedLeaderboard as LeaderboardEntry[] | undefined)?.map((entry) => (
+                <Card
+                  key={entry.id}
+                  className={`transition-all duration-200 border-border ${
+                    entry.rank <= 3 ? 'bg-primary/5 border-primary/20 shadow-sm' : 'bg-card'
+                  }`}
+                >
+                  <CardContent className="p-4 flex items-center gap-4">
+                    <div className="flex-shrink-0">
+                      {getRankIcon(entry.rank)}
+                    </div>
+                    <Avatar className="h-12 w-12 border-2 border-background">
+                      <AvatarImage src={entry.avatar} />
+                      <AvatarFallback>{entry.username.substring(0, 2).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold text-foreground truncate">{entry.username}</h4>
+                        {entry.rank <= 3 && (
+                          <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] h-4 px-1">
+                            TOP {entry.rank}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground truncate">{entry.fullName}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <div className="text-lg font-bold text-primary">{entry.points}</div>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                        {entry.challengesCompleted} {t('leaderboard.challenges')}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <>
+                {challengePrize?.description && (
+                  <Card className="border-primary/30 bg-gradient-to-r from-primary/5 to-primary/10">
+                    <CardContent className="p-4 flex items-center gap-3">
+                      <div className="p-2 bg-primary/10 rounded-lg">
+                        <Gift className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-foreground">Prize</p>
+                        <p className="text-sm text-muted-foreground">{challengePrize.description}</p>
+                      </div>
+                      {challengePrize.value && (
+                        <Badge variant="secondary" className="bg-primary/10 text-primary font-bold">
+                          {challengePrize.value}
                         </Badge>
                       )}
-                    </div>
-                    <p className="text-sm text-muted-foreground truncate">{entry.fullName}</p>
-                  </div>
-
-                  <div className="text-right flex-shrink-0">
-                    <div className="text-lg font-bold text-primary">{entry.points}</div>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
-                      {entry.challengesCompleted} {t('leaderboard.challenges')}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    </CardContent>
+                  </Card>
+                )}
+                {(paginatedLeaderboard as ChallengeLeaderboardEntry[] | undefined)?.map((entry) => (
+                  <Card
+                    key={entry.id}
+                    className={`transition-all duration-200 border-border ${
+                      entry.rank <= 3 ? 'bg-primary/5 border-primary/20 shadow-sm' : 'bg-card'
+                    }`}
+                  >
+                    <CardContent className="p-4 flex items-center gap-4">
+                      <div className="flex-shrink-0">
+                        {getRankIcon(entry.rank)}
+                      </div>
+                      <Avatar className="h-12 w-12 border-2 border-background">
+                        <AvatarImage src={entry.profilePicture || undefined} />
+                        <AvatarFallback>{entry.username.substring(0, 2).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground truncate">{entry.username}</h4>
+                          {entry.rank <= 3 && (
+                            <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] h-4 px-1">
+                              TOP {entry.rank}
+                            </Badge>
+                          )}
+                          {entry.achievementData?.completedAt && (
+                            <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground truncate">{entry.fullName || entry.username}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="text-lg font-bold text-primary">{entry.score}</div>
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                          points
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </>
+            )
+            )}
 
             {hasMore && (
               <div className="flex justify-center pt-4">
