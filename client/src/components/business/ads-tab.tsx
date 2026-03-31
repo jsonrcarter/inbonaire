@@ -24,6 +24,9 @@ import {
   DollarSign,
   Wallet,
   TicketPercent,
+  AlertTriangle,
+  RefreshCw,
+  Clock,
 } from "lucide-react";
 import { SpecialOffersManager } from "./special-offers-manager";
 import { HappyHourManagementTab } from "./happy-hour-management-tab";
@@ -107,7 +110,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/credits", businessId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/advertisements", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "advertisements"] });
       const label = selectedBannerTier === 'daily' ? '1 day' : selectedBannerTier === '15' ? '15 days' : '30 days';
       toast({
         title: "Promotional Banner Activated",
@@ -146,9 +149,9 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   });
 
   const { data: ads = [] } = useQuery<any[]>({
-    queryKey: ['/api/advertisements', { businessId }],
+    queryKey: ['/api/businesses', businessId, 'advertisements'],
     queryFn: async () => {
-      const res = await fetch(`/api/advertisements?businessId=${businessId}`);
+      const res = await fetch(`/api/businesses/${businessId}/advertisements`);
       if (!res.ok) return [];
       return res.json();
     },
@@ -408,15 +411,72 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
               ))}
             </div>
 
-            {activeBannerAds > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">Active Banners</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">You have {activeBannerAds} active promotional banner(s) running.</p>
-                </CardContent>
-              </Card>
+            {ads.length > 0 && (
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold">Your Campaigns</h4>
+                {ads.map((ad: any) => {
+                  const endDate = ad.endDate ? new Date(ad.endDate) : null;
+                  const now = new Date();
+                  const isExpiringSoon = endDate && (endDate.getTime() - now.getTime()) <= 24 * 60 * 60 * 1000 && endDate > now;
+                  const isExpired = endDate && endDate <= now;
+                  const hoursLeft = endDate ? Math.max(0, Math.round((endDate.getTime() - now.getTime()) / (1000 * 60 * 60))) : null;
+
+                  return (
+                    <Card key={ad.id} className={isExpiringSoon ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/20' : ''}>
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="font-medium text-sm truncate">{ad.title}</p>
+                              {(ad.status === 'ACTIVE' || ad.isActive) && !isExpired && (
+                                <Badge variant="secondary" className="bg-green-100 text-green-700 text-[10px]">Active</Badge>
+                              )}
+                              {isExpired && (
+                                <Badge variant="secondary" className="bg-gray-100 text-gray-600 text-[10px]">Expired</Badge>
+                              )}
+                              {isExpiringSoon && !isExpired && (
+                                <Badge className="bg-amber-500 text-white text-[10px] border-none animate-pulse">
+                                  <AlertTriangle className="h-3 w-3 mr-1" />
+                                  Expiring Soon
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                              <span>{ad.category}</span>
+                              {endDate && (
+                                <span className="flex items-center gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  {isExpiringSoon && !isExpired
+                                    ? `${hoursLeft}h left`
+                                    : isExpired
+                                      ? 'Ended'
+                                      : `Ends ${endDate.toLocaleDateString()}`
+                                  }
+                                </span>
+                              )}
+                              {ad.impressions > 0 && <span>{ad.impressions} impressions</span>}
+                            </div>
+                          </div>
+                          {(isExpiringSoon || isExpired) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="shrink-0 text-amber-700 border-amber-300 hover:bg-amber-100"
+                              onClick={() => {
+                                setSelectedBannerTier('30');
+                                setShowBannerDialog(true);
+                              }}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" />
+                              Renew
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
             )}
           </div>
         </TabsContent>

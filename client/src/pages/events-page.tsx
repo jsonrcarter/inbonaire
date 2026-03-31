@@ -127,6 +127,7 @@ export default function EventsPage() {
   const [showMapView, setShowMapView] = useState(false);
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
   const [showAddHappyHour, setShowAddHappyHour] = useState(false);
+  const [happeningNowFilter, setHappeningNowFilter] = useState(false);
   const [editingEvent, setEditingEvent] = useState(false);
   const [isUploadingEventImage, setIsUploadingEventImage] = useState(false);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
@@ -473,6 +474,44 @@ export default function EventsPage() {
   };
 
   const happyHourEvents = Array.isArray(happyHourListings) ? happyHourListings : [];
+
+  const parseTimeToMinutes = (timeStr: string): number => {
+    if (!timeStr) return -1;
+    const trimmed = timeStr.trim();
+    const match24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    if (match24) {
+      return parseInt(match24[1]) * 60 + parseInt(match24[2]);
+    }
+    const match12 = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (match12) {
+      let h = parseInt(match12[1]);
+      const m = parseInt(match12[2]);
+      const period = match12[3].toUpperCase();
+      if (period === 'PM' && h !== 12) h += 12;
+      if (period === 'AM' && h === 12) h = 0;
+      return h * 60 + m;
+    }
+    return -1;
+  };
+
+  const isHappeningNow = (listing: any): boolean => {
+    const now = new Date();
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const today = dayNames[now.getDay()];
+    if (!listing.daysOfWeek || !listing.daysOfWeek.includes(today)) return false;
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const start = parseTimeToMinutes(listing.startTime);
+    const end = parseTimeToMinutes(listing.endTime);
+    if (start === -1 || end === -1) return false;
+    if (end > start) {
+      return currentMinutes >= start && currentMinutes < end;
+    }
+    return currentMinutes >= start || currentMinutes < end;
+  };
+
+  const filteredHappyHourEvents = happeningNowFilter
+    ? happyHourEvents.filter((listing: any) => isHappeningNow(listing))
+    : happyHourEvents;
 
   const friendsList = (apiFriends || []).map((f: any) => ({
     id: f.id,
@@ -1679,6 +1718,21 @@ export default function EventsPage() {
                 )}
               </div>
 
+              <div className="mb-4 flex items-center gap-3">
+                <Button
+                  variant={happeningNowFilter ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setHappeningNowFilter(!happeningNowFilter)}
+                  className={happeningNowFilter ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                >
+                  <div className={`h-2 w-2 rounded-full mr-2 ${happeningNowFilter ? 'bg-white animate-pulse' : 'bg-green-500'}`} />
+                  Happening Now
+                </Button>
+                {happeningNowFilter && filteredHappyHourEvents.length === 0 && happyHourEvents.length > 0 && (
+                  <p className="text-xs text-muted-foreground">No happy hours active right now</p>
+                )}
+              </div>
+
               {happyHourError ? (
                 <LoadingFallback
                   type="error"
@@ -1692,10 +1746,10 @@ export default function EventsPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4">
-                  {happyHourEvents.map((listing: any, index: number) => (
+                  {filteredHappyHourEvents.map((listing: any, index: number) => (
                     <Card 
                       key={listing.id || index} 
-                      className="overflow-hidden min-h-fit cursor-pointer hover:shadow-lg transition-all duration-300"
+                      className={cn("overflow-hidden min-h-fit cursor-pointer hover:shadow-lg transition-all duration-300", isHappeningNow(listing) && "ring-2 ring-green-500 ring-offset-1")}
                       onClick={() => {
                         setSelectedHappyHour(listing);
                         setShowHappyHourDetails(true);
@@ -1728,6 +1782,12 @@ export default function EventsPage() {
                                 <p className="text-xs text-muted-foreground line-clamp-2">{listing.description}</p>
                               </div>
                               <div className="flex flex-col items-end gap-1">
+                                {isHappeningNow(listing) && (
+                                  <Badge className="text-xs bg-green-500 text-white border-none animate-pulse">
+                                    <div className="h-1.5 w-1.5 rounded-full bg-white mr-1" />
+                                    Live Now
+                                  </Badge>
+                                )}
                                 <Badge className="text-xs bg-amber-500 text-white border-none">
                                   {t('events.happyHour')}
                                 </Badge>
@@ -1794,11 +1854,11 @@ export default function EventsPage() {
                     </Card>
                   ))}
 
-                  {happyHourEvents.length === 0 && (
+                  {filteredHappyHourEvents.length === 0 && (
                     <div className="text-center py-12 text-muted-foreground">
                       <Beer className="h-12 w-12 mx-auto mb-3 opacity-40" />
-                      <p>{t('events.noHappyHourListings')}</p>
-                      <p className="text-sm mt-1">{t('events.checkBackSoon')}</p>
+                      <p>{happeningNowFilter ? 'No happy hours happening right now' : t('events.noHappyHourListings')}</p>
+                      <p className="text-sm mt-1">{happeningNowFilter ? 'Try removing the filter to see all listings' : t('events.checkBackSoon')}</p>
                       <div className="flex gap-2 justify-center mt-4">
                         <Button variant="outline" size="sm" onClick={() => setActiveEventTab('events')}>
                           <Calendar className="h-4 w-4 mr-1" />
