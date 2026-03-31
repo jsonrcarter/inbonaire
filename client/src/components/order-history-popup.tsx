@@ -277,7 +277,35 @@ function OrderCard({ order, onRequestRefund, isRefunding }: { order: Order; onRe
                   </span>
                 </div>
               ))}
-              {order.specialInstructions && (
+              {order.paymentMethod === 'split' && order.specialInstructions && (() => {
+                try {
+                  const parsed = JSON.parse(order.specialInstructions);
+                  if (parsed.splitPayments && Array.isArray(parsed.splitPayments)) {
+                    return (
+                      <div className="pt-2 border-t space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Split Payment Breakdown:</p>
+                        {parsed.splitPayments.map((sp: any, idx: number) => (
+                          <div key={idx} className="flex items-center justify-between text-xs">
+                            <span>Guest {sp.guestNumber}</span>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-xs py-0">{sp.method}</Badge>
+                              <span className="font-medium">{formatCurrency(parseFloat(sp.amount))}</span>
+                              {sp.paid && <span className="text-green-600">Paid</span>}
+                            </div>
+                          </div>
+                        ))}
+                        {parsed.originalInstructions && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            <span className="font-medium">Notes:</span> {parsed.originalInstructions}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+                } catch {}
+                return null;
+              })()}
+              {order.specialInstructions && order.paymentMethod !== 'split' && (
                 <div className="pt-2 border-t">
                   <p className="text-xs text-muted-foreground">
                     <span className="font-medium">Special instructions:</span>{" "}

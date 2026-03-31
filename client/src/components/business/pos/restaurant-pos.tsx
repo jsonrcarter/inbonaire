@@ -386,6 +386,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [splitCount, setSplitCount] = useState(2);
   const [splitPayments, setSplitPayments] = useState<Array<{guestNumber: number; amount: number; paid: boolean; method: string}>>([]);
   
+  // Pool share code lookup at POS
+  const [poolShareCode, setPoolShareCode] = useState("");
+  const [poolShareData, setPoolShareData] = useState<any>(null);
+  const [isLookingUpPool, setIsLookingUpPool] = useState(false);
+
   // Partial/multi-payment tracking
   const [multiPaymentEnabled, setMultiPaymentEnabled] = useState(false);
   const [payments, setPayments] = useState<Array<{method: string; amount: number}>>([]);
@@ -537,7 +542,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     mutationFn: async (orderData: any) => {
       return apiRequest("POST", "/api/orders", orderData);
     },
-    onSuccess: async (response) => {
+    onSuccess: async (response, variables) => {
       const order = await response.json();
       setLastOrder(order);
       setShowCheckout(false);
@@ -547,12 +552,19 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
         queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
       }
+
+      if (poolShareData?.id) {
+        handleSettlePoolShare();
+      }
+
       setCart([]);
       setAmountReceived("");
       setSelectedTable(null);
       setCustomerName("");
       setCustomerPhone("");
       setCustomerAddress("");
+      setPoolShareCode("");
+      setPoolShareData(null);
       queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
       queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
       toast({ title: t('pos.orderCompletedSuccessfully', 'Order completed successfully!') });
@@ -900,6 +912,65 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const change = parseFloat(amountReceived) - total;
 
   useEffect(() => {
+    if (splitBillEnabled && total > 0 && splitCount >= 2) {
+      const perPerson = total / splitCount;
+      setSplitPayments(prev => {
+        if (prev.length !== splitCount) {
+          return Array.from({length: splitCount}, (_, i) => ({
+            guestNumber: i + 1,
+            amount: perPerson,
+            paid: prev[i]?.paid || false,
+            method: prev[i]?.method || 'pending'
+          }));
+        }
+        return prev.map(p => ({ ...p, amount: perPerson }));
+      });
+    }
+  }, [total, splitCount, splitBillEnabled]);
+
+  const handlePoolShareLookup = async () => {
+    if (!poolShareCode.trim()) return;
+    setIsLookingUpPool(true);
+    try {
+      const res = await apiRequest("GET", `/api/pool-shares/by-code/${poolShareCode.trim().toUpperCase()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPoolShareData(data);
+        toast({ title: t('pos.poolShareFound', 'Pool Share Found'), description: `${t('pos.poolTotal', 'Pool total')}: $${parseFloat(data.totalAmount || '0').toFixed(2)}` });
+      } else {
+        setPoolShareData(null);
+        toast({ title: t('pos.poolShareNotFound', 'Pool Share Not Found'), description: t('pos.invalidPoolCode', 'No active pool share found with that code'), variant: "destructive" });
+      }
+    } catch {
+      setPoolShareData(null);
+      toast({ title: t('pos.error', 'Error'), description: t('pos.failedToLookupPool', 'Failed to look up pool share'), variant: "destructive" });
+    } finally {
+      setIsLookingUpPool(false);
+    }
+  };
+
+  const handleSettlePoolShare = async () => {
+    if (!poolShareData?.id) return;
+    try {
+      const res = await apiRequest("POST", `/api/pool-shares/${poolShareData.id}/settle`, {
+        businessId: business?.id,
+        settledBy: 'POS',
+        amount: total.toFixed(2)
+      });
+      if (res.ok) {
+        toast({ title: t('pos.poolShareSettled', 'Pool Share Settled'), description: t('pos.poolShareSettledDesc', 'The pool share tab has been settled successfully') });
+        setPoolShareData(null);
+        setPoolShareCode("");
+      } else {
+        const err = await res.json();
+        toast({ title: t('pos.settleFailed', 'Settlement Failed'), description: err.message || t('pos.failedToSettlePool', 'Failed to settle pool share'), variant: "destructive" });
+      }
+    } catch {
+      toast({ title: t('pos.error', 'Error'), description: t('pos.failedToSettlePool', 'Failed to settle pool share'), variant: "destructive" });
+    }
+  };
+
+  useEffect(() => {
     if (!business?.id) return;
     broadcastCustomerDisplay({
       businessId: business.id,
@@ -975,7 +1046,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       return;
     }
 
-    const orderData = {
+    const isPoolPayment = !!poolShareData;
+    const effectivePaymentMethod = isPoolPayment ? 'pool' : (splitBillEnabled ? 'split' : paymentMethod);
+
+    const orderData: any = {
       businessId: business.id,
       customerId: selectedCustomer?.id || null,
       items: cart.map(item => ({
@@ -999,7 +1073,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       tax: tax.toFixed(2),
       tipAmount: tipAmount.toFixed(2),
       totalAmount: total.toFixed(2),
-      paymentMethod: splitBillEnabled ? 'split' : paymentMethod,
+      paymentMethod: effectivePaymentMethod,
       orderType: orderType.toUpperCase(),
       tableNumber: selectedTable?.tableNumber,
       tableId: selectedTable?.id,
@@ -1009,6 +1083,20 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       status: 'COMPLETED',
       priority: isRushOrder ? 'RUSH' : 'NORMAL'
     };
+
+    if (splitBillEnabled && splitPayments.length > 0) {
+      orderData.splitPayments = splitPayments.map(p => ({
+        guestNumber: p.guestNumber,
+        amount: p.amount.toFixed(2),
+        paid: p.paid,
+        method: p.method
+      }));
+    }
+
+    if (isPoolPayment && poolShareData) {
+      orderData.poolShareId = poolShareData.id;
+      orderData.poolShareCode = poolShareData.poolCode;
+    }
 
     if (!isOnline) {
       const { offlineOrder } = queueOfflineOrder(orderData);
@@ -1024,8 +1112,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       setCustomTip("");
       setSplitBillEnabled(false);
       setSplitPayments([]);
+      setPoolShareCode("");
+      setPoolShareData(null);
       return;
     }
+
     createOrderMutation.mutate(orderData);
     setIsRushOrder(false);
     setTipPercentage(null);
@@ -2243,6 +2334,67 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
           </div>
 
+          {/* Pool Share Code Lookup */}
+          <div className="space-y-3 py-3 border-b">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-muted-foreground" />
+              <Label className="text-sm font-medium">{t('pos.settlePoolShare', 'Settle Pool Share')}</Label>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                placeholder={t('pos.enterPoolCode', 'Enter pool share code')}
+                value={poolShareCode}
+                onChange={(e) => setPoolShareCode(e.target.value.toUpperCase())}
+                onKeyDown={(e) => e.key === 'Enter' && handlePoolShareLookup()}
+                className="flex-1 font-mono uppercase"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePoolShareLookup}
+                disabled={isLookingUpPool || !poolShareCode.trim()}
+              >
+                {isLookingUpPool ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.lookup', 'Lookup')}
+              </Button>
+            </div>
+            {poolShareData && (
+              <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-green-700 dark:text-green-300">
+                    {t('pos.poolFound', 'Pool Share Found')}
+                  </span>
+                  <Badge variant="outline" className="text-green-600 border-green-300">
+                    {poolShareData.status}
+                  </Badge>
+                </div>
+                <div className="text-sm space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('pos.poolCode', 'Code')}:</span>
+                    <span className="font-mono font-medium">{poolShareData.poolCode}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('pos.poolTotal', 'Pool Total')}:</span>
+                    <span className="font-medium">${parseFloat(poolShareData.totalAmount || '0').toFixed(2)}</span>
+                  </div>
+                  {poolShareData.participants?.length > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t('pos.participants', 'Participants')}:</span>
+                      <span>{poolShareData.participants.length}</span>
+                    </div>
+                  )}
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="w-full mt-2"
+                  onClick={() => { setPoolShareData(null); setPoolShareCode(""); }}
+                >
+                  {t('pos.removePoolShare', 'Remove')}
+                </Button>
+              </div>
+            )}
+          </div>
+
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2">
@@ -2643,8 +2795,28 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     <span>${lastOrder.totalAmount}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {t('pos.paidVia', 'Paid via')} {paymentMethod}
+                    {t('pos.paidVia', 'Paid via')} {lastOrder.paymentMethod || paymentMethod}
                   </p>
+
+                  {lastOrder.paymentMethod === 'split' && lastOrder.specialInstructions && (() => {
+                    try {
+                      const parsed = JSON.parse(lastOrder.specialInstructions);
+                      if (parsed.splitPayments && Array.isArray(parsed.splitPayments)) {
+                        return (
+                          <div className="border-t pt-2 mt-2 space-y-1">
+                            <p className="text-xs font-medium text-muted-foreground">{t('pos.splitBreakdown', 'Split Payment Breakdown')}:</p>
+                            {parsed.splitPayments.map((sp: any, idx: number) => (
+                              <div key={idx} className="flex justify-between text-xs">
+                                <span>{t('pos.guest', 'Guest')} {sp.guestNumber} ({sp.method})</span>
+                                <span className="font-medium">${parseFloat(sp.amount).toFixed(2)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      }
+                    } catch {}
+                    return null;
+                  })()}
                   
                   {/* Pool Share QR Code (only for pool share orders) */}
                   {lastOrder.poolCode && (

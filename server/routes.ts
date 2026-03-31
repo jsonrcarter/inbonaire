@@ -7535,6 +7535,57 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.post("/api/pool-shares/:id/settle", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) return res.status(404).json({ message: "Pool share not found" });
+
+      if (pool.status === 'SETTLED' || pool.status === 'CLOSED') {
+        return res.status(400).json({ message: "Pool share is already settled" });
+      }
+
+      const { businessId, settledBy, amount } = req.body;
+
+      if (!businessId) {
+        return res.status(400).json({ message: "Business ID is required" });
+      }
+
+      if (pool.businessId !== businessId) {
+        return res.status(403).json({ message: "Pool share does not belong to this business" });
+      }
+
+      const userId = req.user!.id;
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      const isOwner = business.ownerId === userId;
+      const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+      const isSuperAdmin = req.user!.role === 'SUPERADMIN';
+
+      if (!isOwner && !isEmployee && !isSuperAdmin) {
+        return res.status(403).json({ message: "Only business staff can settle pool shares" });
+      }
+
+      await storage.updatePoolShare(poolId, {
+        status: 'SETTLED' as any,
+      });
+
+      broadcastPoolUpdate(poolId, pool.poolCode, 'SETTLED', {
+        settledBy: settledBy || 'POS',
+        settledAt: new Date().toISOString(),
+        amount: amount || pool.totalAmount
+      });
+
+      res.json({ success: true, message: "Pool share settled successfully", poolId, status: 'SETTLED' });
+    } catch (error) {
+      logRouteError('Error settling pool share', error, req);
+      res.status(500).json({ message: "Failed to settle pool share" });
+    }
+  });
+
   app.get("/api/pool-shares/:id", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view pool share" });
@@ -10510,7 +10561,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -10785,6 +10836,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
         walletPaymentProcessed = true;
       } else {
+        const mappedItems = items.map((item: any) => ({
+          itemId: item.id || item.itemId,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          inventoryItemId: item.inventoryItemId || null,
+          ageVerified: item.ageVerified || false,
+        }));
+
+        const enrichedSpecialInstructions = paymentMethod === 'split' && splitPayments
+          ? JSON.stringify({ splitPayments, originalInstructions: specialInstructions || '' })
+          : specialInstructions;
+
         const orderData = {
           userId: req.user!.id,
           businessId,
@@ -10796,7 +10860,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
           totalAmount: totalAmount.toFixed(2),
           paymentMethod: paymentMethod || 'wallet',
-          specialInstructions,
+          tipAmount: req.body.tipAmount || '0.00',
+          specialInstructions: enrichedSpecialInstructions,
           deliveryAddress,
           isGroupOrder: !!isGroupOrder,
           groupOrderToken,
@@ -10804,14 +10869,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           isRush: priority === 'RUSH',
           tableId: tableId || null,
           locationId: locationId || null,
-          items: items.map((item: any) => ({
-            itemId: item.id || item.itemId,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            inventoryItemId: item.inventoryItemId || null,
-            ageVerified: item.ageVerified || false,
-          })),
+          poolId: poolShareId || null,
+          items: mappedItems,
           status: (() => {
             if (!requestedStatus) return 'PENDING';
             if (requestedStatus === 'COMPLETED') {
