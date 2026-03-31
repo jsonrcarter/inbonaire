@@ -70,9 +70,14 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
     enabled: true,
   });
 
-  // Fetch current subscription if businessId is provided
   const { data: currentSubscription } = useQuery<SubscriptionDetails>({
     queryKey: ['/api/subscriptions', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/subscriptions/${businessId}`, { credentials: 'include' });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`Failed to fetch subscription: ${res.status}`);
+      return res.json();
+    },
     enabled: !!businessId,
   });
 
