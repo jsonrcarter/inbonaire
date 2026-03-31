@@ -58,7 +58,7 @@ const CONDITION_COLORS: Record<string, string> = {
 };
 
 interface TradingItemWithSeller extends TradingItem {
-  seller?: { id: number; username: string; displayName: string | null; profilePicture: string | null } | null;
+  seller?: { id: number; username: string; displayName: string | null; profilePicture: string | null; createdAt: string | null } | null;
 }
 
 function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWithSeller; onClick: () => void; currentUserId?: number }) {
@@ -128,6 +128,9 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
               <User className="w-3.5 h-3.5" />
             )}
             <span className="line-clamp-1">{sellerName}</span>
+            {item.seller?.createdAt && (
+              <span className="text-muted-foreground/60">· {new Date(item.seller.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
+            )}
           </div>
         )}
         <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">

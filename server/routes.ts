@@ -12015,14 +12015,15 @@ The image must be print-ready and commercially polished. Do not include any spel
   }
 
   // Trading API Routes - Connected to real database
-  async function enrichTradingItemsWithSeller(items: any[]) {
-    const sellerIds = [...new Set(items.map(i => i.userId))];
+  async function enrichTradingItemsWithSeller(items: Array<Record<string, unknown>>) {
+    const sellerIds = [...new Set(items.map(i => i.userId as number))];
     if (sellerIds.length === 0) return items;
     const sellers = await db.select({
       id: users.id,
       username: users.username,
       displayName: users.displayName,
       profilePicture: users.profilePicture,
+      createdAt: users.createdAt,
     }).from(users).where(inArray(users.id, sellerIds));
     const sellerMap = new Map(sellers.map(s => [s.id, s]));
     return items.map(item => ({
