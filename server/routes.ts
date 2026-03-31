@@ -9015,14 +9015,19 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const { deals, events, nearbyOffers, callsEnabled, videoCallsEnabled } = req.body;
+      const { deals, events, nearbyOffers, callsEnabled, videoCallsEnabled, messages, favoriteUpdates, orderStatus, pushEnabled, emailEnabled } = req.body;
 
-      const validPreferences: Partial<{ deals: boolean, events: boolean, nearbyOffers: boolean, callsEnabled: boolean, videoCallsEnabled: boolean }> = {};
+      const validPreferences: Record<string, boolean> = {};
       if (typeof deals === 'boolean') validPreferences.deals = deals;
       if (typeof events === 'boolean') validPreferences.events = events;
       if (typeof nearbyOffers === 'boolean') validPreferences.nearbyOffers = nearbyOffers;
       if (typeof callsEnabled === 'boolean') validPreferences.callsEnabled = callsEnabled;
       if (typeof videoCallsEnabled === 'boolean') validPreferences.videoCallsEnabled = videoCallsEnabled;
+      if (typeof messages === 'boolean') validPreferences.messages = messages;
+      if (typeof favoriteUpdates === 'boolean') validPreferences.favoriteUpdates = favoriteUpdates;
+      if (typeof orderStatus === 'boolean') validPreferences.orderStatus = orderStatus;
+      if (typeof pushEnabled === 'boolean') validPreferences.pushEnabled = pushEnabled;
+      if (typeof emailEnabled === 'boolean') validPreferences.emailEnabled = emailEnabled;
 
       const updatedPreferences = await storage.updateNotificationPreferences(req.user!.id, validPreferences);
 
@@ -23969,18 +23974,6 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // ==================== VAPID PUBLIC KEY ROUTE ====================
 
-  app.get('/api/push/vapid-key', (req, res) => {
-    try {
-      const key = process.env.VAPID_PUBLIC_KEY || '';
-      if (!key) {
-        return res.status(503).json({ error: 'Push notifications not configured' });
-      }
-      res.json({ vapidPublicKey: key });
-    } catch (error: any) {
-      logRouteError('Error getting VAPID key', error, req);
-      res.status(500).json({ error: 'Failed to get VAPID key' });
-    }
-  });
 
   // ==================== PAYROLL SUMMARY ROUTE ====================
 

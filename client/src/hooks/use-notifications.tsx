@@ -17,6 +17,11 @@ export interface NotificationPreferences {
   deals: boolean;
   events: boolean;
   nearbyOffers: boolean;
+  messages: boolean;
+  favoriteUpdates: boolean;
+  orderStatus: boolean;
+  pushEnabled: boolean;
+  emailEnabled: boolean;
   callsEnabled: boolean;
   videoCallsEnabled: boolean;
 }

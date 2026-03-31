@@ -86,9 +86,17 @@ export async function sendSubscriptionToServer(subscription: PushSubscription) {
   }
 }
 
-// Remove subscription from server
+// Remove subscription from server and browser
 export async function removeSubscriptionFromServer() {
   try {
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        await subscription.unsubscribe();
+      }
+    }
+
     const response = await apiRequest('DELETE', '/api/notifications/subscription');
     
     if (!response.ok) {
@@ -123,6 +131,11 @@ export async function updateNotificationPreferences(preferences: Partial<{
   deals: boolean;
   events: boolean;
   nearbyOffers: boolean;
+  messages: boolean;
+  favoriteUpdates: boolean;
+  orderStatus: boolean;
+  pushEnabled: boolean;
+  emailEnabled: boolean;
   callsEnabled: boolean;
   videoCallsEnabled: boolean;
 }>) {

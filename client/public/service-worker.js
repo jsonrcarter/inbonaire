@@ -150,10 +150,10 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'inBonaire';
   const options = {
     body: data.body || 'You have a new notification',
-    icon: '/images/icon-192x192.png',
+    icon: data.icon || '/images/icon-192x192.png',
     badge: '/images/icon-192x192.png',
     vibrate: [200, 100, 200],
-    data: data.data || {},
+    data: { url: data.url || '/', ...(data.data || {}) },
     actions: data.actions || [],
   };
 
@@ -162,5 +162,6 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow(event.notification.data.url || '/'));
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(clients.openWindow(url));
 });

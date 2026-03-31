@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BellOff, BellRing, ShoppingBag, Calendar, MapPin, Phone, Video } from 'lucide-react';
+import { BellOff, BellRing, ShoppingBag, Calendar, MapPin, Phone, Video, MessageSquare, Heart, PackageCheck, Bell, Mail } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 
 export function NotificationSettings() {
@@ -107,6 +107,42 @@ export function NotificationSettings() {
                 id="nearbyOffers" 
                 checked={preferences.nearbyOffers} 
                 onCheckedChange={(checked) => updatePreferences({ nearbyOffers: checked })} 
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                <Label htmlFor="messages" className="text-sm font-medium">{t('notifications.messages', 'Messages')}</Label>
+              </div>
+              <Switch 
+                id="messages" 
+                checked={preferences.messages ?? true} 
+                onCheckedChange={(checked) => updatePreferences({ messages: checked })} 
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <PackageCheck className="h-4 w-4 text-muted-foreground" />
+                <Label htmlFor="orderStatus" className="text-sm font-medium">{t('notifications.orderUpdates', 'Order Updates')}</Label>
+              </div>
+              <Switch 
+                id="orderStatus" 
+                checked={preferences.orderStatus ?? true} 
+                onCheckedChange={(checked) => updatePreferences({ orderStatus: checked })} 
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Heart className="h-4 w-4 text-muted-foreground" />
+                <Label htmlFor="favoriteUpdates" className="text-sm font-medium">{t('notifications.favoriteUpdates', 'Favorite Updates')}</Label>
+              </div>
+              <Switch 
+                id="favoriteUpdates" 
+                checked={preferences.favoriteUpdates ?? true} 
+                onCheckedChange={(checked) => updatePreferences({ favoriteUpdates: checked })} 
               />
             </div>
 
