@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,7 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent, Upload, X, ImageIcon } from 'lucide-react';
+import { uploadToServer } from '@/lib/upload';
+import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent, ImageIcon, X } from 'lucide-react';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -48,9 +49,9 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
@@ -60,6 +61,14 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
   const [location, setLocation] = useState('');
   const [selectedBusinessId, setSelectedBusinessId] = useState('');
   const isEditing = !!editListing;
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview && imagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   const { data: restaurantBusinesses } = useQuery<{id: number; name: string; imageUrl: string | null}[]>({
     queryKey: ['/api/restaurant-businesses'],
@@ -77,7 +86,6 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
       setDescription(editListing.description || '');
       setImageUrl(editListing.imageUrl || '');
       setImagePreview(editListing.imageUrl || null);
-      setImageFile(null);
       setStartTime(editListing.startTime);
       setEndTime(editListing.endTime);
       setSelectedDays(editListing.daysOfWeek || []);
@@ -143,7 +151,6 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
     setTitle('');
     setDescription('');
     setImageUrl('');
-    setImageFile(null);
     setImagePreview(null);
     setStartTime('');
     setEndTime('');
@@ -155,74 +162,62 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
     setSelectedBusinessId('');
   };
 
-  const toggleDay = (day: string) => {
-    setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
-  };
-
-  const uploadImage = async (file: File): Promise<string> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (selectedBusinessId) formData.append('businessId', selectedBusinessId);
-    const res = await fetch('/api/upload/happy-hour', {
-      method: 'POST',
-      credentials: 'include',
-      body: formData,
-    });
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(errText || 'Upload failed');
-    }
-    const data = await res.json();
-    return data.url;
-  };
-
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast({ title: 'Error', description: 'Image must be under 10 MB', variant: 'destructive' });
-      return;
-    }
     if (!file.type.startsWith('image/')) {
-      toast({ title: 'Error', description: 'Only image files are allowed', variant: 'destructive' });
+      toast({ title: 'Invalid file', description: 'Please select an image file', variant: 'destructive' });
+      if (e.target) e.target.value = '';
       return;
     }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
-    if (e.target) e.target.value = '';
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: 'File too large', description: 'Maximum image size is 10 MB', variant: 'destructive' });
+      if (e.target) e.target.value = '';
+      return;
+    }
+    const newPreview = URL.createObjectURL(file);
+    const prevPreview = imagePreview;
+    const prevUrl = imageUrl;
+    setImagePreview(newPreview);
+    setIsUploadingImage(true);
+    try {
+      const url = await uploadToServer(file, 'general');
+      if (prevPreview && prevPreview.startsWith('blob:')) URL.revokeObjectURL(prevPreview);
+      setImageUrl(url);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not upload image';
+      toast({ title: 'Upload failed', description: message, variant: 'destructive' });
+      URL.revokeObjectURL(newPreview);
+      setImagePreview(prevPreview);
+      setImageUrl(prevUrl);
+    } finally {
+      setIsUploadingImage(false);
+      if (e.target) e.target.value = '';
+    }
   };
 
   const removeImage = () => {
-    if (imagePreview && imageFile) URL.revokeObjectURL(imagePreview);
-    setImageFile(null);
-    setImagePreview(null);
     setImageUrl('');
+    setImagePreview(prev => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return null;
+    });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
+    if (isUploadingImage) {
+      toast({ title: 'Please wait', description: 'Image is still uploading', variant: 'destructive' });
+      return;
+    }
     if (!title.trim() || !startTime || !endTime || selectedDays.length === 0) {
       toast({ title: 'Error', description: 'Please fill title, times, and select at least one day', variant: 'destructive' });
       return;
     }
 
-    let finalImageUrl = imageUrl.trim() || null;
-
-    if (imageFile) {
-      try {
-        setIsUploadingImage(true);
-        finalImageUrl = await uploadImage(imageFile);
-      } catch (err: any) {
-        toast({ title: 'Upload failed', description: err.message, variant: 'destructive' });
-        setIsUploadingImage(false);
-        return;
-      }
-      setIsUploadingImage(false);
-    }
-
     const payload: any = {
       title: title.trim(),
       description: description.trim() || null,
-      imageUrl: finalImageUrl,
+      imageUrl: imageUrl.trim() || null,
       startTime,
       endTime,
       daysOfWeek: selectedDays,
@@ -320,24 +315,54 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
 
       <div className="space-y-2">
         <Label>Photo</Label>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleImageFileChange}
+        />
         {imagePreview ? (
-          <div className="relative w-full aspect-video rounded-lg overflow-hidden border">
-            <img src={imagePreview} alt="Happy hour" className="w-full h-full object-cover" />
-            <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={removeImage}>
-              <X className="h-4 w-4" />
-            </Button>
+          <div className="relative w-full h-40 rounded-md overflow-hidden border border-border">
+            <img src={imagePreview} alt="Happy hour preview" className="w-full h-full object-cover" />
+            {isUploadingImage && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <Loader2 className="h-6 w-6 animate-spin text-white" />
+              </div>
+            )}
+            {!isUploadingImage && (
+              <button
+                type="button"
+                onClick={removeImage}
+                className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         ) : (
-          <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
-            <Upload className="h-8 w-8 text-muted-foreground mb-2" />
-            <span className="text-sm text-muted-foreground">Click to upload photo</span>
-            <span className="text-xs text-muted-foreground/70 mt-1">Max 10 MB</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
-          </label>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploadingImage}
+            className="w-full h-32 border-2 border-dashed border-border rounded-md flex flex-col items-center justify-center gap-2 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+          >
+            <ImageIcon className="h-8 w-8" />
+            <span className="text-sm">Click to upload a photo</span>
+          </button>
+        )}
+        {imagePreview && !isUploadingImage && (
+          <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full">
+            Change photo
+          </Button>
         )}
       </div>
     </div>
   );
+
+  const toggleDay = (day: string) => {
+    setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
+  };
 
   if (isEditing) {
     return (
@@ -411,7 +436,6 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
                             setDescription(listing.description || '');
                             setImageUrl(listing.imageUrl || '');
                             setImagePreview(listing.imageUrl || null);
-                            setImageFile(null);
                             setStartTime(listing.startTime);
                             setEndTime(listing.endTime);
                             setSelectedDays(listing.daysOfWeek || []);
