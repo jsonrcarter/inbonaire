@@ -96,6 +96,8 @@ import {
   businessCreditTransactions, BusinessCreditTransaction, InsertBusinessCreditTransaction,
   // Gift Order System
   giftOrders, GiftOrder, InsertGiftOrder,
+  giftCards, GiftCard, InsertGiftCard,
+  giftCardRedemptions, GiftCardRedemption, InsertGiftCardRedemption,
   walletHolds, WalletHold, InsertWalletHold,
   walletTransactions, WalletTransaction, InsertWalletTransaction,
   giftNotifications, GiftNotification, InsertGiftNotification,
@@ -798,6 +800,17 @@ export interface IStorage {
   updateGiftOrder(id: number, data: any): Promise<any>;
   updateGiftOrderStatus(id: number, status: string): Promise<any>;
   
+  // Gift Card methods (store-value cards)
+  createGiftCard(data: any): Promise<any>;
+  getGiftCard(id: number): Promise<any>;
+  getGiftCardByCode(code: string): Promise<any>;
+  getGiftCardsByPurchaser(userId: number): Promise<any[]>;
+  getGiftCardsByRecipient(userId: number): Promise<any[]>;
+  getGiftCardsByBusiness(businessId: number): Promise<any[]>;
+  updateGiftCard(id: number, data: any): Promise<any>;
+  createGiftCardRedemption(data: any): Promise<any>;
+  getGiftCardRedemptions(giftCardId: number): Promise<any[]>;
+
   // Wallet Hold methods
   createWalletHold(hold: any): Promise<any>;
   getWalletHold(id: number): Promise<any>;
@@ -8798,6 +8811,84 @@ export class DatabaseStorage {
       .where(eq(giftOrders.id, id))
       .returning();
     return updated;
+  }
+
+  // ============================================================================
+  // GIFT CARDS SYSTEM - Store-value gift cards
+  // ============================================================================
+
+  async createGiftCard(data: any): Promise<any> {
+    const [card] = await db.insert(giftCards).values({
+      code: data.code,
+      businessId: data.businessId,
+      purchaserUserId: data.purchaserUserId,
+      recipientUserId: data.recipientUserId || null,
+      recipientEmail: data.recipientEmail || null,
+      denomination: data.denomination,
+      balance: data.denomination,
+      status: 'ACTIVE',
+      purchaseMethod: data.purchaseMethod || 'wallet',
+      giftMessage: data.giftMessage || null,
+      expiresAt: data.expiresAt || null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }).returning();
+    return card;
+  }
+
+  async getGiftCard(id: number): Promise<any> {
+    const [card] = await db.select().from(giftCards).where(eq(giftCards.id, id));
+    return card || undefined;
+  }
+
+  async getGiftCardByCode(code: string): Promise<any> {
+    const [card] = await db.select().from(giftCards).where(eq(giftCards.code, code));
+    return card || undefined;
+  }
+
+  async getGiftCardsByPurchaser(userId: number): Promise<any[]> {
+    return await db.select().from(giftCards)
+      .where(eq(giftCards.purchaserUserId, userId))
+      .orderBy(desc(giftCards.createdAt));
+  }
+
+  async getGiftCardsByRecipient(userId: number): Promise<any[]> {
+    return await db.select().from(giftCards)
+      .where(eq(giftCards.recipientUserId, userId))
+      .orderBy(desc(giftCards.createdAt));
+  }
+
+  async getGiftCardsByBusiness(businessId: number): Promise<any[]> {
+    return await db.select().from(giftCards)
+      .where(eq(giftCards.businessId, businessId))
+      .orderBy(desc(giftCards.createdAt));
+  }
+
+  async updateGiftCard(id: number, data: any): Promise<any> {
+    const [updated] = await db.update(giftCards)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(giftCards.id, id))
+      .returning();
+    return updated;
+  }
+
+  async createGiftCardRedemption(data: any): Promise<any> {
+    const [redemption] = await db.insert(giftCardRedemptions).values({
+      giftCardId: data.giftCardId,
+      orderId: data.orderId || null,
+      userId: data.userId,
+      amount: data.amount,
+      balanceBefore: data.balanceBefore,
+      balanceAfter: data.balanceAfter,
+      createdAt: new Date(),
+    }).returning();
+    return redemption;
+  }
+
+  async getGiftCardRedemptions(giftCardId: number): Promise<any[]> {
+    return await db.select().from(giftCardRedemptions)
+      .where(eq(giftCardRedemptions.giftCardId, giftCardId))
+      .orderBy(desc(giftCardRedemptions.createdAt));
   }
 
   // Wallet Hold methods

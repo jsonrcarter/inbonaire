@@ -250,6 +250,17 @@ export function CheckoutWizard({
     discountAmount: number;
   } | null>(null);
   
+  // Gift card state
+  const [giftCardCode, setGiftCardCode] = useState('');
+  const [giftCardApplied, setGiftCardApplied] = useState<{
+    giftCardId: number;
+    code: string;
+    balance: number;
+    discountAmount: number;
+  } | null>(null);
+  const [isValidatingGiftCard, setIsValidatingGiftCard] = useState(false);
+  const [giftCardError, setGiftCardError] = useState<string | null>(null);
+  
   // Item notes state - track which items have expanded note inputs
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
@@ -359,8 +370,8 @@ export function CheckoutWizard({
   }, [orderType, business?.deliveryFee]);
   
   const discountAmount = useMemo(() =>
-    (promoCodeApplied?.discountAmount || 0) + (loyaltyReward?.discountAmount || 0),
-    [promoCodeApplied, loyaltyReward]
+    (promoCodeApplied?.discountAmount || 0) + (loyaltyReward?.discountAmount || 0) + (giftCardApplied?.discountAmount || 0),
+    [promoCodeApplied, loyaltyReward, giftCardApplied]
   );
 
   const taxRate = useMemo(() => 
@@ -490,6 +501,47 @@ export function CheckoutWizard({
     setPromoCode('');
     setPromoError(null);
   };
+
+  const handleApplyGiftCard = async () => {
+    if (!giftCardCode.trim()) {
+      setGiftCardError('Please enter a gift card code');
+      return;
+    }
+    setIsValidatingGiftCard(true);
+    setGiftCardError(null);
+    try {
+      const response = await apiRequest('POST', '/api/gift-cards/validate', {
+        code: giftCardCode.trim(),
+        businessId,
+      });
+      const result = await response.json();
+      if (result.valid) {
+        const preGiftTotal = subtotal + tipAmount + bookingFee + deliveryFee + transactionFee + taxAmount - (promoCodeApplied?.discountAmount || 0) - (loyaltyReward?.discountAmount || 0);
+        const applicableAmount = Math.min(result.balance, Math.max(0, preGiftTotal));
+        setGiftCardApplied({
+          giftCardId: result.giftCardId,
+          code: result.code,
+          balance: result.balance,
+          discountAmount: applicableAmount,
+        });
+        setGiftCardCode('');
+        setGiftCardError(null);
+        toast({ title: "Gift card applied!", description: `$${applicableAmount.toFixed(2)} will be deducted from your order.` });
+      } else {
+        setGiftCardError(result.message || 'Invalid gift card');
+      }
+    } catch (error: any) {
+      setGiftCardError(getUserFriendlyErrorMessage(error));
+    } finally {
+      setIsValidatingGiftCard(false);
+    }
+  };
+
+  const handleRemoveGiftCard = () => {
+    setGiftCardApplied(null);
+    setGiftCardCode('');
+    setGiftCardError(null);
+  };
   
   useEffect(() => {
     if (open) {
@@ -523,6 +575,10 @@ export function CheckoutWizard({
       setPromoCodeApplied(null);
       setPromoError(null);
       setIsValidatingPromo(false);
+      setGiftCardCode('');
+      setGiftCardApplied(null);
+      setGiftCardError(null);
+      setIsValidatingGiftCard(false);
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
       setCardLastFour('');
       setCashAmount('');
@@ -896,6 +952,8 @@ export function CheckoutWizard({
           promoDealId: promoCodeApplied?.dealId,
           promoCodeStr: promoCodeApplied?.code,
           locationId: locationId || undefined,
+          giftCardCode: giftCardApplied?.code || undefined,
+          giftCardAmount: giftCardApplied?.discountAmount || undefined,
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);
@@ -903,6 +961,10 @@ export function CheckoutWizard({
         transactionId = apiOrder.order?.orderNumber || apiOrder.orderNumber || transactionId;
         
         queryClient.invalidateQueries({ queryKey: ['/api/user/orders'] });
+
+        if (giftCardApplied) {
+          queryClient.invalidateQueries({ queryKey: ['/api/gift-cards/my'] });
+        }
         
         const appointmentItems = items.filter(item => item.appointment);
         for (const item of appointmentItems) {
@@ -1494,6 +1556,81 @@ export function CheckoutWizard({
                           <div className="flex items-start gap-2 p-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md">
                             <X className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
                             <p className="text-sm text-red-600 dark:text-red-400">{promoError}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Gift Card Section */}
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium flex items-center gap-1">
+                      <Gift className="h-4 w-4" />
+                      {t('checkout.giftCard', 'Gift Card')}
+                    </Label>
+                    {giftCardApplied ? (
+                      <div className="flex items-center justify-between p-3 bg-purple-50 dark:bg-purple-950 border-2 border-purple-500 dark:border-purple-600 rounded-lg shadow-sm">
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-center h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900">
+                            <Gift className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-purple-700 dark:text-purple-300">
+                              Gift card applied! {formatCurrency(giftCardApplied.discountAmount)} off
+                            </p>
+                            <p className="text-xs text-purple-600 dark:text-purple-400">
+                              Code: {giftCardApplied.code} · Remaining: {formatCurrency(giftCardApplied.balance - giftCardApplied.discountAmount)}
+                            </p>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={handleRemoveGiftCard} className="hover:bg-purple-100 dark:hover:bg-purple-900" data-testid="btn-remove-gift-card">
+                          <X className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex gap-2">
+                          <div className="relative flex-1">
+                            <Input
+                              placeholder="Enter gift card code"
+                              value={giftCardCode}
+                              onChange={(e) => {
+                                setGiftCardCode(e.target.value.toUpperCase());
+                                setGiftCardError(null);
+                              }}
+                              className={`pr-10 transition-colors ${
+                                giftCardError
+                                  ? 'border-2 border-red-500 focus:border-red-500 focus:ring-red-500 bg-red-50 dark:bg-red-950/30'
+                                  : isValidatingGiftCard
+                                    ? 'border-primary/50'
+                                    : ''
+                              }`}
+                              disabled={isValidatingGiftCard}
+                              data-testid="input-gift-card-code"
+                            />
+                            {isValidatingGiftCard && (
+                              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            onClick={handleApplyGiftCard}
+                            disabled={isValidatingGiftCard || !giftCardCode.trim()}
+                            className="min-w-[80px]"
+                            data-testid="btn-apply-gift-card"
+                          >
+                            {isValidatingGiftCard ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              t('common.apply', 'Apply')
+                            )}
+                          </Button>
+                        </div>
+                        {giftCardError && (
+                          <div className="flex items-start gap-2 p-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md">
+                            <X className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-red-600 dark:text-red-400">{giftCardError}</p>
                           </div>
                         )}
                       </div>

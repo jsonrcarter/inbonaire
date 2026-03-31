@@ -49,6 +49,7 @@ The platform uses a modern web stack: React 18, TypeScript, Tailwind CSS, shadcn
 -   **Subscription Auto-Renewal**: Daily background job processes renewals with grace periods, retries, and notifications.
 -   **Event Ticket Refunds & Waitlist**: Per-event refund toggle, consumer refund requests, business owner approval, wallet credit, and waitlist for sold-out events.
 -   **Delivery System**: Delivery order type for SHOP businesses with configurable fees, radius, and time. Driver assignment and tracking.
+-   **Gift Cards**: Store-value gift cards purchasable per-business ($10/$25/$50/$100 denominations) via wallet. Gift card wallet view in Profile showing purchased/received cards with QR codes. "Have a gift card?" field in checkout wizard validates code and deducts balance from order total. Business dashboard shows issued cards, balances, and redemption history. Tables: `gift_cards`, `gift_card_redemptions`.
 -   **Production Infrastructure**: Structured Winston logging, email delivery with exponential backoff, sliding window rate limiting, startup environment variable validation, database connection pooling, and health check endpoint.
 
 ## External Dependencies

@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -10739,7 +10739,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -10933,7 +10933,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         transactionFee = 0;
       }
       
-      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount);
+      let giftCardDiscount = 0;
+      let validatedGiftCard: { id: number; balance: string; businessId: number; status: string } | null = null;
+      if (giftCardCode && giftCardAmount && parseFloat(giftCardAmount) > 0) {
+        const card = await storage.getGiftCardByCode(giftCardCode.trim().toUpperCase());
+        if (!card) {
+          return res.status(400).json({ error: 'Gift card not found' });
+        }
+        if (card.status === 'FULLY_REDEEMED' || card.status === 'EXPIRED' || card.status === 'CANCELLED') {
+          return res.status(400).json({ error: 'This gift card cannot be used' });
+        }
+        if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
+          await storage.updateGiftCard(card.id, { status: 'EXPIRED' });
+          return res.status(400).json({ error: 'This gift card has expired' });
+        }
+        if (card.businessId !== businessId) {
+          return res.status(400).json({ error: 'This gift card is for a different business' });
+        }
+        const cardBalance = parseFloat(card.balance);
+        const orderOutstanding = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount);
+        giftCardDiscount = Math.min(cardBalance, orderOutstanding);
+        validatedGiftCard = card;
+      }
+
+      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount - giftCardDiscount);
 
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
@@ -11010,6 +11033,21 @@ The image must be print-ready and commercially polished. Do not include any spel
             idempotencyKey: idempotencyKey || null,
           } as any).returning();
 
+          if (validatedGiftCard && giftCardDiscount > 0) {
+            const gcBalance = parseFloat(validatedGiftCard.balance);
+            const newGcBalance = (gcBalance - giftCardDiscount).toFixed(2);
+            const newGcStatus = parseFloat(newGcBalance) <= 0 ? 'FULLY_REDEEMED' : 'PARTIALLY_REDEEMED';
+            await tx.update(giftCards).set({ balance: newGcBalance, status: newGcStatus }).where(eq(giftCards.id, validatedGiftCard.id));
+            await tx.insert(giftCardRedemptions).values({
+              giftCardId: validatedGiftCard.id,
+              orderId: createdOrder.id,
+              userId: req.user!.id,
+              amount: giftCardDiscount.toFixed(2),
+              balanceBefore: gcBalance.toFixed(2),
+              balanceAfter: newGcBalance,
+            });
+          }
+
           return createdOrder;
         });
         walletPaymentProcessed = true;
@@ -11061,6 +11099,21 @@ The image must be print-ready and commercially polished. Do not include any spel
           idempotencyKey: idempotencyKey || null,
         };
         order = await storage.createOrder(orderData);
+
+        if (validatedGiftCard && giftCardDiscount > 0) {
+          const gcBalance = parseFloat(validatedGiftCard.balance);
+          const newGcBalance = (gcBalance - giftCardDiscount).toFixed(2);
+          const newGcStatus = parseFloat(newGcBalance) <= 0 ? 'FULLY_REDEEMED' : 'PARTIALLY_REDEEMED';
+          await storage.updateGiftCard(validatedGiftCard.id, { balance: newGcBalance, status: newGcStatus });
+          await storage.createGiftCardRedemption({
+            giftCardId: validatedGiftCard.id,
+            orderId: order.id,
+            userId: req.user!.id,
+            amount: giftCardDiscount.toFixed(2),
+            balanceBefore: gcBalance.toFixed(2),
+            balanceAfter: newGcBalance,
+          });
+        }
       }
       
       // Create order items and track order counts for Popular tag
@@ -12117,6 +12170,268 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching gift cards', error, req);
       res.status(500).json({ message: "Failed to fetch gift cards" });
+    }
+  });
+
+  // ============================================================================
+  // GIFT CARDS — Purchase & Redeem Storefront
+  // ============================================================================
+
+  app.post('/api/gift-cards/purchase', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, denomination, recipientUserId, recipientEmail, giftMessage } = req.body;
+      const userId = req.user!.id;
+
+      const validDenominations = [10, 25, 50, 100];
+      const amount = parseFloat(denomination);
+      if (!validDenominations.includes(amount)) {
+        return res.status(400).json({ message: "Invalid denomination. Choose $10, $25, $50, or $100." });
+      }
+
+      if (!businessId) {
+        return res.status(400).json({ message: "Business ID is required." });
+      }
+
+      const business = await storage.getBusinessById(businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found." });
+      }
+
+      const buyer = await storage.getUser(userId);
+      if (!buyer || parseFloat(buyer.walletBalance) < amount) {
+        return res.status(400).json({ message: "Insufficient wallet balance. Please top up your wallet first." });
+      }
+
+      let codeAttempt = '';
+      const generateCode = () => `GC-${Math.random().toString(36).substr(2, 4).toUpperCase()}-${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+
+      const card = await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+        if (!lockedUser) throw new Error('USER_NOT_FOUND');
+
+        const walletBalance = parseFloat(lockedUser.walletBalance || '0');
+        if (walletBalance < amount) {
+          throw new Error('INSUFFICIENT_BALANCE');
+        }
+
+        const newBalance = (walletBalance - amount).toFixed(2);
+        await tx.update(users).set({ walletBalance: newBalance }).where(eq(users.id, userId));
+
+        await tx.insert(walletTransactions).values({
+          userId,
+          type: 'DEBIT',
+          amount: amount.toFixed(2),
+          description: `Gift card purchase - ${business.name}`,
+          balanceBefore: walletBalance.toFixed(2),
+          balanceAfter: newBalance,
+          createdAt: new Date(),
+        });
+
+        codeAttempt = generateCode();
+        const expiresAt = new Date();
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+
+        const [createdCard] = await tx.insert(giftCards).values({
+          code: codeAttempt,
+          businessId,
+          purchaserUserId: userId,
+          recipientUserId: recipientUserId || null,
+          recipientEmail: recipientEmail || null,
+          denomination: amount.toFixed(2),
+          balance: amount.toFixed(2),
+          status: 'ACTIVE' as const,
+          purchaseMethod: 'wallet',
+          giftMessage: giftMessage || null,
+          expiresAt,
+        }).returning();
+
+        return createdCard;
+      });
+
+      if (recipientUserId) {
+        try {
+          await db.insert(userNotifications).values({
+            userId: recipientUserId,
+            senderName: 'Gift Card',
+            type: 'gift',
+            details: `You received a $${amount.toFixed(2)} gift card for ${business.name}${giftMessage ? `: "${giftMessage}"` : ''}`,
+            icon: 'gift',
+            isRead: false,
+            createdAt: new Date(),
+          });
+        } catch (e) {}
+      }
+
+      res.json({ success: true, giftCard: card });
+    } catch (error) {
+      logRouteError('Error purchasing gift card', error, req);
+      res.status(500).json({ message: "Failed to purchase gift card" });
+    }
+  });
+
+  app.post('/api/gift-cards/validate', authMiddleware, async (req, res) => {
+    try {
+      const { code, businessId } = req.body;
+      if (!code) {
+        return res.status(400).json({ valid: false, message: "Gift card code is required." });
+      }
+
+      const card = await storage.getGiftCardByCode(code.trim().toUpperCase());
+      if (!card) {
+        return res.status(404).json({ valid: false, message: "Gift card not found." });
+      }
+
+      if (card.status === 'FULLY_REDEEMED') {
+        return res.json({ valid: false, message: "This gift card has been fully redeemed." });
+      }
+      if (card.status === 'EXPIRED') {
+        return res.json({ valid: false, message: "This gift card has expired." });
+      }
+      if (card.status === 'CANCELLED') {
+        return res.json({ valid: false, message: "This gift card has been cancelled." });
+      }
+      if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
+        await storage.updateGiftCard(card.id, { status: 'EXPIRED' });
+        return res.json({ valid: false, message: "This gift card has expired." });
+      }
+      if (businessId && card.businessId !== businessId) {
+        return res.json({ valid: false, message: "This gift card is for a different business." });
+      }
+
+      const balance = parseFloat(card.balance);
+      res.json({
+        valid: true,
+        giftCardId: card.id,
+        code: card.code,
+        balance,
+        businessId: card.businessId,
+        denomination: parseFloat(card.denomination),
+      });
+    } catch (error) {
+      logRouteError('Error validating gift card', error, req);
+      res.status(500).json({ valid: false, message: "Failed to validate gift card" });
+    }
+  });
+
+  app.post('/api/gift-cards/redeem', authMiddleware, async (req, res) => {
+    try {
+      const { code, amount, orderId, businessId } = req.body;
+      const userId = req.user!.id;
+
+      if (!code || !amount || amount <= 0) {
+        return res.status(400).json({ message: "Valid gift card code and amount are required." });
+      }
+
+      const card = await storage.getGiftCardByCode(code.trim().toUpperCase());
+      if (!card) {
+        return res.status(404).json({ message: "Gift card not found." });
+      }
+
+      if (card.status === 'FULLY_REDEEMED' || card.status === 'EXPIRED' || card.status === 'CANCELLED') {
+        return res.status(400).json({ message: "This gift card cannot be used." });
+      }
+
+      if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
+        await storage.updateGiftCard(card.id, { status: 'EXPIRED' });
+        return res.status(400).json({ message: "This gift card has expired." });
+      }
+
+      if (businessId && card.businessId !== businessId) {
+        return res.status(400).json({ message: "This gift card is for a different business." });
+      }
+
+      const currentBalance = parseFloat(card.balance);
+      const redeemAmount = Math.min(parseFloat(amount), currentBalance);
+      const newBalance = (currentBalance - redeemAmount).toFixed(2);
+      const newStatus = parseFloat(newBalance) <= 0 ? 'FULLY_REDEEMED' : 'PARTIALLY_REDEEMED';
+
+      await storage.updateGiftCard(card.id, {
+        balance: newBalance,
+        status: newStatus,
+      });
+
+      await storage.createGiftCardRedemption({
+        giftCardId: card.id,
+        orderId: orderId || null,
+        userId,
+        amount: redeemAmount.toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance,
+      });
+
+      res.json({
+        success: true,
+        amountRedeemed: redeemAmount,
+        remainingBalance: parseFloat(newBalance),
+        giftCardId: card.id,
+      });
+    } catch (error) {
+      logRouteError('Error redeeming gift card', error, req);
+      res.status(500).json({ message: "Failed to redeem gift card" });
+    }
+  });
+
+  app.get('/api/gift-cards/my', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const purchased = await storage.getGiftCardsByPurchaser(userId);
+      const received = await storage.getGiftCardsByRecipient(userId);
+
+      const allCards = [...purchased, ...received];
+      const uniqueCards = Array.from(new Map(allCards.map(c => [c.id, c])).values());
+      uniqueCards.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      const enriched = await Promise.all(uniqueCards.map(async (card: any) => {
+        const business = await storage.getBusinessById(card.businessId);
+        return {
+          ...card,
+          businessName: business?.name || 'Unknown Business',
+          businessImageUrl: business?.imageUrl || null,
+          isPurchaser: card.purchaserUserId === userId,
+          isRecipient: card.recipientUserId === userId,
+        };
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching my gift cards', error, req);
+      res.status(500).json({ message: "Failed to fetch gift cards" });
+    }
+  });
+
+  app.get('/api/gift-cards/business/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ message: "Invalid business ID" });
+      }
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        const staff = await storage.getStaffMemberByUserId(req.user!.id);
+        if (!staff || staff.businessId !== businessId) {
+          return res.status(403).json({ message: "Not authorized to view gift cards for this business" });
+        }
+      }
+
+      const cards = await storage.getGiftCardsByBusiness(businessId);
+
+      const enriched = await Promise.all(cards.map(async (card: any) => {
+        const redemptions = await storage.getGiftCardRedemptions(card.id);
+        const purchaser = card.purchaserUserId ? await storage.getUser(card.purchaserUserId) : null;
+        return {
+          ...card,
+          purchaserName: purchaser?.displayName || purchaser?.fullName || purchaser?.username || 'Unknown',
+          redemptions,
+          redemptionCount: redemptions.length,
+          totalRedeemed: redemptions.reduce((sum: number, r: any) => sum + parseFloat(r.amount), 0),
+        };
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching business gift cards', error, req);
+      res.status(500).json({ message: "Failed to fetch business gift cards" });
     }
   });
 

@@ -4129,6 +4129,61 @@ export const insertRewardRedemptionSchema = createInsertSchema(rewardRedemptions
 export type RewardRedemption = typeof rewardRedemptions.$inferSelect;
 export type InsertRewardRedemption = z.infer<typeof insertRewardRedemptionSchema>;
 
+// ============= GIFT CARDS SYSTEM =============
+
+export const giftCardStatusEnum = pgEnum('gift_card_status', [
+  'ACTIVE',
+  'PARTIALLY_REDEEMED',
+  'FULLY_REDEEMED',
+  'EXPIRED',
+  'CANCELLED'
+]);
+
+export const giftCards = pgTable("gift_cards", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  businessId: integer("business_id").notNull(),
+  purchaserUserId: integer("purchaser_user_id").notNull(),
+  recipientUserId: integer("recipient_user_id"),
+  recipientEmail: text("recipient_email"),
+  denomination: decimal("denomination", { precision: 10, scale: 2 }).notNull(),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull(),
+  status: giftCardStatusEnum("status").default('ACTIVE').notNull(),
+  purchaseMethod: text("purchase_method").default('wallet'),
+  giftMessage: text("gift_message"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertGiftCardSchema = createInsertSchema(giftCards).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type GiftCard = typeof giftCards.$inferSelect;
+export type InsertGiftCard = z.infer<typeof insertGiftCardSchema>;
+
+export const giftCardRedemptions = pgTable("gift_card_redemptions", {
+  id: serial("id").primaryKey(),
+  giftCardId: integer("gift_card_id").notNull(),
+  orderId: integer("order_id"),
+  userId: integer("user_id").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  balanceBefore: decimal("balance_before", { precision: 10, scale: 2 }).notNull(),
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGiftCardRedemptionSchema = createInsertSchema(giftCardRedemptions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type GiftCardRedemption = typeof giftCardRedemptions.$inferSelect;
+export type InsertGiftCardRedemption = z.infer<typeof insertGiftCardRedemptionSchema>;
+
 export const sessions = pgTable("session", {
   sid: varchar("sid").primaryKey(),
   sess: json("sess").notNull(),

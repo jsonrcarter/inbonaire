@@ -64,7 +64,8 @@ import {
   Percent,
   Sparkles,
   Save,
-  Palmtree
+  Palmtree,
+  ChevronDown
 } from "lucide-react";
 import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
@@ -1313,6 +1314,7 @@ export default function BusinessDashboardPage() {
                     <TabsTrigger value="crp">{t('business.dashboard.tabs.loyaltyProgram', 'Loyalty Program')}</TabsTrigger>
                     <TabsTrigger value="reviews">{t('business.dashboard.tabs.reviews', 'Reviews')}</TabsTrigger>
                     <TabsTrigger value="bookings">{t('business.dashboard.tabs.bookings', 'Bookings')}</TabsTrigger>
+                    <TabsTrigger value="gift-cards">Gift Cards</TabsTrigger>
                     <TabsTrigger value="insights">{t('business.dashboard.tabs.customerInsights', 'Customer Insights')}</TabsTrigger>
                   </TabsList>
 
@@ -1326,6 +1328,10 @@ export default function BusinessDashboardPage() {
 
                   <TabsContent value="bookings">
                     <BusinessBookingsPanel businessId={business?.id} />
+                  </TabsContent>
+
+                  <TabsContent value="gift-cards">
+                    <BusinessGiftCardsPanel businessId={business?.id} />
                   </TabsContent>
 
                   <TabsContent value="insights">
@@ -1353,6 +1359,149 @@ export default function BusinessDashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function BusinessGiftCardsPanel({ businessId }: { businessId?: number }) {
+  const { t } = useLanguage();
+  const [expandedCardId, setExpandedCardId] = React.useState<number | null>(null);
+
+  const { data: giftCards = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/gift-cards/business', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/gift-cards/business/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const totalIssued = giftCards.length;
+  const totalValue = giftCards.reduce((s: number, c: any) => s + parseFloat(c.denomination || '0'), 0);
+  const totalRedeemed = giftCards.reduce((s: number, c: any) => s + (c.totalRedeemed || 0), 0);
+  const totalOutstanding = giftCards.reduce((s: number, c: any) => s + parseFloat(c.balance || '0'), 0);
+  const activeCards = giftCards.filter((c: any) => c.status === 'ACTIVE' || c.status === 'PARTIALLY_REDEEMED');
+
+  const statusColors: Record<string, string> = {
+    ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
+    PARTIALLY_REDEEMED: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
+    FULLY_REDEEMED: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300",
+    EXPIRED: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
+    CANCELLED: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Gift className="h-5 w-5 text-purple-500" />
+          Gift Cards Issued
+        </CardTitle>
+        <CardDescription>All gift cards purchased for your business</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 p-3 border border-purple-200 dark:border-purple-800">
+            <p className="text-xs text-muted-foreground mb-1">Total Issued</p>
+            <p className="text-xl font-bold text-purple-700 dark:text-purple-400">{totalIssued}</p>
+          </div>
+          <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3 border border-blue-200 dark:border-blue-800">
+            <p className="text-xs text-muted-foreground mb-1">Total Value</p>
+            <p className="text-xl font-bold text-blue-700 dark:text-blue-400">${totalValue.toFixed(2)}</p>
+          </div>
+          <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-200 dark:border-green-800">
+            <p className="text-xs text-muted-foreground mb-1">Redeemed</p>
+            <p className="text-xl font-bold text-green-700 dark:text-green-400">${totalRedeemed.toFixed(2)}</p>
+          </div>
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 border border-amber-200 dark:border-amber-800">
+            <p className="text-xs text-muted-foreground mb-1">Outstanding</p>
+            <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${totalOutstanding.toFixed(2)}</p>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-16 bg-muted rounded animate-pulse" />
+            ))}
+          </div>
+        ) : giftCards.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Gift className="h-16 w-16 mx-auto mb-4 opacity-50" />
+            <h3 className="text-lg font-semibold mb-2">No Gift Cards Yet</h3>
+            <p className="text-sm">When customers purchase gift cards for your business, they will appear here.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 border-b">
+                <tr>
+                  <th className="text-left p-3 font-medium">Code</th>
+                  <th className="text-left p-3 font-medium">Purchaser</th>
+                  <th className="text-left p-3 font-medium">Value</th>
+                  <th className="text-left p-3 font-medium">Balance</th>
+                  <th className="text-left p-3 font-medium">Status</th>
+                  <th className="text-left p-3 font-medium">Redemptions</th>
+                  <th className="text-left p-3 font-medium">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {giftCards.map((card: any) => (
+                  <>
+                    <tr key={card.id} className="cursor-pointer hover:bg-muted/30" onClick={() => setExpandedCardId(expandedCardId === card.id ? null : card.id)}>
+                      <td className="p-3 font-mono text-xs">{card.code}</td>
+                      <td className="p-3">{card.purchaserName || '—'}</td>
+                      <td className="p-3 font-medium">${parseFloat(card.denomination).toFixed(2)}</td>
+                      <td className="p-3">${parseFloat(card.balance).toFixed(2)}</td>
+                      <td className="p-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[card.status] || 'bg-gray-100 text-gray-800'}`}>
+                          {card.status?.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <span className="flex items-center gap-1">
+                          {card.redemptionCount || 0}
+                          {card.redemptionCount > 0 && (
+                            <ChevronDown className={`h-3 w-3 transition-transform ${expandedCardId === card.id ? 'rotate-180' : ''}`} />
+                          )}
+                        </span>
+                      </td>
+                      <td className="p-3 text-muted-foreground text-xs">
+                        {card.createdAt ? format(new Date(card.createdAt), "MMM dd, yyyy") : '—'}
+                      </td>
+                    </tr>
+                    {expandedCardId === card.id && card.redemptions?.length > 0 && (
+                      <tr key={`${card.id}-redemptions`}>
+                        <td colSpan={7} className="p-0">
+                          <div className="bg-muted/20 px-6 py-3 border-t">
+                            <p className="text-xs font-semibold mb-2 text-muted-foreground uppercase">Redemption History</p>
+                            <div className="space-y-2">
+                              {card.redemptions.map((r: any, idx: number) => (
+                                <div key={idx} className="flex items-center justify-between text-xs bg-background rounded px-3 py-2 border">
+                                  <div className="flex items-center gap-3">
+                                    <span className="font-medium text-green-600 dark:text-green-400">-${parseFloat(r.amount).toFixed(2)}</span>
+                                    {r.orderId && <span className="text-muted-foreground">Order #{r.orderId}</span>}
+                                  </div>
+                                  <div className="flex items-center gap-3 text-muted-foreground">
+                                    <span>Balance: ${parseFloat(r.balanceBefore).toFixed(2)} → ${parseFloat(r.balanceAfter).toFixed(2)}</span>
+                                    <span>{r.createdAt ? format(new Date(r.createdAt), "MMM dd, yyyy HH:mm") : '—'}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

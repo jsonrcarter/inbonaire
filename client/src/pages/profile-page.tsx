@@ -89,6 +89,7 @@ import {
   RefreshCw,
   Maximize2,
   Activity,
+  Copy,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -207,6 +208,230 @@ function FriendActivityFeed() {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function GiftCardWallet() {
+  const { t } = useLanguage();
+  const { toast } = useToast();
+  const [showPurchaseDialog, setShowPurchaseDialog] = React.useState(false);
+  const [selectedDenomination, setSelectedDenomination] = React.useState<number>(25);
+  const [selectedBusinessId, setSelectedBusinessId] = React.useState<number | null>(null);
+  const [gcMessage, setGcMessage] = React.useState('');
+  const [gcRecipientId, setGcRecipientId] = React.useState('');
+  const [isPurchasing, setIsPurchasing] = React.useState(false);
+
+  const { data: myGiftCards = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/gift-cards/my'],
+  });
+
+  const { data: allBusinesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses'],
+    enabled: showPurchaseDialog,
+  });
+
+  const handlePurchase = async () => {
+    if (!selectedBusinessId) {
+      toast({ title: "Select a business", variant: "destructive" });
+      return;
+    }
+    setIsPurchasing(true);
+    try {
+      const res = await apiRequest('POST', '/api/gift-cards/purchase', {
+        businessId: selectedBusinessId,
+        denomination: selectedDenomination,
+        recipientUserId: gcRecipientId ? parseInt(gcRecipientId) : null,
+        giftMessage: gcMessage || null,
+        paymentMethod: 'wallet',
+      });
+      const result = await res.json();
+      if (result.success) {
+        toast({ title: "Gift card purchased!", description: `Code: ${result.giftCard.code}` });
+        queryClient.invalidateQueries({ queryKey: ['/api/gift-cards/my'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+        setShowPurchaseDialog(false);
+        setGcMessage('');
+        setGcRecipientId('');
+      }
+    } catch (error: any) {
+      toast({ title: "Purchase failed", description: error.message || "Could not purchase gift card", variant: "destructive" });
+    } finally {
+      setIsPurchasing(false);
+    }
+  };
+
+  const getStatusBadge = (card: any) => {
+    const balance = parseFloat(card.balance);
+    const denomination = parseFloat(card.denomination);
+    if (card.status === 'FULLY_REDEEMED') return <Badge variant="secondary">Fully Redeemed</Badge>;
+    if (card.status === 'EXPIRED') return <Badge variant="destructive">Expired</Badge>;
+    if (card.status === 'CANCELLED') return <Badge variant="destructive">Cancelled</Badge>;
+    if (card.status === 'PARTIALLY_REDEEMED') return <Badge className="bg-amber-500">Partial — ${balance.toFixed(2)} left</Badge>;
+    return <Badge className="bg-green-500">Active — ${balance.toFixed(2)}</Badge>;
+  };
+
+  const activeCards = myGiftCards.filter((c: any) => c.status === 'ACTIVE' || c.status === 'PARTIALLY_REDEEMED');
+  const inactiveCards = myGiftCards.filter((c: any) => c.status !== 'ACTIVE' && c.status !== 'PARTIALLY_REDEEMED');
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Gift className="h-6 w-6 text-purple-500" />
+              <div>
+                <CardTitle className="text-lg">{t('profile.giftCards', 'Gift Cards')}</CardTitle>
+                <CardDescription>{t('profile.giftCardsDesc', 'Your purchased and received gift cards')}</CardDescription>
+              </div>
+            </div>
+            <Button onClick={() => setShowPurchaseDialog(true)} size="sm">
+              <Plus className="h-4 w-4 mr-1" />
+              Buy Gift Card
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-2">
+              {[1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+            </div>
+          ) : myGiftCards.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Gift className="h-12 w-12 mx-auto mb-3 opacity-20" />
+              <p>No gift cards yet</p>
+              <p className="text-sm">Purchase a gift card to get started!</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activeCards.map((card: any) => (
+                <div key={card.id} className="p-4 border rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-lg">${parseFloat(card.balance).toFixed(2)}</p>
+                        {getStatusBadge(card)}
+                      </div>
+                      <p className="text-sm text-muted-foreground">{card.businessName || 'Business'}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <code className="text-xs bg-muted px-2 py-1 rounded font-mono">{card.code}</code>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => {
+                          navigator.clipboard.writeText(card.code);
+                          toast({ title: "Copied!", description: "Gift card code copied to clipboard" });
+                        }}>
+                          <Copy className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      {card.giftMessage && (
+                        <p className="text-xs italic text-muted-foreground mt-1">"{card.giftMessage}"</p>
+                      )}
+                    </div>
+                    <div className="text-right text-xs text-muted-foreground">
+                      <p>Value: ${parseFloat(card.denomination).toFixed(2)}</p>
+                      {card.expiresAt && (
+                        <p>Expires: {format(new Date(card.expiresAt), 'MMM dd, yyyy')}</p>
+                      )}
+                      <p className="mt-1">{card.isPurchaser ? 'Purchased' : 'Received'}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2">
+                    <QRCodeSVG value={card.code} size={64} className="mx-auto" />
+                  </div>
+                </div>
+              ))}
+              {inactiveCards.length > 0 && (
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="w-full">
+                      <ChevronDown className="h-4 w-4 mr-1" />
+                      {inactiveCards.length} used/expired cards
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-2 mt-2">
+                    {inactiveCards.map((card: any) => (
+                      <div key={card.id} className="p-3 border rounded-lg opacity-60">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-sm font-medium">{card.businessName || 'Business'}</p>
+                            <code className="text-xs font-mono">{card.code}</code>
+                          </div>
+                          <div className="text-right">
+                            {getStatusBadge(card)}
+                            <p className="text-xs text-muted-foreground mt-1">
+                              ${parseFloat(card.denomination).toFixed(2)} value
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showPurchaseDialog} onOpenChange={setShowPurchaseDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-purple-500" />
+              Purchase Gift Card
+            </DialogTitle>
+            <DialogDescription>Buy a gift card for yourself or someone else</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm font-medium">Select Business</Label>
+              <Select value={selectedBusinessId?.toString() || ''} onValueChange={(v) => setSelectedBusinessId(parseInt(v))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a business" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allBusinesses.map((b: any) => (
+                    <SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Denomination</Label>
+              <div className="grid grid-cols-4 gap-2 mt-1">
+                {[10, 25, 50, 100].map((d) => (
+                  <Button
+                    key={d}
+                    variant={selectedDenomination === d ? 'default' : 'outline'}
+                    onClick={() => setSelectedDenomination(d)}
+                    className="text-lg font-bold"
+                  >
+                    ${d}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Gift Message (optional)</Label>
+              <Input
+                placeholder="Add a personal message..."
+                value={gcMessage}
+                onChange={(e) => setGcMessage(e.target.value)}
+              />
+            </div>
+            <Button onClick={handlePurchase} disabled={isPurchasing || !selectedBusinessId} className="w-full">
+              {isPurchasing ? (
+                <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processing...</>
+              ) : (
+                <>Purchase ${selectedDenomination} Gift Card</>
+              )}
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">
+              Payment will be deducted from your inWallet balance
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -3271,6 +3496,7 @@ export default function ProfilePage() {
           {/* WALLET TAB */}
           <TabsContent value="wallet" className="space-y-6">
             <InWallet />
+            <GiftCardWallet />
           </TabsContent>
 
           {/* MESSAGES TAB */}
