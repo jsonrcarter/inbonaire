@@ -75,6 +75,14 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -1147,7 +1155,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         compact
         placeholder="Enter customer's Inbonaire ID# for faster checkout"
       />
-      <div className="flex items-center gap-4 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap">
         {!isOnline && (
           <Badge variant="destructive" className="flex items-center gap-1">
             <WifiOff className="h-3 w-3" />
@@ -1159,9 +1167,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
           </Badge>
         )}
-        {/* Order type selection moved to checkout popup */}
-        
-        {/* Table selection - always show for restaurant POS */}
+
         <Button 
           variant="outline" 
           size="sm"
@@ -1171,49 +1177,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <Users className="h-4 w-4" />
           {selectedTable ? `${t('pos.table', 'Table')} ${selectedTable.tableNumber}` : t('pos.selectTable', 'Select Table')}
         </Button>
-        
-        <Button 
-          variant="outline" 
-          size="sm"
-          onClick={() => setShowReservationDialog(true)}
-        >
-          <Calendar className="h-4 w-4 mr-2" />
-          {t('pos.newReservation', 'New Reservation')}
-        </Button>
-
-        <Button 
-          variant="outline" 
-          size="sm"
-          onClick={() => setShowWaitlistDialog(true)}
-          className="relative"
-        >
-          <Clock className="h-4 w-4 mr-2" />
-          {t('pos.waitlist', 'Waitlist')}
-          {waitlist.length > 0 && (
-            <Badge variant="destructive" className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
-              {waitlist.length}
-            </Badge>
-          )}
-        </Button>
-
-        <Button 
-          variant="outline" 
-          size="sm"
-          onClick={generateInviteCode}
-        >
-          <QrCode className="h-4 w-4 mr-2" />
-          {t('pos.generateInviteCode', 'Generate Invite Code')}
-        </Button>
-
-        <Button 
-          variant="outline" 
-          size="sm"
-          onClick={handleParkOrder}
-          disabled={cart.length === 0 || parkOrderMutation.isPending}
-        >
-          <Clock className="h-4 w-4 mr-2" />
-          {t('pos.parkOrder', 'Park Order')}
-        </Button>
 
         <Button 
           variant="outline" 
@@ -1221,7 +1184,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           onClick={() => setShowHeldOrdersDialog(true)}
           className="relative"
         >
-          <List className="h-4 w-4 mr-2" />
+          <List className="h-4 w-4 mr-1" />
           {t('pos.heldOrders', 'Held Orders')}
           {heldOrders.length > 0 && (
             <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center">
@@ -1230,25 +1193,56 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           )}
         </Button>
 
-        <Button 
-          variant="destructive" 
-          size="sm"
-          onClick={() => {
-            if (cart.length === 0) {
-              toast({ title: t('pos.noItemsToVoid', 'No items to void'), variant: "destructive" });
-              return;
-            }
-            setCart([]);
-            setSelectedTable(null);
-            setCustomerName("");
-            setCustomerPhone("");
-            toast({ title: t('pos.orderVoided', 'Order Voided'), description: t('pos.allItemsRemovedFromCart', 'All items removed from cart') });
-          }}
-          disabled={cart.length === 0}
-        >
-          <X className="h-4 w-4 mr-2" />
-          {t('pos.voidOrder', 'Void Order')}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setShowReservationDialog(true)}>
+              <Calendar className="h-4 w-4 mr-2" />
+              {t('pos.newReservation', 'New Reservation')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setShowWaitlistDialog(true)}>
+              <Clock className="h-4 w-4 mr-2" />
+              {t('pos.waitlist', 'Waitlist')}
+              {waitlist.length > 0 && (
+                <Badge variant="destructive" className="ml-auto text-xs h-5 w-5 flex items-center justify-center p-0">
+                  {waitlist.length}
+                </Badge>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={generateInviteCode}>
+              <QrCode className="h-4 w-4 mr-2" />
+              {t('pos.generateInviteCode', 'Generate Invite Code')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleParkOrder} disabled={cart.length === 0 || parkOrderMutation.isPending}>
+              <Pause className="h-4 w-4 mr-2" />
+              {t('pos.parkOrder', 'Park Order')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              disabled={cart.length === 0}
+              onClick={() => {
+                if (cart.length === 0) {
+                  toast({ title: t('pos.noItemsToVoid', 'No items to void'), variant: "destructive" });
+                  return;
+                }
+                setCart([]);
+                setSelectedTable(null);
+                setCustomerName("");
+                setCustomerPhone("");
+                toast({ title: t('pos.orderVoided', 'Order Voided'), description: t('pos.allItemsRemovedFromCart', 'All items removed from cart') });
+              }}
+            >
+              <X className="h-4 w-4 mr-2" />
+              {t('pos.voidOrder', 'Void Order')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Customer info now collected in checkout popup */}
@@ -2395,7 +2389,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             )}
           </div>
 
-          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as "cash" | "card" | "wallet" | "bank")}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />

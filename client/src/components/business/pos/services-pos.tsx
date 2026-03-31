@@ -75,6 +75,14 @@ import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import { QuickSellGrid } from "./quick-sell-grid";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
 
 interface ServicesPOSProps {
   businessAccount: any;
@@ -149,6 +157,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [activeSection, setActiveSection] = useState<"services" | "bookings" | "shop">("services");
   const [showCheckout, setShowCheckout] = useState(false);
+  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
+  const [showPromoInput, setShowPromoInput] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
   const [promoCode, setPromoCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -255,7 +265,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       const order = await response.json();
       setLastOrder(order);
       setShowCheckout(false);
-      setShowReceipt(true);
+      setCheckoutView("receipt");
       const hadInventoryItems = cart.some((item) => item.isInventoryItem);
       if (hadInventoryItems) {
         queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
@@ -402,6 +412,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       return;
     }
     setShowCheckout(true);
+    setCheckoutView("payment");
   };
 
   const processPayment = () => {
@@ -443,7 +454,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       const { offlineOrder } = queueOfflineOrder(orderData);
       setLastOrder(offlineOrder);
       setShowCheckout(false);
-      setShowReceipt(true);
+      setCheckoutView("receipt");
       setCart([]);
       setAmountReceived("");
       setCustomerName("");
@@ -501,7 +512,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
           )}
         </div>
       )}
-      <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as any)}>
+      <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as "services" | "bookings" | "shop")}>
         <TabsList>
           <TabsTrigger value="services" className="flex items-center gap-2">
             <Briefcase className="h-4 w-4" />
@@ -783,22 +794,19 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       <CardTitle>Services</CardTitle>
                       <CardDescription>Select services to add</CardDescription>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant={viewMode === "grid" ? "default" : "outline"}
-                        size="icon"
-                        onClick={() => setViewMode("grid")}
-                      >
-                        <Grid3X3 className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant={viewMode === "list" ? "default" : "outline"}
-                        size="icon"
-                        onClick={() => setViewMode("list")}
-                      >
-                        <List className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")}>
+                          {viewMode === "grid" ? <List className="h-4 w-4 mr-2" /> : <Grid3X3 className="h-4 w-4 mr-2" />}
+                          {viewMode === "grid" ? "List View" : "Grid View"}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     <div className="relative flex-1">
@@ -898,101 +906,244 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
             <Card className="flex flex-col">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <ShoppingCart className="h-5 w-5" />
-                    Service Cart
-                    {cart.length > 0 && <Badge variant="secondary">{cart.length}</Badge>}
-                  </CardTitle>
-                  {cart.length > 0 && (
-                    <Button variant="ghost" size="sm" onClick={clearCart}>
-                      Clear
-                    </Button>
+                  {checkoutView === "cart" ? (
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <ShoppingCart className="h-4 w-4" />
+                      Service Cart
+                      {cart.length > 0 && (
+                        <span className="text-xs font-normal text-muted-foreground">({cart.length})</span>
+                      )}
+                    </CardTitle>
+                  ) : checkoutView === "payment" ? (
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Button variant="ghost" size="icon" className="h-6 w-6 -ml-1" onClick={() => setCheckoutView("cart")}>
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                      {t('pos.payment', 'Payment')}
+                    </CardTitle>
+                  ) : (
+                    <CardTitle className="flex items-center gap-2 text-base text-green-600">
+                      <CheckCircle className="h-4 w-4" />
+                      {t('pos.bookingConfirmed', 'Booking Confirmed')}
+                    </CardTitle>
+                  )}
+                  {checkoutView === "cart" && cart.length > 0 && (
+                    <Button variant="ghost" size="sm" className="text-xs h-7" onClick={clearCart}>Clear</Button>
                   )}
                 </div>
               </CardHeader>
-              <CardContent className="flex-1 overflow-hidden">
-                <ScrollArea className="h-full">
-                  {cart.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
-                      <Briefcase className="h-12 w-12 mb-2" />
-                      <p>No services selected</p>
-                      <p className="text-sm">Click on services to add</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {cart.map((item, index) => (
-                        <div key={index} className="p-3 border rounded-lg">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex-1">
-                              <p className="font-medium">{item.name}</p>
-                              <p className="text-xs text-muted-foreground">{formatDuration(item.duration)}</p>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-destructive"
-                              onClick={() => removeFromCart(index)}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
+
+              {checkoutView === "receipt" ? (
+                <CardContent className="flex-1 flex flex-col">
+                  <div className="flex-1 space-y-3">
+                    <div className="p-4 border rounded-lg space-y-2 text-center">
+                      <p className="font-bold">{business?.name}</p>
+                      <p className="text-xs text-muted-foreground">{t('pos.serviceConfirmation', 'Service Confirmation')}</p>
+                      {lastOrder && (
+                        <>
+                          <Separator />
+                          <p className="text-sm">Booking #{lastOrder.id}</p>
+                          <p className="text-xs text-muted-foreground">{new Date().toLocaleString()}</p>
+                          <Separator />
+                          <div className="flex justify-between font-bold">
+                            <span>Total</span>
+                            <span>${lastOrder.totalAmount}</span>
                           </div>
-                          {item.isMobile && (
-                            <Badge variant="outline" className="text-xs mb-2">
-                              <Car className="h-3 w-3 mr-1" />
-                              Mobile (+${item.mobileExtraCost})
-                            </Badge>
-                          )}
-                          {item.addOns.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mb-2">
-                              {item.addOns.map((addon, i) => (
-                                <Badge key={i} variant="secondary" className="text-xs">
-                                  {addon.name} +${addon.price.toFixed(0)}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                          {item.notes && (
-                            <p className="text-xs text-muted-foreground italic">Note: {item.notes}</p>
-                          )}
-                          <p className="text-right font-semibold mt-2">${getItemTotal(item).toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">Paid via {paymentMethod}</p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2 pt-3 border-t mt-3">
+                    <Button variant="outline" size="sm" onClick={() => window.print()}>
+                      <Printer className="h-3.5 w-3.5 mr-1" />
+                      Print
+                    </Button>
+                    <Button className="w-full" onClick={() => { setCheckoutView("cart"); setShowReceipt(false); }}>
+                      {t('pos.newBooking', 'New Booking')}
+                    </Button>
+                  </div>
+                </CardContent>
+              ) : checkoutView === "payment" ? (
+                <CardContent className="flex-1 flex flex-col overflow-hidden">
+                  <ScrollArea className="flex-1">
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('pos.paymentMethod', 'Payment Method')}</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {([
+                            { value: "cash" as const, label: t('pos.cash', 'Cash'), icon: <Banknote className="h-4 w-4" /> },
+                            { value: "card" as const, label: t('pos.card', 'Card'), icon: <CreditCard className="h-4 w-4" /> },
+                            { value: "wallet" as const, label: "inWallet", icon: <Wallet className="h-4 w-4" /> },
+                            { value: "bank" as const, label: t('pos.localBank', 'Bank Transfer'), icon: <QrCode className="h-4 w-4" /> },
+                          ]).map(method => (
+                            <Button
+                              key={method.value}
+                              variant={paymentMethod === method.value ? "default" : "outline"}
+                              size="sm"
+                              className="justify-start gap-2 h-9"
+                              onClick={() => setPaymentMethod(method.value)}
+                            >
+                              {method.icon}
+                              {method.label}
+                            </Button>
+                          ))}
                         </div>
-                      ))}
+                      </div>
+
+                      {paymentMethod === "cash" && (
+                        <div className="space-y-2">
+                          <Label className="text-xs">Amount Received</Label>
+                          <Input type="number" step="0.01" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)} placeholder="0.00" className="h-9" />
+                          {parseFloat(amountReceived) >= total && (
+                            <p className="text-sm font-medium text-green-600">Change: ${change.toFixed(2)}</p>
+                          )}
+                        </div>
+                      )}
+                      {paymentMethod === "card" && (
+                        <p className="text-sm text-muted-foreground text-center py-2">Card payment via card terminal</p>
+                      )}
+                      {paymentMethod === "wallet" && (
+                        <p className="text-sm text-muted-foreground text-center py-2">InWallet payment</p>
+                      )}
+                      {paymentMethod === "bank" && (
+                        <div className="flex flex-col items-center p-4 bg-muted/30 rounded-lg border border-dashed">
+                          <div className="w-32 h-32 bg-white p-1 rounded-lg shadow-sm flex items-center justify-center">
+                            <QRCodeSVG value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${Date.now()}`} size={120} level="H" includeMargin={true} />
+                          </div>
+                          <p className="mt-2 text-xs text-muted-foreground">Scan to pay</p>
+                          <p className="font-semibold">${total.toFixed(2)}</p>
+                        </div>
+                      )}
+
+                      <div className="space-y-3 pt-2">
+                        <Label className="text-sm font-medium">{t('pos.addTip', 'Add Tip')}</Label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {[15, 18, 20, 25].map((percent) => (
+                            <Button
+                              key={percent}
+                              variant={tipPercentage === percent ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => { setTipPercentage(tipPercentage === percent ? null : percent); setCustomTip(""); }}
+                              className="font-medium"
+                            >
+                              {percent}%
+                            </Button>
+                          ))}
+                        </div>
+                        <div className="flex gap-2 items-center">
+                          <Input type="number" step="0.01" min="0" value={customTip} onChange={(e) => { setCustomTip(e.target.value); setTipPercentage(null); }} placeholder="Custom tip" className="flex-1 h-8 text-sm" />
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">Tip: ${tipAmount.toFixed(2)}</span>
+                        </div>
+                      </div>
+
+                      <button type="button" className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" onClick={() => setShowPromoInput(!showPromoInput)}>
+                        {showPromoInput ? t('pos.hidePromoCode', 'Hide promo code') : t('pos.havePromoCode', 'Have a promo code?')}
+                      </button>
+                      {showPromoInput && (
+                        <div className="flex gap-2">
+                          <Input placeholder="Enter code" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} className="h-8 text-sm" />
+                          <Button type="button" variant="outline" size="sm" onClick={handleApplyPromo} disabled={isValidatingPromo}>
+                            {isValidatingPromo ? <Loader2 className="h-3 w-3 animate-spin" /> : t('pos.apply', 'Apply')}
+                          </Button>
+                        </div>
+                      )}
+
+                      <Separator />
+                      <div className="space-y-1.5 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Subtotal</span>
+                          <span>${subtotal.toFixed(2)}</span>
+                        </div>
+                        {discountAmount > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span>Discount</span>
+                            <span>-${discountAmount.toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
+                          <span>${tax.toFixed(2)}</span>
+                        </div>
+                        {tipAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Tip</span>
+                            <span>${tipAmount.toFixed(2)}</span>
+                          </div>
+                        )}
+                        <Separator />
+                        <div className="flex justify-between font-bold text-lg">
+                          <span>Total</span>
+                          <span>${total.toFixed(2)}</span>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                </ScrollArea>
-              </CardContent>
-              <CardFooter className="flex-col border-t pt-4">
-                <div className="w-full space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
-                    <span>${tax.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm pt-1 border-t border-dashed">
-                    <div className="flex flex-col">
-                      <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>
-                      <span className="text-xs text-muted-foreground">{t('pos.paidByBusinessInPerson', 'Paid by business (in-person)')}</span>
+                  </ScrollArea>
+                  <Button className="w-full mt-3 shrink-0" size="lg" onClick={processPayment} disabled={createOrderMutation.isPending}>
+                    {createOrderMutation.isPending ? (
+                      <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+                    ) : (
+                      `Confirm $${total.toFixed(2)}`
+                    )}
+                  </Button>
+                </CardContent>
+              ) : (
+                <>
+                  <CardContent className="flex-1 overflow-hidden">
+                    <ScrollArea className="h-full">
+                      {cart.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                          <Briefcase className="h-10 w-10 mb-2 opacity-50" />
+                          <p className="text-sm">No services selected</p>
+                          <p className="text-xs">Click on services to add</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {cart.map((item, index) => (
+                            <div key={index} className="p-2 border rounded-lg">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-medium text-sm truncate">{item.name}</p>
+                                  <p className="text-xs text-muted-foreground">{formatDuration(item.duration)}</p>
+                                  {item.isMobile && (
+                                    <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+                                      <Car className="h-3 w-3" /> Mobile (+${item.mobileExtraCost})
+                                    </span>
+                                  )}
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={() => removeFromCart(index)}>
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                              <p className="text-right font-semibold text-sm">${getItemTotal(item).toFixed(2)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </ScrollArea>
+                  </CardContent>
+                  <CardFooter className="flex-col border-t pt-3">
+                    <div className="w-full space-y-1.5 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Subtotal</span>
+                        <span>${subtotal.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground text-xs">
+                        <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
+                        <span>${tax.toFixed(2)}</span>
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between font-bold text-base">
+                        <span>Total</span>
+                        <span>${total.toFixed(2)}</span>
+                      </div>
                     </div>
-                    <span className="text-muted-foreground">${transactionFee.toFixed(2)}</span>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between font-bold text-lg">
-                    <span>Total</span>
-                    <span>${total.toFixed(2)}</span>
-                  </div>
-                </div>
-                <Button 
-                  className="w-full mt-4" 
-                  size="lg"
-                  disabled={!canCheckout()}
-                  onClick={handleCheckout}
-                >
-                  Book Services ${total.toFixed(2)}
-                </Button>
-              </CardFooter>
+                    <Button className="w-full mt-3" size="lg" disabled={!canCheckout()} onClick={handleCheckout}>
+                      Book Services ${total.toFixed(2)}
+                    </Button>
+                  </CardFooter>
+                </>
+              )}
             </Card>
           </div>
         </TabsContent>
@@ -1081,195 +1232,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Complete Booking</DialogTitle>
-            <DialogDescription>
-              Customer: {customerName} | Total: ${total.toFixed(2)}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-3 border-b">
-            <Label>{t('pos.promoCode', 'Promo Code')}</Label>
-            <div className="flex gap-2">
-              <Input 
-                placeholder={t('pos.enterPromoCode', 'Enter code')} 
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-              />
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={handleApplyPromo}
-                disabled={isValidatingPromo}
-              >
-                {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : t('pos.apply', 'Apply')}
-              </Button>
-            </div>
-          </div>
-
-          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="cash" className="flex items-center gap-2">
-                <Banknote className="h-4 w-4" />
-                Cash
-              </TabsTrigger>
-              <TabsTrigger value="card" className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4" />
-                Card
-              </TabsTrigger>
-              <TabsTrigger value="wallet" className="flex items-center gap-2">
-                <Wallet className="h-4 w-4" />
-                Wallet
-              </TabsTrigger>
-              <TabsTrigger value="bank" className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                Local Bank
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="cash" className="space-y-4 mt-4">
-              <div className="space-y-2">
-                <Label>Amount Received</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={amountReceived}
-                  onChange={(e) => setAmountReceived(e.target.value)}
-                  placeholder="0.00"
-                />
-              </div>
-              {parseFloat(amountReceived) >= total && (
-                <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                  <p className="text-sm text-green-600 dark:text-green-400">
-                    Change: ${change.toFixed(2)}
-                  </p>
-                </div>
-              )}
-            </TabsContent>
-            <TabsContent value="card" className="mt-4">
-              <p className="text-sm text-muted-foreground text-center py-4">
-                Card payment via card terminal
-              </p>
-            </TabsContent>
-            <TabsContent value="wallet" className="mt-4">
-              <p className="text-sm text-muted-foreground text-center py-4">
-                InWallet payment
-              </p>
-            </TabsContent>
-            <TabsContent value="bank" className="mt-4">
-              <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="bg-white p-3 rounded-xl shadow-sm">
-                  <QRCodeSVG 
-                    value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${Date.now()}`}
-                    size={160}
-                    level="H"
-                    includeMargin={true}
-                  />
-                </div>
-                <p className="mt-4 text-sm font-medium text-center">
-                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
-                </p>
-                <div className="mt-2 flex flex-col items-center text-xs text-muted-foreground">
-                  <p>{t('pos.amount', 'Amount')}: ${total.toFixed(2)}</p>
-                  {businessAccount?.bankAccount && <p>{t('pos.account', 'Account')}: {businessAccount.bankAccount}</p>}
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
-
-          {/* Tip Selection */}
-          <div className="space-y-3 pt-2">
-            <Label className="text-sm font-medium">{t('pos.addTip', 'Add Tip')}</Label>
-            <div className="grid grid-cols-4 gap-2">
-              {[15, 18, 20, 25].map((percent) => (
-                <Button
-                  key={percent}
-                  variant={tipPercentage === percent ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    setTipPercentage(tipPercentage === percent ? null : percent);
-                    setCustomTip("");
-                  }}
-                  className="font-medium"
-                >
-                  {percent}%
-                </Button>
-              ))}
-            </div>
-            <div className="flex gap-2 items-center">
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={customTip}
-                onChange={(e) => {
-                  setCustomTip(e.target.value);
-                  setTipPercentage(null);
-                }}
-                placeholder={t('pos.customTipAmount', 'Custom tip amount')}
-                className="flex-1"
-              />
-              <span className="text-sm text-muted-foreground whitespace-nowrap">
-                {t('pos.tip', 'Tip')}: ${tipAmount.toFixed(2)}
-              </span>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCheckout(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={processPayment}
-              disabled={createOrderMutation.isPending}
-            >
-              {createOrderMutation.isPending ? "Processing..." : `Confirm $${total.toFixed(2)}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-500" />
-              Booking Confirmed
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="p-4 border rounded-lg space-y-2">
-              <div className="text-center border-b pb-2">
-                <p className="font-bold">{business?.name}</p>
-                <p className="text-sm text-muted-foreground">Service Confirmation</p>
-              </div>
-              {lastOrder && (
-                <>
-                  <p className="text-sm">Booking #{lastOrder.id}</p>
-                  <p className="text-sm">{new Date().toLocaleString()}</p>
-                  <Separator />
-                  <div className="flex justify-between font-bold">
-                    <span>Total</span>
-                    <span>${lastOrder.totalAmount}</span>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Paid via {paymentMethod}
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-          <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
-              <Printer className="h-4 w-4" />
-              Print
-            </Button>
-            <Button onClick={() => setShowReceipt(false)}>
-              New Booking
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Checkout and Receipt Dialogs removed - now inline in cart sidebar */}
     </div>
   );
 }

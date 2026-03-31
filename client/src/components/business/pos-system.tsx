@@ -52,8 +52,15 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
-import { Monitor } from "lucide-react";
+import { Monitor, MoreHorizontal, Loader2, ArrowLeft } from "lucide-react";
 import { printFormattedReceipt, openCashDrawer, isWebSerialSupported } from "@/lib/pos-hardware";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 interface POSSystemProps {
   businessAccount: any;
@@ -310,31 +317,28 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                 <CardTitle>{t("business.dashboard.pos.title")}</CardTitle>
                 <CardDescription>{t("business.dashboard.pos.description")}</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={openCustomerDisplay}
-                  title="Open Customer Display"
-                >
-                  <Monitor className="h-4 w-4 mr-1" />
-                  Customer Display
-                </Button>
-                <Button
-                  variant={viewMode === "grid" ? "default" : "outline"}
-                  size="icon"
-                  onClick={() => setViewMode("grid")}
-                >
-                  <Grid3X3 className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={viewMode === "list" ? "default" : "outline"}
-                  size="icon"
-                  onClick={() => setViewMode("list")}
-                >
-                  <List className="h-4 w-4" />
-                </Button>
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={openCustomerDisplay}>
+                    <Monitor className="h-4 w-4 mr-2" />
+                    Customer Display
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleOpenCashDrawer}>
+                    <DoorOpen className="h-4 w-4 mr-2" />
+                    {t('pos.openCashDrawer', 'Open Cash Drawer')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")}>
+                    {viewMode === "grid" ? <List className="h-4 w-4 mr-2" /> : <Grid3X3 className="h-4 w-4 mr-2" />}
+                    {viewMode === "grid" ? "List View" : "Grid View"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div className="flex items-center gap-2 mt-2">
               <div className="relative flex-1">
@@ -348,14 +352,6 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                   className="pl-9"
                 />
               </div>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={handleOpenCashDrawer}
-                title={t('pos.openCashDrawer', 'Open Cash Drawer')}
-              >
-                <DoorOpen className="h-4 w-4" />
-              </Button>
             </div>
             <ScrollArea className="w-full whitespace-nowrap mt-2">
               <div className="flex gap-2">
@@ -396,11 +392,8 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                           <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                         </div>
                       )}
-                      <p className="font-medium truncate">{item.name}</p>
+                      <p className="font-medium truncate text-sm">{item.name}</p>
                       <p className="text-sm text-primary font-semibold">${parseFloat(item.price).toFixed(2)}</p>
-                      {item.category && (
-                        <Badge variant="secondary" className="mt-1 text-xs">{item.category}</Badge>
-                      )}
                     </button>
                   ))}
                 </div>
@@ -414,16 +407,11 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
                     >
                       <div className="flex items-center gap-3">
                         {item.imageUrl && (
-                          <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                          <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded object-cover shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                         )}
-                        <div className="text-left">
-                          <p className="font-medium">{item.name}</p>
-                          {item.category && (
-                            <Badge variant="secondary" className="text-xs">{item.category}</Badge>
-                          )}
-                        </div>
+                        <p className="font-medium text-left">{item.name}</p>
                       </div>
-                      <p className="text-lg font-semibold text-primary">${parseFloat(item.price).toFixed(2)}</p>
+                      <p className="font-semibold text-primary">${parseFloat(item.price).toFixed(2)}</p>
                     </button>
                   ))}
                 </div>

@@ -11123,7 +11123,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           menuItemId: item.inventoryItemId ? null : item.id,
           quantity: item.quantity,
           price: item.price,
-          specialInstructions: item.specialInstructions
+          specialInstructions: item.specialInstructions || item.notes || undefined
         });
         
         if (item.inventoryItemId) {
@@ -11480,7 +11480,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           menuItemId: item.id,
           quantity: item.quantity,
           price: item.price,
-          specialInstructions: item.specialInstructions
+          specialInstructions: item.specialInstructions || item.notes || undefined
         });
       }
 

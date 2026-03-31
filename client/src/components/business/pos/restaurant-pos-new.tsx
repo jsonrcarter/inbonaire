@@ -38,8 +38,16 @@ import {
   Minus,
   Loader2,
   Printer,
-  WifiOff
+  CheckCircle,
+  WifiOff,
+  MoreHorizontal
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // ============================================================================
 // INTERFACES & TYPES
@@ -157,6 +165,7 @@ interface PaymentDialogProps {
   orderType?: 'dine-in' | 'takeout' | 'pickup' | 'retail' | 'rental';
   toast: ReturnType<typeof useToast>['toast'];
   businessId?: number;
+  inline?: boolean;
 }
 
 
@@ -193,7 +202,8 @@ function PaymentDialog({
   isOnlineOrder = false,
   orderType = 'dine-in',
   toast,
-  businessId
+  businessId,
+  inline = false
 }: PaymentDialogProps) {
   const { t } = useLanguage();
   const [paymentMethod, setPaymentMethod] = useState<string>('card');
@@ -444,27 +454,14 @@ function PaymentDialog({
   if (!open) return null;
 
   const paymentMethods = [
-    { id: 'card', label: t('pos.card', 'Card'), icon: <CreditCard className="w-5 h-5" /> },
-    { id: 'cash', label: t('pos.cash', 'Cash'), icon: <Banknote className="w-5 h-5" /> },
-    { id: 'wallet', label: 'inWallet', icon: <Wallet className="w-5 h-5" /> },
-    { id: 'qr', label: t('pos.qrCode', 'QR Code'), icon: <QrCode className="w-5 h-5" /> },
+    { id: 'card', label: t('pos.card', 'Card'), icon: <CreditCard className="w-4 h-4" /> },
+    { id: 'cash', label: t('pos.cash', 'Cash'), icon: <Banknote className="w-4 h-4" /> },
+    { id: 'wallet', label: 'inWallet', icon: <Wallet className="w-4 h-4" /> },
+    { id: 'qr', label: t('pos.qrCode', 'QR Code'), icon: <QrCode className="w-4 h-4" /> },
   ];
 
-  return (
-    <Dialog open={open} onOpenChange={() => onClose()}>
-      <DialogContent className="max-w-[600px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t('pos.processPayment', 'Process Payment')}</DialogTitle>
-          <DialogDescription>
-            {tableInfo 
-              ? `${t('pos.table', 'Table')} ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} ${t('pos.guests', 'guests')})` 
-              : orderInfo?.customerName 
-                ? `${t('pos.orderFor', 'Order for')} ${orderInfo.customerName}`
-                : `${t('pos.orderLabel', 'Order')} ${orderInfo?.orderId}`
-            }
-          </DialogDescription>
-        </DialogHeader>
-
+  const paymentContent = (
+    <>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="summary">{t('pos.summary', 'Summary')}</TabsTrigger>
@@ -883,12 +880,12 @@ function PaymentDialog({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isProcessing}>{t('pos.cancel', 'Cancel')}</Button>
-          <Button onClick={handleProcessPayment} disabled={isProcessing}>
+        <div className="flex gap-2 pt-3 border-t">
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isProcessing}>{t('pos.cancel', 'Cancel')}</Button>
+          <Button className="flex-1" onClick={handleProcessPayment} disabled={isProcessing}>
             {isProcessing ? t('pos.processing', 'Processing...') : `${t('pos.pay', 'Pay')} ${formatCurrency(total)}`}
           </Button>
-        </DialogFooter>
+        </div>
 
         {showBiometricPrompt && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -903,6 +900,28 @@ function PaymentDialog({
             </div>
           </div>
         )}
+    </>
+  );
+
+  if (inline) {
+    return paymentContent;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t('pos.processPayment', 'Process Payment')}</DialogTitle>
+          <DialogDescription>
+            {tableInfo 
+              ? `${t('pos.table', 'Table')} ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} ${t('pos.guests', 'guests')})` 
+              : orderInfo?.customerName 
+                ? `${t('pos.orderFor', 'Order for')} ${orderInfo.customerName}`
+                : `${t('pos.orderLabel', 'Order')} ${orderInfo?.orderId}`
+            }
+          </DialogDescription>
+        </DialogHeader>
+        {paymentContent}
       </DialogContent>
     </Dialog>
   );
@@ -964,6 +983,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
   const [lastPaymentData, setLastPaymentData] = useState<PaymentData | null>(null);
   const [showReservationDialog, setShowReservationDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -1207,6 +1227,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const handleCheckout = () => {
     if (cart.length === 0) return;
     setShowPaymentDialog(true);
+    setCheckoutView("payment");
   };
 
   return (
@@ -1226,8 +1247,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">{t('pos.pointOfSale', 'Point of Sale')}</h1>
-            <p className="text-sm text-muted-foreground">{t('pos.processOrdersAndPayments', 'Process orders and payments')}</p>
+            <h1 className="text-xl font-semibold">{t('pos.pointOfSale', 'Point of Sale')}</h1>
           </div>
           {!isOnline && (
             <Badge variant="destructive" className="flex items-center gap-1">
@@ -1241,10 +1261,19 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </Badge>
           )}
         </div>
-        <Button variant="outline" onClick={() => setShowReservationDialog(true)}>
-          <Calendar className="w-4 h-4 mr-2" />
-          {t('pos.createReservation', 'Create Reservation')}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setShowReservationDialog(true)}>
+              <Calendar className="h-4 w-4 mr-2" />
+              {t('pos.createReservation', 'Create Reservation')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1375,23 +1404,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                       onClick={() => addToCart(item)}
                     >
                       {item.imageUrl && (
-                        <div className="relative h-28 w-full overflow-hidden">
+                        <div className="h-28 w-full overflow-hidden">
                           <img 
                             src={item.imageUrl} 
                             alt={item.name}
                             className="h-full w-full object-cover"
                           />
-                          {item.syncedFromMainApp && (
-                            <div className="absolute top-1 right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded">
-                              {t('pos.synced', 'Synced')}
-                            </div>
-                          )}
                         </div>
                       )}
                       <div className="p-2">
-                        <div className="font-medium text-sm">{item.name}</div>
-                        <div className="text-xs text-muted-foreground line-clamp-2 h-8">{item.description}</div>
-                        <div className="mt-1 font-semibold">${item.price.toFixed(2)}</div>
+                        <div className="font-medium text-sm truncate">{item.name}</div>
+                        <div className="mt-0.5 font-semibold text-sm text-primary">${item.price.toFixed(2)}</div>
                       </div>
                     </div>
                   ))}
@@ -1404,95 +1427,155 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         <div className="space-y-4">
           <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px-var(--bottom-nav-height))]">
             <div className="p-4 border-b">
-              <h3 className="font-semibold">{t('pos.currentOrder', 'Current Order')}</h3>
-              <p className="text-sm text-muted-foreground">
-                {orderType === 'dine-in' 
-                  ? selectedTable ? `${t('pos.table', 'Table')} ${selectedTable.tableNumber}` : t('pos.noTableSelected', 'No table selected')
-                  : customerName ? `${t('pos.pickupFor', 'Pickup for')} ${customerName}` : t('pos.pickupOrder', 'Pickup order')
-                }
-              </p>
+              <div className="flex items-center justify-between">
+                {checkoutView === "payment" ? (
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" className="h-6 w-6 -ml-1" onClick={() => { setCheckoutView("cart"); setShowPaymentDialog(false); }}>
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                    <h3 className="font-semibold">{t('pos.payment', 'Payment')}</h3>
+                  </div>
+                ) : checkoutView === "receipt" ? (
+                  <h3 className="font-semibold text-green-600 flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4" />
+                    {t('pos.orderComplete', 'Order Complete')}
+                  </h3>
+                ) : (
+                  <div>
+                    <h3 className="font-semibold">{t('pos.currentOrder', 'Current Order')}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {orderType === 'dine-in' 
+                        ? selectedTable ? `${t('pos.table', 'Table')} ${selectedTable.tableNumber}` : t('pos.noTableSelected', 'No table selected')
+                        : customerName ? `${t('pos.pickupFor', 'Pickup for')} ${customerName}` : t('pos.pickupOrder', 'Pickup order')
+                      }
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
 
-            <ScrollArea className="flex-1 p-4">
-              {cart.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-4">
-                  <p className="text-muted-foreground">{t('pos.noItemsInOrder', 'No items in order')}</p>
-                  <p className="text-sm text-muted-foreground mt-1">{t('pos.selectItemsFromMenu', 'Select items from the menu')}</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {cart.map((item, index) => (
-                    <div key={index} className="flex justify-between items-start pb-3 border-b last:border-0">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => updateCartItemQuantity(index, item.quantity - 1)}
-                          >
-                            <Minus className="h-3 w-3" />
-                          </Button>
-                          <span className="w-6 text-center">{item.quantity}</span>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => updateCartItemQuantity(index, item.quantity + 1)}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                          <span className="font-medium ml-2">{item.name}</span>
+            {checkoutView === "receipt" ? (
+              <div className="flex-1 flex flex-col p-4">
+                <div className="flex-1 space-y-3">
+                  <div className="p-4 border rounded-lg space-y-2 text-center">
+                    <p className="font-bold">{business?.name}</p>
+                    <p className="text-xs text-muted-foreground">{t('pos.orderConfirmation', 'Order Confirmation')}</p>
+                    {lastPaymentData && (
+                      <>
+                        <Separator />
+                        <p className="text-sm">Order #{lastPaymentData.orderId}</p>
+                        <p className="text-xs text-muted-foreground">{lastPaymentData.timestamp?.toLocaleString()}</p>
+                        <Separator />
+                        <div className="flex justify-between font-bold">
+                          <span>{t('pos.total', 'Total')}</span>
+                          <span>{formatCurrency(lastPaymentData.total)}</span>
                         </div>
-                        {item.notes && (
-                          <div className="text-xs text-muted-foreground ml-16 mt-1">{item.notes}</div>
+                        <p className="text-xs text-muted-foreground">{t('pos.paidVia', 'Paid via')} {lastPaymentData.paymentMethod}</p>
+                        {lastPaymentData.change && lastPaymentData.change > 0 && (
+                          <p className="text-xs text-green-600">Change: {formatCurrency(lastPaymentData.change)}</p>
                         )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="text-right">
-                          <div>${(item.price * item.quantity).toFixed(2)}</div>
-                          <div className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</div>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-red-500"
-                          onClick={() => removeFromCart(index)}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                      </>
+                    )}
+                  </div>
                 </div>
-              )}
-            </ScrollArea>
+                <div className="flex flex-col gap-2 pt-3 border-t mt-3">
+                  <Button variant="outline" size="sm" onClick={() => window.print()}>
+                    <Printer className="h-3.5 w-3.5 mr-1" />
+                    {t('pos.printReceipt', 'Print')}
+                  </Button>
+                  <Button className="w-full" onClick={() => { setCheckoutView("cart"); resetOrder(); }}>
+                    {t('pos.newOrder', 'New Order')}
+                  </Button>
+                </div>
+              </div>
+            ) : checkoutView === "payment" ? (
+              <div className="flex-1 overflow-y-auto p-4">
+                <PaymentDialog
+                  open={showPaymentDialog}
+                  onClose={() => { setShowPaymentDialog(false); setCheckoutView("cart"); }}
+                  onPaymentComplete={(paymentData) => {
+                    setLastPaymentData(paymentData);
+                    setShowPaymentDialog(false);
+                    setCheckoutView("receipt");
+                    handlePaymentComplete(paymentData);
+                  }}
+                  items={cart.map(item => ({
+                    id: item.id,
+                    name: item.name,
+                    price: item.price,
+                    quantity: item.quantity,
+                    note: item.notes
+                  }))}
+                  subtotal={calculateSubtotal()}
+                  taxRate={business?.taxRate ? parseFloat(business.taxRate) : 0.06}
+                  toast={toast}
+                  businessId={business?.id}
+                  tableInfo={selectedTable ? { tableNumber: selectedTable.tableNumber, numberOfPeople: selectedTable.capacity } : undefined}
+                  orderInfo={{ orderId: String(Date.now()), customerName }}
+                  orderType={orderType}
+                  inline={true}
+                />
+              </div>
+            ) : (
+              <>
+                <ScrollArea className="flex-1 p-4">
+                  {cart.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                      <p className="text-muted-foreground">{t('pos.noItemsInOrder', 'No items in order')}</p>
+                      <p className="text-sm text-muted-foreground mt-1">{t('pos.selectItemsFromMenu', 'Select items from the menu')}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {cart.map((item, index) => (
+                        <div key={index} className="flex justify-between items-start pb-3 border-b last:border-0">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateCartItemQuantity(index, item.quantity - 1)}>
+                                <Minus className="h-3 w-3" />
+                              </Button>
+                              <span className="w-6 text-center">{item.quantity}</span>
+                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateCartItemQuantity(index, item.quantity + 1)}>
+                                <Plus className="h-3 w-3" />
+                              </Button>
+                              <span className="font-medium ml-2">{item.name}</span>
+                            </div>
+                            {item.notes && (
+                              <div className="text-xs text-muted-foreground ml-16 mt-1">{item.notes}</div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              <div>${(item.price * item.quantity).toFixed(2)}</div>
+                              <div className="text-xs text-muted-foreground">${item.price.toFixed(2)} {t('pos.each', 'each')}</div>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-red-500" onClick={() => removeFromCart(index)}>
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
 
-            <div className="p-4 border-t space-y-3">
-              <div className="flex justify-between">
-                <span>{t('pos.subtotal', 'Subtotal')}</span>
-                <span>${calculateSubtotal().toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between font-semibold text-lg">
-                <span>{t('pos.total', 'Total')}</span>
-                <span>${calculateSubtotal().toFixed(2)}</span>
-              </div>
-              <Button
-                className="w-full"
-                disabled={cart.length === 0}
-                onClick={handleCheckout}
-              >
-                {t('pos.checkout', 'Checkout')}
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                disabled={cart.length === 0}
-                onClick={() => setCart([])}
-              >
-                {t('pos.clearOrder', 'Clear Order')}
-              </Button>
-            </div>
+                <div className="p-4 border-t space-y-3">
+                  <div className="flex justify-between">
+                    <span>{t('pos.subtotal', 'Subtotal')}</span>
+                    <span>${calculateSubtotal().toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-lg">
+                    <span>{t('pos.total', 'Total')}</span>
+                    <span>${calculateSubtotal().toFixed(2)}</span>
+                  </div>
+                  <Button className="w-full" disabled={cart.length === 0} onClick={handleCheckout}>
+                    {t('pos.checkout', 'Checkout')}
+                  </Button>
+                  <Button variant="outline" className="w-full" disabled={cart.length === 0} onClick={() => setCart([])}>
+                    {t('pos.clearOrder', 'Clear Order')}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1747,126 +1830,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         </DialogContent>
       </Dialog>
 
-      {/* Payment Dialog */}
-      <PaymentDialog
-        open={showPaymentDialog}
-        onClose={() => setShowPaymentDialog(false)}
-        onPaymentComplete={handlePaymentComplete}
-        tableInfo={selectedTable ? {
-          tableNumber: selectedTable.tableNumber,
-          numberOfPeople: selectedTable.capacity
-        } : undefined}
-        orderInfo={{
-          orderId: `ORD-${Date.now()}`,
-          customerName: customerName || undefined,
-          phoneNumber: customerPhone || undefined
-        }}
-        items={cart.map(item => ({
-          id: String(item.id),
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          note: item.notes
-        }))}
-        subtotal={calculateSubtotal()}
-        orderType={orderType}
-        toast={toast}
-        businessId={business?.id}
-      />
-
-      {/* Receipt Dialog */}
-      <Dialog open={!!lastPaymentData} onOpenChange={() => setLastPaymentData(null)}>
-        <DialogContent className="max-w-[400px]">
-          <div className="receipt-print-area p-6 bg-white text-black font-mono text-sm shadow-none border-0">
-            <style>{`
-              @media print {
-                body * { visibility: hidden !important; }
-                .receipt-print-area, .receipt-print-area * { visibility: visible !important; }
-                .receipt-print-area { 
-                  position: absolute !important; 
-                  left: 0 !important; 
-                  top: 0 !important; 
-                  width: 100% !important;
-                  margin: 0 !important;
-                  padding: 20px !important;
-                }
-              }
-            `}</style>
-            <div className="text-center mb-4">
-              <h2 className="text-xl font-bold uppercase">{business?.name || 'Restaurant'}</h2>
-              <p>{business?.address || 'Bonaire'}</p>
-              <p>{business?.phone || ''}</p>
-            </div>
-            
-            <Separator className="my-4 border-black" />
-            
-            <div className="space-y-1 mb-4">
-              <div className="flex justify-between">
-                <span>Date:</span>
-                <span>{lastPaymentData?.timestamp?.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Order ID:</span>
-                <span>{lastPaymentData?.orderId || 'N/A'}</span>
-              </div>
-              {lastPaymentData?.tableNumber && (
-                <div className="flex justify-between">
-                  <span>Table:</span>
-                  <span>{lastPaymentData.tableNumber}</span>
-                </div>
-              )}
-            </div>
-            
-            <Separator className="my-4 border-black" />
-            
-            <div className="space-y-2 mb-4">
-              {cart.map((item, idx) => (
-                <div key={idx} className="flex justify-between">
-                  <span>{item.quantity}x {item.name}</span>
-                  <span>{formatCurrency(item.price * item.quantity)}</span>
-                </div>
-              ))}
-            </div>
-            
-            <Separator className="my-4 border-black" />
-            
-            <div className="space-y-1 font-bold">
-              <div className="flex justify-between">
-                <span>Subtotal:</span>
-                <span>{formatCurrency(lastPaymentData?.amount || 0)}</span>
-              </div>
-              <div className="flex justify-between text-xs font-normal">
-                <span>Tax:</span>
-                <span>{formatCurrency((lastPaymentData?.amount || 0) * (business?.taxRate || 0.06))}</span>
-              </div>
-              {(lastPaymentData?.tip || 0) > 0 && (
-                <div className="flex justify-between text-xs font-normal">
-                  <span>Tip:</span>
-                  <span>{formatCurrency(lastPaymentData?.tip || 0)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-lg mt-2 pt-2 border-t border-black">
-                <span>TOTAL:</span>
-                <span>{formatCurrency(lastPaymentData?.total || 0)}</span>
-              </div>
-            </div>
-            
-            <Separator className="my-4 border-black" />
-            
-            <div className="text-center mt-6">
-              <p>Thank you for your visit!</p>
-              <p className="text-xs mt-2 uppercase">Paid via {lastPaymentData?.paymentMethod}</p>
-            </div>
-          </div>
-          <DialogFooter className="print:hidden">
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer className="h-4 w-4 mr-2" />
-              {t('pos.printReceipt', 'Print Receipt')}
-            </Button>
-            <Button onClick={() => setLastPaymentData(null)}>{t('pos.close', 'Close')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Payment and Receipt now rendered inline in the order sidebar */}
     </div>
   );
 }
