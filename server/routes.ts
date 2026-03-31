@@ -5809,6 +5809,115 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.get("/api/events/:id/door-scanner-stats", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN' || req.user!.role === 'MANAGER';
+      let isOwner = false;
+      if (event.businessId) {
+        const business = await storage.getBusiness(event.businessId);
+        if (business && business.ownerId === req.user!.id) isOwner = true;
+      }
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const eventTickets = await storage.getEventTickets(eventId);
+      const totalSold = eventTickets.length;
+      const scannedIn = eventTickets.filter(t => t.status === 'USED').length;
+      const nonScannable = eventTickets.filter(t => t.status === 'CANCELLED' || t.status === 'REFUNDED' || t.status === 'REFUND_REQUESTED').length;
+      const remaining = totalSold - scannedIn - nonScannable;
+
+      res.json({
+        eventId,
+        eventTitle: event.title,
+        totalSold,
+        scannedIn,
+        remaining,
+      });
+    } catch (error) {
+      logRouteError('Error fetching door scanner stats', error, req);
+      res.status(500).json({ message: "Failed to fetch scanner stats" });
+    }
+  });
+
+  app.post("/api/events/:id/scan-ticket", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN' || req.user!.role === 'MANAGER';
+      let isOwner = false;
+      if (event.businessId) {
+        const business = await storage.getBusiness(event.businessId);
+        if (business && business.ownerId === req.user!.id) isOwner = true;
+      }
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const { qrCode } = req.body;
+      if (!qrCode) return res.status(400).json({ message: "QR code is required" });
+
+      const ticket = await storage.getTicketByQRCode(qrCode);
+      if (!ticket) {
+        return res.json({ valid: false, error: "Invalid QR code — ticket not found" });
+      }
+
+      if (ticket.eventId !== eventId) {
+        return res.json({ valid: false, error: "Wrong event — this ticket is for a different event" });
+      }
+
+      if (ticket.status === 'USED') {
+        return res.json({ valid: false, error: "Already scanned — this ticket has been used", ticketNumber: ticket.ticketNumber, ticketType: ticket.ticketType });
+      }
+
+      if (ticket.status === 'CANCELLED' || ticket.status === 'REFUNDED' || ticket.status === 'REFUND_REQUESTED') {
+        return res.json({ valid: false, error: `Ticket is ${ticket.status.toLowerCase()}`, ticketNumber: ticket.ticketNumber, ticketType: ticket.ticketType });
+      }
+
+      const [usedTicket] = await db.update(tickets)
+        .set({ status: 'USED', usedAt: new Date() })
+        .where(and(eq(tickets.id, ticket.id), or(eq(tickets.status, 'ACTIVE'), eq(tickets.status, 'GIFTED'))))
+        .returning();
+
+      if (!usedTicket) {
+        return res.json({ valid: false, error: "Already scanned — this ticket has been used", ticketNumber: ticket.ticketNumber, ticketType: ticket.ticketType });
+      }
+
+      const buyer = await storage.getUser(ticket.userId);
+      const holderName = buyer
+        ? [buyer.firstName, buyer.lastName].filter(Boolean).join(' ') || buyer.username
+        : 'Unknown';
+
+      res.json({
+        valid: true,
+        ticketId: usedTicket.id,
+        ticketNumber: usedTicket.ticketNumber,
+        ticketType: usedTicket.ticketType,
+        holderName,
+        scannedAt: usedTicket.usedAt,
+      });
+    } catch (error) {
+      logRouteError('Error scanning ticket', error, req);
+      res.status(500).json({ message: "Failed to scan ticket" });
+    }
+  });
+
   // Mark ticket as used (for event organizers/admins)
   app.post("/api/tickets/:id/use", async (req, res) => {
     if (!req.isAuthenticated()) {

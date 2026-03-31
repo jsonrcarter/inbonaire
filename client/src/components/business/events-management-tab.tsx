@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { DoorScanner } from "@/components/events/DoorScanner";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { uploadToServer } from "@/lib/upload";
 import {
@@ -60,6 +61,7 @@ import {
   Check,
   XCircle,
   User,
+  Scan,
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -146,6 +148,8 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
   const [ticketTiers, setTicketTiers] = useState<TicketTier[]>([]);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [refundEventId, setRefundEventId] = useState<number | null>(null);
+  const [scannerEventId, setScannerEventId] = useState<number | null>(null);
+  const [scannerEventTitle, setScannerEventTitle] = useState("");
 
   const { data: refundRequests = [], isLoading: loadingRefunds } = useQuery<any[]>({
     queryKey: ["/api/events", refundEventId, "refund-requests"],
@@ -543,6 +547,17 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                       >
                         <Edit className="h-3.5 w-3.5 mr-1" />
                         Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setScannerEventId(event.id);
+                          setScannerEventTitle(event.title);
+                        }}
+                        title="Door Scanner"
+                      >
+                        <Scan className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         variant="outline"
@@ -973,6 +988,20 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
           </div>
         </DialogContent>
       </Dialog>
+
+      {scannerEventId !== null && (
+        <DoorScanner
+          eventId={scannerEventId}
+          eventTitle={scannerEventTitle}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) {
+              setScannerEventId(null);
+              setScannerEventTitle("");
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
