@@ -66,10 +66,11 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
   const conditionLabel = CONDITIONS.find(c => c.value === item.condition)?.label || item.condition;
   const sellerName = item.seller?.displayName || item.seller?.username || null;
 
-  const needsMyConfirmation = item.status === 'RESERVED' && currentUserId && (
-    (item.buyerId === currentUserId && !item.buyerConfirmed) ||
-    (item.userId === currentUserId && !item.sellerConfirmed)
-  );
+  const isBuyer = item.buyerId === currentUserId;
+  const isSeller = item.userId === currentUserId;
+  const otherConfirmed = isBuyer ? item.sellerConfirmed : (isSeller ? item.buyerConfirmed : false);
+  const myConfirmed = isBuyer ? item.buyerConfirmed : (isSeller ? item.sellerConfirmed : false);
+  const needsMyConfirmation = item.status === 'RESERVED' && currentUserId && otherConfirmed && !myConfirmed;
 
   return (
     <Card
