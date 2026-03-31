@@ -252,8 +252,10 @@ app.use((req, res, next) => {
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'default-secret') {
     logger.warn('[STARTUP] SESSION_SECRET is not set or uses a default value. Set a strong random string in your environment for secure session management.');
   }
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
-    logger.warn('[STARTUP] VAPID_PUBLIC_KEY and/or VAPID_PRIVATE_KEY are not set. Push notifications will be disabled until these are configured.');
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    logger.info('[STARTUP] VAPID keys present — push notifications are active.');
+  } else {
+    logger.warn('[STARTUP] VAPID keys not available after initialization — push notifications are disabled.');
   }
 
   if (env === "development") {

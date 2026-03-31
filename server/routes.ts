@@ -51,7 +51,7 @@ import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUs
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
-import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
+import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "./push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage } from "./firebase";
@@ -209,6 +209,7 @@ async function seedDatabase() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  await initializeVapid();
   await initializeAdCampaigns();
 
   // Request timing middleware — records real response time for system metrics
@@ -827,6 +828,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           createdAt: new Date()
         });
       });
+
+      sendRefundCompletionNotification(
+        order.userId,
+        order.orderNumber || `ORD-${orderId}`,
+        refundAmount.toFixed(2)
+      ).catch(err => logger.error('Failed to send refund push notification:', err));
 
       res.json({ success: true, newBalance: finalBalance });
     } catch (error) {
@@ -4105,6 +4112,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const deal = await storage.createDeal(validationResult.data);
+
+      sendNewDealNotification(deal.id).catch(err =>
+        logger.error('Failed to send new deal push notifications:', err)
+      );
+
       res.json(deal);
     } catch (error) {
       logRouteError('Error creating deal', error, req);
@@ -4505,6 +4517,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const type = adType === "Special Offer" ? 'deal' : 'advertisement';
+
+      if (type === 'deal') {
+        sendNewDealNotification(result.id).catch(err =>
+          logger.error('Failed to send new deal push notifications:', err)
+        );
+      }
+
       res.json({ type, id: result.id, [type]: result });
     } catch (error: any) {
       logRouteError('Error posting poster ad', error, req);
@@ -4910,6 +4929,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const newEvent = await storage.createEvent(eventData);
+
+      sendNewEventNotification(newEvent.id).catch(err =>
+        logger.error('Failed to send new event push notifications:', err)
+      );
+
       res.status(201).json(newEvent);
     } catch (error) {
       logRouteError('Error creating event', error, req);
@@ -11063,6 +11087,12 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       logger.info(`Order ${order.id} paid via wallet by user ${req.user!.id}`);
 
+      sendPaymentConfirmationNotification(
+        order.userId,
+        order.orderNumber || `ORD-${order.id}`,
+        String(order.totalAmount || '0')
+      ).catch(err => logger.error('Failed to send wallet payment confirmation push:', err));
+
       res.json({
         success: true,
         order: await storage.getOrder(order.id)
@@ -12255,9 +12285,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (recipientId) {
         const sender = await storage.getUser(req.user!.id);
         const senderName = sender?.fullName || sender?.username || 'Someone';
-        sendNotificationToUser(
+        sendNewMessageNotification(
           recipientId,
-          `New message from ${senderName}`,
+          senderName,
           content.trim().substring(0, 100),
           `/chat?userId=${req.user!.id}`
         ).catch(err => logger.error('Failed to send message push notification:', err));
@@ -15911,6 +15941,14 @@ The image must be print-ready and commercially polished. Do not include any spel
                 ));
               logger.info(`Sentoo webhook: marked order #${order.id} as PAID and payment as PAID`);
             });
+
+            if (order.userId) {
+              sendPaymentConfirmationNotification(
+                order.userId,
+                order.orderNumber || `ORD-${order.id}`,
+                String(order.totalAmount || '0')
+              ).catch(err => logger.error('Failed to send payment confirmation push:', err));
+            }
           }
         }
       } else if (status === 'Cancelled' || status === 'Failed') {
@@ -16350,16 +16388,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const recipient = await storage.getUser(receiverId);
         if (recipient && giftOrder.senderUserId) {
+          const recipientName = recipient.displayName || recipient.username;
           await storage.createUserNotification({
             userId: giftOrder.senderUserId,
-            senderName: recipient.displayName || recipient.username,
+            senderName: recipientName,
             senderPhoto: recipient.profilePicture || null,
             type: 'Gift Accepted',
-            details: `${recipient.displayName || recipient.username} accepted your gift!`,
+            details: `${recipientName} accepted your gift!`,
             icon: 'success',
             deepLink: '/profile?tab=inwallet',
             isRead: false,
           });
+
+          sendGiftAcceptedNotification(giftOrder.senderUserId, recipientName)
+            .catch(err => logger.error('Failed to send gift accepted push:', err));
         }
       } catch (notifError) {
         logger.error('Failed to create gift accepted notification:', notifError);
@@ -16642,10 +16684,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               isRead: false,
             });
             
-            // Also send push notification for important status changes
-            if (['READY', 'CONFIRMED', 'CANCELLED', 'REJECTED'].includes(status)) {
-              await sendOrderStatusNotification(updatedOrder, status);
-            }
+            await sendOrderStatusNotification(updatedOrder, status);
 
             if (['READY', 'OUT_FOR_DELIVERY'].includes(status)) {
               try {
@@ -17262,23 +17301,24 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const sender = await storage.getUser(senderUserId);
         if (sender) {
+          const senderName = sender.displayName || sender.username;
           await storage.createUserNotification({
             userId: recipientUserId,
-            senderName: sender.displayName || sender.username,
+            senderName,
             senderPhoto: sender.profilePicture || null,
             type: 'Gift Received',
-            details: `${sender.displayName || sender.username} sent you a gift! ${giftMessage || ''}`,
+            details: `${senderName} sent you a gift! ${giftMessage || ''}`,
             icon: 'gift',
             deepLink: '/profile?tab=inwallet',
             isRead: false,
           });
+
+          sendGiftReceivedNotification(recipientUserId, senderName, giftMessage || undefined)
+            .catch(err => logger.error('Failed to send gift received push:', err));
         }
       } catch (notifError) {
         logger.error('Failed to create gift received notification:', notifError);
       }
-
-      // Note: WebSocket notifications are sent via targeted messaging after wss is initialized
-      // The frontend polls /api/gifts/notifications for new notifications
 
       res.json({
         success: true,
@@ -17342,22 +17382,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         try {
           const recipient = await storage.getUser(userId);
           if (recipient && giftOrder.senderUserId) {
+            const recipientName = recipient.displayName || recipient.username;
             await storage.createUserNotification({
               userId: giftOrder.senderUserId,
-              senderName: recipient.displayName || recipient.username,
+              senderName: recipientName,
               senderPhoto: recipient.profilePicture || null,
               type: 'Gift Accepted',
-              details: `${recipient.displayName || recipient.username} accepted your gift!`,
+              details: `${recipientName} accepted your gift!`,
               icon: 'success',
               deepLink: '/profile?tab=inwallet',
               isRead: false,
             });
+
+            sendGiftAcceptedNotification(giftOrder.senderUserId, recipientName)
+              .catch(err => logger.error('Failed to send gift accepted push:', err));
           }
         } catch (notifError) {
           logger.error('Failed to create gift accepted notification:', notifError);
         }
-
-        // Note: WebSocket notifications sent via targeted messaging (polling for now)
 
         res.json({ success: true, status: 'ACCEPTED' });
       } else {
@@ -17377,7 +17419,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           message: 'Your gift was declined.'
         });
 
-        // Note: Business will see this in their orders dashboard (polling)
+        if (giftOrder.senderUserId) {
+          const recipient = await storage.getUser(userId);
+          const recipientName = recipient?.displayName || recipient?.username || 'Someone';
+          sendGiftRejectedNotification(giftOrder.senderUserId, recipientName)
+            .catch(err => logger.error('Failed to send gift rejected push:', err));
+        }
 
         res.json({ success: true, status: 'REJECTED' });
       }
@@ -17815,16 +17862,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const sender = await storage.getUser(senderId);
         if (sender) {
+          const senderName = sender.displayName || sender.username;
           await storage.createUserNotification({
             userId: friendId,
-            senderName: sender.displayName || sender.username,
+            senderName,
             senderPhoto: sender.profilePicture || null,
             type: 'Gift Received',
-            details: `${sender.displayName || sender.username} sent you a gift: ${giftDescription}`,
+            details: `${senderName} sent you a gift: ${giftDescription}`,
             icon: 'gift',
             deepLink: '/profile?tab=inwallet',
             isRead: false,
           });
+
+          sendGiftReceivedNotification(friendId, senderName, giftDescription)
+            .catch(err => logger.error('Failed to send friend gift push:', err));
         }
       } catch (notifError) {
         logger.error('Failed to create gift received notification:', notifError);
@@ -19328,6 +19379,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         type: 'GIFT_REJECTED',
         message: 'Your gift was declined.'
       });
+
+      if (giftOrder.senderUserId) {
+        const recipient = await storage.getUser(userId);
+        const recipientName = recipient?.displayName || recipient?.username || 'Someone';
+        sendGiftRejectedNotification(giftOrder.senderUserId, recipientName)
+          .catch(err => logger.error('Failed to send gift rejected push:', err));
+      }
 
       res.json({ success: true, status: 'REJECTED' });
     } catch (error: any) {
@@ -23152,10 +23210,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               isRead: false,
             });
             
-            // Send push notification for important status changes
-            if (['READY', 'CANCELLED'].includes(status)) {
-              await sendOrderStatusNotification({ ...order, ...updatedOrder }, status);
-            }
+            await sendOrderStatusNotification({ ...order, ...updatedOrder }, status);
 
             if (['READY', 'OUT_FOR_DELIVERY'].includes(status) && order.userId) {
               try {
@@ -24040,6 +24095,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       const poolOrders = await storage.getPoolOrders(poolId);
       for (const order of poolOrders) {
         await storage.updateOrder(order.id, { paymentStatus: 'PAID', paymentMethod: 'pool' });
+        if (order.userId) {
+          sendPaymentConfirmationNotification(
+            order.userId,
+            order.orderNumber || `ORD-${order.id}`,
+            String(order.totalAmount || '0')
+          ).catch(err => logger.error('Failed to send pool payment confirmation push:', err));
+        }
       }
 
       res.json({
