@@ -57,7 +57,11 @@ const CONDITION_COLORS: Record<string, string> = {
   POOR: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
 };
 
-function TradingItemCard({ item, onClick, currentUserId }: { item: any; onClick: () => void; currentUserId?: number }) {
+interface TradingItemWithSeller extends TradingItem {
+  seller?: { id: number; username: string; displayName: string | null; profilePicture: string | null } | null;
+}
+
+function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWithSeller; onClick: () => void; currentUserId?: number }) {
   const mainImage = item.images && item.images.length > 0 ? item.images[0] : null;
   const conditionLabel = CONDITIONS.find(c => c.value === item.condition)?.label || item.condition;
   const sellerName = item.seller?.displayName || item.seller?.username || null;
@@ -701,11 +705,11 @@ export default function TradingPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editItem, setEditItem] = useState<TradingItem | null>(null);
 
-  const { data: allItems = [], isLoading, isError, refetch } = useQuery<TradingItem[]>({
+  const { data: allItems = [], isLoading, isError, refetch } = useQuery<TradingItemWithSeller[]>({
     queryKey: ["/api/trading/items"],
   });
 
-  const { data: myItems = [], isLoading: myLoading, refetch: refetchMine } = useQuery<TradingItem[]>({
+  const { data: myItems = [], isLoading: myLoading, refetch: refetchMine } = useQuery<TradingItemWithSeller[]>({
     queryKey: ["/api/trading/items/mine"],
     enabled: !!user,
   });

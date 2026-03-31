@@ -11999,13 +11999,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         user2UnreadCount: 1,
       }).returning();
     } else {
-      const unreadUpdate: any = { lastMessageId: messageId, lastMessageAt: new Date(), updatedAt: new Date() };
+      const unreadFields: Record<string, number | Date | null> = {
+        lastMessageId: messageId,
+        lastMessageAt: new Date(),
+        updatedAt: new Date(),
+      };
       if (conv.user1Id === recipientId) {
-        unreadUpdate.user1UnreadCount = (conv.user1UnreadCount || 0) + 1;
+        unreadFields.user1UnreadCount = (conv.user1UnreadCount || 0) + 1;
       } else {
-        unreadUpdate.user2UnreadCount = (conv.user2UnreadCount || 0) + 1;
+        unreadFields.user2UnreadCount = (conv.user2UnreadCount || 0) + 1;
       }
-      await db.update(conversations).set(unreadUpdate).where(eq(conversations.id, conv.id));
+      await db.update(conversations).set(unreadFields).where(eq(conversations.id, conv.id));
     }
     return conv;
   }
@@ -12245,34 +12249,46 @@ The image must be print-ready and commercially polished. Do not include any spel
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
 
-      const hold = await storage.createWalletHold({
-        userId: buyerUserId,
-        tradingItemId: id,
-        amount: price.toFixed(2),
-        reason: `Escrow for trading item: "${item.title}"`,
-        expiresAt
+      const result = await db.transaction(async (tx) => {
+        const [freshItem] = await tx.select().from(tradingItems).where(eq(tradingItems.id, id)).for('update');
+        if (!freshItem || freshItem.status !== 'ACTIVE') {
+          throw new Error('ITEM_NOT_AVAILABLE');
+        }
+
+        const [holdRecord] = await tx.insert(walletHolds).values({
+          userId: buyerUserId,
+          tradingItemId: id,
+          amount: price.toFixed(2),
+          reason: `Escrow for trading item: "${item.title}"`,
+          expiresAt,
+          status: 'ACTIVE',
+        }).returning();
+
+        const [buyer] = await tx.select().from(users).where(eq(users.id, buyerUserId));
+        const walletBal = buyer?.walletBalance || '0.00';
+
+        await tx.insert(walletTransactions).values({
+          userId: buyerUserId,
+          type: 'HOLD',
+          amount: price.toFixed(2),
+          balanceBefore: walletBal,
+          balanceAfter: walletBal,
+          description: `Escrow hold for "${item.title}"`,
+          holdId: holdRecord.id,
+        });
+
+        await tx.update(tradingItems).set({
+          status: 'RESERVED',
+          buyerId: buyerUserId,
+          escrowHoldId: holdRecord.id,
+          buyerConfirmed: false,
+          sellerConfirmed: false,
+          updatedAt: new Date(),
+        }).where(eq(tradingItems.id, id));
+
+        return { holdId: holdRecord.id, buyerName: buyer?.displayName || buyer?.username || 'A buyer' };
       });
 
-      const buyer = await storage.getUser(buyerUserId);
-      await storage.createWalletTransaction({
-        userId: buyerUserId,
-        type: 'HOLD',
-        amount: price.toFixed(2),
-        balanceBefore: (await storage.getUser(buyerUserId))?.walletBalance || '0.00',
-        balanceAfter: (await storage.getUser(buyerUserId))?.walletBalance || '0.00',
-        description: `Escrow hold for "${item.title}"`,
-        holdId: hold.id
-      });
-
-      await storage.updateTradingItem(id, {
-        status: 'RESERVED',
-        buyerId: buyerUserId,
-        escrowHoldId: hold.id,
-        buyerConfirmed: false,
-        sellerConfirmed: false
-      });
-
-      const buyerName = buyer?.displayName || buyer?.username || 'A buyer';
       const priceText = `$${price.toFixed(2)}`;
       const listingImage = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
       const autoMessage = `I've committed to buying "${item.title}" for ${priceText}. The funds are held in escrow. Let's arrange a meetup to complete the handoff!`;
@@ -12290,9 +12306,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       await storage.createUserNotification({
         userId: item.userId,
-        senderName: buyerName,
+        senderName: result.buyerName,
         type: 'payment',
-        details: `${buyerName} committed to buy "${item.title}" for ${priceText}. Funds are in escrow.`,
+        details: `${result.buyerName} committed to buy "${item.title}" for ${priceText}. Funds are in escrow.`,
         icon: 'payment',
         deepLink: `/chat?userId=${buyerUserId}`,
         isRead: false
@@ -12300,13 +12316,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       sendNewMessageNotification(
         item.userId,
-        buyerName,
+        result.buyerName,
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading purchase push:', err));
 
-      res.json({ success: true, holdId: hold.id, status: 'RESERVED' });
-    } catch (error) {
+      res.json({ success: true, holdId: result.holdId, status: 'RESERVED' });
+    } catch (error: unknown) {
+      if (error instanceof Error && error.message === 'ITEM_NOT_AVAILABLE') {
+        return res.status(409).json({ error: 'Item was already reserved by another buyer' });
+      }
       logRouteError('Error buying trading item', error, req);
       res.status(500).json({ error: 'Failed to process purchase' });
     }
@@ -12317,76 +12336,88 @@ The image must be print-ready and commercially polished. Do not include any spel
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
-      const item = await storage.getTradingItem(id);
 
-      if (!item) return res.status(404).json({ error: 'Trading item not found' });
-      if (item.status !== 'RESERVED') return res.status(400).json({ error: 'Item is not in reserved state' });
-      if (!item.buyerId) return res.status(400).json({ error: 'No buyer assigned to this item' });
+      const result = await db.transaction(async (tx) => {
+        const [freshItem] = await tx.select().from(tradingItems).where(eq(tradingItems.id, id)).for('update');
+        if (!freshItem) throw new Error('NOT_FOUND');
+        if (freshItem.status !== 'RESERVED') throw new Error('NOT_RESERVED');
+        if (!freshItem.buyerId) throw new Error('NO_BUYER');
 
-      const isBuyer = item.buyerId === userId;
-      const isSeller = item.userId === userId;
+        const isBuyer = freshItem.buyerId === userId;
+        const isSeller = freshItem.userId === userId;
+        if (!isBuyer && !isSeller) throw new Error('FORBIDDEN');
 
-      if (!isBuyer && !isSeller) {
-        return res.status(403).json({ error: 'Only the buyer or seller can confirm handoff' });
-      }
+        const myAlreadyConfirmed = isBuyer ? freshItem.buyerConfirmed : freshItem.sellerConfirmed;
+        if (myAlreadyConfirmed) throw new Error('ALREADY_CONFIRMED');
 
-      const updateData: any = {};
-      if (isBuyer) updateData.buyerConfirmed = true;
-      if (isSeller) updateData.sellerConfirmed = true;
+        const newBuyerConfirmed = isBuyer ? true : (freshItem.buyerConfirmed || false);
+        const newSellerConfirmed = isSeller ? true : (freshItem.sellerConfirmed || false);
+        const bothConfirmed = newBuyerConfirmed && newSellerConfirmed;
 
-      const buyerConfirmed = isBuyer ? true : (item.buyerConfirmed || false);
-      const sellerConfirmed = isSeller ? true : (item.sellerConfirmed || false);
-      const bothConfirmed = buyerConfirmed && sellerConfirmed;
-
-      if (bothConfirmed) {
-        const price = parseFloat(item.price || '0');
-        
-        if (item.escrowHoldId) {
-          const hold = await storage.getWalletHold(item.escrowHoldId);
+        if (bothConfirmed && freshItem.escrowHoldId) {
+          const [hold] = await tx.select().from(walletHolds).where(eq(walletHolds.id, freshItem.escrowHoldId)).for('update');
           if (hold && hold.status === 'ACTIVE') {
-            const buyerUser = await storage.getUser(hold.userId);
+            const [buyerUser] = await tx.select().from(users).where(eq(users.id, hold.userId)).for('update');
             const buyerBalance = parseFloat(buyerUser?.walletBalance || '0');
-            const newBuyerBalance = buyerBalance - parseFloat(hold.amount);
-            await storage.updateUser(hold.userId, { walletBalance: newBuyerBalance.toFixed(2) } as any);
-            await db.update(walletHolds).set({ status: 'APPLIED', releasedAt: new Date() }).where(eq(walletHolds.id, item.escrowHoldId));
+            const holdAmount = parseFloat(hold.amount);
+            const newBuyerBalance = buyerBalance - holdAmount;
 
-            await storage.createWalletTransaction({
+            await tx.update(users).set({ walletBalance: newBuyerBalance.toFixed(2) }).where(eq(users.id, hold.userId));
+            await tx.update(walletHolds).set({ status: 'APPLIED', releasedAt: new Date() }).where(eq(walletHolds.id, freshItem.escrowHoldId));
+            await tx.insert(walletTransactions).values({
               userId: hold.userId,
               type: 'DEBIT',
               amount: hold.amount,
               balanceBefore: buyerBalance.toFixed(2),
               balanceAfter: newBuyerBalance.toFixed(2),
-              description: `Purchase: "${item.title}"`,
-              holdId: item.escrowHoldId
+              description: `Purchase: "${freshItem.title}"`,
+              holdId: freshItem.escrowHoldId,
+            });
+
+            const [sellerUser] = await tx.select().from(users).where(eq(users.id, freshItem.userId)).for('update');
+            const sellerBalance = parseFloat(sellerUser?.walletBalance || '0');
+            const price = parseFloat(freshItem.price || '0');
+            const newSellerBalance = sellerBalance + price;
+
+            await tx.update(users).set({ walletBalance: newSellerBalance.toFixed(2) }).where(eq(users.id, freshItem.userId));
+            await tx.insert(walletTransactions).values({
+              userId: freshItem.userId,
+              type: 'CREDIT',
+              amount: price.toFixed(2),
+              balanceBefore: sellerBalance.toFixed(2),
+              balanceAfter: newSellerBalance.toFixed(2),
+              description: `Sale: "${freshItem.title}"`,
+              holdId: freshItem.escrowHoldId,
             });
           }
-
-          const seller = await storage.getUser(item.userId);
-          const sellerBalance = parseFloat(seller?.walletBalance || '0');
-          const newSellerBalance = sellerBalance + price;
-          await storage.updateUser(item.userId, { walletBalance: newSellerBalance.toFixed(2) } as any);
-
-          await storage.createWalletTransaction({
-            userId: item.userId,
-            type: 'CREDIT',
-            amount: price.toFixed(2),
-            balanceBefore: sellerBalance.toFixed(2),
-            balanceAfter: newSellerBalance.toFixed(2),
-            description: `Sale: "${item.title}"`,
-            holdId: item.escrowHoldId
-          });
         }
 
-        updateData.status = 'SOLD';
-        updateData.buyerConfirmed = true;
-        updateData.sellerConfirmed = true;
+        const itemUpdate: Record<string, boolean | string | Date> = {
+          buyerConfirmed: newBuyerConfirmed,
+          sellerConfirmed: newSellerConfirmed,
+          updatedAt: new Date(),
+        };
+        if (bothConfirmed) itemUpdate.status = 'SOLD';
+        await tx.update(tradingItems).set(itemUpdate).where(eq(tradingItems.id, id));
 
-        const otherUserId = isBuyer ? item.userId : item.buyerId;
+        return {
+          buyerConfirmed: newBuyerConfirmed,
+          sellerConfirmed: newSellerConfirmed,
+          bothConfirmed,
+          isBuyer,
+          itemTitle: freshItem.title,
+          buyerId: freshItem.buyerId,
+          sellerId: freshItem.userId,
+        };
+      });
+
+      if (result.bothConfirmed) {
+        const otherUserId = result.isBuyer ? result.sellerId : result.buyerId;
         await storage.createUserNotification({
           userId: otherUserId,
           senderName: 'inBonaire',
           type: 'success',
-          details: `Trade completed! "${item.title}" — funds have been transferred.`,
+          details: `Trade completed! "${result.itemTitle}" — funds have been transferred.`,
           icon: 'success',
           deepLink: '/trading',
           isRead: false
@@ -12395,39 +12426,42 @@ The image must be print-ready and commercially polished. Do not include any spel
           userId: userId,
           senderName: 'inBonaire',
           type: 'success',
-          details: `Trade completed! "${item.title}" — funds have been transferred.`,
+          details: `Trade completed! "${result.itemTitle}" — funds have been transferred.`,
           icon: 'success',
           deepLink: '/trading',
           isRead: false
         });
-
-        sendNotificationToUser(otherUserId, 'Trade Complete!', `"${item.title}" trade is done. Funds transferred.`, '/trading').catch(() => {});
+        sendNotificationToUser(otherUserId, 'Trade Complete!', `"${result.itemTitle}" trade is done. Funds transferred.`, '/trading').catch(() => {});
       } else {
-        const otherUserId = isBuyer ? item.userId : item.buyerId;
-        const confirmerName = isBuyer ? 'Buyer' : 'Seller';
+        const otherUserId = result.isBuyer ? result.sellerId : result.buyerId;
+        const confirmerName = result.isBuyer ? 'Buyer' : 'Seller';
         await storage.createUserNotification({
-          userId: otherUserId!,
+          userId: otherUserId,
           senderName: confirmerName,
           type: 'alert',
-          details: `The ${confirmerName.toLowerCase()} confirmed the handoff for "${item.title}". Please confirm on your side.`,
+          details: `The ${confirmerName.toLowerCase()} confirmed the handoff for "${result.itemTitle}". Please confirm on your side.`,
           icon: 'alert',
           deepLink: '/trading',
           isRead: false
         });
-
-        sendNotificationToUser(otherUserId, 'Confirm Handoff', `The ${confirmerName.toLowerCase()} confirmed for "${item.title}". Your turn!`, '/trading').catch(() => {});
+        sendNotificationToUser(otherUserId, 'Confirm Handoff', `The ${confirmerName.toLowerCase()} confirmed for "${result.itemTitle}". Your turn!`, '/trading').catch(() => {});
       }
-
-      await storage.updateTradingItem(id, updateData);
 
       res.json({
         success: true,
-        buyerConfirmed,
-        sellerConfirmed,
-        completed: bothConfirmed,
-        status: bothConfirmed ? 'SOLD' : 'RESERVED'
+        buyerConfirmed: result.buyerConfirmed,
+        sellerConfirmed: result.sellerConfirmed,
+        completed: result.bothConfirmed,
+        status: result.bothConfirmed ? 'SOLD' : 'RESERVED'
       });
-    } catch (error) {
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        if (error.message === 'NOT_FOUND') return res.status(404).json({ error: 'Trading item not found' });
+        if (error.message === 'NOT_RESERVED') return res.status(400).json({ error: 'Item is not in reserved state' });
+        if (error.message === 'NO_BUYER') return res.status(400).json({ error: 'No buyer assigned' });
+        if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Only the buyer or seller can confirm' });
+        if (error.message === 'ALREADY_CONFIRMED') return res.status(400).json({ error: 'You have already confirmed' });
+      }
       logRouteError('Error confirming handoff', error, req);
       res.status(500).json({ error: 'Failed to confirm handoff' });
     }
@@ -12438,47 +12472,71 @@ The image must be print-ready and commercially polished. Do not include any spel
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
-      const item = await storage.getTradingItem(id);
 
-      if (!item) return res.status(404).json({ error: 'Trading item not found' });
-      if (item.status !== 'RESERVED') return res.status(400).json({ error: 'Item is not reserved' });
+      const result = await db.transaction(async (tx) => {
+        const [freshItem] = await tx.select().from(tradingItems).where(eq(tradingItems.id, id)).for('update');
+        if (!freshItem) throw new Error('NOT_FOUND');
+        if (freshItem.status !== 'RESERVED') throw new Error('NOT_RESERVED');
 
-      const isBuyerCancel = item.buyerId === userId;
-      const isSellerCancel = item.userId === userId;
-      if (!isBuyerCancel && !isSellerCancel) {
-        return res.status(403).json({ error: 'Not authorized' });
-      }
-      if ((item.buyerConfirmed || item.sellerConfirmed) && !isBuyerCancel) {
-        return res.status(400).json({ error: 'Cannot cancel after a confirmation has been made. Contact support for disputes.' });
-      }
+        const isBuyerCancel = freshItem.buyerId === userId;
+        const isSellerCancel = freshItem.userId === userId;
+        if (!isBuyerCancel && !isSellerCancel) throw new Error('FORBIDDEN');
 
-      if (item.escrowHoldId) {
-        await storage.releaseWalletHold(item.escrowHoldId);
-      }
+        if (freshItem.buyerConfirmed || freshItem.sellerConfirmed) {
+          throw new Error('CONFIRMATION_EXISTS');
+        }
 
-      await storage.updateTradingItem(id, {
-        status: 'ACTIVE',
-        buyerId: null as any,
-        escrowHoldId: null as any,
-        buyerConfirmed: false,
-        sellerConfirmed: false
+        if (freshItem.escrowHoldId) {
+          const [hold] = await tx.select().from(walletHolds).where(eq(walletHolds.id, freshItem.escrowHoldId)).for('update');
+          if (hold && hold.status === 'ACTIVE') {
+            await tx.update(walletHolds).set({ status: 'RELEASED', releasedAt: new Date() }).where(eq(walletHolds.id, freshItem.escrowHoldId));
+            const [holdUser] = await tx.select().from(users).where(eq(users.id, hold.userId));
+            const bal = holdUser?.walletBalance || '0.00';
+            await tx.insert(walletTransactions).values({
+              userId: hold.userId,
+              type: 'RELEASE',
+              amount: hold.amount,
+              balanceBefore: bal,
+              balanceAfter: bal,
+              description: `Escrow released for cancelled purchase: "${freshItem.title}"`,
+              holdId: freshItem.escrowHoldId,
+            });
+          }
+        }
+
+        await tx.update(tradingItems).set({
+          status: 'ACTIVE',
+          buyerId: null,
+          escrowHoldId: null,
+          buyerConfirmed: false,
+          sellerConfirmed: false,
+          updatedAt: new Date(),
+        }).where(eq(tradingItems.id, id));
+
+        const otherUserId = isBuyerCancel ? freshItem.userId : freshItem.buyerId!;
+        return { otherUserId, itemTitle: freshItem.title };
       });
 
-      const otherUserId = userId === item.buyerId ? item.userId : item.buyerId!;
       await storage.createUserNotification({
-        userId: otherUserId,
+        userId: result.otherUserId,
         senderName: 'inBonaire',
         type: 'alert',
-        details: `The purchase for "${item.title}" has been cancelled. Escrow funds released.`,
+        details: `The purchase for "${result.itemTitle}" has been cancelled. Escrow funds released.`,
         icon: 'alert',
         deepLink: '/trading',
         isRead: false
       });
 
-      sendNotificationToUser(otherUserId, 'Purchase Cancelled', `"${item.title}" purchase was cancelled`, '/trading').catch(() => {});
+      sendNotificationToUser(result.otherUserId, 'Purchase Cancelled', `"${result.itemTitle}" purchase was cancelled`, '/trading').catch(() => {});
 
       res.json({ success: true });
-    } catch (error) {
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        if (error.message === 'NOT_FOUND') return res.status(404).json({ error: 'Trading item not found' });
+        if (error.message === 'NOT_RESERVED') return res.status(400).json({ error: 'Item is not reserved' });
+        if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Not authorized' });
+        if (error.message === 'CONFIRMATION_EXISTS') return res.status(400).json({ error: 'Cannot cancel after a confirmation has been made. Contact support for disputes.' });
+      }
       logRouteError('Error cancelling purchase', error, req);
       res.status(500).json({ error: 'Failed to cancel purchase' });
     }
@@ -19885,13 +19943,14 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (hold.tradingItemId) {
             const item = await storage.getTradingItem(hold.tradingItemId);
             if (item && item.status === 'RESERVED') {
-              await storage.updateTradingItem(hold.tradingItemId, {
+              await db.update(tradingItems).set({
                 status: 'ACTIVE',
-                buyerId: null as any,
-                escrowHoldId: null as any,
+                buyerId: null,
+                escrowHoldId: null,
                 buyerConfirmed: false,
-                sellerConfirmed: false
-              });
+                sellerConfirmed: false,
+                updatedAt: new Date(),
+              }).where(eq(tradingItems.id, hold.tradingItemId));
 
               const notifyUsers = [item.userId];
               if (item.buyerId) notifyUsers.push(item.buyerId);
