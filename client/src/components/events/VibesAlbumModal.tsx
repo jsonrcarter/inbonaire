@@ -56,7 +56,7 @@ interface Photo {
   isHidden: boolean;
   likeCount: number;
   viewCount: number;
-  flagCount: number;
+  flaggedCount: number;
   createdAt: string;
   uploader?: {
     id: number;
@@ -138,11 +138,21 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const { data: album, isLoading } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
+    queryFn: async () => {
+      const res = await fetch(`/api/vibes/${albumId}`, { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      return res.json();
+    },
     enabled: open,
   });
 
   const { data: photoCountData } = useQuery<{ count: number; max: number }>({
     queryKey: ['/api/vibes', albumId, 'my-photo-count'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vibes/${albumId}/my-photo-count`, { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      return res.json();
+    },
     enabled: open,
   });
 

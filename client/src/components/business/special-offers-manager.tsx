@@ -90,6 +90,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [pendingDeal, setPendingDeal] = useState<Deal | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [offerPaymentMethod, setOfferPaymentMethod] = useState<'wallet' | 'credits'>('wallet');
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [offerImageFile, setOfferImageFile] = useState<File | null>(null);
   const [offerImagePreview, setOfferImagePreview] = useState<string | null>(null);
@@ -127,6 +128,16 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
       if (!res.ok) return { pricePerDay: DEFAULT_PRICE_PER_DAY };
       return res.json();
     }
+  });
+
+  const { data: creditInfo } = useQuery({
+    queryKey: ['/api/business/credits', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/credits/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return { balance: '0.00', hasCredit: false };
+      return res.json();
+    },
+    enabled: !!businessId
   });
 
   const createDealMutation = useMutation({
@@ -227,25 +238,35 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
 
     setIsProcessingPayment(true);
     try {
-      // Step 1: Check wallet balance
       const checkRes = await apiRequest("POST", "/api/special-offers/create-payment-intent", {
         dealId: pendingDeal.id
       });
-      const { paymentIntentId, amount, durationDays, walletBalance, sufficient } = await checkRes.json();
+      const { paymentIntentId, amount, walletBalance, sufficient, adCreditBalance, adCreditSufficient } = await checkRes.json();
 
-      if (!sufficient) {
-        toast({
-          title: "Insufficient wallet balance",
-          description: `You need $${amount.toFixed(2)} but your wallet has $${walletBalance.toFixed(2)}. Please top up your wallet first.`,
-          variant: "destructive"
-        });
-        return;
+      if (offerPaymentMethod === 'credits') {
+        if (!adCreditSufficient) {
+          toast({
+            title: "Insufficient ad credits",
+            description: `You need $${amount.toFixed(2)} but have $${(adCreditBalance || 0).toFixed(2)} in ad credits.`,
+            variant: "destructive"
+          });
+          return;
+        }
+      } else {
+        if (!sufficient) {
+          toast({
+            title: "Insufficient wallet balance",
+            description: `You need $${amount.toFixed(2)} but your wallet has $${walletBalance.toFixed(2)}. Please top up your wallet first.`,
+            variant: "destructive"
+          });
+          return;
+        }
       }
 
-      // Step 2: Deduct from wallet and activate deal
       const confirmRes = await apiRequest("POST", "/api/special-offers/confirm-payment", {
         dealId: pendingDeal.id,
-        paymentIntentId
+        paymentIntentId,
+        paymentMethod: offerPaymentMethod
       });
 
       const result = await confirmRes.json();
@@ -257,6 +278,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         setIsPaymentDialogOpen(false);
         setPendingDeal(null);
         queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business/credits', businessId] });
       } else {
         throw new Error(result.error || "Payment failed");
       }
@@ -736,8 +758,34 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Payment method</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={offerPaymentMethod === 'wallet' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setOfferPaymentMethod('wallet')}
+                    className="text-xs"
+                  >
+                    InWallet
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={offerPaymentMethod === 'credits' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setOfferPaymentMethod('credits')}
+                    className="text-xs"
+                  >
+                    Ad Credits (${parseFloat(creditInfo?.balance || '0').toFixed(2)})
+                  </Button>
+                </div>
+              </div>
+
               <p className="text-sm text-muted-foreground">
-                Your payment goes directly to inBonaire. Once paid, your offer will be visible on your business profile and the shopping page.
+                {offerPaymentMethod === 'credits' 
+                  ? 'Your ad credits will be used to activate this offer.'
+                  : 'Your InWallet balance will be used to activate this offer.'}
               </p>
 
               <DialogFooter>
@@ -757,7 +805,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                   ) : (
                     <>
                       <DollarSign className="h-4 w-4" />
-                      Pay from Wallet — ${((pendingDeal.durationDays || 1) === 30 ? flatRate30 : (pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
+                      Pay {offerPaymentMethod === 'credits' ? 'with Ad Credits' : 'from Wallet'} — ${((pendingDeal.durationDays || 1) === 30 ? flatRate30 : (pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
                     </>
                   )}
                 </Button>

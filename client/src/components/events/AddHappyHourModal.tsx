@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent, Upload, X, ImageIcon } from 'lucide-react';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -48,6 +48,9 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
@@ -73,6 +76,8 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
       setTitle(editListing.title);
       setDescription(editListing.description || '');
       setImageUrl(editListing.imageUrl || '');
+      setImagePreview(editListing.imageUrl || null);
+      setImageFile(null);
       setStartTime(editListing.startTime);
       setEndTime(editListing.endTime);
       setSelectedDays(editListing.daysOfWeek || []);
@@ -138,6 +143,8 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
     setTitle('');
     setDescription('');
     setImageUrl('');
+    setImageFile(null);
+    setImagePreview(null);
     setStartTime('');
     setEndTime('');
     setSelectedDays([]);
@@ -152,16 +159,70 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
     setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
   };
 
-  const handleSubmit = () => {
+  const uploadImage = async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (selectedBusinessId) formData.append('businessId', selectedBusinessId);
+    const res = await fetch('/api/upload/happy-hour', {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || 'Upload failed');
+    }
+    const data = await res.json();
+    return data.url;
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: 'Error', description: 'Image must be under 10 MB', variant: 'destructive' });
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Error', description: 'Only image files are allowed', variant: 'destructive' });
+      return;
+    }
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    if (e.target) e.target.value = '';
+  };
+
+  const removeImage = () => {
+    if (imagePreview && imageFile) URL.revokeObjectURL(imagePreview);
+    setImageFile(null);
+    setImagePreview(null);
+    setImageUrl('');
+  };
+
+  const handleSubmit = async () => {
     if (!title.trim() || !startTime || !endTime || selectedDays.length === 0) {
       toast({ title: 'Error', description: 'Please fill title, times, and select at least one day', variant: 'destructive' });
       return;
     }
 
+    let finalImageUrl = imageUrl.trim() || null;
+
+    if (imageFile) {
+      try {
+        setIsUploadingImage(true);
+        finalImageUrl = await uploadImage(imageFile);
+      } catch (err: any) {
+        toast({ title: 'Upload failed', description: err.message, variant: 'destructive' });
+        setIsUploadingImage(false);
+        return;
+      }
+      setIsUploadingImage(false);
+    }
+
     const payload: any = {
       title: title.trim(),
       description: description.trim() || null,
-      imageUrl: imageUrl.trim() || null,
+      imageUrl: finalImageUrl,
       startTime,
       endTime,
       daysOfWeek: selectedDays,
@@ -182,7 +243,7 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
     }
   };
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const isPending = createMutation.isPending || updateMutation.isPending || isUploadingImage;
 
   const renderFormFields = () => (
     <div className="space-y-4">
@@ -258,8 +319,22 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
       </div>
 
       <div className="space-y-2">
-        <Label>Image URL</Label>
-        <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." />
+        <Label>Photo</Label>
+        {imagePreview ? (
+          <div className="relative w-full aspect-video rounded-lg overflow-hidden border">
+            <img src={imagePreview} alt="Happy hour" className="w-full h-full object-cover" />
+            <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={removeImage}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+            <Upload className="h-8 w-8 text-muted-foreground mb-2" />
+            <span className="text-sm text-muted-foreground">Click to upload photo</span>
+            <span className="text-xs text-muted-foreground/70 mt-1">Max 10 MB</span>
+            <input type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+          </label>
+        )}
       </div>
     </div>
   );
@@ -335,6 +410,8 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
                             setTitle(listing.title);
                             setDescription(listing.description || '');
                             setImageUrl(listing.imageUrl || '');
+                            setImagePreview(listing.imageUrl || null);
+                            setImageFile(null);
                             setStartTime(listing.startTime);
                             setEndTime(listing.endTime);
                             setSelectedDays(listing.daysOfWeek || []);

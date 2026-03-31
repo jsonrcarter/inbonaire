@@ -311,7 +311,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!chargeResult.success) {
           return res.status(400).json({ error: chargeResult.error });
         }
-      } else if (paymentMethod === 'wallet') {
+      } else if (paymentMethod === 'wallet' || paymentMethod === 'credits') {
+        const credit = await storage.getBusinessCredit(businessId);
+        const creditBalance = parseFloat(credit?.balance || '0');
+        if (creditBalance < plan.price) {
+          return res.status(400).json({ message: `Insufficient ad credits. You need $${plan.price.toFixed(2)} but have $${creditBalance.toFixed(2)}.` });
+        }
         await storage.deductBusinessCredit(
           businessId, 
           plan.price, 
@@ -320,13 +325,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           'AD_CAMPAIGN'
         );
       } else {
-        await storage.deductBusinessCredit(
-          businessId, 
-          plan.price, 
-          `Banner Ad: ${planId} plan for ${category}`,
-          undefined,
-          'AD_CAMPAIGN'
-        );
+        return res.status(400).json({ message: "Invalid payment method. Use 'card' or 'wallet'." });
       }
 
       const startDate = new Date();
@@ -2718,10 +2717,12 @@ app.post("/api/business/setup", async (req, res) => {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
-      // Verify user has access to this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount || businessAccount.businessId !== businessId) {
-        return res.status(403).json({ message: "Access denied" });
+      // Verify user has access to this business (owner or superadmin)
+      if (req.user!.role !== 'SUPERADMIN' && req.user!.role !== 'ADMIN') {
+        const business = await storage.getBusiness(businessId);
+        if (!business || business.ownerId !== req.user!.id) {
+          return res.status(403).json({ message: "Access denied" });
+        }
       }
 
       const credit = await storage.getBusinessCredit(businessId);
@@ -2758,10 +2759,12 @@ app.post("/api/business/setup", async (req, res) => {
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       
-      // Verify user has access to this business
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount || businessAccount.businessId !== businessId) {
-        return res.status(403).json({ message: "Access denied" });
+      // Verify user has access to this business (owner or superadmin)
+      if (req.user!.role !== 'SUPERADMIN' && req.user!.role !== 'ADMIN') {
+        const business = await storage.getBusiness(businessId);
+        if (!business || business.ownerId !== req.user!.id) {
+          return res.status(403).json({ message: "Access denied" });
+        }
       }
 
       const transactions = await storage.getBusinessCreditTransactions(businessId, limit);
@@ -4395,6 +4398,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
 
+      const adCredit = await storage.getBusinessCredit(deal.businessId);
+      const adCreditBalance = parseFloat(adCredit?.balance || '0');
+
       await storage.updateDeal(deal.id, {
         totalCost: totalCost.toString(),
         paymentStatus: 'PENDING'
@@ -4405,7 +4411,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         amount: totalCost,
         durationDays,
         walletBalance: availableBalance,
-        sufficient: availableBalance >= totalCost
+        adCreditBalance,
+        sufficient: availableBalance >= totalCost,
+        adCreditSufficient: adCreditBalance >= totalCost
       });
     } catch (error) {
       logRouteError('Error creating special offer payment preview', error, req);
@@ -4413,9 +4421,9 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Confirm payment for special offer — deducts from business owner's inWallet
+  // Confirm payment for special offer — deducts from ad credits or business owner's inWallet
   app.post("/api/special-offers/confirm-payment", authMiddleware, async (req, res) => {
-    const { dealId, paymentIntentId } = req.body;
+    const { dealId, paymentIntentId, paymentMethod } = req.body;
 
     if (!dealId) {
       return res.status(400).json({ error: "Deal ID is required" });
@@ -4446,25 +4454,42 @@ The image must be print-ready and commercially polished. Do not include any spel
       const durationDays = deal.durationDays || 1;
       const totalCost = durationDays === 30 ? pricing.specialOfferFlat30 : durationDays * pricing.specialOfferDaily;
 
-      const user = await storage.getUser(req.user!.id);
-      const walletBalance = parseFloat(user?.walletBalance || '0');
-      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
-      if (availableBalance < totalCost) {
-        return res.status(400).json({ 
-          error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${availableBalance.toFixed(2)} available.`
+      if (paymentMethod === 'credits') {
+        const adCredit = await storage.getBusinessCredit(deal.businessId);
+        const creditBalance = parseFloat(adCredit?.balance || '0');
+        if (creditBalance < totalCost) {
+          return res.status(400).json({
+            error: `Insufficient ad credits. You need $${totalCost.toFixed(2)} but have $${creditBalance.toFixed(2)}.`
+          });
+        }
+        await storage.deductBusinessCredit(
+          deal.businessId,
+          totalCost,
+          `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
+          deal.id,
+          'DEAL'
+        );
+      } else {
+        const user = await storage.getUser(req.user!.id);
+        const walletBalance = parseFloat(user?.walletBalance || '0');
+        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+        if (availableBalance < totalCost) {
+          return res.status(400).json({ 
+            error: `Insufficient wallet balance. You need $${totalCost.toFixed(2)} but have $${availableBalance.toFixed(2)} available.`
+          });
+        }
+
+        const newBalance = walletBalance - totalCost;
+        await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
+        await storage.createWalletTransaction({
+          userId: req.user!.id,
+          type: 'DEBIT',
+          amount: totalCost.toFixed(2),
+          description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
+          status: 'COMPLETED',
+          referenceId: `deal_${deal.id}`
         });
       }
-
-      const newBalance = walletBalance - totalCost;
-      await storage.updateUser(req.user!.id, { walletBalance: newBalance.toFixed(2) });
-      await storage.createWalletTransaction({
-        userId: req.user!.id,
-        type: 'DEBIT',
-        amount: totalCost.toFixed(2),
-        description: `Special offer boost: ${deal.title} (${durationDays} day${durationDays > 1 ? 's' : ''})`,
-        status: 'COMPLETED',
-        referenceId: `deal_${deal.id}`
-      });
 
       // Calculate valid until date and activate the deal
       const validUntil = new Date();
@@ -14532,6 +14557,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresBusiness: false,
           requiresSubscription: false,
           folder: 'support-attachments'
+        },
+        'happy-hour': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'happy-hour-images'
         }
       };
 
