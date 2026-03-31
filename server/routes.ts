@@ -13799,7 +13799,35 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   );
 
-  // Get inventory item details
+  // Get low stock items
+  app.get('/api/business/:businessId/inventory/low-stock', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getLowStockItems
+  );
+  
+  // Get inventory statistics
+  app.get('/api/business/:businessId/inventory/stats', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getInventoryStats
+  );
+
+  // Get inventory consumption analytics (rates & trends)
+  app.get('/api/business/:businessId/inventory/analytics',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
+    inventoryController.getInventoryAnalytics
+  );
+
+  // Create inventory transaction (restock, consumption, etc)
+  app.post('/api/business/:businessId/inventory/transactions', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.createInventoryTransaction
+  );
+
+  // Get inventory item details (must be after /analytics, /low-stock, /stats, /sellable)
   app.get('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
@@ -13832,34 +13860,6 @@ The image must be print-ready and commercially polished. Do not include any spel
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
     inventoryController.getInventoryTransactions
-  );
-  
-  // Create inventory transaction (restock, consumption, etc)
-  app.post('/api/business/:businessId/inventory/transactions', 
-    authMiddleware, 
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    inventoryController.createInventoryTransaction
-  );
-  
-  // Get low stock items
-  app.get('/api/business/:businessId/inventory/low-stock', 
-    authMiddleware, 
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    inventoryController.getLowStockItems
-  );
-  
-  // Get inventory statistics
-  app.get('/api/business/:businessId/inventory/stats', 
-    authMiddleware, 
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    inventoryController.getInventoryStats
-  );
-
-  // Get inventory consumption analytics (rates & trends)
-  app.get('/api/business/:businessId/inventory/analytics',
-    authMiddleware,
-    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
-    inventoryController.getInventoryAnalytics
   );
 
   // Upload inventory item photo
@@ -23907,6 +23907,78 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error updating time-off request', error, req);
       res.status(500).json({ error: 'Failed to update time-off request' });
+    }
+  });
+
+  // ==================== TEAM CHAT MESSAGES ROUTE ====================
+
+  app.get('/api/business/:businessId/team-chat-messages', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        const biz = await storage.getBusinessByOwnerId(userId);
+        const isOwner = biz && biz.id === businessId;
+        const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+        if (!isOwner && !isEmployee) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const messages = await storage.getTeamChatMessages(businessId);
+      res.json(messages);
+    } catch (error: any) {
+      logRouteError('Error fetching team chat messages', error, req);
+      res.status(500).json({ error: 'Failed to fetch team chat messages' });
+    }
+  });
+
+  app.post('/api/business/:businessId/team-chat-messages', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+      const userId = req.user!.id;
+      const userRole = (req.user as any).role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+        const biz = await storage.getBusinessByOwnerId(userId);
+        const isOwner = biz && biz.id === businessId;
+        const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+        if (!isOwner && !isEmployee) {
+          return res.status(403).json({ error: 'Not authorized' });
+        }
+      }
+      const { message: content } = req.body;
+      if (!content || typeof content !== 'string') {
+        return res.status(400).json({ error: 'Message is required' });
+      }
+      const sender = await storage.getUser(userId);
+      const senderName = sender?.fullName || sender?.username || 'Unknown';
+      const created = await storage.createTeamChatMessage({
+        businessId,
+        senderUserId: userId,
+        senderName,
+        content,
+      });
+      res.status(201).json(created);
+    } catch (error: any) {
+      logRouteError('Error creating team chat message', error, req);
+      res.status(500).json({ error: 'Failed to send message' });
+    }
+  });
+
+  // ==================== VAPID PUBLIC KEY ROUTE ====================
+
+  app.get('/api/push/vapid-key', (req, res) => {
+    try {
+      const key = process.env.VAPID_PUBLIC_KEY || '';
+      if (!key) {
+        return res.status(503).json({ error: 'Push notifications not configured' });
+      }
+      res.json({ vapidPublicKey: key });
+    } catch (error: any) {
+      logRouteError('Error getting VAPID key', error, req);
+      res.status(500).json({ error: 'Failed to get VAPID key' });
     }
   });
 
