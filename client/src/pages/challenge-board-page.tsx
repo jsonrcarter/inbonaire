@@ -105,15 +105,19 @@ function ChallengeCard({ challenge, onParticipate, onViewDetails }: ChallengeCar
       </CardHeader>
       
       <CardContent className="space-y-4">
-        {challenge.imageUrl && (
-          <div className="relative h-32 rounded-lg overflow-hidden bg-muted">
+        <div className="relative h-32 rounded-lg overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
+            <Trophy className="h-10 w-10 text-white/30" />
+          </div>
+          {challenge.imageUrl && (
             <img 
               src={challenge.imageUrl} 
               alt={challenge.title}
-              className="w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
             />
-          </div>
-        )}
+          )}
+        </div>
         
         <p className="text-sm text-muted-foreground line-clamp-2">
           {challenge.description}

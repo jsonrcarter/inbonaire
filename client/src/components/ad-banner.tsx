@@ -91,12 +91,29 @@ export function AdBanner() {
               key={ad.id}
               className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[200px] md:h-[220px] lg:h-[240px]"
             >
-              <div 
-                className="absolute inset-0 bg-cover bg-center"
+              <div
+                className="absolute inset-0"
                 style={{
-                  backgroundImage: `url(${ad.imageUrl})`
+                  background: [
+                    'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                    'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                    'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+                  ][ad.id % 4]
                 }}
-              />
+              >
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-white/40 text-lg font-semibold">{ad.title}</span>
+                </div>
+              </div>
+              {ad.imageUrl && (
+                <img
+                  src={ad.imageUrl}
+                  alt={ad.title}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                />
+              )}
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
                 <div className="flex items-center justify-end">

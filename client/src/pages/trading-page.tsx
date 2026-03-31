@@ -78,12 +78,16 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
       onClick={onClick}
     >
       <div className="aspect-square bg-muted relative overflow-hidden">
-        {mainImage ? (
-          <img src={mainImage} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Package className="w-12 h-12 text-muted-foreground/40" />
-          </div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Package className="w-12 h-12 text-muted-foreground/40" />
+        </div>
+        {mainImage && (
+          <img
+            src={mainImage}
+            alt={item.title}
+            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
         )}
         {item.isFree && (
           <Badge className="absolute top-2 left-2 bg-green-600 text-white">FREE</Badge>
@@ -295,8 +299,16 @@ function ListingDetailDialog({
 
         {images.length > 0 ? (
           <div className="relative">
-            <div className="aspect-video bg-muted rounded-lg overflow-hidden">
-              <img src={images[imageIndex]} alt={item.title} className="w-full h-full object-contain" />
+            <div className="aspect-video bg-muted rounded-lg overflow-hidden relative">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Package className="w-16 h-16 text-muted-foreground/30" />
+              </div>
+              <img
+                src={images[imageIndex]}
+                alt={item.title}
+                className="relative w-full h-full object-contain"
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+              />
             </div>
             {images.length > 1 && (
               <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
@@ -305,11 +317,16 @@ function ListingDetailDialog({
                     key={i}
                     onClick={() => setImageIndex(i)}
                     className={cn(
-                      "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all",
+                      "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
                       i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
                     )}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <img
+                      src={img}
+                      alt=""
+                      className="w-full h-full object-cover"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                    />
                   </button>
                 ))}
               </div>

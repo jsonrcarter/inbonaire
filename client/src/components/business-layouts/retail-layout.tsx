@@ -433,16 +433,16 @@ export function RetailLayout({
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Hero Banner */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
-        {business.imageUrl ? (
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+          <Store className="h-16 w-16 text-white/20" />
+        </div>
+        {business.imageUrl && (
           <img 
             src={business.imageUrl}
             alt={business.name}
-            className="w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
-        ) : (
-          <div className="w-full h-full bg-muted flex items-center justify-center">
-            <Image className="h-16 w-16 text-muted-foreground opacity-20" />
-          </div>
         )}
 
         {isOwner && onEditHero && (
@@ -475,15 +475,17 @@ export function RetailLayout({
       <div className="relative -mt-12 mb-2">
         <div className="flex flex-row items-center justify-center gap-4">
           <div className="relative group/logo flex-shrink-0">
-            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background flex items-center justify-center">
-              {business.profileImageUrl ? (
+            <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
+              </div>
+              {business.profileImageUrl && (
                 <img 
                   src={business.profileImageUrl}
                   alt={`${business.name} profile`}
-                  className="w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                 />
-              ) : (
-                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
               )}
             </div>
             {isOwner && onEditLogo && (

@@ -177,40 +177,30 @@ export default function ChallengesGrid({
               )}
 
               <CardContent className="p-0 h-full flex flex-col">
-                {/* Image Section - Only show if imageUrl exists */}
-                {challenge.imageUrl && (
-                  <div className="relative h-1/2 w-full overflow-hidden">
+                <div className="relative h-1/2 w-full overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                    <Trophy className="h-10 w-10 text-white/30" />
+                  </div>
+                  {challenge.imageUrl && (
                     <img
                       src={challenge.imageUrl}
                       alt={challenge.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                    
-                    {/* Type Badge on Image */}
-                    <div className="absolute bottom-2 left-2">
-                      <Badge variant="secondary" className="flex items-center gap-1 text-xs">
-                        {getChallengeIcon(challenge.type)}
-                        {getTypeLabel(challenge.type)}
-                      </Badge>
-                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                  
+                  <div className="absolute bottom-2 left-2">
+                    <Badge variant="secondary" className="flex items-center gap-1 text-xs">
+                      {getChallengeIcon(challenge.type)}
+                      {getTypeLabel(challenge.type)}
+                    </Badge>
                   </div>
-                )}
+                </div>
 
                 {/* Content Section */}
-                <div className={cn(
-                  "p-3 flex flex-col justify-between flex-1",
-                  challenge.imageUrl ? "h-1/2" : "h-full"
-                )}>
-                  {/* No image case - show type at top */}
-                  {!challenge.imageUrl && (
-                    <div className="mb-2">
-                      <Badge variant="outline" className="flex items-center gap-1 text-xs w-fit">
-                        {getChallengeIcon(challenge.type)}
-                        {getTypeLabel(challenge.type)}
-                      </Badge>
-                    </div>
-                  )}
+                <div className="p-3 flex flex-col justify-between flex-1 h-1/2">
 
                   <div className="space-y-2 flex-1">
                     <h3 className="font-semibold text-sm line-clamp-2 leading-tight">

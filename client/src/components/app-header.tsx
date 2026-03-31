@@ -449,6 +449,10 @@ export function AppHeader({
               <DropdownMenuSeparator />
 
               {/* Community */}
+              <DropdownMenuItem onClick={() => navigate('/trading')}>
+                <Search className="h-4 w-4 mr-2" />
+                {t('navigation.trading', 'Marketplace')}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/events?tab=challenges')}>
                 <Trophy className="h-4 w-4 mr-2" />
                 {t('navigation.challenges', 'Challenges')}

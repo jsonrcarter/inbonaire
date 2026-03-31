@@ -127,16 +127,16 @@ export function ProfileView({
   return (
     <div className="w-full">
       {/* Banner Section - X.com style */}
-      <div className="relative w-full h-32 sm:h-48 bg-gradient-to-r from-blue-500 to-purple-600 rounded-t-lg overflow-hidden">
-        {bannerImage ? (
+      <div className="relative w-full h-32 sm:h-48 rounded-t-lg overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600" />
+        {bannerImage && (
           <img
             src={bannerImage}
             alt="Profile banner"
-            className="w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
             data-testid="img-banner"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-r from-blue-500 to-purple-600" />
         )}
         {isOwner && (
           <button

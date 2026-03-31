@@ -1008,26 +1008,14 @@ export default function EventsPage() {
         <div className="relative flex">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
-            {event.imageUrl ? (
+            <div className="absolute inset-0 w-full aspect-square" style={{ background: eventGradients[(event.id || 0) % eventGradients.length] }} />
+            {event.imageUrl && (
               <img 
                 src={event.imageUrl} 
                 alt={event.title}
-                className="w-full object-cover aspect-square"
-                onError={(e) => {
-                  const target = e.currentTarget as HTMLImageElement;
-                  const gradient = eventGradients[(event.id || 0) % eventGradients.length];
-                  target.style.display = 'none';
-                  const parent = target.parentElement;
-                  if (parent && !parent.querySelector('.event-gradient-fallback')) {
-                    const div = document.createElement('div');
-                    div.className = 'event-gradient-fallback w-full aspect-square';
-                    div.style.background = gradient;
-                    parent.prepend(div);
-                  }
-                }}
+                className="relative w-full object-cover aspect-square"
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
               />
-            ) : (
-              <div className="w-full aspect-square" style={{ background: eventGradients[(event.id || 0) % eventGradients.length] }} />
             )}
             {/* Right fade overlay on image */}
             <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
@@ -2475,11 +2463,15 @@ export default function EventsPage() {
               ) : (
               <div className="flex flex-col md:flex-row gap-6">
                 <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
-                  <img 
-                    src={selectedEvent.imageUrl} 
-                    alt={selectedEvent.title}
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="absolute inset-0" style={{ background: eventGradients[(selectedEvent.id || 0) % eventGradients.length] }} />
+                  {selectedEvent.imageUrl && (
+                    <img 
+                      src={selectedEvent.imageUrl} 
+                      alt={selectedEvent.title}
+                      className="relative w-full h-full object-cover"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  )}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                   <div className="absolute top-3 left-3">
                     <Badge 
