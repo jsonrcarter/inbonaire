@@ -10,7 +10,7 @@
  *   CXPAY_API_KEY — from cxpay.global merchant dashboard
  */
 
-import { storage } from './storage';
+import { storage, IStorage } from './storage';
 import { chargeVault } from './cxpayClient';
 import { sendNotificationToUser } from './push-notifications';
 import { sendSubscriptionExpiryWarningEmail, sendEmail } from './gmail';
@@ -300,7 +300,7 @@ async function runSubscriptionExpiryWarningJob() {
 
 async function runSubscriptionRenewalJob() {
   logger.info('[SubscriptionRenewal] Running daily subscription renewal job');
-  const subscriptionService = new SubscriptionService(storage);
+  const subscriptionService = new SubscriptionService(storage as unknown as IStorage);
 
   try {
     const now = new Date();

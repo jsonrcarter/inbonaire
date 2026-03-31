@@ -12422,7 +12422,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const participation = await storage.getChallengeParticipation(challengeId, userId);
-      res.json(participation || { challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
+      const progressRecords = await storage.getUserChallengeProgress(challengeId, userId);
+      const completedSteps = progressRecords.map((p: any) => p.stepId);
+      if (participation) {
+        res.json({
+          ...participation,
+          completedSteps,
+          joinedAt: participation.createdAt,
+          completedAt: participation.completedAt || null
+        });
+      } else {
+        res.json({ challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
+      }
     } catch (error) {
       logRouteError('Error fetching challenge progress', error, req);
       res.status(500).json({ message: "Failed to fetch progress" });
@@ -12648,7 +12659,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           folder: 'admin-content'
         },
         'support-attachments': {
-          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT'],
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
           requiresBusiness: false,
           requiresSubscription: false,
           folder: 'support-attachments'
@@ -14700,6 +14711,22 @@ The image must be print-ready and commercially polished. Do not include any spel
       logger.error('Error searching menu items:', error?.message || error);
       res.status(500).json({ error: 'Failed to search menu items' });
     }
+  });
+
+  app.get('/api/menu-items', async (req, res) => {
+    const { businessId } = req.query;
+    if (businessId) {
+      try {
+        const id = parseInt(businessId as string);
+        if (isNaN(id)) return res.status(400).json({ error: 'Invalid businessId' });
+        const items = await storage.getMenuItemsByBusiness(id);
+        return res.json(items);
+      } catch (error) {
+        logRouteError('Error fetching menu items', error, req);
+        return res.status(500).json({ error: 'Failed to fetch menu items' });
+      }
+    }
+    return res.json([]);
   });
 
   // Menu Items API - Get all menu items for a business with dietary tags
@@ -17643,10 +17670,43 @@ The image must be print-ready and commercially polished. Do not include any spel
   const connectedClients = new Map<string, { ws: WebSocket; teamCode: string | null; userId: number | null }>();
   const teamsConnections = new Map<string, Set<string>>();
 
-  wss.on('connection', (ws: WebSocket) => {
+  const getSessionUserId = (req: any): Promise<number | null> => {
+    return new Promise((resolve) => {
+      try {
+        const cookieHeader = req?.headers?.cookie;
+        if (!cookieHeader) return resolve(null);
+        const sessionCookieName = 'inbonaire.sid';
+        const cookies = cookieHeader.split(';').reduce((acc: Record<string, string>, c: string) => {
+          const [key, ...val] = c.trim().split('=');
+          acc[key] = val.join('=');
+          return acc;
+        }, {} as Record<string, string>);
+        const rawSid = cookies[sessionCookieName];
+        if (!rawSid) return resolve(null);
+        const decoded = decodeURIComponent(rawSid);
+        let sid: string;
+        if (decoded.startsWith('s:')) {
+          const dotIndex = decoded.indexOf('.', 2);
+          sid = dotIndex > 0 ? decoded.substring(2, dotIndex) : decoded.substring(2);
+        } else {
+          sid = decoded;
+        }
+        storage.sessionStore.get(sid, (err: any, session: any) => {
+          if (err || !session) return resolve(null);
+          const userId = session?.passport?.user;
+          resolve(userId ? Number(userId) : null);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  };
+
+  wss.on('connection', async (ws: WebSocket, req: any) => {
     console.log('Client connected to WebSocket');
     const clientId = Math.random().toString(36).substring(7);
-    connectedClients.set(clientId, { ws, teamCode: null, userId: null });
+    const authenticatedUserId = await getSessionUserId(req);
+    connectedClients.set(clientId, { ws, teamCode: null, userId: authenticatedUserId });
 
     // Send a welcome message
     if (ws.readyState === WebSocket.OPEN) {
@@ -17654,7 +17714,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     // Handle messages from client
-    ws.on('message', (message: Buffer) => {
+    ws.on('message', async (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
         console.log('Received message:', data);
@@ -17762,6 +17822,44 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
         }
 
+        if (data.type === 'register_sync') {
+          if (!authenticatedUserId) {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'error', data: { message: 'Authentication required for sync registration' } }));
+            }
+            return;
+          }
+
+          const appType = data.appType || 'customer';
+          const bId = data.businessId ? Number(data.businessId) : undefined;
+
+          if (appType === 'business' && bId) {
+            const user = await storage.getUser(authenticatedUserId);
+            const business = await storage.getBusiness(bId);
+            if (!business || !user) {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'error', data: { message: 'Business not found' } }));
+              }
+              return;
+            }
+            const isOwner = business.ownerId === authenticatedUserId;
+            const businessAccount = await storage.getBusinessAccountByUserId(authenticatedUserId);
+            const isAssociated = businessAccount && businessAccount.businessId === bId;
+            const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+            if (!isOwner && !isAssociated && !isAdmin) {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'error', data: { message: 'Not authorized for this business' } }));
+              }
+              return;
+            }
+          }
+
+          syncManager.addClient(clientId, ws, appType, authenticatedUserId, bId);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'sync_registered', data: { clientId, appType } }));
+          }
+        }
+
         // Echo the message back (for testing)
         if (ws.readyState === WebSocket.OPEN && data.type === 'ping') {
           ws.send(JSON.stringify({ type: 'pong', data }));
@@ -17803,6 +17901,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
+      syncManager.removeClient(clientId);
       connectedClients.delete(clientId);
     });
   });

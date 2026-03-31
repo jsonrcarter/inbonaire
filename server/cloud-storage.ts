@@ -132,7 +132,7 @@ async function uploadViaSidecar(bucketName: string, objectName: string, buffer: 
   const resp = await fetch(signedUrl, {
     method: 'PUT',
     headers,
-    body: new Uint8Array(buffer),
+    body: new Uint8Array(buffer) as BodyInit,
   });
   if (!resp.ok) {
     throw new Error(`Sidecar PUT upload failed with status ${resp.status}`);
