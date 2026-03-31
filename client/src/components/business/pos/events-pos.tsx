@@ -212,7 +212,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
         vipPrice: "",
         category: "party"
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/events/business/${business?.id}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/events/business', business?.id] });
     },
     onError: (error: Error) => {
       toast({ title: t('pos.createEventError', 'Failed to create event'), description: error.message, variant: "destructive" });
@@ -285,7 +285,12 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
   const scanCooldownRef = useRef(false);
 
   const { data: events = [] } = useQuery<Event[]>({
-    queryKey: [`/api/events/business/${business?.id}`],
+    queryKey: ['/api/events/business', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/business/${business?.id}`);
+      if (!res.ok) throw new Error('Failed to fetch events');
+      return res.json();
+    },
     enabled: !!business?.id
   });
 

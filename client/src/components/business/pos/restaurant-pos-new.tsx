@@ -918,7 +918,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'restaurant-new');
 
   const { data: menuCategories = [] } = useQuery<any[]>({
-    queryKey: [`/api/business/${business?.id}/menu-categories`],
+    queryKey: ['/api/business/menu-categories', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/menu-categories`);
+      if (!res.ok) throw new Error('Failed to fetch menu categories');
+      return res.json();
+    },
     enabled: !!business?.id
   });
 

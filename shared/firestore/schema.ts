@@ -293,6 +293,7 @@ export const InsertTicketSchema = TicketSchema.pick({
   ownerId: true,
   ticketType: true,
   ticketNumber: true,
+  qrCode: true,
 }).partial({
   qrCode: true,
 });

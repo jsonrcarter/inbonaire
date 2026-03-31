@@ -133,7 +133,12 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'services');
 
   const { data: commonAddOns = [] } = useQuery<AddOn[]>({
-    queryKey: [`/api/business/${business?.id}/addons`],
+    queryKey: ['/api/business/addons', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/addons`);
+      if (!res.ok) throw new Error('Failed to fetch addons');
+      return res.json();
+    },
     enabled: !!business?.id,
     initialData: []
   });
@@ -194,7 +199,12 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const { data: services = [] } = useQuery<ServiceItem[]>({
-    queryKey: [`/api/business/${business?.id}/services`],
+    queryKey: ['/api/business/services', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/services`);
+      if (!res.ok) throw new Error('Failed to fetch services');
+      return res.json();
+    },
     enabled: !!business?.id
   });
 

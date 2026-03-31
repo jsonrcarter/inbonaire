@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -2375,6 +2375,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       logRouteError('Error fetching menu categories', error, req);
       res.status(500).json({ message: "Failed to fetch menu categories" });
+    }
+  });
+
+  app.get("/api/business/:businessId/menu-categories", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const categories = await db.select().from(menuCategories).where(eq(menuCategories.businessId, businessId));
+      res.json(categories);
+    } catch (error) {
+      logRouteError('Error fetching menu categories by business', error, req);
+      res.status(500).json({ message: "Failed to fetch menu categories" });
+    }
+  });
+
+  app.get("/api/business/:businessId/addons", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      res.json([]);
+    } catch (error) {
+      logRouteError('Error fetching business addons', error, req);
+      res.status(500).json({ message: "Failed to fetch addons" });
     }
   });
 
@@ -5153,7 +5176,32 @@ The image must be print-ready and commercially polished. Do not include any spel
     return `${prefix}-${timestamp}-${random}`;
   }
 
-  // Get ticket types for an event
+  app.get("/api/events/categories", async (_req, res) => {
+    res.json([
+      { id: "all", name: "All Events", icon: "🎉" },
+      { id: "party", name: "Parties", icon: "🎊" },
+      { id: "music", name: "Music", icon: "🎵" },
+      { id: "food", name: "Food & Drink", icon: "🍷" },
+      { id: "wellness", name: "Wellness", icon: "🧘" },
+      { id: "sports", name: "Sports", icon: "🏃" },
+      { id: "kids", name: "Kids", icon: "👶" }
+    ]);
+  });
+
+  app.get("/api/events/ticket-types-batch", async (req, res) => {
+    try {
+      const eventIdsParam = req.query.eventIds as string;
+      if (!eventIdsParam) return res.json([]);
+      const eventIds = eventIdsParam.split(',').map(Number).filter(id => !isNaN(id));
+      if (eventIds.length === 0) return res.json([]);
+      const ticketTypes = await db.select().from(eventTicketTypes).where(inArray(eventTicketTypes.eventId, eventIds));
+      res.json(ticketTypes);
+    } catch (error) {
+      logRouteError('Error fetching batch ticket types', error, req);
+      res.status(500).json({ message: "Failed to fetch ticket types" });
+    }
+  });
+
   app.get("/api/events/:eventId/ticket-types", async (req, res) => {
     try {
       const eventId = parseInt(req.params.eventId);
@@ -12290,7 +12338,6 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Get challenge steps — derived from challenge's steps JSON field
   app.get("/api/challenges/:id/steps", async (req, res) => {
     try {
       const challengeId = parseInt(req.params.id);
@@ -12299,7 +12346,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!challenge) {
         return res.status(404).json({ message: "Challenge not found" });
       }
-      res.json(challenge.steps || []);
+      const steps = await db.select().from(challengeSteps).where(eq(challengeSteps.challengeId, challengeId)).orderBy(challengeSteps.stepNumber);
+      res.json(steps);
     } catch (error) {
       logRouteError('Error fetching challenge steps', error, req);
       res.status(500).json({ message: "Failed to fetch challenge steps" });

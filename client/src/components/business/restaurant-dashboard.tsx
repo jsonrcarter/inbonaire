@@ -152,7 +152,12 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isResetingPin, setIsResetingPin] = useState(false);
 
   const { data: menuItems = [] } = useQuery<any[]>({
-    queryKey: [`/api/menu-items/${business?.id}`],
+    queryKey: ['/api/menu-items', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/menu-items/${business?.id}`);
+      if (!res.ok) throw new Error('Failed to fetch menu items');
+      return res.json();
+    },
     enabled: !!business?.id
   });
 
