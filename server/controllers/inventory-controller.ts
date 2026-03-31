@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { storage } from '../storage';
 import type { IStorage } from '../storage';
-import { InsertInventoryItem, InsertInventoryTransaction } from '@shared/schema';
+import { InsertInventoryItem, InsertInventoryTransaction, InventoryTransaction } from '@shared/schema';
 import { z } from 'zod';
 import { logger } from '../logger';
 
@@ -326,7 +326,6 @@ export const getInventoryStats = async (req: Request, res: Response): Promise<vo
     const outOfStockItems = items.filter(item => 
       (item.currentStock ?? 0) === 0).length;
     const itemsByCategory = items.reduce((acc, item) => {
-      // Make sure we have a valid string category
       const categoryStr = typeof item.category === 'string' ? item.category : 'OTHER';
       acc[categoryStr] = (acc[categoryStr] || 0) + 1;
       return acc;
@@ -342,5 +341,87 @@ export const getInventoryStats = async (req: Request, res: Response): Promise<vo
   } catch (error) {
     logger.error('Error calculating inventory statistics:', error);
     res.status(500).json({ error: 'Failed to calculate inventory statistics' });
+  }
+};
+
+function computeConsumptionAnalytics(
+  transactions: InventoryTransaction[],
+  windowDays: number = 30
+): Map<number, { consumptionRate: number; trend: 'rising' | 'stable' | 'declining' }> {
+  const now = new Date();
+  const halfWindow = Math.floor(windowDays / 2);
+  const midPoint = new Date(now.getTime() - halfWindow * 24 * 60 * 60 * 1000);
+  const windowStart = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
+
+  const itemMap = new Map<number, { recentTotal: number; recentDays: number; priorTotal: number; priorDays: number }>();
+
+  for (const tx of transactions) {
+    const isConsumptionType = tx.transactionType === 'CONSUMPTION' || tx.transactionType === 'WASTE';
+    const isNegativeAdjustment = tx.transactionType === 'ADJUSTMENT' && tx.quantity < 0;
+    if (!isConsumptionType && !isNegativeAdjustment) continue;
+    const txDate = tx.transactionDate ? new Date(tx.transactionDate) : (tx.createdAt ? new Date(tx.createdAt) : null);
+    if (!txDate || txDate < windowStart) continue;
+
+    if (!itemMap.has(tx.itemId)) {
+      itemMap.set(tx.itemId, { recentTotal: 0, recentDays: halfWindow, priorTotal: 0, priorDays: windowDays - halfWindow });
+    }
+    const entry = itemMap.get(tx.itemId)!;
+    const qty = Math.abs(tx.quantity);
+
+    if (txDate >= midPoint) {
+      entry.recentTotal += qty;
+    } else {
+      entry.priorTotal += qty;
+    }
+  }
+
+  const result = new Map<number, { consumptionRate: number; trend: 'rising' | 'stable' | 'declining' }>();
+
+  for (const [itemId, data] of itemMap.entries()) {
+    const recentRate = data.recentDays > 0 ? data.recentTotal / data.recentDays : 0;
+    const priorRate = data.priorDays > 0 ? data.priorTotal / data.priorDays : 0;
+    const overallRate = windowDays > 0 ? (data.recentTotal + data.priorTotal) / windowDays : 0;
+
+    let trend: 'rising' | 'stable' | 'declining' = 'stable';
+    if (priorRate > 0) {
+      const changeRatio = (recentRate - priorRate) / priorRate;
+      if (changeRatio > 0.15) trend = 'rising';
+      else if (changeRatio < -0.15) trend = 'declining';
+    } else if (recentRate > 0) {
+      trend = 'rising';
+    }
+
+    result.set(itemId, {
+      consumptionRate: Math.round(overallRate * 100) / 100,
+      trend
+    });
+  }
+
+  return result;
+}
+
+export const getInventoryAnalytics = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+
+    if (isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
+    }
+
+    const windowDays = 30;
+    const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+    const transactions = await (storage as unknown as IStorage).getInventoryTransactionsByBusiness(businessId, since);
+    const analytics = computeConsumptionAnalytics(transactions, windowDays);
+
+    const result: Record<number, { consumptionRate: number; trend: string }> = {};
+    for (const [itemId, data] of analytics.entries()) {
+      result[itemId] = data;
+    }
+
+    res.status(200).json(result);
+  } catch (error) {
+    logger.error('Error computing inventory analytics:', error);
+    res.status(500).json({ error: 'Failed to compute inventory analytics' });
   }
 };

@@ -702,6 +702,7 @@ export interface IStorage {
   updateInventoryItem(itemId: number, data: Partial<InsertInventoryItem>): Promise<InventoryItem>;
   deleteInventoryItem(businessId: number, itemId: number): Promise<boolean>;
   getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]>;
+  getInventoryTransactionsByBusiness(businessId: number, since?: Date): Promise<InventoryTransaction[]>;
   createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction>;
   
   // Menu-Inventory Sync methods
@@ -5453,6 +5454,21 @@ export class MemStorage {
   async getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]> {
     return Array.from(this.inventoryTransactions.values()).filter(
       (transaction) => transaction.itemId === itemId && transaction.businessId === businessId
+    );
+  }
+
+  async getInventoryTransactionsByBusiness(businessId: number, since?: Date): Promise<InventoryTransaction[]> {
+    return Array.from(this.inventoryTransactions.values()).filter(
+      (transaction) => {
+        if (transaction.businessId !== businessId) return false;
+        if (since) {
+          const effectiveDate = transaction.transactionDate
+            ? new Date(transaction.transactionDate)
+            : (transaction.createdAt ? new Date(transaction.createdAt) : null);
+          if (effectiveDate && effectiveDate < since) return false;
+        }
+        return true;
+      }
     );
   }
 
@@ -11609,6 +11625,31 @@ export class DatabaseStorage {
     await db.delete(inventoryItems)
       .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
     return true;
+  }
+
+  async getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]> {
+    return db.select().from(inventoryTransactions)
+      .where(and(
+        eq(inventoryTransactions.businessId, businessId),
+        eq(inventoryTransactions.itemId, itemId)
+      ));
+  }
+
+  async getInventoryTransactionsByBusiness(businessId: number, since?: Date): Promise<InventoryTransaction[]> {
+    if (since) {
+      return db.select().from(inventoryTransactions)
+        .where(and(
+          eq(inventoryTransactions.businessId, businessId),
+          gte(sql`COALESCE(${inventoryTransactions.transactionDate}, ${inventoryTransactions.createdAt})`, since)
+        ));
+    }
+    return db.select().from(inventoryTransactions)
+      .where(eq(inventoryTransactions.businessId, businessId));
+  }
+
+  async createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction> {
+    const [created] = await db.insert(inventoryTransactions).values(transaction).returning();
+    return created;
   }
 
   async getWalletBalances(limit?: number, offset?: number): Promise<any[]> {

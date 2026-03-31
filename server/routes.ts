@@ -13378,6 +13378,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     inventoryController.getInventoryStats
   );
 
+  // Get inventory consumption analytics (rates & trends)
+  app.get('/api/business/:businessId/inventory/analytics',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
+    inventoryController.getInventoryAnalytics
+  );
+
   // Upload inventory item photo
   app.post('/api/business/:businessId/inventory/:itemId/decrement-stock',
     authMiddleware,

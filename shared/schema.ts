@@ -989,6 +989,15 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
   updatedAt: true,
 });
 
+export const bookingRemindersSent = pgTable("booking_reminders_sent", {
+  id: serial("id").primaryKey(),
+  bookingId: integer("booking_id").notNull(),
+  reminderType: text("reminder_type").notNull(),
+  sentAt: timestamp("sent_at").defaultNow(),
+}, (table) => ({
+  bookingReminderIdx: uniqueIndex("booking_reminder_idx").on(table.bookingId, table.reminderType),
+}));
+
 // Business availability calendar
 export const businessAvailability = pgTable("business_availability", {
   id: serial("id").primaryKey(),

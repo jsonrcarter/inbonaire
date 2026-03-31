@@ -203,33 +203,45 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     enabled: !!businessId,
   });
 
+  const { data: inventoryAnalytics = {} } = useQuery<Record<number, { consumptionRate: number; trend: string }>>({
+    queryKey: ['/api/business', businessId, 'inventory', 'analytics'],
+    queryFn: async () => {
+      if (!businessId) return {};
+      const res = await fetch(`/api/business/${businessId}/inventory/analytics`, { credentials: 'include' });
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
   // Transform API response to expected format
   const inventoryItems = React.useMemo(() => {
-    // Handle case where API returns error object instead of array
     if (rawInventoryItems && Array.isArray(rawInventoryItems) && rawInventoryItems.length > 0) {
-      return rawInventoryItems.map((item: any) => ({
-        id: item.id,
-        name: item.name,
-        quantity: item.currentStock || 0,
-        unit: 'units',
-        category: item.category || 'OTHER',
-        supplier: item.supplier || '',
-        supplierId: item.supplierId || null,
-        barcode: item.barcode || '',
-        reorderPoint: item.minStockThreshold || 5,
-        imageUrl: item.imageUrl,
-        sellable: item.sellable || false,
-        lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
-        consumptionRate: 0,
-        trend: 'stable' as const,
-        price: parseFloat(item.price) || 0,
-        ageRestricted: item.ageRestricted || false,
-        minimumAge: item.minimumAge || 0
-      }));
+      return rawInventoryItems.map((item: any) => {
+        const analytics = inventoryAnalytics[item.id];
+        return {
+          id: item.id,
+          name: item.name,
+          quantity: item.currentStock || 0,
+          unit: 'units',
+          category: item.category || 'OTHER',
+          supplier: item.supplier || '',
+          supplierId: item.supplierId || null,
+          barcode: item.barcode || '',
+          reorderPoint: item.minStockThreshold || 5,
+          imageUrl: item.imageUrl,
+          sellable: item.sellable || false,
+          lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
+          consumptionRate: analytics?.consumptionRate ?? 0,
+          trend: (analytics?.trend ?? 'stable') as 'rising' | 'stable' | 'declining',
+          price: parseFloat(item.price) || 0,
+          ageRestricted: item.ageRestricted || false,
+          minimumAge: item.minimumAge || 0
+        };
+      });
     }
-    // Return empty array when no real inventory exists
     return [];
-  }, [rawInventoryItems]);
+  }, [rawInventoryItems, inventoryAnalytics]);
 
   const handleScan = async (data: BarcodeData) => {
     // Add to scanned items history

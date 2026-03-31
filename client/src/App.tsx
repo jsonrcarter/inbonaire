@@ -55,7 +55,7 @@ import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
-import { NotificationProvider as SlideInNotificationProvider, useBookingReminderNotifications } from '@/components/slide-in-notification-popup';
+import { NotificationProvider as SlideInNotificationProvider } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 
@@ -153,8 +153,6 @@ function WalletRedirect() {
 }
 
 function BookingReminderWrapper() {
-  const { user } = useAuth();
-  useBookingReminderNotifications(user?.id);
   return null;
 }
 

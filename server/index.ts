@@ -7,6 +7,7 @@ import firestoreRoutes from './firestore/routes';
 import uploadRoutes from './routes/upload';
 import { startBillingJobs } from './billing-jobs';
 import { startVibesJobs } from './vibes-jobs';
+import { startBookingReminderJobs } from './booking-reminder-jobs';
 import helmet from 'helmet';
 import { sanitizeMiddleware } from './sanitize';
 import { logger } from './logger';
@@ -181,6 +182,7 @@ app.use((req, res, next) => {
 
   startBillingJobs();
   startVibesJobs();
+  startBookingReminderJobs();
 
   // One-time grace trial for existing businesses without an active subscription
   try {
