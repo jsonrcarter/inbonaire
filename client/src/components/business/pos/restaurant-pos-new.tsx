@@ -997,7 +997,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     if (!availablePosOrderTypes.includes(orderType)) {
       setOrderType(availablePosOrderTypes[0]);
     }
-  }, [availablePosOrderTypes]);
+  }, [availablePosOrderTypes, orderType]);
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -1237,7 +1237,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const resetOrder = () => {
     setCart([]);
-    setOrderType('dine-in');
+    setOrderType(availablePosOrderTypes[0]);
     setSelectedTable(null);
     setCustomerName('');
     setCustomerPhone('');
