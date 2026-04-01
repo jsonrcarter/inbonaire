@@ -332,7 +332,14 @@ export function CustomerProfileLookup({
               <p className="text-sm text-muted-foreground">Looking up customer…</p>
             </div>
           ) : (
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 space-y-3">
+              {/* Instruction banner */}
+              <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2.5">
+                <QrCode className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                <p className="text-xs text-muted-foreground leading-snug">
+                  Ask the customer to open their <strong>inBonaire</strong> app, go to their profile, and show their QR code
+                </p>
+              </div>
               <QRScanner
                 onScanSuccess={(result) => {
                   const scannedData = result?.rawData || '';

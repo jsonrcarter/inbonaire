@@ -17,6 +17,14 @@ import {
 import { cn } from '@/lib/utils';
 import jsQR from 'jsqr';
 
+interface TorchCapabilities extends MediaTrackCapabilities {
+  torch?: boolean;
+}
+
+interface TorchConstraintSet extends MediaTrackConstraintSet {
+  torch?: boolean;
+}
+
 export type ScanResultType = 'EVENT_TICKET' | 'POOL_SHARE' | 'CHALLENGE_STEP' | 'ORDER' | 'PRODUCT_SERVICE' | 'GIFT_ORDER';
 
 interface ScanResult {
@@ -115,8 +123,8 @@ export function QRScanner({
       streamRef.current = mediaStream;
 
       const track = mediaStream.getVideoTracks()[0];
-      const capabilities = track.getCapabilities() as any;
-      if (capabilities?.torch) {
+      const capabilities = track.getCapabilities() as TorchCapabilities;
+      if (capabilities.torch) {
         setTorchSupported(true);
       }
 
@@ -149,7 +157,8 @@ export function QRScanner({
     if (!streamRef.current) return;
     const track = streamRef.current.getVideoTracks()[0];
     try {
-      await track.applyConstraints({ advanced: [{ torch: !torchOn } as any] });
+      const torchConstraint: TorchConstraintSet = { torch: !torchOn };
+      await track.applyConstraints({ advanced: [torchConstraint] });
       setTorchOn(prev => !prev);
     } catch (e) {
       console.error('Torch toggle failed:', e);
