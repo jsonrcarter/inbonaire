@@ -100,6 +100,7 @@ app.post('/api/orders/:orderId/confirm-payment', paymentLimiter);
 app.use('/api', apiLimiter);
 
 app.use(express.json({
+  limit: '50mb',
   verify: (req: any, _res, buf) => {
     if (req.url === '/api/webhooks/sentoo') {
       req.rawBody = buf.toString('utf8');

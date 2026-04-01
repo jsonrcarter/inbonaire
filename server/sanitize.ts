@@ -13,6 +13,9 @@ export function sanitizeText(input: string): string {
 
 function sanitizeValue(value: any): any {
   if (typeof value === 'string') {
+    if (BASE64_DATA_URL_PATTERN.test(value)) {
+      return value;
+    }
     return sanitizeText(value);
   }
   if (Array.isArray(value)) {
@@ -42,6 +45,8 @@ const SKIP_PATHS = [
   '/api/change-password',
   '/api/cxpay',
 ];
+
+const BASE64_DATA_URL_PATTERN = /^data:[a-zA-Z0-9+/]+;base64,/;
 
 export function sanitizeMiddleware(req: Request, _res: Response, next: NextFunction) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {

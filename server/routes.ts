@@ -12149,7 +12149,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         isFree: isFree ?? false,
         isNegotiable: isNegotiable ?? true,
         images: images || [],
-        status: 'PENDING',
+        status: 'ACTIVE',
         expiresAt: expiresAt ? new Date(expiresAt) : null
       });
 
