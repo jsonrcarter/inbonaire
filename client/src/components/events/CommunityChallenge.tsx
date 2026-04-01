@@ -446,7 +446,6 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
               onScanSuccess={handleChallengeScan}
               onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
               onClose={stopScanner}
-              title="Scan Challenge QR"
               autoValidate={false}
               showFeedback={true}
             />

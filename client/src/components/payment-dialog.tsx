@@ -994,7 +994,6 @@ export function PaymentDialog({
                         <QRScanner
                           onScanSuccess={handleWalletQRScan}
                           onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
-                          title="Scan Customer's inWallet QR"
                           autoValidate={false}
                           showFeedback={false}
                           className="max-h-48"

@@ -54,7 +54,6 @@ interface QRScannerProps {
   onScanSuccess?: (result: ScanResult) => void;
   onScanError?: (error: string) => void;
   onClose?: () => void;
-  title?: string;
   allowedTypes?: ScanResultType[];
   autoValidate?: boolean;
   showFeedback?: boolean;
@@ -65,7 +64,6 @@ export function QRScanner({
   onScanSuccess,
   onScanError,
   onClose,
-  title = "Scan QR Code",
   allowedTypes,
   autoValidate = true,
   showFeedback = true,
@@ -204,7 +202,7 @@ export function QRScanner({
       setLastScannedCode(code.data);
 
       setCodeDetected(true);
-      setTimeout(() => setCodeDetected(false), 400);
+      setTimeout(() => setCodeDetected(false), 300);
 
       if (
         autoValidate &&

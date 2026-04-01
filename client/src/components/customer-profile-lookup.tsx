@@ -349,7 +349,6 @@ export function CustomerProfileLookup({
                 }}
                 onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
                 onClose={() => setShowQRScanner(false)}
-                title="Scan Profile QR"
                 autoValidate={false}
                 showFeedback={false}
               />

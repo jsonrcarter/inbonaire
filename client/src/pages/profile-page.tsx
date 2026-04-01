@@ -1735,7 +1735,7 @@ export default function ProfilePage() {
                 <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100">
                   <QRCodeSVG
                     value={profileQrQuery.data.profileQrToken}
-                    size={260}
+                    size={280}
                     level="H"
                     includeMargin={false}
                   />

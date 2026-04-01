@@ -839,7 +839,6 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
               }}
               onScanError={(error: string) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
               onClose={() => { setIsVerifyDialogOpen(false); setVerifyingChallengeId(null); }}
-              title="Scan Prize Claim QR"
               autoValidate={false}
               showFeedback={true}
             />
