@@ -53,6 +53,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -77,6 +78,7 @@ import { RestaurantMap } from "@/components/restaurant-map";
 export default function EventsPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const effectiveRole = useEffectiveRole();
   const { toast } = useToast();
   const cartStore = useCartStore();
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
@@ -690,7 +692,7 @@ export default function EventsPage() {
 
   const canEditEvent = (event: any) => {
     if (!user) return false;
-    const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+    const isAdmin = effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN' || effectiveRole === 'SUPPORT';
     return isAdmin || event.createdBy === user.id;
   };
 

@@ -32,6 +32,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveRole } from "@/hooks/use-effective-role";
 import type { CommunityChallenge, ChallengeParticipation } from "@shared/schema";
 
 interface ChallengeCardProps {
@@ -194,6 +195,7 @@ interface CommentData {
 
 function ChallengeDetailView({ challenge, onBack, user }: { challenge: any; onBack: () => void; user: any }) {
   const { toast } = useToast();
+  const effectiveRole = useEffectiveRole();
   const [commentText, setCommentText] = useState("");
 
   const joinChallengeMutation = useMutation({
@@ -502,7 +504,7 @@ function ChallengeDetailView({ challenge, onBack, user }: { challenge: any; onBa
                       </div>
                       <p className="text-sm text-muted-foreground mt-0.5">{comment.content}</p>
                     </div>
-                    {user && (user.id === comment.userId || user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'BUSINESS') && (
+                    {user && (user.id === comment.userId || effectiveRole === 'ADMIN' || effectiveRole === 'SUPERADMIN' || effectiveRole === 'BUSINESS') && (
                       <Button
                         variant="ghost"
                         size="icon"

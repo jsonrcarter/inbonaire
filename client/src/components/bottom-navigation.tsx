@@ -5,10 +5,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLanguage } from '@/hooks/use-language';
 import { useUrlTab } from '@/hooks/use-url-tab';
+import { useEffectiveRole } from '@/hooks/use-effective-role';
 
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
+  const effectiveRole = useEffectiveRole();
   const { business, isLoading: isBusinessLoading } = useBusinessAccount();
   const { t } = useLanguage();
   const urlTab = useUrlTab();
@@ -48,8 +50,8 @@ export function BottomNavigation() {
     isActive(path, queryCheck) ? "opacity-100 w-8" : "opacity-0 w-0"
   );
 
-  // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES)
-  if (user && user.role === "BUSINESS") {
+  // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES) — but not when superadmin is in consumer mode
+  if (user && effectiveRole === "BUSINESS") {
     const businessId = business?.id;
     const isServiceBusiness = business?.businessType === "SERVICE";
 

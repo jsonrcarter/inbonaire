@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { Loader2 } from "lucide-react";
 import { Redirect, Route } from "wouter";
 
@@ -10,6 +11,7 @@ export function AdminRoute({
   component: () => React.JSX.Element;
 }) {
   const { user, isLoading } = useAuth();
+  const effectiveRole = useEffectiveRole();
 
   if (isLoading) {
     return (
@@ -21,7 +23,7 @@ export function AdminRoute({
     );
   }
 
-  if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
+  if (!user || (effectiveRole !== 'ADMIN' && effectiveRole !== 'SUPERADMIN')) {
     return (
       <Route path={path}>
         <Redirect to="/auth" />
@@ -40,6 +42,7 @@ export function SupportRoute({
   component: () => React.JSX.Element;
 }) {
   const { user, isLoading } = useAuth();
+  const effectiveRole = useEffectiveRole();
 
   if (isLoading) {
     return (
@@ -51,7 +54,7 @@ export function SupportRoute({
     );
   }
 
-  if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN' && user.role !== 'SUPPORT')) {
+  if (!user || (effectiveRole !== 'ADMIN' && effectiveRole !== 'SUPERADMIN' && effectiveRole !== 'SUPPORT')) {
     return (
       <Route path={path}>
         <Redirect to="/auth" />

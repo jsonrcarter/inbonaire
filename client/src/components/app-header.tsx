@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import { useWebSocket } from "@/hooks/use-websocket";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
+import { useViewMode } from "@/contexts/view-mode-context";
 
 interface AppHeaderProps {
   title?: string;
@@ -72,6 +73,11 @@ export function AppHeader({
   const { theme } = useTheme();
   const { t, language, setLanguage } = useLanguage();
   const { subscribe } = useWebSocket();
+  const { viewMode, toggleViewMode, isConsumerMode } = useViewMode();
+  const isSuperAdmin = user?.role === 'SUPERADMIN';
+  const displayName = isSuperAdmin && !isConsumerMode
+    ? 'Inbonaire'
+    : ((user as any)?.displayName || user?.username);
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -376,6 +382,35 @@ export function AppHeader({
 
           <ThemeToggle />
 
+          {/* View mode toggle — visible to SUPERADMIN only */}
+          {isSuperAdmin && (
+            <Button
+              variant={isConsumerMode ? "default" : "outline"}
+              size="sm"
+              onClick={toggleViewMode}
+              className={cn(
+                "h-8 px-2 gap-1 text-xs font-medium transition-all",
+                isConsumerMode
+                  ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
+                  : "border-primary text-primary hover:bg-primary/10"
+              )}
+              data-testid="button-view-mode-toggle"
+              title={isConsumerMode ? "Switch to Admin Mode" : "Switch to Consumer Mode"}
+            >
+              {isConsumerMode ? (
+                <>
+                  <Eye className="h-3 w-3" />
+                  <span>Consumer View</span>
+                </>
+              ) : (
+                <>
+                  <EyeOff className="h-3 w-3" />
+                  <span>Admin View</span>
+                </>
+              )}
+            </Button>
+          )}
+
           {/* Profile avatar — triggers the combined nav + profile dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -388,8 +423,8 @@ export function AppHeader({
                 <Avatar className="h-8 w-8">
                   {user ? (
                     <>
-                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                      <AvatarImage src={user.profilePicture || undefined} alt={displayName} />
+                      <AvatarFallback>{displayName?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
                     </>
                   ) : (
                     <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
@@ -408,14 +443,16 @@ export function AppHeader({
                     data-testid="dropdown-profile-header"
                   >
                     <Avatar className="h-16 w-16 ring-2 ring-primary/20">
-                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                      <AvatarFallback className="text-xl">{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                      <AvatarImage src={user.profilePicture || undefined} alt={displayName} />
+                      <AvatarFallback className="text-xl">{displayName?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
                     </Avatar>
                     <div className="text-center">
                       <p className="font-semibold text-sm leading-tight">
-                        {(user as any).displayName || user.username}
+                        {displayName}
                       </p>
-                      {(user as any).displayName && (
+                      {isSuperAdmin && !isConsumerMode ? (
+                        <p className="text-xs text-muted-foreground">Platform Administrator</p>
+                      ) : (user as any).displayName && (
                         <p className="text-xs text-muted-foreground">@{user.username}</p>
                       )}
                     </div>

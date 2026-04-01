@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
+import { useEffectiveRole } from '@/hooks/use-effective-role';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -384,6 +385,7 @@ function AdminManagementPanel() {
 
 export function ToursAttractionsTab() {
   const { user } = useAuth();
+  const effectiveRole = useEffectiveRole();
   const [showAddModal, setShowAddModal] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [selectedListing, setSelectedListing] = useState<TourListing | null>(null);
@@ -397,7 +399,7 @@ export function ToursAttractionsTab() {
     enabled: !!user,
   });
 
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'SUPPORT';
+  const isAdmin = effectiveRole === 'ADMIN' || effectiveRole === 'SUPERADMIN' || effectiveRole === 'SUPPORT';
   const isFounder = user?.id === 1;
   const hasActiveBusiness = userBusinesses && userBusinesses.length > 0;
   const isTourBusiness = (user as any)?.businessType === 'TOUR' || (userBusinesses?.some((b: any) => b.businessType === 'TOUR'));

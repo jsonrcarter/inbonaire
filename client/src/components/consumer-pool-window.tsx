@@ -38,6 +38,7 @@ import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
 import { usePoolPayments } from "@/hooks/use-pool-payments";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { jsPDF } from "jspdf";
@@ -59,6 +60,7 @@ export function ConsumerPoolWindow({
 }: ConsumerPoolWindowProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const effectiveRole = useEffectiveRole();
   const queryClient = useQueryClient();
   const { lookupByCode } = usePoolPayments(user?.id);
   const { lastMessage } = useWebSocket();
@@ -355,10 +357,10 @@ export function ConsumerPoolWindow({
     );
   }
 
-  // Check if user is a business account or employee
-  const isBusinessUser = user?.role === 'BUSINESS' || user?.role === 'MANAGER' || 
-                         user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
-  const isEmployee = user?.role === 'MANAGER';
+  // Check if user is a business account or employee (uses effective role so superadmin in consumer mode is treated as consumer)
+  const isBusinessUser = effectiveRole === 'BUSINESS' || effectiveRole === 'MANAGER' || 
+                         effectiveRole === 'ADMIN' || effectiveRole === 'SUPERADMIN';
+  const isEmployee = effectiveRole === 'MANAGER';
   const isBusinessOrEmployee = isBusinessUser || isEmployee;
   
   // Check if user is the pool creator
