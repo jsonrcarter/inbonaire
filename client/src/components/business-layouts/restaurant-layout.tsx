@@ -743,16 +743,16 @@ export function RestaurantLayout({
           </div>
         )}
         <div className="mt-auto flex items-center justify-between pt-1">
-          <span className="font-bold text-lg">${item.price}</span>
+          <span className="font-bold text-base">${item.price}</span>
           {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-            <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+            <Button size="sm" disabled variant="outline" className="h-8 text-xs px-2">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
             <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-9 w-9 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
                 <Minus className="h-3 w-3" />
               </Button>
-              <span className="w-6 text-center text-sm font-medium">{cart[item.id]?.quantity || 0}</span>
-              <Button size="sm" variant="outline" className="h-9 w-9 p-0"
+              <span className="w-5 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
+              <Button size="sm" variant="outline" className="h-8 w-8 p-0"
                 onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                 disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
               >
@@ -760,7 +760,7 @@ export function RestaurantLayout({
               </Button>
             </div>
           ) : (
-            <Button size="sm" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
+            <Button size="sm" className="h-8 text-xs px-2" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
               {t('businessProfile.addToCart', 'Add')}
             </Button>
           )}
