@@ -1727,19 +1727,31 @@ export default function ProfilePage() {
                 My Profile QR Code
               </DialogTitle>
               <DialogDescription>
-                Show this to a business for them to scan
+                Show this to the business — they will scan it to look you up
               </DialogDescription>
             </DialogHeader>
-            <div className="flex justify-center p-4">
+            <div className="flex flex-col items-center gap-3 py-2">
               {profileQrQuery.data?.profileQrToken && (
-                <div className="p-4 bg-white rounded-lg shadow-sm border">
+                <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100">
                   <QRCodeSVG
                     value={profileQrQuery.data.profileQrToken}
-                    size={280}
+                    size={260}
                     level="H"
+                    includeMargin={false}
                   />
                 </div>
               )}
+              {user?.fullName && (
+                <p className="font-semibold text-base text-center">{user.fullName}</p>
+              )}
+              {(user as any)?.profileNumber && (
+                <Badge variant="secondary" className="font-mono text-sm px-3 py-1">
+                  #{(user as any).profileNumber}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground text-center mt-1">
+                Increase your screen brightness for best scanning results
+              </p>
             </div>
           </DialogContent>
         </Dialog>

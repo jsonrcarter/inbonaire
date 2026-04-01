@@ -70,6 +70,7 @@ export function CustomerProfileLookup({
       return response.json() as Promise<CustomerProfile>;
     },
     onSuccess: (customer) => {
+      setShowQRScanner(false);
       onCustomerSelect(customer);
       setProfileNumber("");
       toast({
@@ -78,6 +79,7 @@ export function CustomerProfileLookup({
       });
     },
     onError: (error: Error) => {
+      setShowQRScanner(false);
       if (error.message === 'Customer not found') {
         toast({
           title: "Customer Not Found",
@@ -136,6 +138,7 @@ export function CustomerProfileLookup({
       return response.json() as Promise<CustomerProfile>;
     },
     onSuccess: (customer) => {
+      setShowQRScanner(false);
       onCustomerSelect(customer);
       setProfileNumber("");
       toast({
@@ -144,6 +147,7 @@ export function CustomerProfileLookup({
       });
     },
     onError: (error: Error) => {
+      setShowQRScanner(false);
       toast({
         title: "Customer Not Found",
         description: error.message === 'Customer not found'
@@ -159,7 +163,6 @@ export function CustomerProfileLookup({
   };
 
   const handleQRResult = (scannedData: string) => {
-    setShowQRScanner(false);
     if (scannedData.startsWith('pqr_')) {
       qrTokenLookupMutation.mutate(scannedData);
       return;
@@ -168,6 +171,7 @@ export function CustomerProfileLookup({
     if (profileMatch) {
       lookupMutation.mutate(profileMatch[0]);
     } else {
+      setShowQRScanner(false);
       toast({
         title: "Invalid QR Code",
         description: "The scanned QR code doesn't contain a valid profile number",
@@ -310,36 +314,40 @@ export function CustomerProfileLookup({
       </Card>
 
       <Dialog open={showQRScanner} onOpenChange={setShowQRScanner}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-sm p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-5 pb-3">
             <DialogTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5" />
               Scan Customer QR Code
             </DialogTitle>
             <DialogDescription>
-              Ask the customer to show their inBonaire profile QR code
+              Ask the customer to open their inBonaire app and tap <strong>My QR Code</strong>
             </DialogDescription>
           </DialogHeader>
-          
-          <QRScanner
-            onScanSuccess={(result) => {
-              const scannedData = result?.rawData || '';
-              if (scannedData) {
-                handleQRResult(scannedData);
-              }
-            }}
-            onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
-            onClose={() => setShowQRScanner(false)}
-            title="Scan Profile QR"
-            autoValidate={false}
-            showFeedback={false}
-          />
-          
-          <div className="text-center">
-            <p className="text-xs text-muted-foreground">
-              Or enter the account number manually below
-            </p>
-          </div>
+
+          {/* Lookup in progress overlay (after scan, before result) */}
+          {(qrTokenLookupMutation.isPending || lookupMutation.isPending) ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-16 px-5">
+              <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">Looking up customer…</p>
+            </div>
+          ) : (
+            <div className="px-4 pb-5">
+              <QRScanner
+                onScanSuccess={(result) => {
+                  const scannedData = result?.rawData || '';
+                  if (scannedData) {
+                    handleQRResult(scannedData);
+                  }
+                }}
+                onScanError={(error) => toast({ title: "Scan Error", description: error, variant: "destructive" })}
+                onClose={() => setShowQRScanner(false)}
+                title="Scan Profile QR"
+                autoValidate={false}
+                showFeedback={false}
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

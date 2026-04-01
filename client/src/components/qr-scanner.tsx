@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
   Camera, 
@@ -11,7 +11,8 @@ import {
   XCircle, 
   Loader2,
   RefreshCw,
-  Scan
+  Zap,
+  ZapOff
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import jsQR from 'jsqr';
@@ -64,12 +65,16 @@ export function QRScanner({
 }: QRScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animationRef = useRef<number | null>(null);
+
   const [isScanning, setIsScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const animationRef = useRef<number | null>(null);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [codeDetected, setCodeDetected] = useState(false);
 
   const validateMutation = useMutation({
     mutationFn: async (token: string) => {
@@ -83,17 +88,20 @@ export function QRScanner({
           const error = `This QR code type (${data.qrType}) is not allowed here`;
           setScanResult({ valid: false, error });
           onScanError?.(error);
+          setTimeout(() => setLastScannedCode(null), 1500);
         } else {
           onScanSuccess?.(data);
         }
       } else {
         onScanError?.(data.error || 'Invalid QR code');
+        setTimeout(() => setLastScannedCode(null), 1500);
       }
     },
     onError: (error: Error) => {
       const errorMsg = error.message || 'Failed to validate QR code';
       setScanResult({ valid: false, error: errorMsg });
       onScanError?.(errorMsg);
+      setTimeout(() => setLastScannedCode(null), 1500);
     }
   });
 
@@ -101,35 +109,69 @@ export function QRScanner({
     try {
       setCameraError(null);
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
       });
-      
+
+      streamRef.current = mediaStream;
+
+      const track = mediaStream.getVideoTracks()[0];
+      const capabilities = track.getCapabilities() as any;
+      if (capabilities?.torch) {
+        setTorchSupported(true);
+      }
+
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
         await videoRef.current.play();
-        setStream(mediaStream);
         setIsScanning(true);
       }
     } catch (error) {
       console.error('Camera access error:', error);
-      setCameraError('Unable to access camera. Please check permissions.');
+      setCameraError('Unable to access camera. Please allow camera access and try again.');
     }
   }, []);
 
   const stopCamera = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     }
     if (animationRef.current) {
       cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
     }
     setIsScanning(false);
-  }, [stream]);
+    setTorchOn(false);
+    setTorchSupported(false);
+  }, []);
+
+  const toggleTorch = useCallback(async () => {
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    try {
+      await track.applyConstraints({ advanced: [{ torch: !torchOn } as any] });
+      setTorchOn(prev => !prev);
+    } catch (e) {
+      console.error('Torch toggle failed:', e);
+    }
+  }, [torchOn]);
+
+  useEffect(() => {
+    startCamera();
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scanFrame = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current || !isScanning) return;
+    if (!videoRef.current || !canvasRef.current || !streamRef.current) return;
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -151,19 +193,26 @@ export function QRScanner({
 
     if (code && code.data && code.data !== lastScannedCode) {
       setLastScannedCode(code.data);
-      
-      if (autoValidate && (code.data.startsWith('qr_') || code.data.startsWith('eve_') || 
-          code.data.startsWith('poo_') || code.data.startsWith('cha_') || 
-          code.data.startsWith('ord_') || code.data.startsWith('pro_') || 
-          code.data.startsWith('gif_'))) {
+
+      setCodeDetected(true);
+      setTimeout(() => setCodeDetected(false), 400);
+
+      if (
+        autoValidate &&
+        (code.data.startsWith('qr_') || code.data.startsWith('eve_') ||
+          code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
+          code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
+          code.data.startsWith('gif_'))
+      ) {
         validateMutation.mutate(code.data);
       } else if (!autoValidate) {
         onScanSuccess?.({ valid: true, rawData: code.data, referenceId: 0 });
+        setTimeout(() => setLastScannedCode(null), 1500);
       }
     }
 
     animationRef.current = requestAnimationFrame(scanFrame);
-  }, [isScanning, lastScannedCode, autoValidate, validateMutation, onScanSuccess]);
+  }, [lastScannedCode, autoValidate, validateMutation, onScanSuccess]);
 
   useEffect(() => {
     if (isScanning) {
@@ -172,15 +221,10 @@ export function QRScanner({
     return () => {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
       }
     };
   }, [isScanning, scanFrame]);
-
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
 
   const resetScan = () => {
     setLastScannedCode(null);
@@ -200,7 +244,7 @@ export function QRScanner({
               <span className="font-semibold text-green-800">Valid QR Code</span>
               <Badge variant="secondary">{scanResult.qrType}</Badge>
             </div>
-            
+
             {scanResult.qrType === 'EVENT_TICKET' && (
               <div className="space-y-1 text-sm">
                 <p><strong>Ticket:</strong> {scanResult.ticketNumber}</p>
@@ -208,7 +252,7 @@ export function QRScanner({
                 <p><strong>Status:</strong> {scanResult.ticketStatus}</p>
               </div>
             )}
-            
+
             {scanResult.qrType === 'POOL_SHARE' && (
               <div className="space-y-1 text-sm">
                 <p><strong>Pool Code:</strong> {scanResult.poolCode}</p>
@@ -217,7 +261,7 @@ export function QRScanner({
                 {scanResult.businessName && <p><strong>Business:</strong> {scanResult.businessName}</p>}
               </div>
             )}
-            
+
             {scanResult.qrType === 'ORDER' && (
               <div className="space-y-1 text-sm">
                 <p><strong>Order ID:</strong> {scanResult.orderId}</p>
@@ -225,7 +269,7 @@ export function QRScanner({
                 {scanResult.businessName && <p><strong>Business:</strong> {scanResult.businessName}</p>}
               </div>
             )}
-            
+
             {scanResult.qrType === 'CHALLENGE_STEP' && (
               <div className="space-y-1 text-sm">
                 <p><strong>Step ID:</strong> {scanResult.stepId}</p>
@@ -251,65 +295,118 @@ export function QRScanner({
   };
 
   return (
-    <div className={cn("flex flex-col", className)}>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Scan className="h-5 w-5" />
-          {title}
-        </CardTitle>
-      </CardHeader>
-      
-      <CardContent className="space-y-4">
-        <div className="relative aspect-square bg-black rounded-lg overflow-hidden">
-          <video
-            ref={videoRef}
-            className="w-full h-full object-cover"
-            playsInline
-            muted
-          />
+    <>
+      <style>{`
+        @keyframes qr-scan {
+          0%   { top: 4%; opacity: 1; }
+          85%  { top: 90%; opacity: 1; }
+          100% { top: 4%; opacity: 0; }
+        }
+        .qr-scan-line { animation: qr-scan 2s ease-in-out infinite; }
+      `}</style>
+
+      <div className={cn("flex flex-col gap-3 overflow-hidden", className)}>
+        {/* Camera viewport */}
+        <div className="relative w-full aspect-[4/3] bg-black rounded-xl overflow-hidden">
+          <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
           <canvas ref={canvasRef} className="hidden" />
-          
+
+          {/* Waiting for camera (no error) */}
           {!isScanning && !cameraError && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-              <Button onClick={startCamera} variant="secondary" size="lg">
-                <Camera className="h-5 w-5 mr-2" />
-                Start Camera
-              </Button>
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 gap-4">
+              <Camera className="h-12 w-12 text-white/30" />
+              <p className="text-white/60 text-sm">Starting camera…</p>
             </div>
           )}
-          
+
+          {/* Camera permission denied / error */}
           {cameraError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 p-4 text-center">
-              <CameraOff className="h-12 w-12 text-red-400 mb-3" />
-              <p className="text-white mb-3">{cameraError}</p>
-              <Button onClick={startCamera} variant="secondary">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 p-6 text-center gap-4">
+              <CameraOff className="h-12 w-12 text-red-400" />
+              <p className="text-white text-sm leading-snug">{cameraError}</p>
+              <Button onClick={startCamera} variant="secondary" size="sm">
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Try Again
               </Button>
             </div>
           )}
-          
+
+          {/* Active scanning overlay */}
           {isScanning && (
             <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 border-2 border-white/50 rounded-lg">
-                <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-primary rounded-tl-lg" />
-                <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-primary rounded-tr-lg" />
-                <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-primary rounded-bl-lg" />
-                <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-primary rounded-br-lg" />
+              {/* Vignette edges */}
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_center,transparent_55%,rgba(0,0,0,0.45)_100%)]" />
+
+              {/* Scan frame */}
+              <div
+                className={cn(
+                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 transition-all duration-200",
+                  codeDetected ? "drop-shadow-[0_0_14px_rgba(74,222,128,0.9)]" : ""
+                )}
+              >
+                {/* Corner brackets */}
+                <div className={cn("absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 rounded-tl-xl transition-colors duration-200", codeDetected ? "border-green-400" : "border-white")} />
+                <div className={cn("absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 rounded-tr-xl transition-colors duration-200", codeDetected ? "border-green-400" : "border-white")} />
+                <div className={cn("absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 rounded-bl-xl transition-colors duration-200", codeDetected ? "border-green-400" : "border-white")} />
+                <div className={cn("absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 rounded-br-xl transition-colors duration-200", codeDetected ? "border-green-400" : "border-white")} />
+
+                {/* Animated scan line */}
+                {!codeDetected && (
+                  <div
+                    className="qr-scan-line absolute left-1 right-1 h-px"
+                    style={{
+                      background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.95) 50%, transparent 100%)',
+                      boxShadow: '0 0 6px 2px rgba(255,255,255,0.4)',
+                    }}
+                  />
+                )}
+
+                {/* Detection flash */}
+                {codeDetected && (
+                  <div className="absolute inset-0 rounded-lg border-4 border-green-400 bg-green-400/10" />
+                )}
               </div>
             </div>
           )}
-          
+
+          {/* Torch toggle */}
+          {isScanning && torchSupported && (
+            <div className="absolute bottom-3 right-3 pointer-events-auto z-10">
+              <Button
+                size="icon"
+                variant="secondary"
+                onClick={toggleTorch}
+                className="h-9 w-9 bg-black/60 hover:bg-black/80 border border-white/20 text-white"
+                title={torchOn ? "Turn off flashlight" : "Turn on flashlight"}
+              >
+                {torchOn ? <ZapOff className="h-4 w-4" /> : <Zap className="h-4 w-4" />}
+              </Button>
+            </div>
+          )}
+
+          {/* Validating overlay */}
           {validateMutation.isPending && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-20">
               <div className="flex flex-col items-center gap-2 text-white">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <span>Validating...</span>
+                <span className="text-sm">Validating…</span>
               </div>
             </div>
           )}
         </div>
-        
+
+        {/* Status bar — active scanning, no result yet */}
+        {isScanning && !scanResult && !validateMutation.isPending && (
+          <div className="flex items-center justify-center gap-2 py-1 text-sm text-muted-foreground">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            </span>
+            Scanning — point camera at the QR code
+          </div>
+        )}
+
+        {/* Result display */}
         {showFeedback && scanResult && (
           <div className="space-y-3">
             {getResultDisplay()}
@@ -326,21 +423,16 @@ export function QRScanner({
             </div>
           </div>
         )}
-        
-        {!scanResult && isScanning && (
-          <div className="flex gap-2">
-            <Button variant="outline" className="flex-1" onClick={stopCamera}>
-              <CameraOff className="h-4 w-4 mr-2" />
-              Stop Camera
+
+        {/* Cancel — only when scanning and no result */}
+        {!scanResult && onClose && (
+          <div className="flex justify-center">
+            <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground">
+              Cancel
             </Button>
-            {onClose && (
-              <Button variant="ghost" className="flex-1" onClick={onClose}>
-                Cancel
-              </Button>
-            )}
           </div>
         )}
-      </CardContent>
-    </div>
+      </div>
+    </>
   );
 }
