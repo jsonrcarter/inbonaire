@@ -310,6 +310,35 @@ export default function BusinessDetailPage() {
     enabled: !!id
   });
 
+  // Fetch happy hour listings for this business (active only)
+  const { data: businessHappyHoursRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/happy-hour/business', id],
+    queryFn: async () => {
+      const res = await fetch(`/api/happy-hour/business/${id}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id
+  });
+  const now = new Date();
+  const businessHappyHours = businessHappyHoursRaw.filter((hh: any) => {
+    if (hh.status && hh.status.toLowerCase() !== 'active') return false;
+    if (hh.validUntil && new Date(hh.validUntil) < now) return false;
+    return true;
+  });
+
+  // Fetch active community challenges for this business
+  const { data: allActiveChallenges = [] } = useQuery<any[]>({
+    queryKey: ['/api/challenges', 'ACTIVE'],
+    queryFn: async () => {
+      const res = await fetch(`/api/challenges?status=ACTIVE`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id
+  });
+  const businessChallenges = allActiveChallenges.filter((ch: any) => Number(ch.businessId) === Number(id || '0'));
+
   const { data: floorPlanTables = [] } = useQuery<any[]>({
     queryKey: ['/api/floor-plan/tables', id],
     queryFn: async () => {
@@ -515,6 +544,8 @@ export default function BusinessDetailPage() {
               dealPrice: deal.dealPrice,
               discount: deal.discount
             }))}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             onReserveTable={() => setIsBookingOpen(true)}
             onJoinWaitlist={allTablesOccupied ? () => setIsWaitlistOpen(true) : undefined}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
@@ -622,6 +653,15 @@ export default function BusinessDetailPage() {
             }}
             isWishlistPending={addToWishlistMutation.isPending}
             isOwner={!!isOwner}
+            deals={businessDeals.map((deal: any) => ({
+              id: deal.id,
+              title: deal.title,
+              description: deal.description || '',
+              validUntil: deal.validUntil ? new Date(deal.validUntil).toLocaleDateString() : 'Limited time',
+              color: deal.colorTheme || 'primary',
+            }))}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
@@ -647,6 +687,15 @@ export default function BusinessDetailPage() {
             onViewCalendar={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
             isOwner={!!isOwner}
+            deals={businessDeals.map((deal: any) => ({
+              id: deal.id,
+              title: deal.title,
+              description: deal.description || '',
+              validUntil: deal.validUntil ? new Date(deal.validUntil).toLocaleDateString() : 'Limited time',
+              color: deal.colorTheme || 'primary',
+            }))}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}

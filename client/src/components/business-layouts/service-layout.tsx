@@ -123,6 +123,9 @@ interface ServiceLayoutProps {
   onEditLocation?: () => void;
   onEditLogo?: () => void;
   onEditManager?: () => void;
+  deals?: Array<{ id: number; title: string; description?: string; validUntil?: string; color?: string }>;
+  happyHours?: Array<{ id: number; title: string; description?: string; startTime?: string; endTime?: string; discountPercentage?: number }>;
+  challenges?: Array<{ id: number; title: string; description?: string; endDate?: string | Date; prizeDescription?: string }>;
 }
 
 export function ServiceLayout({ 
@@ -145,7 +148,10 @@ export function ServiceLayout({
   onEditPriceRange,
   onEditLocation,
   onEditLogo,
-  onEditManager
+  onEditManager,
+  deals = [],
+  happyHours = [],
+  challenges = []
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -748,16 +754,57 @@ export function ServiceLayout({
           <CardTitle>{t('businessProfile.latestUpdates', 'Latest Updates & Deals')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-            <h4 className="font-medium text-sm mb-1">New Service Available</h4>
-            <p className="text-xs text-muted-foreground">Check out our latest service offerings and special packages!</p>
-            <p className="text-xs text-primary font-medium mt-1">Available now</p>
-          </div>
-          <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border-l-4 border-green-500">
-            <h4 className="font-medium text-sm mb-1">Weekly Special</h4>
-            <p className="text-xs text-muted-foreground">Get 15% off on all services booked this week!</p>
-            <p className="text-xs text-green-600 font-medium mt-1">Limited time offer</p>
-          </div>
+          {deals.length === 0 && happyHours.length === 0 && challenges.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              {t('businessProfile.noActivePromotions', 'No active promotions right now')}
+            </p>
+          ) : (
+            <>
+              {deals.map((deal) => (
+                <div key={`deal-${deal.id}`} className={`p-3 rounded-lg border-l-4 ${
+                  deal.color === 'green' ? 'bg-green-50 dark:bg-green-900/20 border-green-500' :
+                  deal.color === 'orange' ? 'bg-orange-50 dark:bg-orange-900/20 border-orange-500' :
+                  deal.color === 'blue' ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-500' :
+                  'bg-primary/10 border-primary'
+                }`}>
+                  <h4 className="font-medium text-sm mb-1">🎉 {deal.title}</h4>
+                  {deal.description && <p className="text-xs text-muted-foreground">{deal.description}</p>}
+                  {deal.validUntil && (
+                    <p className={`text-xs font-medium mt-1 ${
+                      deal.color === 'green' ? 'text-green-600' :
+                      deal.color === 'orange' ? 'text-orange-600' :
+                      deal.color === 'blue' ? 'text-blue-600' :
+                      'text-primary'
+                    }`}>{deal.validUntil}</p>
+                  )}
+                </div>
+              ))}
+              {happyHours.map((hh) => (
+                <div key={`hh-${hh.id}`} className="p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border-l-4 border-orange-500">
+                  <h4 className="font-medium text-sm mb-1">🌅 {hh.title}</h4>
+                  {hh.description && <p className="text-xs text-muted-foreground">{hh.description}</p>}
+                  {(hh.startTime || hh.endTime) && (
+                    <p className="text-xs text-orange-600 font-medium mt-1">
+                      {hh.startTime && hh.endTime ? `${hh.startTime} - ${hh.endTime}` : hh.startTime || hh.endTime}
+                      {hh.discountPercentage ? ` · ${hh.discountPercentage}% off` : ''}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {challenges.map((ch) => (
+                <div key={`ch-${ch.id}`} className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border-l-4 border-blue-500">
+                  <h4 className="font-medium text-sm mb-1">🏆 {ch.title}</h4>
+                  {ch.description && <p className="text-xs text-muted-foreground">{ch.description}</p>}
+                  {ch.endDate && (
+                    <p className="text-xs text-blue-600 font-medium mt-1">
+                      {t('businessProfile.challengeEnds', 'Ends')} {new Date(ch.endDate).toLocaleDateString()}
+                      {ch.prizeDescription ? ` · ${ch.prizeDescription}` : ''}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
         </CardContent>
       </Card>
       </div>

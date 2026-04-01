@@ -66,6 +66,52 @@ export default function BusinessProfilePage() {
     enabled: !!businessId && businessType === 'RESTAURANT',
   });
 
+  const { data: businessDeals = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses', businessId, 'deals'],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}/deals`);
+      if (!res.ok) return [];
+      const deals = await res.json();
+      return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
+    },
+    enabled: !!businessId,
+  });
+
+  const { data: businessHappyHoursRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/happy-hour/business', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/happy-hour/business/${businessId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+  const profileNow = new Date();
+  const businessHappyHours = businessHappyHoursRaw.filter((hh: any) => {
+    if (hh.status && hh.status.toLowerCase() !== 'active') return false;
+    if (hh.validUntil && new Date(hh.validUntil) < profileNow) return false;
+    return true;
+  });
+
+  const { data: allActiveChallengesForProfile = [] } = useQuery<any[]>({
+    queryKey: ['/api/challenges', 'ACTIVE'],
+    queryFn: async () => {
+      const res = await fetch(`/api/challenges?status=ACTIVE`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+  const businessChallenges = allActiveChallengesForProfile.filter((ch: any) => Number(ch.businessId) === Number(businessId));
+
+  const mappedDeals = businessDeals.map((deal: any) => ({
+    id: deal.id,
+    title: deal.title,
+    description: deal.description || '',
+    validUntil: deal.validUntil ? new Date(deal.validUntil).toLocaleDateString() : 'Limited time',
+    color: deal.colorTheme || 'primary',
+  }));
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -105,6 +151,9 @@ export default function BusinessProfilePage() {
           <RestaurantLayout 
             business={business} 
             menuItems={menuItems}
+            deals={mappedDeals}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
@@ -127,6 +176,9 @@ export default function BusinessProfilePage() {
         return (
           <RetailLayout 
             business={business} 
+            deals={mappedDeals}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
@@ -146,6 +198,9 @@ export default function BusinessProfilePage() {
         return (
           <ServiceLayout 
             business={business} 
+            deals={mappedDeals}
+            happyHours={businessHappyHours}
+            challenges={businessChallenges}
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
