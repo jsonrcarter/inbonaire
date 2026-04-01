@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Smartphone, Wifi, WifiOff, QrCode } from 'lucide-react';
+import { Smartphone, Wifi, WifiOff } from 'lucide-react';
 import { useTeamsSync } from './teams-sync-provider';
 import { useToast } from '@/hooks/use-toast';
 
@@ -89,9 +89,6 @@ export function TeamsConnectionDialog({ children }: TeamsConnectionDialogProps) 
               <div className="flex gap-2">
                 <Button onClick={handleConnect} disabled={!teamCode.trim()} className="flex-1">
                   Connect to Teams
-                </Button>
-                <Button variant="outline" size="icon" disabled title="QR Scanner is not yet available. Enter the code manually.">
-                  <QrCode className="h-4 w-4" />
                 </Button>
               </div>
             </div>

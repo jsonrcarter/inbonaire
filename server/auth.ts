@@ -459,7 +459,7 @@ export function setupAuth(app: Express) {
           // Social login always creates CUSTOMER accounts only
           const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.createUser({
-            email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
+            email: decodedToken.email || `noreply+${decodedToken.uid}@inbonaire.local`,
             username: decodedToken.name?.replace(/\s+/g, '').toLowerCase() || `user-${decodedToken.uid}`,
             fullName: decodedToken.name || null,
             profilePicture: decodedToken.picture || null,

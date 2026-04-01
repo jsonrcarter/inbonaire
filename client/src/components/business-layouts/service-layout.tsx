@@ -704,10 +704,12 @@ export function ServiceLayout({
             )}
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
+            {business.phone && (
             <div className="flex items-center gap-3">
               <Phone className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm">{business.phone || "Not provided"}</span>
+              <span className="text-sm">{business.phone}</span>
             </div>
+            )}
             {business.email && (
               <div className="flex items-center gap-3">
                 <Mail className="h-4 w-4 text-muted-foreground" />

@@ -1258,10 +1258,12 @@ export function RetailLayout({
                 )}
               </div>
               <div className="space-y-2">
+                {business.phone && (
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">{business.phone || "Not available"}</span>
+                  <span className="text-sm">{business.phone}</span>
                 </div>
+                )}
                 
                 {/* Location Display under Phone */}
                 <div className="flex items-start gap-2 pt-1 border-t border-dashed mt-2 pt-2">

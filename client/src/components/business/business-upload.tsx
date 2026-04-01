@@ -208,9 +208,9 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
           <Card>
             <CardContent className="p-8 text-center">
               <Settings className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">{t('business.upload.unsupportedType', 'Unsupported Business Type')}</h3>
+              <h3 className="text-lg font-medium mb-2">{t('business.upload.genericUpload', 'Upload Center')}</h3>
               <p className="text-muted-foreground">
-                {t('business.upload.unsupportedTypeDesc', 'Upload functionality is not available for this business type.')}
+                {t('business.upload.useGallery', 'Use the Photo Gallery tab to manage images for your business page.')}
               </p>
             </CardContent>
           </Card>

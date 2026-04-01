@@ -226,6 +226,10 @@ export async function sendEmailWithCsvAttachment(to: string, subject: string, ht
 }
 
 export async function sendEmail(to: string, subject: string, htmlBody: string, maxRetries = 2): Promise<boolean> {
+  if (to.endsWith('@inbonaire.local')) {
+    logger.debug(`Skipping email to placeholder address: ${to}`);
+    return false;
+  }
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
     try {
       await emailProvider.send(to, subject, htmlBody);

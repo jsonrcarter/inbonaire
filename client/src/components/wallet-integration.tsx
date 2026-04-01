@@ -180,9 +180,8 @@ export function WalletIntegration({
   const handleBiometricVerification = async () => {
     if (!window.PublicKeyCredential) {
       toast({
-        title: "Not Available",
+        title: "Biometric Not Supported",
         description: "Biometric verification is not supported on this device or browser. Use your PIN or password to authorize payments.",
-        variant: "destructive"
       });
       return;
     }
@@ -191,9 +190,8 @@ export function WalletIntegration({
       const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
       if (!available) {
         toast({
-          title: "Not Available",
-          description: "No biometric authenticator found on this device.",
-          variant: "destructive"
+          title: "No Biometric Sensor",
+          description: "No biometric authenticator found on this device. Use your PIN or password instead.",
         });
         setIsProcessing(false);
         return;

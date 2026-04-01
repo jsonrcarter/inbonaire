@@ -173,7 +173,7 @@ async function seedDatabase() {
     const existingSuperadmin = await storage.getUserByUsername("MasterJ-son");
     const existingSuperadminByEmail = await storage.getUserByEmail("j-soncarter@hotmail.com");
     if (existingSuperadmin || existingSuperadminByEmail) {
-      console.log("Database already seeded, skipping...");
+      logger.info("Database already seeded, skipping...");
       return;
     }
     
@@ -202,7 +202,7 @@ async function seedDatabase() {
     // Reset user ID sequence to 2 (first available ID after superadmin)
     await storage.resetUserIdSequence(2);
 
-    console.log("Database seeded with superadmin and support accounts.");
+    logger.info("Database seeded with superadmin and support accounts.");
   } catch (error) {
     logRouteError('Error seeding database', error);
   }
@@ -1677,7 +1677,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.info(`Verification code sent to ${user.email} for action: ${action}`);
       } else {
         logger.error(`Failed to send verification email to ${user.email}, falling back to console`);
-        console.log(`[SECURITY] Verification code generated for user ${userId} (${user.email}) - code sent via fallback channel`);
+        logger.warn(`[SECURITY] Verification code generated for user ${userId} - code sent via fallback channel`);
       }
 
       res.json({ success: true, message: "Verification code sent to your email" });
@@ -6788,7 +6788,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       
       const feedback = await storage.createUserFeedback(feedbackData);
-      console.log('Feedback saved:', feedback);
+      logger.info(`Feedback saved: ${feedback.id}`);
       
       res.json({ 
         message: "Thank you! Your feedback has been sent successfully.",
@@ -6856,7 +6856,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       
       const ticket = await storage.createSupportTicket(ticketData);
-      console.log('Support ticket saved:', ticket);
+      logger.info(`Support ticket saved: ${ticket.id}`);
       
       res.json({ 
         message: "Your message has been sent to our support team. We'll contact you soon.",
@@ -9254,7 +9254,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         
         // Social login always creates CUSTOMER accounts only
         user = await storage.createUser({
-          email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
+          email: decodedToken.email || `noreply+${decodedToken.uid}@inbonaire.local`,
           username: decodedToken.name || decodedToken.email?.split('@')[0] || `user-${decodedToken.uid}`,
           fullName: decodedToken.name || null,
           profilePicture: decodedToken.picture || null,
@@ -19754,7 +19754,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   };
 
   wss.on('connection', async (ws: WebSocket, req: any) => {
-    console.log('Client connected to WebSocket');
+    logger.debug('Client connected to WebSocket');
     const clientId = Math.random().toString(36).substring(7);
     const authenticatedUserId = await getSessionUserId(req);
     connectedClients.set(clientId, { ws, teamCode: null, userId: authenticatedUserId });
@@ -19768,7 +19768,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     ws.on('message', async (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
-        console.log('Received message:', data);
+        logger.debug('Received WebSocket message:', data.type);
 
         // NOTE: User-scoped WebSocket messaging removed for security
         // Gift notifications now use authenticated HTTP polling (/api/gifts/notifications)
@@ -19795,7 +19795,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             }
             teamsConnections.get(data.teamCode)!.add(clientId);
             
-            console.log(`Client ${clientId} connected to team ${data.teamCode}`);
+            logger.debug(`Client ${clientId} connected to team ${data.teamCode}`);
           }
         }
 
@@ -19810,7 +19810,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               }
             }
             client.teamCode = null;
-            console.log(`Client ${clientId} disconnected from teams`);
+            logger.debug(`Client ${clientId} disconnected from teams`);
           }
         }
 
@@ -19922,12 +19922,12 @@ The image must be print-ready and commercially polished. Do not include any spel
 
     ws.on('error', (err: unknown) => {
       try {
-        console.log(`WebSocket error for client ${clientId}: ${safeErrorMessage(err)}`);
+        logger.warn(`WebSocket error for client ${clientId}: ${safeErrorMessage(err)}`);
       } catch { /* prevent crash */ }
     });
 
     ws.on('close', () => {
-      console.log(`Client ${clientId} disconnected from WebSocket`);
+      logger.debug(`Client ${clientId} disconnected from WebSocket`);
       
       // Clean up client from teams connections
       const client = connectedClients.get(clientId);
@@ -19991,7 +19991,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       if (processedCount > 0) {
-        console.log(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
+        logger.info(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
       }
     } catch (error) {
       logRouteError('[Gift Expiration Job] Error', error);
@@ -20002,7 +20002,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   setTimeout(runGiftExpirationJob, 5000); // Run 5 seconds after startup
   setInterval(runGiftExpirationJob, 10 * 60 * 1000); // Run every 10 minutes
 
-  console.log('[Gift Expiration Job] Background scheduler started');
+  logger.info('[Gift Expiration Job] Background scheduler started');
 
   const runTradingEscrowExpiry = async () => {
     try {
@@ -20088,7 +20088,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   };
   setTimeout(runTradingEscrowExpiry, 15000);
   setInterval(runTradingEscrowExpiry, 30 * 60 * 1000);
-  console.log('[TradingEscrow] Escrow expiry scheduler started — runs every 30 minutes');
+  logger.info('[TradingEscrow] Escrow expiry scheduler started — runs every 30 minutes');
 
   // ===== VACATION AUTO-REACTIVATION JOB =====
   const runVacationAutoReactivation = async () => {
@@ -20109,7 +20109,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           isActive: false,
           updatedAt: new Date(),
         }).where(eq(businessVacationMode.id, vac.id));
-        console.log(`[VacationReactivation] Business ${vac.businessId} auto-reactivated (return date: ${vac.endDate.toISOString()})`);
+        logger.info(`[VacationReactivation] Business ${vac.businessId} auto-reactivated (return date: ${vac.endDate.toISOString()})`);
       }
     } catch (error) {
       logRouteError('[VacationReactivation] Error', error);
@@ -20118,7 +20118,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   setTimeout(runVacationAutoReactivation, 15000);
   setInterval(runVacationAutoReactivation, 30 * 60 * 1000);
-  console.log('[VacationReactivation] Auto-reactivation scheduler started');
+  logger.info('[VacationReactivation] Auto-reactivation scheduler started');
 
   // ===== AUTOMATIC FIRESTORE SYNC JOB =====
   const runFirestoreSync = async () => {
@@ -20135,7 +20135,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Run every 6 hours only — no startup sync to avoid hammering the server on cold start
   setInterval(runFirestoreSync, 6 * 60 * 60 * 1000);
 
-  console.log('[FirestoreSync] Background sync job started — runs every 6 hours');
+  logger.info('[FirestoreSync] Background sync job started — runs every 6 hours');
 
   // ===== ABANDONED ORDER CLEANUP JOB =====
   const runAbandonedOrderCleanup = async () => {
@@ -20167,7 +20167,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   setTimeout(runAbandonedOrderCleanup, 2 * 60 * 1000); // 2 min after startup
   setInterval(runAbandonedOrderCleanup, 60 * 60 * 1000); // Every hour
-  console.log('[OrderCleanup] Abandoned order cleanup job started — runs every hour');
+  logger.info('[OrderCleanup] Abandoned order cleanup job started — runs every hour');
 
   // ===== DATABASE MIGRATION API ENDPOINTS =====
   // These endpoints allow migrating data from PostgreSQL to Google Cloud Firestore
