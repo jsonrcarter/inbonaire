@@ -66,6 +66,36 @@ export default function BusinessProfilePage() {
     enabled: !!businessId && businessType === 'RESTAURANT',
   });
 
+  const { data: ownerProducts = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses', businessId, 'products'],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}/products`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId && businessType === 'SHOP',
+  });
+
+  const { data: ownerServicesRaw = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${businessId}/services`],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/services`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId && businessType === 'SERVICE',
+  });
+  const ownerServices = ownerServicesRaw.map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description || '',
+    price: s.price ? String(s.price) : '0',
+    duration: s.duration ? (typeof s.duration === 'number' || !String(s.duration).includes('min') ? `${s.duration} min` : String(s.duration)) : '60 min',
+    category: s.category || 'General',
+    imageUrl: s.imageUrl,
+    popular: s.isPopular || false,
+  }));
+
   const { data: businessDeals = [] } = useQuery<any[]>({
     queryKey: ['/api/businesses', businessId, 'deals'],
     queryFn: async () => {
@@ -176,6 +206,7 @@ export default function BusinessProfilePage() {
         return (
           <RetailLayout 
             business={business} 
+            products={ownerProducts}
             deals={mappedDeals}
             happyHours={businessHappyHours}
             challenges={businessChallenges}
@@ -198,6 +229,7 @@ export default function BusinessProfilePage() {
         return (
           <ServiceLayout 
             business={business} 
+            services={ownerServices}
             deals={mappedDeals}
             happyHours={businessHappyHours}
             challenges={businessChallenges}
