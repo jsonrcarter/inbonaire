@@ -1133,6 +1133,7 @@ export const tradingItems = pgTable("trading_items", {
   isFree: boolean("is_free").default(false),
   isNegotiable: boolean("is_negotiable").default(true),
   images: text("images").array(),
+  videoUrl: text("video_url"),
   status: tradingItemStatusEnum("status").default('PENDING'),
   interestedParties: integer("interested_parties").default(0),
   viewCount: integer("view_count").default(0),

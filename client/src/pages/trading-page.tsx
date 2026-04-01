@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, type ChangeEvent } from "react";
+import { useState, useMemo, useEffect, useRef, type ChangeEvent } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   Search, Plus, Eye, Heart, ChevronLeft, Package, Tag, DollarSign,
   ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2,
-  Wallet, CheckCircle2, MessageCircle, User, XCircle
+  Wallet, CheckCircle2, MessageCircle, User, XCircle, Video
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LoadingFallback from "@/components/loading-fallback";
@@ -297,7 +297,34 @@ function ListingDetailDialog({
           <DialogTitle className="text-lg">{item.title}</DialogTitle>
         </DialogHeader>
 
-        {images.length > 0 ? (
+        {item.videoUrl ? (
+          <div className="space-y-2">
+            <div className="rounded-lg overflow-hidden bg-black aspect-video">
+              <video
+                src={item.videoUrl}
+                controls
+                className="w-full h-full object-contain"
+                onError={(e) => { (e.currentTarget as HTMLVideoElement).style.display = 'none'; }}
+              />
+            </div>
+            {images.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {images.map((img, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setImageIndex(i)}
+                    className={cn(
+                      "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
+                      i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
+                    )}
+                  >
+                    <img src={img} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : images.length > 0 ? (
           <div className="relative">
             <div className="aspect-video bg-muted rounded-lg overflow-hidden relative">
               <div className="absolute inset-0 flex items-center justify-center">
@@ -459,6 +486,22 @@ function ListingDetailDialog({
   );
 }
 
+async function uploadTradingFile(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch("/api/upload/trading-media", {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: "Upload failed" }));
+    throw new Error(err.message || "Upload failed");
+  }
+  const data = await res.json();
+  return data.url as string;
+}
+
 function CreateEditListingDialog({
   open,
   onOpenChange,
@@ -479,6 +522,11 @@ function CreateEditListingDialog({
   const [isFree, setIsFree] = useState(false);
   const [isNegotiable, setIsNegotiable] = useState(true);
   const [images, setImages] = useState<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -491,6 +539,7 @@ function CreateEditListingDialog({
         setIsFree(editItem.isFree || false);
         setIsNegotiable(editItem.isNegotiable ?? true);
         setImages(editItem.images || []);
+        setVideoUrl(editItem.videoUrl || null);
       } else {
         setTitle("");
         setDescription("");
@@ -500,6 +549,7 @@ function CreateEditListingDialog({
         setIsFree(false);
         setIsNegotiable(true);
         setImages([]);
+        setVideoUrl(null);
       }
     }
   }, [open, editItem]);
@@ -513,36 +563,58 @@ function CreateEditListingDialog({
     setIsFree(false);
     setIsNegotiable(true);
     setImages([]);
+    setVideoUrl(null);
   };
 
-  const handleImageAdd = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageAdd = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    
-    const maxToAdd = 5 - images.length;
+    if (!files || files.length === 0) return;
+    e.target.value = "";
+
+    const maxToAdd = 3 - images.length;
     if (maxToAdd <= 0) {
-      toast({ title: "Maximum 5 images allowed", variant: "destructive" });
-      e.target.value = "";
+      toast({ title: "Maximum 3 photos allowed", variant: "destructive" });
       return;
     }
 
-    Array.from(files).slice(0, maxToAdd).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const result = ev.target?.result as string;
-        setImages(prev => {
-          if (prev.length >= 5) return prev;
-          return [...prev, result];
-        });
-      };
-      reader.readAsDataURL(file);
-    });
+    const filesToUpload = Array.from(files).slice(0, maxToAdd);
+    setUploadingImages(true);
+    try {
+      const urls = await Promise.all(filesToUpload.map(f => uploadTradingFile(f)));
+      setImages(prev => [...prev, ...urls].slice(0, 3));
+    } catch (err: any) {
+      toast({ title: "Photo upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
+  const handleVideoAdd = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     e.target.value = "";
+
+    if (file.size > 100 * 1024 * 1024) {
+      toast({ title: "Video too large", description: "Maximum video size is 100MB", variant: "destructive" });
+      return;
+    }
+
+    setUploadingVideo(true);
+    try {
+      const url = await uploadTradingFile(file);
+      setVideoUrl(url);
+    } catch (err: any) {
+      toast({ title: "Video upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingVideo(false);
+    }
   };
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
   };
+
+  const removeVideo = () => setVideoUrl(null);
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -584,6 +656,10 @@ function CreateEditListingDialog({
       toast({ title: "Title is required", variant: "destructive" });
       return;
     }
+    if (uploadingImages || uploadingVideo) {
+      toast({ title: "Please wait for uploads to finish", variant: "destructive" });
+      return;
+    }
 
     const data = {
       title: title.trim(),
@@ -594,6 +670,7 @@ function CreateEditListingDialog({
       isFree,
       isNegotiable,
       images,
+      videoUrl: videoUrl || undefined,
     };
 
     if (editItem) {
@@ -603,7 +680,8 @@ function CreateEditListingDialog({
     }
   };
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isUploading = uploadingImages || uploadingVideo;
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
@@ -672,12 +750,13 @@ function CreateEditListingDialog({
           )}
 
           <div>
-            <Label>Photos (up to 5)</Label>
+            <Label>Photos (up to 3)</Label>
             <div className="flex gap-2 flex-wrap mt-2">
               {images.map((img, i) => (
                 <div key={i} className="relative w-20 h-20 rounded-md overflow-hidden border">
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <img src={img} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
                   <button
+                    type="button"
                     onClick={() => removeImage(i)}
                     className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5"
                   >
@@ -685,21 +764,73 @@ function CreateEditListingDialog({
                   </button>
                 </div>
               ))}
-              {images.length < 5 && (
+              {uploadingImages && (
+                <div className="w-20 h-20 rounded-md border-2 border-dashed flex items-center justify-center bg-muted/50">
+                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                </div>
+              )}
+              {images.length < 3 && !uploadingImages && (
                 <label className="w-20 h-20 rounded-md border-2 border-dashed flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
                   <ImagePlus className="w-6 h-6 text-muted-foreground" />
-                  <input type="file" accept="image/*" className="hidden" onChange={handleImageAdd} multiple />
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={handleImageAdd}
+                    multiple
+                  />
                 </label>
               )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">JPEG, PNG, WebP — max 10MB each</p>
+          </div>
+
+          <div>
+            <Label>Video (optional — 1 max)</Label>
+            <div className="mt-2">
+              {videoUrl ? (
+                <div className="relative rounded-md overflow-hidden border bg-black aspect-video max-h-40">
+                  <video src={videoUrl} className="w-full h-full object-contain" />
+                  <button
+                    type="button"
+                    onClick={removeVideo}
+                    className="absolute top-1 right-1 bg-black/70 text-white rounded-full p-1"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                  <div className="absolute bottom-1 left-1">
+                    <Badge variant="secondary" className="text-xs"><Video className="w-3 h-3 mr-1" />Video</Badge>
+                  </div>
+                </div>
+              ) : uploadingVideo ? (
+                <div className="rounded-md border-2 border-dashed flex items-center justify-center gap-2 h-20 bg-muted/50">
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Uploading video...</span>
+                </div>
+              ) : (
+                <label className="rounded-md border-2 border-dashed flex items-center justify-center gap-2 h-20 cursor-pointer hover:border-primary transition-colors">
+                  <Video className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Add a video</span>
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm,video/ogg,video/x-msvideo,video/x-matroska"
+                    className="hidden"
+                    onChange={handleVideoAdd}
+                  />
+                </label>
+              )}
+              <p className="text-xs text-muted-foreground mt-1">MP4, MOV, WebM — max 100MB</p>
             </div>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isPending}>
-            {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {editItem ? "Save Changes" : "Post Listing"}
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving || isUploading}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={isSaving || isUploading}>
+            {(isSaving || isUploading) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            {isUploading ? "Uploading..." : editItem ? "Save Changes" : "Post Listing"}
           </Button>
         </DialogFooter>
       </DialogContent>

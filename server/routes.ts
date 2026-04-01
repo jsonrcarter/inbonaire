@@ -12178,7 +12178,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/trading/items', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const { title, description, category, condition, price, isFree, isNegotiable, images, expiresAt } = req.body;
+      const { title, description, category, condition, price, isFree, isNegotiable, images, videoUrl, expiresAt } = req.body;
 
       if (!title || title.trim().length === 0) {
         return res.status(400).json({ error: 'Title is required' });
@@ -12194,6 +12194,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         isFree: isFree ?? false,
         isNegotiable: isNegotiable ?? true,
         images: images || [],
+        videoUrl: videoUrl || null,
         status: 'ACTIVE',
         expiresAt: expiresAt ? new Date(expiresAt) : null
       });
@@ -12224,7 +12225,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Cannot edit listing while escrow is active. Use the handoff confirmation or cancel purchase flow.' });
       }
 
-      const { title, description, category, condition, price, isFree, isNegotiable, images, status, expiresAt } = req.body;
+      const { title, description, category, condition, price, isFree, isNegotiable, images, videoUrl, status, expiresAt } = req.body;
 
       const updated = await storage.updateTradingItem(id, {
         ...(title && { title: title.trim() }),
@@ -12235,6 +12236,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ...(isFree !== undefined && { isFree }),
         ...(isNegotiable !== undefined && { isNegotiable }),
         ...(images !== undefined && { images }),
+        ...(videoUrl !== undefined && { videoUrl: videoUrl || null }),
         ...(status !== undefined && { status }),
         ...(expiresAt !== undefined && { expiresAt: expiresAt ? new Date(expiresAt) : null })
       });
@@ -14617,6 +14619,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresSubscription: false,
           folder: 'review-media'
         },
+        'trading-media': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'trading-media'
+        },
         'gallery': {
           allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
           requiresBusiness: true,
@@ -14709,23 +14717,23 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const file = (req.files as any).file;
 
-      // Validate file type — review-media accepts both images and videos
-      const isReviewMedia = type === 'review-media';
+      // Validate file type — review-media and trading-media accept both images and videos
+      const isMediaWithVideo = type === 'review-media' || type === 'trading-media';
       const isVideoFile = file.mimetype.startsWith('video/');
       const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
       const allowedVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/ogg', 'video/avi', 'video/3gpp', 'video/x-msvideo', 'video/x-matroska'];
-      const allowedTypes = isReviewMedia ? [...allowedImageTypes, ...allowedVideoTypes] : allowedImageTypes;
+      const allowedTypes = isMediaWithVideo ? [...allowedImageTypes, ...allowedVideoTypes] : allowedImageTypes;
 
       if (!allowedTypes.includes(file.mimetype)) {
-        const typeDesc = isReviewMedia
+        const typeDesc = isMediaWithVideo
           ? 'JPEG, PNG, WebP images or MP4, MOV, WebM videos'
           : 'JPEG, PNG, GIF, and WebP images';
         return res.status(400).json({ message: `Invalid file type. Allowed: ${typeDesc}.` });
       }
 
       // Size limit: videos up to 100MB, images up to 10MB
-      const maxSize = (isReviewMedia && isVideoFile) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
-      const maxSizeLabel = (isReviewMedia && isVideoFile) ? '100MB' : '10MB';
+      const maxSize = (isMediaWithVideo && isVideoFile) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+      const maxSizeLabel = (isMediaWithVideo && isVideoFile) ? '100MB' : '10MB';
       if (file.size > maxSize) {
         return res.status(400).json({ message: `File too large. Maximum size is ${maxSizeLabel}.` });
       }
@@ -14738,6 +14746,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'profile':
         case 'banner':
         case 'review-media':
+        case 'trading-media':
           fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
           break;
         case 'business-logo':
