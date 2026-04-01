@@ -1718,63 +1718,6 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* My QR Code Section */}
-        {user?.role === 'CUSTOMER' && (
-          <Card className="border-dashed" data-testid="profile-qr-section">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                My QR Code
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Show this QR code to businesses for instant profile lookup
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center gap-3">
-              {profileQrQuery.isLoading ? (
-                <div className="flex items-center justify-center w-[160px] h-[160px] bg-muted rounded-lg">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : profileQrQuery.data?.profileQrToken ? (
-                <>
-                  <button
-                    onClick={() => setShowQrExpanded(true)}
-                    className="p-3 bg-white rounded-lg shadow-sm border cursor-pointer hover:shadow-md transition-shadow relative group"
-                    data-testid="qr-code-expand-button"
-                  >
-                    <QRCodeSVG
-                      id="profile-qr-svg"
-                      value={profileQrQuery.data.profileQrToken}
-                      size={160}
-                      level="H"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/5 rounded-lg">
-                      <Maximize2 className="h-6 w-6 text-gray-600" />
-                    </div>
-                  </button>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={handleDownloadQr} data-testid="qr-download-button">
-                      <Download className="h-4 w-4 mr-1" />
-                      Download
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowRegenerateConfirm(true)}
-                      data-testid="qr-regenerate-button"
-                    >
-                      <RefreshCw className="h-4 w-4 mr-1" />
-                      Regenerate
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">Failed to load QR code</p>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
         {/* QR Code Expanded Dialog */}
         <Dialog open={showQrExpanded} onOpenChange={setShowQrExpanded}>
           <DialogContent className="max-w-sm">
@@ -2776,6 +2719,63 @@ export default function ProfilePage() {
             </Card>
 
             <MyLoyaltyPrograms />
+
+            {/* My QR Code Section */}
+            {user?.role === 'CUSTOMER' && (
+              <Card className="border-dashed" data-testid="profile-qr-section">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <QrCode className="h-4 w-4" />
+                    My QR Code
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Show this QR code to businesses for instant profile lookup
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center gap-3">
+                  {profileQrQuery.isLoading ? (
+                    <div className="flex items-center justify-center w-[160px] h-[160px] bg-muted rounded-lg">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : profileQrQuery.data?.profileQrToken ? (
+                    <>
+                      <button
+                        onClick={() => setShowQrExpanded(true)}
+                        className="p-3 bg-white rounded-lg shadow-sm border cursor-pointer hover:shadow-md transition-shadow relative group"
+                        data-testid="qr-code-expand-button"
+                      >
+                        <QRCodeSVG
+                          id="profile-qr-svg"
+                          value={profileQrQuery.data.profileQrToken}
+                          size={160}
+                          level="H"
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/5 rounded-lg">
+                          <Maximize2 className="h-6 w-6 text-gray-600" />
+                        </div>
+                      </button>
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={handleDownloadQr} data-testid="qr-download-button">
+                          <Download className="h-4 w-4 mr-1" />
+                          Download
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowRegenerateConfirm(true)}
+                          data-testid="qr-regenerate-button"
+                        >
+                          <RefreshCw className="h-4 w-4 mr-1" />
+                          Regenerate
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Failed to load QR code</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* TAB 2: MY PROFILE (Personal Info + Favorites + Wishlist + Challenges + Events) */}
