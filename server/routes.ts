@@ -12188,7 +12188,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (images.length > 3) {
           return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
         }
-        if (images.some((img: any) => typeof img !== 'string' || !img.startsWith('https://'))) {
+        if (images.some((img: unknown) => typeof img !== 'string' || !(img as string).startsWith('https://'))) {
           return res.status(400).json({ error: 'All image entries must be valid https:// URLs' });
         }
       }
@@ -12246,7 +12246,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (images.length > 3) {
           return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
         }
-        if (images.some((img: any) => typeof img !== 'string' || !img.startsWith('https://'))) {
+        if (images.some((img: unknown) => typeof img !== 'string' || !(img as string).startsWith('https://'))) {
           return res.status(400).json({ error: 'All image entries must be valid https:// URLs' });
         }
       }

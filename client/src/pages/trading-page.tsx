@@ -569,7 +569,11 @@ function CreateEditListingDialog({
         setPrice(editItem.price ? String(editItem.price) : "");
         setIsFree(editItem.isFree || false);
         setIsNegotiable(editItem.isNegotiable ?? true);
-        setImages((editItem.images || []).filter(img => img.startsWith('https://')));
+        const safeImages = (editItem.images || []).filter(img => img.startsWith('https://'));
+        if ((editItem.images || []).length > safeImages.length) {
+          toast({ title: "Some old photos could not be loaded", description: "Legacy photos from before the upload system update have been removed. You can add new photos.", variant: "destructive" });
+        }
+        setImages(safeImages);
         setVideoUrl(editItem.videoUrl || null);
       } else {
         setTitle("");
@@ -617,8 +621,9 @@ function CreateEditListingDialog({
         urls.push(url);
       }
       setImages(prev => [...prev, ...urls].slice(0, 3));
-    } catch (err: any) {
-      toast({ title: "Photo upload failed", description: err.message, variant: "destructive" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      toast({ title: "Photo upload failed", description: msg, variant: "destructive" });
     } finally {
       setUploadingImages(false);
     }
@@ -638,8 +643,9 @@ function CreateEditListingDialog({
     try {
       const url = await uploadTradingFile(file);
       setVideoUrl(url);
-    } catch (err: any) {
-      toast({ title: "Video upload failed", description: err.message, variant: "destructive" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      toast({ title: "Video upload failed", description: msg, variant: "destructive" });
     } finally {
       setUploadingVideo(false);
     }
