@@ -359,15 +359,6 @@ export default function FoodPage() {
     return true;
   });
 
-  // Fetch promotional advertisements
-  const { data: promotionalAds = [], isLoading: adsLoading, isError: adsError, refetch: refetchAds } = useQuery({
-    queryKey: ["/api/advertisements", { type: "BANNER", businessType: "RESTAURANT" }],
-    queryFn: async () => {
-      const res = await fetch("/api/advertisements?type=BANNER&businessType=RESTAURANT");
-      if (!res.ok) throw new Error("Failed to load advertisements");
-      return res.json();
-    }
-  });
 
   return (
     <div className="pb-nav-safe bg-background text-foreground">
@@ -408,36 +399,6 @@ export default function FoodPage() {
                 <AdBanner />
               </section>
 
-          {(promotionalAds.length > 0 || adsError) && (
-            <section className="mt-4 mb-6">
-              {adsError ? (
-                <LoadingFallback
-                  type="error"
-                  title="Unable to load promotions"
-                  description="Please check your connection and try again."
-                  onRetry={() => refetchAds()}
-                />
-              ) : (
-              <div className="relative overflow-hidden rounded-xl bg-muted aspect-[2/1]" style={{ minHeight: '180px' }}>
-                <div className="flex transition-transform duration-500 ease-in-out">
-                  {promotionalAds.map((ad: any) => (
-                    <div key={ad.id} className="min-w-full relative">
-                      <img
-                        src={ad.imageUrl}
-                        alt={ad.title}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-black/40 flex flex-col justify-end p-6">
-                        <h3 className="text-white text-xl font-bold">{ad.title}</h3>
-                        <p className="text-white/80 text-sm">{ad.description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              )}
-            </section>
-          )}
 
           <div className="mb-2">
             <CustomBreadcrumbs 
