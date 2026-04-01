@@ -18153,8 +18153,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const response: any = {
         ...payment,
-        transactionId,
-        receiptUrl: `/api/orders/${orderId}/receipt`
+        transactionId
       };
       if (paymentUrl) {
         response.paymentUrl = paymentUrl;

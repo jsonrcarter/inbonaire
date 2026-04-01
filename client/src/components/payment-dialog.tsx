@@ -270,7 +270,7 @@ export function PaymentDialog({
       setPreviousPaymentMethod('card');
       setInviteCode(calculateInviteCode());
       setWalletTransactionId(calculateWalletTransactionId());
-      setPoolMembers([{ name: "Guest 1", contribution: 0, paid: false }]);
+      setPoolMembers([{ name: "Member 1", contribution: 0, paid: false }]);
       setShowTopUpPrompt(false);
       setWalletLookupMode('scan');
       setConsumerProfileId('');
