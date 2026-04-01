@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode } from "react";
 import { Route, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 
