@@ -1284,7 +1284,7 @@ export function CheckoutWizard({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
+      <DialogContent className="max-w-2xl max-h-modal-safe overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
@@ -3210,7 +3210,7 @@ export function CheckoutWizard({
             </TabsContent>
           </ScrollArea>
           
-          <div className="p-6 pt-4 border-t">
+          <div className="p-6 pt-4 border-t shrink-0">
             {currentTab === 'summary' && (
               <Button className="w-full" onClick={handleNext} disabled={!canProceedFromSummary}
                 data-testid="btn-next-summary">

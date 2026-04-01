@@ -214,7 +214,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
 
   return (
     <Dialog open={isOpen} onOpenChange={() => { resetForm(); onClose(); }}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-modal-safe overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calendar className="w-5 h-5" />
