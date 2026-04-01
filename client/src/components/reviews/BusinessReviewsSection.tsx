@@ -203,6 +203,28 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
     }
   });
 
+  const deleteReviewMutation = useMutation({
+    mutationFn: async (reviewId: number) => {
+      const res = await apiRequest('DELETE', `/api/reviews/${reviewId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', businessId, 'reviews'] });
+      setSelectedReview(null);
+      toast({
+        title: t('common.deleted', 'Review deleted'),
+        description: t('businessProfile.reviews', 'Your review has been removed')
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t('common.error', 'Error'),
+        description: error.message || t('common.error', 'Failed to delete review'),
+        variant: "destructive"
+      });
+    }
+  });
+
   const avgRating = reviews?.length 
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : '0.0';
@@ -332,6 +354,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         open={!!selectedReview}
         onClose={() => setSelectedReview(null)}
         isOwner={currentUserId === selectedReview?.userId}
+        onDelete={(reviewId) => deleteReviewMutation.mutate(reviewId)}
       />
 
       <Dialog open={!!replyingToReview} onOpenChange={(open) => !open && setReplyingToReview(null)}>
