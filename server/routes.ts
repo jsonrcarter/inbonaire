@@ -9351,7 +9351,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allowedBookingFields = [
         'businessId', 'serviceId', 'staffId', 'fullName',
         'phone', 'email', 'notes', 'status', 'paymentStatus',
-        'totalAmount', 'isVirtual', 'virtualMeetingLink', 'customerId'
+        'totalAmount', 'isVirtual', 'virtualMeetingLink', 'customerId',
+        'paymentMethod'
       ];
       const bookingData: any = {
         userId: req.user!.id,

@@ -979,6 +979,7 @@ export const bookings = pgTable("bookings", {
   isVirtual: boolean("is_virtual").default(false),
   virtualMeetingLink: text("virtual_meeting_link"),
   reminderSent: boolean("reminder_sent").default(false),
+  paymentMethod: text("payment_method"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

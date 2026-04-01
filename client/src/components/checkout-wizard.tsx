@@ -811,7 +811,10 @@ export function CheckoutWizard({
         return;
       }
       if (!isBusinessPOS) {
-        setPaymentMethod('wallet');
+        const cashSupportedTypes = ['dine-in', 'takeout', 'pickup', 'online-booking'];
+        if (paymentMethod !== 'cash' || !cashSupportedTypes.includes(orderType)) {
+          setPaymentMethod('wallet');
+        }
       } else if (orderType === 'open-tab') {
         setPaymentMethod('tab');
       }
@@ -987,6 +990,7 @@ export function CheckoutWizard({
               phone: customerPhone || user?.phoneNumber || '',
               email: user?.email || '',
               totalAmount: item.price.toString(),
+              paymentMethod: effectivePaymentMethod,
             });
           } catch (bookingError) {
             console.error('Failed to create booking:', bookingError);
@@ -2586,7 +2590,7 @@ export function CheckoutWizard({
                 </div>
               ) : !showPoolMode ? (
                 <>
-                  {!isBusinessPOS && (
+                  {!isBusinessPOS && !(['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType)) && (
                     <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
                       <Wallet className="h-4 w-4 text-primary" />
                       <span className="text-sm text-primary font-medium">All orders are paid via inWallet</span>
@@ -2659,19 +2663,64 @@ export function CheckoutWizard({
                     </RadioGroup>
                   ) : (
                     <div className="space-y-3">
-                      <Label htmlFor="pay-wallet"
-                        className="flex items-center justify-between p-4 rounded-lg border-2 border-primary bg-primary/5 cursor-default"
-                        data-testid="payment-wallet">
-                        <div className="flex items-center gap-3">
-                          <Wallet className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">inWallet</p>
-                            <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
-                          </div>
-                        </div>
-                        <div className="w-4 h-4 rounded-full border-4 border-primary" />
-                      </Label>
-                      {userWalletBalance < total && (
+                      {['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType) ? (
+                        <RadioGroup value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
+                          <Label htmlFor="consumer-pay-wallet"
+                            className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                              paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
+                            }`}
+                            data-testid="payment-wallet">
+                            <div className="flex items-center gap-3">
+                              <Wallet className="h-5 w-5 text-primary" />
+                              <div>
+                                <p className="font-medium">inWallet</p>
+                                <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
+                              </div>
+                            </div>
+                            <RadioGroupItem value="wallet" id="consumer-pay-wallet" />
+                          </Label>
+                          <Label htmlFor="consumer-pay-cash"
+                            className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                              paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
+                            }`}
+                            data-testid="payment-cash">
+                            <div className="flex items-center gap-3">
+                              <Banknote className="h-5 w-5 text-primary" />
+                              <div>
+                                <p className="font-medium">Cash</p>
+                                <p className="text-xs text-muted-foreground">Pay with cash in person</p>
+                              </div>
+                            </div>
+                            <RadioGroupItem value="cash" id="consumer-pay-cash" />
+                          </Label>
+                        </RadioGroup>
+                      ) : (
+                        <>
+                          <Label htmlFor="pay-wallet"
+                            className="flex items-center justify-between p-4 rounded-lg border-2 border-primary bg-primary/5 cursor-default"
+                            data-testid="payment-wallet">
+                            <div className="flex items-center gap-3">
+                              <Wallet className="h-5 w-5 text-primary" />
+                              <div>
+                                <p className="font-medium">inWallet</p>
+                                <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
+                              </div>
+                            </div>
+                            <div className="w-4 h-4 rounded-full border-4 border-primary" />
+                          </Label>
+                          {userWalletBalance < total && (
+                            <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 space-y-2">
+                              <p className="text-sm text-destructive font-medium">
+                                Insufficient balance. You need {formatCurrency(total - userWalletBalance)} more.
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Top up your inWallet from your profile to continue.
+                              </p>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {paymentMethod === 'wallet' && userWalletBalance < total && ['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType) && (
                         <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 space-y-2">
                           <p className="text-sm text-destructive font-medium">
                             Insufficient balance. You need {formatCurrency(total - userWalletBalance)} more.
