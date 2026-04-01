@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -125,6 +125,32 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const [reportPhotoId, setReportPhotoId] = useState<number | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [reportMessage, setReportMessage] = useState('');
+
+  const touchStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (selectedPhotoIndex === null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') handlePreviousPhoto();
+      else if (e.key === 'ArrowRight') handleNextPhoto();
+      else if (e.key === 'Escape') handleClosePhotoViewer();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedPhotoIndex, album?.photos.length]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return;
+    const delta = e.changedTouches[0].clientX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) < 50) return;
+    if (delta > 0) handlePreviousPhoto();
+    else handleNextPhoto();
+  };
 
   const revokeAllPreviews = useCallback((files: UploadFileEntry[]) => {
     files.forEach(f => URL.revokeObjectURL(f.preview));
@@ -707,7 +733,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
               </Button>
 
               {/* Photo Display Area */}
-              <div className="relative flex items-center justify-center p-4 pt-12 min-h-[50vh] md:min-h-[60vh]">
+              <div
+                className="relative flex items-center justify-center p-4 pt-12 min-h-[50vh] md:min-h-[60vh] select-none"
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+              >
                 {(() => {
                   const fullSrc = getFullPhotoSrc(selectedPhoto);
                   if (fullSrc) {
