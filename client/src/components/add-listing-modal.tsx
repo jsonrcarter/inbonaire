@@ -307,9 +307,11 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
   const getCategories = () => {
     switch (businessType) {
       case 'RESTAURANT':
-        return ["Appetizers", "Main Course", "Desserts", "Beverages", "Specials"];
+        return ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
       case 'SHOP':
-        return ["Clothing", "Accessories", "Home & Living", "Electronics", "Gifts", "Other"];
+        return productCategories.length > 0
+          ? productCategories.map(c => c.name)
+          : ["Clothing", "Accessories", "Home & Living", "Electronics", "Gifts", "Other"];
       case 'SERVICE':
         return ["Primary Services", "Secondary Services", "Packages", "Add-ons"];
       default:

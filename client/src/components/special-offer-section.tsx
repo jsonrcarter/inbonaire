@@ -181,8 +181,18 @@ export function SpecialOfferSection({
     enabled: isOwner && !!user
   });
 
+  const { data: adCreditData } = useQuery<{ balance: string }>({
+    queryKey: ['/api/business/credits', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/credits/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return { balance: '0' };
+      return res.json();
+    },
+    enabled: isOwner && !!user && !!businessId
+  });
+
   const userWalletBalance = walletData?.availableBalance || 0;
-  const userAdCredit = 0;
+  const userAdCredit = parseFloat(adCreditData?.balance || '0');
 
   const now = new Date();
   const visibleDeals = isOwner
