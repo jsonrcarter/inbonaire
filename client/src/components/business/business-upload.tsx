@@ -76,7 +76,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
     let successCount = 0;
     const skippedRows: ImportResult["skippedRows"] = [];
 
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       try {
         const payload: Record<string, unknown> = {
           businessId: business.id,
@@ -95,20 +95,76 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
           payload.sku = row.sku || "";
           payload.images = row.imageUrl ? [row.imageUrl] : [];
           payload.inStock = true;
+          payload.createInventoryItem = true;
         } else {
           payload.price = String(row.price);
+          if (row.duration !== undefined && row.duration !== "") {
+            const parsedDuration = parseFloat(String(row.duration).replace(/[^0-9.]/g, ""));
+            if (!isNaN(parsedDuration) && parsedDuration > 0) {
+              payload.duration = parsedDuration;
+            }
+          }
         }
 
         await apiRequest("POST", endpoint, payload);
         successCount++;
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "API error";
-        skippedRows.push({ name: String(row.name || "Unknown"), reason: message, data: row._original });
+        let message = "API error";
+        if (err instanceof Error) {
+          const rawMsg = err.message;
+          try {
+            const parsed: unknown = JSON.parse(rawMsg);
+            if (parsed && typeof parsed === "object") {
+              const parsedObj = parsed as Record<string, unknown>;
+              const topMsg = typeof parsedObj.message === "string"
+                ? parsedObj.message
+                : typeof parsedObj.error === "string"
+                ? parsedObj.error
+                : null;
+              if (topMsg) message = topMsg;
+              if (parsedObj.errors && typeof parsedObj.errors === "object") {
+                const errorsObj = parsedObj.errors as Record<string, unknown>;
+                const fieldErrors = Object.entries(errorsObj)
+                  .filter(([k]) => k !== "_errors")
+                  .map(([k, v]) => {
+                    let msgs: string[] = [];
+                    if (Array.isArray(v)) {
+                      msgs = v.filter((x): x is string => typeof x === "string");
+                    } else if (v && typeof v === "object") {
+                      const nested = (v as Record<string, unknown>)._errors;
+                      if (Array.isArray(nested)) {
+                        msgs = nested.filter((x): x is string => typeof x === "string");
+                      }
+                    }
+                    return msgs.length ? `${k}: ${msgs.join(", ")}` : null;
+                  })
+                  .filter((x): x is string => x !== null);
+                if (fieldErrors.length) message = fieldErrors.join("; ");
+              }
+            }
+          } catch {
+            message = rawMsg;
+          }
+        }
+        const rowNum = (row._rowIndex as number) || index + 1;
+        skippedRows.push({
+          name: String(row.name || "Unknown"),
+          reason: `Row ${rowNum}: ${message}`,
+          data: row._original,
+        });
       }
     }
 
     queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
     queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'products'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/businesses', business.id, 'products'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/businesses', String(business.id), 'products'] });
+    queryClient.invalidateQueries({ queryKey: [`/api/business/${business.id}/products`] });
+    queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
+    queryClient.invalidateQueries({ queryKey: [`/api/business/${business.id}/inventory`] });
+    queryClient.invalidateQueries({ queryKey: [`/api/business/${business.id}/services`] });
+    queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'services'] });
 
     return { successCount, skippedCount: skippedRows.length, skippedRows };
   };

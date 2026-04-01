@@ -2162,20 +2162,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
       const { dietaryTags, category, allergens, spiceLevel, calories, preparationTime, hasVideo, videoUrl, ...rawData } = parseResult.data;
 
-      if (!category || !STANDARD_CATEGORIES.includes(category)) {
-        return res.status(400).json({ message: `Invalid category. Must be one of: ${STANDARD_CATEGORIES.join(", ")}` });
+      if (!category || category.trim() === "") {
+        return res.status(400).json({ message: "Category is required" });
       }
 
       let categoryId: number;
       const categories = await storage.getMenuCategoriesByBusiness(businessAccount.businessId);
-      const existingCategory = categories.find((c: any) => c.name === category);
+      const existingCategory = categories.find((c: any) => c.name.toLowerCase() === category.toLowerCase());
       if (existingCategory) {
         categoryId = existingCategory.id;
       } else {
         const newCategory = await storage.createMenuCategory({
           businessId: businessAccount.businessId,
           name: category,
-          displayOrder: STANDARD_CATEGORIES.indexOf(category)
+          displayOrder: STANDARD_CATEGORIES.indexOf(category) >= 0 ? STANDARD_CATEGORIES.indexOf(category) : 999
         });
         categoryId = newCategory.id;
       }
@@ -2277,21 +2277,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      if (category) {
-        if (!STANDARD_CATEGORIES.includes(category)) {
-          return res.status(400).json({ message: `Invalid category. Must be one of: ${STANDARD_CATEGORIES.join(", ")}` });
-        }
+      if (category && category.trim() !== "") {
         const existingMenuItem = await storage.getMenuItem(menuItemId);
         if (existingMenuItem) {
           const categories = await storage.getMenuCategoriesByBusiness(existingMenuItem.businessId);
-          const existingCategory = categories.find((c: any) => c.name === category);
+          const existingCategory = categories.find((c: any) => c.name.toLowerCase() === category.toLowerCase());
           if (existingCategory) {
             updateData.categoryId = existingCategory.id;
           } else {
             const newCategory = await storage.createMenuCategory({
               businessId: existingMenuItem.businessId,
               name: category,
-              displayOrder: STANDARD_CATEGORIES.indexOf(category)
+              displayOrder: STANDARD_CATEGORIES.indexOf(category) >= 0 ? STANDARD_CATEGORIES.indexOf(category) : 999
             });
             updateData.categoryId = newCategory.id;
           }

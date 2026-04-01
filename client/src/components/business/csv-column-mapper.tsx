@@ -30,6 +30,7 @@ export interface MappedRow {
   _valid: boolean;
   _errors: string[];
   _original: Record<string, string>;
+  _rowIndex: number;
 }
 
 export interface ImportResult {
@@ -259,8 +260,8 @@ export function CSVColumnMapper({
   );
 
   const applyMapping = useCallback(() => {
-    const rows: MappedRow[] = csvRows.map((row) => {
-      const mapped: MappedRow = { _valid: true, _errors: [], _original: row };
+    const rows: MappedRow[] = csvRows.map((row, csvIndex) => {
+      const mapped: MappedRow = { _valid: true, _errors: [], _original: row, _rowIndex: csvIndex + 2 };
       for (const [csvCol, targetKey] of Object.entries(columnMapping)) {
         if (targetKey && targetKey !== "__skip__") {
           mapped[targetKey] = row[csvCol];
@@ -305,7 +306,7 @@ export function CSVColumnMapper({
 
     const preValidationSkipped = invalidRows.map((r) => ({
       name: String(r.name || r.sku || "(unnamed)"),
-      reason: (r._errors as string[]).join("; "),
+      reason: `Row ${r._rowIndex}: ${(r._errors as string[]).join("; ")}`,
       data: Object.fromEntries(
         Object.entries(r).filter(([k]) => !k.startsWith("_"))
       ),
