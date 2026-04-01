@@ -46,16 +46,33 @@ export default function BirthdayReminderCard({
     });
   };
 
-  const isToday = (date: Date) => {
+  const getDaysUntilBirthday = (date: Date): number => {
     const today = new Date();
-    return date.getDate() === today.getDate() && 
-           date.getMonth() === today.getMonth();
+    today.setHours(0, 0, 0, 0);
+    const thisYearBirthday = new Date(date);
+    thisYearBirthday.setFullYear(today.getFullYear());
+    thisYearBirthday.setHours(0, 0, 0, 0);
+    let diff = Math.round((thisYearBirthday.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    // If this year's birthday has already passed, roll over to next year
+    if (diff < 0) {
+      thisYearBirthday.setFullYear(today.getFullYear() + 1);
+      diff = Math.round((thisYearBirthday.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    }
+    return diff;
   };
 
-  // Only show if it's the friend's birthday today
-  if (!isToday(friend.birthday)) {
-    return null;
-  }
+  const daysUntil = getDaysUntilBirthday(friend.birthday);
+  const isToday = daysUntil === 0;
+
+  const birthdayLabel = isToday
+    ? "Birthday Today!"
+    : daysUntil === 1
+    ? "Birthday Tomorrow!"
+    : `Birthday in ${daysUntil} days`;
+
+  const birthdaySubtitle = isToday
+    ? `It's ${friend.name}'s Birthday!`
+    : `${friend.name}'s birthday is coming up`;
 
   return (
     <motion.div
@@ -81,15 +98,15 @@ export default function BirthdayReminderCard({
               <div className="flex items-center gap-2 mb-1">
                 <Cake className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} text-pink-600`} />
                 <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-pink-800 dark:text-pink-200`}>
-                  Birthday Today!
+                  {birthdayLabel}
                 </span>
               </div>
               <h3 className={`${compact ? 'text-sm' : 'text-base'} font-medium text-foreground`}>
-                It's {friend.name}'s Birthday!
+                {birthdaySubtitle}
               </h3>
               {!compact && (
                 <p className="text-sm text-muted-foreground">
-                  Send them your best wishes and make their day special
+                  {isToday ? "Send them your best wishes and make their day special" : "Plan ahead and send a gift!"}
                 </p>
               )}
             </div>

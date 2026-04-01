@@ -883,6 +883,7 @@ export interface IStorage {
     profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
   }>>;
   checkFriendship(userId1: number, userId2: number): Promise<boolean>;
+  checkActiveFriendshipRecord(userId1: number, userId2: number): Promise<any | null>;
 
   // Big Fix 1 - Additional methods
   // Ad Campaign methods
@@ -9197,16 +9198,20 @@ export class DatabaseStorage {
         sql`(${userId} = ${friendships.requesterId} OR ${userId} = ${friendships.addresseeId})`,
         eq(friendships.status, 'ACCEPTED')
       ));
-    
-    // Get friend user IDs
-    const friendIds = friendshipRecords.map((f: any) => 
-      f.requesterId === userId ? f.addresseeId : f.requesterId
-    );
-    
-    if (friendIds.length === 0) return [];
-    
-    // Get friend user details
-    return await db.select({
+
+    if (friendshipRecords.length === 0) return [];
+
+    // Build a map from friendUserId -> friendshipId
+    const friendshipMap = new Map<number, number>();
+    for (const f of friendshipRecords) {
+      const friendId = f.requesterId === userId ? f.addresseeId : f.requesterId;
+      friendshipMap.set(friendId, f.id);
+    }
+
+    const friendIds = Array.from(friendshipMap.keys());
+
+    // Get friend user details including birthday, shareBirthday, and shareWishlist
+    const friendUsers = await db.select({
       id: users.id,
       username: users.username,
       fullName: users.fullName,
@@ -9214,8 +9219,61 @@ export class DatabaseStorage {
       allowGiftsFromFriends: users.allowGiftsFromFriends,
       phoneNumber: users.phoneNumber,
       email: users.email,
+      dateOfBirth: users.dateOfBirth,
+      shareBirthday: users.shareBirthday,
+      shareWishlist: users.shareWishlist,
     }).from(users)
-      .where(sql`${users.id} IN (${sql.join(friendIds, sql`, `)})`);
+      .where(inArray(users.id, friendIds));
+
+    // Batch-fetch wishlist items for friends who share their wishlist
+    const wishlistFriendIds = friendUsers
+      .filter((u: any) => u.shareWishlist)
+      .map((u: any) => u.id);
+    const wishlistMap = new Map<number, any[]>();
+    if (wishlistFriendIds.length > 0) {
+      const wishlistRows = await db.select({
+        id: wishlists.id,
+        userId: wishlists.userId,
+        itemName: wishlists.itemName,
+        itemPrice: wishlists.itemPrice,
+        itemImageUrl: wishlists.itemImageUrl,
+        itemType: wishlists.itemType,
+        itemId: wishlists.itemId,
+        businessId: wishlists.businessId,
+        notes: wishlists.notes,
+        isPublic: wishlists.isPublic,
+      }).from(wishlists)
+        .where(and(
+          inArray(wishlists.userId, wishlistFriendIds),
+          eq(wishlists.isPublic, true)
+        ));
+      for (const row of wishlistRows) {
+        if (!wishlistMap.has(row.userId)) wishlistMap.set(row.userId, []);
+        wishlistMap.get(row.userId)!.push({
+          id: row.id,
+          name: row.itemName,
+          price: row.itemPrice,
+          imageUrl: row.itemImageUrl,
+          type: row.itemType,
+          businessId: row.businessId,
+          notes: row.notes,
+        });
+      }
+    }
+
+    return friendUsers.map((u: any) => {
+      const { dateOfBirth, shareBirthday, shareWishlist, ...rest } = u;
+      return {
+        ...rest,
+        shareBirthday,
+        shareWishlist,
+        friendshipId: friendshipMap.get(u.id),
+        // Only expose birthday/DOB if the friend has shareBirthday enabled
+        ...(shareBirthday ? { birthday: dateOfBirth, dateOfBirth } : { birthday: null }),
+        // Only expose wishlist if the friend has shareWishlist enabled
+        wishlist: shareWishlist ? (wishlistMap.get(u.id) || []) : [],
+      };
+    });
   }
 
   async searchUsersByPhone(phone: string): Promise<any[]> {
@@ -9717,6 +9775,7 @@ export class DatabaseStorage {
   }
 
   async checkFriendship(userId1: number, userId2: number): Promise<boolean> {
+    // Returns true only if the two users are confirmed (ACCEPTED) friends
     const friendship = await db.select().from(friendships)
       .where(and(
         or(
@@ -9726,6 +9785,19 @@ export class DatabaseStorage {
         eq(friendships.status, 'ACCEPTED')
       ));
     return friendship.length > 0;
+  }
+
+  // Check for any active (non-DECLINED) friendship record (PENDING, ACCEPTED, or BLOCKED)
+  async checkActiveFriendshipRecord(userId1: number, userId2: number): Promise<any | null> {
+    const [friendship] = await db.select().from(friendships)
+      .where(and(
+        or(
+          and(eq(friendships.requesterId, userId1), eq(friendships.addresseeId, userId2)),
+          and(eq(friendships.requesterId, userId2), eq(friendships.addresseeId, userId1))
+        ),
+        sql`${friendships.status} != 'DECLINED'`
+      ));
+    return friendship || null;
   }
 
   // =====================================================

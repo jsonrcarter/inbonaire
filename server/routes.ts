@@ -19199,13 +19199,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         .orderBy(desc(reviews.createdAt))
         .limit(20);
 
-      const allBusinessIds = new Set<number>();
-      friendOrders.forEach(o => allBusinessIds.add(o.businessId));
-      friendReviews.forEach(r => allBusinessIds.add(r.businessId));
+      const allBusinessIdSet = new Set<number>();
+      friendOrders.forEach(o => allBusinessIdSet.add(o.businessId));
+      friendReviews.forEach(r => allBusinessIdSet.add(r.businessId));
+      const allBusinessIds = Array.from(allBusinessIdSet);
       const businessMap = new Map<number, any>();
-      for (const bId of allBusinessIds) {
-        const biz = await storage.getBusiness(bId);
-        if (biz) businessMap.set(bId, biz);
+      if (allBusinessIds.length > 0) {
+        const bizRows = await db.select({ id: businesses.id, name: businesses.name })
+          .from(businesses)
+          .where(inArray(businesses.id, allBusinessIds));
+        bizRows.forEach(b => businessMap.set(b.id, b));
       }
 
       for (const order of friendOrders) {
@@ -19327,16 +19330,47 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Cannot send friend request to yourself' });
       }
 
-      const existingFriendship = await storage.checkFriendship(requesterId, addresseeId);
-      if (existingFriendship) {
-        return res.status(400).json({ error: 'Friendship or request already exists' });
+      // Atomically: check for active record, delete stale DECLINED, and insert PENDING.
+      // Wrapped in a transaction to prevent TOCTOU races between simultaneous A→B and B→A requests.
+      // The DB-level unique_friendship_pair index (on LEAST/GREATEST of requester/addressee)
+      // is the final safety net — any race will throw a unique constraint error caught below.
+      let friendship: any;
+      try {
+        friendship = await db.transaction(async (tx) => {
+          // Lock check: look for any active (non-DECLINED) relationship
+          const [activeRecord] = await tx.select().from(friendships).where(and(
+            or(
+              and(eq(friendships.requesterId, requesterId), eq(friendships.addresseeId, addresseeId)),
+              and(eq(friendships.requesterId, addresseeId), eq(friendships.addresseeId, requesterId))
+            ),
+            sql`${friendships.status} != 'DECLINED'`
+          ));
+          if (activeRecord) {
+            throw { code: 'ALREADY_EXISTS' };
+          }
+          // Delete any stale DECLINED record (either direction)
+          await tx.delete(friendships).where(or(
+            and(eq(friendships.requesterId, requesterId), eq(friendships.addresseeId, addresseeId)),
+            and(eq(friendships.requesterId, addresseeId), eq(friendships.addresseeId, requesterId))
+          ));
+          // Insert new PENDING friendship
+          const [inserted] = await tx.insert(friendships).values({
+            requesterId,
+            addresseeId,
+            status: 'PENDING',
+          }).returning();
+          return inserted;
+        });
+      } catch (txErr: any) {
+        if (txErr?.code === 'ALREADY_EXISTS') {
+          return res.status(400).json({ error: 'Friendship or request already exists' });
+        }
+        // Unique constraint violation from the bidirectional index (concurrent race)
+        if (txErr?.code === '23505') {
+          return res.status(400).json({ error: 'Friendship or request already exists' });
+        }
+        throw txErr;
       }
-
-      const friendship = await storage.createFriendship({
-        requesterId,
-        addresseeId,
-        status: 'PENDING'
-      });
 
       // Notify the addressee about the new friend request
       try {
@@ -19442,17 +19476,28 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Remove friend
-  app.delete('/api/friends/:friendId', authMiddleware, async (req, res) => {
+  // Remove friend by friendship ID
+  app.delete('/api/friends/:friendshipId', authMiddleware, async (req, res) => {
     try {
       const userId = req.user?.id;
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
 
-      const friendId = parseInt(req.params.friendId);
-      if (isNaN(friendId)) return res.status(400).json({ message: "Invalid ID" });
-      await storage.removeFriendship(userId, friendId);
+      const friendshipId = parseInt(req.params.friendshipId);
+      if (isNaN(friendshipId)) return res.status(400).json({ message: "Invalid ID" });
+
+      // Verify the requesting user is part of this friendship
+      const friendship = await storage.getFriendship(friendshipId);
+      if (!friendship) {
+        return res.status(404).json({ error: 'Friendship not found' });
+      }
+      if (friendship.requesterId !== userId && friendship.addresseeId !== userId) {
+        return res.status(403).json({ error: 'You can only remove your own friendships' });
+      }
+
+      // Delete the friendship record by ID
+      await db.delete(friendships).where(eq(friendships.id, friendshipId));
       res.json({ success: true });
     } catch (error) {
       logRouteError('Remove friend error', error, req);

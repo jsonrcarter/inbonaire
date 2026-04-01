@@ -12,12 +12,15 @@ export interface Friend {
   isOnline: boolean;
   lastActive?: Date;
   friendshipId: number;
-  friendshipStatus: 'PENDING' | 'ACCEPTED' | 'BLOCKED';
+  friendshipStatus: 'PENDING' | 'ACCEPTED' | 'BLOCKED' | 'DECLINED';
   requestedAt: Date;
   acceptedAt?: Date;
   lastInteraction?: Date;
   phoneNumber?: string;
   email?: string;
+  birthday?: string | null;
+  shareBirthday?: boolean;
+  dateOfBirth?: string | null;
 }
 
 export interface FriendRequest {
@@ -120,6 +123,7 @@ export function useFriends() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/friends'] });
       queryClient.invalidateQueries({ queryKey: ['/api/friends/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/sent'] });
       toast({
         title: "Friend Request Accepted",
         description: "You're now friends! Start chatting and sharing gifts.",
@@ -134,7 +138,7 @@ export function useFriends() {
     },
   });
 
-  // Decline friend request
+  // Decline/cancel friend request
   const declineFriendRequestMutation = useMutation({
     mutationFn: async (requestId: number) => {
       const response = await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
@@ -142,6 +146,7 @@ export function useFriends() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/friends/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/sent'] });
       toast({
         title: "Friend Request Declined",
         description: "The friend request has been declined.",
@@ -254,6 +259,10 @@ export function useFriends() {
     return sentRequests.some((request: any) => request.addresseeId === userId);
   }, [sentRequests]);
 
+  const isIncomingRequest = React.useCallback((userId: number) => {
+    return pendingRequests.some((request: any) => request.requesterId === userId);
+  }, [pendingRequests]);
+
   const isFriend = React.useCallback((userId: number) => {
     return friends.some((friend: Friend) => friend.id === userId);
   }, [friends]);
@@ -300,6 +309,7 @@ export function useFriends() {
     // Helper functions
     getFriendById,
     isPendingRequest,
+    isIncomingRequest,
     isFriend,
     getOnlineFriendsCount,
   };

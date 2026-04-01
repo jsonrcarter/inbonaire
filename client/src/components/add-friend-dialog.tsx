@@ -48,6 +48,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
     isSendingRequest,
     searchResults,
     isPendingRequest,
+    isIncomingRequest,
     isFriend,
   } = useFriends();
 
@@ -84,7 +85,8 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
 
   const getUserStatus = (user: SearchUser) => {
     if (isFriend(user.id)) return 'friend';
-    if (isPendingRequest(user.id)) return 'pending';
+    if (isPendingRequest(user.id)) return 'pending_sent';
+    if (isIncomingRequest(user.id)) return 'pending_incoming';
     return 'none';
   };
 
@@ -92,8 +94,10 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
     switch (status) {
       case 'friend':
         return <Badge variant="secondary" className="text-green-600">Already Friends</Badge>;
-      case 'pending':
+      case 'pending_sent':
         return <Badge variant="outline" className="text-orange-600">Request Sent</Badge>;
+      case 'pending_incoming':
+        return <Badge variant="outline" className="text-blue-600">Request Received</Badge>;
       default:
         return null;
     }
@@ -184,7 +188,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
                               : "hover:bg-muted/50",
                             status !== 'none' && "opacity-75"
                           )}
-                          onClick={() => status === 'none' && setSelectedUser(user)}
+                          onClick={() => (status === 'none') && setSelectedUser(user)}
                         >
                           <Avatar 
                             className="h-8 w-8 cursor-pointer"

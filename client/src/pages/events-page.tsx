@@ -272,15 +272,22 @@ export default function EventsPage() {
     });
   }, [challenges, challengeFilterTab, challengeSearchQuery, challengeTypeFilter]);
 
-  // Filter friends with upcoming birthdays (within next 30 days)
+  // Filter friends with upcoming birthdays (within next 30 days, with year-rollover support)
   const friendsWithBirthdays = React.useMemo(() => {
     if (apiFriends && apiFriends.length > 0) {
       const now = new Date();
+      now.setHours(0, 0, 0, 0);
       const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       return apiFriends.filter((friend: any) => {
         if (!friend.birthday) return false;
         const birthday = new Date(friend.birthday);
+        // Try this year's birthday first
         birthday.setFullYear(now.getFullYear());
+        birthday.setHours(0, 0, 0, 0);
+        // If already past this year, try next year
+        if (birthday < now) {
+          birthday.setFullYear(now.getFullYear() + 1);
+        }
         return birthday >= now && birthday <= thirtyDaysFromNow;
       }).map((friend: any) => ({
         id: friend.id,
@@ -2851,7 +2858,7 @@ export default function EventsPage() {
                         />
                         <div className="flex-1">
                           <h4 className="font-semibold text-lg">{item.name}</h4>
-                          <Badge variant="secondary" className="mt-1">{item.category}</Badge>
+                          <Badge variant="secondary" className="mt-1">{item.type || item.category}</Badge>
                           <p className="text-xl font-bold text-primary mt-2">${item.price}</p>
                         </div>
                         <Button
