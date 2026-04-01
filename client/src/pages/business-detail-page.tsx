@@ -677,34 +677,6 @@ export default function BusinessDetailPage() {
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
 
-      {/* Vacation Mode Banner */}
-      {business?.vacationInfo?.isOnVacation && (
-        <div className="bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800">
-          <div className="container mx-auto px-4 py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex-shrink-0 bg-amber-100 dark:bg-amber-900/50 rounded-full p-2">
-                <Palmtree className="h-5 w-5 text-amber-600" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold text-amber-800 dark:text-amber-200 text-sm">
-                  {t('business.detail.onVacation', 'This business is currently on vacation')}
-                </p>
-                {business.vacationInfo.returnDate && (
-                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                    {t('business.detail.returnsOn', 'Expected return')}: {new Date(business.vacationInfo.returnDate).toLocaleDateString()}
-                  </p>
-                )}
-                {business.vacationInfo.vacationMessage && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 italic">
-                    "{business.vacationInfo.vacationMessage}"
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 

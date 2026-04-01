@@ -1148,6 +1148,28 @@ export function RetailLayout({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            {business?.vacationInfo?.isOnVacation && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <Palmtree className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="font-semibold text-amber-800 dark:text-amber-200 text-sm">
+                      {t('business.detail.onVacation', 'Currently on vacation')}
+                    </p>
+                    {business.vacationInfo.returnDate && (
+                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                        {t('business.detail.returnsOn', 'Expected return')}: {new Date(business.vacationInfo.returnDate).toLocaleDateString()}
+                      </p>
+                    )}
+                    {business.vacationInfo.vacationMessage && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 italic">
+                        "{business.vacationInfo.vacationMessage}"
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="space-y-2 text-sm">
               {business.operatingHours && Object.keys(business.operatingHours).length > 0 ? (
                 Object.entries(business.operatingHours).map(([day, hours]: [string, any]) => (
