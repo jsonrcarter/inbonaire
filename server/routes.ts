@@ -6541,7 +6541,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             isAttendee = true;
           } else {
             const [ticketRecord] = await db.select().from(tickets)
-              .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), eq(tickets.status, 'ACTIVE')))
+              .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), inArray(tickets.status, ['ACTIVE', 'USED', 'GIFTED'])))
               .limit(1);
             if (ticketRecord) {
               isAttendee = true;
@@ -6590,7 +6590,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           .limit(1);
         if (!attendeeRecord) {
           const [ticketRecord] = await db.select().from(tickets)
-            .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), eq(tickets.status, 'ACTIVE')))
+            .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), inArray(tickets.status, ['ACTIVE', 'USED', 'GIFTED'])))
             .limit(1);
           if (!ticketRecord) {
             return res.status(403).json({ message: "Only event attendees and ticket holders can upload photos to this album" });
