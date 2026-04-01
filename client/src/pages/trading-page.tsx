@@ -704,7 +704,7 @@ function CreateEditListingDialog({
       isFree,
       isNegotiable,
       images,
-      videoUrl: videoUrl || undefined,
+      videoUrl,
     };
 
     if (editItem) {
