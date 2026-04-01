@@ -54,7 +54,9 @@ import {
   Leaf,
   Ban,
   Truck,
-  Package
+  Package,
+  Grid3X3,
+  List
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -387,6 +389,7 @@ export function RestaurantLayout({
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
   const [menuAllPage, setMenuAllPage] = useState(0);
+  const [menuViewMode, setMenuViewMode] = useState<"grid" | "list">("grid");
   const ITEMS_PER_PAGE = 12;
   const prevFilteredCountRef = useRef(0);
   const [showPhotoGallery, setShowPhotoGallery] = useState(false);
@@ -656,6 +659,127 @@ export function RestaurantLayout({
   const hasSpecialItems = displayMenuItems.some(item => item.isSpecial);
 
   const ownerVerified = isOwner || Boolean(user && user.id === business.id);
+
+  const openItemDetails = (item: MenuItem) => {
+    setSelectedMenuItem(item);
+    setShowMenuItemDetails(true);
+    setSelectedMenuItemSize("");
+    setSelectedModifiers([]);
+    setSpecialRequests("");
+    setPopupQuantity(1);
+  };
+
+  const renderMenuGridCard = (item: MenuItem) => (
+    <div
+      key={item.id}
+      className="restaurant-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex flex-col"
+      onClick={() => openItemDetails(item)}
+    >
+      <div className="aspect-[4/3] relative bg-muted">
+        <img
+          src={item.image}
+          alt={item.name}
+          className="w-full h-full object-cover"
+          loading="lazy"
+          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+        />
+        <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
+          {(item.popular || item.isPopular) && (
+            <Badge className="text-[10px] bg-amber-500 hover:bg-amber-600 text-white">{t('businessProfile.popular', 'Popular')}</Badge>
+          )}
+          {item.isSeasonal && (
+            <Badge className="text-[10px] bg-orange-500 hover:bg-orange-600 text-white">{t('businessProfile.seasonal', 'Seasonal')}</Badge>
+          )}
+          {item.isSpecial && (
+            <Badge className="text-[10px] bg-gradient-to-r from-amber-500 to-yellow-400 text-white">Chef's Special</Badge>
+          )}
+        </div>
+        {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+            <Badge variant="destructive" className="text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Badge>
+          </div>
+        )}
+      </div>
+      <div className="p-3 flex flex-col flex-1">
+        <h3 className="font-semibold text-sm mb-1 line-clamp-2">{item.name}</h3>
+        <p className="text-muted-foreground text-xs mb-2 line-clamp-2">{item.description}</p>
+        {item.dietary && item.dietary.length > 0 && (
+          <div className="flex gap-1 mb-2 flex-wrap">
+            {item.dietary.slice(0, 3).map(diet => (
+              <Badge key={diet} variant="outline" className="text-[10px] capitalize">{diet.replace('-', ' ')}</Badge>
+            ))}
+          </div>
+        )}
+        {(item.sizeKidsAvailable || item.sizeSmallAvailable || item.sizeLargeAvailable) && (
+          <div className="flex gap-1 mb-2">
+            {item.sizeKidsAvailable && <Badge variant="outline" className="text-[10px] bg-blue-50 border-blue-200 text-blue-700">Kids</Badge>}
+            {item.sizeSmallAvailable && <Badge variant="outline" className="text-[10px] bg-green-50 border-green-200 text-green-700">Small</Badge>}
+            {item.sizeLargeAvailable && <Badge variant="outline" className="text-[10px] bg-purple-50 border-purple-200 text-purple-700">Large</Badge>}
+          </div>
+        )}
+        <div className="mt-auto flex items-center justify-between pt-1">
+          <span className="font-bold text-lg">${item.price}</span>
+          {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
+            <Button size="sm" disabled variant="outline" className="h-7 text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+          ) : cart[item.id]?.quantity ? (
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+                <Minus className="h-3 w-3" />
+              </Button>
+              <span className="w-6 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
+              <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+                onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
+                disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
+              >
+                <Plus className="h-3 w-3" />
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
+              {t('businessProfile.addToCart', 'Add')}
+            </Button>
+          )}
+        </div>
+        {ownerVerified && (
+          <div className="flex items-center justify-between mt-2 pt-2 border-t border-border" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1">
+              <Switch
+                checked={(item as any).isAvailable !== false}
+                onCheckedChange={(checked) => toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked })}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                {(item as any).isAvailable !== false ? "On" : "Off"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => {
+                setEditingMenuItem({
+                  id: item.id, name: item.name, description: item.description,
+                  price: Number(item.price), category: item.category, imageUrl: item.image,
+                  isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
+                  isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
+                  sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
+                  sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: (item as any).budgetEligible,
+                  itemType: (item as any).itemType, preparationTime: (item as any).preparationTime,
+                  calories: (item as any).calories, spiceLevel: (item as any).spiceLevel,
+                  allergens: (item as any).allergens, ingredients: (item as any).ingredients,
+                });
+                setShowEditMenuItemDialog(true);
+              }}>
+                <Pencil className="h-2.5 w-2.5" />
+              </Button>
+              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px] text-destructive hover:text-destructive" onClick={() => {
+                setDeletingMenuItemId(item.id);
+                setShowDeleteConfirm(true);
+              }}>
+                <Trash2 className="h-2.5 w-2.5" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 relative">
@@ -1122,6 +1246,22 @@ export function RestaurantLayout({
                 <CardTitle>{t('businessProfile.ourMenu', 'Our Menu')}</CardTitle>
               </div>
               <div className="flex items-center gap-2">
+                <div className="flex border rounded">
+                  <Button
+                    variant={menuViewMode === "grid" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setMenuViewMode("grid")}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={menuViewMode === "list" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setMenuViewMode("list")}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
                 {pdfMenuData?.filePath && (
                   <Button size="sm" variant="outline" onClick={() => window.open(pdfMenuData.filePath, '_blank')}>
                     <FileText className="h-4 w-4 mr-1" />
@@ -1188,19 +1328,15 @@ export function RestaurantLayout({
                   const paginatedItems = filteredMenuItems.slice(safePage * ITEMS_PER_PAGE, (safePage + 1) * ITEMS_PER_PAGE);
                   return (
                     <>
-                      <div className="grid gap-4">
-                        {paginatedItems.map(item => (
+                      <div className={menuViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
+                        {menuViewMode === "grid" ? (
+                          paginatedItems.map(item => renderMenuGridCard(item))
+                        ) : (
+                        paginatedItems.map(item => (
                           <div 
                             key={item.id} 
                             className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-                            onClick={() => {
-                              setSelectedMenuItem(item);
-                              setShowMenuItemDetails(true);
-                              setSelectedMenuItemSize("");
-                              setSelectedModifiers([]);
-                              setSpecialRequests("");
-                              setPopupQuantity(1);
-                            }}
+                            onClick={() => openItemDetails(item)}
                           >
                             <div className="flex gap-4">
                               <img 
@@ -1321,7 +1457,8 @@ export function RestaurantLayout({
                               </div>
                             )}
                           </div>
-                        ))}
+                        ))
+                        )}
                       </div>
                       {totalPages > 1 && (
                         <div className="flex items-center justify-center gap-4 mt-6">
@@ -1355,21 +1492,19 @@ export function RestaurantLayout({
 
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
-                  <div className="grid gap-4">
-                    {filteredMenuItems
+                  <div className={menuViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
+                    {menuViewMode === "grid" ? (
+                      filteredMenuItems
+                        .filter(item => item.category === category)
+                        .map(item => renderMenuGridCard(item))
+                    ) : (
+                    filteredMenuItems
                       .filter(item => item.category === category)
                       .map(item => (
                         <div 
                           key={item.id} 
                           className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-                          onClick={() => {
-                            setSelectedMenuItem(item);
-                            setShowMenuItemDetails(true);
-                            setSelectedMenuItemSize("");
-                            setSelectedModifiers([]);
-                            setSpecialRequests("");
-                            setPopupQuantity(1);
-                          }}
+                          onClick={() => openItemDetails(item)}
                         >
                           <div className="flex gap-4">
                             <img 
@@ -1555,7 +1690,8 @@ export function RestaurantLayout({
                             </div>
                           )}
                         </div>
-                      ))}
+                      ))
+                    )}
                   </div>
                 </TabsContent>
               ))}

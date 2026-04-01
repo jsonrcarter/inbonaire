@@ -48,7 +48,9 @@ import {
   ExternalLink,
   Sparkles,
   Navigation,
-  Store
+  Store,
+  Grid3X3,
+  List
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -201,6 +203,7 @@ export function ServiceLayout({
   
   const [showServiceDetails, setShowServiceDetails] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
+  const [serviceViewMode, setServiceViewMode] = useState<"grid" | "list">("grid");
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
   const [showProductDetails, setShowProductDetails] = useState(false);
   const [serviceQuantity, setServiceQuantity] = useState(1);
@@ -846,12 +849,30 @@ export function ServiceLayout({
                 <CheckCircle className="h-5 w-5" />
                 <CardTitle>{t('businessProfile.servicesSection', 'Our Services')}</CardTitle>
               </div>
-              {isOwner && onAddListing && (
-                <Button size="sm" onClick={onAddListing} data-testid="add-service-btn">
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('businessProfile.addService', 'Add Service')}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                <div className="flex border rounded">
+                  <Button
+                    variant={serviceViewMode === "grid" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setServiceViewMode("grid")}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={serviceViewMode === "list" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setServiceViewMode("list")}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
+                {isOwner && onAddListing && (
+                  <Button size="sm" onClick={onAddListing} data-testid="add-service-btn">
+                    <Plus className="h-4 w-4 mr-1" />
+                    {t('businessProfile.addService', 'Add Service')}
+                  </Button>
+                )}
+              </div>
             </div>
             <CardDescription>
               {t('businessProfile.servicesDescription', 'Professional services tailored to your needs')}
@@ -875,7 +896,7 @@ export function ServiceLayout({
                 
                 {categories.map(category => (
                   <TabsContent key={category} value={category} className="mt-6">
-                    <div className="grid gap-4">
+                    <div className={serviceViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
                       {services
                         .filter(service => service.category === category)
                         .map(service => (
@@ -884,6 +905,7 @@ export function ServiceLayout({
                             service={service}
                             onBook={() => handleBookNow(service)}
                             onViewDetails={() => handleViewDetails(service)}
+                            viewMode={serviceViewMode}
                           />
                         ))}
                     </div>
@@ -891,13 +913,14 @@ export function ServiceLayout({
                 ))}
               </Tabs>
             ) : (
-              <div className="grid gap-4">
+              <div className={serviceViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
                 {services.map(service => (
                   <ServiceCard 
                     key={service.id}
                     service={service}
                     onBook={() => handleBookNow(service)}
                     onViewDetails={() => handleViewDetails(service)}
+                    viewMode={serviceViewMode}
                   />
                 ))}
               </div>
@@ -1596,10 +1619,68 @@ interface ServiceCardProps {
   service: ServiceItem;
   onBook: () => void;
   onViewDetails: () => void;
+  viewMode?: "grid" | "list";
 }
 
-function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
+function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: ServiceCardProps) {
   const { t } = useLanguage();
+
+  if (viewMode === "grid") {
+    return (
+      <div
+        className="service-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex flex-col"
+        onClick={onViewDetails}
+        data-testid={`service-card-${service.id}`}
+      >
+        <div className="aspect-[4/3] relative bg-muted">
+          {service.imageUrl ? (
+            <img
+              src={service.imageUrl}
+              alt={service.name}
+              className="w-full h-full object-cover"
+              loading="lazy"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Wrench className="h-10 w-10 text-muted-foreground/40" />
+            </div>
+          )}
+          {service.popular && (
+            <Badge variant="secondary" className="absolute top-2 left-2 text-xs">
+              {t('businessProfile.popular', 'Popular')}
+            </Badge>
+          )}
+        </div>
+        <div className="p-3 flex flex-col flex-1">
+          <h3 className="font-semibold text-sm mb-1 line-clamp-2">{service.name}</h3>
+          <p className="text-muted-foreground text-xs mb-2 line-clamp-2">{service.description}</p>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
+            <div className="flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              <span>{service.duration}</span>
+            </div>
+          </div>
+          <div className="mt-auto flex items-center justify-between">
+            <span className="font-bold text-lg">${service.price}</span>
+            <Button
+              size="sm"
+              className="h-8 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewDetails();
+              }}
+              data-testid={`service-add-cart-${service.id}`}
+            >
+              <ShoppingCart className="h-3 w-3 mr-1" />
+              {t('businessProfile.addToCart', 'Add to Cart')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div 
       className="service-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"

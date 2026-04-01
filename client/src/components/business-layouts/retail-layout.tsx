@@ -821,7 +821,7 @@ export function RetailLayout({
             </div>
 
             {viewMode === "grid" ? (
-              <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {paginatedProducts.map(product => (
                   <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
                     <div className="aspect-square relative">
