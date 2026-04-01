@@ -78,7 +78,7 @@ export function AppHeader({
 
   // Fetch unread messages count
   const fetchUnreadCount = useCallback(async () => {
-    if (!user || user.role === 'BUSINESS') return;
+    if (!user) return;
     try {
       const res = await fetch('/api/messages/unread-count');
       if (res.ok) {
@@ -92,7 +92,7 @@ export function AppHeader({
 
   // WebSocket listener for new messages
   useEffect(() => {
-    if (!user || user.role === 'BUSINESS') return;
+    if (!user) return;
     fetchUnreadCount();
     const unsubscribe = subscribe('NEW_MESSAGE', () => {
       fetchUnreadCount();
@@ -355,8 +355,8 @@ export function AppHeader({
             </Popover>
           )}
 
-          {/* Messages button - only show if authenticated AND not a business user */}
-          {user && user.role !== 'BUSINESS' && (
+          {/* Messages button - show for all authenticated users */}
+          {!!user && (
             <Button 
               variant="ghost" 
               size="sm"
