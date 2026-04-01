@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { parseContentViolationError } from "@/lib/content-moderation";
 import {
   Dialog,
   DialogContent,
@@ -91,8 +92,8 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
         queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
         break;
       case 'SHOP':
+        queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'products'] });
         queryClient.invalidateQueries({ queryKey: ['/api/businesses', String(businessId), 'products'] });
-        queryClient.invalidateQueries({ queryKey: ['/api/businesses', Number(businessId), 'products'] });
         queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/products`] });
         break;
       case 'SERVICE':
@@ -108,17 +109,25 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       const response = await apiRequest("POST", getEndpoint(), data);
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       invalidateAllRelatedCaches();
       toast({ title: "Listing created successfully!" });
+      if (data?.inventoryWarning) {
+        toast({
+          title: "Inventory not linked",
+          description: data.inventoryWarning,
+          variant: "destructive"
+        });
+      }
       resetForm();
       onClose();
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Failed to create listing", 
-        description: error.message || "Please try again",
-        variant: "destructive" 
+      const cv = parseContentViolationError(error);
+      toast({
+        title: cv.isContentViolation ? "Content not allowed" : "Failed to create listing",
+        description: cv.isContentViolation ? cv.message : (error.message || "Please try again"),
+        variant: "destructive"
       });
     }
   });
@@ -240,17 +249,18 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       toast({ title: "Name is required", variant: "destructive" });
       return;
     }
-    if (!formData.price || parseFloat(formData.price) <= 0) {
+    const primaryImage = formData.imageUrls.length > 0 ? formData.imageUrls[0] : null;
+    const priceStr = String(formData.price).trim();
+    if (!priceStr || isNaN(Number(priceStr)) || Number(priceStr) <= 0) {
       toast({ title: "Valid price is required", variant: "destructive" });
       return;
     }
 
-    const primaryImage = formData.imageUrls.length > 0 ? formData.imageUrls[0] : null;
     const payload: any = {
       businessId,
       name: formData.name.trim(),
       description: formData.description.trim(),
-      price: formData.price,
+      price: priceStr,
       category: formData.category || "General",
       imageUrl: primaryImage,
       imageUrls: formData.imageUrls,
@@ -276,11 +286,15 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       }
       if (formData.enableSizeOptions) {
         payload.enableSizeOptions = true;
-        payload.availableSizes = formData.sizeVariants.map(sv => ({
-          name: sv.name,
-          price: parseFloat(sv.price) || parseFloat(formData.price) || 0,
-          quantity: parseInt(sv.quantity) || 0
-        }));
+        payload.availableSizes = formData.sizeVariants.map(sv => {
+          const svPrice = parseFloat(sv.price);
+          const fallbackPrice = parseFloat(priceStr);
+          return {
+            name: sv.name,
+            price: isNaN(svPrice) ? (isNaN(fallbackPrice) ? 0 : fallbackPrice) : svPrice,
+            quantity: parseInt(sv.quantity) || 0
+          };
+        });
       }
     }
 

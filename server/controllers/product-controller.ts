@@ -161,6 +161,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     // Allow all business types to create products (beta)
     
     let inventoryItemId: number | undefined;
+    let inventoryWarning: string | undefined;
     
     // Auto-create linked inventory item if requested
     if (shouldCreateInventory) {
@@ -179,7 +180,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         logger.info(`Auto-created inventory item ID ${inventoryItemId} for product: ${productFields.name}`);
       } catch (invError) {
         logger.warn(`Failed to auto-create inventory item: ${invError}`);
-        // Continue without inventory item - product can still be created
+        inventoryWarning = 'Product saved, but inventory tracking could not be linked. You can add it manually from the Inventory section.';
       }
     }
     
@@ -194,7 +195,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     // Sync product creation via WebSocket
     syncManager.syncProductCreated(newProduct.businessId, newProduct);
     
-    res.status(201).json(newProduct);
+    res.status(201).json({ ...newProduct, ...(inventoryWarning ? { inventoryWarning } : {}) });
   } catch (error) {
     logger.error('Error creating product:', error);
     res.status(500).json({ error: 'Failed to create product' });
