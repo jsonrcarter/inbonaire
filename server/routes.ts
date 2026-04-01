@@ -6519,9 +6519,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
 
       let isHostBusiness = false;
-      if (!isSuperAdmin) {
-        const album = await storage.getEventAlbum(albumId);
-        if (album) {
+      let isAttendee = false;
+      const album = await storage.getEventAlbum(albumId);
+
+      if (album) {
+        if (!isSuperAdmin) {
           const event = await storage.getEvent(album.eventId);
           if (event?.businessId) {
             const business = await storage.getBusiness(event.businessId);
@@ -6530,10 +6532,27 @@ The image must be print-ready and commercially polished. Do not include any spel
             }
           }
         }
+
+        if (!isSuperAdmin && !isHostBusiness) {
+          const [attendeeRecord] = await db.select().from(eventAttendees)
+            .where(and(eq(eventAttendees.eventId, album.eventId), eq(eventAttendees.userId, req.user!.id), eq(eventAttendees.status, 'GOING')))
+            .limit(1);
+          if (attendeeRecord) {
+            isAttendee = true;
+          } else {
+            const [ticketRecord] = await db.select().from(tickets)
+              .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), eq(tickets.status, 'ACTIVE')))
+              .limit(1);
+            if (ticketRecord) {
+              isAttendee = true;
+            }
+          }
+        }
       }
 
+      const canUpload = isSuperAdmin || isHostBusiness || isAttendee;
       const maxPhotos = isSuperAdmin ? 999999 : isHostBusiness ? MAX_PHOTOS_HOST_BUSINESS : MAX_PHOTOS_PER_USER;
-      res.json({ count: result.count, max: maxPhotos, isHostBusiness });
+      res.json({ count: result.count, max: maxPhotos, isHostBusiness, isAttendee, canUpload });
     } catch (error) {
       logRouteError('Error fetching photo count', error, req);
       res.status(500).json({ message: "Failed to fetch photo count" });
@@ -6561,6 +6580,20 @@ The image must be print-ready and commercially polished. Do not include any spel
           const business = await storage.getBusiness(event.businessId);
           if (business && business.ownerId === req.user!.id) {
             isHostBusiness = true;
+          }
+        }
+      }
+
+      if (!isSuperAdmin && !isHostBusiness) {
+        const [attendeeRecord] = await db.select().from(eventAttendees)
+          .where(and(eq(eventAttendees.eventId, album.eventId), eq(eventAttendees.userId, req.user!.id), eq(eventAttendees.status, 'GOING')))
+          .limit(1);
+        if (!attendeeRecord) {
+          const [ticketRecord] = await db.select().from(tickets)
+            .where(and(eq(tickets.eventId, album.eventId), eq(tickets.userId, req.user!.id), eq(tickets.status, 'ACTIVE')))
+            .limit(1);
+          if (!ticketRecord) {
+            return res.status(403).json({ message: "Only event attendees and ticket holders can upload photos to this album" });
           }
         }
       }

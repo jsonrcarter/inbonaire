@@ -141,6 +141,7 @@ export function VibesAlbumGrid() {
 
       {selectedAlbum && (
         <VibesAlbumModal
+          key={`vibes-modal-${selectedAlbum.id}`}
           open={true}
           onOpenChange={(open) => !open && setSelectedAlbum(null)}
           albumId={selectedAlbum.id}

@@ -146,7 +146,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     enabled: open,
   });
 
-  const { data: photoCountData } = useQuery<{ count: number; max: number }>({
+  const { data: photoCountData } = useQuery<{ count: number; max: number; isHostBusiness?: boolean; isAttendee?: boolean; canUpload?: boolean }>({
     queryKey: ['/api/vibes', albumId, 'my-photo-count'],
     queryFn: async () => {
       const res = await fetch(`/api/vibes/${albumId}/my-photo-count`, { credentials: 'include' });
@@ -157,7 +157,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   });
 
   const isUnlimited = photoCountData ? photoCountData.max >= 999999 : false;
-  const isHostBusiness = photoCountData ? (photoCountData as any).isHostBusiness === true : false;
+  const isHostBusiness = photoCountData?.isHostBusiness === true;
+  const hasUploadPermission = photoCountData?.canUpload === true;
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -283,7 +284,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   };
 
   const remainingUploads = photoCountData ? (isUnlimited ? Infinity : photoCountData.max - photoCountData.count) : 3;
-  const canUpload = remainingUploads > 0;
+  const canUpload = hasUploadPermission && remainingUploads > 0;
 
   const likeMutation = useMutation({
     mutationFn: async (photoId: number) => {
@@ -486,11 +487,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                             <AvatarImage src={album.organizerImageUrl} alt={album.event.organizer} />
                           ) : null}
                           <AvatarFallback className="bg-orange-200 text-orange-800 text-2xl font-bold">
-                            {album.event.organizer.charAt(0).toUpperCase()}
+                            {(album.event.organizer || 'O').charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-base truncate">{album.event.organizer}</h3>
+                          <h3 className="font-semibold text-base truncate">{album.event.organizer || 'Organizer'}</h3>
                           <p className="text-xs text-muted-foreground mb-2">Event Organizer</p>
                           {album.event.businessId ? (
                             <Button
@@ -520,7 +521,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     <h3 className="text-lg font-semibold">
                       Photos ({album.photos.length})
                     </h3>
-                    {canUpload && (
+                    {canUpload ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -530,7 +531,9 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         <Camera className="h-4 w-4" />
                         Add Photo
                       </Button>
-                    )}
+                    ) : photoCountData && !hasUploadPermission ? (
+                      <span className="text-xs text-muted-foreground italic">Only event attendees can upload photos</span>
+                    ) : null}
                   </div>
 
                   {showUploadForm && (
