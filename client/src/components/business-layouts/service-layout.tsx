@@ -1734,7 +1734,6 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
             <span className="font-bold text-lg">${service.price}</span>
             <Button
               size="sm"
-              className="h-8 text-xs"
               onClick={(e) => {
                 e.stopPropagation();
                 onViewDetails();
@@ -1761,12 +1760,12 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
           <img
             src={service.imageUrl}
             alt={service.name}
-            className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
+            className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
           />
         )}
         <div className="flex-1 min-w-0 overflow-hidden">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-semibold text-sm truncate">{service.name}</h3>
+            <h3 className="font-semibold text-sm line-clamp-1">{service.name}</h3>
             {service.popular && (
               <Badge variant="secondary" className="text-xs flex-shrink-0">
                 {t('businessProfile.popular', 'Popular')}
@@ -1806,7 +1805,6 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
           <div className="text-base font-bold mb-2">${service.price}</div>
           <Button 
             size="sm"
-            className="h-8 text-xs"
             onClick={(e) => {
               e.stopPropagation();
               onViewDetails();

@@ -745,14 +745,14 @@ export function RestaurantLayout({
         <div className="mt-auto flex items-center justify-between pt-1">
           <span className="font-bold text-lg">${item.price}</span>
           {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-            <Button size="sm" disabled variant="outline" className="h-7 text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+            <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
             <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+              <Button size="sm" variant="outline" className="h-9 w-9 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
                 <Minus className="h-3 w-3" />
               </Button>
-              <span className="w-6 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+              <span className="w-6 text-center text-sm font-medium">{cart[item.id]?.quantity || 0}</span>
+              <Button size="sm" variant="outline" className="h-9 w-9 p-0"
                 onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                 disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
               >
@@ -760,7 +760,7 @@ export function RestaurantLayout({
               </Button>
             </div>
           ) : (
-            <Button size="sm" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
+            <Button size="sm" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
               {t('businessProfile.addToCart', 'Add')}
             </Button>
           )}
@@ -1423,7 +1423,7 @@ export function RestaurantLayout({
                               <img 
                                 src={item.image}
                                 alt={item.name}
-                                className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
+                                className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                                 loading="lazy"
                                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                               />
@@ -1431,7 +1431,7 @@ export function RestaurantLayout({
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-1 mb-1 flex-wrap">
-                                      <h3 className="font-semibold text-sm truncate">{item.name}</h3>
+                                      <h3 className="font-semibold text-sm line-clamp-1">{item.name}</h3>
                                       {(item.popular || item.isPopular) && (
                                         <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">{t('businessProfile.popular', 'Popular')}</Badge>
                                       )}
@@ -1465,17 +1465,17 @@ export function RestaurantLayout({
                                     )}
                                   </div>
                                   <div className="text-right flex-shrink-0 ml-2">
-                                    <span className="text-sm font-bold">${item.price}</span>
+                                    <span className="text-base font-bold">${item.price}</span>
                                     <div className="flex items-center gap-1 mt-1">
                                       {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-                                        <Button size="sm" disabled variant="outline" className="h-7 text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+                                        <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
                                       ) : cart[item.id]?.quantity ? (
                                         <div className="flex items-center gap-1">
-                                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+                                          <Button size="sm" variant="outline" className="h-9 w-9 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
                                             <Minus className="h-3 w-3" />
                                           </Button>
-                                          <span className="w-5 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
-                                          <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+                                          <span className="w-5 text-center text-sm font-medium">{cart[item.id]?.quantity || 0}</span>
+                                          <Button size="sm" variant="outline" className="h-9 w-9 p-0"
                                             onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                                             disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
                                           >
@@ -1483,7 +1483,7 @@ export function RestaurantLayout({
                                           </Button>
                                         </div>
                                       ) : (
-                                        <Button size="sm" className="h-7 text-xs" onClick={(e) => { 
+                                        <Button size="sm" onClick={(e) => { 
                                           e.stopPropagation(); 
                                           setSelectedMenuItem(item);
                                           setSelectedMenuItemSize("");
@@ -1591,7 +1591,7 @@ export function RestaurantLayout({
                             <img 
                               src={item.image}
                               alt={item.name}
-                              className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
+                              className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                               loading="lazy"
                               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                             />
@@ -1599,7 +1599,7 @@ export function RestaurantLayout({
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-1 mb-1 flex-wrap">
-                                    <h3 className="font-semibold text-sm truncate">{item.name}</h3>
+                                    <h3 className="font-semibold text-sm line-clamp-1">{item.name}</h3>
                                     {(item.popular || item.isPopular) && (
                                       <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">
                                         {t('businessProfile.popular', 'Popular')}
@@ -1660,10 +1660,10 @@ export function RestaurantLayout({
                                   )}
                                 </div>
                                 <div className="text-right flex-shrink-0 ml-2">
-                                  <span className="text-sm font-bold">${item.price}</span>
+                                  <span className="text-base font-bold">${item.price}</span>
                                   <div className="flex items-center gap-1 mt-1">
                                     {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-                                      <Button size="sm" disabled variant="outline" className="h-7 text-xs">
+                                      <Button size="sm" disabled variant="outline">
                                         {t('businessProfile.soldOut', 'Sold Out')}
                                       </Button>
                                     ) : cart[item.id]?.quantity ? (
@@ -1671,18 +1671,18 @@ export function RestaurantLayout({
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          className="h-7 w-7 p-0"
+                                          className="h-9 w-9 p-0"
                                           onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}
                                         >
                                           <Minus className="h-3 w-3" />
                                         </Button>
-                                        <span className="w-5 text-center text-xs font-medium">
+                                        <span className="w-5 text-center text-sm font-medium">
                                           {cart[item.id]?.quantity || 0}
                                         </span>
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          className="h-7 w-7 p-0"
+                                          className="h-9 w-9 p-0"
                                           onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                                           disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
                                         >
@@ -1692,7 +1692,6 @@ export function RestaurantLayout({
                                     ) : (
                                       <Button
                                         size="sm"
-                                        className="h-7 text-xs"
                                         onClick={(e) => { 
                                           e.stopPropagation(); 
                                           setSelectedMenuItem(item);

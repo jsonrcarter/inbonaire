@@ -920,7 +920,7 @@ export function RetailLayout({
                       )}
                       <Button
                         size="sm"
-                        className="w-full mt-2 h-7 text-[10px]"
+                        className="w-full mt-2"
                         disabled={!product.inStock}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -940,7 +940,7 @@ export function RetailLayout({
                   <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow overflow-hidden" onClick={() => handleProductClick(product)}>
                     <CardContent className="p-3">
                       <div className="flex gap-3">
-                        <div className="w-16 h-16 relative flex-shrink-0">
+                        <div className="w-20 h-20 relative flex-shrink-0">
                           <img 
                             src={getDisplayImage(product)}
                             alt={product.name}
@@ -957,7 +957,7 @@ export function RetailLayout({
                         <div className="flex-1 min-w-0 overflow-hidden">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-medium text-sm mb-0.5 truncate">{product.name}</h3>
+                              <h3 className="font-medium text-sm mb-0.5 line-clamp-1">{product.name}</h3>
                               <p className="text-xs text-muted-foreground mb-1 line-clamp-2">
                                 {product.description}
                               </p>
@@ -971,7 +971,7 @@ export function RetailLayout({
                                 </div>
                               )}
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
+                                <span className="font-bold text-base">${getDisplayPrice(product)}</span>
                                 {product.rating && (
                                   <div className="flex items-center gap-0.5">
                                     <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
