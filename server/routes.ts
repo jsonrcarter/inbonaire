@@ -8939,7 +8939,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, transactionId, oneTimeFee } = req.body;
+      const { title, description, thumbnail, photos, videoUrl, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, transactionId, oneTimeFee } = req.body;
       
       if (!title || !description || !listingType) {
         return res.status(400).json({ message: "Title, description, and listing type are required" });
@@ -8955,7 +8955,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       let targetBusinessId = businessId || 0;
 
-      const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 4) : [];
+      const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 7) : [];
 
       const listing = await storage.createTourListing({
         businessId: targetBusinessId,
@@ -8964,6 +8964,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         description,
         thumbnail: thumbnail || (cleanPhotos.length > 0 ? cleanPhotos[0] : null),
         photos: cleanPhotos.length > 0 ? cleanPhotos : null,
+        videoUrl: videoUrl || null,
         listingType,
         location: location || null,
         locationLat: locationLat || null,
@@ -9002,19 +9003,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
 
-      const { title, description, thumbnail, photos, listingType, isActive, isPaused, location, locationLat, locationLng, linkedBusinessId } = req.body;
+      const { title, description, thumbnail, photos, videoUrl, listingType, isActive, isPaused, location, locationLat, locationLng, linkedBusinessId } = req.body;
       
       const updateData: any = {};
       if (title !== undefined) updateData.title = title;
       if (description !== undefined) updateData.description = description;
       if (thumbnail !== undefined) updateData.thumbnail = thumbnail;
       if (photos !== undefined) {
-        const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 4) : [];
+        const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 7) : [];
         updateData.photos = cleanPhotos.length > 0 ? cleanPhotos : null;
         if (!thumbnail && cleanPhotos.length > 0) {
           updateData.thumbnail = cleanPhotos[0];
         }
       }
+      if (videoUrl !== undefined) updateData.videoUrl = videoUrl || null;
       if (listingType !== undefined) updateData.listingType = listingType;
       if (isActive !== undefined) updateData.isActive = isActive;
       if (isPaused !== undefined) updateData.isPaused = isPaused;

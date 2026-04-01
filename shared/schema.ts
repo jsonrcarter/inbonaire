@@ -3276,6 +3276,7 @@ export const tourListings = pgTable("tour_listings", {
   // Legacy/unused — Stripe field retained in DB schema to avoid migration risk
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   oneTimeFee: decimal("monthly_fee", { precision: 10, scale: 2 }).default('80.00'),
+  videoUrl: text("video_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

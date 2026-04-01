@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useUpload } from '@/hooks/use-upload';
-import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload, Video } from 'lucide-react';
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 const LISTING_TYPES = [
@@ -42,6 +42,7 @@ interface TourListing {
   description: string;
   thumbnail: string | null;
   photos: string[] | null;
+  videoUrl?: string | null;
   listingType: string;
   location: string | null;
   locationLat: string | null;
@@ -63,7 +64,7 @@ interface AddTourListingModalProps {
   editListing?: TourListing | null;
 }
 
-function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
+function PhotoUploader({ photos, onPhotosChange, maxPhotos = 7 }: {
   photos: string[];
   onPhotosChange: (photos: string[]) => void;
   maxPhotos?: number;
@@ -112,9 +113,9 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
         Photos (up to {maxPhotos})
       </Label>
       
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {photos.map((photo, index) => (
-          <div key={index} className="relative h-24 rounded-lg overflow-hidden bg-muted group">
+          <div key={index} className="relative h-20 rounded-lg overflow-hidden bg-muted group">
             <img 
               src={photo} 
               alt={`Photo ${index + 1}`}
@@ -137,7 +138,7 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
         ))}
         
         {photos.length < maxPhotos && (
-          <label className="h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors relative">
+          <label className="h-20 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors relative">
             {isUploading ? (
               <Loader2 className="h-5 w-5 text-primary animate-spin" />
             ) : (
@@ -161,6 +162,108 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
   );
 }
 
+function VideoUploader({ videoUrl, onVideoChange }: {
+  videoUrl: string | null;
+  onVideoChange: (url: string | null) => void;
+}) {
+  const { uploadFile, isUploading } = useUpload();
+  const { toast } = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    const objectUrl = URL.createObjectURL(file);
+    video.src = objectUrl;
+
+    const duration = await new Promise<number>((resolve) => {
+      video.onloadedmetadata = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(video.duration);
+      };
+      video.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(0);
+      };
+    });
+
+    if (duration > 90) {
+      toast({
+        title: "Video too long",
+        description: "Video must be 90 seconds or less.",
+        variant: "destructive"
+      });
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      const result = await uploadFile(file, 'video');
+      if (result?.uploadURL) {
+        onVideoChange(result.uploadURL);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+    e.target.value = '';
+  };
+
+  return (
+    <div className="space-y-2">
+      <Label>
+        <Video className="h-3 w-3 inline mr-1" />
+        Video (optional, max 90 seconds)
+      </Label>
+
+      {videoUrl ? (
+        <div className="relative rounded-lg overflow-hidden bg-muted border border-border">
+          <video
+            src={videoUrl}
+            controls
+            className="w-full max-h-40 object-contain"
+          />
+          <button
+            type="button"
+            onClick={() => onVideoChange(null)}
+            className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : (
+        <label className="h-20 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors relative">
+          {isUploading ? (
+            <>
+              <Loader2 className="h-5 w-5 text-primary animate-spin" />
+              <span className="text-xs text-muted-foreground mt-1">Uploading...</span>
+            </>
+          ) : (
+            <>
+              <Video className="h-5 w-5 text-muted-foreground mb-1" />
+              <span className="text-xs text-muted-foreground">Add Video (≤90s)</span>
+            </>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="video/*"
+            onChange={handleFileUpload}
+            className="hidden"
+            disabled={isUploading}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, editListing }: AddTourListingModalProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('create');
@@ -168,6 +271,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [listingType, setListingType] = useState('');
   const [location, setLocation] = useState('');
   const [linkedBusinessId, setLinkedBusinessId] = useState<string>('');
@@ -198,6 +302,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       setTitle(editListing.title);
       setDescription(editListing.description);
       setPhotos(editListing.photos || (editListing.thumbnail ? [editListing.thumbnail] : []));
+      setVideoUrl(editListing.videoUrl || null);
       setListingType(editListing.listingType);
       setLocation(editListing.location || '');
       setLinkedBusinessId(editListing.linkedBusinessId ? String(editListing.linkedBusinessId) : '');
@@ -237,6 +342,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       description: description.trim(),
       thumbnail: photos.length > 0 ? photos[0] : null,
       photos: photos.length > 0 ? photos : null,
+      videoUrl: videoUrl || null,
       listingType,
       location: location.trim() || null,
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
@@ -321,6 +427,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
     setTitle('');
     setDescription('');
     setPhotos([]);
+    setVideoUrl(null);
     setListingType('');
     setLocation('');
     setLinkedBusinessId('');
@@ -335,6 +442,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       description: description.trim(),
       thumbnail: photos.length > 0 ? photos[0] : null,
       photos: photos.length > 0 ? photos : null,
+      videoUrl: videoUrl || null,
       listingType,
       location: location.trim() || null,
       linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
@@ -479,7 +587,12 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       <PhotoUploader
         photos={photos}
         onPhotosChange={setPhotos}
-        maxPhotos={4}
+        maxPhotos={7}
+      />
+
+      <VideoUploader
+        videoUrl={videoUrl}
+        onVideoChange={setVideoUrl}
       />
     </div>
   );

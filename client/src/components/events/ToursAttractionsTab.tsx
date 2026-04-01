@@ -55,6 +55,7 @@ interface TourListing {
   description: string;
   thumbnail: string | null;
   photos: string[] | null;
+  videoUrl?: string | null;
   listingType: string;
   location: string | null;
   locationLat: string | null;

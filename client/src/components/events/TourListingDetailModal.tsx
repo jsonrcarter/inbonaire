@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,7 @@ import { useLocation } from 'wouter';
 import { 
   MapPin, Star, Navigation, ExternalLink, ChevronDown, 
   Compass, Waves, Trees, Building2, Camera, Mountain,
-  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon
+  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon, Video
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ interface TourListing {
   description: string;
   thumbnail: string | null;
   photos: string[] | null;
+  videoUrl?: string | null;
   listingType: string;
   location: string | null;
   locationLat: string | null;
@@ -75,6 +77,11 @@ interface TourListingDetailModalProps {
   listing: TourListing | null;
 }
 
+function isVideoUrl(url: string): boolean {
+  const lower = url.toLowerCase().split('?')[0];
+  return lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.ogg') || lower.endsWith('.mov') || lower.includes('/video/');
+}
+
 function PhotoGalleryViewer({ photos, initialIndex, open, onClose }: {
   photos: string[];
   initialIndex: number;
@@ -101,19 +108,23 @@ function PhotoGalleryViewer({ photos, initialIndex, open, onClose }: {
 
   if (!open || photos.length === 0) return null;
 
-  return (
+  const currentIsVideo = isVideoUrl(photos[currentIndex]);
+
+  const viewer = (
     <div 
-      className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center"
+      className="fixed inset-0 bg-black/95 flex items-center justify-center"
+      style={{ zIndex: 9999 }}
       onClick={onClose}
     >
       <button
         onClick={(e) => { e.stopPropagation(); onClose(); }}
-        className="absolute top-4 right-4 z-10 bg-white/10 hover:bg-white/20 rounded-full p-2 transition-colors"
+        className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 rounded-full p-2 transition-colors"
+        style={{ zIndex: 10000 }}
       >
         <X className="h-6 w-6 text-white" />
       </button>
 
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10">
+      <div className="absolute top-4 left-1/2 -translate-x-1/2" style={{ zIndex: 10000 }}>
         <span className="text-white/70 text-sm font-medium">
           {currentIndex + 1} / {photos.length}
         </span>
@@ -123,23 +134,37 @@ function PhotoGalleryViewer({ photos, initialIndex, open, onClose }: {
         {photos.length > 1 && (
           <button
             onClick={goPrev}
-            className="absolute left-2 sm:left-4 z-10 bg-white/10 hover:bg-white/20 rounded-full p-2 sm:p-3 transition-colors"
+            className="absolute left-2 sm:left-4 bg-white/10 hover:bg-white/20 rounded-full p-2 sm:p-3 transition-colors"
+            style={{ zIndex: 10000 }}
           >
             <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8 text-white" />
           </button>
         )}
 
-        <img
-          src={photos[currentIndex]}
-          alt={`Photo ${currentIndex + 1}`}
-          className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        />
+        {currentIsVideo ? (
+          <video
+            key={photos[currentIndex]}
+            src={photos[currentIndex]}
+            controls
+            autoPlay
+            playsInline
+            className="max-w-full max-h-[85vh] rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <img
+            src={photos[currentIndex]}
+            alt={`Photo ${currentIndex + 1}`}
+            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
 
         {photos.length > 1 && (
           <button
             onClick={goNext}
-            className="absolute right-2 sm:right-4 z-10 bg-white/10 hover:bg-white/20 rounded-full p-2 sm:p-3 transition-colors"
+            className="absolute right-2 sm:right-4 bg-white/10 hover:bg-white/20 rounded-full p-2 sm:p-3 transition-colors"
+            style={{ zIndex: 10000 }}
           >
             <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8 text-white" />
           </button>
@@ -147,25 +172,31 @@ function PhotoGalleryViewer({ photos, initialIndex, open, onClose }: {
       </div>
 
       {photos.length > 1 && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
-          {photos.map((photo, idx) => (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2" style={{ zIndex: 10000 }}>
+          {photos.map((item, idx) => (
             <button
               key={idx}
               onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }}
               className={cn(
-                "w-14 h-10 rounded-md overflow-hidden border-2 transition-all",
+                "w-14 h-10 rounded-md overflow-hidden border-2 transition-all flex items-center justify-center bg-black/40",
                 idx === currentIndex 
                   ? "border-white scale-110 shadow-lg" 
                   : "border-white/30 opacity-60 hover:opacity-100"
               )}
             >
-              <img src={photo} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              {isVideoUrl(item) ? (
+                <Video className="h-5 w-5 text-white" />
+              ) : (
+                <img src={item} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              )}
             </button>
           ))}
         </div>
       )}
     </div>
   );
+
+  return createPortal(viewer, document.body);
 }
 
 function StarRating({ rating, size = 'md', interactive = false, onRate }: { 
@@ -254,6 +285,13 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
   const [showGallery, setShowGallery] = useState(false);
   const [galleryStartIndex, setGalleryStartIndex] = useState(0);
 
+  useEffect(() => {
+    if (!open) {
+      setShowGallery(false);
+      setGalleryStartIndex(0);
+    }
+  }, [open, listing?.id]);
+
   const isAttraction = listing ? ATTRACTION_TYPES.includes(listing.listingType) : false;
   const isTour = !isAttraction;
   const isConsumer = user?.role === 'CUSTOMER' || (user?.role as string) === 'CONSUMER';
@@ -340,13 +378,30 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
           }}
         >
           <DialogTitle className="sr-only">{listing.title}</DialogTitle>
-          <div className="relative cursor-pointer group" onClick={() => handlePhotoClick(0)}>
+          <div
+            className={cn("relative group", allPhotos.length > 0 && !isVideoUrl(allPhotos[0]) && "cursor-pointer")}
+            onClick={() => {
+              if (allPhotos.length > 0 && !isVideoUrl(allPhotos[0])) handlePhotoClick(0);
+            }}
+          >
             {allPhotos.length > 0 ? (
-              <img 
-                src={allPhotos[0]} 
-                alt={listing.title}
-                className="w-full h-56 object-cover"
-              />
+              isVideoUrl(allPhotos[0]) ? (
+                <div className="w-full h-56 bg-black">
+                  <video
+                    src={allPhotos[0]}
+                    controls
+                    playsInline
+                    className="w-full h-full object-contain"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+              ) : (
+                <img 
+                  src={allPhotos[0]} 
+                  alt={listing.title}
+                  className="w-full h-56 object-cover"
+                />
+              )
             ) : listing.thumbnail ? (
               <img 
                 src={listing.thumbnail} 
@@ -359,12 +414,12 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
               </div>
             )}
             
-            {allPhotos.length > 0 && (
+            {allPhotos.length > 0 && !isVideoUrl(allPhotos[0]) && (
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                 <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 rounded-full px-3 py-1.5 flex items-center gap-1.5">
                   <ImageIcon className="h-4 w-4 text-white" />
                   <span className="text-white text-sm font-medium">
-                    {allPhotos.length > 1 ? `View ${allPhotos.length} photos` : 'View photo'}
+                    {allPhotos.length > 1 ? `View ${allPhotos.length} items` : 'View media'}
                   </span>
                 </div>
               </div>
@@ -380,7 +435,7 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
 
             {allPhotos.length > 1 && (
               <div className="absolute bottom-3 right-3 flex gap-1">
-                {allPhotos.slice(0, 4).map((_, idx) => (
+                {allPhotos.slice(0, 7).map((_, idx) => (
                   <div
                     key={idx}
                     className="w-2 h-2 rounded-full bg-white/80 shadow-sm"
@@ -391,14 +446,18 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
           </div>
 
           {allPhotos.length > 1 && (
-            <div className="flex gap-2 px-5 -mt-1">
-              {allPhotos.slice(1, 4).map((photo, idx) => (
+            <div className="flex gap-2 px-5 -mt-1 overflow-x-auto pb-1">
+              {allPhotos.slice(1, 7).map((item, idx) => (
                 <button
                   key={idx}
                   onClick={() => handlePhotoClick(idx + 1)}
-                  className="w-16 h-12 rounded-md overflow-hidden border border-border hover:border-primary transition-colors flex-shrink-0"
+                  className="w-16 h-12 rounded-md overflow-hidden border border-border hover:border-primary transition-colors flex-shrink-0 bg-muted flex items-center justify-center"
                 >
-                  <img src={photo} alt="" className="w-full h-full object-cover" />
+                  {isVideoUrl(item) ? (
+                    <Video className="h-5 w-5 text-muted-foreground" />
+                  ) : (
+                    <img src={item} alt="" className="w-full h-full object-cover" />
+                  )}
                 </button>
               ))}
             </div>
@@ -550,5 +609,8 @@ function getListingPhotos(listing: TourListing): string[] {
   if (photos.length === 0 && listing.thumbnail) {
     photos.push(listing.thumbnail);
   }
-  return photos.slice(0, 4);
+  if (listing.videoUrl && listing.videoUrl.trim()) {
+    photos.push(listing.videoUrl.trim());
+  }
+  return photos.slice(0, 8);
 }
