@@ -211,6 +211,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [overrideError, setOverrideError] = useState("");
   const [lastVerifiedPin, setLastVerifiedPin] = useState("");
 
+  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
+  const [showShiftSummary, setShowShiftSummary] = useState(false);
+  const [showPromoInput, setShowPromoInput] = useState(false);
+
   const {
     isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder,
     cacheProducts, cachedProducts, productCacheReady,
@@ -311,6 +315,10 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       const items = Array.isArray(data) ? data : [];
       return items.map((p: any) => ({
         ...p,
+        stock: Number(p.stock ?? p.stockQuantity ?? 0),
+        price: Number(p.price) || 0,
+        salePrice: p.salePrice != null ? Number(p.salePrice) : undefined,
+        sku: p.sku || '',
         ageRestricted: p.isAgeRestricted || p.ageRestricted || false,
         minimumAge: p.minimumAge || 18,
       }));
@@ -748,10 +756,6 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     MANAGER: 'bg-orange-100 text-orange-800',
     OWNER: 'bg-green-100 text-green-800',
   };
-
-  const [showShiftSummary, setShowShiftSummary] = useState(false);
-  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
-  const [showPromoInput, setShowPromoInput] = useState(false);
 
   const { data: shiftSummaryData } = useQuery<{ totalSales: number; totalOrders: number; totalReturns: number; totalRefunds: number }>({
     queryKey: ['/api/business', business?.id, 'shift-summary'],

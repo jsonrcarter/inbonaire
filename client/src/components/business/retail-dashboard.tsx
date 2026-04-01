@@ -82,6 +82,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Pencil } from "lucide-react";
 import { ShoppingCart, Receipt, ClipboardList, Store, Megaphone, FileDown, AlertTriangle } from "lucide-react";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -1128,7 +1129,9 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
         </TabsContent>
 
         <TabsContent value="pos">
-          <RetailPOS business={business} businessAccount={businessAccount} />
+          <SectionErrorBoundary fallbackTitle="POS error — try refreshing the page">
+            <RetailPOS business={business} businessAccount={businessAccount} />
+          </SectionErrorBoundary>
         </TabsContent>
 
         <TabsContent value="ads">

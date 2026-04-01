@@ -55,7 +55,7 @@ interface BusinessAccountData {
 
 export function useBusinessAccount() {
   const { user, isLoading: isAuthLoading } = useAuth();
-  const isBusinessUser = user?.role === "BUSINESS";
+  const isBusinessUser = user?.role === "BUSINESS" || user?.role === "ADMIN" || user?.role === "SUPERADMIN";
   
   const {
     data,
