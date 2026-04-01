@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -15,13 +14,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { 
-  X, 
-  Heart, 
-  Flag, 
-  Eye, 
-  Calendar, 
-  MapPin, 
+import {
+  X,
+  Heart,
+  Flag,
+  Eye,
+  Calendar,
+  MapPin,
   Star,
   ChevronLeft,
   ChevronRight,
@@ -30,12 +29,14 @@ import {
   ImageIcon,
   Users,
   Camera,
-  Upload
+  Upload,
+  AlertCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { parseContentViolationError } from "@/lib/content-moderation";
 
 interface VibesAlbumModalProps {
@@ -114,6 +115,7 @@ interface UploadFileEntry {
 
 export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: VibesAlbumModalProps) {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<UploadFileEntry[]>([]);
@@ -127,6 +129,15 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const [reportMessage, setReportMessage] = useState('');
 
   const touchStartXRef = useRef<number | null>(null);
+
+  // Reset state when modal closes
+  useEffect(() => {
+    if (!open) {
+      setSelectedPhotoIndex(null);
+      setShowUploadForm(false);
+      setReportDialogOpen(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (selectedPhotoIndex === null) return;
@@ -162,7 +173,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     };
   }, []);
 
-  const { data: album, isLoading } = useQuery<AlbumDetails>({
+  const { data: album, isLoading, isError } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
     queryFn: async () => {
       const res = await fetch(`/api/vibes/${albumId}`, { credentials: 'include' });
@@ -172,14 +183,16 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     enabled: open,
   });
 
-  const { data: photoCountData } = useQuery<{ count: number; max: number; isHostBusiness?: boolean; isAttendee?: boolean; canUpload?: boolean }>({
+  // Photo-count query: only run when user is logged in; treat 401 as null (no upload permission)
+  const { data: photoCountData } = useQuery<{ count: number; max: number; isHostBusiness?: boolean; isAttendee?: boolean; canUpload?: boolean } | null>({
     queryKey: ['/api/vibes', albumId, 'my-photo-count'],
     queryFn: async () => {
       const res = await fetch(`/api/vibes/${albumId}/my-photo-count`, { credentials: 'include' });
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      if (res.status === 401) return null;
+      if (!res.ok) return null;
       return res.json();
     },
-    enabled: open,
+    enabled: open && !!user,
   });
 
   const isUnlimited = photoCountData ? photoCountData.max >= 999999 : false;
@@ -298,12 +311,13 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       } else {
         toast({ title: "Upload failed", description: "No photos could be uploaded", variant: "destructive" });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       const cv = parseContentViolationError(error);
+      const msg = error instanceof Error ? error.message : 'Upload failed';
       setUploadFiles(prev => prev.map(f =>
-        f.status === 'uploading' ? { ...f, status: 'error' as const, error: cv.isContentViolation ? cv.message : (error.message || 'Upload failed') } : f
+        f.status === 'uploading' ? { ...f, status: 'error' as const, error: cv.isContentViolation ? cv.message : msg } : f
       ));
-      toast({ title: cv.isContentViolation ? "Content not allowed" : "Upload failed", description: cv.isContentViolation ? cv.message : error.message, variant: "destructive" });
+      toast({ title: cv.isContentViolation ? "Content not allowed" : "Upload failed", description: cv.isContentViolation ? cv.message : msg, variant: "destructive" });
     }
 
     setIsUploading(false);
@@ -401,11 +415,25 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     return null;
   };
 
+  const isAdminOrSuperAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+
+  const canDeletePhoto = (photo: Photo) => {
+    if (!user) return false;
+    return photo.userId === user.id || isAdminOrSuperAdmin;
+  };
+
   return (
     <>
-      <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0" data-testid="dialog-vibes-album" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      {/* Single dialog — photo viewer rendered as in-dialog overlay to avoid z-index conflicts */}
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent
+          className="max-w-5xl max-h-[90vh] overflow-y-auto p-0"
+          data-testid="dialog-vibes-album"
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+        >
           <DialogTitle className="sr-only">{eventTitle}</DialogTitle>
+
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
@@ -413,8 +441,171 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                 <p className="text-muted-foreground">Loading album...</p>
               </div>
             </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
+              <AlertCircle className="h-10 w-10 text-destructive/60" />
+              <p className="font-medium">Could not load album</p>
+              <p className="text-sm text-center px-4">The album may have been removed or is temporarily unavailable.</p>
+            </div>
           ) : album && album.event ? (
-            <div>
+            <div className="relative">
+              {/* ─── IN-DIALOG PHOTO VIEWER OVERLAY ─── */}
+              {selectedPhoto && (
+                <div
+                  className="absolute inset-0 z-50 bg-black/97 flex flex-col overflow-y-auto rounded-lg"
+                  data-testid="dialog-photo-viewer"
+                >
+                  {/* Close button */}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-3 right-3 z-10 text-white hover:bg-white/20"
+                    onClick={handleClosePhotoViewer}
+                    data-testid="button-close-photo-viewer"
+                  >
+                    <X className="h-6 w-6" />
+                  </Button>
+
+                  {/* Photo + nav arrows */}
+                  <div
+                    className="relative flex items-center justify-center p-4 pt-12 flex-1 min-h-[50vh] select-none"
+                    onTouchStart={handleTouchStart}
+                    onTouchEnd={handleTouchEnd}
+                  >
+                    {(() => {
+                      const fullSrc = getFullPhotoSrc(selectedPhoto);
+                      if (fullSrc) {
+                        return (
+                          <img
+                            src={fullSrc}
+                            alt={selectedPhoto.caption || 'Event photo'}
+                            className="max-w-full max-h-[62vh] object-contain rounded-lg"
+                          />
+                        );
+                      }
+                      const gradient = PHOTO_GRADIENTS[(selectedPhotoIndex ?? 0) % PHOTO_GRADIENTS.length];
+                      return (
+                        <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                          <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
+                            {selectedPhoto.caption || "Photo"}
+                          </span>
+                        </div>
+                      );
+                    })()}
+
+                    {album.photos.length > 1 && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
+                          onClick={handlePreviousPhoto}
+                          data-testid="button-previous-photo"
+                        >
+                          <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
+                          onClick={handleNextPhoto}
+                          data-testid="button-next-photo"
+                        >
+                          <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Caption, stats, actions */}
+                  <div className="px-4 sm:px-6 pb-6 pt-3 max-w-2xl mx-auto w-full">
+                    <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 space-y-3 border border-white/20">
+                      {selectedPhoto.caption && (
+                        <p className="text-white text-base sm:text-lg font-semibold text-center drop-shadow-sm">
+                          {selectedPhoto.caption}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-center gap-6 text-white text-sm font-medium">
+                        <div className="flex items-center gap-1.5">
+                          <Heart className="h-4 w-4 text-pink-400" />
+                          <span>{selectedPhoto.likeCount} likes</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Eye className="h-4 w-4 text-blue-400" />
+                          <span>{selectedPhoto.viewCount} views</span>
+                        </div>
+                        <div className="text-white/70 text-xs">
+                          {selectedPhotoIndex !== null && album?.photos &&
+                            `${selectedPhotoIndex + 1} of ${album.photos.length}`
+                          }
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
+                        {user && (
+                          <Button
+                            size="sm"
+                            onClick={() => likeMutation.mutate(selectedPhoto.id)}
+                            disabled={likeMutation.isPending}
+                            className="bg-pink-500 hover:bg-pink-600 text-white border-0 shadow-md"
+                            data-testid={`button-like-photo-${selectedPhoto.id}`}
+                          >
+                            <Heart className="h-4 w-4 mr-1.5" />
+                            Like
+                          </Button>
+                        )}
+                        {user && (
+                          <Button
+                            size="sm"
+                            onClick={() => openReportDialog(selectedPhoto.id)}
+                            className="bg-amber-500 hover:bg-amber-600 text-white border-0 shadow-md"
+                            data-testid={`button-flag-photo-${selectedPhoto.id}`}
+                          >
+                            <Flag className="h-4 w-4 mr-1.5" />
+                            Report
+                          </Button>
+                        )}
+                        {canDeletePhoto(selectedPhoto) && (
+                          <Button
+                            size="sm"
+                            onClick={() => deleteMutation.mutate(selectedPhoto.id)}
+                            disabled={deleteMutation.isPending}
+                            className="bg-red-600 hover:bg-red-700 text-white border-0 shadow-md"
+                            data-testid={`button-delete-photo-${selectedPhoto.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 mr-1.5" />
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+
+                      {selectedPhoto.uploader ? (
+                        <div className="flex items-center justify-center gap-2 pt-1">
+                          <Avatar className="h-6 w-6 border-2 border-white/50">
+                            {selectedPhoto.uploader.profilePhotoUrl && (
+                              <AvatarImage src={selectedPhoto.uploader.profilePhotoUrl} alt={selectedPhoto.uploader.username} />
+                            )}
+                            <AvatarFallback className="text-[10px] bg-white/30 text-white font-bold">
+                              {(selectedPhoto.uploader.fullName || selectedPhoto.uploader.username).charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-sm text-white font-medium">
+                            {selectedPhoto.uploader.fullName || selectedPhoto.uploader.username}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-white/60 text-center font-medium">
+                          Event Attendee
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ─── ALBUM CONTENT ─── */}
+
               {/* EVENT BANNER */}
               <div className={`relative w-full aspect-[21/9] md:aspect-[3/1] bg-gradient-to-br ${album.bannerGradient || 'from-orange-400 via-rose-400 to-pink-500'} overflow-hidden`}>
                 {album.coverPhotoUrl ? (
@@ -430,9 +621,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         {album.event.title}
                       </h1>
                     </div>
-                    <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
-                      {album.event.category}
-                    </Badge>
+                    {album.event.category && (
+                      <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
+                        {album.event.category}
+                      </Badge>
+                    )}
                   </>
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center">
@@ -442,9 +635,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         {album.event.title}
                       </h1>
                     </div>
-                    <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
-                      {album.event.category}
-                    </Badge>
+                    {album.event.category && (
+                      <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
+                        {album.event.category}
+                      </Badge>
+                    )}
                   </div>
                 )}
               </div>
@@ -460,16 +655,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         <Calendar className="h-4 w-4 text-orange-500" />
                         <span>{format(new Date(album.event.startDate), 'EEEE, MMMM d, yyyy')}</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-orange-500" />
-                        <span>{album.event.location}</span>
-                      </div>
+                      {album.event.location && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-orange-500" />
+                          <span>{album.event.location}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                         <Users className="h-4 w-4 text-orange-500" />
                         <span>{album.ratingCount || 0} attendees rated this event</span>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-2 mb-4">
                       <div className="flex items-center">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -570,7 +767,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                           {isUnlimited ? 'Unlimited uploads' : isHostBusiness ? `Host: ${remainingUploads} of ${photoCountData?.max || 20} remaining` : `${remainingUploads} of ${photoCountData?.max || 3} uploads remaining`}
                         </Badge>
                       </div>
-                      
+
                       {uploadFiles.length > 0 && (
                         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                           {uploadFiles.map((entry, idx) => (
@@ -654,6 +851,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     <div className="text-center py-12 text-muted-foreground border border-dashed rounded-lg">
                       <ImageIcon className="h-10 w-10 mx-auto mb-2 opacity-40" />
                       <p>No photos uploaded yet</p>
+                      {!user && <p className="text-xs mt-1">Log in and attend the event to share your photos</p>}
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -680,7 +878,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                                 </span>
                               </div>
                             )}
-                            
+
                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex flex-col justify-end p-2">
                               <div className="opacity-0 group-hover:opacity-100 transition-opacity space-y-1">
                                 {photo.uploader && (
@@ -710,231 +908,56 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
             </div>
           ) : (
             <div className="text-center py-12 text-muted-foreground">
-              <p>Album not found</p>
+              <ImageIcon className="h-10 w-10 mx-auto mb-2 opacity-40" />
+              <p className="font-medium">Album not found</p>
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* FULL SCREEN PHOTO VIEWER */}
-      {selectedPhoto && (
-        <Dialog open={true} onOpenChange={handleClosePhotoViewer}>
-          <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 bg-black/95 overflow-y-auto" data-testid="dialog-photo-viewer">
-            <DialogTitle className="sr-only">Photo Viewer</DialogTitle>
-            <div className="relative flex flex-col min-h-[60vh]">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-4 right-4 z-50 text-white hover:bg-white/20"
-                onClick={handleClosePhotoViewer}
-                data-testid="button-close-photo-viewer"
-              >
-                <X className="h-6 w-6" />
-              </Button>
-
-              {/* Photo Display Area */}
-              <div
-                className="relative flex items-center justify-center p-4 pt-12 min-h-[50vh] md:min-h-[60vh] select-none"
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
-              >
-                {(() => {
-                  const fullSrc = getFullPhotoSrc(selectedPhoto);
-                  if (fullSrc) {
-                    return (
-                      <img
-                        src={fullSrc}
-                        alt={selectedPhoto.caption || 'Event photo'}
-                        className="max-w-full max-h-[65vh] object-contain rounded-lg"
-                      />
-                    );
-                  }
-                  const gradient = PHOTO_GRADIENTS[(selectedPhotoIndex ?? 0) % PHOTO_GRADIENTS.length];
-                  return (
-                    <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-                      <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
-                        {selectedPhoto.caption || "Photo"}
-                      </span>
-                    </div>
-                  );
-                })()}
-
-                {/* Navigation Arrows */}
-                {album && album.photos.length > 1 && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
-                      onClick={handlePreviousPhoto}
-                      data-testid="button-previous-photo"
-                    >
-                      <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
-                      onClick={handleNextPhoto}
-                      data-testid="button-next-photo"
-                    >
-                      <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
-                    </Button>
-                  </>
-                )}
+      {/* ─── REPORT DIALOG ─── */}
+      {reportDialogOpen && (
+        <Dialog open={reportDialogOpen} onOpenChange={(v) => !v && setReportDialogOpen(false)}>
+          <DialogContent className="max-w-sm" data-testid="dialog-report-photo">
+            <DialogTitle>Report Photo</DialogTitle>
+            <div className="space-y-4">
+              <div>
+                <Label>Reason</Label>
+                <Select value={reportReason} onValueChange={setReportReason}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a reason" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REPORT_REASONS.map(r => (
+                      <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-
-              {/* Caption and Info */}
-              <div className="px-4 sm:px-6 pb-6 pt-3 max-w-2xl mx-auto w-full">
-                <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 space-y-3 border border-white/20">
-                  {selectedPhoto.caption && (
-                    <p className="text-white text-base sm:text-lg font-semibold text-center drop-shadow-sm">
-                      {selectedPhoto.caption}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-center gap-6 text-white text-sm font-medium">
-                    <div className="flex items-center gap-1.5">
-                      <Heart className="h-4 w-4 text-pink-400" />
-                      <span>{selectedPhoto.likeCount} likes</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Eye className="h-4 w-4 text-blue-400" />
-                      <span>{selectedPhoto.viewCount} views</span>
-                    </div>
-                    <div className="text-white/70 text-xs">
-                      {selectedPhotoIndex !== null && album?.photos && 
-                        `${selectedPhotoIndex + 1} of ${album.photos.length}`
-                      }
-                    </div>
-                  </div>
-
-                  {selectedPhoto.id >= 0 && (
-                    <div className="flex items-center justify-center gap-3 pt-1">
-                      <Button
-                        size="sm"
-                        onClick={() => likeMutation.mutate(selectedPhoto.id)}
-                        disabled={likeMutation.isPending}
-                        className="bg-pink-500 hover:bg-pink-600 text-white border-0 shadow-md"
-                        data-testid={`button-like-photo-${selectedPhoto.id}`}
-                      >
-                        <Heart className="h-4 w-4 mr-1.5" />
-                        Like
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => openReportDialog(selectedPhoto.id)}
-                        className="bg-amber-500 hover:bg-amber-600 text-white border-0 shadow-md"
-                        data-testid={`button-flag-photo-${selectedPhoto.id}`}
-                      >
-                        <Flag className="h-4 w-4 mr-1.5" />
-                        Report
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => deleteMutation.mutate(selectedPhoto.id)}
-                        disabled={deleteMutation.isPending}
-                        className="bg-red-600 hover:bg-red-700 text-white border-0 shadow-md"
-                        data-testid={`button-delete-photo-${selectedPhoto.id}`}
-                      >
-                        <Trash2 className="h-4 w-4 mr-1.5" />
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-
-                  {selectedPhoto.uploader ? (
-                    <div className="flex items-center justify-center gap-2 pt-1">
-                      <Avatar className="h-6 w-6 border-2 border-white/50">
-                        {selectedPhoto.uploader.profilePhotoUrl && (
-                          <AvatarImage src={selectedPhoto.uploader.profilePhotoUrl} alt={selectedPhoto.uploader.username} />
-                        )}
-                        <AvatarFallback className="text-[10px] bg-white/30 text-white font-bold">
-                          {(selectedPhoto.uploader.fullName || selectedPhoto.uploader.username).charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm text-white font-medium">
-                        {selectedPhoto.uploader.fullName || selectedPhoto.uploader.username}
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-white/60 text-center font-medium">
-                      Event Attendee
-                    </p>
-                  )}
+              {reportReason === 'OTHER' && (
+                <div>
+                  <Label>Details</Label>
+                  <Input
+                    placeholder="Please describe the issue"
+                    value={reportMessage}
+                    onChange={(e) => setReportMessage(e.target.value)}
+                    maxLength={200}
+                  />
                 </div>
+              )}
+              <div className="flex gap-2 justify-end">
+                <Button variant="ghost" onClick={() => setReportDialogOpen(false)}>Cancel</Button>
+                <Button
+                  onClick={handleSubmitReport}
+                  disabled={!reportReason || (reportReason === 'OTHER' && !reportMessage.trim()) || flagMutation.isPending}
+                >
+                  {flagMutation.isPending ? 'Submitting...' : 'Submit Report'}
+                </Button>
               </div>
             </div>
           </DialogContent>
         </Dialog>
       )}
-
-      {/* REPORT DIALOG */}
-      <Dialog open={reportDialogOpen} onOpenChange={(open) => { if (!open) { setReportDialogOpen(false); setReportReason(''); setReportMessage(''); } }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Flag className="h-5 w-5 text-amber-500" />
-              Report Photo
-            </DialogTitle>
-            <DialogDescription>
-              Help us keep inBonaire safe. Tell us why this photo should be reviewed.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="report-reason">Reason</Label>
-              <Select value={reportReason} onValueChange={setReportReason}>
-                <SelectTrigger id="report-reason">
-                  <SelectValue placeholder="Select a reason…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {REPORT_REASONS.map((r) => (
-                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="report-message">
-                Additional details
-                {reportReason === 'OTHER' && <span className="text-destructive ml-1">*</span>}
-              </Label>
-              <Textarea
-                id="report-message"
-                placeholder="Describe the issue…"
-                value={reportMessage}
-                onChange={(e) => setReportMessage(e.target.value)}
-                rows={3}
-                maxLength={300}
-              />
-              <p className="text-xs text-muted-foreground text-right">{reportMessage.length}/300</p>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => { setReportDialogOpen(false); setReportReason(''); setReportMessage(''); }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSubmitReport}
-              disabled={
-                !reportReason ||
-                (reportReason === 'OTHER' && !reportMessage.trim()) ||
-                flagMutation.isPending
-              }
-              className="bg-amber-500 hover:bg-amber-600 text-white"
-            >
-              {flagMutation.isPending ? 'Submitting…' : 'Submit Report'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

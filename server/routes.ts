@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems } from "../shared/schema";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from './cloud-storage';
@@ -6520,6 +6520,32 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const event = await storage.getEvent(album.eventId);
       
+      // Compute average rating and count from eventRatings
+      let averageRating = 0;
+      let ratingCount = 0;
+      let organizerImageUrl: string | null = null;
+      try {
+        const [ratingRow] = await db
+          .select({
+            avg: sql<number>`coalesce(avg(${eventRatings.rating}), 0)`,
+            cnt: sql<number>`count(*)`
+          })
+          .from(eventRatings)
+          .where(eq(eventRatings.eventId, album.eventId));
+        if (ratingRow) {
+          averageRating = Number(ratingRow.avg) || 0;
+          ratingCount = Number(ratingRow.cnt) || 0;
+        }
+      } catch { /* non-fatal */ }
+
+      // Fetch organizer business logo
+      if (event?.businessId) {
+        try {
+          const business = await storage.getBusiness(event.businessId);
+          organizerImageUrl = business?.logoUrl || business?.imageUrl || null;
+        } catch { /* non-fatal */ }
+      }
+
       const photos = await storage.listEventPhotos(albumId);
       
       const photosWithUploader = await Promise.all(
@@ -6544,7 +6570,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json({
         ...album,
         event: event || null,
-        photos: photosWithUploader
+        photos: photosWithUploader,
+        averageRating,
+        ratingCount,
+        organizerImageUrl,
       });
     } catch (error) {
       logRouteError('Error fetching Vibes album', error, req);
