@@ -1193,9 +1193,9 @@ export function RestaurantLayout({
             <div className="flex gap-4">
               {/* Chef Photo (4x6 ratio - left side) */}
               <div className="w-24 h-36 flex-shrink-0">
-                {business?.managerPhotoUrl ? (
+                {business?.chefPhotoUrl ? (
                   <img 
-                    src={business.managerPhotoUrl}
+                    src={business.chefPhotoUrl}
                     alt="Head Chef"
                     className="w-full h-full object-cover rounded-lg"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
@@ -1209,9 +1209,9 @@ export function RestaurantLayout({
 
               {/* Chef Bio (6x4 ratio - right side) */}
               <div className="flex-1">
-                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
+                <h4 className="font-semibold mb-2">{business?.chefName || 'Head Chef'}</h4>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
+                  {business?.chefBio || 'Our head chef brings passion and expertise to every dish.'}
                 </p>
               </div>
             </div>
