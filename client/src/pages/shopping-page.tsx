@@ -144,8 +144,8 @@ export default function ShoppingPage() {
       }
       
       // Price range filter
-      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : 35);
-      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
+      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : 0);
+      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : shop.priceRange === 'HIGH' ? 75 : 0);
       
       // Budget filter - also check individual product prices if possible
       if (budgetFilterActive) {
@@ -181,12 +181,12 @@ export default function ShoppingPage() {
       result = [...result].sort((a: any, b: any) => {
         switch (productFilters.sortBy) {
           case "price-low":
-            const aMinPrice = a.priceRangeMin ?? (a.priceRange === 'LOW' ? 5 : a.priceRange === 'MEDIUM' ? 15 : 35);
-            const bMinPrice = b.priceRangeMin ?? (b.priceRange === 'LOW' ? 5 : b.priceRange === 'MEDIUM' ? 15 : 35);
+            const aMinPrice = a.priceRangeMin ?? (a.priceRange === 'LOW' ? 5 : a.priceRange === 'MEDIUM' ? 15 : a.priceRange === 'HIGH' ? 35 : 0);
+            const bMinPrice = b.priceRangeMin ?? (b.priceRange === 'LOW' ? 5 : b.priceRange === 'MEDIUM' ? 15 : b.priceRange === 'HIGH' ? 35 : 0);
             return aMinPrice - bMinPrice;
           case "price-high":
-            const aMaxPrice = a.priceRangeMax ?? (a.priceRange === 'LOW' ? 15 : a.priceRange === 'MEDIUM' ? 35 : 75);
-            const bMaxPrice = b.priceRangeMax ?? (b.priceRange === 'LOW' ? 15 : b.priceRange === 'MEDIUM' ? 35 : 75);
+            const aMaxPrice = a.priceRangeMax ?? (a.priceRange === 'LOW' ? 15 : a.priceRange === 'MEDIUM' ? 35 : a.priceRange === 'HIGH' ? 75 : 0);
+            const bMaxPrice = b.priceRangeMax ?? (b.priceRange === 'LOW' ? 15 : b.priceRange === 'MEDIUM' ? 35 : b.priceRange === 'HIGH' ? 75 : 0);
             return bMaxPrice - aMaxPrice;
           case "rating":
             return (b.avgRating ?? 0) - (a.avgRating ?? 0);

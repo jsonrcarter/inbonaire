@@ -199,8 +199,10 @@ export default function ServicesPage() {
       }
 
       if (budgetFilterActive) {
-        const price = parseFloat(String(rental.price || rental.startingPrice || rental.priceRangeMin || '0').replace(/[^0-9.]/g, ''));
-        if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
+        if (rental.dailyRate != null) {
+          const price = parseFloat(String(rental.dailyRate).replace(/[^0-9.]/g, ''));
+          if (Number.isFinite(price) && price > budgetLimit) return false;
+        }
       }
 
       const vehicleCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'VEHICLES'];
@@ -370,8 +372,10 @@ export default function ServicesPage() {
         }
         
         if (budgetFilterActive) {
-          const price = parseFloat(String(service.price || service.startingPrice || '0').replace(/[^0-9.]/g, ''));
-          if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
+          if (service.priceRangeMin != null) {
+            const price = parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, ''));
+            if (Number.isFinite(price) && price > budgetLimit) return false;
+          }
         }
       } else if (activeTab === 'SPECIALISTS') {
         const specialistMainCategories = ['SPECIALISTS', 'TECHNICIANS'];
@@ -393,8 +397,10 @@ export default function ServicesPage() {
         }
         
         if (budgetFilterActive) {
-          const price = parseFloat(String(service.price || service.startingPrice || '0').replace(/[^0-9.]/g, ''));
-          if (!Number.isFinite(price) || price <= 0 || price > budgetLimit) return false;
+          if (service.priceRangeMin != null) {
+            const price = parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, ''));
+            if (Number.isFinite(price) && price > budgetLimit) return false;
+          }
         }
       }
       if (activeTab === 'RENTAL') {
