@@ -210,11 +210,17 @@ export function ReviewDetailPopup({
                         className="relative aspect-square rounded-lg overflow-hidden bg-muted hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring"
                         onClick={() => setSelectedMediaIndex(idx)}
                       >
-                        <img 
-                          src={m.thumbnailUrl || m.mediaUrl} 
-                          alt="" 
-                          className="h-full w-full object-cover"
-                        />
+                        {m.mediaType === 'VIDEO' ? (
+                          <div className="h-full w-full bg-gray-900 flex items-center justify-center">
+                            <Video className="h-8 w-8 text-white/60" />
+                          </div>
+                        ) : (
+                          <img 
+                            src={m.thumbnailUrl || m.mediaUrl} 
+                            alt="" 
+                            className="h-full w-full object-cover"
+                          />
+                        )}
                         {m.mediaType === 'VIDEO' && (
                           <>
                             <div className="absolute inset-0 flex items-center justify-center bg-black/40">

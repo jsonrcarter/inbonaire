@@ -110,7 +110,7 @@ app.use(express.json({
 app.use(express.urlencoded({ extended: false }));
 app.use(sanitizeMiddleware);
 app.use(fileUpload({
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: { fileSize: 200 * 1024 * 1024 },
   createParentPath: true
 }));
 

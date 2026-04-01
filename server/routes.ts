@@ -14708,17 +14708,26 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const file = (req.files as any).file;
-      
-      // Validate file type
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+      // Validate file type — review-media accepts both images and videos
+      const isReviewMedia = type === 'review-media';
+      const isVideoFile = file.mimetype.startsWith('video/');
+      const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      const allowedVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/ogg', 'video/avi', 'video/3gpp', 'video/x-msvideo', 'video/x-matroska'];
+      const allowedTypes = isReviewMedia ? [...allowedImageTypes, ...allowedVideoTypes] : allowedImageTypes;
+
       if (!allowedTypes.includes(file.mimetype)) {
-        return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
+        const typeDesc = isReviewMedia
+          ? 'JPEG, PNG, WebP images or MP4, MOV, WebM videos'
+          : 'JPEG, PNG, GIF, and WebP images';
+        return res.status(400).json({ message: `Invalid file type. Allowed: ${typeDesc}.` });
       }
-      
-      // Validate file size (max 10MB)
-      const maxSize = 10 * 1024 * 1024;
+
+      // Size limit: videos up to 100MB, images up to 10MB
+      const maxSize = (isReviewMedia && isVideoFile) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+      const maxSizeLabel = (isReviewMedia && isVideoFile) ? '100MB' : '10MB';
       if (file.size > maxSize) {
-        return res.status(400).json({ message: "File too large. Maximum size is 10MB." });
+        return res.status(400).json({ message: `File too large. Maximum size is ${maxSizeLabel}.` });
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -14774,6 +14783,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json({ 
         success: true, 
         url,
+        isVideo: isVideoFile,
         type,
         businessId: businessId || null,
         itemId: itemId || null

@@ -83,6 +83,16 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
   });
   const reportedReviewIds = new Set(reportedData?.reportedIds || []);
 
+  const getVideoDuration = (file: File): Promise<number> =>
+    new Promise((resolve) => {
+      const video = document.createElement('video');
+      const url = URL.createObjectURL(file);
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(Math.round(video.duration)); };
+      video.onerror = () => { URL.revokeObjectURL(url); resolve(0); };
+      video.src = url;
+    });
+
   const createReviewMutation = useMutation({
     mutationFn: async (data: { rating: number; comment: string; media?: File[] }) => {
       const reviewRes = await apiRequest('POST', '/api/reviews', {
@@ -95,32 +105,58 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       if (data.media && data.media.length > 0 && review.id) {
         const isVideo = data.media[0].type.startsWith('video/');
         const mediaType = isVideo ? 'VIDEO' : 'PHOTO';
-        
-        for (const file of data.media) {
+
+        if (isVideo) {
+          const durationSeconds = await getVideoDuration(data.media[0]);
+          if (durationSeconds > 80) {
+            throw new Error('Video is too long. Maximum duration is 1 minute 20 seconds (80 seconds).');
+          }
+
           const formData = new FormData();
-          formData.append('file', file);
-          
+          formData.append('file', data.media[0]);
           const uploadRes = await fetch('/api/upload/review-media', {
             method: 'POST',
             body: formData,
             credentials: 'include'
           });
-          
           if (!uploadRes.ok) {
-            throw new Error('Failed to upload media file');
+            const err = await uploadRes.json().catch(() => ({ message: 'Failed to upload video' }));
+            throw new Error(err.message || 'Failed to upload video');
           }
-          
           const uploadData = await uploadRes.json();
-          
           const mediaRes = await apiRequest('POST', `/api/reviews/${review.id}/media`, {
-            mediaType,
+            mediaType: 'VIDEO',
             mediaUrl: uploadData.url,
-            thumbnailUrl: uploadData.url
+            thumbnailUrl: uploadData.url,
+            durationSeconds
           });
-          
           if (!mediaRes.ok) {
-            const error = await mediaRes.json().catch(() => ({ message: 'Failed to attach media to review' }));
-            throw new Error(error.message || 'Failed to attach media to review');
+            const error = await mediaRes.json().catch(() => ({ message: 'Failed to attach video to review' }));
+            throw new Error(error.message || 'Failed to attach video to review');
+          }
+        } else {
+          for (const file of data.media) {
+            const formData = new FormData();
+            formData.append('file', file);
+            const uploadRes = await fetch('/api/upload/review-media', {
+              method: 'POST',
+              body: formData,
+              credentials: 'include'
+            });
+            if (!uploadRes.ok) {
+              const err = await uploadRes.json().catch(() => ({ message: 'Failed to upload photo' }));
+              throw new Error(err.message || 'Failed to upload photo');
+            }
+            const uploadData = await uploadRes.json();
+            const mediaRes = await apiRequest('POST', `/api/reviews/${review.id}/media`, {
+              mediaType: 'PHOTO',
+              mediaUrl: uploadData.url,
+              thumbnailUrl: uploadData.url
+            });
+            if (!mediaRes.ok) {
+              const error = await mediaRes.json().catch(() => ({ message: 'Failed to attach photo to review' }));
+              throw new Error(error.message || 'Failed to attach photo to review');
+            }
           }
         }
       }

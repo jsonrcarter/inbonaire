@@ -165,14 +165,22 @@ export function ReviewCard({ review, onClick, showReplyButton, onReply, isReport
                       key={m.id || idx} 
                       className="relative h-16 w-16 flex-shrink-0 rounded-md overflow-hidden bg-muted"
                     >
-                      <img 
-                        src={m.thumbnailUrl || m.mediaUrl} 
-                        alt="" 
-                        className="h-full w-full object-cover"
-                      />
+                      {m.mediaType === 'VIDEO' ? (
+                        <div className="h-full w-full bg-gray-900 flex items-center justify-center">
+                          <Video className="h-6 w-6 text-white/80" />
+                        </div>
+                      ) : (
+                        <img 
+                          src={m.thumbnailUrl || m.mediaUrl} 
+                          alt="" 
+                          className="h-full w-full object-cover"
+                        />
+                      )}
                       {m.mediaType === 'VIDEO' && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                          <Video className="h-5 w-5 text-white" />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="h-7 w-7 rounded-full bg-white/90 flex items-center justify-center">
+                            <Video className="h-3.5 w-3.5 text-black" />
+                          </div>
                         </div>
                       )}
                     </div>
