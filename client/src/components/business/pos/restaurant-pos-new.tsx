@@ -1300,6 +1300,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         <div className="lg:col-span-2 space-y-4">
           {/* Order Type Selection */}
           <div className="bg-card border rounded-lg p-4">
+            {(!business?.hasTableReservation && !business?.pickupEnabled && !business?.takeoutAvailable) && (
+              <p className="text-xs text-amber-600 mb-3">
+                No order types are enabled in settings — showing all options as fallback. Enable Dine-In or Pickup in Order & Service Options to restrict this.
+              </p>
+            )}
             <div className="flex gap-6">
               {availablePosOrderTypes.map((type) => (
                 <label key={type} className="flex items-center gap-2 cursor-pointer">
