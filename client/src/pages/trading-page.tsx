@@ -236,6 +236,28 @@ function HandoffStatus({ item, userId, onConfirm, onCancel, confirmPending, canc
   );
 }
 
+function VideoPlayer({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="rounded-lg bg-muted aspect-video flex flex-col items-center justify-center gap-2 text-muted-foreground">
+        <Video className="w-10 h-10 opacity-40" />
+        <span className="text-sm">Video unavailable</span>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-lg overflow-hidden bg-black aspect-video">
+      <video
+        src={src}
+        controls
+        className="w-full h-full object-contain"
+        onError={() => setFailed(true)}
+      />
+    </div>
+  );
+}
+
 function ListingDetailDialog({
   item,
   open,
@@ -299,29 +321,37 @@ function ListingDetailDialog({
 
         {item.videoUrl ? (
           <div className="space-y-2">
-            <div className="rounded-lg overflow-hidden bg-black aspect-video">
-              <video
-                src={item.videoUrl}
-                controls
-                className="w-full h-full object-contain"
-                onError={(e) => { (e.currentTarget as HTMLVideoElement).style.display = 'none'; }}
-              />
-            </div>
+            <VideoPlayer src={item.videoUrl} />
             {images.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {images.map((img, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setImageIndex(i)}
-                    className={cn(
-                      "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
-                      i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
-                    )}
-                  >
-                    <img src={img} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="aspect-video bg-muted rounded-lg overflow-hidden relative">
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Package className="w-12 h-12 text-muted-foreground/30" />
+                  </div>
+                  <img
+                    src={images[imageIndex]}
+                    alt={item.title}
+                    className="relative w-full h-full object-contain"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                  />
+                </div>
+                {images.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {images.map((img, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setImageIndex(i)}
+                        className={cn(
+                          "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
+                          i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
+                        )}
+                      >
+                        <img src={img} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : images.length > 0 ? (
@@ -580,7 +610,11 @@ function CreateEditListingDialog({
     const filesToUpload = Array.from(files).slice(0, maxToAdd);
     setUploadingImages(true);
     try {
-      const urls = await Promise.all(filesToUpload.map(f => uploadTradingFile(f)));
+      const urls: string[] = [];
+      for (const f of filesToUpload) {
+        const url = await uploadTradingFile(f);
+        urls.push(url);
+      }
       setImages(prev => [...prev, ...urls].slice(0, 3));
     } catch (err: any) {
       toast({ title: "Photo upload failed", description: err.message, variant: "destructive" });
