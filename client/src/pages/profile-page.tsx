@@ -895,6 +895,44 @@ export default function ProfilePage() {
     enabled: !!user?.id
   });
 
+  // Fetch business account data (for business users)
+  const { data: myBusinessData } = useQuery<{ businessAccount: any; business: any }>({
+    queryKey: ["/api/user/business"],
+    enabled: !!user,
+  });
+  const myBusinessId = myBusinessData?.business?.id;
+  const myBusinessType = myBusinessData?.business?.businessType;
+
+  const { data: myMenuItems = [], isLoading: loadingMenuItems } = useQuery<any[]>({
+    queryKey: ['/api/menu-items', myBusinessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/menu-items/${myBusinessId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!myBusinessId && myBusinessType === 'RESTAURANT',
+  });
+
+  const { data: myServices = [], isLoading: loadingServices } = useQuery<any[]>({
+    queryKey: ['/api/business', myBusinessId, 'services'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${myBusinessId}/services`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!myBusinessId && myBusinessType === 'SERVICE',
+  });
+
+  const { data: myProducts = [], isLoading: loadingProducts } = useQuery<any[]>({
+    queryKey: ['/api/business', myBusinessId, 'products'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${myBusinessId}/products`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!myBusinessId && myBusinessType === 'SHOP',
+  });
+
   // Filter confirmed and upcoming bookings
   const upcomingBookings = React.useMemo(() => {
     const now = new Date();
@@ -2760,6 +2798,120 @@ export default function ProfilePage() {
                 onProfileUpdate={() => queryClient.invalidateQueries({ queryKey: ['/api/user'] })}
               />
             </Card>
+
+            {/* My Listings — shown only for business account users */}
+            {myBusinessData?.business && (() => {
+              const business = myBusinessData.business;
+              const listingTitle =
+                myBusinessType === 'RESTAURANT' ? t('profile.myMenu', 'My Menu') :
+                myBusinessType === 'SERVICE' ? t('profile.myServices', 'My Services') :
+                t('profile.myProducts', 'My Products');
+              const rawListings =
+                myBusinessType === 'RESTAURANT' ? myMenuItems :
+                myBusinessType === 'SERVICE' ? myServices :
+                myProducts;
+              const listings = rawListings.filter((item: any) =>
+                item.isActive !== false && item.status !== 'INACTIVE' && item.status !== 'inactive'
+              );
+              const isLoadingListings =
+                myBusinessType === 'RESTAURANT' ? loadingMenuItems :
+                myBusinessType === 'SERVICE' ? loadingServices :
+                loadingProducts;
+
+              return (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <Store className="h-5 w-5 text-primary" />
+                        <div>
+                          <CardTitle className="text-lg">{listingTitle}</CardTitle>
+                          <p className="text-sm text-muted-foreground">{business.name}</p>
+                        </div>
+                        <Badge variant="secondary">{listings.length}</Badge>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/business-profile')}
+                      >
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        {t('profile.manageBusiness', 'Manage')}
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {isLoadingListings ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {[1, 2, 3].map((i) => (
+                          <Skeleton key={i} className="h-32 w-full rounded-lg" />
+                        ))}
+                      </div>
+                    ) : listings.length === 0 ? (
+                      <div className="text-center py-6 text-muted-foreground">
+                        <Store className="h-10 w-10 mx-auto mb-2 opacity-20" />
+                        <p className="text-sm font-medium">{t('profile.noListingsYet', 'No listings yet')}</p>
+                        <p className="text-xs mt-1">{t('profile.addListingsPrompt', 'Visit your business profile to add some.')}</p>
+                        <Button
+                          size="sm"
+                          variant="link"
+                          className="mt-2"
+                          onClick={() => navigate('/business-profile')}
+                        >
+                          {t('profile.viewBusinessProfile', 'View Business Profile')}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {listings.map((item: any) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-col rounded-lg border bg-muted/30 overflow-hidden hover:bg-muted/50 transition-colors"
+                          >
+                            <div className="h-24 bg-muted flex items-center justify-center overflow-hidden">
+                              {item.imageUrl || item.image ? (
+                                <img
+                                  src={item.imageUrl || item.image}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    const parent = e.currentTarget.parentElement;
+                                    if (parent) {
+                                      const fallback = parent.querySelector('.listing-icon-fallback') as HTMLElement;
+                                      if (fallback) fallback.style.display = 'flex';
+                                    }
+                                  }}
+                                />
+                              ) : null}
+                              <div
+                                className={cn(
+                                  "listing-icon-fallback items-center justify-center w-full h-full text-muted-foreground",
+                                  item.imageUrl || item.image ? "hidden" : "flex"
+                                )}
+                              >
+                                <Store className="h-8 w-8 opacity-30" />
+                              </div>
+                            </div>
+                            <div className="p-2 flex flex-col gap-0.5">
+                              <p className="font-medium text-xs truncate">{item.name}</p>
+                              {(item.price !== undefined && item.price !== null) && (
+                                <p className="text-xs text-primary font-semibold">
+                                  ${typeof item.price === 'number' ? item.price.toFixed(2) : item.price}
+                                </p>
+                              )}
+                              {item.description && (
+                                <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             {/* Favorites */}
             <Card>
