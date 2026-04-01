@@ -1289,7 +1289,7 @@ export function CheckoutWizard({
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="max-w-2xl max-h-modal-safe overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
-        <DialogHeader className="p-6 pb-0">
+        <DialogHeader className="p-6 pb-0 shrink-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
             {orderType === 'pool-sharing' ? 'Pool Share' : t('checkout.orderSummary')}
@@ -1350,7 +1350,7 @@ export function CheckoutWizard({
           </div>
         ) : (
         <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden min-h-0">
-          <TabsList className="grid w-full grid-cols-4 mx-6 mt-4" style={{ width: 'calc(100% - 48px)' }}>
+          <TabsList className="grid w-full grid-cols-4 mx-6 mt-4 shrink-0" style={{ width: 'calc(100% - 48px)' }}>
             <TabsTrigger value="summary" disabled={orderPlaced} data-testid="tab-summary">
               {t('checkout.orderSummary')}
             </TabsTrigger>
@@ -1365,7 +1365,7 @@ export function CheckoutWizard({
             </TabsTrigger>
           </TabsList>
           
-          <ScrollArea className="flex-1 px-6 min-h-0 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto px-6">
             <TabsContent value="summary" className="mt-4 space-y-4 pb-4">
               {items.length === 0 ? (
                 <div className="text-center py-12 space-y-4">
@@ -3257,7 +3257,7 @@ export function CheckoutWizard({
                 </>
               )}
             </TabsContent>
-          </ScrollArea>
+          </div>
           
           <div className="p-6 pt-4 border-t shrink-0">
             {currentTab === 'summary' && (
