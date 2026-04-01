@@ -217,11 +217,13 @@ export default function BusinessDetailPage() {
     return {
       businessType: business?.businessType || 'SHOP',
       enablePickup: business?.pickupEnabled ?? true,
-      enableDineIn: business?.dineInEnabled ?? false,
+      enableDineIn: business?.hasTableReservation ?? false,
       enableTakeout: business?.takeoutAvailable ?? false,
       enableDelivery: business?.deliveryAvailable ?? false,
       enableGifts: business?.giftsEnabled ?? true,
-      onlineOrderingEnabled: business?.onlineOrderingEnabled ?? true,
+      onlineOrderingEnabled: business?.onlineOrdersEnabled ?? true,
+      enableMobileService: business?.mobileServiceAvailable ?? false,
+      enableOnlineBooking: business?.hasBookingCalendar ?? false,
       tabsEnabled: business?.tabsEnabled ?? false,
       businessHours: business?.hours || []
     };

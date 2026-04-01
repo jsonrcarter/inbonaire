@@ -3,7 +3,7 @@
  * Adapted for InBonaire main app with useToast integration
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -975,10 +975,29 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     status: t.status || 'available',
   }));
 
+  // Compute available POS order types from business settings.
+  // Always include at least one type so the POS never gets stuck.
+  const availablePosOrderTypes = useMemo<Array<'dine-in' | 'pickup'>>(() => {
+    const dineInEnabled = business?.hasTableReservation ?? false;
+    const pickupEnabled = (business?.pickupEnabled || business?.takeoutAvailable) ?? false;
+    if (!dineInEnabled && !pickupEnabled) return ['dine-in', 'pickup'];
+    const types: Array<'dine-in' | 'pickup'> = [];
+    if (dineInEnabled) types.push('dine-in');
+    if (pickupEnabled) types.push('pickup');
+    return types;
+  }, [business?.hasTableReservation, business?.pickupEnabled, business?.takeoutAvailable]);
+
   // State
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orderType, setOrderType] = useState<'dine-in' | 'pickup'>('dine-in');
+
+  // Keep orderType in sync when business settings change.
+  useEffect(() => {
+    if (!availablePosOrderTypes.includes(orderType)) {
+      setOrderType(availablePosOrderTypes[0]);
+    }
+  }, [availablePosOrderTypes]);
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -1282,7 +1301,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           {/* Order Type Selection */}
           <div className="bg-card border rounded-lg p-4">
             <div className="flex gap-6">
-              {(['dine-in', 'pickup'] as const).map((type) => (
+              {availablePosOrderTypes.map((type) => (
                 <label key={type} className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
