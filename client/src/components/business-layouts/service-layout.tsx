@@ -896,7 +896,7 @@ export function ServiceLayout({
                 
                 {categories.map(category => (
                   <TabsContent key={category} value={category} className="mt-6">
-                    <div className={serviceViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
+                    <div className={serviceViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid gap-3"}>
                       {services
                         .filter(service => service.category === category)
                         .map(service => (
@@ -913,7 +913,7 @@ export function ServiceLayout({
                 ))}
               </Tabs>
             ) : (
-              <div className={serviceViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" : "grid gap-4"}>
+              <div className={serviceViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid gap-3"}>
                 {services.map(service => (
                   <ServiceCard 
                     key={service.id}
@@ -1683,38 +1683,38 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
 
   return (
     <div 
-      className="service-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+      className="service-item border rounded-lg p-3 hover:shadow-md transition-shadow cursor-pointer overflow-hidden"
       onClick={onViewDetails}
       data-testid={`service-card-${service.id}`}
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3">
         {service.imageUrl && (
           <img
             src={service.imageUrl}
             alt={service.name}
-            className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+            className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
           />
         )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <h3 className="font-semibold text-lg">{service.name}</h3>
+        <div className="flex-1 min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <h3 className="font-semibold text-sm truncate">{service.name}</h3>
             {service.popular && (
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="text-xs flex-shrink-0">
                 {t('businessProfile.popular', 'Popular')}
               </Badge>
             )}
           </div>
-          <p className="text-muted-foreground text-sm mb-3 line-clamp-2">
+          <p className="text-muted-foreground text-xs mb-2 line-clamp-2">
             {service.description}
           </p>
           
-          <div className="flex items-center gap-4 text-sm text-muted-foreground mb-3">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
             <div className="flex items-center gap-1">
-              <Clock className="h-4 w-4" />
+              <Clock className="h-3 w-3" />
               <span>{service.duration}</span>
             </div>
             <div className="flex items-center gap-1">
-              <DollarSign className="h-4 w-4" />
+              <DollarSign className="h-3 w-3" />
               <span>${service.price}</span>
             </div>
           </div>
@@ -1733,16 +1733,18 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
           )}
         </div>
         
-        <div className="text-right ml-4 flex-shrink-0">
-          <div className="text-2xl font-bold mb-2">${service.price}</div>
+        <div className="text-right ml-2 flex-shrink-0">
+          <div className="text-base font-bold mb-2">${service.price}</div>
           <Button 
+            size="sm"
+            className="h-8 text-xs"
             onClick={(e) => {
               e.stopPropagation();
               onViewDetails();
             }}
             data-testid={`service-add-cart-${service.id}`}
           >
-            <ShoppingCart className="h-4 w-4 mr-2" />
+            <ShoppingCart className="h-3 w-3 mr-1" />
             {t('businessProfile.addToCart', 'Add to Cart')}
           </Button>
         </div>

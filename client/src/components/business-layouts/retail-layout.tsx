@@ -890,10 +890,10 @@ export function RetailLayout({
             ) : (
               <div className="space-y-4">
                 {paginatedProducts.map(product => (
-                  <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
-                    <CardContent className="p-4">
-                      <div className="flex gap-4">
-                        <div className="w-24 h-24 relative flex-shrink-0">
+                  <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow overflow-hidden" onClick={() => handleProductClick(product)}>
+                    <CardContent className="p-3">
+                      <div className="flex gap-3">
+                        <div className="w-16 h-16 relative flex-shrink-0">
                           <img 
                             src={getDisplayImage(product)}
                             alt={product.name}
@@ -903,46 +903,46 @@ export function RetailLayout({
                           />
                           {!product.inStock && (
                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
-                              <Badge variant="destructive" className="text-xs">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
+                              <Badge variant="destructive" className="text-[10px] px-1">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
                             </div>
                           )}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <h3 className="font-medium text-lg mb-1">{product.name}</h3>
-                              <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
+                        <div className="flex-1 min-w-0 overflow-hidden">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-medium text-sm mb-0.5 truncate">{product.name}</h3>
+                              <p className="text-xs text-muted-foreground mb-1 line-clamp-2">
                                 {product.description}
                               </p>
                               {product.tags && (
-                                <div className="flex gap-1 mb-2">
-                                  {product.tags.map(tag => (
-                                    <Badge key={tag} variant="outline" className="text-xs">
+                                <div className="flex gap-1 mb-1 flex-wrap">
+                                  {product.tags.slice(0, 2).map(tag => (
+                                    <Badge key={tag} variant="outline" className="text-[10px]">
                                       {tag}
                                     </Badge>
                                   ))}
                                 </div>
                               )}
-                              <div className="flex items-center gap-4">
-                                <span className="font-bold text-xl">${getDisplayPrice(product)}</span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
                                 {product.rating && (
-                                  <div className="flex items-center gap-1">
-                                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                    <span className="text-sm">{product.rating} ({product.reviewCount || 0})</span>
+                                  <div className="flex items-center gap-0.5">
+                                    <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                                    <span className="text-xs">{product.rating}</span>
                                   </div>
                                 )}
                                 {product.inStock ? (
-                                  <Badge variant="outline" className="text-green-600">
-                                    {t('businessProfile.inStock', 'In Stock')} ({product.stockQuantity || 0})
+                                  <Badge variant="outline" className="text-green-600 text-[10px]">
+                                    {t('businessProfile.inStock', 'In Stock')}
                                   </Badge>
                                 ) : (
-                                  <Badge variant="destructive">
+                                  <Badge variant="destructive" className="text-[10px]">
                                     {t('businessProfile.outOfStock', 'Out of Stock')}
                                   </Badge>
                                 )}
                               </div>
                             </div>
-                            <div className="flex flex-col gap-2 ml-4">
+                            <div className="flex flex-col gap-1 ml-2 flex-shrink-0">
                               <Button
                                 size="sm"
                                 variant="outline"
