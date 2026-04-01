@@ -569,7 +569,7 @@ function CreateEditListingDialog({
         setPrice(editItem.price ? String(editItem.price) : "");
         setIsFree(editItem.isFree || false);
         setIsNegotiable(editItem.isNegotiable ?? true);
-        setImages(editItem.images || []);
+        setImages((editItem.images || []).filter(img => img.startsWith('https://')));
         setVideoUrl(editItem.videoUrl || null);
       } else {
         setTitle("");
