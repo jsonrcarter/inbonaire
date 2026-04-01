@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -49,8 +49,12 @@ import {
   Percent,
   UtensilsCrossed,
   Wine,
+  Loader2,
+  X,
+  ImageIcon,
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { uploadToServer } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import type { HappyHourListing } from "@shared/schema";
 
@@ -91,6 +95,17 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
   const [editingListing, setEditingListing] = useState<HappyHourListing | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [form, setForm] = useState(defaultFormState);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview && imagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   const { data: listings = [], isLoading } = useQuery<HappyHourListing[]>({
     queryKey: ["/api/happy-hour/business", business?.id],
@@ -148,6 +163,11 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
     setIsFormOpen(false);
     setEditingListing(null);
     setForm(defaultFormState);
+    setImagePreview(prev => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setIsUploadingImage(false);
   };
 
   const openCreate = () => {
@@ -156,6 +176,8 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
       ...defaultFormState,
       location: business?.address || "",
     });
+    setImagePreview(null);
+    setIsUploadingImage(false);
     setIsFormOpen(true);
   };
 
@@ -176,10 +198,75 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
       validFrom: listing.validFrom ? new Date(listing.validFrom).toISOString().split("T")[0] : "",
       validUntil: listing.validUntil ? new Date(listing.validUntil).toISOString().split("T")[0] : "",
     });
+    setImagePreview(listing.imageUrl || null);
+    setIsUploadingImage(false);
     setIsFormOpen(true);
   };
 
+  const uploadFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Invalid file', description: 'Please select an image file', variant: 'destructive' });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: 'File too large', description: 'Maximum image size is 10 MB', variant: 'destructive' });
+      return;
+    }
+    const newPreview = URL.createObjectURL(file);
+    const prevPreview = imagePreview;
+    const prevUrl = form.imageUrl;
+    setImagePreview(newPreview);
+    setIsUploadingImage(true);
+    try {
+      const url = await uploadToServer(file, 'general');
+      if (prevPreview && prevPreview.startsWith('blob:')) URL.revokeObjectURL(prevPreview);
+      URL.revokeObjectURL(newPreview);
+      setForm(prev => ({ ...prev, imageUrl: url }));
+      setImagePreview(url);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not upload image';
+      toast({ title: 'Upload failed', description: message, variant: 'destructive' });
+      URL.revokeObjectURL(newPreview);
+      setImagePreview(prevPreview);
+      setForm(prev => ({ ...prev, imageUrl: prevUrl }));
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = '';
+    if (!file) return;
+    uploadFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    uploadFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const removeImage = () => {
+    setForm(prev => ({ ...prev, imageUrl: '' }));
+    setImagePreview(prev => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
+
   const handleSubmit = () => {
+    if (isUploadingImage) {
+      toast({ title: 'Please wait', description: 'Image is still uploading', variant: 'destructive' });
+      return;
+    }
     if (!form.title.trim()) {
       toast({ title: "Title is required", variant: "destructive" });
       return;
@@ -423,13 +510,50 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="hh-imageUrl">Image URL</Label>
-              <Input
-                id="hh-imageUrl"
-                value={form.imageUrl}
-                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                placeholder="https://example.com/image.jpg"
+              <Label>Photo</Label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageFileChange}
               />
+              {imagePreview ? (
+                <div className="relative w-full h-40 rounded-md overflow-hidden border border-border">
+                  <img src={imagePreview} alt="Happy hour preview" className="w-full h-full object-cover" />
+                  {isUploadingImage && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                      <Loader2 className="h-6 w-6 animate-spin text-white" />
+                    </div>
+                  )}
+                  {!isUploadingImage && (
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDrop={handleDrop}
+                  onDragOver={handleDragOver}
+                  disabled={isUploadingImage}
+                  className="w-full h-32 border-2 border-dashed border-border rounded-md flex flex-col items-center justify-center gap-2 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                >
+                  <ImageIcon className="h-8 w-8" />
+                  <span className="text-sm">Click or drag to upload a photo</span>
+                </button>
+              )}
+              {imagePreview && !isUploadingImage && (
+                <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isUploadingImage} className="w-full">
+                  Change photo
+                </Button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
