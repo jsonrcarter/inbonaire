@@ -900,7 +900,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         <div className="flex gap-4">
           <Button
             type="submit"
-            disabled={isSubmitting || menuItemMutation.isPending || (!imageFile && !isEditing && !(editItem as any)?.imageUrl)}
+            disabled={isSubmitting || menuItemMutation.isPending}
             className="flex-1"
           >
             {(isSubmitting || menuItemMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
