@@ -305,7 +305,7 @@ export default function BusinessDetailPage() {
       const res = await fetch(`/api/businesses/${id}/deals`);
       if (!res.ok) return [];
       const deals = await res.json();
-      return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
+      return deals.filter((deal: any) => deal.isActive !== false);
     },
     enabled: !!id
   });

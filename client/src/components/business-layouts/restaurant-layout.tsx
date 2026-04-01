@@ -1121,9 +1121,26 @@ export function RestaurantLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             {deals.length === 0 && happyHours.length === 0 && challenges.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                {t('businessProfile.noActivePromotions', 'No active promotions right now')}
-              </p>
+              menuItems.length > 0 ? (
+                <div>
+                  <p className="text-sm font-medium mb-3">{t('businessProfile.newOnMenu', 'New on the Menu')}</p>
+                  {menuItems.slice(-3).reverse().map((item: any) => (
+                    <div key={`menu-new-${item.id}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                      {item.imageUrl && (
+                        <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-md object-cover flex-shrink-0" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{item.name}</p>
+                        {item.price != null && <p className="text-xs text-muted-foreground">${Number(item.price).toFixed(2)}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  {t('businessProfile.noActivePromotions', 'No active promotions right now')}
+                </p>
+              )
             ) : (
               <>
                 {deals.map((deal) => (
