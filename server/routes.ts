@@ -12184,8 +12184,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Title is required' });
       }
 
-      if (images && Array.isArray(images) && images.length > 3) {
-        return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
+      if (images && Array.isArray(images)) {
+        if (images.length > 3) {
+          return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
+        }
+        if (images.some((img: any) => typeof img !== 'string' || !img.startsWith('https://'))) {
+          return res.status(400).json({ error: 'All image entries must be valid https:// URLs' });
+        }
       }
 
       if (videoUrl && typeof videoUrl === 'string' && videoUrl.trim().length > 0) {
@@ -12237,8 +12242,13 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const { title, description, category, condition, price, isFree, isNegotiable, images, videoUrl, status, expiresAt } = req.body;
 
-      if (images && Array.isArray(images) && images.length > 3) {
-        return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
+      if (images && Array.isArray(images)) {
+        if (images.length > 3) {
+          return res.status(400).json({ error: 'Maximum 3 photos allowed per listing' });
+        }
+        if (images.some((img: any) => typeof img !== 'string' || !img.startsWith('https://'))) {
+          return res.status(400).json({ error: 'All image entries must be valid https:// URLs' });
+        }
       }
 
       if (videoUrl && typeof videoUrl === 'string' && videoUrl.trim().length > 0) {

@@ -238,6 +238,7 @@ function HandoffStatus({ item, userId, onConfirm, onCancel, confirmPending, canc
 
 function VideoPlayer({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
   if (failed) {
     return (
       <div className="rounded-lg bg-muted aspect-video flex flex-col items-center justify-center gap-2 text-muted-foreground">
