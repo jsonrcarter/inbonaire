@@ -67,6 +67,7 @@ interface Deal {
   businessId: number;
   title: string;
   description?: string;
+  imageUrl?: string;
   originalPrice?: string;
   dealPrice?: string;
   discount?: string;
@@ -94,6 +95,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [offerImageFile, setOfferImageFile] = useState<File | null>(null);
   const [offerImagePreview, setOfferImagePreview] = useState<string | null>(null);
+  const [offerImageUrl, setOfferImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -187,6 +189,15 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
 
   const updateDealMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: CreateOfferForm }) => {
+      let imageUrl: string | undefined = offerImageUrl || undefined;
+      if (offerImageFile) {
+        setIsUploadingImage(true);
+        try {
+          imageUrl = await uploadToServer(offerImageFile, 'special-offers', businessId);
+        } finally {
+          setIsUploadingImage(false);
+        }
+      }
       const res = await apiRequest("PUT", `/api/deals/${id}`, {
         businessId,
         title: data.title,
@@ -197,6 +208,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         colorTheme: data.colorTheme,
         isFlashSale: data.isFlashSale,
         discount: data.discount || `${Math.round((1 - parseFloat(data.dealPrice) / parseFloat(data.originalPrice)) * 100)}% OFF`,
+        imageUrl: imageUrl || "",
       });
       return res.json();
     },
@@ -205,6 +217,9 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
       setIsCreateDialogOpen(false);
       setEditingDeal(null);
       form.reset();
+      setOfferImageFile(null);
+      setOfferImagePreview(null);
+      setOfferImageUrl(null);
       queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
     },
     onError: (error: Error) => {
@@ -325,10 +340,10 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
           if (!open && isUploadingImage) return;
           setIsCreateDialogOpen(open);
-          if (!open) { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); }
+          if (!open) { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); setOfferImageUrl(null); }
         }}>
           <DialogTrigger asChild>
-            <Button className="gap-2" disabled={activeDeals.length >= 4} onClick={() => { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); }}>
+            <Button className="gap-2" disabled={activeDeals.length >= 4} onClick={() => { setEditingDeal(null); form.reset(); setOfferImageFile(null); setOfferImagePreview(null); setOfferImageUrl(null); }}>
               <Plus className="h-4 w-4" />
               Create Offer
             </Button>
@@ -406,7 +421,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                       <img src={offerImagePreview} alt="Offer preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       <button
                         type="button"
-                        onClick={() => { setOfferImageFile(null); setOfferImagePreview(null); if (imageInputRef.current) imageInputRef.current.value = ''; }}
+                        onClick={() => { setOfferImageFile(null); setOfferImagePreview(null); setOfferImageUrl(null); if (imageInputRef.current) imageInputRef.current.value = ''; }}
                         className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 hover:bg-black/80"
                       >
                         <X className="h-3 w-3" />
@@ -695,6 +710,9 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
                         isFlashSale: deal.isFlashSale || false,
                         discount: deal.discount || ""
                       });
+                      setOfferImageFile(null);
+                      setOfferImagePreview(deal.imageUrl || null);
+                      setOfferImageUrl(deal.imageUrl || null);
                       setIsCreateDialogOpen(true);
                     }}
                   >

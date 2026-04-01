@@ -4196,8 +4196,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
-        return res.status(403).json({ message: "You do not have permission to create deals for this business" });
+      if (business.ownerId !== req.user!.id && !['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const hasBusinessAccount = businessAccount && businessAccount.businessId === validationResult.data.businessId;
+        if (!hasBusinessAccount) {
+          return res.status(403).json({ message: "You do not have permission to create deals for this business" });
+        }
       }
 
       // Enforce 4 active special offers limit per business
@@ -4244,8 +4248,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
-        return res.status(403).json({ message: "You do not have permission to update this deal" });
+      if (business.ownerId !== req.user!.id && !['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const hasBusinessAccount = businessAccount && businessAccount.businessId === existingDeal.businessId;
+        if (!hasBusinessAccount) {
+          return res.status(403).json({ message: "You do not have permission to update this deal" });
+        }
       }
 
       // Validate partial update data
@@ -4296,8 +4304,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Business not found" });
       }
 
-      if (business.ownerId !== req.user!.id && req.user!.role !== "SUPERADMIN") {
-        return res.status(403).json({ message: "You do not have permission to update this deal" });
+      if (business.ownerId !== req.user!.id && !['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
+        const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+        const hasBusinessAccount = businessAccount && businessAccount.businessId === existingDeal.businessId;
+        if (!hasBusinessAccount) {
+          return res.status(403).json({ message: "You do not have permission to update this deal" });
+        }
       }
 
       const validationResult = insertDealSchema.partial().safeParse(req.body);
@@ -14509,7 +14521,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           folder: 'event-images'
         },
         'deal-image': {
-          allowedRoles: ['BUSINESS', 'ADMIN', 'SUPERADMIN'],
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
           requiresBusiness: true,
           requiresSubscription: false,
           folder: 'deal-images'

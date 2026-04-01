@@ -256,6 +256,17 @@ export default function BusinessDetailPage() {
     }
   });
 
+  // Fetch the current user's business account associations to check access
+  const { data: userBusinessAccounts = [] } = useQuery<Array<{ businessId: number }>>({
+    queryKey: ['/api/business-accounts'],
+    queryFn: async () => {
+      const res = await fetch('/api/business-accounts', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(user.role || '')
+  });
+
   // Fetch menu items from database
   const { data: dbMenuItems } = useQuery<any[]>({
     queryKey: ['/api/menu-items', id],
@@ -427,9 +438,15 @@ export default function BusinessDetailPage() {
 
   // Check if current user is the owner of this business
   // Normalize types for comparison (user.businessId may be string, business.id is number)
+  // Also allow ADMIN users and users with a business account association (MANAGER) for the same business
+  const hasBusinessAccountAssociation = userBusinessAccounts.some(
+    (acc) => Number(acc.businessId) === Number(business?.id)
+  );
   const isOwner = user && business && (
-    user.role === 'SUPERADMIN' || 
-    (user.role === 'BUSINESS' && Number((user as any).businessId) === Number(business.id))
+    user.role === 'SUPERADMIN' ||
+    user.role === 'ADMIN' ||
+    (['BUSINESS', 'MANAGER'].includes(user.role || '') && Number((user as any).businessId) === Number(business.id)) ||
+    hasBusinessAccountAssociation
   );
 
   if (isLoading) {
