@@ -60,6 +60,7 @@ export function useFriends() {
       return await response.json();
     },
     enabled: !!user,
+    refetchInterval: 60000,
   });
 
   // Get pending friend requests
@@ -70,6 +71,7 @@ export function useFriends() {
       return await response.json();
     },
     enabled: !!user,
+    refetchInterval: 30000,
   });
 
   // Get sent friend requests
@@ -80,6 +82,7 @@ export function useFriends() {
       return await response.json();
     },
     enabled: !!user,
+    refetchInterval: 60000,
   });
 
   // Get friend gifts

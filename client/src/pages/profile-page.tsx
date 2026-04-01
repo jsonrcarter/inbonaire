@@ -560,6 +560,8 @@ export default function ProfilePage() {
   const [poolContributionAmount, setPoolContributionAmount] = React.useState('');
   const [showTicketsPopup, setShowTicketsPopup] = React.useState(false);
   const [showTicketDetailPopup, setShowTicketDetailPopup] = React.useState(false);
+  const [showBookingDetailDialog, setShowBookingDetailDialog] = React.useState(false);
+  const [selectedBookingDetail, setSelectedBookingDetail] = React.useState<any>(null);
   const [showAddressDialog, setShowAddressDialog] = React.useState(false);
   const [selectedAddress, setSelectedAddress] = React.useState<any>(null);
   const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
@@ -681,14 +683,16 @@ export default function ProfilePage() {
   // Fetch user's orders
   const { data: ordersData, isLoading: loadingOrders } = useQuery<any[]>({
     queryKey: ["/api/orders/my"],
-    enabled: !!user
+    enabled: !!user,
+    refetchInterval: 60000,
   });
   const orders = Array.isArray(ordersData) ? ordersData : [];
 
   // Fetch user's tickets (Event Tickets)
   const { data: tickets = [], isLoading: loadingTickets } = useQuery<any[]>({
     queryKey: ["/api/tickets/my"],
-    enabled: !!user
+    enabled: !!user,
+    refetchInterval: 30000,
   });
 
   const { data: myWaitlistEntries = [] } = useQuery<any[]>({
@@ -713,13 +717,15 @@ export default function ProfilePage() {
     queryKey: ["/api/challenges/my"],
     enabled: !!user,
     retry: false,
-    staleTime: 60000
+    staleTime: 60000,
+    refetchInterval: 60000,
   });
 
   // Fetch events
   const { data: allEvents = [], isLoading: loadingEvents } = useQuery<any[]>({
     queryKey: ["/api/events"],
-    enabled: !!user
+    enabled: !!user,
+    refetchInterval: 60000,
   });
 
   // Filter only confirmed events (those with purchased tickets)
@@ -880,19 +886,22 @@ export default function ProfilePage() {
   // Fetch active pool shares
   const { data: poolShares = [], isLoading: loadingPools } = useQuery<any[]>({
     queryKey: ["/api/pool-shares"],
-    enabled: !!user
+    enabled: !!user,
+    refetchInterval: 60000,
   });
 
   // Fetch pending pool invites
   const { data: poolInvites = [] } = useQuery<any[]>({
     queryKey: ["/api/pool-invites"],
-    enabled: !!user
+    enabled: !!user,
+    refetchInterval: 60000,
   });
 
   // Fetch user's bookings (confirmations for dashboard)
   const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
     queryKey: ["/api/bookings/customer", user?.id],
-    enabled: !!user?.id
+    enabled: !!user?.id,
+    refetchInterval: 30000,
   });
 
   // Fetch business account data (for business users)
@@ -2292,78 +2301,6 @@ export default function ProfilePage() {
               </Card>
             )}
 
-            {/* Booking Confirmations */}
-            <Card data-testid="bookings-card">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <Calendar className="h-6 w-6 text-teal-500" />
-                      {upcomingBookings.length > 0 && (
-                        <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs bg-teal-500">
-                          {upcomingBookings.length}
-                        </Badge>
-                      )}
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">{t('profile.bookingConfirmations', 'Booking Confirmations')}</CardTitle>
-                      <CardDescription>{upcomingBookings.length} upcoming</CardDescription>
-                    </div>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {loadingBookings ? (
-                  <div className="space-y-2">
-                    {[1, 2].map((i) => (
-                      <Skeleton key={i} className="h-16 w-full" />
-                    ))}
-                  </div>
-                ) : upcomingBookings.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noUpcomingBookings', 'No upcoming bookings')}</p>
-                    <p className="text-xs mt-1">{t('profile.bookAppointmentsHint', 'Book appointments and reservations from business pages')}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {upcomingBookings.slice(0, 3).map((booking: any, idx: number) => {
-                      const bookingDate = new Date(booking.startTime || booking.bookingDate);
-                      const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
-                      return (
-                        <div 
-                          key={booking.id || idx} 
-                          className={`p-3 rounded-lg border ${isWithin12Hours ? 'bg-teal-50 dark:bg-teal-900/20 border-teal-200 dark:border-teal-800' : 'bg-muted/50 border-transparent'}`}
-                          data-testid={`booking-item-${idx}`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="font-medium text-sm">{booking.businessName || booking.serviceName || 'Booking'}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {booking.serviceName && `${booking.serviceName} • `}
-                                {format(bookingDate, 'MMM d, yyyy h:mm a')}
-                              </p>
-                            </div>
-                            <Badge 
-                              variant={booking.status === 'CONFIRMED' ? 'default' : 'secondary'}
-                              className={booking.status === 'CONFIRMED' ? 'bg-teal-500' : ''}
-                            >
-                              {booking.status}
-                            </Badge>
-                          </div>
-                          {isWithin12Hours && (
-                            <div className="mt-2 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
-                              <Clock className="h-3 w-3" />
-                              <span>{t('profile.comingUpSoon', 'Coming up soon!')}</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
             {/* Active Challenges */}
             <Card data-testid="challenges-card">
               <CardHeader className="pb-3">
@@ -2396,7 +2333,12 @@ export default function ProfilePage() {
                     {challenges.slice(0, 4).map((challenge: any, idx: number) => {
                       const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
                       return (
-                        <div key={challenge.id || idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`challenge-item-${idx}`}>
+                        <div
+                          key={challenge.id || idx}
+                          className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted/70 transition-colors"
+                          data-testid={`challenge-item-${idx}`}
+                          onClick={() => openChallengeDetails(challenge)}
+                        >
                           <p className="font-medium text-sm">{challenge.title}</p>
                           <div className="mt-2 space-y-1">
                             <div className="flex items-center justify-between text-xs">
@@ -2512,37 +2454,85 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
-            {/* Upcoming Events */}
+            {/* Upcoming Events + Bookings */}
             <Card data-testid="events-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Calendar className="h-6 w-6 text-green-500" />
                     <div>
-                      <CardTitle className="text-lg">{t('events.upcomingEvents', 'Upcoming Events')}</CardTitle>
-                      <CardDescription>{confirmedEvents.length} confirmed</CardDescription>
+                      <CardTitle className="text-lg">{t('events.upcomingEvents', 'Upcoming')}</CardTitle>
+                      <CardDescription>{confirmedEvents.length + upcomingBookings.length} items</CardDescription>
                     </div>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                {confirmedEvents.length === 0 ? (
+                {confirmedEvents.length === 0 && upcomingBookings.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
+                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events or bookings')}</p>
                     <p className="text-xs mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to see your events here')}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {confirmedEvents.slice(0, 3).map((event: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-green-500/10 rounded-lg" data-testid={`confirmed-event-${idx}`}>
-                        <p className="font-medium text-sm">{event.title}</p>
-                        {event.startDate && (
+                    {confirmedEvents.slice(0, 3).map((event: any, idx: number) => {
+                      const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
+                      return (
+                        <div
+                          key={`event-${idx}`}
+                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
+                          data-testid={`confirmed-event-${idx}`}
+                          onClick={() => {
+                            if (matchingTicket) {
+                              setSelectedTicket(matchingTicket);
+                              setShowTicketDetailPopup(true);
+                            }
+                          }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm">{event.title}</p>
+                            <Ticket className="h-4 w-4 text-green-600 opacity-60" />
+                          </div>
+                          {event.startDate && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {format(new Date(event.startDate), 'MMM d, yyyy h:mm a')}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {upcomingBookings.slice(0, 2).map((booking: any, idx: number) => {
+                      const bookingDate = new Date(booking.startTime || booking.bookingDate);
+                      const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
+                      return (
+                        <div
+                          key={`booking-${idx}`}
+                          className={`p-3 rounded-lg border cursor-pointer transition-colors ${isWithin12Hours ? 'bg-teal-50 dark:bg-teal-900/20 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/30' : 'bg-muted/50 border-transparent hover:bg-muted/70'}`}
+                          data-testid={`upcoming-booking-${idx}`}
+                          onClick={() => {
+                            setSelectedBookingDetail(booking);
+                            setShowBookingDetailDialog(true);
+                          }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm">{booking.businessName || booking.serviceName || 'Booking'}</p>
+                            <Badge variant={booking.status === 'CONFIRMED' ? 'default' : 'secondary'} className={booking.status === 'CONFIRMED' ? 'bg-teal-500 text-xs' : 'text-xs'}>
+                              {booking.status}
+                            </Badge>
+                          </div>
                           <p className="text-xs text-muted-foreground mt-1">
-                            {format(new Date(event.startDate), 'MMM d, yyyy h:mm a')}
+                            {booking.serviceName && `${booking.serviceName} • `}
+                            {format(bookingDate, 'MMM d, yyyy h:mm a')}
                           </p>
-                        )}
-                      </div>
-                    ))}
+                          {isWithin12Hours && (
+                            <div className="mt-1 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
+                              <Clock className="h-3 w-3" />
+                              <span>{t('profile.comingUpSoon', 'Coming up soon!')}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -3132,25 +3122,41 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {confirmedEvents.map((event: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-green-500/10 rounded-lg" data-testid={`my-event-${idx}`}>
-                        <p className="font-medium text-sm">{event.title}</p>
-                        {event.startDate && (
-                          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                            <Calendar className="h-3 w-3" />
-                            <span>{format(new Date(event.startDate), 'MMM d, yyyy')}</span>
-                            <Clock className="h-3 w-3 ml-2" />
-                            <span>{format(new Date(event.startDate), 'h:mm a')}</span>
+                    {confirmedEvents.map((event: any, idx: number) => {
+                      const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
+                          data-testid={`my-event-${idx}`}
+                          onClick={() => {
+                            if (matchingTicket) {
+                              setSelectedTicket(matchingTicket);
+                              setShowTicketDetailPopup(true);
+                            }
+                          }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm">{event.title}</p>
+                            <Ticket className="h-4 w-4 text-green-600 opacity-60" />
                           </div>
-                        )}
-                        {event.location && (
-                          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            <span>{event.location}</span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                          {event.startDate && (
+                            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                              <Calendar className="h-3 w-3" />
+                              <span>{format(new Date(event.startDate), 'MMM d, yyyy')}</span>
+                              <Clock className="h-3 w-3 ml-2" />
+                              <span>{format(new Date(event.startDate), 'h:mm a')}</span>
+                            </div>
+                          )}
+                          {event.location && (
+                            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                              <MapPin className="h-3 w-3" />
+                              <span>{event.location}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -4635,39 +4641,55 @@ export default function ProfilePage() {
                 </Button>
               </div>
             ) : (
-              confirmedEvents.map((event: any, idx: number) => (
-                <div key={event?.id || idx} className="p-4 bg-muted/50 rounded-lg space-y-2">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-medium">{event?.title || 'Event'}</p>
-                      <p className="text-sm text-muted-foreground">{event?.description?.slice(0, 100) || ''}</p>
-                    </div>
-                    {event?.imageUrl && (
-                      <img src={event.imageUrl} alt={event.title} className="h-12 w-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                    )}
-                  </div>
-                  {event?.startDate && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span>{format(new Date(event.startDate), 'PPP')}</span>
-                    </div>
-                  )}
-                  {event?.location && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      <span>{event.location}</span>
-                    </div>
-                  )}
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full mt-2"
-                    onClick={() => navigate(`/events/${event?.id}`)}
+              confirmedEvents.map((event: any, idx: number) => {
+                const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
+                return (
+                  <div
+                    key={event?.id || idx}
+                    className="p-4 bg-muted/50 rounded-lg space-y-2 cursor-pointer hover:bg-muted/70 transition-colors"
+                    onClick={() => {
+                      if (matchingTicket) {
+                        setShowConfirmedEventsPopup(false);
+                        setSelectedTicket(matchingTicket);
+                        setShowTicketDetailPopup(true);
+                      }
+                    }}
                   >
-                    {t('events.viewDetails', 'View Event Details')}
-                  </Button>
-                </div>
-              ))
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="font-medium">{event?.title || 'Event'}</p>
+                        <p className="text-sm text-muted-foreground">{event?.description?.slice(0, 100) || ''}</p>
+                      </div>
+                      {event?.imageUrl && (
+                        <img src={event.imageUrl} alt={event.title} className="h-12 w-12 rounded object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                      )}
+                    </div>
+                    {event?.startDate && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                        <span>{format(new Date(event.startDate), 'PPP')}</span>
+                      </div>
+                    )}
+                    {event?.location && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <span>{event.location}</span>
+                      </div>
+                    )}
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full mt-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/events/${event?.id}`);
+                      }}
+                    >
+                      {t('events.viewDetails', 'View Event Details')}
+                    </Button>
+                  </div>
+                );
+              })
             )}
           </div>
         </DialogContent>
@@ -5031,6 +5053,76 @@ export default function ProfilePage() {
               ))
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Booking Detail Dialog */}
+      <Dialog open={showBookingDetailDialog} onOpenChange={(open) => {
+        setShowBookingDetailDialog(open);
+        if (!open) setSelectedBookingDetail(null);
+      }}>
+        <DialogContent className="max-w-md">
+          {selectedBookingDetail && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-teal-500" />
+                  {selectedBookingDetail.businessName || selectedBookingDetail.serviceName || 'Booking'}
+                </DialogTitle>
+                <DialogDescription>
+                  Booking details and confirmation
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-2">
+                {selectedBookingDetail.serviceName && selectedBookingDetail.businessName && (
+                  <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
+                    <Store className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-sm font-medium">{selectedBookingDetail.businessName}</p>
+                      <p className="text-xs text-muted-foreground">{selectedBookingDetail.serviceName}</p>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                  <Clock className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium">
+                      {format(new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate), 'MMMM d, yyyy')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {format(new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate), 'h:mm a')}
+                      {selectedBookingDetail.endTime && ` – ${format(new Date(selectedBookingDetail.endTime), 'h:mm a')}`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <span className="text-sm font-medium">Status</span>
+                  <Badge variant={selectedBookingDetail.status === 'CONFIRMED' ? 'default' : 'secondary'} className={selectedBookingDetail.status === 'CONFIRMED' ? 'bg-teal-500' : ''}>
+                    {selectedBookingDetail.status}
+                  </Badge>
+                </div>
+                {selectedBookingDetail.notes && (
+                  <div className="p-3 bg-muted/50 rounded-lg">
+                    <p className="text-xs text-muted-foreground mb-1">Notes</p>
+                    <p className="text-sm">{selectedBookingDetail.notes}</p>
+                  </div>
+                )}
+                {selectedBookingDetail.businessId && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => {
+                      setShowBookingDetailDialog(false);
+                      navigate(`/business/${selectedBookingDetail.businessId}`);
+                    }}
+                  >
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    View Business
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
