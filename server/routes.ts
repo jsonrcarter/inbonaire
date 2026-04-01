@@ -3289,36 +3289,71 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Not authorized to update this business" });
       }
 
-      const allowedFields = new Set([
-        'description', 'address', 'phone', 'email', 'website',
-        'imageUrl', 'logoUrl',
-        'galleryImages', 'cuisineCategories', 'priceRange',
-        'operatingHours', 'deliveryAvailable', 'deliveryRadius',
-        'deliveryFee', 'estimatedDeliveryTime', 'estimatedPickupTime',
-        'pickupEnabled', 'hasTableReservation', 'acceptsOrders',
-        'mobileServiceAvailable', 'hasBookingCalendar', 'giftsEnabled',
-        'bookingsEnabled', 'tabsEnabled', 'takeoutAvailable',
-        'onlineOrdersEnabled',
-        'chefName', 'chefBio', 'chefPhotoUrl',
-        'managerName', 'managerBio', 'managerPhotoUrl',
-        'latitude', 'longitude',
-        'socialMedia', 'showOnMap',
-        'minimumOrderAmount', 'maxOrdersPerHour', 'autoAcceptOrders',
-        'layoutStyle', 'displayMode', 'taxRate',
-        'videoEnabled', 'videoUrl',
-        'mainCategory', 'subCategory', 'responseTime',
-        'hasMenuManagement', 'hasInventoryManagement', 'hasStaffAssignment',
-        'keyFeatures',
-      ]);
+      const businessPatchSchema = z.object({
+        description: z.string().optional(),
+        address: z.string().optional(),
+        phone: z.string().optional(),
+        email: z.string().optional(),
+        website: z.string().optional(),
+        imageUrl: z.string().optional(),
+        logoUrl: z.string().optional(),
+        galleryImages: z.array(z.string()).optional(),
+        cuisineCategories: z.array(z.string()).optional(),
+        priceRange: z.string().optional(),
+        operatingHours: z.record(z.any()).optional(),
+        businessHours: z.record(z.any()).optional(),
+        deliveryAvailable: z.boolean().optional(),
+        deliveryRadius: z.number().optional(),
+        deliveryFee: z.union([z.number(), z.string()]).optional(),
+        estimatedDeliveryTime: z.union([z.number(), z.string()]).optional(),
+        estimatedPickupTime: z.union([z.number(), z.string()]).optional(),
+        pickupEnabled: z.boolean().optional(),
+        hasTableReservation: z.boolean().optional(),
+        acceptsOrders: z.boolean().optional(),
+        mobileServiceAvailable: z.boolean().optional(),
+        hasBookingCalendar: z.boolean().optional(),
+        giftsEnabled: z.boolean().optional(),
+        bookingsEnabled: z.boolean().optional(),
+        tabsEnabled: z.boolean().optional(),
+        takeoutAvailable: z.boolean().optional(),
+        onlineOrdersEnabled: z.boolean().optional(),
+        chefName: z.string().optional(),
+        chefBio: z.string().optional(),
+        chefPhotoUrl: z.string().optional(),
+        managerName: z.string().optional(),
+        managerBio: z.string().optional(),
+        managerPhotoUrl: z.string().optional(),
+        latitude: z.number().optional(),
+        longitude: z.number().optional(),
+        socialMedia: z.record(z.any()).optional(),
+        showOnMap: z.boolean().optional(),
+        minimumOrderAmount: z.number().optional(),
+        maxOrdersPerHour: z.number().optional(),
+        autoAcceptOrders: z.boolean().optional(),
+        layoutStyle: z.string().optional(),
+        displayMode: z.string().optional(),
+        taxRate: z.number().optional(),
+        videoEnabled: z.boolean().optional(),
+        videoUrl: z.string().optional(),
+        mainCategory: z.string().optional(),
+        subCategory: z.string().optional(),
+        responseTime: z.string().optional(),
+        hasMenuManagement: z.boolean().optional(),
+        hasInventoryManagement: z.boolean().optional(),
+        hasStaffAssignment: z.boolean().optional(),
+        keyFeatures: z.array(z.string()).optional(),
+        categoryValue: z.string().optional(),
+      }).strict();
 
-      const updateData: any = {};
-      for (const [key, value] of Object.entries(req.body)) {
-        if (value !== undefined && allowedFields.has(key)) {
-          updateData[key] = value;
-        }
+      const parsed = businessPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid update fields", errors: parsed.error.flatten().fieldErrors });
       }
-      if (req.body.businessHours !== undefined && updateData.operatingHours === undefined) {
-        updateData.operatingHours = req.body.businessHours;
+
+      const { businessHours, categoryValue, ...rest } = parsed.data;
+      const updateData: any = { ...rest };
+      if (businessHours !== undefined && updateData.operatingHours === undefined) {
+        updateData.operatingHours = businessHours;
       }
 
       if (Object.keys(updateData).length === 0) {
@@ -3338,7 +3373,7 @@ app.post("/api/business/setup", async (req, res) => {
         'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
         'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
       ]);
-      const categoryToSync = req.body.categoryValue || req.body.mainCategory;
+      const categoryToSync = categoryValue || parsed.data.mainCategory;
       if (categoryToSync && typeof categoryToSync === 'string' && VALID_BUSINESS_CATEGORIES.has(categoryToSync)) {
         try {
           await storage.deleteBusinessCategoriesByBusiness(id);
@@ -13209,11 +13244,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/challenges', async (req, res) => {
     try {
-      const { status, type } = req.query;
-      const challenges = await storage.getChallenges(
-        status as string | undefined, 
-        type as string | undefined
-      );
+      const challengeQuerySchema = z.object({
+        status: z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'UPCOMING', 'CANCELLED']).optional(),
+        type: z.enum(['PHOTO_CONTEST', 'CHECK_IN', 'PURCHASE_GOAL', 'TRIVIA', 'SCAVENGER_HUNT', 'OTHER']).optional(),
+      });
+      const queryParsed = challengeQuerySchema.safeParse(req.query);
+      if (!queryParsed.success) {
+        return res.status(400).json({ error: 'Invalid query parameters', errors: queryParsed.error.flatten().fieldErrors });
+      }
+      const { status, type } = queryParsed.data;
+      const challenges = await storage.getChallenges(status, type);
       res.json(challenges);
     } catch (error) {
       logRouteError('Error fetching challenges', error, req);

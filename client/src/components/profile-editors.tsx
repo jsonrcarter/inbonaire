@@ -276,9 +276,11 @@ export function BusinessHoursEditor({
   }), {} as Record<string, { open: string; close: string; closed: boolean }>);
   const [hours, setHours] = useState(currentHours || defaultHours);
   const [isSaving, setIsSaving] = useState(false);
+  const [hourErrors, setHourErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setHours(currentHours && Object.keys(currentHours).length > 0 ? currentHours : defaultHours);
+    setHourErrors({});
   }, [currentHours, open]);
 
   const updateDay = (day: string, field: "open" | "close" | "closed", value: string | boolean) => {
@@ -286,9 +288,25 @@ export function BusinessHoursEditor({
       ...prev,
       [day]: { ...prev[day], [field]: value }
     }));
+    if (field !== "closed") {
+      setHourErrors(prev => ({ ...prev, [day]: "" }));
+    }
   };
 
   const handleSave = async () => {
+    const errors: Record<string, string> = {};
+    for (const day of DAYS) {
+      const d = hours[day];
+      if (!d || d.closed) continue;
+      if (d.open && d.close && d.open >= d.close) {
+        errors[day] = "Opening time must be before closing time.";
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setHourErrors(errors);
+      return;
+    }
+    setHourErrors({});
     setIsSaving(true);
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, {
@@ -296,6 +314,8 @@ export function BusinessHoursEditor({
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
       toast({ title: "Business hours updated" });
       onOpenChange(false);
       onSaved?.();
@@ -314,37 +334,42 @@ export function BusinessHoursEditor({
         </DialogHeader>
         <div className="space-y-3 py-4 max-h-[60vh] overflow-y-auto">
           {DAYS.map((day) => (
-            <div key={day} className="flex items-center gap-3" data-testid={`hours-row-${day.toLowerCase()}`}>
-              <div className="w-24 font-medium text-sm">{day}</div>
-              <div className="flex items-center gap-2 flex-1">
-                <Input
-                  type="time"
-                  value={hours[day]?.open || "09:00"}
-                  onChange={(e) => updateDay(day, "open", e.target.value)}
-                  disabled={hours[day]?.closed}
-                  className="w-24 text-sm"
-                  data-testid={`input-hours-${day.toLowerCase()}-open`}
-                />
-                <span className="text-muted-foreground">-</span>
-                <Input
-                  type="time"
-                  value={hours[day]?.close || "22:00"}
-                  onChange={(e) => updateDay(day, "close", e.target.value)}
-                  disabled={hours[day]?.closed}
-                  className="w-24 text-sm"
-                  data-testid={`input-hours-${day.toLowerCase()}-close`}
-                />
+            <div key={day} className="space-y-0.5" data-testid={`hours-row-${day.toLowerCase()}`}>
+              <div className="flex items-center gap-3">
+                <div className="w-24 font-medium text-sm">{day}</div>
+                <div className="flex items-center gap-2 flex-1">
+                  <Input
+                    type="time"
+                    value={hours[day]?.open || "09:00"}
+                    onChange={(e) => updateDay(day, "open", e.target.value)}
+                    disabled={hours[day]?.closed}
+                    className={`w-24 text-sm ${hourErrors[day] ? "border-destructive" : ""}`}
+                    data-testid={`input-hours-${day.toLowerCase()}-open`}
+                  />
+                  <span className="text-muted-foreground">-</span>
+                  <Input
+                    type="time"
+                    value={hours[day]?.close || "22:00"}
+                    onChange={(e) => updateDay(day, "close", e.target.value)}
+                    disabled={hours[day]?.closed}
+                    className={`w-24 text-sm ${hourErrors[day] ? "border-destructive" : ""}`}
+                    data-testid={`input-hours-${day.toLowerCase()}-close`}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Switch
+                    checked={!hours[day]?.closed}
+                    onCheckedChange={(checked) => updateDay(day, "closed", !checked)}
+                    data-testid={`switch-hours-${day.toLowerCase()}-open`}
+                  />
+                  <span className="text-xs text-muted-foreground w-10">
+                    {hours[day]?.closed ? "Closed" : "Open"}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Switch
-                  checked={!hours[day]?.closed}
-                  onCheckedChange={(checked) => updateDay(day, "closed", !checked)}
-                  data-testid={`switch-hours-${day.toLowerCase()}-open`}
-                />
-                <span className="text-xs text-muted-foreground w-10">
-                  {hours[day]?.closed ? "Closed" : "Open"}
-                </span>
-              </div>
+              {hourErrors[day] && (
+                <p className="text-xs text-destructive pl-28">{hourErrors[day]}</p>
+              )}
             </div>
           ))}
         </div>
@@ -665,6 +690,13 @@ export function HeroImageEditor({
     setProfileImage(currentProfileImage);
   }, [currentHeroImage, currentProfileImage, open]);
 
+  const invalidateBusinessQueries = () => {
+    queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+    queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+    queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
+  };
+
   const handleHeroSave = async (file: File) => {
     const url = await uploadToServer(file, 'business-covers', businessId);
     setHeroImage(url);
@@ -674,8 +706,7 @@ export function HeroImageEditor({
         imageUrl: url,
         logoUrl: profileImage
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      invalidateBusinessQueries();
       toast({ title: "Hero image saved successfully" });
     } catch (error) {
       toast({ title: "Failed to save hero image", variant: "destructive" });
@@ -693,8 +724,7 @@ export function HeroImageEditor({
         imageUrl: heroImage,
         logoUrl: url
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      invalidateBusinessQueries();
       toast({ title: "Profile photo saved successfully" });
     } catch (error) {
       toast({ title: "Failed to save profile photo", variant: "destructive" });
@@ -710,8 +740,7 @@ export function HeroImageEditor({
         imageUrl: heroImage,
         logoUrl: profileImage
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      invalidateBusinessQueries();
       toast({ title: "Images updated successfully" });
       onOpenChange(false);
       onSaved?.();
@@ -901,11 +930,17 @@ export function KeyFeaturesEditor({
   };
 
   const handleSave = async () => {
+    const finalFeatures = newFeature.trim() && features.length < 6
+      ? [...features, newFeature.trim()]
+      : features;
+    if (newFeature.trim()) setNewFeature("");
     setIsSaving(true);
     try {
-      await apiRequest("PATCH", `/api/businesses/${businessId}`, { keyFeatures: features });
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { keyFeatures: finalFeatures });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
       toast({ title: "Key features updated" });
       onOpenChange(false);
       onSaved?.();
@@ -1627,6 +1662,16 @@ export function LocationEditor({
       return;
     }
 
+    if (lat < -90 || lat > 90) {
+      toast({ title: "Invalid latitude", description: "Latitude must be between -90 and 90.", variant: "destructive" });
+      return;
+    }
+
+    if (lng < -180 || lng > 180) {
+      toast({ title: "Invalid longitude", description: "Longitude must be between -180 and 180.", variant: "destructive" });
+      return;
+    }
+
     setIsSaving(true);
     try {
       await apiRequest("PATCH", `/api/businesses/${businessId}`, { 
@@ -1635,6 +1680,8 @@ export function LocationEditor({
       });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/profile'] });
       toast({ title: "Location updated" });
       onOpenChange(false);
       onSaved?.();

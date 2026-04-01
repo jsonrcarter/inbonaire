@@ -18,6 +18,7 @@ import { TranslatableText } from "@/components/translatable-text";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { ServiceAppointment, ScheduleResult } from "@/components/service-appointment";
+import { formatCurrency } from "@/lib/utils/currency";
 import { 
   Calendar, 
   Clock, 
@@ -108,7 +109,6 @@ interface ServiceLayoutProps {
   services?: ServiceItem[];
   newProducts?: NewProduct[];
   photoGallery?: string[];
-  onBookService?: (service: ServiceItem) => void;
   onViewCalendar?: () => void;
   onStartTab?: () => void;
   isOwner?: boolean;
@@ -134,7 +134,6 @@ export function ServiceLayout({
   services = [],
   newProducts = [],
   photoGallery = [],
-  onBookService,
   onViewCalendar,
   onStartTab,
   isOwner = false,
@@ -330,8 +329,28 @@ export function ServiceLayout({
   const categories = Array.from(new Set(services.map(service => service.category)));
 
   const handleBookNow = (service: ServiceItem) => {
-    setSelectedService(service);
-    onBookService?.(service);
+    if (!user) {
+      toast({
+        title: "Sign In Required",
+        description: "Please sign in to add items to your cart",
+        variant: "destructive"
+      });
+      return;
+    }
+    handleAddToCartWithWarning(() => {
+      cartStore.addItem({
+        menuItemId: service.id,
+        name: service.name,
+        price: parseFloat(service.price || "0"),
+        quantity: 1,
+        businessId: business.id,
+        businessName: business.name,
+      });
+      toast({
+        title: "Added to cart",
+        description: `${service.name} has been added to your cart`,
+      });
+    });
   };
 
   const handleViewDetails = (service: ServiceItem) => {
@@ -768,7 +787,7 @@ export function ServiceLayout({
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{svc.name}</p>
-                      {svc.price && <p className="text-xs text-muted-foreground">${Number(svc.price).toFixed(2)}</p>}
+                      {svc.price && <p className="text-xs text-muted-foreground">{formatCurrency(svc.price)}</p>}
                     </div>
                   </div>
                 ))}
@@ -863,7 +882,7 @@ export function ServiceLayout({
                     <h4 className="font-medium text-xs mb-1 line-clamp-1">{product.name}</h4>
                     <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-primary text-xs">${product.price}</span>
+                      <span className="font-bold text-primary text-xs">{formatCurrency(product.price)}</span>
                       <Button 
                         size="sm" 
                         variant="outline"
@@ -1021,7 +1040,7 @@ export function ServiceLayout({
 
       {/* Rental Listings Section */}
       <div className="order-10 md:order-10">
-      {(rentalListings as any[]).length > 0 && (
+      {rentalListings.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -1034,7 +1053,7 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2">
-              {(rentalListings as any[]).map((rental: any) => (
+              {rentalListings.map((rental: any) => (
                 <div
                   key={rental.id}
                   className="border rounded-lg p-4 hover:shadow-md transition-shadow"
@@ -1054,12 +1073,12 @@ export function ServiceLayout({
                     <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{rental.description}</p>
                   )}
                   <div className="flex items-baseline gap-3 mb-3">
-                    <span className="text-lg font-bold text-primary">${rental.dailyRate}/day</span>
+                    <span className="text-lg font-bold text-primary">{formatCurrency(rental.dailyRate)}/day</span>
                     {rental.weeklyRate && (
-                      <span className="text-sm text-muted-foreground">${rental.weeklyRate}/week</span>
+                      <span className="text-sm text-muted-foreground">{formatCurrency(rental.weeklyRate)}/week</span>
                     )}
                     {rental.monthlyRate && (
-                      <span className="text-sm text-muted-foreground">${rental.monthlyRate}/mo</span>
+                      <span className="text-sm text-muted-foreground">{formatCurrency(rental.monthlyRate)}/mo</span>
                     )}
                   </div>
                   {rental.features && rental.features.length > 0 && (
@@ -1075,7 +1094,7 @@ export function ServiceLayout({
                   <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
                     {rental.minRentalDays > 1 && <span>Min: {rental.minRentalDays} days</span>}
                     {rental.requiresDeposit && rental.depositAmount && (
-                      <span>Deposit: ${rental.depositAmount}</span>
+                      <span>Deposit: {formatCurrency(rental.depositAmount)}</span>
                     )}
                     {rental.insuranceIncluded && <span>Insurance included</span>}
                   </div>
@@ -1110,9 +1129,9 @@ export function ServiceLayout({
             <div className="space-y-4">
               <div className="p-3 bg-muted/50 rounded-lg">
                 <h4 className="font-semibold">{selectedRental.name}</h4>
-                <p className="text-sm text-muted-foreground">${selectedRental.dailyRate}/day</p>
+                <p className="text-sm text-muted-foreground">{formatCurrency(selectedRental.dailyRate)}/day</p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <Label>Start Date</Label>
                   <Input
@@ -1151,13 +1170,13 @@ export function ServiceLayout({
                   <div className="flex justify-between mt-1">
                     <span>Estimated Total:</span>
                     <span className="font-bold text-primary">
-                      ${(Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24)) * Number(selectedRental.dailyRate)).toFixed(2)}
+                      {formatCurrency(Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24)) * Number(selectedRental.dailyRate))}
                     </span>
                   </div>
                   {selectedRental.requiresDeposit && selectedRental.depositAmount && (
                     <div className="flex justify-between mt-1 text-muted-foreground">
                       <span>+ Security Deposit:</span>
-                      <span>${selectedRental.depositAmount}</span>
+                      <span>{formatCurrency(selectedRental.depositAmount)}</span>
                     </div>
                   )}
                 </div>
@@ -1336,7 +1355,7 @@ export function ServiceLayout({
                       <h4 className="font-medium text-sm text-foreground">Price</h4>
                       <p className="text-sm font-medium text-green-600 dark:text-green-400 flex items-center gap-1">
                         <DollarSign className="h-4 w-4" />
-                        ${selectedService.price}
+                        {formatCurrency(selectedService.price)}
                       </p>
                     </div>
                     {selectedService.staff && selectedService.staff.length > 0 && (
@@ -1401,7 +1420,7 @@ export function ServiceLayout({
                       </Button>
                     </div>
                     <div className="ml-auto text-lg font-bold text-green-600 dark:text-green-400">
-                      ${(parseFloat(selectedService.price) * serviceQuantity).toFixed(2)}
+                      {formatCurrency(parseFloat(selectedService.price) * serviceQuantity)}
                     </div>
                   </div>
 
@@ -1513,7 +1532,7 @@ export function ServiceLayout({
                       <div>
                         <h4 className="font-medium text-sm text-foreground mb-1">{t('businessProfile.price', 'Price')}</h4>
                         <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                          ${selectedProduct.price}
+                          {formatCurrency(selectedProduct.price)}
                         </p>
                       </div>
                     </div>
@@ -1751,12 +1770,12 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
             </div>
           </div>
           <div className="mt-auto flex items-center justify-between">
-            <span className="font-bold text-lg">${service.price}</span>
+            <span className="font-bold text-lg">{formatCurrency(service.price)}</span>
             <Button
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
-                onViewDetails();
+                onBook();
               }}
               data-testid={`service-add-cart-${service.id}`}
             >
@@ -1775,59 +1794,56 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
       onClick={onViewDetails}
       data-testid={`service-card-${service.id}`}
     >
-      <div className="flex items-start gap-3">
-        {service.imageUrl && (
-          <img
-            src={service.imageUrl}
-            alt={service.name}
-            className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
-          />
-        )}
-        <div className="flex-1 min-w-0 overflow-hidden">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-semibold text-sm line-clamp-1">{service.name}</h3>
-            {service.popular && (
-              <Badge variant="secondary" className="text-xs flex-shrink-0">
-                {t('businessProfile.popular', 'Popular')}
-              </Badge>
-            )}
-          </div>
-          <p className="text-muted-foreground text-xs mb-2 line-clamp-2">
-            {service.description}
-          </p>
-          
-          <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
-            <div className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              <span>{service.duration}</span>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-start gap-3">
+          {service.imageUrl && (
+            <img
+              src={service.imageUrl}
+              alt={service.name}
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover flex-shrink-0"
+            />
+          )}
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <h3 className="font-semibold text-sm line-clamp-1">{service.name}</h3>
+              {service.popular && (
+                <Badge variant="secondary" className="text-xs flex-shrink-0">
+                  {t('businessProfile.popular', 'Popular')}
+                </Badge>
+              )}
             </div>
-            <div className="flex items-center gap-1">
-              <DollarSign className="h-3 w-3" />
-              <span>${service.price}</span>
-            </div>
-          </div>
-
-          {service.staff && service.staff.length > 0 && (
-            <div className="flex items-center gap-2 mb-3">
-              <User className="h-4 w-4" />
-              <div className="flex gap-1">
-                {service.staff.map(staffMember => (
-                  <Badge key={staffMember} variant="outline" className="text-xs">
-                    {staffMember}
-                  </Badge>
-                ))}
+            <p className="text-muted-foreground text-xs mb-2 line-clamp-2">
+              {service.description}
+            </p>
+            
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                <span>{service.duration}</span>
               </div>
             </div>
-          )}
+
+            {service.staff && service.staff.length > 0 && (
+              <div className="flex items-center gap-2 mt-1">
+                <User className="h-4 w-4" />
+                <div className="flex gap-1 flex-wrap">
+                  {service.staff.map(staffMember => (
+                    <Badge key={staffMember} variant="outline" className="text-xs">
+                      {staffMember}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        
-        <div className="text-right ml-2 flex-shrink-0">
-          <div className="text-base font-bold mb-2">${service.price}</div>
+        <div className="flex items-center justify-between gap-2 pt-1 border-t">
+          <span className="text-base font-bold">{formatCurrency(service.price)}</span>
           <Button 
             size="sm"
             onClick={(e) => {
               e.stopPropagation();
-              onViewDetails();
+              onBook();
             }}
             data-testid={`service-add-cart-${service.id}`}
           >

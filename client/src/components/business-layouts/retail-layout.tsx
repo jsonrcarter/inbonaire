@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatCurrency } from "@/lib/utils/currency";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCartStore } from "@/lib/cart-store";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Package, 
   Search, 
@@ -98,14 +98,6 @@ interface Product {
   variants?: { imageUrls?: string[] };
 }
 
-interface NewProduct {
-  id: number;
-  name: string;
-  description: string;
-  price: string;
-  imageUrl: string;
-}
-
 interface RetailLayoutProps {
   business: {
     id: number;
@@ -136,7 +128,6 @@ interface RetailLayoutProps {
     keyFeatures?: string[];
   };
   products?: Product[];
-  newProducts?: NewProduct[];
   onAddToCart?: (product: Product) => void;
   onAddToWishlist?: (product: Product) => void;
   isWishlistPending?: boolean;
@@ -163,7 +154,6 @@ interface RetailLayoutProps {
 export function RetailLayout({ 
   business, 
   products = [],
-  newProducts = [],
   onAddToCart,
   onAddToWishlist,
   isWishlistPending = false,
@@ -546,7 +536,7 @@ export function RetailLayout({
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{prod.name}</p>
-                          <p className="text-xs text-muted-foreground">${Number(prod.basePrice || prod.price || 0).toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">{formatCurrency(prod.basePrice || prod.price || 0)}</p>
                         </div>
                       </div>
                     ))}
@@ -636,7 +626,7 @@ export function RetailLayout({
                         <h4 className="font-medium text-sm mb-1 line-clamp-1">{product.name}</h4>
                         <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-primary text-sm">${getDisplayPrice(product)}</span>
+                          <span className="font-bold text-primary text-sm">{formatCurrency(getDisplayPrice(product))}</span>
                           <Button 
                             size="sm" 
                             variant="outline"
@@ -919,7 +909,7 @@ export function RetailLayout({
                     <CardContent className="p-2">
                       <h3 className="font-medium text-xs mb-1 line-clamp-2">{product.name}</h3>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
+                        <span className="font-bold text-sm">{formatCurrency(getDisplayPrice(product))}</span>
                         {product.rating && (
                           <div className="flex items-center gap-0.5">
                             <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
@@ -989,7 +979,7 @@ export function RetailLayout({
                                 </div>
                               )}
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold text-base">${getDisplayPrice(product)}</span>
+                                <span className="font-bold text-base">{formatCurrency(getDisplayPrice(product))}</span>
                                 {product.rating && (
                                   <div className="flex items-center gap-0.5">
                                     <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
@@ -1174,23 +1164,12 @@ export function RetailLayout({
                     <span className="text-sm">{feature}</span>
                   </div>
                 ))
-              ) : isOwner && onEditFeatures ? (
-                <p className="text-sm text-muted-foreground">No features added yet. Add your shop's key features to attract customers.</p>
               ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span className="text-sm">Quality Guaranteed</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span className="text-sm">Local Business</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span className="text-sm">Fast Service</span>
-                  </div>
-                </>
+                <p className="text-sm text-muted-foreground">
+                  {isOwner && onEditFeatures
+                    ? "No features added yet. Add your shop's key features to attract customers."
+                    : "No key features listed yet."}
+                </p>
               )}
             </div>
           </CardContent>
@@ -1368,7 +1347,10 @@ export function RetailLayout({
                   <div className="flex-1">
                     <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      {business.managerBio ? <TranslatableText text={business.managerBio} context="staff member bio" /> : t('businessProfile.defaultManagerBio', "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience.")}
+                      {business.managerBio
+                        ? <TranslatableText text={business.managerBio} context="staff member bio" />
+                        : <span className="italic text-muted-foreground">{isOwner ? t('businessProfile.addManagerBioPrompt', 'Add a bio for your manager to personalize your profile.') : t('businessProfile.noManagerBio', 'No bio available.')}</span>
+                      }
                     </p>
                   </div>
                 </div>

@@ -69,7 +69,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       if (!res.ok) throw new Error('Failed to fetch reviews');
       return res.json();
     },
-    enabled: businessType === 'RESTAURANT' || businessType === 'SERVICE'
+    enabled: !!(businessId)
   });
 
   const reviewIds = reviews?.map(r => r.id) || [];
@@ -166,10 +166,6 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       });
     }
   });
-
-  if (businessType !== 'RESTAURANT' && businessType !== 'SERVICE') {
-    return null;
-  }
 
   const avgRating = reviews?.length 
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)

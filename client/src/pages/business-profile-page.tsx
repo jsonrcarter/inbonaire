@@ -246,7 +246,6 @@ export default function BusinessProfilePage() {
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
-            onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
           />
         );

@@ -1,4 +1,5 @@
 import { formatCategory } from "@/lib/utils/constants";
+import { formatCurrency } from "@/lib/utils/currency";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -178,7 +179,6 @@ interface RestaurantLayoutProps {
   onReserveTable?: () => void;
   onJoinWaitlist?: () => void;
   onStartTab?: () => void;
-  onOrderItem?: (item: MenuItem, quantity: number) => void;
   isOwner?: boolean;
   onEditAbout?: () => void;
   onEditContact?: () => void;
@@ -256,7 +256,6 @@ export function RestaurantLayout({
   onReserveTable,
   onJoinWaitlist,
   onStartTab,
-  onOrderItem,
   isOwner = false,
   onEditAbout,
   onEditContact,
@@ -743,7 +742,7 @@ export function RestaurantLayout({
           </div>
         )}
         <div className="mt-auto flex items-center justify-between pt-1">
-          <span className="font-bold text-base">${item.price}</span>
+          <span className="font-bold text-base">{formatCurrency(item.price)}</span>
           {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
             <Button size="sm" disabled variant="outline" className="h-8 text-xs px-2">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
@@ -1131,7 +1130,7 @@ export function RestaurantLayout({
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{item.name}</p>
-                        {item.price != null && <p className="text-xs text-muted-foreground">${Number(item.price).toFixed(2)}</p>}
+                        {item.price != null && <p className="text-xs text-muted-foreground">{formatCurrency(item.price)}</p>}
                       </div>
                     </div>
                   ))}
@@ -1482,7 +1481,7 @@ export function RestaurantLayout({
                                     )}
                                   </div>
                                   <div className="text-right flex-shrink-0 ml-2">
-                                    <span className="text-base font-bold">${item.price}</span>
+                                    <span className="text-base font-bold">{formatCurrency(item.price)}</span>
                                     <div className="flex items-center gap-1 mt-1">
                                       {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
                                         <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
@@ -1677,7 +1676,7 @@ export function RestaurantLayout({
                                   )}
                                 </div>
                                 <div className="text-right flex-shrink-0 ml-2">
-                                  <span className="text-base font-bold">${item.price}</span>
+                                  <span className="text-base font-bold">{formatCurrency(item.price)}</span>
                                   <div className="flex items-center gap-1 mt-1">
                                     {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
                                       <Button size="sm" disabled variant="outline">
@@ -2150,12 +2149,12 @@ export function RestaurantLayout({
                                     </div>
                                     {priceAdjustment > 0 && (
                                       <span className="text-sm text-primary font-medium">
-                                        +${priceAdjustment.toFixed(2)}
+                                        +{formatCurrency(priceAdjustment)}
                                       </span>
                                     )}
                                     {priceAdjustment < 0 && (
                                       <span className="text-sm text-green-600 font-medium">
-                                        -${Math.abs(priceAdjustment).toFixed(2)}
+                                        -{formatCurrency(Math.abs(priceAdjustment))}
                                       </span>
                                     )}
                                   </div>
@@ -2171,7 +2170,7 @@ export function RestaurantLayout({
                         <div className="flex flex-wrap gap-1 pt-2">
                           {selectedModifiers.map(m => (
                             <Badge key={m.id} variant="outline" className="text-xs">
-                              {m.name} {m.price > 0 && `+$${m.price.toFixed(2)}`}
+                              {m.name} {m.price > 0 && `+${formatCurrency(m.price)}`}
                             </Badge>
                           ))}
                         </div>

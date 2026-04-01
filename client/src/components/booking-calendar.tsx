@@ -33,6 +33,29 @@ interface ServiceItem {
 
 const DEFAULT_HOURS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
 
+const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+function getDayHours(operatingHours: Record<string, any>, dayName: string) {
+  if (!operatingHours) return undefined;
+  const capitalized = dayName.charAt(0).toUpperCase() + dayName.slice(1);
+  return operatingHours[dayName] || operatingHours[capitalized] || operatingHours[dayName.toLowerCase()];
+}
+
+function generateSlots(openTime: string, closeTime: string, intervalMinutes = 30): string[] {
+  const slots: string[] = [];
+  const [openH, openM] = openTime.split(":").map(Number);
+  const [closeH, closeM] = closeTime.split(":").map(Number);
+  let minutes = openH * 60 + openM;
+  const endMinutes = closeH * 60 + closeM;
+  while (minutes < endMinutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    minutes += intervalMinutes;
+  }
+  return slots;
+}
+
 export function BookingCalendar({ businessId, businessName, isOpen, onClose }: BookingCalendarProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -55,7 +78,6 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
       }));
     }
   }, [isOpen, user]);
-  const [currentView, setCurrentView] = useState<"month" | "week" | "day">("month");
   const [bookingComplete, setBookingComplete] = useState(false);
 
   const { data: services = [], isLoading: servicesLoading } = useQuery<ServiceItem[]>({
@@ -69,6 +91,18 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   });
 
   const activeServices = services.filter((s: ServiceItem) => s.isActive !== false);
+
+  const { data: businessData } = useQuery<any>({
+    queryKey: ["/api/businesses", businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+  });
+
+  const operatingHours: Record<string, any> = businessData?.operatingHours || {};
 
   const { data: existingBookings = [] } = useQuery<any[]>({
     queryKey: ["/api/bookings/business", businessId],
@@ -109,9 +143,28 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
     return date.toISOString().split('T')[0];
   });
 
+  const isUsingDefaultHours = selectedDate
+    ? (() => {
+        const dayOfWeek = new Date(selectedDate + "T12:00:00").getDay();
+        const dayName = DAY_NAMES[dayOfWeek];
+        const dayHours = getDayHours(operatingHours, dayName);
+        return !dayHours || (!dayHours.closed && (!dayHours.open || !dayHours.close));
+      })()
+    : Object.keys(operatingHours).length === 0;
+
   const getAvailableSlots = (date: string) => {
-    const dayOfWeek = new Date(date).getDay();
-    if (dayOfWeek === 0) return [];
+    const dayOfWeek = new Date(date + "T12:00:00").getDay();
+    const dayName = DAY_NAMES[dayOfWeek];
+    const dayHours = getDayHours(operatingHours, dayName);
+
+    let baseSlots: string[];
+    if (dayHours && dayHours.closed) {
+      return [];
+    } else if (dayHours && dayHours.open && dayHours.close) {
+      baseSlots = generateSlots(dayHours.open, dayHours.close);
+    } else {
+      baseSlots = DEFAULT_HOURS;
+    }
 
     const bookedTimes = new Set(
       existingBookings
@@ -129,7 +182,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
         .filter(Boolean)
     );
 
-    return DEFAULT_HOURS.filter(time => !bookedTimes.has(time));
+    return baseSlots.filter(time => !bookedTimes.has(time));
   };
 
   const getDateStatus = (date: string) => {
@@ -224,32 +277,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Select Date & Time</h3>
-              <div className="flex gap-1">
-                <Button
-                  variant={currentView === "month" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setCurrentView("month")}
-                >
-                  Month
-                </Button>
-                <Button
-                  variant={currentView === "week" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setCurrentView("week")}
-                >
-                  Week
-                </Button>
-                <Button
-                  variant={currentView === "day" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setCurrentView("day")}
-                >
-                  Day
-                </Button>
-              </div>
-            </div>
+            <h3 className="text-lg font-semibold">Select Date & Time</h3>
 
             <div className="grid grid-cols-7 gap-1 text-sm">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
@@ -297,6 +325,12 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
                 <span>Available</span>
               </div>
             </div>
+
+            {isUsingDefaultHours && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 rounded-md">
+                Business hours not set — showing estimated availability (9 AM – 5 PM).
+              </p>
+            )}
 
             {selectedDate && (
               <div className="space-y-2">

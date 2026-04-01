@@ -568,12 +568,6 @@ export default function BusinessDetailPage() {
             onReserveTable={() => setIsBookingOpen(true)}
             onJoinWaitlist={allTablesOccupied ? () => setIsWaitlistOpen(true) : undefined}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
-            onOrderItem={(item, quantity) => {
-              toast({
-                title: "Added to Order",
-                description: `${item.name} x${quantity} added to your order`,
-              });
-            }}
             isOwner={!!isOwner}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
@@ -704,7 +698,6 @@ export default function BusinessDetailPage() {
             business={businessData}
             services={serviceItems}
             photoGallery={business.galleryImages || []}
-            onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
             isOwner={!!isOwner}
