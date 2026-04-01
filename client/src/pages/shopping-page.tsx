@@ -121,10 +121,30 @@ export default function ShoppingPage() {
     }
   });
 
-  // Sort real deals by newest first
+  // Fetch budget products (only when budget filter is active)
+  const { data: budgetProducts = [], isLoading: budgetProductsLoading, isError: budgetProductsError, refetch: refetchBudgetProducts } = useQuery<any[]>({
+    queryKey: ["/api/budget-products", { maxPrice: budgetLimit }],
+    queryFn: async () => {
+      const res = await fetch(`/api/budget-products?maxPrice=${budgetLimit}`);
+      if (!res.ok) throw new Error("Failed to fetch budget products");
+      return res.json();
+    },
+    enabled: budgetFilterActive
+  });
+
+  // Sort real deals by newest first, filter by budget when active
   const sortedRealDeals = useMemo(() => {
-    return [...realDeals].sort((a, b) => b.id - a.id);
-  }, [realDeals]);
+    let result = [...realDeals].sort((a, b) => b.id - a.id);
+    if (budgetFilterActive) {
+      result = result.filter((deal: any) => {
+        const rawPrice = deal.dealPrice || deal.originalPrice;
+        if (!rawPrice) return false;
+        const price = parseFloat(rawPrice);
+        return !isNaN(price) && price <= budgetLimit;
+      });
+    }
+    return result;
+  }, [realDeals, budgetFilterActive, budgetLimit]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -144,17 +164,20 @@ export default function ShoppingPage() {
       }
       
       // Price range filter
-      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : 0);
-      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : shop.priceRange === 'HIGH' ? 75 : 0);
+      const hasPriceData = shop.priceRangeMin != null || shop.priceRangeMax != null || shop.priceRange != null;
+      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : null);
+      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : shop.priceRange === 'HIGH' ? 75 : null);
       
-      // Budget filter - also check individual product prices if possible
+      // Budget filter
       if (budgetFilterActive) {
-        // If we have access to business products, we could check those too.
-        // For now, refine the tier-based check.
-        if (shopMinPrice > budgetLimit) return false;
+        if (!hasPriceData) {
+          // Conservatively exclude shops with no price range data when budget filter is active
+          return false;
+        }
+        if (shopMinPrice !== null && shopMinPrice > budgetLimit) return false;
       }
 
-      if (shopMaxPrice < productFilters.priceRange[0] || shopMinPrice > productFilters.priceRange[1]) {
+      if ((shopMaxPrice !== null && shopMaxPrice < productFilters.priceRange[0]) || (shopMinPrice !== null && shopMinPrice > productFilters.priceRange[1])) {
         return false;
       }
       
@@ -266,6 +289,65 @@ export default function ShoppingPage() {
                   />
                 ))}
               </div>
+              )}
+            </section>
+          )}
+
+          {/* Budget Products Section - visible when budget filter is active */}
+          {budgetFilterActive && (
+            <section className="mb-6">
+              <h2 className="text-lg font-bold mb-3">Products Under ${budgetLimit}</h2>
+              {budgetProductsError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load budget products"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchBudgetProducts()}
+                />
+              ) : budgetProductsLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="h-28 bg-muted animate-pulse rounded-lg" />
+                  ))}
+                </div>
+              ) : budgetProducts.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {budgetProducts.map((product: any) => (
+                    <div
+                      key={product.id}
+                      className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer"
+                      onClick={() => navigate(`/business/${product.businessId}`)}
+                    >
+                      <div className="flex gap-3">
+                        {product.imageUrl && (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-sm truncate">{product.name}</h3>
+                          <p className="text-xs text-muted-foreground truncate">{product.business?.name}</p>
+                          <p className="font-bold text-green-600 mt-1">${parseFloat(product.price).toFixed(2)}</p>
+                          {product.category && (
+                            <Badge variant="outline" className="text-[10px] px-1 py-0 mt-1">{product.category}</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 flex flex-col items-center justify-center text-center bg-muted/30 rounded-xl border border-dashed">
+                  <div className="p-3 rounded-full bg-primary/10 mb-4">
+                    <ShoppingBag className="h-8 w-8 text-primary opacity-60" />
+                  </div>
+                  <h3 className="text-lg font-medium text-foreground mb-1">No budget products found</h3>
+                  <p className="text-sm text-muted-foreground max-w-[250px]">
+                    No products found under ${budgetLimit}. Try increasing your budget limit.
+                  </p>
+                </div>
               )}
             </section>
           )}

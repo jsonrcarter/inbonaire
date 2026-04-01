@@ -16602,13 +16602,43 @@ The image must be print-ready and commercially polished. Do not include any spel
           })
       );
       
-      // Only return meal items from restaurants
-      const mealItems = budgetItems.filter(item => item.isMeal && item.business?.businessType === 'RESTAURANT');
+      // Only return meal items from restaurants with a valid business record
+      const mealItems = budgetItems.filter(item => item.isMeal && item.business !== null && item.business?.businessType === 'RESTAURANT');
       
       res.json(mealItems);
     } catch (error) {
       logRouteError('Error fetching budget menu items', error, req);
       res.status(500).json({ error: 'Failed to fetch budget menu items' });
+    }
+  });
+
+  // Budget Products API - Get shop products under a price limit for budget filter
+  app.get('/api/budget-products', async (req, res) => {
+    try {
+      const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
+
+      const allProducts = await storage.getAllProducts();
+
+      const budgetProducts = await Promise.all(
+        allProducts
+          .filter(product => {
+            const price = typeof product.price === 'string' ? parseFloat(product.price) : Number(product.price);
+            return !isNaN(price) && price <= priceLimit && product.inStock !== false && product.isActive !== false;
+          })
+          .map(async (product) => {
+            const business = await storage.getBusinessById(product.businessId);
+            if (!business || business.businessType !== 'SHOP') return null;
+            return {
+              ...product,
+              business: { id: business.id, name: business.name, businessType: business.businessType, imageUrl: business.imageUrl }
+            };
+          })
+      );
+
+      res.json(budgetProducts.filter(Boolean));
+    } catch (error) {
+      logRouteError('Error fetching budget products', error, req);
+      res.status(500).json({ error: 'Failed to fetch budget products' });
     }
   });
 

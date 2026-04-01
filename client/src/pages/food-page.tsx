@@ -153,9 +153,12 @@ export default function FoodPage() {
   });
 
   // Filter budget deals (special offers under budget limit)
+  // Exclude deals with no price data (don't treat missing price as $0)
   const budgetDeals = deals.filter((deal: any) => {
-    const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
-    return price <= budgetLimit;
+    const rawPrice = deal.dealPrice || deal.originalPrice;
+    if (!rawPrice) return false;
+    const price = parseFloat(rawPrice);
+    return !isNaN(price) && price <= budgetLimit;
   });
 
   // Handle menu item click in budget mode
@@ -654,7 +657,7 @@ export default function FoodPage() {
                         <Button
                           size="icon"
                           variant="secondary"
-                          className="absolute bottom-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                          className="absolute bottom-2 right-2 h-8 w-8 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow-md"
                           onClick={(e) => handleQuickAdd(e, item, item.business)}
                         >
                           <Plus className="h-4 w-4" />
