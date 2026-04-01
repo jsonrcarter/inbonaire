@@ -37,7 +37,7 @@ import { type BarcodeData } from "@/components/barcode-scanner";
 const createMenuItemUploadSchema = (t: (key: string, fallback: string) => string) => z.object({
   name: z.string().min(1, t('validation.nameRequired', 'Name is required')),
   description: z.string().min(1, t('validation.descriptionRequired', 'Description is required')),
-  price: z.coerce.number().min(0, t('validation.priceMustBePositive', 'Price must be a positive number')),
+  price: z.coerce.number().min(0, t('validation.priceMustBePositive', 'Price must be a positive number')).optional().default(0),
   category: z.string().min(1, t('validation.categoryRequired', 'Category is required')),
   imageUrl: z.string().optional().or(z.literal("")),
   isAvailable: z.boolean().default(true),
@@ -52,6 +52,9 @@ const createMenuItemUploadSchema = (t: (key: string, fallback: string) => string
   sizeKidsAvailable: z.boolean().default(false),
   sizeSmallAvailable: z.boolean().default(true),
   sizeLargeAvailable: z.boolean().default(true),
+  priceKids: z.coerce.number().min(0).optional(),
+  priceSmall: z.coerce.number().min(0).optional(),
+  priceLarge: z.coerce.number().min(0).optional(),
   isSeasonal: z.boolean().default(false),
   isSpecial: z.boolean().default(false),
   hasVideo: z.boolean().default(false),
@@ -91,6 +94,9 @@ interface EditMenuItem {
   sizeKidsAvailable?: boolean;
   sizeSmallAvailable?: boolean;
   sizeLargeAvailable?: boolean;
+  priceKids?: number | string;
+  priceSmall?: number | string;
+  priceLarge?: number | string;
   isSeasonal?: boolean;
   isSpecial?: boolean;
   hasVideo?: boolean;
@@ -161,6 +167,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       sizeKidsAvailable: editItem?.sizeKidsAvailable ?? false,
       sizeSmallAvailable: editItem?.sizeSmallAvailable ?? true,
       sizeLargeAvailable: editItem?.sizeLargeAvailable ?? true,
+      priceKids: editItem?.priceKids != null ? Number(editItem.priceKids) : undefined,
+      priceSmall: editItem?.priceSmall != null ? Number(editItem.priceSmall) : undefined,
+      priceLarge: editItem?.priceLarge != null ? Number(editItem.priceLarge) : undefined,
       isSeasonal: editItem?.isSeasonal ?? false,
       isSpecial: editItem?.isSpecial ?? false,
       hasVideo: editItem?.hasVideo ?? false,
@@ -245,8 +254,20 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         }
       }
 
+      // Derive the base price from enabled size prices (prefer Small, fallback to first enabled)
+      // Use explicit null/undefined checks so that a price of 0 is still treated as set
+      let derivedPrice = values.price ?? 0;
+      if (values.sizeSmallAvailable && values.priceSmall != null) {
+        derivedPrice = values.priceSmall;
+      } else if (values.sizeKidsAvailable && values.priceKids != null) {
+        derivedPrice = values.priceKids;
+      } else if (values.sizeLargeAvailable && values.priceLarge != null) {
+        derivedPrice = values.priceLarge;
+      }
+
       const menuItemData = {
         ...values,
+        price: derivedPrice,
         businessId,
         imageUrl: imageUrl || values.imageUrl,
         displayOrder: 0,
@@ -438,21 +459,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         />
 
         {/* Pricing and Details */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <FormField
-            control={form.control}
-            name="price"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('business.menu.price', 'Price ($)')}*</FormLabel>
-                <FormControl>
-                  <Input type="number" step="0.01" min="0" placeholder="0.00" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <FormField
             control={form.control}
             name="preparationTime"
@@ -529,62 +536,124 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         {/* Size Options */}
         <div className="space-y-3">
           <FormLabel>{t('business.menu.sizeOptions', 'Size Options')}</FormLabel>
-          <p className="text-xs text-muted-foreground">{t('business.menu.sizeOptionsDesc', 'Select which sizes to offer. Prices auto-calculate from base price.')}</p>
+          <p className="text-xs text-muted-foreground">{t('business.menu.sizeOptionsDesc', 'Enable each size and set its price. The base price is derived from the smallest enabled size.')}</p>
           <div className="grid grid-cols-3 gap-4">
-            <FormField
-              control={form.control}
-              name="sizeKidsAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div>
+            {/* Kids size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeKidsAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
                     <FormLabel className="text-sm font-medium">{t('business.menu.kids', 'Kids')}</FormLabel>
-                    <p className="text-xs text-muted-foreground">{t('business.menu.kidsPrice', '65% of price')}</p>
-                  </div>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sizeSmallAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceKids"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Small size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeSmallAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
                     <FormLabel className="text-sm font-medium">{t('business.menu.small', 'Small')}</FormLabel>
-                    <p className="text-xs text-muted-foreground">{t('business.menu.smallPrice', '75% of price')}</p>
-                  </div>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sizeLargeAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceSmall"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Large size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeLargeAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
                     <FormLabel className="text-sm font-medium">{t('business.menu.large', 'Large')}</FormLabel>
-                    <p className="text-xs text-muted-foreground">{t('business.menu.largePrice', '150% of price')}</p>
-                  </div>
-                </FormItem>
-              )}
-            />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceLarge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
           </div>
         </div>
 

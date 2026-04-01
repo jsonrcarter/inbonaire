@@ -65,6 +65,12 @@ const productSchema = z.object({
   isAgeRestricted: z.boolean().default(false),
   minimumAge: z.coerce.number().int().min(1).max(99).default(18),
   productCategoryId: z.coerce.number().int().nullable().optional().default(null),
+  sizeKidsEnabled: z.boolean().default(false),
+  sizeSmallEnabled: z.boolean().default(false),
+  sizeLargeEnabled: z.boolean().default(false),
+  sizeKidsPrice: z.coerce.number().min(0).optional(),
+  sizeSmallPrice: z.coerce.number().min(0).optional(),
+  sizeLargePrice: z.coerce.number().min(0).optional(),
 });
 
 const PRODUCT_CATEGORIES = [
@@ -156,7 +162,15 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
 
   const form = useForm<z.infer<typeof productSchema>>({
     resolver: zodResolver(productSchema),
-    defaultValues: editingItem || {
+    defaultValues: editingItem ? {
+      ...editingItem,
+      sizeKidsEnabled: !!(editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Kids'),
+      sizeSmallEnabled: !!(editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Small'),
+      sizeLargeEnabled: !!(editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Large'),
+      sizeKidsPrice: ((editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Kids'))?.price ?? undefined,
+      sizeSmallPrice: ((editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Small'))?.price ?? undefined,
+      sizeLargePrice: ((editingItem.availableSizes || editingItem.sizes || []).find((s: any) => s.name === 'Large'))?.price ?? undefined,
+    } : {
       name: "",
       description: "",
       basePrice: 0,
@@ -173,20 +187,36 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       isAgeRestricted: false,
       minimumAge: 18,
       productCategoryId: null,
+      sizeKidsEnabled: false,
+      sizeSmallEnabled: false,
+      sizeLargeEnabled: false,
+      sizeKidsPrice: undefined,
+      sizeSmallPrice: undefined,
+      sizeLargePrice: undefined,
     },
   });
 
   const createProductMutation = useMutation({
     mutationFn: async (data: z.infer<typeof productSchema>) => {
-      const { isAgeRestricted, minimumAge, productCategoryId, basePrice, images, sizes, ...rest } = data;
+      const { isAgeRestricted, minimumAge, productCategoryId, basePrice, images, sizes,
+        sizeKidsEnabled, sizeSmallEnabled, sizeLargeEnabled,
+        sizeKidsPrice, sizeSmallPrice, sizeLargePrice, ...rest } = data;
+
+      // Build sizes array from Kids/Small/Large toggles + prices
+      const structuredSizes: { name: string; price: number; inStock: boolean }[] = [];
+      if (sizeKidsEnabled) structuredSizes.push({ name: 'Kids', price: sizeKidsPrice ?? 0, inStock: true });
+      if (sizeSmallEnabled) structuredSizes.push({ name: 'Small', price: sizeSmallPrice ?? 0, inStock: true });
+      if (sizeLargeEnabled) structuredSizes.push({ name: 'Large', price: sizeLargePrice ?? 0, inStock: true });
+      const combinedSizes = structuredSizes.length > 0 ? structuredSizes : (sizes || []);
+
       const productData: Record<string, unknown> = {
         ...rest,
         businessId,
         price: String(basePrice || 0),
         imageUrl: images?.[0] || null,
         imageUrls: images?.slice(0, 4) || [],
-        availableSizes: sizes || [],
-        enableSizeOptions: (sizes && sizes.length > 0) || false,
+        availableSizes: combinedSizes,
+        enableSizeOptions: combinedSizes.length > 0,
         displayOrder: 0,
         productCategoryId: productCategoryId || null,
       };
@@ -209,7 +239,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       });
       setEditingItem(null);
       setAgeRestrictionTouched(false);
-      form.reset({ name: "", description: "", basePrice: 0, category: "", images: [], inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "", weight: "", dimensions: "", specifications: {}, isAgeRestricted: false, minimumAge: 18, productCategoryId: null });
+      form.reset({ name: "", description: "", basePrice: 0, category: "", images: [], inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "", weight: "", dimensions: "", specifications: {}, isAgeRestricted: false, minimumAge: 18, productCategoryId: null, sizeKidsEnabled: false, sizeSmallEnabled: false, sizeLargeEnabled: false, sizeKidsPrice: undefined, sizeSmallPrice: undefined, sizeLargePrice: undefined });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
       if (onSuccess) onSuccess();
     },
@@ -236,6 +266,10 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
     setEditingItem(product);
     setAgeRestrictionTouched(true);
     const productImages = product.images || (product.variants?.imageUrls) || (product.imageUrl ? [product.imageUrl] : []);
+    const productSizes = product.availableSizes || product.sizes || [];
+    const kidsSize = productSizes.find((s: any) => s.name === 'Kids');
+    const smallSize = productSizes.find((s: any) => s.name === 'Small');
+    const largeSize = productSizes.find((s: any) => s.name === 'Large');
     form.reset({
       name: product.name || "",
       description: product.description || "",
@@ -244,7 +278,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       images: productImages,
       inStock: product.inStock ?? true,
       stockQuantity: product.stockQuantity || 0,
-      sizes: product.availableSizes || product.sizes || [],
+      sizes: productSizes,
       tags: product.tags || [],
       sku: product.sku || "",
       weight: product.weight || "",
@@ -253,6 +287,12 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       isAgeRestricted: product.isAgeRestricted || false,
       minimumAge: product.minimumAge || 18,
       productCategoryId: product.productCategoryId || null,
+      sizeKidsEnabled: !!kidsSize,
+      sizeSmallEnabled: !!smallSize,
+      sizeLargeEnabled: !!largeSize,
+      sizeKidsPrice: kidsSize?.price ?? undefined,
+      sizeSmallPrice: smallSize?.price ?? undefined,
+      sizeLargePrice: largeSize?.price ?? undefined,
     });
   };
 
@@ -264,6 +304,8 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       inStock: true, stockQuantity: 0, sizes: [], tags: [], sku: "",
       weight: "", dimensions: "", specifications: {},
       isAgeRestricted: false, minimumAge: 18, productCategoryId: null,
+      sizeKidsEnabled: false, sizeSmallEnabled: false, sizeLargeEnabled: false,
+      sizeKidsPrice: undefined, sizeSmallPrice: undefined, sizeLargePrice: undefined,
     });
   };
 
@@ -596,6 +638,121 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
             </FormItem>
           )}
         />
+
+        {/* Size Options */}
+        <div className="space-y-3">
+          <FormLabel>Size Options</FormLabel>
+          <p className="text-xs text-muted-foreground">Enable each size and enter its price. Leave the Base Price as a fallback for products with no sizes.</p>
+          <div className="grid grid-cols-3 gap-4">
+            {/* Kids size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeKidsEnabled"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Kids</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="sizeKidsPrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Small size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeSmallEnabled"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Small</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="sizeSmallPrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Large size */}
+            <div className="border rounded-lg p-3 space-y-2">
+              <FormField
+                control={form.control}
+                name="sizeLargeEnabled"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Large</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="sizeLargePrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </div>
+        </div>
 
         {/* Product Images */}
         <div className="space-y-3">
