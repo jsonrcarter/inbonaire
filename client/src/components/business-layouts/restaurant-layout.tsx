@@ -990,7 +990,7 @@ export function RestaurantLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultRestaurantDescription', "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride.")}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : <span className="italic">{t('businessProfile.noDescriptionYet', "This business hasn't added a description yet.")}</span>}
             </p>
 
             {/* Restaurant Categories */}

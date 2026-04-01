@@ -125,8 +125,8 @@ export function PaymentDialog({
   subtotal,
   businessName = "Business",
   businessLogo,
-  businessContact = "+1 (555) 123-4567",
-  businessEmail = "contact@business.com",
+  businessContact = "",
+  businessEmail = "",
   businessId,
   orderId,
   tableInfo,
@@ -166,7 +166,7 @@ export function PaymentDialog({
   const [inviteCode, setInviteCode] = useState(calculateInviteCode());
   const [walletTransactionId, setWalletTransactionId] = useState(calculateWalletTransactionId());
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
-    { name: "Guest 1", contribution: 0, paid: false }
+    { name: "Member 1", contribution: 0, paid: false }
   ]);
   
   const [walletLookupMode, setWalletLookupMode] = useState<'scan' | 'id'>('scan');
@@ -1425,8 +1425,8 @@ export function PaymentDialog({
                             </div>
                           )}
                           <p className="font-bold">{businessName}</p>
-                          <p className="text-xs text-muted-foreground">{businessContact}</p>
-                          <p className="text-xs text-muted-foreground">{businessEmail}</p>
+                          {businessContact && <p className="text-xs text-muted-foreground">{businessContact}</p>}
+                          {businessEmail && <p className="text-xs text-muted-foreground">{businessEmail}</p>}
                         </div>
                         
                         <Separator />

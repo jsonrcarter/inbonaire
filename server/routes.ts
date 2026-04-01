@@ -6778,7 +6778,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const feedbackData = insertUserFeedbackSchema.parse({
         userId: req.user!.id,
         userName: req.user!.fullName || req.user!.username || 'Anonymous',
-        userEmail: req.user!.email || 'no-email@placeholder.local',
+        userEmail: req.user!.email || '',
         feedbackText: req.body.message,
         rating: req.body.rating,
         feedbackType: req.body.feedbackType || 'general',
@@ -18154,7 +18154,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const response: any = {
         ...payment,
         transactionId,
-        receiptUrl: `https://receipts.inbonaire.com/${payment.id}`
+        receiptUrl: `/api/orders/${orderId}/receipt`
       };
       if (paymentUrl) {
         response.paymentUrl = paymentUrl;

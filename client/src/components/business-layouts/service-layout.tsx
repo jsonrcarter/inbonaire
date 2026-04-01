@@ -535,7 +535,7 @@ export function ServiceLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultServiceDescription', "Professional services tailored to your wellness and beauty needs. Our experienced staff provides personalized care in a relaxing environment.")}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : <span className="italic">{t('businessProfile.noDescriptionYet', "This business hasn't added a description yet.")}</span>}
             </p>
             <div className="flex flex-wrap gap-2">
               {business.keyFeatures && business.keyFeatures.length > 0 ? (
@@ -685,7 +685,7 @@ export function ServiceLayout({
           <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
             <div>
               <p className="text-sm font-medium">{business.address}</p>
-              <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+              {business.address && <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>}
             </div>
             {business.latitude && business.longitude ? (
               <a 

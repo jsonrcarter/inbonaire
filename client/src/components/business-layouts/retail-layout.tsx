@@ -1105,7 +1105,7 @@ export function RetailLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
-              {business.description ? <TranslatableText text={business.description} context="business description" /> : t('businessProfile.defaultRetailDescription', "Your trusted local shop offering quality products and exceptional customer service. We pride ourselves on bringing the best selection to the Bonaire community.")}
+              {business.description ? <TranslatableText text={business.description} context="business description" /> : <span className="italic">{t('businessProfile.noDescriptionYet', "This business hasn't added a description yet.")}</span>}
             </p>
             
             {/* Order Options inside About Us */}

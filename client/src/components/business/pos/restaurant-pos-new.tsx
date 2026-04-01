@@ -1060,8 +1060,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const generateInviteCodes = (orderId: string, reservationId?: string) => {
     const qrCode = reservationId 
-      ? `inbonaire.com/join/reservation/${reservationId}` 
-      : `inbonaire.com/join/order/${orderId}`;
+      ? `${window.location.origin}/join/reservation/${reservationId}` 
+      : `${window.location.origin}/join/order/${orderId}`;
     const inviteCode = generateInviteCode();
     const prefixedInviteCode = orderId ? `${orderId}-${inviteCode}` : inviteCode;
     const expiresAt = new Date();
