@@ -47,7 +47,8 @@ import {
   X,
   Trash2,
   ShieldAlert,
-  Sparkles
+  Sparkles,
+  Palmtree
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";

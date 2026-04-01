@@ -50,7 +50,8 @@ import {
   Navigation,
   Store,
   Grid3X3,
-  List
+  List,
+  Palmtree
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";

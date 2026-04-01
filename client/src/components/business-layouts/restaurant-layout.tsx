@@ -69,7 +69,7 @@ import { ProductShareButton } from "@/components/product-share-button";
 import { MenuItemUploadForm } from "@/components/business/menu-item-upload-form";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
-import { Trash2, Eye, EyeOff } from "lucide-react";
+import { Trash2, Eye, EyeOff, Palmtree } from "lucide-react";
 
 interface MenuItem {
   id: number;
