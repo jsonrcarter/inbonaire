@@ -169,15 +169,13 @@ function isBusinessOpen(hours: any[]): boolean {
 // NOTE: Only runs in development OR when database is empty (new deployment)
 async function seedDatabase() {
   try {
-    // Check if superadmin already exists — skip if so (preserves all real user data)
-    const existingSuperadmin = await storage.getUserByUsername("MasterJ-son");
+    const existingSuperadmin = await storage.getUserByUsername("J-son.C") || await storage.getUserByUsername("MasterJ-son");
     const existingSuperadminByEmail = await storage.getUserByEmail("j-soncarter@hotmail.com");
     if (existingSuperadmin || existingSuperadminByEmail) {
       logger.info("Database already seeded, skipping...");
       return;
     }
     
-    // Create support account - ID 0
     const supportPassword = await hashPassword("IloveBonaire123");
     await storage.createUserWithId(0, {
       username: "inBonaire_Support",
@@ -185,21 +183,19 @@ async function seedDatabase() {
       password: supportPassword,
       role: "SUPPORT",
       emailVerified: true,
-      profileNumber: "0"
+      profileNumber: "2"
     } as any);
 
-    // Create superadmin user - ID 1
     const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUserWithId(1, {
-      username: "MasterJ-son",
+      username: "J-son.C",
       email: "j-soncarter@hotmail.com",
       password: adminPassword,
       role: "SUPERADMIN",
       emailVerified: true,
-      profileNumber: "1"
+      profileNumber: "0"
     } as any);
 
-    // Reset user ID sequence to 2 (first available ID after superadmin)
     await storage.resetUserIdSequence(2);
 
     logger.info("Database seeded with superadmin and support accounts.");
