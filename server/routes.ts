@@ -14708,6 +14708,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           requiresBusiness: false,
           requiresSubscription: false,
           folder: 'happy-hour-images'
+        },
+        'inbonaire-videos': {
+          allowedRoles: ['ADMIN', 'SUPERADMIN'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'inbonaire-videos'
+        },
+        'inbonaire-gallery': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'inbonaire-gallery'
         }
       };
 
@@ -14771,8 +14783,8 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const file = (req.files as any).file;
 
-      // Validate file type — review-media and trading-media accept both images and videos
-      const isMediaWithVideo = type === 'review-media' || type === 'trading-media';
+      // Validate file type — review-media, trading-media, and inbonaire types accept both images and videos
+      const isMediaWithVideo = type === 'review-media' || type === 'trading-media' || type === 'inbonaire-videos' || type === 'inbonaire-gallery';
       const isVideoFile = file.mimetype.startsWith('video/');
       const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
       const allowedVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/ogg', 'video/avi', 'video/3gpp', 'video/x-msvideo', 'video/x-matroska'];
@@ -14785,11 +14797,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: `Invalid file type. Allowed: ${typeDesc}.` });
       }
 
-      // Size limit: videos up to 100MB, images up to 10MB
-      const maxSize = (isMediaWithVideo && isVideoFile) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
-      const maxSizeLabel = (isMediaWithVideo && isVideoFile) ? '100MB' : '10MB';
-      if (file.size > maxSize) {
-        return res.status(400).json({ message: `File too large. Maximum size is ${maxSizeLabel}.` });
+      // Size limit: no limit for inBonaire uploads, videos up to 500MB, images up to 10MB
+      const isInBonaireUpload = type === 'inbonaire-videos' || type === 'inbonaire-gallery';
+      if (!isInBonaireUpload) {
+        const maxSize = (isMediaWithVideo && isVideoFile) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+        const maxSizeLabel = (isMediaWithVideo && isVideoFile) ? '100MB' : '10MB';
+        if (file.size > maxSize) {
+          return res.status(400).json({ message: `File too large. Maximum size is ${maxSizeLabel}.` });
+        }
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -27627,60 +27642,80 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // GET inBonaire photo gallery (public)
+  // GET inBonaire media gallery (public) — supports both photos and videos
   app.get('/api/inbonaire/gallery', async (_req, res) => {
     try {
       const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      const photos: string[] = rows.length > 0 ? JSON.parse(rows[0].value) : [];
-      res.json({ photos });
+      if (rows.length === 0) {
+        return res.json({ media: [], photos: [] });
+      }
+      const raw = JSON.parse(rows[0].value);
+      const media: Array<{ url: string; type: 'photo' | 'video' }> = Array.isArray(raw)
+        ? raw.map((item: any) => typeof item === 'string' ? { url: item, type: 'photo' as const } : item)
+        : [];
+      res.json({ media, photos: media.filter(m => m.type === 'photo').map(m => m.url) });
     } catch (error) {
       res.status(500).json({ message: 'Failed to fetch gallery' });
     }
   });
 
-  // POST add photo to inBonaire gallery (inBonaire owner only)
+  // POST add media to inBonaire gallery (any logged-in user can contribute)
   app.post('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
     try {
-      const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
-      if (!inBonaireUser || req.user!.id !== inBonaireUser.id) {
-        return res.status(403).json({ message: 'Unauthorized' });
+      const { photoUrl, mediaUrl, mediaType } = req.body;
+      const url = mediaUrl || photoUrl;
+      const type = mediaType || 'photo';
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ message: 'mediaUrl or photoUrl is required' });
       }
-      const { photoUrl } = req.body;
-      if (!photoUrl || typeof photoUrl !== 'string') {
-        return res.status(400).json({ message: 'photoUrl is required' });
+      if (!['photo', 'video'].includes(type)) {
+        return res.status(400).json({ message: 'mediaType must be photo or video' });
       }
       const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      let photos: string[] = existing.length > 0 ? JSON.parse(existing[0].value) : [];
-      photos = [photoUrl, ...photos];
+      let media: Array<{ url: string; type: string }> = [];
       if (existing.length > 0) {
-        await db.update(platformConfig).set({ value: JSON.stringify(photos), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      } else {
-        await db.insert(platformConfig).values({ key: 'inbonaire_gallery', value: JSON.stringify(photos) });
+        const raw = JSON.parse(existing[0].value);
+        media = Array.isArray(raw)
+          ? raw.map((item: any) => typeof item === 'string' ? { url: item, type: 'photo' } : item)
+          : [];
       }
-      res.json({ success: true, photos });
+      media = [{ url, type }, ...media];
+      if (existing.length > 0) {
+        await db.update(platformConfig).set({ value: JSON.stringify(media), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      } else {
+        await db.insert(platformConfig).values({ key: 'inbonaire_gallery', value: JSON.stringify(media) });
+      }
+      res.json({ success: true, media });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to add photo' });
+      res.status(500).json({ message: 'Failed to add media' });
     }
   });
 
-  // DELETE remove photo from inBonaire gallery (inBonaire owner only)
+  // DELETE remove media from inBonaire gallery (owner only)
   app.delete('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
     try {
       const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
       if (!inBonaireUser || req.user!.id !== inBonaireUser.id) {
         return res.status(403).json({ message: 'Unauthorized' });
       }
-      const { photoUrl } = req.body;
-      if (!photoUrl || typeof photoUrl !== 'string') {
-        return res.status(400).json({ message: 'photoUrl is required' });
+      const { photoUrl, mediaUrl } = req.body;
+      const url = mediaUrl || photoUrl;
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ message: 'mediaUrl or photoUrl is required' });
       }
       const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      let photos: string[] = existing.length > 0 ? JSON.parse(existing[0].value) : [];
-      photos = photos.filter((p: string) => p !== photoUrl);
-      await db.update(platformConfig).set({ value: JSON.stringify(photos), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      res.json({ success: true, photos });
+      let media: Array<{ url: string; type: string }> = [];
+      if (existing.length > 0) {
+        const raw = JSON.parse(existing[0].value);
+        media = Array.isArray(raw)
+          ? raw.map((item: any) => typeof item === 'string' ? { url: item, type: 'photo' } : item)
+          : [];
+      }
+      media = media.filter((m) => m.url !== url);
+      await db.update(platformConfig).set({ value: JSON.stringify(media), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      res.json({ success: true, media });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to remove photo' });
+      res.status(500).json({ message: 'Failed to remove media' });
     }
   });
 

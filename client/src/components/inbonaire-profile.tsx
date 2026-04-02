@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import type { User } from '@shared/schema';
 import {
   Video,
@@ -30,6 +31,10 @@ import {
   Loader2,
   Play,
   X,
+  Link as LinkIcon,
+  ChevronLeft,
+  ChevronRight,
+  Film,
 } from 'lucide-react';
 
 export function isInBonaireAccount(user: User | null | undefined): boolean {
@@ -44,6 +49,8 @@ interface InBonaireHeroVideoProps {
 export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = React.useState(false);
+  const [showUrlInput, setShowUrlInput] = React.useState(false);
+  const [urlValue, setUrlValue] = React.useState('');
   const videoInputRef = React.useRef<HTMLInputElement>(null);
 
   const { data: videoData, isLoading } = useQuery<{ videoUrl: string | null }>({
@@ -58,6 +65,8 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/inbonaire/video'] });
       toast({ title: 'Video updated', description: 'The hero video has been updated.' });
+      setShowUrlInput(false);
+      setUrlValue('');
     },
     onError: () => {
       toast({ title: 'Error', description: 'Failed to update video.', variant: 'destructive' });
@@ -71,10 +80,6 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
       toast({ title: 'Error', description: 'Please select a video file.', variant: 'destructive' });
       return;
     }
-    if (file.size > 100 * 1024 * 1024) {
-      toast({ title: 'Error', description: 'Video must be under 100MB.', variant: 'destructive' });
-      return;
-    }
     setIsUploading(true);
     try {
       const url = await uploadToServer(file, 'inbonaire-videos');
@@ -85,6 +90,15 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
       setIsUploading(false);
       if (e.target) e.target.value = '';
     }
+  };
+
+  const handleUrlSubmit = () => {
+    const trimmed = urlValue.trim();
+    if (!trimmed) {
+      toast({ title: 'Error', description: 'Please enter a URL.', variant: 'destructive' });
+      return;
+    }
+    updateVideoMutation.mutate(trimmed);
   };
 
   const videoUrl = videoData?.videoUrl;
@@ -115,19 +129,49 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
       )}
 
       {isOwner && (
-        <div className="absolute bottom-4 right-4">
-          <Button
-            size="sm"
-            className="bg-white/90 text-teal-900 hover:bg-white shadow-lg font-semibold"
-            onClick={() => videoInputRef.current?.click()}
-            disabled={isUploading || updateVideoMutation.isPending}
-          >
-            {isUploading || updateVideoMutation.isPending ? (
-              <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Uploading...</>
-            ) : (
-              <><Upload className="h-4 w-4 mr-2" />{videoUrl ? 'Replace Video' : 'Upload Video'}</>
-            )}
-          </Button>
+        <div className="absolute bottom-4 right-4 flex items-center gap-2">
+          {showUrlInput && (
+            <div className="flex items-center gap-2 bg-white/95 rounded-lg p-2 shadow-lg backdrop-blur-sm">
+              <Input
+                placeholder="Paste video URL..."
+                value={urlValue}
+                onChange={(e) => setUrlValue(e.target.value)}
+                className="h-8 w-64 text-sm"
+                onKeyDown={(e) => e.key === 'Enter' && handleUrlSubmit()}
+              />
+              <Button size="sm" className="h-8" onClick={handleUrlSubmit} disabled={updateVideoMutation.isPending}>
+                Save
+              </Button>
+              <Button size="sm" variant="ghost" className="h-8" onClick={() => { setShowUrlInput(false); setUrlValue(''); }}>
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+          {!showUrlInput && (
+            <>
+              <Button
+                size="sm"
+                className="bg-white/90 text-teal-900 hover:bg-white shadow-lg font-semibold"
+                onClick={() => setShowUrlInput(true)}
+                disabled={isUploading || updateVideoMutation.isPending}
+              >
+                <LinkIcon className="h-4 w-4 mr-2" />
+                Add URL
+              </Button>
+              <Button
+                size="sm"
+                className="bg-white/90 text-teal-900 hover:bg-white shadow-lg font-semibold"
+                onClick={() => videoInputRef.current?.click()}
+                disabled={isUploading || updateVideoMutation.isPending}
+              >
+                {isUploading || updateVideoMutation.isPending ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Uploading...</>
+                ) : (
+                  <><Upload className="h-4 w-4 mr-2" />{videoUrl ? 'Replace Video' : 'Upload Video'}</>
+                )}
+              </Button>
+            </>
+          )}
           <input
             ref={videoInputRef}
             type="file"
@@ -296,145 +340,248 @@ export function InBonaireFeedbackForm({ currentUser }: InBonaireFeedbackFormProp
   );
 }
 
-interface InBonaireGalleryProps {
+interface MediaItem {
+  url: string;
+  type: 'photo' | 'video';
+}
+
+interface InBonaireMediaProps {
   isOwner: boolean;
 }
 
-export function InBonaireGallery({ isOwner }: InBonaireGalleryProps) {
+export function InBonaireMedia({ isOwner }: InBonaireMediaProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isUploading, setIsUploading] = React.useState(false);
-  const photoInputRef = React.useRef<HTMLInputElement>(null);
+  const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const { data: galleryData, isLoading } = useQuery<{ photos: string[] }>({
+  const { data: galleryData, isLoading } = useQuery<{ media: MediaItem[]; photos: string[] }>({
     queryKey: ['/api/inbonaire/gallery'],
   });
 
-  const addPhotoMutation = useMutation({
-    mutationFn: async (photoUrl: string) => {
-      const res = await apiRequest('POST', '/api/inbonaire/gallery', { photoUrl });
+  const addMediaMutation = useMutation({
+    mutationFn: async (item: { mediaUrl: string; mediaType: 'photo' | 'video' }) => {
+      const res = await apiRequest('POST', '/api/inbonaire/gallery', item);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/inbonaire/gallery'] });
-      toast({ title: 'Photo added', description: 'The photo has been added to the gallery.' });
+      toast({ title: 'Media added', description: 'Your media has been added to the gallery.' });
     },
     onError: () => {
-      toast({ title: 'Error', description: 'Failed to add photo.', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Failed to add media.', variant: 'destructive' });
     },
   });
 
-  const removePhotoMutation = useMutation({
-    mutationFn: async (photoUrl: string) => {
-      const res = await apiRequest('DELETE', '/api/inbonaire/gallery', { photoUrl });
+  const removeMediaMutation = useMutation({
+    mutationFn: async (mediaUrl: string) => {
+      const res = await apiRequest('DELETE', '/api/inbonaire/gallery', { mediaUrl });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/inbonaire/gallery'] });
-      toast({ title: 'Photo removed' });
+      toast({ title: 'Media removed' });
     },
     onError: () => {
-      toast({ title: 'Error', description: 'Failed to remove photo.', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Failed to remove media.', variant: 'destructive' });
     },
   });
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast({ title: 'Error', description: 'Please select an image file.', variant: 'destructive' });
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+    if (!isVideo && !isImage) {
+      toast({ title: 'Error', description: 'Please select a photo or video file.', variant: 'destructive' });
       return;
     }
     setIsUploading(true);
     try {
       const url = await uploadToServer(file, 'inbonaire-gallery');
-      addPhotoMutation.mutate(url);
+      addMediaMutation.mutate({ mediaUrl: url, mediaType: isVideo ? 'video' : 'photo' });
     } catch {
-      toast({ title: 'Error', description: 'Failed to upload photo.', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Failed to upload file.', variant: 'destructive' });
     } finally {
       setIsUploading(false);
       if (e.target) e.target.value = '';
     }
   };
 
-  const photos = galleryData?.photos || [];
+  const media = galleryData?.media || [];
+  const isLoggedIn = !!user;
+
+  const openLightbox = (index: number) => setLightboxIndex(index);
+  const closeLightbox = () => setLightboxIndex(null);
+  const goNext = () => {
+    if (lightboxIndex !== null && lightboxIndex < media.length - 1) setLightboxIndex(lightboxIndex + 1);
+  };
+  const goPrev = () => {
+    if (lightboxIndex !== null && lightboxIndex > 0) setLightboxIndex(lightboxIndex - 1);
+  };
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (lightboxIndex === null) return;
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
+      if (e.key === 'Escape') closeLightbox();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, media.length]);
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/40">
-              <Camera className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <CardTitle className="text-lg">Photo Gallery</CardTitle>
-              <CardDescription>Bonaire scenes and platform highlights</CardDescription>
-            </div>
-          </div>
-          {isOwner && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => photoInputRef.current?.click()}
-              disabled={isUploading || addPhotoMutation.isPending}
-            >
-              {isUploading || addPhotoMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <ImagePlus className="h-4 w-4 mr-1" />
-              )}
-              Add Photo
-            </Button>
-          )}
-        </div>
-        {isOwner && (
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handlePhotoUpload}
-          />
-        )}
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Skeleton key={i} className="aspect-square rounded-lg" />
-            ))}
-          </div>
-        ) : photos.length === 0 ? (
-          <div className="text-center py-10 text-muted-foreground">
-            <Camera className="h-12 w-12 mx-auto mb-3 opacity-20" />
-            <p className="text-sm">{isOwner ? 'No photos yet. Add your first photo!' : 'No photos have been added yet.'}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {photos.map((photoUrl, index) => (
-              <div key={index} className="relative group aspect-square rounded-lg overflow-hidden bg-muted">
-                <img
-                  src={photoUrl}
-                  alt={`Gallery ${index + 1}`}
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = ''; }}
-                />
-                {isOwner && (
-                  <button
-                    className="absolute top-1 right-1 h-6 w-6 bg-red-500/90 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 shadow"
-                    onClick={() => removePhotoMutation.mutate(photoUrl)}
-                    disabled={removePhotoMutation.isPending}
-                    title="Remove photo"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+    <>
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/40">
+                <Camera className="h-5 w-5 text-blue-600" />
               </div>
-            ))}
+              <div>
+                <CardTitle className="text-lg">Media</CardTitle>
+                <CardDescription>Bonaire scenes, platform highlights & community uploads</CardDescription>
+              </div>
+            </div>
+            {isLoggedIn && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading || addMediaMutation.isPending}
+              >
+                {isUploading || addMediaMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-4 w-4 mr-1" />
+                )}
+                Add Media
+              </Button>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+          {isLoggedIn && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={handleFileUpload}
+            />
+          )}
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <Skeleton key={i} className="aspect-square rounded-lg" />
+              ))}
+            </div>
+          ) : media.length === 0 ? (
+            <div className="text-center py-10 text-muted-foreground">
+              <Camera className="h-12 w-12 mx-auto mb-3 opacity-20" />
+              <p className="text-sm">{isLoggedIn ? 'No media yet. Add the first photo or video!' : 'No media has been added yet.'}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {media.map((item, index) => (
+                <div
+                  key={index}
+                  className="relative group aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer"
+                  onClick={() => openLightbox(index)}
+                >
+                  {item.type === 'video' ? (
+                    <div className="w-full h-full relative">
+                      <video
+                        src={item.url}
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                        <div className="p-2 rounded-full bg-black/50">
+                          <Play className="h-6 w-6 text-white fill-white" />
+                        </div>
+                      </div>
+                      <Badge className="absolute top-1 left-1 bg-black/60 text-white border-none text-[10px] px-1.5 py-0.5">
+                        <Film className="h-2.5 w-2.5 mr-0.5" />
+                        Video
+                      </Badge>
+                    </div>
+                  ) : (
+                    <img
+                      src={item.url}
+                      alt={`Media ${index + 1}`}
+                      className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  )}
+                  {isOwner && (
+                    <button
+                      className="absolute top-1 right-1 h-6 w-6 bg-red-500/90 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 shadow"
+                      onClick={(e) => { e.stopPropagation(); removeMediaMutation.mutate(item.url); }}
+                      disabled={removeMediaMutation.isPending}
+                      title="Remove media"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={lightboxIndex !== null} onOpenChange={() => closeLightbox()}>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 bg-black/95 border-none overflow-hidden [&>button]:text-white [&>button]:hover:bg-white/20">
+          {lightboxIndex !== null && media[lightboxIndex] && (
+            <div className="relative w-full h-[90vh] flex items-center justify-center">
+              {media[lightboxIndex].type === 'video' ? (
+                <video
+                  key={media[lightboxIndex].url}
+                  src={media[lightboxIndex].url}
+                  className="max-w-full max-h-full object-contain"
+                  controls
+                  autoPlay
+                  playsInline
+                />
+              ) : (
+                <img
+                  src={media[lightboxIndex].url}
+                  alt={`Media ${lightboxIndex + 1}`}
+                  className="max-w-full max-h-full object-contain"
+                />
+              )}
+
+              {lightboxIndex > 0 && (
+                <button
+                  onClick={goPrev}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors"
+                >
+                  <ChevronLeft className="h-8 w-8" />
+                </button>
+              )}
+              {lightboxIndex < media.length - 1 && (
+                <button
+                  onClick={goNext}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors"
+                >
+                  <ChevronRight className="h-8 w-8" />
+                </button>
+              )}
+
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
+                {lightboxIndex + 1} / {media.length}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
-import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireGallery } from "@/components/inbonaire-profile";
+import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia } from "@/components/inbonaire-profile";
 import {
   Heart,
   Calendar,
@@ -201,12 +201,10 @@ export default function PublicProfilePage() {
           
           <Separator />
 
-          {/* inBonaire special sections: Hero Video, Gallery, Feedback */}
+          {/* inBonaire Hero Video — at the top */}
           {isInBonairePage && (
-            <div className="p-4 space-y-6" data-testid="inbonaire-special-sections">
+            <div className="p-4" data-testid="inbonaire-hero-video">
               <InBonaireHeroVideo isOwner={isOwnerViewing} />
-              <InBonaireGallery isOwner={isOwnerViewing} />
-              <InBonaireFeedbackForm currentUser={currentUser} />
             </div>
           )}
 
@@ -310,6 +308,20 @@ export default function PublicProfilePage() {
                 </p>
               </div>
             </>
+          )}
+
+          {/* inBonaire Media — after events */}
+          {isInBonairePage && (
+            <div className="p-4" data-testid="inbonaire-media">
+              <InBonaireMedia isOwner={isOwnerViewing} />
+            </div>
+          )}
+
+          {/* inBonaire Feedback — at the bottom */}
+          {isInBonairePage && (
+            <div className="p-4" data-testid="inbonaire-feedback">
+              <InBonaireFeedbackForm currentUser={currentUser} />
+            </div>
           )}
         </Card>
 

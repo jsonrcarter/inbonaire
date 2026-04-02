@@ -37,7 +37,7 @@ import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
-import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireGallery, InBonaireContentHub } from '@/components/inbonaire-profile';
+import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia, InBonaireContentHub } from '@/components/inbonaire-profile';
 import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -2929,13 +2929,9 @@ export default function ProfilePage() {
               );
             })()}
 
-            {/* inBonaire-specific sections: Hero Video, Gallery, Feedback */}
+            {/* inBonaire Hero Video — at the top */}
             {isInBonaireUser && (
-              <div className="space-y-6">
-                <InBonaireHeroVideo isOwner={true} />
-                <InBonaireGallery isOwner={true} />
-                <InBonaireFeedbackForm currentUser={user} />
-              </div>
+              <InBonaireHeroVideo isOwner={true} />
             )}
 
             {/* Favorites */}
@@ -3188,6 +3184,16 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* inBonaire Media — after events */}
+            {isInBonaireUser && (
+              <InBonaireMedia isOwner={true} />
+            )}
+
+            {/* inBonaire Feedback — at the bottom */}
+            {isInBonaireUser && (
+              <InBonaireFeedbackForm currentUser={user} />
+            )}
           </TabsContent>
 
           {/* SETTINGS */}
