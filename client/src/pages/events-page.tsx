@@ -162,8 +162,8 @@ export default function EventsPage() {
     select: (data: any) => Array.isArray(data) ? data : (data?.accounts ?? data?.businessAccounts ?? [])
   });
 
-  const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
-  const isRestaurantOwner = user?.role === 'BUSINESS' && (user as any)?.businessType === 'restaurant';
+  const isAdminOrSupport = effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN' || effectiveRole === 'SUPPORT';
+  const isRestaurantOwner = effectiveRole === 'BUSINESS' && (user as any)?.businessType === 'restaurant';
   const hasTourBusiness = businessAccounts.some((acc: any) => acc.businessType === 'TOUR' || acc.type === 'TOUR');
   const canAddTourListing = isAdminOrSupport || (user as any)?.businessType === 'TOUR' || hasTourBusiness;
 

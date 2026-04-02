@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { usePremiumStatus } from "@/hooks/use-premium-status";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart, Palmtree } from "lucide-react";
@@ -65,6 +66,7 @@ export default function BusinessDetailPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
+  const effectiveRole = useEffectiveRole();
   const { t } = useLanguage();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isWaitlistOpen, setIsWaitlistOpen] = useState(false);
@@ -443,8 +445,7 @@ export default function BusinessDetailPage() {
     (acc) => Number(acc.businessId) === Number(business?.id)
   );
   const isOwner = user && business && (
-    user.role === 'SUPERADMIN' ||
-    user.role === 'ADMIN' ||
+    (effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN') ||
     (['BUSINESS', 'MANAGER'].includes(user.role || '') && Number((user as any).businessId) === Number(business.id)) ||
     hasBusinessAccountAssociation
   );

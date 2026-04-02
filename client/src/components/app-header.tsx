@@ -444,11 +444,13 @@ export function AppHeader({
                       <p className="font-semibold text-sm leading-tight">
                         {displayName}
                       </p>
-                      {isSuperAdmin && !isConsumerMode ? (
+                      {isSuperAdmin && isConsumerMode ? (
+                        <p className="text-xs text-muted-foreground">Customer</p>
+                      ) : isSuperAdmin ? (
                         <p className="text-xs text-muted-foreground">Platform Administrator</p>
-                      ) : (user as any).displayName && (
+                      ) : (user as any).displayName ? (
                         <p className="text-xs text-muted-foreground">@{user.username}</p>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                   <DropdownMenuSeparator />

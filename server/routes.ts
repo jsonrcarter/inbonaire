@@ -224,6 +224,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
   setupAuth(app);
 
+  // View-mode middleware — reads X-View-Mode header sent by superadmin in consumer mode
+  app.use((req, _res, next) => {
+    const viewModeHeader = req.headers['x-view-mode'];
+    (req as any).viewMode = viewModeHeader === 'consumer' ? 'consumer' : 'admin';
+    next();
+  });
+
   // Content moderation middleware (after auth so req.user is populated)
   app.use(contentModerationMiddleware);
 

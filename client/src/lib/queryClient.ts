@@ -1,5 +1,15 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+let _viewMode: 'admin' | 'consumer' = 'admin';
+
+export function setApiViewMode(mode: 'admin' | 'consumer') {
+  _viewMode = mode;
+}
+
+function getViewModeHeaders(): Record<string, string> {
+  return _viewMode === 'consumer' ? { 'X-View-Mode': 'consumer' } : {};
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -18,6 +28,7 @@ export async function apiRequest(
     headers: {
       "Content-Type": "application/json",
       'Cache-Control': 'no-cache, no-store, must-revalidate',
+      ...getViewModeHeaders(),
     },
   };
 
@@ -46,7 +57,8 @@ export const getQueryFn: <T>(options: {
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
-        'Expires': '0'
+        'Expires': '0',
+        ...getViewModeHeaders(),
       }
     });
 
