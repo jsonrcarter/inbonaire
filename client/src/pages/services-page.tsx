@@ -1197,6 +1197,54 @@ export default function ServicesPage() {
                   </div>
                 </div>
 
+                {/* inBonaire pinned card — shown in Other filter or no filter */}
+                {(selectedCategory === '' || selectedCategory === 'OTHER') &&
+                  (!searchQuery || 'inbonaire'.includes(searchQuery.toLowerCase()) || 'bonaire marketplace community platform'.includes(searchQuery.toLowerCase())) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                    <Card
+                      className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow cursor-pointer border-[#FFA600]/30"
+                      data-testid="card-inbonaire"
+                      onClick={() => navigate('/user/inBonaire')}
+                    >
+                      <div className="h-40 relative bg-gradient-to-br from-[#FFA600] via-[#FF8C00] to-[#E07000] flex items-center justify-center">
+                        <div className="text-white text-center">
+                          <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-2 border-2 border-white/40">
+                            <span className="text-white font-black text-2xl">iB</span>
+                          </div>
+                          <p className="text-white/90 text-xs font-medium">Official Platform</p>
+                        </div>
+                        <Badge className="absolute top-2 left-2 text-xs bg-purple-500">Other</Badge>
+                        <Badge className="absolute bottom-2 right-2 bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]">
+                          <Award className="h-3 w-3 mr-1" />
+                          Verified
+                        </Badge>
+                        <Badge className="absolute top-2 right-2 bg-[#FFA600]/90 text-white border-none text-[10px]">
+                          <BadgeCheck className="h-3 w-3 mr-1" />
+                          Official
+                        </Badge>
+                      </div>
+                      <CardContent className="p-3 flex-grow flex flex-col">
+                        <h3 className="font-medium text-sm line-clamp-1">inBonaire</h3>
+                        <p className="text-xs text-muted-foreground mb-2 line-clamp-2">Your official Bonaire local marketplace and community platform.</p>
+                        <div className="mb-2">
+                          <InbonaireRating rating={5} showCount={true} count={0} size="sm" />
+                        </div>
+                        <div className="flex items-center text-xs text-muted-foreground mb-2">
+                          <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
+                          <p className="line-clamp-1">Bonaire, Caribbean Netherlands</p>
+                        </div>
+                        <Button
+                          size="sm"
+                          className="w-full mt-auto bg-[#FFA600] hover:bg-[#E69500] text-white"
+                          onClick={(e) => { e.stopPropagation(); navigate('/user/inBonaire'); }}
+                        >
+                          View Profile
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
                 <div className="mb-12">
                   {servicesError ? (
                     <LoadingFallback
