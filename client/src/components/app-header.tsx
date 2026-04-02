@@ -382,8 +382,8 @@ export function AppHeader({
 
           <ThemeToggle />
 
-          {/* View mode toggle — visible to SUPERADMIN only */}
-          {isSuperAdmin && (
+          {/* View mode toggle — visible to user ID 1 (superadmin) only */}
+          {isSuperAdmin && user?.id === 1 && (
             <Button
               variant={isConsumerMode ? "default" : "outline"}
               size="icon"

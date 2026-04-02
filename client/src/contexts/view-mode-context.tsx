@@ -54,6 +54,7 @@ export function ViewModeProvider({ children }: { children: ReactNode }) {
   }, [user?.role, viewMode]);
 
   const toggleViewMode = () => {
+    if (user?.id !== 1) return;
     setViewMode((prev) => {
       const next = prev === 'admin' ? 'consumer' : 'admin';
       try {
