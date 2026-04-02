@@ -1,6 +1,11 @@
 import type { Express, Request } from "express";
 import { uploadLimiter } from './rate-limit';
 import { createServer, type Server } from "http";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import * as os from "os";
+import * as path from "path";
+import * as fs from "fs";
 import { storage } from "./storage";
 import { setupAuth, hashPassword, comparePasswords } from "./auth";
 import { contentModerationMiddleware, checkContent } from "./content-moderation";
@@ -17,6 +22,50 @@ function acquirePaymentLock(key: string): boolean {
 }
 function releasePaymentLock(key: string): void {
   activePaymentOps.delete(key);
+}
+
+const execFileAsync = promisify(execFile);
+
+let _ffprobePath: string | null | undefined = undefined;
+function getFfprobePath(): string {
+  if (_ffprobePath !== undefined) return _ffprobePath ?? 'ffprobe';
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const ffprobeStatic = require('ffprobe-static') as { path: string };
+    _ffprobePath = ffprobeStatic.path;
+  } catch {
+    _ffprobePath = null;
+  }
+  return process.env.FFPROBE_PATH || _ffprobePath || 'ffprobe';
+}
+
+async function getVideoDurationSeconds(buffer: Buffer): Promise<number | null> {
+  const ffprobePath = getFfprobePath();
+  const tmpPath = path.join(os.tmpdir(), `vibes-dur-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`);
+  try {
+    fs.writeFileSync(tmpPath, buffer);
+    const { stdout } = await execFileAsync(ffprobePath, [
+      '-v', 'quiet',
+      '-print_format', 'json',
+      '-show_streams',
+      '-select_streams', 'v:0',
+      tmpPath,
+    ]);
+    const parsed = JSON.parse(stdout) as { streams?: Array<{ duration?: string; tags?: { DURATION?: string } }> };
+    const stream = parsed?.streams?.[0];
+    if (stream?.duration) return parseFloat(stream.duration);
+    if (stream?.tags?.DURATION) {
+      const parts = stream.tags.DURATION.split(':');
+      if (parts.length === 3) {
+        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    try { fs.unlinkSync(tmpPath); } catch { }
+  }
 }
 
 function logRouteError(context: string, error: unknown, req?: Request): void {
@@ -5069,7 +5118,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ? events.filter(event => event.category === category)
         : events;
 
-      const userId = (req as any).user?.id;
+      const userId = (req as any).user?.id || req.session?.userId;
       if (userId) {
         const attendeeRows = await db.select().from(eventAttendees).where(eq(eventAttendees.userId, userId));
         const attendingIds = new Set(attendeeRows.map(a => a.eventId));
@@ -6740,11 +6789,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
 
       if (!isSuperAdmin && userCount.count >= effectiveMax) {
-        return res.status(403).json({ message: `You can only upload ${effectiveMax} photos per album` });
+        return res.status(403).json({ message: `You can only upload ${effectiveMax} files per album` });
       }
 
       if (!req.files || !(req.files as any).photo) {
-        return res.status(400).json({ message: "No photo file provided" });
+        return res.status(400).json({ message: "No file provided" });
       }
 
       const photoInput = (req.files as any).photo;
@@ -6753,7 +6802,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!isSuperAdmin) {
         const remainingSlots = effectiveMax - userCount.count;
         if (photoFiles.length > remainingSlots) {
-          return res.status(403).json({ message: `You can only upload ${remainingSlots} more photo(s) to this album` });
+          return res.status(403).json({ message: `You can only upload ${remainingSlots} more file(s) to this album` });
         }
       }
 
@@ -6770,12 +6819,15 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       for (const photoFile of photoFiles) {
         try {
-          if (!photoFile.mimetype.startsWith('image/')) {
-            results.push({ success: false, error: "Only image files are allowed", fileName: photoFile.name });
+          const isVideoFile = photoFile.mimetype.startsWith('video/');
+          const isImageFile = photoFile.mimetype.startsWith('image/');
+          if (!isImageFile && !isVideoFile) {
+            results.push({ success: false, error: "Only image and video files are allowed", fileName: photoFile.name });
             continue;
           }
-          if (photoFile.size > 10 * 1024 * 1024) {
-            results.push({ success: false, error: "File too large. Maximum size is 10MB.", fileName: photoFile.name });
+          const maxFileSize = isVideoFile ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+          if (photoFile.size > maxFileSize) {
+            results.push({ success: false, error: `File too large. Maximum size is ${isVideoFile ? '50MB' : '10MB'}.`, fileName: photoFile.name });
             continue;
           }
 
@@ -6783,6 +6835,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (moderationCheck.flagged) {
             results.push({ success: false, error: "File name contains prohibited content", fileName: photoFile.name });
             continue;
+          }
+
+          if (isVideoFile) {
+            const durationSeconds = await getVideoDurationSeconds(photoFile.data);
+            if (durationSeconds === null) {
+              results.push({ success: false, error: "Video duration could not be verified. Please try a different format (MP4 or WebM recommended).", fileName: photoFile.name });
+              continue;
+            }
+            if (durationSeconds > 15) {
+              results.push({ success: false, error: `Video must be 15 seconds or less (this clip is ${Math.round(durationSeconds)}s). Please trim it before uploading.`, fileName: photoFile.name });
+              continue;
+            }
           }
 
           const filePath = `vibes/${albumId}/${Date.now()}-${photoFile.name}`;

@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
@@ -31,6 +32,8 @@ import {
   Camera,
   Upload,
   AlertCircle,
+  Play,
+  Film,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
@@ -106,11 +109,18 @@ const REPORT_REASONS = [
   { value: "OTHER", label: "Other" },
 ];
 
+const MAX_VIDEO_CLIP_SECONDS = 15;
+const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
+
 interface UploadFileEntry {
   file: File;
   preview: string;
   status: 'pending' | 'uploading' | 'done' | 'error';
   error?: string;
+  isVideo?: boolean;
+  videoDuration?: number;
+  trimStart?: number;
+  trimmedBlob?: Blob;
 }
 
 export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: VibesAlbumModalProps) {
@@ -203,31 +213,73 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const MAX_SIZE = 10 * 1024 * 1024;
-    const newEntries: UploadFileEntry[] = [];
+    const IMAGE_MAX_SIZE = 10 * 1024 * 1024;
     const errors: string[] = [];
+    const pendingEntries: Array<Promise<UploadFileEntry | null>> = [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.size > MAX_SIZE) {
-        errors.push(`${file.name} is too large (max 10 MB)`);
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+
+      if (!isImage && !isVideo) {
+        errors.push(`${file.name} is not a supported file type`);
         continue;
       }
-      if (!file.type.startsWith('image/')) {
-        errors.push(`${file.name} is not an image`);
+
+      if (isImage && file.size > IMAGE_MAX_SIZE) {
+        errors.push(`${file.name} is too large (max 10 MB for images)`);
         continue;
       }
+
+      if (isVideo && file.size > MAX_VIDEO_SIZE_BYTES) {
+        errors.push(`${file.name} is too large (max 50 MB for videos)`);
+        continue;
+      }
+
       const preview = URL.createObjectURL(file);
-      newEntries.push({ file, preview, status: 'pending' });
+
+      if (isVideo) {
+        const entryPromise = new Promise<UploadFileEntry | null>((resolve) => {
+          const videoEl = document.createElement('video');
+          videoEl.preload = 'metadata';
+          const probeUrl = URL.createObjectURL(file);
+          videoEl.onloadedmetadata = () => {
+            const duration = videoEl.duration;
+            URL.revokeObjectURL(probeUrl);
+            resolve({
+              file,
+              preview,
+              status: 'pending',
+              isVideo: true,
+              videoDuration: duration,
+              trimStart: 0,
+            });
+          };
+          videoEl.onerror = () => {
+            URL.revokeObjectURL(probeUrl);
+            URL.revokeObjectURL(preview);
+            errors.push(`${file.name} could not be read as a video`);
+            resolve(null);
+          };
+          videoEl.src = probeUrl;
+        });
+        pendingEntries.push(entryPromise);
+      } else {
+        pendingEntries.push(Promise.resolve({ file, preview, status: 'pending' as const }));
+      }
     }
 
-    if (errors.length > 0) {
-      toast({ title: "Some files skipped", description: errors.join('. '), variant: "destructive" });
-    }
+    Promise.all(pendingEntries).then((entries) => {
+      const valid = entries.filter((e): e is UploadFileEntry => e !== null);
+      if (errors.length > 0) {
+        toast({ title: "Some files skipped", description: errors.join('. '), variant: "destructive" });
+      }
+      if (valid.length > 0) {
+        setUploadFiles(prev => [...prev, ...valid]);
+      }
+    });
 
-    if (newEntries.length > 0) {
-      setUploadFiles(prev => [...prev, ...newEntries]);
-    }
     if (e.target) e.target.value = '';
   };
 
@@ -237,6 +289,76 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       URL.revokeObjectURL(updated[index].preview);
       updated.splice(index, 1);
       return updated;
+    });
+  };
+
+  const trimVideoClip = (entry: UploadFileEntry): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const video = document.createElement('video');
+      video.src = URL.createObjectURL(entry.file);
+      video.muted = true;
+      video.preload = 'auto';
+
+      const trimStart = entry.trimStart ?? 0;
+      const duration = Math.min(MAX_VIDEO_CLIP_SECONDS, (entry.videoDuration ?? MAX_VIDEO_CLIP_SECONDS) - trimStart);
+
+      video.oncanplaythrough = () => {
+        const videoWithCapture = video as HTMLVideoElement & { captureStream?: () => MediaStream };
+        const stream = videoWithCapture.captureStream ? videoWithCapture.captureStream() : null;
+        if (!stream) {
+          URL.revokeObjectURL(video.src);
+          resolve(entry.file);
+          return;
+        }
+
+        let recorder: MediaRecorder;
+        try {
+          const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+            ? 'video/webm;codecs=vp8'
+            : MediaRecorder.isTypeSupported('video/webm')
+              ? 'video/webm'
+              : '';
+          recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+        } catch {
+          URL.revokeObjectURL(video.src);
+          resolve(entry.file);
+          return;
+        }
+
+        const chunks: BlobPart[] = [];
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          URL.revokeObjectURL(video.src);
+          resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
+        };
+        recorder.onerror = () => {
+          URL.revokeObjectURL(video.src);
+          resolve(entry.file);
+        };
+
+        video.currentTime = trimStart;
+        video.onseeked = () => {
+          video.play().catch(() => {});
+          try {
+            recorder.start();
+          } catch {
+            URL.revokeObjectURL(video.src);
+            resolve(entry.file);
+            return;
+          }
+          setTimeout(() => {
+            try { recorder.stop(); } catch { }
+            video.pause();
+          }, duration * 1000);
+        };
+      };
+
+      video.onerror = () => {
+        URL.revokeObjectURL(video.src);
+        resolve(entry.file);
+      };
+
+      video.load();
     });
   };
 
@@ -250,12 +372,42 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     try {
       const formData = new FormData();
       const pendingIndices: number[] = [];
-      uploadFiles.forEach((entry, idx) => {
+      const trimmingUnsupported = !window.MediaRecorder || !(document.createElement('video') as HTMLVideoElement & { captureStream?: unknown }).captureStream;
+      for (let idx = 0; idx < uploadFiles.length; idx++) {
+        const entry = uploadFiles[idx];
         if (entry.status === 'pending' || entry.status === 'uploading') {
-          formData.append('photo', entry.file);
+          if (entry.isVideo && entry.videoDuration && entry.videoDuration > MAX_VIDEO_CLIP_SECONDS) {
+            if (trimmingUnsupported) {
+              setUploadFiles(prev => prev.map((f, i) => {
+                if (i === idx) return { ...f, status: 'error' as const, error: 'Your browser does not support video trimming. Please trim the video to 15s before uploading.' };
+                if (f.status === 'uploading') return { ...f, status: 'pending' as const };
+                return f;
+              }));
+              setIsUploading(false);
+              toast({ title: "Trim not supported", description: "Your browser cannot trim videos. Please trim this clip to 15 seconds or less before uploading.", variant: "destructive" });
+              return;
+            }
+            const trimmedBlob = await trimVideoClip(entry);
+            const isUntrimmed = trimmedBlob === entry.file;
+            if (isUntrimmed) {
+              setUploadFiles(prev => prev.map((f, i) => {
+                if (i === idx) return { ...f, status: 'error' as const, error: 'Video trimming failed. Please trim the video to 15s before uploading.' };
+                if (f.status === 'uploading') return { ...f, status: 'pending' as const };
+                return f;
+              }));
+              setIsUploading(false);
+              toast({ title: "Trim failed", description: "Could not trim this video. Please trim it to 15 seconds or less before uploading.", variant: "destructive" });
+              return;
+            }
+            const ext = entry.file.name.endsWith('.webm') ? '' : '.webm';
+            const trimmedFile = new File([trimmedBlob], entry.file.name + ext, { type: trimmedBlob.type || 'video/webm' });
+            formData.append('photo', trimmedFile);
+          } else {
+            formData.append('photo', entry.file);
+          }
           pendingIndices.push(idx);
         }
-      });
+      }
       if (uploadCaption) formData.append('caption', uploadCaption);
 
       const res = await fetch(`/api/vibes/${albumId}/photos`, {
@@ -302,15 +454,15 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId, 'my-photo-count'] });
 
       if (successCount > 0 && failCount === 0) {
-        toast({ title: `${successCount} photo(s) uploaded!`, description: "Your photos have been added to the album" });
+        toast({ title: `${successCount} file(s) uploaded!`, description: "Your media has been added to the album" });
         setShowUploadForm(false);
         revokeAllPreviews(uploadFiles);
         setUploadFiles([]);
         setUploadCaption('');
       } else if (successCount > 0 && failCount > 0) {
-        toast({ title: `${successCount} uploaded, ${failCount} failed`, description: "Some photos could not be uploaded", variant: "destructive" });
+        toast({ title: `${successCount} uploaded, ${failCount} failed`, description: "Some files could not be uploaded", variant: "destructive" });
       } else {
-        toast({ title: "Upload failed", description: "No photos could be uploaded", variant: "destructive" });
+        toast({ title: "Upload failed", description: "No files could be uploaded", variant: "destructive" });
       }
     } catch (error: unknown) {
       const cv = parseContentViolationError(error);
@@ -453,7 +605,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
               {/* ─── IN-DIALOG PHOTO VIEWER OVERLAY ─── */}
               {selectedPhoto && (
                 <div
-                  className="absolute inset-0 z-50 bg-black/97 flex flex-col overflow-y-auto rounded-lg"
+                  className="absolute inset-0 z-50 bg-black backdrop-blur-sm flex flex-col overflow-y-auto rounded-lg"
                   data-testid="dialog-photo-viewer"
                 >
                   {/* Close button */}
@@ -467,7 +619,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     <X className="h-6 w-6" />
                   </Button>
 
-                  {/* Photo + nav arrows */}
+                  {/* Photo/Video + nav arrows */}
                   <div
                     className="relative flex items-center justify-center p-4 pt-12 flex-1 min-h-[50vh] select-none"
                     onTouchStart={handleTouchStart}
@@ -476,6 +628,20 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     {(() => {
                       const fullSrc = getFullPhotoSrc(selectedPhoto);
                       if (fullSrc) {
+                        const isVideoFile = /\.(mp4|webm|mov|avi|mkv|ogg)$/i.test(fullSrc) ||
+                          !!selectedPhoto.storageKey?.match(/\.(mp4|webm|mov|avi|mkv|ogg)$/i);
+                        if (isVideoFile) {
+                          return (
+                            <video
+                              src={fullSrc}
+                              controls
+                              autoPlay
+                              loop
+                              playsInline
+                              className="max-w-full max-h-[62vh] rounded-lg"
+                            />
+                          );
+                        }
                         return (
                           <img
                             src={fullSrc}
@@ -743,7 +909,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                 <div className="mt-6">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-lg font-semibold">
-                      Photos ({album.photos.length})
+                      Photos & Videos ({album.photos.length})
                     </h3>
                     {canUpload ? (
                       <Button
@@ -753,7 +919,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         className="gap-1.5"
                       >
                         <Camera className="h-4 w-4" />
-                        Add Photo
+                        Add Media
                       </Button>
                     ) : photoCountData && !hasUploadPermission ? (
                       <span className="text-xs text-muted-foreground italic">Only event attendees can upload photos</span>
@@ -763,61 +929,114 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                   {showUploadForm && (
                     <Card className="p-4 mb-4 space-y-3 border-dashed border-2">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium">Upload Photos</p>
+                        <p className="text-sm font-medium">Upload Photos & Videos</p>
                         <Badge variant="secondary" className="text-xs">
                           {isUnlimited ? 'Unlimited uploads' : isHostBusiness ? `Host: ${remainingUploads} of ${photoCountData?.max || 20} remaining` : `${remainingUploads} of ${photoCountData?.max || 3} uploads remaining`}
                         </Badge>
                       </div>
 
                       {uploadFiles.length > 0 && (
-                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                          {uploadFiles.map((entry, idx) => (
-                            <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border">
-                              <img src={entry.preview} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
-                              {entry.status === 'uploading' && (
-                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                  <div className="animate-spin rounded-full h-6 w-6 border-2 border-white border-t-transparent" />
-                                </div>
-                              )}
-                              {entry.status === 'done' && (
-                                <div className="absolute inset-0 bg-green-500/30 flex items-center justify-center">
-                                  <div className="bg-green-500 rounded-full p-1">
-                                    <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                            {uploadFiles.map((entry, idx) => (
+                              <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border">
+                                {entry.isVideo ? (
+                                  <div className="w-full h-full bg-black flex items-center justify-center">
+                                    <video src={entry.preview} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                                      <Film className="h-6 w-6 text-white drop-shadow" />
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                              {entry.status === 'error' && (
-                                <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
-                                  <div className="bg-red-500 rounded-full p-1">
-                                    <X className="h-4 w-4 text-white" />
+                                ) : (
+                                  <img src={entry.preview} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                                )}
+                                {entry.status === 'uploading' && (
+                                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                    <div className="animate-spin rounded-full h-6 w-6 border-2 border-white border-t-transparent" />
                                   </div>
+                                )}
+                                {entry.status === 'done' && (
+                                  <div className="absolute inset-0 bg-green-500/30 flex items-center justify-center">
+                                    <div className="bg-green-500 rounded-full p-1">
+                                      <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                                    </div>
+                                  </div>
+                                )}
+                                {entry.status === 'error' && (
+                                  <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
+                                    <div className="bg-red-500 rounded-full p-1">
+                                      <X className="h-4 w-4 text-white" />
+                                    </div>
+                                  </div>
+                                )}
+                                {entry.status === 'pending' && !isUploading && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="absolute top-1 right-1 h-5 w-5 bg-black/50 hover:bg-black/70 text-white rounded-full"
+                                    onClick={() => removeFile(idx)}
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </Button>
+                                )}
+                                {entry.error && (
+                                  <div className="absolute bottom-0 left-0 right-0 bg-red-600 text-white text-[9px] px-1 py-0.5 truncate">
+                                    {entry.error}
+                                  </div>
+                                )}
+                                {entry.isVideo && entry.videoDuration && entry.videoDuration <= MAX_VIDEO_CLIP_SECONDS && (
+                                  <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] px-1 py-0.5 text-center">
+                                    {Math.round(entry.videoDuration)}s
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Video trim sliders for long videos */}
+                          {uploadFiles.filter(e => e.isVideo && e.videoDuration && e.videoDuration > MAX_VIDEO_CLIP_SECONDS && e.status === 'pending').map((entry, _) => {
+                            const idx = uploadFiles.indexOf(entry);
+                            const maxStart = (entry.videoDuration ?? MAX_VIDEO_CLIP_SECONDS) - MAX_VIDEO_CLIP_SECONDS;
+                            const trimStart = entry.trimStart ?? 0;
+                            const trimEnd = trimStart + MAX_VIDEO_CLIP_SECONDS;
+                            return (
+                              <div key={idx} className="border rounded-lg p-3 bg-muted/30 space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <Film className="h-4 w-4 text-primary shrink-0" />
+                                  <p className="text-xs font-medium truncate">{entry.file.name}</p>
+                                  <Badge variant="outline" className="text-xs shrink-0">
+                                    {Math.round(entry.videoDuration ?? 0)}s — trim to 15s
+                                  </Badge>
                                 </div>
-                              )}
-                              {entry.status === 'pending' && !isUploading && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="absolute top-1 right-1 h-5 w-5 bg-black/50 hover:bg-black/70 text-white rounded-full"
-                                  onClick={() => removeFile(idx)}
-                                >
-                                  <X className="h-3 w-3" />
-                                </Button>
-                              )}
-                              {entry.error && (
-                                <div className="absolute bottom-0 left-0 right-0 bg-red-600 text-white text-[9px] px-1 py-0.5 truncate">
-                                  {entry.error}
+                                <div className="space-y-1">
+                                  <div className="flex justify-between text-xs text-muted-foreground">
+                                    <span>Clip start: {trimStart.toFixed(1)}s</span>
+                                    <span>End: {trimEnd.toFixed(1)}s</span>
+                                  </div>
+                                  <Slider
+                                    min={0}
+                                    max={maxStart}
+                                    step={0.1}
+                                    value={[trimStart]}
+                                    onValueChange={([val]) => {
+                                      setUploadFiles(prev => prev.map((e, i) => i === idx ? { ...e, trimStart: val } : e));
+                                    }}
+                                    disabled={isUploading}
+                                    className="w-full"
+                                  />
+                                  <p className="text-xs text-muted-foreground">Drag slider to pick which 15-second segment to upload</p>
                                 </div>
-                              )}
-                            </div>
-                          ))}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
 
                       <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
                         <Upload className="h-6 w-6 text-muted-foreground mb-1" />
-                        <span className="text-sm text-muted-foreground">Click to select images</span>
-                        <span className="text-xs text-muted-foreground mt-0.5">Max 10MB per file</span>
-                        <input type="file" className="hidden" accept="image/*" multiple onChange={handleFileSelect} />
+                        <span className="text-sm text-muted-foreground">Click to select photos or videos</span>
+                        <span className="text-xs text-muted-foreground mt-0.5">Images: max 10MB · Videos: max 50MB, 15s clip</span>
+                        <input type="file" className="hidden" accept="image/*,video/*" multiple onChange={handleFileSelect} />
                       </label>
 
                       <Input
@@ -842,7 +1061,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                           disabled={uploadFiles.filter(f => f.status === 'pending').length === 0 || isUploading}
                           onClick={handleUploadSubmit}
                         >
-                          {isUploading ? 'Uploading...' : `Upload ${uploadFiles.filter(f => f.status === 'pending').length} Photo(s)`}
+                          {isUploading ? 'Uploading...' : `Upload ${uploadFiles.filter(f => f.status === 'pending').length} File(s)`}
                         </Button>
                       </div>
                     </Card>
@@ -859,6 +1078,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                       {album.photos.map((photo, index) => {
                         const photoSrc = getPhotoSrc(photo);
                         const gradient = PHOTO_GRADIENTS[index % PHOTO_GRADIENTS.length];
+                        const isVideoThumb = photoSrc && /\.(mp4|webm|mov|avi|mkv|ogg)$/i.test(photoSrc);
                         return (
                           <div
                             key={photo.id}
@@ -867,11 +1087,28 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                             data-testid={`photo-thumbnail-${photo.id}`}
                           >
                             {photoSrc ? (
-                              <img
-                                src={photoSrc}
-                                alt={photo.caption || 'Event photo'}
-                                className="w-full h-full object-cover transition-transform group-hover:scale-110"
-                              />
+                              isVideoThumb ? (
+                                <div className="w-full h-full bg-black flex items-center justify-center">
+                                  <video
+                                    src={photoSrc}
+                                    className="w-full h-full object-cover"
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                  />
+                                  <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                                    <div className="bg-white/90 rounded-full p-2">
+                                      <Play className="h-5 w-5 text-black fill-black" />
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <img
+                                  src={photoSrc}
+                                  alt={photo.caption || 'Event photo'}
+                                  className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                                />
+                              )
                             ) : (
                               <div className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
                                 <span className="text-white/80 text-xs text-center px-2 font-medium drop-shadow">

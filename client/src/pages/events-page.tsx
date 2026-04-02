@@ -635,7 +635,15 @@ export default function EventsPage() {
       const response = await apiRequest("POST", `/api/events/${eventId}/join`);
       return response.json();
     },
-    onSuccess: (data, eventId) => {
+    onMutate: async (eventId: number) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/events"] });
+      const previousEvents = queryClient.getQueryData<Record<string, unknown>[]>(["/api/events"]);
+      queryClient.setQueryData<Record<string, unknown>[]>(["/api/events"], (old) =>
+        old ? old.map(e => e.id === eventId ? { ...e, isAttending: true } : e) : old
+      );
+      return { previousEvents };
+    },
+    onSuccess: (_data, _eventId) => {
       toast({
         title: "Successfully Joined!",
         description: "You're registered as attending this event.",
@@ -643,7 +651,10 @@ export default function EventsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tickets/my"] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, _eventId, context: { previousEvents?: Record<string, unknown>[] } | undefined) => {
+      if (context?.previousEvents) {
+        queryClient.setQueryData(["/api/events"], context.previousEvents);
+      }
       toast({
         title: "Join Failed",
         description: getUserFriendlyErrorMessage(error),
