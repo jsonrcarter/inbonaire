@@ -448,12 +448,12 @@ export function ServiceLayout({
       </div>
 
       {/* Profile Photo & Business Name - Below Banner */}
-      <div className="relative -mt-12 mb-2">
-        <div className="flex flex-row items-center justify-center gap-4">
+      <div className="relative -mt-12 sm:-mt-14 md:-mt-16 mb-2">
+        <div className="flex flex-col items-center gap-2">
           <div className="relative group/logo flex-shrink-0">
-            <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-background overflow-hidden shadow-lg bg-background">
+            <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full border-[3px] border-white dark:border-gray-800 ring-2 ring-black/10 dark:ring-white/20 overflow-hidden shadow-xl bg-background">
               <div className="absolute inset-0 flex items-center justify-center">
-                <Store className="w-10 h-10 text-muted-foreground opacity-20" />
+                <Store className="w-10 h-10 sm:w-12 sm:h-12 text-muted-foreground opacity-20" />
               </div>
               {business.profileImageUrl && (
                 <img 
@@ -476,8 +476,8 @@ export function ServiceLayout({
               </Button>
             )}
           </div>
-          <div className="text-left md:text-center pt-6 md:pt-0">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-2 flex-wrap">
               <h1 className="text-2xl md:text-3xl font-bold">{business.name}</h1>
               <PremiumTag isPremium={business.isPremium || false} size="lg" />
             </div>
