@@ -27659,9 +27659,17 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // POST add media to inBonaire gallery (any logged-in user can contribute)
+  // POST add media to inBonaire gallery (inBonaire owner or SUPERADMIN only)
   app.post('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
     try {
+      const user = req.user as any;
+      const isInBonaireOwner = user?.email === 'info@inbonaire.com' || user?.username === 'inBonaire';
+      const isSuperAdmin = user?.role === 'SUPERADMIN';
+      
+      if (!isInBonaireOwner && !isSuperAdmin) {
+        return res.status(403).json({ message: 'Unauthorized' });
+      }
+
       const { photoUrl, mediaUrl, mediaType } = req.body;
       const url = mediaUrl || photoUrl;
       const type = mediaType || 'photo';
