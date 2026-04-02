@@ -49,7 +49,7 @@ export function AboutEditor({
   }, [open]);
 
   const availableCuisineTypes = [
-    "Local Soul Food", "Fine Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
+    "Local Soul Food", "Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
   ];
 
   const toggleCategory = (category: string) => {

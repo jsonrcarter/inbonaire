@@ -720,7 +720,7 @@ export default function BusinessDashboardPage() {
   };
 
   const availableCuisineTypes = [
-    "Local Soul Food", "Fine Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
+    "Local Soul Food", "Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
   ];
 
   const MIN_CUISINE_CATEGORIES = 1;

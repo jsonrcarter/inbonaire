@@ -184,7 +184,7 @@ export function SubCategorySelector({ businessType, selectedCategory, onSelect }
       case "RESTAURANT":
         return [
           { value: "LOCAL_CUISINE", label: "Local Cuisine", icon: Coffee },
-          { value: "DINING", label: "Fine Dining", icon: ChefHat },
+          { value: "DINING", label: "Dining", icon: ChefHat },
           { value: "FAST_FOOD", label: "Fast Food", icon: Coffee },
           { value: "INTERNATIONAL", label: "International", icon: UtensilsCrossed },
           { value: "BAKERY", label: "Bakery / Cafe", icon: Coffee }

@@ -1,6 +1,6 @@
 export const RESTAURANT_CATEGORIES = [
   { id: "LOCAL_CUISINE", label: "Local Cuisine" },
-  { id: "DINING", label: "Fine Dining" },
+  { id: "DINING", label: "Dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast Food" },
   { id: "VEGAN", label: "Vegan / Health Food" },
@@ -44,7 +44,7 @@ export const SERVICE_CATEGORIES = [
 export const CATEGORY_OPTIONS: Record<string, { value: string; label: string }[]> = {
   RESTAURANT: [
     { value: "LOCAL_CUISINE", label: "Local Cuisine" },
-    { value: "DINING", label: "Fine Dining" },
+    { value: "DINING", label: "Dining" },
     { value: "INTERNATIONAL", label: "International" },
     { value: "FAST_FOOD", label: "Fast Food" },
     { value: "FOOD_TRUCK", label: "Food Truck" },
