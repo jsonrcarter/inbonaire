@@ -204,6 +204,78 @@ async function seedDatabase() {
   }
 }
 
+async function migrateInBonaireAccounts() {
+  try {
+    const oldSuperadmin = await storage.getUserByUsername("MasterJ-son");
+    if (oldSuperadmin) {
+      await db.update(users).set({ username: "J-son.C" }).where(eq(users.id, oldSuperadmin.id));
+      logger.info("Renamed superadmin MasterJ-son → J-son.C");
+    }
+
+    const superadmin = await storage.getUserByUsername("J-son.C");
+    if (superadmin && superadmin.profileNumber !== "0") {
+      await db.update(users).set({ profileNumber: "_temp_0" }).where(eq(users.id, superadmin.id));
+    }
+    const support = await storage.getUserByEmail("support@inbonaire.com");
+    if (support && support.profileNumber !== "2") {
+      await db.update(users).set({ profileNumber: "_temp_2" }).where(eq(users.id, support.id));
+    }
+    if (superadmin && superadmin.profileNumber !== "0") {
+      await db.update(users).set({ profileNumber: "0" }).where(eq(users.id, superadmin.id));
+      logger.info("Updated superadmin profile_number → 0");
+    }
+    if (support && support.profileNumber !== "2") {
+      await db.update(users).set({ profileNumber: "2" }).where(eq(users.id, support.id));
+      logger.info("Updated support profile_number → 2");
+    }
+
+    const existingPlatform = await storage.getUserByEmail("info@inbonaire.com");
+    if (!existingPlatform) {
+      const platformPassword = await hashPassword("Bonaireishome1134");
+      const [newUser] = await db.insert(users).values({
+        username: "inBonaire",
+        email: "info@inbonaire.com",
+        password: platformPassword,
+        role: "SUPERADMIN",
+        profileNumber: "1",
+        emailVerified: true,
+      }).returning();
+
+      await db.insert(businesses).values({
+        name: "inBonaire",
+        description: "Your official Bonaire local marketplace and community platform.",
+        businessType: "SERVICE",
+        ownerId: newUser.id,
+        email: "info@inbonaire.com",
+        subscriptionType: "INBONAIRE_TEAMS",
+        isPremium: true,
+        verificationStatus: "VERIFIED",
+        isActive: true,
+      });
+
+      logger.info(`Created inBonaire platform account (user ID ${newUser.id}) with SERVICE business profile`);
+    } else {
+      const existingBiz = await storage.getBusinessByOwner(existingPlatform.id);
+      if (!existingBiz) {
+        await db.insert(businesses).values({
+          name: "inBonaire",
+          description: "Your official Bonaire local marketplace and community platform.",
+          businessType: "SERVICE",
+          ownerId: existingPlatform.id,
+          email: "info@inbonaire.com",
+          subscriptionType: "INBONAIRE_TEAMS",
+          isPremium: true,
+          verificationStatus: "VERIFIED",
+          isActive: true,
+        });
+        logger.info("Created missing business profile for existing inBonaire platform account");
+      }
+    }
+  } catch (error) {
+    logRouteError("Error in migrateInBonaireAccounts", error);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   await initializeVapid();
   await initializeAdCampaigns();
@@ -3006,6 +3078,8 @@ app.post("/api/business/setup", async (req, res) => {
   if (userCount === 0) {
     await seedDatabase();
   }
+
+  await migrateInBonaireAccounts();
 
   // Initialize Firebase for business authentication
   initializeFirebase();
