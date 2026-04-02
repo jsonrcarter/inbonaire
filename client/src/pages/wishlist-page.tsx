@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,14 @@ export default function WishlistPage() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const { addItem } = useCartStore();
+
+  const isInBonaire = !!(user && (user.id === 1 || user.email === 'info@inbonaire.com' || user.username === 'inBonaire'));
+
+  useEffect(() => {
+    if (isInBonaire) {
+      navigate('/profile', { replace: true });
+    }
+  }, [isInBonaire, navigate]);
 
   const { data: wishlistItems = [], isLoading } = useQuery<WishlistItem[]>({
     queryKey: ["/api/wishlists"],

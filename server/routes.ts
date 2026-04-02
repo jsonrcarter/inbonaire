@@ -27590,5 +27590,146 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // ==================== INBONAIRE SPECIAL PROFILE ROUTES ====================
+
+  // In-memory storage for inBonaire platform data (uses platformConfig DB table for persistence)
+  // GET platform video
+  app.get('/api/inbonaire/video', async (_req, res) => {
+    try {
+      const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_platform_video'));
+      const videoUrl = rows.length > 0 ? rows[0].value : null;
+      res.json({ videoUrl });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch video' });
+    }
+  });
+
+  // PATCH platform video (inBonaire owner only)
+  app.patch('/api/inbonaire/video', authMiddleware, async (req, res) => {
+    try {
+      const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
+      if (!inBonaireUser || req.user!.id !== inBonaireUser.id) {
+        return res.status(403).json({ message: 'Unauthorized' });
+      }
+      const { videoUrl } = req.body;
+      if (!videoUrl || typeof videoUrl !== 'string') {
+        return res.status(400).json({ message: 'videoUrl is required' });
+      }
+      const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_platform_video'));
+      if (existing.length > 0) {
+        await db.update(platformConfig).set({ value: videoUrl, updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_platform_video'));
+      } else {
+        await db.insert(platformConfig).values({ key: 'inbonaire_platform_video', value: videoUrl });
+      }
+      res.json({ success: true, videoUrl });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update video' });
+    }
+  });
+
+  // GET inBonaire photo gallery (public)
+  app.get('/api/inbonaire/gallery', async (_req, res) => {
+    try {
+      const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      const photos: string[] = rows.length > 0 ? JSON.parse(rows[0].value) : [];
+      res.json({ photos });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch gallery' });
+    }
+  });
+
+  // POST add photo to inBonaire gallery (inBonaire owner only)
+  app.post('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
+    try {
+      const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
+      if (!inBonaireUser || req.user!.id !== inBonaireUser.id) {
+        return res.status(403).json({ message: 'Unauthorized' });
+      }
+      const { photoUrl } = req.body;
+      if (!photoUrl || typeof photoUrl !== 'string') {
+        return res.status(400).json({ message: 'photoUrl is required' });
+      }
+      const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      let photos: string[] = existing.length > 0 ? JSON.parse(existing[0].value) : [];
+      photos = [photoUrl, ...photos];
+      if (existing.length > 0) {
+        await db.update(platformConfig).set({ value: JSON.stringify(photos), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      } else {
+        await db.insert(platformConfig).values({ key: 'inbonaire_gallery', value: JSON.stringify(photos) });
+      }
+      res.json({ success: true, photos });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to add photo' });
+    }
+  });
+
+  // DELETE remove photo from inBonaire gallery (inBonaire owner only)
+  app.delete('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
+    try {
+      const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
+      if (!inBonaireUser || req.user!.id !== inBonaireUser.id) {
+        return res.status(403).json({ message: 'Unauthorized' });
+      }
+      const { photoUrl } = req.body;
+      if (!photoUrl || typeof photoUrl !== 'string') {
+        return res.status(400).json({ message: 'photoUrl is required' });
+      }
+      const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      let photos: string[] = existing.length > 0 ? JSON.parse(existing[0].value) : [];
+      photos = photos.filter((p: string) => p !== photoUrl);
+      await db.update(platformConfig).set({ value: JSON.stringify(photos), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
+      res.json({ success: true, photos });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to remove photo' });
+    }
+  });
+
+  // POST submit feedback to inBonaire (public — logged in or not)
+  app.post('/api/inbonaire/feedback', async (req, res) => {
+    try {
+      const { accountName, profileId, message } = req.body;
+      if (!message || typeof message !== 'string' || message.trim().length < 5) {
+        return res.status(400).json({ message: 'Message must be at least 5 characters' });
+      }
+      if (!accountName && !profileId) {
+        return res.status(400).json({ message: 'Account name or profile ID is required' });
+      }
+
+      const senderLabel = accountName || `Profile #${profileId}`;
+
+      const notificationDetails = `Visitor Feedback from ${senderLabel}: ${message}`;
+
+      // Notify inBonaire_Support via in-app notification
+      const supportUser = await storage.getUserByUsername('inBonaire_Support');
+      if (supportUser) {
+        await storage.createUserNotification({
+          userId: supportUser.id,
+          senderName: senderLabel,
+          type: 'info',
+          details: notificationDetails,
+          icon: 'bell',
+          isRead: false,
+        });
+      }
+
+      // Also notify the inBonaire brand account
+      const inBonaireUser = await storage.getUserByEmail('info@inbonaire.com');
+      if (inBonaireUser) {
+        await storage.createUserNotification({
+          userId: inBonaireUser.id,
+          senderName: senderLabel,
+          type: 'info',
+          details: notificationDetails,
+          icon: 'bell',
+          isRead: false,
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to submit feedback' });
+    }
+  });
+
   return httpServer;
 }

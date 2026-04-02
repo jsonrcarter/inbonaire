@@ -152,6 +152,7 @@ interface BusinessCreditInfo {
 }
 
 export function ServiceDashboard({ businessAccount, business, initialTab = "overview" }: ServiceDashboardProps) {
+  const isInBonaireBusiness = businessAccount && (businessAccount.id === 1 || businessAccount.email === 'info@inbonaire.com' || businessAccount.username === 'inBonaire');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -471,10 +472,12 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
-            <TabsTrigger value="myteam" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              My Team
-            </TabsTrigger>
+            {!isInBonaireBusiness && (
+              <TabsTrigger value="myteam" className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                My Team
+              </TabsTrigger>
+            )}
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -483,26 +486,34 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Briefcase className="h-4 w-4" />
               {t("business.dashboard.tabs.services")}
             </TabsTrigger>
-            <TabsTrigger value="bookings" className="flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
-              {t("business.dashboard.tabs.bookings")}
-            </TabsTrigger>
-            <TabsTrigger value="inventory" className="flex items-center gap-2">
-              <Package className="h-4 w-4" />
-              {t("business.dashboard.tabs.inventory")}
-            </TabsTrigger>
-            <TabsTrigger value="rentals" className="flex items-center gap-2">
-              <Key className="h-4 w-4" />
-              Rentals
-            </TabsTrigger>
+            {!isInBonaireBusiness && (
+              <TabsTrigger value="bookings" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                {t("business.dashboard.tabs.bookings")}
+              </TabsTrigger>
+            )}
+            {!isInBonaireBusiness && (
+              <TabsTrigger value="inventory" className="flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                {t("business.dashboard.tabs.inventory")}
+              </TabsTrigger>
+            )}
+            {!isInBonaireBusiness && (
+              <TabsTrigger value="rentals" className="flex items-center gap-2">
+                <Key className="h-4 w-4" />
+                Rentals
+              </TabsTrigger>
+            )}
             <TabsTrigger value="events" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
               Events
             </TabsTrigger>
-            <TabsTrigger value="quicksell" className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4" />
-              Quick Sell
-            </TabsTrigger>
+            {!isInBonaireBusiness && (
+              <TabsTrigger value="quicksell" className="flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4" />
+                Quick Sell
+              </TabsTrigger>
+            )}
             <TabsTrigger value="ads" className="flex items-center gap-2">
               <Megaphone className="h-4 w-4" />
               Ads & Promos

@@ -38,6 +38,7 @@ import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
 import { FeedbackForm } from '@/components/feedback-button';
+import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireGallery, InBonaireContentHub } from '@/components/inbonaire-profile';
 import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -91,6 +92,7 @@ import {
   Maximize2,
   Activity,
   Copy,
+  Sparkles,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -440,6 +442,8 @@ export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const effectiveRole = useEffectiveRole();
   const [location, navigate] = useLocation();
+
+  const isInBonaireUser = isInBonaireAccount(user);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { language: currentLanguage, setLanguage } = useLanguage();
@@ -1796,7 +1800,7 @@ export default function ProfilePage() {
 
         {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 h-auto">
+          <TabsList className={`grid w-full h-auto ${isInBonaireUser ? 'grid-cols-6' : 'grid-cols-5'}`}>
             <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <User className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('navigation.profile', 'Profile')}</span>
@@ -1817,11 +1821,18 @@ export default function ProfilePage() {
               <MessageSquare className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
             </TabsTrigger>
+            {isInBonaireUser && (
+              <TabsTrigger value="content-hub" data-testid="tab-content-hub" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-teal-600 data-[state=active]:text-teal-700">
+                <Sparkles className="h-4 w-4" />
+                <span className="text-xs sm:text-sm">Content Hub</span>
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="dashboard" className="space-y-6">
             {/* Quick Stats Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className={`grid gap-4 ${isInBonaireUser ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-4'}`}>
+              {!isInBonaireUser && (
               <Card 
                 className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
                 data-testid="stat-favorites"
@@ -1834,6 +1845,8 @@ export default function ProfilePage() {
                   {t('profile.favorites', 'Favorites')}
                 </Button>
               </Card>
+              )}
+              {!isInBonaireUser && (
               <Card 
                 className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
                 data-testid="stat-wishlist"
@@ -1846,6 +1859,7 @@ export default function ProfilePage() {
                   {t('navigation.wishlist', 'Wishlist')}
                 </Button>
               </Card>
+              )}
               <Card 
                 className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
                 data-testid="stat-challenges"
@@ -2464,13 +2478,13 @@ export default function ProfilePage() {
                     <Calendar className="h-6 w-6 text-green-500" />
                     <div>
                       <CardTitle className="text-lg">{t('events.upcomingEvents', 'Upcoming')}</CardTitle>
-                      <CardDescription>{confirmedEvents.length + upcomingBookings.length} items</CardDescription>
+                      <CardDescription>{confirmedEvents.length + (isInBonaireUser ? 0 : upcomingBookings.length)} items</CardDescription>
                     </div>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                {confirmedEvents.length === 0 && upcomingBookings.length === 0 ? (
+                {confirmedEvents.length === 0 && (isInBonaireUser || upcomingBookings.length === 0) ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events or bookings')}</p>
                     <p className="text-xs mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to see your events here')}</p>
@@ -2503,7 +2517,7 @@ export default function ProfilePage() {
                         </div>
                       );
                     })}
-                    {upcomingBookings.slice(0, 2).map((booking: any, idx: number) => {
+                    {!isInBonaireUser && upcomingBookings.slice(0, 2).map((booking: any, idx: number) => {
                       const bookingDate = new Date(booking.startTime || booking.bookingDate);
                       const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
                       return (
@@ -2917,7 +2931,17 @@ export default function ProfilePage() {
               );
             })()}
 
+            {/* inBonaire-specific sections: Hero Video, Gallery, Feedback */}
+            {isInBonaireUser && (
+              <div className="space-y-6">
+                <InBonaireHeroVideo isOwner={true} />
+                <InBonaireGallery isOwner={true} />
+                <InBonaireFeedbackForm currentUser={user} />
+              </div>
+            )}
+
             {/* Favorites */}
+            {!isInBonaireUser && (
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -3003,8 +3027,10 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+            )}
 
             {/* Wishlist */}
+            {!isInBonaireUser && (
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -3052,6 +3078,7 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+            )}
 
             {/* Challenges Progression */}
             <Card>
@@ -3787,6 +3814,13 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* TAB 6: inBonaire Content Hub (only visible to inBonaire account owner) */}
+          {isInBonaireUser && (
+            <TabsContent value="content-hub" className="space-y-6">
+              <InBonaireContentHub />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 

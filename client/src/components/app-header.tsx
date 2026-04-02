@@ -531,10 +531,12 @@ export function AppHeader({
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {t('navigation.dashboard')}
                   </DropdownMenuItem>
+                  {!(user.id === 1 || user.email === 'info@inbonaire.com' || user.username === 'inBonaire') && (
                   <DropdownMenuItem onClick={() => navigate('/wishlist')}>
                     <Heart className="h-4 w-4 mr-2" />
                     {t('navigation.favorites')}
                   </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={() => navigate('/profile')}>
                     <Settings className="h-4 w-4 mr-2" />
                     {t('navigation.settings')}

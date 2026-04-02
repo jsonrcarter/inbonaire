@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
+import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireGallery } from "@/components/inbonaire-profile";
 import {
   Heart,
   Calendar,
@@ -167,6 +168,9 @@ export default function PublicProfilePage() {
     return null;
   }
 
+  const isInBonairePage = profile.id === 1 || profile.username === 'inBonaire';
+  const isOwnerViewing = isInBonaireAccount(currentUser);
+
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
@@ -197,8 +201,17 @@ export default function PublicProfilePage() {
           
           <Separator />
 
-          {/* Favorites Section */}
-          {profile.showFavorites && profile.favorites && profile.favorites.length > 0 && (
+          {/* inBonaire special sections: Hero Video, Gallery, Feedback */}
+          {isInBonairePage && (
+            <div className="p-4 space-y-6" data-testid="inbonaire-special-sections">
+              <InBonaireHeroVideo isOwner={isOwnerViewing} />
+              <InBonaireGallery isOwner={isOwnerViewing} />
+              <InBonaireFeedbackForm currentUser={currentUser} />
+            </div>
+          )}
+
+          {/* Favorites Section — hidden for inBonaire account */}
+          {!isInBonairePage && profile.showFavorites && profile.favorites && profile.favorites.length > 0 && (
             <div className="p-4" data-testid="section-favorites">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -232,8 +245,8 @@ export default function PublicProfilePage() {
             </div>
           )}
 
-          {/* Wishlist Section */}
-          {profile.showWishlist && profile.wishlist && profile.wishlist.length > 0 && (
+          {/* Wishlist Section — hidden for inBonaire account */}
+          {!isInBonairePage && profile.showWishlist && profile.wishlist && profile.wishlist.length > 0 && (
             <>
               <Separator />
               <div className="p-4" data-testid="section-wishlist">
@@ -268,7 +281,7 @@ export default function PublicProfilePage() {
           )}
 
           {/* Challenges Section */}
-          {profile.showChallenges && (
+          {!isInBonairePage && profile.showChallenges && (
             <>
               <Separator />
               <div className="p-4" data-testid="section-challenges">
@@ -284,7 +297,7 @@ export default function PublicProfilePage() {
           )}
 
           {/* Confirmed Events Section */}
-          {profile.showEvents && (
+          {!isInBonairePage && profile.showEvents && (
             <>
               <Separator />
               <div className="p-4" data-testid="section-events">
@@ -301,14 +314,15 @@ export default function PublicProfilePage() {
         </Card>
 
         {/* Add Friend Button (if viewing someone else's profile) */}
-        {currentUser && !profile.isOwner && (
+        {currentUser && !profile.isOwner && !isInBonairePage && (
           <div className="mt-4 flex justify-center">
             <Button data-testid="button-add-friend" onClick={async () => {
               try {
                 await apiRequest("POST", `/api/users/${numericUserId}/friend-request`);
                 toast({ title: t('profile.friendRequestSent'), description: `${profile.displayName}` });
-              } catch (error: any) {
-                toast({ title: t('common.error'), description: error.message || t('profile.failedFriendRequest'), variant: "destructive" });
+              } catch (error: unknown) {
+                const message = error instanceof Error ? error.message : t('profile.failedFriendRequest');
+                toast({ title: t('common.error'), description: message, variant: "destructive" });
               }
             }}>
               <UserPlus className="h-4 w-4 mr-2" />
