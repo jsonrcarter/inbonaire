@@ -152,7 +152,7 @@ interface BusinessCreditInfo {
 }
 
 export function ServiceDashboard({ businessAccount, business, initialTab = "overview" }: ServiceDashboardProps) {
-  const isInBonaireBusiness = businessAccount && (businessAccount.id === 1 || businessAccount.email === 'info@inbonaire.com' || businessAccount.username === 'inBonaire');
+  const isInBonaireBusiness = businessAccount && (businessAccount.email === 'info@inbonaire.com' || businessAccount.username === 'inBonaire');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [, navigate] = useLocation();
   const { toast } = useToast();

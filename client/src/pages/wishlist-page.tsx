@@ -41,7 +41,7 @@ export default function WishlistPage() {
   const [, navigate] = useLocation();
   const { addItem } = useCartStore();
 
-  const isInBonaire = !!(user && (user.id === 1 || user.email === 'info@inbonaire.com' || user.username === 'inBonaire'));
+  const isInBonaire = !!(user && (user.email === 'info@inbonaire.com' || user.username === 'inBonaire'));
 
   useEffect(() => {
     if (isInBonaire) {

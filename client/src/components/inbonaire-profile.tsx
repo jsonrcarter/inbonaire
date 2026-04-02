@@ -34,7 +34,7 @@ import {
 
 export function isInBonaireAccount(user: User | null | undefined): boolean {
   if (!user) return false;
-  return user.id === 1 || user.email === 'info@inbonaire.com' || user.username === 'inBonaire';
+  return user.email === 'info@inbonaire.com' || user.username === 'inBonaire';
 }
 
 interface InBonaireHeroVideoProps {

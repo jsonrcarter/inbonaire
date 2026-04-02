@@ -8952,7 +8952,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const user = req.user;
       const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT';
-      const isFounder = user.id === 1; // Account #1 is Founder
+      const isFounder = user.id === 1; // Account #1 is Founder (J-son.C)
       const isBusiness = user.role === 'BUSINESS';
       
       if (!isAdmin && !isFounder && !isBusiness) {

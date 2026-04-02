@@ -382,7 +382,7 @@ export function AppHeader({
 
           <ThemeToggle />
 
-          {/* View mode toggle — visible to user ID 1 (superadmin) only */}
+          {/* View mode toggle — visible to user ID 1 (J-son.C superadmin) only */}
           {isSuperAdmin && user?.id === 1 && (
             <Button
               variant={isConsumerMode ? "default" : "outline"}
@@ -531,7 +531,7 @@ export function AppHeader({
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {t('navigation.dashboard')}
                   </DropdownMenuItem>
-                  {!(user.id === 1 || user.email === 'info@inbonaire.com' || user.username === 'inBonaire') && (
+                  {!(user.email === 'info@inbonaire.com' || user.username === 'inBonaire') && (
                   <DropdownMenuItem onClick={() => navigate('/wishlist')}>
                     <Heart className="h-4 w-4 mr-2" />
                     {t('navigation.favorites')}

@@ -43,8 +43,6 @@ import {
   Hash,
   DollarSign,
   MessageSquarePlus,
-  Bug,
-  Lightbulb,
   MessageCircle,
   Pencil,
   ChevronDown,
@@ -1186,7 +1184,6 @@ export default function SupportDashboardPage() {
                   <TabsTrigger value="businesses" data-testid="tab-businesses">{t('support.businesses', 'Businesses')}</TabsTrigger>
                   <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
                   <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
-                  <TabsTrigger value="feedback" data-testid="tab-feedback">{t('support.feedback', 'Feedback')}</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -2409,9 +2406,6 @@ export default function SupportDashboardPage() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="feedback" className="flex-1 p-6 overflow-auto">
-                <FeedbackManagementTab />
-              </TabsContent>
             </Tabs>
           )}
         </div>
@@ -2508,223 +2502,6 @@ export default function SupportDashboardPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function FeedbackManagementTab() {
-  const { t } = useLanguage();
-  const { toast } = useToast();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [adminNotesMap, setAdminNotesMap] = useState<Record<number, string>>({});
-
-  const { data: feedbackList = [], isLoading } = useQuery<any[]>({
-    queryKey: ['/api/feedback'],
-  });
-
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status, adminNotes }: { id: number; status: string; adminNotes?: string }) =>
-      apiRequest("PATCH", `/api/feedback/${id}/status`, { status, adminNotes }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/feedback'] });
-      toast({ title: "Updated", description: "Feedback status updated." });
-    },
-  });
-
-  const updateNotesMutation = useMutation({
-    mutationFn: async ({ feedbackId, adminNotes }: { feedbackId: number; adminNotes: string }) => {
-      return await apiRequest('PATCH', `/api/support/feedback/${feedbackId}`, { adminNotes });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/feedback'] });
-      toast({ title: "Notes saved" });
-    },
-    onError: () => {
-      toast({ title: "Failed to save notes", variant: "destructive" });
-    }
-  });
-
-  const filtered = feedbackList.filter((f: any) => {
-    if (statusFilter !== "all" && f.status !== statusFilter) return false;
-    if (typeFilter !== "all" && f.feedbackType !== typeFilter) return false;
-    return true;
-  });
-
-  const statusCounts = {
-    total: feedbackList.length,
-    new: feedbackList.filter((f: any) => f.status === "NEW").length,
-    reviewed: feedbackList.filter((f: any) => f.status === "REVIEWED").length,
-    resolved: feedbackList.filter((f: any) => f.status === "RESOLVED").length,
-  };
-
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case "bug_report": return <Bug className="h-4 w-4 text-red-500" />;
-      case "suggestion": return <Lightbulb className="h-4 w-4 text-yellow-500" />;
-      default: return <MessageCircle className="h-4 w-4 text-blue-500" />;
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "NEW": return <Badge variant="destructive">{t('support.new', 'New')}</Badge>;
-      case "REVIEWED": return <Badge variant="secondary">{t('support.reviewed', 'Reviewed')}</Badge>;
-      case "IN_PROGRESS": return <Badge className="bg-yellow-500">{t('support.inProgress', 'In Progress')}</Badge>;
-      case "RESOLVED": return <Badge className="bg-green-500 text-white">{t('support.resolved', 'Resolved')}</Badge>;
-      case "DISMISSED": return <Badge variant="outline">{t('support.dismissed', 'Dismissed')}</Badge>;
-      default: return <Badge variant="outline">{status}</Badge>;
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold flex items-center gap-2">
-          <MessageSquarePlus className="w-5 h-5" />
-          {t('support.userFeedback', 'User Feedback')}
-        </h2>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold">{statusCounts.total}</div>
-            <p className="text-sm text-muted-foreground">{t('support.total', 'Total')}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-red-500">{statusCounts.new}</div>
-            <p className="text-sm text-muted-foreground">{t('support.new', 'New')}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-blue-500">{statusCounts.reviewed}</div>
-            <p className="text-sm text-muted-foreground">{t('support.reviewed', 'Reviewed')}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-green-500">{statusCounts.resolved}</div>
-            <p className="text-sm text-muted-foreground">{t('support.resolved', 'Resolved')}</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex gap-3">
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('support.allStatus', 'All Status')}</SelectItem>
-            <SelectItem value="NEW">{t('support.new', 'New')}</SelectItem>
-            <SelectItem value="REVIEWED">{t('support.reviewed', 'Reviewed')}</SelectItem>
-            <SelectItem value="IN_PROGRESS">{t('support.inProgress', 'In Progress')}</SelectItem>
-            <SelectItem value="RESOLVED">{t('support.resolved', 'Resolved')}</SelectItem>
-            <SelectItem value="DISMISSED">{t('support.dismissed', 'Dismissed')}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder={t('support.type', 'Type')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('support.allTypes', 'All Types')}</SelectItem>
-            <SelectItem value="bug_report">{t('feedback.bugReport', 'Bug Reports')}</SelectItem>
-            <SelectItem value="suggestion">{t('feedback.suggestion', 'Suggestions')}</SelectItem>
-            <SelectItem value="general">{t('feedback.general', 'General')}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {isLoading ? (
-        <div className="text-center text-muted-foreground py-8">{t('common.loading', 'Loading...')}</div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center text-muted-foreground py-12">
-          <MessageSquarePlus className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>{t('support.noFeedbackFound', 'No feedback found matching your filters.')}</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((feedback: any) => (
-            <Card key={feedback.id}>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      {getTypeIcon(feedback.feedbackType)}
-                      <span className="font-medium text-sm">{feedback.userName}</span>
-                      <span className="text-xs text-muted-foreground">({feedback.userEmail})</span>
-                      {getStatusBadge(feedback.status)}
-                      <Badge variant="outline" className="text-xs">{feedback.category || "other"}</Badge>
-                      <div className="flex ml-auto">
-                        {[1,2,3,4,5].map(s => (
-                          <Star key={s} className={`h-3 w-3 ${s <= feedback.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-sm mb-2">{feedback.feedbackText}</p>
-                    {feedback.pageUrl && (
-                      <p className="text-xs text-muted-foreground mb-1">
-                        <span className="font-medium">Page:</span> {feedback.pageUrl}
-                      </p>
-                    )}
-                    {feedback.deviceInfo && (
-                      <p className="text-xs text-muted-foreground mb-1 truncate max-w-md" title={feedback.deviceInfo}>
-                        <span className="font-medium">Device:</span> {feedback.deviceInfo}
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      {feedback.createdAt ? format(new Date(feedback.createdAt), "MMM d, yyyy 'at' h:mm a") : "Unknown date"}
-                    </p>
-                  </div>
-                  <div className="flex-shrink-0 space-y-2">
-                    <Select
-                      value={feedback.status}
-                      onValueChange={(newStatus) => updateStatusMutation.mutate({ id: feedback.id, status: newStatus, adminNotes: adminNotesMap[feedback.id] })}
-                    >
-                      <SelectTrigger className="w-32 h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="NEW">{t('support.new', 'New')}</SelectItem>
-                        <SelectItem value="REVIEWED">{t('support.reviewed', 'Reviewed')}</SelectItem>
-                        <SelectItem value="IN_PROGRESS">{t('support.inProgress', 'In Progress')}</SelectItem>
-                        <SelectItem value="RESOLVED">{t('support.resolved', 'Resolved')}</SelectItem>
-                        <SelectItem value="DISMISSED">{t('support.dismissed', 'Dismissed')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="mt-3">
-                  <label className="text-xs font-medium text-muted-foreground">Admin Notes</label>
-                  <Textarea
-                    placeholder="Add internal notes about this feedback..."
-                    value={adminNotesMap[feedback.id] ?? feedback.adminNotes ?? ''}
-                    onChange={(e) => setAdminNotesMap(prev => ({ ...prev, [feedback.id]: e.target.value }))}
-                    className="mt-1 min-h-[50px] text-sm"
-                    data-testid={`textarea-admin-notes-${feedback.id}`}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-1"
-                    disabled={updateNotesMutation.isPending}
-                    onClick={() => updateNotesMutation.mutate({ feedbackId: feedback.id, adminNotes: adminNotesMap[feedback.id] ?? feedback.adminNotes })}
-                    data-testid={`button-save-admin-notes-${feedback.id}`}
-                  >
-                    {updateNotesMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                    Save Notes
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

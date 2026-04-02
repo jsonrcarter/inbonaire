@@ -37,7 +37,6 @@ import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
-import { FeedbackForm } from '@/components/feedback-button';
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireGallery, InBonaireContentHub } from '@/components/inbonaire-profile';
 import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
@@ -73,7 +72,6 @@ import {
   Database,
   Store,
   MessageSquare,
-  MessageSquarePlus,
   Loader2,
   ExternalLink,
   Lock,
@@ -3613,19 +3611,6 @@ export default function ProfilePage() {
                 </div>
               </DialogContent>
             </Dialog>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MessageSquarePlus className="h-5 w-5" />
-                  {t('feedback.sendFeedback', 'Send Feedback')}
-                </CardTitle>
-                <CardDescription>{t('feedback.feedbackDesc', 'Your feedback helps us improve inBonaire for everyone.')}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FeedbackForm />
-              </CardContent>
-            </Card>
 
             {/* Session Card - Logout */}
             <Card>

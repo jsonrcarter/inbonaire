@@ -168,7 +168,7 @@ export default function PublicProfilePage() {
     return null;
   }
 
-  const isInBonairePage = profile.id === 1 || profile.username === 'inBonaire';
+  const isInBonairePage = profile.username === 'inBonaire';
   const isOwnerViewing = isInBonaireAccount(currentUser);
 
   return (
