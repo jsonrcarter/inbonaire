@@ -5014,6 +5014,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (userId) {
         const attendeeRows = await db.select().from(eventAttendees).where(eq(eventAttendees.userId, userId));
         const attendingIds = new Set(attendeeRows.map(a => a.eventId));
+        const ticketRows = await db.select().from(tickets).where(
+          and(eq(tickets.userId, userId), inArray(tickets.status, ['ACTIVE', 'USED']))
+        );
+        for (const t of ticketRows) {
+          attendingIds.add(t.eventId);
+        }
         const eventsWithAttendance = filteredEvents.map(e => ({
           ...e,
           isAttending: attendingIds.has(e.id),

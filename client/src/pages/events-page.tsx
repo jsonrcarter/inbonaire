@@ -1134,7 +1134,21 @@ export default function EventsPage() {
             <div className="space-y-2 mt-2">
               <div className="flex items-center gap-1">
                 {showTickets && event.ticketsAvailable ? (
-                  event.price && parseFloat(event.price) > 0 ? (
+                  event.isAttending ? (
+                    <Button 
+                      size="sm" 
+                      className="h-6 px-2 text-xs flex-1 bg-green-500 hover:bg-green-600 text-white"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!(event.price && parseFloat(event.price) > 0)) {
+                          unjoinEventMutation.mutate(event.id);
+                        }
+                      }}
+                    >
+                      <Check className="h-3 w-3 mr-1" />
+                      {t('events.attending', 'Attending')}
+                    </Button>
+                  ) : event.price && parseFloat(event.price) > 0 ? (
                     <Button 
                       size="sm" 
                       variant="default"
@@ -1146,19 +1160,6 @@ export default function EventsPage() {
                     >
                       <Ticket className="h-3 w-3 mr-1" />
                       {t('events.buy', 'Buy')} - ${event.price}
-                    </Button>
-                  ) : event.isAttending ? (
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      className="h-6 px-2 text-xs flex-1 border-green-500 text-green-600"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        unjoinEventMutation.mutate(event.id);
-                      }}
-                    >
-                      <Check className="h-3 w-3 mr-1" />
-                      {t('events.attending', 'Attending')}
                     </Button>
                   ) : (
                     <Button 
@@ -2576,7 +2577,21 @@ export default function EventsPage() {
 
                   <div className="flex items-center gap-3 pt-4 border-t">
                     {selectedEvent.ticketsAvailable ? (
-                      selectedEvent.price && parseFloat(selectedEvent.price) > 0 ? (
+                      selectedEvent.isAttending ? (
+                        <Button 
+                          className="flex-1 bg-green-500 hover:bg-green-600 text-white"
+                          onClick={() => {
+                            if (!(selectedEvent.price && parseFloat(selectedEvent.price) > 0)) {
+                              setShowEventDetails(false);
+                              unjoinEventMutation.mutate(selectedEvent.id);
+                            }
+                          }}
+                          disabled={unjoinEventMutation.isPending}
+                        >
+                          <Check className="h-4 w-4 mr-2" />
+                          {unjoinEventMutation.isPending ? t('events.leaving', 'Leaving...') : t('events.attending', 'Attending')}
+                        </Button>
+                      ) : selectedEvent.price && parseFloat(selectedEvent.price) > 0 ? (
                         <Button 
                           className="flex-1"
                           onClick={() => {
@@ -2586,19 +2601,6 @@ export default function EventsPage() {
                         >
                           <Ticket className="h-4 w-4 mr-2" />
                           {t('events.buyTicket')} - ${selectedEvent.price}
-                        </Button>
-                      ) : selectedEvent.isAttending ? (
-                        <Button 
-                          className="flex-1"
-                          variant="outline"
-                          onClick={() => {
-                            setShowEventDetails(false);
-                            unjoinEventMutation.mutate(selectedEvent.id);
-                          }}
-                          disabled={unjoinEventMutation.isPending}
-                        >
-                          <Check className="h-4 w-4 mr-2" />
-                          {unjoinEventMutation.isPending ? t('events.leaving', 'Leaving...') : t('events.attending', 'Attending')}
                         </Button>
                       ) : (
                         <Button 
