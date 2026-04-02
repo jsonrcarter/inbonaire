@@ -386,10 +386,10 @@ export function AppHeader({
           {isSuperAdmin && (
             <Button
               variant={isConsumerMode ? "default" : "outline"}
-              size="sm"
+              size="icon"
               onClick={toggleViewMode}
               className={cn(
-                "h-8 px-2 gap-1 text-xs font-medium transition-all",
+                "h-8 w-8 transition-all",
                 isConsumerMode
                   ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
                   : "border-primary text-primary hover:bg-primary/10"
@@ -398,15 +398,9 @@ export function AppHeader({
               title={isConsumerMode ? "Switch to Admin Mode" : "Switch to Consumer Mode"}
             >
               {isConsumerMode ? (
-                <>
-                  <Eye className="h-3 w-3" />
-                  <span>Consumer View</span>
-                </>
+                <Eye className="h-4 w-4" />
               ) : (
-                <>
-                  <EyeOff className="h-3 w-3" />
-                  <span>Admin View</span>
-                </>
+                <EyeOff className="h-4 w-4" />
               )}
             </Button>
           )}
