@@ -1695,7 +1695,7 @@ export default function ProfilePage() {
             <div>
               <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
-              <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
+              <p className="text-xs text-muted-foreground">Account ID: #{isInBonaireUser ? 1 : user?.id}</p>
             </div>
           </div>
           {(effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN') && user?.id !== 1 && (
