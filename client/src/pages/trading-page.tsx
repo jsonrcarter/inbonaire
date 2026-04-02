@@ -604,6 +604,7 @@ function CreateEditListingDialog({
   const handleImageAdd = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    const fileArray = Array.from(files);
     e.target.value = "";
 
     const maxToAdd = 3 - images.length;
@@ -612,7 +613,7 @@ function CreateEditListingDialog({
       return;
     }
 
-    const filesToUpload = Array.from(files).slice(0, maxToAdd);
+    const filesToUpload = fileArray.slice(0, maxToAdd);
     setUploadingImages(true);
     try {
       const urls: string[] = [];
