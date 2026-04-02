@@ -2815,6 +2815,11 @@ export default function ProfilePage() {
               />
             </Card>
 
+            {/* inBonaire Hero Video — at the top, before listings */}
+            {isInBonaireUser && (
+              <InBonaireHeroVideo isOwner={true} />
+            )}
+
             {/* My Listings — shown only for business account users */}
             {myBusinessData?.business && (() => {
               const business = myBusinessData.business;
@@ -2928,11 +2933,6 @@ export default function ProfilePage() {
                 </Card>
               );
             })()}
-
-            {/* inBonaire Hero Video — at the top */}
-            {isInBonaireUser && (
-              <InBonaireHeroVideo isOwner={true} />
-            )}
 
             {/* Favorites */}
             {!isInBonaireUser && (
