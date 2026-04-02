@@ -139,17 +139,6 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     }
   }, [open]);
 
-  useEffect(() => {
-    if (selectedPhotoIndex === null) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') handlePreviousPhoto();
-      else if (e.key === 'ArrowRight') handleNextPhoto();
-      else if (e.key === 'Escape') handleClosePhotoViewer();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedPhotoIndex, album?.photos.length]);
-
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
   };
@@ -182,6 +171,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     },
     enabled: open,
   });
+
+  // Keyboard navigation — placed after useQuery so `album` is in scope in the dependency array
+  useEffect(() => {
+    if (selectedPhotoIndex === null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') handlePreviousPhoto();
+      else if (e.key === 'ArrowRight') handleNextPhoto();
+      else if (e.key === 'Escape') handleClosePhotoViewer();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedPhotoIndex, album?.photos.length]);
 
   // Photo-count query: only run when user is logged in; treat 401 as null (no upload permission)
   const { data: photoCountData } = useQuery<{ count: number; max: number; isHostBusiness?: boolean; isAttendee?: boolean; canUpload?: boolean } | null>({
