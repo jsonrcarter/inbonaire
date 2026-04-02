@@ -503,6 +503,13 @@ export default function ProfilePage() {
     navigate(`/profile?tab=${newTab}`, { replace: true });
   }, [navigate]);
 
+  // For inBonaire user: redirect away from tabs that are hidden (wallet)
+  React.useEffect(() => {
+    if (isInBonaireUser && activeTab === 'wallet') {
+      handleTabChange('myprofile');
+    }
+  }, [isInBonaireUser, activeTab, handleTabChange]);
+
   // State for dialogs
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
@@ -1691,7 +1698,7 @@ export default function ProfilePage() {
               <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
             </div>
           </div>
-          {(effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN') && (
+          {(effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN') && user?.id !== 1 && (
             <div className="flex gap-2">
               <Button
                 onClick={() => navigate('/admin-dashboard')}
@@ -1798,7 +1805,7 @@ export default function ProfilePage() {
 
         {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className={`grid w-full h-auto ${isInBonaireUser ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          <TabsList className="grid w-full h-auto grid-cols-5">
             <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <User className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('navigation.profile', 'Profile')}</span>
@@ -1807,23 +1814,39 @@ export default function ProfilePage() {
               <LayoutDashboard className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('profile.dashboard', 'Dashboard')}</span>
             </TabsTrigger>
-            <TabsTrigger value="wallet" data-testid="tab-wallet" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-              <Wallet className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">{t('profile.inWallet', 'inWallet')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-              <Settings className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-              <MessageSquare className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
-            </TabsTrigger>
-            {isInBonaireUser && (
+            {isInBonaireUser ? (
               <TabsTrigger value="content-hub" data-testid="tab-content-hub" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-teal-600 data-[state=active]:text-teal-700">
                 <Sparkles className="h-4 w-4" />
                 <span className="text-xs sm:text-sm">Content Hub</span>
               </TabsTrigger>
+            ) : (
+              <TabsTrigger value="wallet" data-testid="tab-wallet" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+                <Wallet className="h-4 w-4" />
+                <span className="text-xs sm:text-sm">{t('profile.inWallet', 'inWallet')}</span>
+              </TabsTrigger>
+            )}
+            {isInBonaireUser ? (
+              <>
+                <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+                  <MessageSquare className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
+                </TabsTrigger>
+                <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+                  <Settings className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
+                </TabsTrigger>
+              </>
+            ) : (
+              <>
+                <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+                  <Settings className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
+                </TabsTrigger>
+                <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+                  <MessageSquare className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
+                </TabsTrigger>
+              </>
             )}
           </TabsList>
 
@@ -3683,11 +3706,12 @@ export default function ProfilePage() {
             </Card>
           </TabsContent>
 
-          {/* WALLET TAB */}
+          {!isInBonaireUser && (
           <TabsContent value="wallet" className="space-y-6">
             <InWallet />
             <GiftCardWallet />
           </TabsContent>
+          )}
 
           {/* MESSAGES TAB */}
           <TabsContent value="messages" className="space-y-6">

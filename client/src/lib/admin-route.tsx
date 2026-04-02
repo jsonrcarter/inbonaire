@@ -31,6 +31,14 @@ export function AdminRoute({
     );
   }
 
+  if (user.id === 1) {
+    return (
+      <Route path={path}>
+        <Redirect to="/profile" />
+      </Route>
+    );
+  }
+
   return <Route path={path} component={Component} />;
 }
 

@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { uploadToServer } from '@/lib/upload';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
+import { AdminContentHub, AdminPosterUsageTab } from '@/pages/admin-dashboard-page';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -587,6 +588,7 @@ export function InBonaireMedia({ isOwner }: InBonaireMediaProps) {
 
 export function InBonaireContentHub() {
   const [, navigate] = useLocation();
+  const [activeView, setActiveView] = React.useState<'tiles' | 'admin-content' | 'poster-stats'>('tiles');
 
   const tiles = [
     {
@@ -609,7 +611,7 @@ export function InBonaireContentHub() {
       border: 'border-blue-200 dark:border-blue-800',
       iconBg: 'bg-blue-100 dark:bg-blue-900/40',
       iconColor: 'text-blue-600',
-      action: () => navigate('/admin-dashboard?tab=broadcast'),
+      action: () => navigate('/messages'),
     },
     {
       icon: Compass,
@@ -658,38 +660,76 @@ export function InBonaireContentHub() {
   ];
 
   return (
-    <Card className="border-2 border-teal-200 dark:border-teal-800">
-      <CardHeader className="pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 shadow-md">
-            <Sparkles className="h-6 w-6 text-white" />
-          </div>
-          <div>
-            <CardTitle className="text-xl font-bold text-teal-800 dark:text-teal-200">inBonaire Content Hub</CardTitle>
-            <CardDescription>Publish content, campaigns, and events for the Bonaire community</CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {tiles.map((tile) => {
-            const Icon = tile.icon;
-            return (
-              <button
-                key={tile.label}
-                onClick={tile.action}
-                className={`text-left p-5 rounded-xl border-2 ${tile.bg} ${tile.border} hover:shadow-md transition-all hover:scale-[1.02] active:scale-[0.99] group`}
-              >
-                <div className={`w-12 h-12 rounded-xl ${tile.iconBg} flex items-center justify-center mb-3 group-hover:shadow-sm transition-shadow`}>
-                  <Icon className={`h-6 w-6 ${tile.iconColor}`} />
-                </div>
-                <h3 className="font-bold text-sm text-foreground mb-1.5">{tile.label}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">{tile.description}</p>
-              </button>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-6">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button
+          variant={activeView === 'tiles' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveView('tiles')}
+          className="gap-2"
+        >
+          <Sparkles className="h-4 w-4" />
+          Quick Links
+        </Button>
+        <Button
+          variant={activeView === 'admin-content' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveView('admin-content')}
+          className="gap-2"
+        >
+          <Megaphone className="h-4 w-4" />
+          Content Manager
+        </Button>
+        <Button
+          variant={activeView === 'poster-stats' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveView('poster-stats')}
+          className="gap-2"
+        >
+          <Sparkles className="h-4 w-4" />
+          AI Poster Stats
+        </Button>
+      </div>
+
+      {activeView === 'tiles' && (
+        <Card className="border-2 border-teal-200 dark:border-teal-800">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 shadow-md">
+                <Sparkles className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <CardTitle className="text-xl font-bold text-teal-800 dark:text-teal-200">inBonaire Content Hub</CardTitle>
+                <CardDescription>Publish content, campaigns, and events for the Bonaire community</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {tiles.map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <button
+                    key={tile.label}
+                    onClick={tile.action}
+                    className={`text-left p-5 rounded-xl border-2 ${tile.bg} ${tile.border} hover:shadow-md transition-all hover:scale-[1.02] active:scale-[0.99] group`}
+                  >
+                    <div className={`w-12 h-12 rounded-xl ${tile.iconBg} flex items-center justify-center mb-3 group-hover:shadow-sm transition-shadow`}>
+                      <Icon className={`h-6 w-6 ${tile.iconColor}`} />
+                    </div>
+                    <h3 className="font-bold text-sm text-foreground mb-1.5">{tile.label}</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{tile.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeView === 'admin-content' && <AdminContentHub />}
+
+      {activeView === 'poster-stats' && <AdminPosterUsageTab />}
+    </div>
   );
 }

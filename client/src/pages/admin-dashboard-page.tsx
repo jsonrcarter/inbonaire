@@ -2938,7 +2938,7 @@ function SubscriptionManagementTab() {
   );
 }
 
-function AdminPosterUsageTab() {
+export function AdminPosterUsageTab() {
   const { toast } = useToast();
   const { data: stats, isLoading, refetch } = useQuery<{
     monthYear: string;
@@ -3158,7 +3158,7 @@ function ContentHubImageUpload({ imageUrl, onImageChange, label = "Image" }: { i
   );
 }
 
-function AdminContentHub() {
+export function AdminContentHub() {
   const { toast } = useToast();
   const [activeSection, setActiveSection] = useState("events");
   const { data: allBusinesses = [] } = useQuery<any[]>({
