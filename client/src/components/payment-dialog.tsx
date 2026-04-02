@@ -174,7 +174,7 @@ export function PaymentDialog({
   const [consumerWalletInfo, setConsumerWalletInfo] = useState<{ 
     userId: number; 
     displayName: string; 
-    profileNumber: string;
+    
     walletBalance: number;
   } | null>(null);
   const [isLookingUpWallet, setIsLookingUpWallet] = useState(false);
@@ -287,7 +287,7 @@ export function PaymentDialog({
     
     setIsLookingUpWallet(true);
     try {
-      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(accountNumber.trim())}`);
+      const response = await fetch(`/api/pool-shares/lookup-consumer?id=${encodeURIComponent(accountNumber.trim())}`);
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || 'Consumer not found');
@@ -296,7 +296,6 @@ export function PaymentDialog({
       setConsumerWalletInfo({
         userId: data.id,
         displayName: data.displayName || data.username,
-        profileNumber: data.profileNumber,
         walletBalance: data.walletBalance || 0
       });
       toast({
@@ -1045,8 +1044,8 @@ export function PaymentDialog({
                             <span className="font-medium">{consumerWalletInfo.displayName}</span>
                           </div>
                           <div className="flex justify-between text-sm">
-                            <span>Profile</span>
-                            <span className="font-mono text-xs">{consumerWalletInfo.profileNumber}</span>
+                            <span>ID</span>
+                            <span className="font-mono text-xs">#{consumerWalletInfo.userId}</span>
                           </div>
                           <div className="flex justify-between text-sm">
                             <span>Wallet Balance</span>

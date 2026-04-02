@@ -76,7 +76,6 @@ const languages = [
 
 // Step schemas
 const step1Schema = z.object({
-  makeId: z.string().min(1, "Please enter an ID number").max(8, "ID must be 8 digits or less").regex(/^\d+$/, "ID must contain only numbers"),
   username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be less than 20 characters"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -150,14 +149,10 @@ export default function EnhancedRegistration({
 
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
-  const [profileNumberAvailable, setProfileNumberAvailable] = useState<boolean | null>(null);
-  const [profileNumberReason, setProfileNumberReason] = useState<string | null>(null);
   const [checkingUsername, setCheckingUsername] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
-  const [checkingProfileNumber, setCheckingProfileNumber] = useState(false);
   const usernameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const profileNumberTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const checkUsernameAvailability = useCallback((username: string) => {
     if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
@@ -201,30 +196,6 @@ export default function EnhancedRegistration({
     }, 500);
   }, []);
 
-  const checkProfileNumberAvailability = useCallback((num: string) => {
-    if (profileNumberTimerRef.current) clearTimeout(profileNumberTimerRef.current);
-    if (!num || !/^\d+$/.test(num)) {
-      setProfileNumberAvailable(null);
-      setProfileNumberReason(null);
-      setCheckingProfileNumber(false);
-      return;
-    }
-    setCheckingProfileNumber(true);
-    profileNumberTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/check-profile-number/${encodeURIComponent(num)}`);
-        const data = await res.json();
-        setProfileNumberAvailable(data.available);
-        setProfileNumberReason(data.reason);
-      } catch {
-        setProfileNumberAvailable(null);
-        setProfileNumberReason(null);
-      } finally {
-        setCheckingProfileNumber(false);
-      }
-    }, 500);
-  }, []);
-
   const totalSteps = 6;
   const displayTotalSteps = accountType === 'business' ? 6 : 5;
   const getDisplayStep = () => {
@@ -238,7 +209,6 @@ export default function EnhancedRegistration({
   const step1Form = useForm<Step1Data>({
     resolver: zodResolver(step1Schema),
     defaultValues: {
-      makeId: "",
       username: "",
       email: "",
       password: "",
@@ -288,35 +258,6 @@ export default function EnhancedRegistration({
       privacyAccepted: false,
     },
   });
-
-  const generateMakeId = async () => {
-    const RESERVED = [
-      ...Array.from({ length: 100 }, (_, i) => String(i + 1)),
-      '666', '777', '1989', '1993', '11324'
-    ];
-    let attempts = 0;
-    while (attempts < 10) {
-      const digits = 4 + Math.floor(Math.random() * 3);
-      const min = Math.pow(10, digits - 1);
-      const max = Math.pow(10, digits) - 1;
-      const id = Math.floor(min + Math.random() * (max - min + 1)).toString();
-      if (RESERVED.includes(id)) { attempts++; continue; }
-      try {
-        const res = await fetch(`/api/check-profile-number/${id}`);
-        const data = await res.json();
-        if (data.available) {
-          step1Form.setValue("makeId", id);
-          setProfileNumberAvailable(true);
-          setProfileNumberReason(null);
-          return;
-        }
-      } catch { /* retry */ }
-      attempts++;
-    }
-    const fallback = Math.floor(1000 + Math.random() * 999000).toString();
-    step1Form.setValue("makeId", fallback);
-    checkProfileNumberAvailability(fallback);
-  };
 
   // Configure business features based on type
   const configureBusinessFeatures = (businessType: "RESTAURANT" | "SHOP" | "SERVICE") => {
@@ -423,11 +364,10 @@ export default function EnhancedRegistration({
 
   // Handle final submission
   const handleSubmit = async () => {
-    const { makeId, confirmPassword, password, ...rest } = formData;
+    const { confirmPassword, password, ...rest } = formData;
     const registrationData = {
       ...rest,
       password: password || step1Form.getValues().password,
-      profileNumber: makeId,
       country: "bq",
       accountType: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
     };
@@ -463,9 +403,8 @@ export default function EnhancedRegistration({
           if (savedFormData && Object.keys(savedFormData).length > 0 && savedAccountType === accountType) {
             setFormData(savedFormData);
             setCurrentStep(savedStep || 1);
-            if (savedFormData.makeId || savedFormData.username || savedFormData.email) {
+            if (savedFormData.username || savedFormData.email) {
               step1Form.reset({
-                makeId: savedFormData.makeId || "",
                 username: savedFormData.username || "",
                 email: savedFormData.email || "",
                 password: savedFormData.password || "",
@@ -515,11 +454,8 @@ export default function EnhancedRegistration({
       setFormData({});
       setUsernameAvailable(null);
       setEmailAvailable(null);
-      setProfileNumberAvailable(null);
-      setProfileNumberReason(null);
       if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
       if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
-      if (profileNumberTimerRef.current) clearTimeout(profileNumberTimerRef.current);
       step1Form.reset();
       step2Form.reset();
       step3Form.reset();
@@ -544,54 +480,6 @@ export default function EnhancedRegistration({
           <Form {...step1Form}>
             <form className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={step1Form.control}
-                  name="makeId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <User className="h-4 w-4" />
-                        Make ID Number
-                      </FormLabel>
-                      <div className="flex gap-2">
-                        <div className="relative min-w-0 flex-1">
-                          <FormControl>
-                            <Input placeholder="Your ID number" {...field} maxLength={8} className="w-full pr-8" onChange={(e) => { field.onChange(e); checkProfileNumberAvailability(e.target.value); }} />
-                          </FormControl>
-                          {field.value && field.value.length >= 1 && (
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                              {checkingProfileNumber ? (
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-                              ) : profileNumberAvailable === true ? (
-                                <CheckCircle2 className="h-4 w-4 text-green-500" />
-                              ) : profileNumberAvailable === false ? (
-                                <X className="h-4 w-4 text-red-500" />
-                              ) : null}
-                            </div>
-                          )}
-                        </div>
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          size="sm"
-                          onClick={generateMakeId}
-                          className="shrink-0"
-                        >
-                          Generate
-                        </Button>
-                      </div>
-                      {profileNumberAvailable === false && field.value && (
-                        <p className="text-xs text-red-500">
-                          {profileNumberReason === "reserved" ? "This number is reserved" : profileNumberReason === "taken" ? "This number is already taken" : "Invalid number"}
-                        </p>
-                      )}
-                      {profileNumberAvailable === true && field.value && (
-                        <p className="text-xs text-green-500">Number is available</p>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 <FormField
                   control={step1Form.control}
                   name="username"
@@ -1205,10 +1093,6 @@ export default function EnhancedRegistration({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Make ID:</span>
-                    <span className="font-mono">{allData.makeId}</span>
-                  </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Username:</span>
                     <span>{allData.username}</span>

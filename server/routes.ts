@@ -176,27 +176,34 @@ async function seedDatabase() {
       return;
     }
     
-    const supportPassword = await hashPassword("IloveBonaire123");
+    const jsonPassword = await hashPassword("Bonaireishome01");
     await storage.createUserWithId(0, {
+      username: "J-son.C",
+      email: "j-soncarter@hotmail.com",
+      password: jsonPassword,
+      role: "SUPERADMIN",
+      emailVerified: true,
+    } as any);
+
+    const platformPassword = await hashPassword("Bonaireishome1134");
+    await storage.createUserWithId(1, {
+      username: "inBonaire",
+      email: "info@inbonaire.com",
+      password: platformPassword,
+      role: "SUPERADMIN",
+      emailVerified: true,
+    } as any);
+
+    const supportPassword = await hashPassword("IloveBonaire123");
+    await storage.createUserWithId(2, {
       username: "inBonaire_Support",
       email: "support@inbonaire.com",
       password: supportPassword,
       role: "SUPPORT",
       emailVerified: true,
-      profileNumber: "2"
     } as any);
 
-    const adminPassword = await hashPassword("Bonaireishome01");
-    await storage.createUserWithId(1, {
-      username: "J-son.C",
-      email: "j-soncarter@hotmail.com",
-      password: adminPassword,
-      role: "SUPERADMIN",
-      emailVerified: true,
-      profileNumber: "0"
-    } as any);
-
-    await storage.resetUserIdSequence(2);
+    await storage.resetUserIdSequence(3);
 
     logger.info("Database seeded with superadmin and support accounts.");
   } catch (error) {
@@ -204,31 +211,8 @@ async function seedDatabase() {
   }
 }
 
-async function migrateInBonaireAccounts() {
+async function ensureInBonaireAccounts() {
   try {
-    const oldSuperadmin = await storage.getUserByUsername("MasterJ-son");
-    if (oldSuperadmin) {
-      await db.update(users).set({ username: "J-son.C" }).where(eq(users.id, oldSuperadmin.id));
-      logger.info("Renamed superadmin MasterJ-son → J-son.C");
-    }
-
-    const superadmin = await storage.getUserByUsername("J-son.C");
-    if (superadmin && superadmin.profileNumber !== "0") {
-      await db.update(users).set({ profileNumber: "_temp_0" }).where(eq(users.id, superadmin.id));
-    }
-    const support = await storage.getUserByEmail("support@inbonaire.com");
-    if (support && support.profileNumber !== "2") {
-      await db.update(users).set({ profileNumber: "_temp_2" }).where(eq(users.id, support.id));
-    }
-    if (superadmin && superadmin.profileNumber !== "0") {
-      await db.update(users).set({ profileNumber: "0" }).where(eq(users.id, superadmin.id));
-      logger.info("Updated superadmin profile_number → 0");
-    }
-    if (support && support.profileNumber !== "2") {
-      await db.update(users).set({ profileNumber: "2" }).where(eq(users.id, support.id));
-      logger.info("Updated support profile_number → 2");
-    }
-
     const existingPlatform = await storage.getUserByEmail("info@inbonaire.com");
     if (!existingPlatform) {
       const platformPassword = await hashPassword("Bonaireishome1134");
@@ -237,7 +221,6 @@ async function migrateInBonaireAccounts() {
         email: "info@inbonaire.com",
         password: platformPassword,
         role: "SUPERADMIN",
-        profileNumber: "1",
         emailVerified: true,
       }).returning();
 
@@ -272,7 +255,7 @@ async function migrateInBonaireAccounts() {
       }
     }
   } catch (error) {
-    logRouteError("Error in migrateInBonaireAccounts", error);
+    logRouteError("Error in ensureInBonaireAccounts", error);
   }
 }
 
@@ -1081,24 +1064,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Customer lookup by account number - for businesses to find customer profiles
   app.get("/api/customers/lookup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const { profileNumber } = req.query;
+      const { id } = req.query;
 
-      if (!profileNumber || typeof profileNumber !== 'string') {
-        return res.status(400).json({ message: "Profile number is required" });
+      if (!id || typeof id !== 'string') {
+        return res.status(400).json({ message: "User ID is required" });
       }
 
-      // Validate profile number format (1-8 digits)
-      if (!/^\d{1,8}$/.test(profileNumber)) {
-        return res.status(400).json({ message: "Invalid profile number format. Must be 1-8 digits." });
+      const userId = parseInt(id, 10);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID format. Must be a number." });
       }
 
-      // Find user by profile number
-      const user = await storage.getUserByProfileNumber(profileNumber);
+      const user = await storage.getUser(userId);
 
       if (!user) {
         return res.status(404).json({ message: "Customer not found" });
@@ -1126,7 +1107,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const customerProfile = {
         id: user.id,
-        profileNumber: user.profileNumber,
         fullName: user.fullName || user.username,
         email: user.email,
         phone: user.phoneNumber || null,
@@ -1234,7 +1214,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const customerProfile = {
         id: user.id,
-        profileNumber: user.profileNumber,
         fullName: user.fullName || user.username,
         email: user.email,
         phone: user.phoneNumber || null,
@@ -1863,7 +1842,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User search endpoint (by displayName, username, user ID#, or profileNumber)
+  // User search endpoint (by displayName, username, or user ID#)
   app.get("/api/users/search", authMiddleware, async (req, res) => {
     try {
       const query = (req.query.q as string)?.trim();
@@ -1884,7 +1863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (numVal >= 0 && numVal <= 2147483647) {
           conditions.push(eq(users.id, numVal));
         }
-        conditions.push(ilike(users.profileNumber, `${query}%`));
+        
       }
 
       const results = await db
@@ -1925,23 +1904,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User lookup by profile number (for POS customer linking) - requires authentication
   app.get("/api/users/lookup", authMiddleware, async (req, res) => {
     try {
-      const profileNumber = req.query.profileNumber as string;
-      if (!profileNumber || profileNumber.trim().length === 0) {
-        return res.status(400).json({ message: "Profile number required" });
+      const idParam = req.query.id as string;
+      if (!idParam || idParam.trim().length === 0) {
+        return res.status(400).json({ message: "User ID required" });
+      }
+
+      const userId = parseInt(idParam.trim(), 10);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID" });
       }
 
       const user = await db.select({
         id: users.id,
         username: users.username,
         fullName: users.fullName,
-        profileNumber: users.profileNumber,
         profilePicture: users.profilePicture
       })
       .from(users)
-      .where(eq(users.profileNumber, profileNumber.trim()))
+      .where(eq(users.id, userId))
       .limit(1);
 
       if (user.length === 0) {
@@ -3079,7 +3061,7 @@ app.post("/api/business/setup", async (req, res) => {
     await seedDatabase();
   }
 
-  await migrateInBonaireAccounts();
+  await ensureInBonaireAccounts();
 
   // Initialize Firebase for business authentication
   initializeFirebase();
@@ -7619,28 +7601,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         lookupRateLimits.set(userId, { count: 1, resetAt: now + LOOKUP_WINDOW });
       }
 
-      const { profileNumber } = req.query;
+      const { id: userIdParam } = req.query;
       
-      if (!profileNumber || typeof profileNumber !== 'string') {
-        return res.status(400).json({ error: "Profile number is required" });
+      if (!userIdParam || typeof userIdParam !== 'string') {
+        return res.status(400).json({ error: "User ID is required" });
       }
 
-      const consumer = await storage.getUserByProfileNumber(profileNumber.trim());
+      const consumerId = parseInt(userIdParam.trim(), 10);
+      if (isNaN(consumerId)) {
+        return res.status(400).json({ error: "Invalid user ID" });
+      }
+
+      const consumer = await storage.getUser(consumerId);
       
       if (!consumer) {
-        return res.status(404).json({ error: "No consumer found with this profile number" });
+        return res.status(404).json({ error: "No consumer found with this ID" });
       }
 
-      // Don't allow looking up yourself
       if (consumer.id === req.user!.id) {
         return res.status(400).json({ error: "Cannot add yourself to the pool" });
       }
 
-      // Only return limited public info for privacy
       res.json({
         id: consumer.id,
         displayName: (consumer as any).displayName || consumer.fullName || consumer.username,
-        profileNumber: consumer.profileNumber,
         profilePhoto: consumer.profilePicture || null,
         hasWallet: parseFloat(consumer.walletBalance?.toString() || '0') > 0
       });
@@ -8121,19 +8105,18 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Add participant by profile number (auto-connect consumer profile)
   app.post("/api/pool-shares/:id/add-by-account", authMiddleware, async (req, res) => {
     try {
       const poolId = parseInt(req.params.id);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
-      const { profileNumber, guestName } = req.body;
+      const { userId: memberUserId, guestName } = req.body;
       
       const pool = await storage.getPoolShare(poolId);
       if (!pool) {
         return res.status(404).json({ error: "Pool not found" });
       }
 
-      // Only pool creator can add members by profile number
+      // Only pool creator can add members by user ID
       if (pool.creatorId !== req.user!.id) {
         return res.status(403).json({ error: "Only pool creator can add members" });
       }
@@ -8151,9 +8134,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       let userId: number | null = null;
       let displayName = guestName || 'Guest';
 
-      // If profile number provided, look up the consumer
-      if (profileNumber && profileNumber.trim()) {
-        const consumer = await storage.getUserByProfileNumber(profileNumber.trim());
+      if (memberUserId) {
+        const parsedId = typeof memberUserId === 'number' ? memberUserId : parseInt(memberUserId, 10);
+        const consumer = !isNaN(parsedId) ? await storage.getUser(parsedId) : null;
         if (consumer) {
           // Check if already a participant
           const existing = await storage.getPoolParticipant(poolId, consumer.id);
@@ -8166,7 +8149,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       if (!userId) {
-        return res.status(400).json({ error: "No valid consumer found with this profile number. Please check the number and try again." });
+        return res.status(400).json({ error: "No valid consumer found with this user ID. Please check the ID and try again." });
       }
 
       const participant = await storage.addPoolParticipant({
@@ -16252,7 +16235,6 @@ The image must be print-ready and commercially polished. Do not include any spel
             id: user.id,
             username: user.username,
             fullName: user.fullName,
-            profileNumber: user.profileNumber,
             profilePicture: user.profilePicture
           } : null
         };
@@ -16273,9 +16255,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ error: 'Not authorized' });
         }
       }
-      const { profileNumber, position, hourlyRate, notes, posRole } = req.body;
-      const user = await storage.getUserByProfileNumber(profileNumber);
-      if (!user) return res.status(404).json({ error: 'User not found with that profile number' });
+      const { userId: empUserId, position, hourlyRate, notes, posRole } = req.body;
+      const parsedEmpUserId = typeof empUserId === 'number' ? empUserId : parseInt(empUserId, 10);
+      if (isNaN(parsedEmpUserId)) return res.status(400).json({ error: 'Valid user ID is required' });
+      const user = await storage.getUser(parsedEmpUserId);
+      if (!user) return res.status(404).json({ error: 'User not found with that ID' });
       const existing = await storage.getBusinessEmployeeByUserId(businessId, user.id);
       if (existing) return res.status(400).json({ error: 'User is already an employee' });
       const employee = await storage.createBusinessEmployee({
@@ -16289,7 +16273,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       res.status(201).json({
         ...employee,
-        user: { id: user.id, username: user.username, fullName: user.fullName, profileNumber: user.profileNumber, profilePicture: user.profilePicture }
+        user: { id: user.id, username: user.username, fullName: user.fullName, profilePicture: user.profilePicture }
       });
     } catch (error) {
       logRouteError('Error creating employee', error, req);
@@ -16331,7 +16315,6 @@ The image must be print-ready and commercially polished. Do not include any spel
           id: user.id,
           username: user.username,
           fullName: user.fullName,
-          profileNumber: user.profileNumber,
           profilePicture: user.profilePicture
         } : null
       });
@@ -21934,14 +21917,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         u.username?.toLowerCase().includes(searchTerm) ||
         u.email?.toLowerCase().includes(searchTerm) ||
         u.fullName?.toLowerCase().includes(searchTerm) ||
-        u.profileNumber === searchTerm
+        String(u.id) === searchTerm
       ).slice(0, 20).map(u => ({
         id: u.id,
         username: u.username,
         email: u.email,
         fullName: u.fullName,
         role: u.role,
-        profileNumber: u.profileNumber,
         createdAt: u.createdAt,
         walletBalance: u.walletBalance
       }));
@@ -21973,7 +21955,6 @@ The image must be print-ready and commercially polished. Do not include any spel
           email: user.email,
           fullName: user.fullName,
           role: user.role,
-          profileNumber: user.profileNumber,
           phone: user.phoneNumber,
           walletBalance: user.walletBalance,
           createdAt: user.createdAt,
@@ -23625,7 +23606,6 @@ The image must be print-ready and commercially polished. Do not include any spel
             id: user.id,
             username: user.username,
             fullName: user.fullName,
-            profileNumber: user.profileNumber,
             profilePicture: user.profilePicture
           } : null
         };
@@ -23638,7 +23618,6 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Add an employee by profile number
   app.post('/api/business/staff', authMiddleware, async (req, res) => {
     try {
       const business = await storage.getBusinessByOwner(req.user!.id);
@@ -23646,15 +23625,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const { profileNumber, position, hourlyRate, notes } = req.body;
+      const { userId: staffUserId, position, hourlyRate, notes } = req.body;
 
-      // Find user by profile number
-      const user = await storage.getUserByProfileNumber(profileNumber);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found with that profile number' });
+      const parsedStaffUserId = typeof staffUserId === 'number' ? staffUserId : parseInt(staffUserId, 10);
+      if (isNaN(parsedStaffUserId)) {
+        return res.status(400).json({ error: 'Valid user ID is required' });
       }
 
-      // Check if already an employee
+      const user = await storage.getUser(parsedStaffUserId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found with that ID' });
+      }
+
       const existing = await storage.getBusinessEmployeeByUserId(business.id, user.id);
       if (existing) {
         return res.status(400).json({ error: 'User is already an employee' });
@@ -23675,7 +23657,6 @@ The image must be print-ready and commercially polished. Do not include any spel
           id: user.id,
           username: user.username,
           fullName: user.fullName,
-          profileNumber: user.profileNumber,
           profilePicture: user.profilePicture
         }
       });
@@ -26048,16 +26029,20 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Lookup consumer for inWallet payment by profile number
   app.get('/api/wallet/lookup', authMiddleware, async (req, res) => {
     try {
-      const { profileNumber } = req.query;
+      const { id: walletUserIdParam } = req.query;
 
-      if (!profileNumber) {
-        return res.status(400).json({ error: 'Profile number required' });
+      if (!walletUserIdParam) {
+        return res.status(400).json({ error: 'User ID required' });
       }
 
-      const user = await storage.getUserByProfileNumber(profileNumber as string);
+      const walletUserId = parseInt(walletUserIdParam as string, 10);
+      if (isNaN(walletUserId)) {
+        return res.status(400).json({ error: 'Invalid user ID' });
+      }
+
+      const user = await storage.getUser(walletUserId);
 
       if (!user) {
         return res.status(404).json({ error: 'Consumer not found' });
@@ -26067,7 +26052,6 @@ The image must be print-ready and commercially polished. Do not include any spel
         id: user.id,
         displayName: user.displayName || user.fullName || user.username,
         profilePicture: user.profilePicture,
-        profileNumber: user.profileNumber,
         walletBalance: user.walletBalance
       });
     } catch (error: any) {

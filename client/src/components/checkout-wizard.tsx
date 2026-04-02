@@ -74,7 +74,7 @@ export interface PoolMember {
   paid: boolean;
   paymentMethod?: string;
   linkedUserId?: number;
-  profileNumber?: string;
+  
   profilePhoto?: string | null;
   hasWallet?: boolean;
 }
@@ -205,10 +205,10 @@ export function CheckoutWizard({
   
   // Gift recipient selection state
   const [giftRecipientProfileId, setGiftRecipientProfileId] = useState('');
-  const [giftRecipient, setGiftRecipient] = useState<{id: number; displayName: string; profileNumber: string; profilePicture?: string} | null>(null);
+  const [giftRecipient, setGiftRecipient] = useState<{id: number; displayName: string; profilePicture?: string} | null>(null);
   const [isLookingUpGiftRecipient, setIsLookingUpGiftRecipient] = useState(false);
   const [showFriendListDialog, setShowFriendListDialog] = useState(false);
-  const [giftRecipientPreview, setGiftRecipientPreview] = useState<{id: number; displayName: string; profileNumber: string; profilePicture?: string} | null>(null);
+  const [giftRecipientPreview, setGiftRecipientPreview] = useState<{id: number; displayName: string; profilePicture?: string} | null>(null);
   
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [showPoolMode, setShowPoolMode] = useState(false);
@@ -305,7 +305,7 @@ export function CheckoutWizard({
   const [memberAccountNumber, setMemberAccountNumber] = useState('');
   const [memberGuestName, setMemberGuestName] = useState('');
   const [isLookingUpMember, setIsLookingUpMember] = useState(false);
-  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; profileNumber: string; hasWallet: boolean; profilePhoto?: string | null} | null>(null);
+  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; hasWallet: boolean; profilePhoto?: string | null} | null>(null);
   const [showConsumerPoolWindow, setShowConsumerPoolWindow] = useState(false);
   const [activePoolData, setActivePoolData] = useState<any>(null);
 
@@ -1044,7 +1044,6 @@ export function CheckoutWizard({
         isGift: orderType === 'gift',
         recipientName: orderType === 'gift' ? (giftRecipient?.displayName || recipientName) : undefined,
         recipientId: orderType === 'gift' ? giftRecipient?.id : undefined,
-        recipientProfileNumber: orderType === 'gift' ? giftRecipient?.profileNumber : undefined,
         giftMessage: orderType === 'gift' ? giftMessage : undefined,
         timestamp: new Date(),
       };
@@ -1186,7 +1185,7 @@ export function CheckoutWizard({
     setLookupResult(null);
     
     try {
-      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(memberAccountNumber.trim())}`);
+      const response = await fetch(`/api/pool-shares/lookup-consumer?id=${encodeURIComponent(memberAccountNumber.trim())}`);
       const data = await response.json();
       
       if (response.ok) {
@@ -1209,7 +1208,6 @@ export function CheckoutWizard({
       contribution: 0,
       paid: false,
       linkedUserId: lookupResult?.id,
-      profileNumber: lookupResult?.profileNumber,
       profilePhoto: lookupResult?.profilePhoto || null,
       hasWallet: lookupResult?.hasWallet
     };
@@ -2232,7 +2230,7 @@ export function CheckoutWizard({
                                 </Avatar>
                                 <div className="flex-1 min-w-0">
                                   <p className="font-semibold truncate">{giftRecipient.displayName}</p>
-                                  <Badge variant="outline" className="text-xs">#{giftRecipient.profileNumber}</Badge>
+                                  <Badge variant="outline" className="text-xs">#{giftRecipient.id}</Badge>
                                 </div>
                                 <Button
                                   variant="ghost"
@@ -2273,7 +2271,7 @@ export function CheckoutWizard({
                                     // Auto-lookup when 1+ digits entered
                                     if (e.target.value.trim().length >= 1) {
                                       setIsLookingUpGiftRecipient(true);
-                                      fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(e.target.value.trim())}`, {
+                                      fetch(`/api/users/lookup?id=${encodeURIComponent(e.target.value.trim())}`, {
                                           credentials: 'include'
                                         })
                                         .then(res => res.ok ? res.json() : null)
@@ -2282,7 +2280,6 @@ export function CheckoutWizard({
                                             setGiftRecipientPreview({
                                               id: data.id,
                                               displayName: data.fullName || data.username,
-                                              profileNumber: data.profileNumber,
                                               profilePicture: data.profilePicture
                                             });
                                           } else {
@@ -2322,7 +2319,7 @@ export function CheckoutWizard({
                                       </Avatar>
                                       <div className="flex-1">
                                         <p className="font-medium">{giftRecipientPreview.displayName}</p>
-                                        <Badge variant="outline" className="text-xs">#{giftRecipientPreview.profileNumber}</Badge>
+                                        <Badge variant="outline" className="text-xs">#{giftRecipientPreview.id}</Badge>
                                       </div>
                                       <Check className="h-5 w-5 text-green-500" />
                                     </div>
@@ -2455,7 +2452,7 @@ export function CheckoutWizard({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-lg truncate">{user.fullName || user.username}</p>
-                              <Badge variant="secondary" className="text-xs">#{user.profileNumber}</Badge>
+                              <Badge variant="secondary" className="text-xs">#{user.id}</Badge>
                             </div>
                             {user.phoneNumber && (
                               <p className="text-sm text-muted-foreground">{user.phoneNumber}</p>
@@ -2994,8 +2991,8 @@ export function CheckoutWizard({
                               }}
                               className="h-8 text-sm" />
                           )}
-                          {member.profileNumber && (
-                            <p className="text-xs text-muted-foreground">{member.profileNumber}</p>
+                          {member.linkedUserId !== undefined && (
+                            <p className="text-xs text-muted-foreground">#{member.linkedUserId}</p>
                           )}
                         </div>
                         <div className="w-24">
@@ -3086,7 +3083,7 @@ export function CheckoutWizard({
                               )}
                             </div>
                             <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                              Profile: {lookupResult.profileNumber}
+                              ID: #{lookupResult.id}
                             </p>
                           </div>
                         )}
@@ -3340,7 +3337,6 @@ export function CheckoutWizard({
                       setGiftRecipient({
                         id: friend.id,
                         displayName: friend.fullName || friend.username,
-                        profileNumber: String(friend.id),
                         profilePicture: friend.profilePicture
                       });
                       setRecipientName(friend.fullName || friend.username);

@@ -32,7 +32,7 @@ interface Friend {
   id: number;
   username: string;
   displayName?: string;
-  profileNumber?: string;
+  
   photoUrl?: string;
 }
 
@@ -103,7 +103,7 @@ export function SendGiftPopup({ open, onOpenChange, item }: SendGiftPopupProps) 
     return (
       friend.username?.toLowerCase().includes(searchLower) ||
       friend.displayName?.toLowerCase().includes(searchLower) ||
-      friend.profileNumber?.includes(searchQuery)
+      String(friend.id).includes(searchQuery)
     );
   });
 
@@ -205,8 +205,8 @@ export function SendGiftPopup({ open, onOpenChange, item }: SendGiftPopupProps) 
                   </Avatar>
                   <div className="flex-1">
                     <p className="font-medium">{friend.displayName || friend.username}</p>
-                    {friend.profileNumber && (
-                      <p className="text-xs text-muted-foreground">#{friend.profileNumber}</p>
+                    {friend.id !== undefined && (
+                      <p className="text-xs text-muted-foreground">#{friend.id}</p>
                     )}
                   </div>
                   {selectedFriend?.id === friend.id && (

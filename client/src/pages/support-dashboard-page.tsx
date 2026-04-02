@@ -109,7 +109,6 @@ interface LookupUser {
   email: string;
   fullName: string;
   role: string;
-  profileNumber: string;
   createdAt: string;
   walletBalance: string;
 }
@@ -1312,7 +1311,7 @@ export default function SupportDashboardPage() {
                               </div>
                               <div className="flex items-center gap-2">
                                 <Hash className="w-4 h-4 text-muted-foreground" />
-                                <span className="text-sm">Profile #{userDetailData.user?.profileNumber || 'N/A'}</span>
+                                <span className="text-sm">ID #{userDetailData.user?.id ?? 'N/A'}</span>
                               </div>
                               <div className="flex items-center gap-2">
                                 <User className="w-4 h-4 text-muted-foreground" />
@@ -1497,7 +1496,7 @@ export default function SupportDashboardPage() {
                                 <td className="p-3 text-sm">{u.fullName || '-'}</td>
                                 <td className="p-3 text-sm">{u.username}</td>
                                 <td className="p-3 text-sm">{u.email}</td>
-                                <td className="p-3 text-sm">{u.profileNumber || '-'}</td>
+                                <td className="p-3 text-sm">{u.id}</td>
                                 <td className="p-3"><Badge variant="outline" className="text-xs">{u.role}</Badge></td>
                                 <td className="p-3 text-sm text-right">${parseFloat(u.walletBalance || '0').toFixed(2)}</td>
                               </tr>

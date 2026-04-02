@@ -1,7 +1,7 @@
 import { logger } from "./logger";
 import crypto from 'crypto';
 import {
-  users, User, InsertUser, isProfileNumberReserved,
+  users, User, InsertUser,
   businesses, Business, InsertBusiness,
   businessCategories, BusinessCategory, InsertBusinessCategory,
   businessHours, BusinessHours, InsertBusinessHours,
@@ -193,7 +193,6 @@ export interface IStorage {
   getUserCount(): Promise<number>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
-  getUserByProfileNumber(profileNumber: string): Promise<User | undefined>;
   getUserByProfileQrToken(token: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
@@ -1593,12 +1592,6 @@ export class MemStorage {
     );
   }
 
-  async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.profileNumber === profileNumber,
-    );
-  }
-
   async getUserByProfileQrToken(token: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
       (user) => user.profileQrToken === token,
@@ -1654,37 +1647,13 @@ export class MemStorage {
     this.users.set(userId, user);
   }
 
-  private generateUniqueProfileNumber(): string {
-    for (let i = 0; i < 100; i++) {
-      const num = Math.floor(1000 + Math.random() * 99999000).toString();
-      if (!isProfileNumberReserved(num)) {
-        const taken = Array.from(this.users.values()).some(u => u.profileNumber === num);
-        if (!taken) return num;
-      }
-    }
-    return Date.now().toString().slice(-8);
-  }
-
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userCurrentId++;
     const now = new Date();
     
-    // If no profile number provided, auto-assign to match account ID
-    // But check if the auto-assigned number is reserved; if so, generate a random unique one
-    let profileNumber = (insertUser as any).profileNumber;
-    if (!profileNumber) {
-      const candidateNumber = id.toString();
-      if (isProfileNumberReserved(candidateNumber)) {
-        profileNumber = this.generateUniqueProfileNumber();
-      } else {
-        profileNumber = candidateNumber;
-      }
-    }
-    
     const user: User = {
       ...insertUser,
       id,
-      profileNumber,
       createdAt: now,
       authProvider: insertUser.authProvider || 'LOCAL',
       password: insertUser.password || null,
@@ -1751,10 +1720,9 @@ export class MemStorage {
     const user = await this.getUser(id);
     if (!user) throw new Error(`User not found: ${id}`);
 
-    const { profileNumber, ...safeData } = data as any;
     const updatedUser: User = {
       ...user,
-      ...safeData
+      ...data
     };
     this.users.set(id, updatedUser);
     return updatedUser;
@@ -6382,11 +6350,6 @@ export class DatabaseStorage {
     return user || undefined;
   }
 
-  async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.profileNumber, profileNumber));
-    return user || undefined;
-  }
-
   async getUserByProfileQrToken(token: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.profileQrToken, token));
     return user || undefined;
@@ -6394,38 +6357,6 @@ export class DatabaseStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
-    
-    // If no profile number was provided, set it to match the account ID
-    // But check if the auto-assigned number is reserved; if so, generate a random unique one
-    if (!(insertUser as any).profileNumber) {
-      const candidateNumber = user.id.toString();
-      let profileNumber: string;
-      
-      if (isProfileNumberReserved(candidateNumber)) {
-        const maxAttempts = 100;
-        let generated: string | null = null;
-        for (let i = 0; i < maxAttempts; i++) {
-          const num = Math.floor(1000 + Math.random() * 99999000).toString();
-          if (!isProfileNumberReserved(num)) {
-            const existing = await db.select().from(users).where(eq(users.profileNumber, num));
-            if (existing.length === 0) {
-              generated = num;
-              break;
-            }
-          }
-        }
-        profileNumber = generated || Date.now().toString().slice(-8);
-      } else {
-        profileNumber = candidateNumber;
-      }
-      
-      const [updatedUser] = await db.update(users)
-        .set({ profileNumber })
-        .where(eq(users.id, user.id))
-        .returning();
-      return updatedUser;
-    }
-    
     return user;
   }
 
@@ -6439,8 +6370,7 @@ export class DatabaseStorage {
   }
 
   async updateUser(id: number, data: Partial<Omit<typeof users.$inferSelect, 'id' | 'createdAt' | 'updatedAt' | 'email' | 'username'>>): Promise<User> {
-    const { profileNumber, ...safeData } = data as any;
-    const [user] = await db.update(users).set(safeData).where(eq(users.id, id)).returning();
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
     return user;
   }
 

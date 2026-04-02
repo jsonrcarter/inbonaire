@@ -140,7 +140,7 @@ We are committed to protecting your privacy and complying with applicable data p
       title: "Data We Collect",
       content: `We collect the following types of personal data:
 
-• Account information: name, email address, phone number, profile number, preferred language
+• Account information: name, email address, phone number, user ID, preferred language
 • Business information (for business accounts): business name, type, address, registration details
 • Usage data: app interactions, preferences, search history within the platform
 • Device data: device type, operating system, app version

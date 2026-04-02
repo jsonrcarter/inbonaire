@@ -1755,9 +1755,9 @@ export default function ProfilePage() {
               {user?.fullName && (
                 <p className="font-semibold text-base text-center">{user.fullName}</p>
               )}
-              {user?.profileNumber && (
+              {user?.id !== undefined && (
                 <Badge variant="secondary" className="font-mono text-sm px-3 py-1">
-                  #{user.profileNumber}
+                  #{user.id}
                 </Badge>
               )}
               <p className="text-xs text-muted-foreground text-center mt-1">

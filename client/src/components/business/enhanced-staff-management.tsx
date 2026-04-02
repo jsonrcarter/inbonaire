@@ -67,7 +67,6 @@ interface Employee {
     id: number;
     username: string;
     fullName: string;
-    profileNumber: string;
     profilePicture: string | null;
     email?: string;
     phone?: string;
@@ -299,7 +298,7 @@ export function EnhancedStaffManagement() {
     
   // New employee form
   const [newEmployeeData, setNewEmployeeData] = useState({
-    profileNumber: "",
+    userId: "",
     position: "",
     hourlyRate: "",
     notes: ""
@@ -388,7 +387,7 @@ export function EnhancedStaffManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
+      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "" });
       toast({ title: t('staff.employeeAddedSuccessfully', 'Employee added successfully') });
     },
     onError: (error: any) => toast({ title: error.message || t('staff.failedToAddEmployee', 'Failed to add employee'), variant: "destructive" })
@@ -1617,7 +1616,7 @@ export function EnhancedStaffManagement() {
                 )}
                 <div className="flex items-center gap-2">
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
-                  {t('staff.profile', 'Profile')}: {selectedStaff?.user?.profileNumber}
+                  {t('staff.profile', 'Profile')}: #{selectedStaff?.user?.id}
                 </div>
               </div>
             </div>
@@ -1712,12 +1711,12 @@ export function EnhancedStaffManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('staff.addNewEmployee', 'Add New Employee')}</DialogTitle>
-            <DialogDescription>{t('staff.enterProfileNumberDesc', "Enter the employee's inBonaire profile number to add them to your staff")}</DialogDescription>
+            <DialogDescription>{t('staff.enterUserIdDesc', "Enter the employee's inBonaire user ID to add them to your staff")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{t('staff.profileNumber', 'Profile Number')} *</Label>
-              <Input placeholder={t('staff.enterProfileNumberPlaceholder', 'Enter profile number')} value={newEmployeeData.profileNumber} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })} />
+              <Label>{t('staff.userId', 'User ID')} *</Label>
+              <Input placeholder={t('staff.enterUserIdPlaceholder', 'Enter user ID')} value={newEmployeeData.userId} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, userId: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>{t('staff.positionRequired', 'Position')} *</Label>
@@ -1740,7 +1739,7 @@ export function EnhancedStaffManagement() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddEmployee(false)}>{t('staff.cancel', 'Cancel')}</Button>
-            <Button onClick={() => addEmployeeMutation.mutate(newEmployeeData)} disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}>
+            <Button onClick={() => addEmployeeMutation.mutate(newEmployeeData)} disabled={!newEmployeeData.userId || !newEmployeeData.position || addEmployeeMutation.isPending}>
               {t('staff.addEmployee', 'Add Employee')}
             </Button>
           </DialogFooter>

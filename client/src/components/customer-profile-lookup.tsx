@@ -24,7 +24,6 @@ import {
 
 interface CustomerProfile {
   id: number;
-  profileNumber: string;
   fullName: string;
   email?: string;
   phone?: string;
@@ -43,22 +42,20 @@ interface CustomerProfileLookupProps {
   placeholder?: string;
 }
 
-const PROFILE_NUMBER_PATTERN = /^\d{1,8}$/;
-
 export function CustomerProfileLookup({
   onCustomerSelect,
   selectedCustomer,
   onClear,
   compact = false,
-  placeholder = "Enter customer profile number..."
+  placeholder = "Enter customer ID..."
 }: CustomerProfileLookupProps) {
   const { toast } = useToast();
-  const [profileNumber, setProfileNumber] = useState("");
+  const [searchId, setSearchId] = useState("");
   const [showQRScanner, setShowQRScanner] = useState(false);
 
   const lookupMutation = useMutation({
-    mutationFn: async (profNum: string) => {
-      const response = await fetch(`/api/customers/lookup?profileNumber=${encodeURIComponent(profNum)}`, {
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/customers/lookup?id=${encodeURIComponent(userId)}`, {
         credentials: 'include'
       });
       if (!response.ok) {
@@ -72,7 +69,7 @@ export function CustomerProfileLookup({
     onSuccess: (customer) => {
       setShowQRScanner(false);
       onCustomerSelect(customer);
-      setProfileNumber("");
+      setSearchId("");
       toast({
         title: "Customer Found",
         description: `${customer.fullName} has been linked to this order`,
@@ -83,7 +80,7 @@ export function CustomerProfileLookup({
       if (error.message === 'Customer not found') {
         toast({
           title: "Customer Not Found",
-          description: "No customer found with that profile number. Please check and try again.",
+          description: "No customer found with that ID. Please check and try again.",
           variant: "destructive"
         });
       } else {
@@ -96,32 +93,28 @@ export function CustomerProfileLookup({
     }
   });
 
-  const validateProfileNumber = (num: string): boolean => {
-    return PROFILE_NUMBER_PATTERN.test(num);
-  };
-
   const handleSearch = () => {
-    const trimmedNumber = profileNumber.trim();
+    const trimmed = searchId.trim();
     
-    if (!trimmedNumber) {
+    if (!trimmed) {
       toast({
-        title: "Profile Number Required",
-        description: "Please enter a customer profile number",
+        title: "ID Required",
+        description: "Please enter a customer ID",
         variant: "destructive"
       });
       return;
     }
 
-    if (!validateProfileNumber(trimmedNumber)) {
+    if (!/^\d+$/.test(trimmed)) {
       toast({
         title: "Invalid Format",
-        description: "Profile number must be 1-8 digits",
+        description: "ID must be a number",
         variant: "destructive"
       });
       return;
     }
 
-    lookupMutation.mutate(trimmedNumber);
+    lookupMutation.mutate(trimmed);
   };
 
   const qrTokenLookupMutation = useMutation({
@@ -140,7 +133,7 @@ export function CustomerProfileLookup({
     onSuccess: (customer) => {
       setShowQRScanner(false);
       onCustomerSelect(customer);
-      setProfileNumber("");
+      setSearchId("");
       toast({
         title: "Customer Found",
         description: `${customer.fullName} has been linked to this order`,
@@ -174,14 +167,14 @@ export function CustomerProfileLookup({
       setShowQRScanner(false);
       toast({
         title: "Invalid QR Code",
-        description: "The scanned QR code doesn't contain a valid profile number",
+        description: "The scanned QR code doesn't contain a valid user ID",
         variant: "destructive"
       });
     }
   };
 
   const handleClear = () => {
-    setProfileNumber("");
+    setSearchId("");
     if (onClear) onClear();
   };
 
@@ -214,7 +207,7 @@ export function CustomerProfileLookup({
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="secondary" className="font-mono text-xs">
-                    #{selectedCustomer.profileNumber}
+                    #{selectedCustomer.id}
                   </Badge>
                   {selectedCustomer.totalOrders != null && (
                     <span>{selectedCustomer.totalOrders} orders</span>
@@ -269,17 +262,17 @@ export function CustomerProfileLookup({
             <div className="relative flex-1">
               <Input
                 placeholder={placeholder}
-                value={profileNumber}
-                onChange={(e) => setProfileNumber(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                value={searchId}
+                onChange={(e) => setSearchId(e.target.value.replace(/\D/g, ''))}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 className="font-mono pr-10"
               />
-              {profileNumber && (
+              {searchId && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
-                  onClick={() => setProfileNumber("")}
+                  onClick={() => setSearchId("")}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -297,7 +290,7 @@ export function CustomerProfileLookup({
             
             <Button
               onClick={handleSearch}
-              disabled={lookupMutation.isPending || !profileNumber}
+              disabled={lookupMutation.isPending || !searchId}
             >
               {lookupMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

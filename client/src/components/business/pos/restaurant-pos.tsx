@@ -2299,7 +2299,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold truncate">{selectedCustomer.fullName}</p>
-                    <Badge variant="secondary" className="text-xs">#{selectedCustomer.profileNumber}</Badge>
+                    <Badge variant="secondary" className="text-xs">#{selectedCustomer.id}</Badge>
                   </div>
                   {selectedCustomer.email && (
                     <p className="text-xs text-muted-foreground truncate">{selectedCustomer.email}</p>
@@ -2780,7 +2780,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         <AvatarFallback className="text-xs">{selectedCustomer.fullName?.charAt(0) || '?'}</AvatarFallback>
                       </Avatar>
                       <span className="truncate">{selectedCustomer.fullName}</span>
-                      <Badge variant="outline" className="text-xs ml-auto">#{selectedCustomer.profileNumber}</Badge>
+                      <Badge variant="outline" className="text-xs ml-auto">#{selectedCustomer.id}</Badge>
                     </div>
                   )}
                   <Separator />

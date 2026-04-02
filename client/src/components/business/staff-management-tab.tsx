@@ -71,7 +71,6 @@ interface Employee {
     id: number;
     username: string;
     fullName: string;
-    profileNumber: string;
     profilePicture: string | null;
   } | null;
 }
@@ -133,7 +132,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null);
   const [editingEmployee, setEditingEmployee] = React.useState<Employee | null>(null);
   const [newEmployeeData, setNewEmployeeData] = React.useState({
-    profileNumber: "",
+    userId: "",
     position: "",
     hourlyRate: "",
     notes: "",
@@ -190,7 +189,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "", posRole: "CASHIER" });
+      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", posRole: "CASHIER" });
       toast({ title: "Employee added successfully" });
     },
     onError: (error: any) => toast({ title: error.message || "Failed to add employee", variant: "destructive" })
@@ -661,7 +660,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                       <div>
                         <p className="font-medium">{emp.user?.fullName || emp.user?.username}</p>
                         <p className="text-sm text-muted-foreground">{emp.position}</p>
-                        <p className="text-xs text-muted-foreground">Profile #: {emp.user?.profileNumber}</p>
+                        <p className="text-xs text-muted-foreground">ID #: {emp.user?.id}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -688,7 +687,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                         onClick={() => {
                           setEditingEmployee(emp);
                           setNewEmployeeData({
-                            profileNumber: emp.user?.profileNumber || "",
+                            userId: String(emp.user?.id || ""),
                             position: emp.position,
                             hourlyRate: emp.hourlyRate || "",
                             notes: emp.notes || "",
@@ -723,16 +722,16 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
           <DialogHeader>
             <DialogTitle>Add New Employee</DialogTitle>
             <DialogDescription>
-              Enter the employee's inBonaire profile number to add them to your staff
+              Enter the employee's inBonaire user ID to add them to your staff
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Profile Number *</Label>
+              <Label>User ID *</Label>
               <Input
-                placeholder="Enter profile number"
-                value={newEmployeeData.profileNumber}
-                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })}
+                placeholder="Enter user ID"
+                value={newEmployeeData.userId}
+                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, userId: e.target.value })}
               />
             </div>
             <div className="space-y-2">
@@ -787,7 +786,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             <Button variant="outline" onClick={() => { setShowAddEmployee(false); setEditingEmployee(null); }}>Cancel</Button>
             <Button 
               onClick={() => addEmployeeMutation.mutate(newEmployeeData)}
-              disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}
+              disabled={!newEmployeeData.userId || !newEmployeeData.position || addEmployeeMutation.isPending}
             >
               Add Employee
             </Button>
