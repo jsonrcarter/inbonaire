@@ -147,6 +147,97 @@ app.use((req, res, next) => {
 (async () => {
   const { pool } = await import('./db');
 
+  // One-time account ID migration: ensure J-son.C=0, inBonaire=1, inBonaire_Support=2
+  try {
+    const check = await pool.query(
+      `SELECT id FROM users WHERE username = 'J-son.C' LIMIT 1`
+    );
+    const jasonId = check.rows[0]?.id;
+    if (jasonId !== 0) {
+      logger.info(`[StartupMigration] Running account ID migration (J-son.C currently has id=${jasonId})`);
+      const inBonaireCheck = await pool.query(
+        `SELECT id FROM users WHERE email = 'info@inbonaire.com' LIMIT 1`
+      );
+      const inBonaireId = inBonaireCheck.rows[0]?.id;
+      const supportCheck = await pool.query(
+        `SELECT id FROM users WHERE email = 'support@inbonaire.com' LIMIT 1`
+      );
+      const supportId = supportCheck.rows[0]?.id;
+
+      const fkConstraints = [
+        ['event_attendees', 'event_attendees_user_id_users_id_fk', 'user_id'],
+        ['knowledge_base_articles', 'knowledge_base_articles_author_id_users_id_fk', 'author_id'],
+        ['support_chat_messages', 'support_chat_messages_sender_id_users_id_fk', 'sender_id'],
+        ['support_tickets', 'support_tickets_user_id_users_id_fk', 'user_id'],
+        ['user_feedback', 'user_feedback_user_id_users_id_fk', 'user_id'],
+      ];
+
+      const dataTablesCols: [string, string][] = [
+        ['notification_preferences', 'user_id'],
+        ['business_accounts', 'user_id'],
+        ['businesses', 'owner_id'],
+        ['reviews', 'user_id'],
+        ['messages', 'sender_id'],
+        ['messages', 'recipient_id'],
+      ];
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+
+        for (const [table, constraint] of fkConstraints) {
+          await client.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}`);
+        }
+
+        if (jasonId !== undefined) {
+          await client.query(`UPDATE users SET id = 9001 WHERE id = $1`, [jasonId]);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9001 WHERE ${col} = $1`, [jasonId]);
+          }
+        }
+        if (supportId !== undefined) {
+          await client.query(`UPDATE users SET id = 9002 WHERE id = $1`, [supportId]);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9002 WHERE ${col} = $1`, [supportId]);
+          }
+        }
+        if (inBonaireId !== undefined) {
+          await client.query(`UPDATE users SET id = 9003 WHERE id = $1`, [inBonaireId]);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9003 WHERE ${col} = $1`, [inBonaireId]);
+          }
+        }
+
+        await client.query(`UPDATE users SET id = 0 WHERE id = 9001`);
+        await client.query(`UPDATE users SET id = 2 WHERE id = 9002`);
+        await client.query(`UPDATE users SET id = 1 WHERE id = 9003`);
+        for (const [tbl, col] of dataTablesCols) {
+          await client.query(`UPDATE ${tbl} SET ${col} = 0 WHERE ${col} = 9001`);
+          await client.query(`UPDATE ${tbl} SET ${col} = 2 WHERE ${col} = 9002`);
+          await client.query(`UPDATE ${tbl} SET ${col} = 1 WHERE ${col} = 9003`);
+        }
+
+        await client.query(`ALTER TABLE event_attendees ADD CONSTRAINT event_attendees_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users(id)`);
+        await client.query(`ALTER TABLE knowledge_base_articles ADD CONSTRAINT knowledge_base_articles_author_id_users_id_fk FOREIGN KEY (author_id) REFERENCES users(id)`);
+        await client.query(`ALTER TABLE support_chat_messages ADD CONSTRAINT support_chat_messages_sender_id_users_id_fk FOREIGN KEY (sender_id) REFERENCES users(id)`);
+        await client.query(`ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users(id)`);
+        await client.query(`ALTER TABLE user_feedback ADD CONSTRAINT user_feedback_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users(id)`);
+
+        await client.query('COMMIT');
+        logger.info('[StartupMigration] Account ID migration completed: J-son.C=0, inBonaire=1, inBonaire_Support=2');
+      } catch (migrationErr) {
+        await client.query('ROLLBACK');
+        logger.error('[StartupMigration] Migration failed, rolled back:', migrationErr);
+      } finally {
+        client.release();
+      }
+    } else {
+      logger.info('[StartupMigration] Account IDs already correct, skipping migration');
+    }
+  } catch (err) {
+    logger.error('[StartupMigration] Could not run startup migration:', err);
+  }
+
   app.get('/api/health', async (_req, res) => {
     const start = Date.now();
     try {
