@@ -2170,6 +2170,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getWishlistsByUser(userId) 
         : [];
 
+      // Fetch events and challenges hosted BY this user (shown publicly)
+      const hostedEventsRows = await db
+        .select()
+        .from(events)
+        .where(eq(events.createdBy, userId))
+        .orderBy(desc(events.startDate));
+
+      const bizAccount = await storage.getBusinessAccountByUserId(userId);
+      const hostedChallenges = bizAccount
+        ? await storage.getChallengesByBusiness(bizAccount.id)
+        : [];
+
       const shareBirthday = (profile as any).shareBirthday !== false;
       const publicProfile = {
         id: profile.id,
@@ -2186,6 +2198,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         showWishlist: showWishlist,
         showChallenges: showChallenges,
         showEvents: showEvents,
+        hostedEvents: hostedEventsRows,
+        hostedChallenges: hostedChallenges,
         shareBirthday,
         dateOfBirth: (isOwner || shareBirthday) ? (profile as any).dateOfBirth || null : null,
       };

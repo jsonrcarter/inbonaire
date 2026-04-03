@@ -40,6 +40,8 @@ interface PublicProfileData {
   showWishlist: boolean;
   showChallenges: boolean;
   showEvents: boolean;
+  hostedEvents: any[];
+  hostedChallenges: any[];
   dateOfBirth: string | null;
   shareBirthday: boolean;
 }
@@ -307,6 +309,96 @@ export default function PublicProfilePage() {
                 <p className="text-sm text-muted-foreground">
                   {t('profile.noConfirmedEvents')}
                 </p>
+              </div>
+            </>
+          )}
+
+          {/* Events Hosted by inBonaire */}
+          {isInBonairePage && profile.hostedEvents && profile.hostedEvents.length > 0 && (
+            <>
+              <Separator />
+              <div className="p-4" data-testid="section-hosted-events">
+                <div className="flex items-center gap-2 mb-3">
+                  <Calendar className="h-5 w-5 text-blue-500" />
+                  <h3 className="font-semibold">{t('profile.confirmedEvents') || 'Events by inBonaire'}</h3>
+                  <Badge variant="secondary">{profile.hostedEvents.length}</Badge>
+                </div>
+                <div className="grid gap-2">
+                  {profile.hostedEvents.slice(0, 6).map((event: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted transition-colors"
+                      onClick={() => navigate(`/events/${event.id}`)}
+                      data-testid={`hosted-event-${idx}`}
+                    >
+                      {event.imageUrl && (
+                        <img
+                          src={event.imageUrl}
+                          alt={event.title}
+                          className="h-12 w-12 rounded-md object-cover flex-shrink-0"
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-sm truncate">{event.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {event.startDate ? new Date(event.startDate).toLocaleDateString() : ''}
+                          {event.location ? ` · ${event.location}` : ''}
+                        </p>
+                      </div>
+                      {event.price && parseFloat(event.price) > 0 ? (
+                        <span className="text-sm font-medium text-primary flex-shrink-0">${parseFloat(event.price).toFixed(2)}</span>
+                      ) : (
+                        <Badge variant="outline" className="flex-shrink-0 text-xs">Free</Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Challenges Hosted by inBonaire */}
+          {isInBonairePage && profile.hostedChallenges && profile.hostedChallenges.length > 0 && (
+            <>
+              <Separator />
+              <div className="p-4" data-testid="section-hosted-challenges">
+                <div className="flex items-center gap-2 mb-3">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <h3 className="font-semibold">{t('events.challenges') || 'Challenges by inBonaire'}</h3>
+                  <Badge variant="secondary">{profile.hostedChallenges.length}</Badge>
+                </div>
+                <div className="grid gap-2">
+                  {profile.hostedChallenges.slice(0, 6).map((challenge: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg"
+                      data-testid={`hosted-challenge-${idx}`}
+                    >
+                      {challenge.imageUrl && (
+                        <img
+                          src={challenge.imageUrl}
+                          alt={challenge.title}
+                          className="h-12 w-12 rounded-md object-cover flex-shrink-0"
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-sm truncate">{challenge.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {challenge.currentParticipants ?? 0} participants
+                          {challenge.endDate ? ` · Ends ${new Date(challenge.endDate).toLocaleDateString()}` : ''}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
+                        className="flex-shrink-0 text-xs capitalize"
+                      >
+                        {(challenge.status || 'active').toLowerCase()}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           )}
