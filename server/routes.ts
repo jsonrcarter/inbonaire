@@ -8226,7 +8226,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       let userId: number | null = null;
       let displayName = guestName || 'Guest';
 
-      if (memberUserId) {
+      if (memberUserId != null) {
         const parsedId = typeof memberUserId === 'number' ? memberUserId : parseInt(memberUserId, 10);
         const consumer = !isNaN(parsedId) ? await storage.getUser(parsedId) : null;
         if (consumer) {
@@ -8240,7 +8240,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      if (!userId) {
+      if (userId == null) {
         return res.status(400).json({ error: "No valid consumer found with this user ID. Please check the ID and try again." });
       }
 
