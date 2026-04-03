@@ -105,7 +105,7 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
   const videoUrl = videoData?.videoUrl;
 
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden bg-gradient-to-br from-teal-900 to-blue-950 shadow-xl">
+    <div className="relative w-full overflow-hidden bg-gradient-to-br from-teal-900 to-blue-950">
       {isLoading ? (
         <Skeleton className="w-full aspect-video" />
       ) : videoUrl ? (
@@ -195,9 +195,10 @@ export function InBonaireHeroVideo({ isOwner }: InBonaireHeroVideoProps) {
 
 interface InBonaireFeedbackFormProps {
   currentUser: User | null | undefined;
+  fullBleed?: boolean;
 }
 
-export function InBonaireFeedbackForm({ currentUser }: InBonaireFeedbackFormProps) {
+export function InBonaireFeedbackForm({ currentUser, fullBleed = false }: InBonaireFeedbackFormProps) {
   const { toast } = useToast();
   const [message, setMessage] = React.useState('');
   const [manualIdentifier, setManualIdentifier] = React.useState('');
@@ -258,7 +259,7 @@ export function InBonaireFeedbackForm({ currentUser }: InBonaireFeedbackFormProp
 
   if (submitted) {
     return (
-      <Card className="border-teal-200 bg-teal-50 dark:bg-teal-950/20">
+      <Card className={`border-teal-200 bg-teal-50 dark:bg-teal-950/20${fullBleed ? " rounded-none border-x-0" : ""}`}>
         <CardContent className="p-6 text-center space-y-3">
           <div className="p-4 bg-teal-100 dark:bg-teal-900/40 rounded-full w-16 h-16 mx-auto flex items-center justify-center">
             <Send className="h-8 w-8 text-teal-600" />
@@ -274,7 +275,7 @@ export function InBonaireFeedbackForm({ currentUser }: InBonaireFeedbackFormProp
   }
 
   return (
-    <Card>
+    <Card className={fullBleed ? "rounded-none border-0 shadow-none" : ""}>
       <CardHeader className="pb-3">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-teal-100 dark:bg-teal-900/40">
@@ -348,9 +349,10 @@ interface MediaItem {
 
 interface InBonaireMediaProps {
   isOwner: boolean;
+  fullBleed?: boolean;
 }
 
-export function InBonaireMedia({ isOwner }: InBonaireMediaProps) {
+export function InBonaireMedia({ isOwner, fullBleed = false }: InBonaireMediaProps) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [isUploading, setIsUploading] = React.useState(false);
@@ -435,7 +437,7 @@ export function InBonaireMedia({ isOwner }: InBonaireMediaProps) {
 
   return (
     <>
-      <Card>
+      <Card className={fullBleed ? "rounded-none border-0 shadow-none" : ""}>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

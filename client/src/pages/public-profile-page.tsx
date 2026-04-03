@@ -174,18 +174,18 @@ export default function PublicProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <div className="container mx-auto px-4 py-6 pb-nav-safe max-w-2xl">
+      <div className={isInBonairePage ? "w-full px-0 pb-nav-safe" : "container mx-auto px-4 py-6 pb-nav-safe max-w-2xl"}>
         <Button
           variant="ghost"
           onClick={() => window.history.back()}
-          className="mb-4"
+          className={`mb-4${isInBonairePage ? " ml-4" : ""}`}
           data-testid="button-back"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           {t('common.back')}
         </Button>
 
-        <Card className="overflow-hidden">
+        <Card className={`overflow-hidden${isInBonairePage ? " rounded-none border-0 shadow-none" : ""}`}>
           <ProfileView
             userId={profile.id}
             displayName={profile.displayName}
@@ -197,13 +197,14 @@ export default function PublicProfilePage() {
             shareBirthday={profile.shareBirthday !== false}
             isOwner={profile.isOwner}
             onProfileUpdate={handleProfileUpdate}
+            fullBleedBanner={isInBonairePage}
           />
           
           <Separator />
 
           {/* inBonaire Hero Video — at the top */}
           {isInBonairePage && (
-            <div className="p-4" data-testid="inbonaire-hero-video">
+            <div className="px-0 py-4" data-testid="inbonaire-hero-video">
               <InBonaireHeroVideo isOwner={isOwnerViewing} />
             </div>
           )}
@@ -312,15 +313,15 @@ export default function PublicProfilePage() {
 
           {/* inBonaire Media — after events */}
           {isInBonairePage && (
-            <div className="p-4" data-testid="inbonaire-media">
-              <InBonaireMedia isOwner={isOwnerViewing} />
+            <div className="px-0" data-testid="inbonaire-media">
+              <InBonaireMedia isOwner={isOwnerViewing} fullBleed />
             </div>
           )}
 
           {/* inBonaire Feedback — at the bottom */}
           {isInBonairePage && (
-            <div className="p-4" data-testid="inbonaire-feedback">
-              <InBonaireFeedbackForm currentUser={currentUser} />
+            <div className="px-0" data-testid="inbonaire-feedback">
+              <InBonaireFeedbackForm currentUser={currentUser} fullBleed />
             </div>
           )}
         </Card>

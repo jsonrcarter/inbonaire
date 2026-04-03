@@ -44,6 +44,7 @@ interface ProfileViewProps {
   dateOfBirth?: string | null;
   shareBirthday?: boolean;
   onProfileUpdate?: () => void;
+  fullBleedBanner?: boolean;
 }
 
 const BIO_MAX_LENGTH = 200;
@@ -61,7 +62,8 @@ export function ProfileView({
   isOwner,
   dateOfBirth,
   shareBirthday = true,
-  onProfileUpdate
+  onProfileUpdate,
+  fullBleedBanner = false
 }: ProfileViewProps) {
   const { toast } = useToast();
   
@@ -127,7 +129,7 @@ export function ProfileView({
   return (
     <div className="w-full">
       {/* Banner Section - X.com style */}
-      <div className="relative w-full h-32 sm:h-48 rounded-t-lg overflow-hidden">
+      <div className={`relative w-full h-32 sm:h-48 overflow-hidden${fullBleedBanner ? "" : " rounded-t-lg"}`}>
         <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600" />
         {bannerImage && (
           <img
