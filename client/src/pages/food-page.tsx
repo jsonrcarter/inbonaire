@@ -489,8 +489,8 @@ export default function FoodPage() {
               <button
                 onClick={() => setSelectedCategory("ALL")}
                 className={cn(
-                  "flex flex-col items-center justify-center p-1.5 rounded-lg border-[1.4px] transition-all duration-200",
-                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[40px]",
+                  "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px]",
                   selectedCategory === "ALL"
                     ? "bg-primary border-primary text-white shadow-lg"
                     : "bg-card border-primary/60 text-foreground hover:border-primary/80"
@@ -498,11 +498,11 @@ export default function FoodPage() {
                 data-testid="button-category-all"
               >
                 <LayoutGrid className={cn(
-                  "h-4 w-4 mb-0.5",
+                  "h-5 w-5 mb-0.5",
                   selectedCategory === "ALL" ? "text-white" : "text-primary"
                 )} />
                 <span className={cn(
-                  "text-[10px] font-medium text-center leading-tight",
+                  "text-xs font-medium text-center leading-tight",
                   selectedCategory === "ALL" ? "text-white" : "text-foreground"
                 )}>
                   {t('common.all')}
@@ -521,8 +521,8 @@ export default function FoodPage() {
                     key={category.id}
                     onClick={() => setSelectedCategory(category.id)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-1.5 rounded-lg border-[1.4px] transition-all duration-200",
-                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[40px]",
+                      "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px]",
                       isSelected
                         ? "bg-primary border-primary text-white shadow-lg"
                         : cn("bg-card text-foreground hover:border-primary/50", borderColor)
@@ -530,11 +530,11 @@ export default function FoodPage() {
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
                     <IconComponent className={cn(
-                      "h-4 w-4 mb-0.5",
+                      "h-5 w-5 mb-0.5",
                       isSelected ? "text-white" : "text-primary"
                     )} />
                     <span className={cn(
-                      "text-[10px] font-medium text-center leading-tight",
+                      "text-xs font-medium text-center leading-tight",
                       isSelected ? "text-white" : "text-foreground"
                     )}>
                       {category.label}
