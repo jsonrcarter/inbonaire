@@ -157,7 +157,7 @@ export async function hasPermission(
  */
 export function requirePermission(resourceType: string, permissionType: string) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    if (!req.session.userId) {
+    if (req.session.userId == null) {
       return res.status(401).json({ error: 'Authentication required' });
     }
 
@@ -181,7 +181,7 @@ export function requirePermission(resourceType: string, permissionType: string) 
  * Middleware to require superadmin role
  */
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+  if (req.session.userId == null) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
@@ -204,7 +204,7 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
  * Middleware to require admin or higher role
  */
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+  if (req.session.userId == null) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
@@ -227,7 +227,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
  * Middleware to require manager or higher role
  */
 export function requireManager(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+  if (req.session.userId == null) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
@@ -252,7 +252,7 @@ export function requireManager(req: Request, res: Response, next: NextFunction) 
  */
 export function rbacMiddleware(allowedRoles: UserRole[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    if (!req.session.userId) {
+    if (req.session.userId == null) {
       return res.status(401).json({ error: 'Authentication required' });
     }
 
@@ -294,7 +294,7 @@ export function rbacMiddleware(allowedRoles: UserRole[]) {
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   // Check both passport auth (req.isAuthenticated/req.user) and session-based auth (req.session.userId)
   const isPassportAuth = req.isAuthenticated && req.isAuthenticated() && req.user;
-  const isSessionAuth = req.session && req.session.userId;
+  const isSessionAuth = req.session && req.session.userId != null;
   
   if (!isPassportAuth && !isSessionAuth) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -306,7 +306,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
   
   // If session auth but no req.user, fetch and set the user for route handlers
-  if (!req.user && isSessionAuth && req.session.userId) {
+  if (!req.user && isSessionAuth && req.session.userId != null) {
     try {
       const user = await storage.getUser(req.session.userId);
       if (user) {
