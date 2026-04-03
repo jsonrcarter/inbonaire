@@ -74,7 +74,7 @@ function logRouteError(context: string, error: unknown, req?: Request): void {
     if (req) {
       meta.method = req.method;
       meta.path = req.originalUrl || req.path;
-      meta.userId = (req as any).user?.id || (req as any).session?.userId || undefined;
+      meta.userId = (req as any).user?.id ?? (req as any).session?.userId;
     }
     if (error instanceof Error) {
       meta.errorMessage = error.message;
@@ -5025,7 +5025,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
 
         // Check per-user limit if user is logged in
-        if (userId && promoCode.perUserLimit) {
+        if (userId != null && promoCode.perUserLimit) {
           const userUsageCount = await storage.getPromoCodeUserUsageCount(promoCode.id, userId);
           if (userUsageCount >= promoCode.perUserLimit) {
             return res.status(400).json({ valid: false, message: "You have already used this promo code" });
@@ -5146,8 +5146,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         filteredEvents = filteredEvents.filter(event => event.createdBy === createdByParam);
       }
 
-      const userId = (req as any).user?.id || req.session?.userId;
-      if (userId) {
+      const userId = (req as any).user?.id ?? (req as any).session?.userId;
+      if (userId != null) {
         const attendeeRows = await db.select().from(eventAttendees).where(eq(eventAttendees.userId, userId));
         const attendingIds = new Set(attendeeRows.map(a => a.eventId));
         const ticketRows = await db.select().from(tickets).where(
@@ -17044,10 +17044,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's payment methods
   app.get('/api/payment-methods', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const methods = await storage.getPaymentMethodsByUser(userId);
       res.json(methods);
     } catch (error) {
@@ -17059,10 +17056,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Add new payment method
   app.post('/api/payment-methods', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const { nickname, cardType, last4, expiryMonth, expiryYear, cardholderName, billingAddress, isDefault } = req.body;
       
       if (!last4 || !cardType) {
@@ -17090,12 +17084,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Set default payment method
   app.patch('/api/payment-methods/:id/default', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const methodId = parseInt(req.params.id);
       if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       await storage.setDefaultPaymentMethod(methodId, userId);
       res.json({ success: true });
     } catch (error) {
@@ -17107,12 +17098,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Delete payment method
   app.delete('/api/payment-methods/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const methodId = parseInt(req.params.id);
       if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       // Verify ownership
       const method = await storage.getPaymentMethod(methodId);
       if (!method || method.userId !== userId) {
@@ -17131,10 +17119,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's saved carts
   app.get('/api/saved-carts', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const carts = await storage.getSavedCartsByUser(userId);
       res.json(carts);
     } catch (error) {
@@ -17146,10 +17131,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Create a saved cart
   app.post('/api/saved-carts', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const { businessId, name, items } = req.body;
       if (!businessId || !name || !items || !Array.isArray(items)) {
         return res.status(400).json({ error: 'Business ID, name, and items are required' });
@@ -17170,12 +17152,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get a specific saved cart
   app.get('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const cartId = parseInt(req.params.id);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
         return res.status(404).json({ error: 'Saved cart not found' });
@@ -17193,12 +17172,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Update a saved cart
   app.patch('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const cartId = parseInt(req.params.id);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
         return res.status(404).json({ error: 'Saved cart not found' });
@@ -17218,12 +17194,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Delete a saved cart
   app.delete('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const cartId = parseInt(req.params.id);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
         return res.status(404).json({ error: 'Saved cart not found' });
@@ -17244,10 +17217,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's addresses
   app.get('/api/addresses', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const addrs = await storage.getAddressesByUser(userId);
       res.json(addrs);
     } catch (error) {
@@ -17259,10 +17229,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Add new address
   app.post('/api/addresses', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const { nickname, addressLine1, addressLine2, city, postalCode, state, country, isDefault, latitude, longitude, instructions } = req.body;
       
       if (!addressLine1 || !city) {
@@ -17293,12 +17260,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Update address
   app.patch('/api/addresses/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const addrId = parseInt(req.params.id);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       // Verify ownership
       const addr = await storage.getAddress(addrId);
       if (!addr || addr.userId !== userId) {
@@ -17315,12 +17279,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Set default address
   app.patch('/api/addresses/:id/default', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const addrId = parseInt(req.params.id);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       await storage.setDefaultAddress(addrId, userId);
       res.json({ success: true });
     } catch (error) {
@@ -17332,12 +17293,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Delete address
   app.delete('/api/addresses/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const addrId = parseInt(req.params.id);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       // Verify ownership
       const addr = await storage.getAddress(addrId);
       if (!addr || addr.userId !== userId) {
@@ -17356,10 +17314,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's shopping cart
   app.get('/api/cart', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const items = await storage.getShoppingCartByUser(userId);
       res.json(items);
     } catch (error) {
@@ -17371,10 +17326,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Add item to cart
   app.post('/api/cart', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const item = await storage.addToCart({
         ...req.body,
         userId
@@ -17389,12 +17341,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Update cart item
   app.patch('/api/cart/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const itemId = parseInt(req.params.id);
       if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       // Verify the cart item belongs to the user
       const cartItems = await storage.getShoppingCartByUser(userId);
       const existingItem = cartItems.find(item => item.id === itemId);
@@ -17412,12 +17361,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Remove item from cart
   app.delete('/api/cart/:id', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const itemId = parseInt(req.params.id);
       if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       // Verify the cart item belongs to the user
       const cartItems = await storage.getShoppingCartByUser(userId);
       const existingItem = cartItems.find(item => item.id === itemId);
@@ -17435,10 +17381,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Clear cart
   app.delete('/api/cart', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       await storage.clearCart(userId);
       res.json({ success: true });
     } catch (error) {
@@ -17452,10 +17395,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's saved events
   app.get('/api/saved-events', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const savedEventsList = await storage.getSavedEventsByUser(userId);
       res.json(savedEventsList);
     } catch (error) {
@@ -17467,10 +17407,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Save an event
   app.post('/api/saved-events', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
       const { eventId, reminderEnabled, reminderTime, notes } = req.body;
       if (!eventId) {
         return res.status(400).json({ error: 'Event ID is required' });
@@ -17499,12 +17436,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Remove saved event
   app.delete('/api/saved-events/:eventId', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const eventId = parseInt(req.params.eventId);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
       await storage.deleteSavedEvent(userId, eventId);
       res.json({ success: true });
     } catch (error) {
@@ -17515,10 +17449,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/wallet/balance', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const user = await storage.getUser(userId);
       const availableBalance = await storage.getUserAvailableBalance(userId);
@@ -17632,10 +17563,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Wallet Top-up API (Card)
   app.post('/api/wallet/top-up/card', authMiddleware, async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
+    const userId = req.user!.id;
     const lockKey = `topup-card-${userId}`;
     if (!acquirePaymentLock(lockKey)) {
       return res.status(429).json({ error: 'Top-up already in progress. Please wait.' });
@@ -17735,10 +17663,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Wallet Top-up API (Bank)
   app.post('/api/wallet/top-up/bank', authMiddleware, async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
+    const userId = req.user!.id;
     const lockKey = `topup-bank-${userId}`;
     if (!acquirePaymentLock(lockKey)) {
       return res.status(429).json({ error: 'Bank top-up already in progress. Please wait.' });
@@ -18009,10 +17934,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Wallet Top-up API (Legacy/Generic - Now uses Card by default if amount provided)
   app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
+    const userId = req.user!.id;
 
     const lockKey = `topup-legacy-${userId}`;
     if (!acquirePaymentLock(lockKey)) {
@@ -18084,12 +18006,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/wallet/withdraw', authMiddleware, async (req, res) => {
     try {
       const { amount } = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const userRole = req.user?.role;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       if (userRole === 'CUSTOMER') {
         return res.status(403).json({ error: 'Withdrawal is not available for consumer accounts. Only business accounts can withdraw funds.' });
@@ -18151,11 +18069,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/wallet/transfer', authMiddleware, async (req, res) => {
     try {
       const { amount, recipient } = req.body;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -19158,11 +19072,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/gifts/:giftCode/claim', authMiddleware, async (req, res) => {
     try {
       const { giftCode } = req.params;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       // Find the gift order
       const giftOrder = await storage.getGiftOrderByCode(giftCode);
@@ -19300,11 +19210,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { giftId } = req.params;
       const { response } = req.body; // 'ACCEPT' or 'REJECT'
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       if (!['ACCEPT', 'REJECT'].includes(response)) {
         return res.status(400).json({ error: 'Invalid response. Must be ACCEPT or REJECT' });
@@ -19400,10 +19306,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get pending gifts for recipient
   app.get('/api/gifts/pending', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const pendingGifts = await storage.getGiftOrdersForRecipient(userId);
       res.json(pendingGifts);
@@ -19416,10 +19319,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get sent gifts for user
   app.get('/api/gifts/sent', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const sentGifts = await storage.getGiftOrdersBySender(userId);
       res.json(sentGifts);
@@ -19432,10 +19332,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get gift notifications
   app.get('/api/gifts/notifications', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const notifications = await storage.getGiftNotifications(userId);
       res.json(notifications);
@@ -19461,8 +19358,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's friends for recipient selection
   app.get('/api/friends/activity-feed', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) return res.status(401).json({ error: 'Authentication required' });
+      const userId = req.user!.id;
 
       const friends = await storage.getUserFriends(userId);
       if (!friends || friends.length === 0) return res.json([]);
@@ -19551,10 +19447,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/friends', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const friends = await storage.getUserFriends(userId);
       res.json(friends);
@@ -19567,10 +19460,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get pending friend requests (requests FROM others TO current user)
   app.get('/api/friends/requests', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const pendingRequests = await storage.getPendingFriendRequests(userId);
       res.json(pendingRequests);
@@ -19583,10 +19473,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get sent friend requests (requests FROM current user TO others)
   app.get('/api/friends/sent', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const sentRequests = await storage.getSentFriendRequests(userId);
       res.json(sentRequests);
@@ -19599,10 +19486,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get friend gifts
   app.get('/api/friends/gifts', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const gifts = await storage.getFriendGiftsByReceiver(userId);
       res.json(gifts);
@@ -19700,10 +19584,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Accept friend request
   app.post('/api/friends/accept/:requestId', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const requestId = parseInt(req.params.requestId);
       if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
@@ -19748,10 +19629,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Decline/delete friend request (RESTful DELETE)
   app.delete('/api/friends/requests/:requestId', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const requestId = parseInt(req.params.requestId);
       if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
@@ -19778,10 +19656,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Remove friend by friendship ID
   app.delete('/api/friends/:friendshipId', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const friendshipId = parseInt(req.params.friendshipId);
       if (isNaN(friendshipId)) return res.status(400).json({ message: "Invalid ID" });
@@ -21165,7 +21040,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/qredits/purchase', authMiddleware, async (req, res) => {
     try {
       const { businessId, packageType, amount, paymentMethodId } = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       
       if (!businessId || !amount) {
         return res.status(400).json({ error: 'Business ID and amount are required' });
@@ -21209,7 +21084,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/campaigns/:businessId', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       // Verify ownership
       const business = await storage.getBusiness(parseInt(businessId));
@@ -21232,7 +21107,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/campaigns', authMiddleware, async (req, res) => {
     try {
       const campaignData = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       
       if (!campaignData.businessId || !campaignData.title || !campaignData.startDate || !campaignData.endDate) {
         return res.status(400).json({ error: 'Business ID, title, start date, and end date are required' });
@@ -21265,7 +21140,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/campaigns/:id', authMiddleware, async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const updates = req.body;
 
       // Get campaign and verify ownership
@@ -21291,7 +21166,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/campaigns/:id', authMiddleware, async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       // Get campaign and verify ownership
       const campaign = await storage.getAdCampaign(parseInt(id));
@@ -21363,7 +21238,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/availability', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const availabilityData = req.body;
 
       // Verify ownership
@@ -21396,7 +21271,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
     try {
       const { businessId, id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const updates = req.body;
 
       // Verify ownership
@@ -21419,7 +21294,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
     try {
       const { businessId, id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       // Verify ownership
       const business = await storage.getBusiness(parseInt(businessId));
@@ -21442,11 +21317,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/gifts/:giftId/reject', authMiddleware, async (req, res) => {
     try {
       const { giftId } = req.params;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const giftOrder = await storage.getGiftOrder(parseInt(giftId));
       if (!giftOrder) {
@@ -21495,12 +21366,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Request money from another user
   app.post('/api/wallet/request', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const { recipientId, amount, reason } = req.body;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       if (!recipientId || !amount) {
         return res.status(400).json({ error: 'Recipient and amount are required' });
@@ -21541,12 +21408,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Create a dispute
   app.post('/api/wallet/disputes', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const { transactionId, reason, description } = req.body;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       if (!transactionId || !reason) {
         return res.status(400).json({ error: 'Transaction ID and reason are required' });
@@ -21572,10 +21435,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get user's disputes
   app.get('/api/wallet/disputes', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const tickets = await storage.getSupportTicketsByUser(userId);
       const disputes = tickets.filter(t => t.subject?.includes('Payment Dispute'));
@@ -21589,12 +21449,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Export wallet transactions as CSV
   app.get('/api/wallet/export', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const { startDate, endDate } = req.query;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       const transactions = await storage.getWalletTransactions(
         userId,
@@ -21620,10 +21476,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Auto Top-Up Settings - GET
   app.get('/api/wallet/auto-topup', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const userId = req.user!.id;
 
       const user = await storage.getUser(userId);
       if (!user) {
@@ -21644,12 +21497,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Auto Top-Up Settings - POST
   app.post('/api/wallet/auto-topup', authMiddleware, async (req, res) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const { enabled, amount, dayOfMonth } = req.body;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
 
       // Validate inputs
       if (enabled && (typeof amount !== 'number' || amount < 1)) {
@@ -21687,7 +21536,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
     try {
       const bId = parseInt(req.params.businessId);
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       const business = await storage.getBusiness(bId);
       
       if (!business) {
@@ -21722,7 +21571,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const bId = parseInt(req.params.businessId);
       const { isOnVacation, returnDate, vacationMessage, autoReactivate } = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       const existingBusiness = await storage.getBusiness(bId);
       if (!existingBusiness) {
@@ -22325,7 +22174,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { businessId } = req.params;
       const bId = parseInt(businessId);
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       const business = await storage.getBusiness(bId);
       if (!business) return res.status(404).json({ error: 'Business not found' });
@@ -22348,7 +22197,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22376,7 +22225,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
       const { businessId, id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22395,7 +22244,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
       const { businessId, id } = req.params;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22414,8 +22263,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const userId = req.user?.id;
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22433,8 +22281,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
-      const userId = req.user?.id;
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22463,8 +22310,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/business/:businessId/barcodes/:id', authMiddleware, async (req, res) => {
     try {
       const { businessId, id } = req.params;
-      const userId = req.user?.id;
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== userId) {
@@ -22484,7 +22330,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { id } = req.params;
       const { response } = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.id;
 
       if (!response) {
         return res.status(400).json({ error: 'Response text is required' });

@@ -5801,7 +5801,7 @@ export class MemStorage {
   // Trading Items
   async getTradingItems(userId?: number): Promise<TradingItem[]> {
     let items = Array.from(this.tradingItemsMap.values());
-    if (userId) items = items.filter(i => i.userId === userId);
+    if (userId != null) items = items.filter(i => i.userId === userId);
     return items;
   }
 
@@ -5962,7 +5962,7 @@ export class MemStorage {
   async getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]> {
     let bookings = Array.from(this.rentalBookings.values());
     if (businessId) bookings = bookings.filter(b => b.businessId === businessId);
-    if (userId) bookings = bookings.filter(b => b.userId === userId);
+    if (userId != null) bookings = bookings.filter(b => b.userId === userId);
     if (status) bookings = bookings.filter(b => b.status === status);
     return bookings.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
   }
@@ -7889,7 +7889,7 @@ export class DatabaseStorage {
 
   // Trading/Marketplace Items methods
   async getTradingItems(userId?: number): Promise<TradingItem[]> {
-    if (userId) {
+    if (userId != null) {
       return await db.select().from(tradingItems).where(eq(tradingItems.userId, userId)).orderBy(desc(tradingItems.createdAt));
     }
     return await db.select().from(tradingItems).orderBy(desc(tradingItems.createdAt));
@@ -8083,7 +8083,7 @@ export class DatabaseStorage {
     let query = db.select().from(rentalBookings);
     const conditions = [];
     if (businessId) conditions.push(eq(rentalBookings.businessId, businessId));
-    if (userId) conditions.push(eq(rentalBookings.userId, userId));
+    if (userId != null) conditions.push(eq(rentalBookings.userId, userId));
     if (status) conditions.push(eq(rentalBookings.status, status as any));
     
     if (conditions.length > 0) {
