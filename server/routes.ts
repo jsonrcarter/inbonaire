@@ -8969,7 +8969,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
-      const isFounder = user.id === 1;
+      const isFounder = user.id === 0;
 
       if (isAdmin || isFounder) {
         return res.json({ skipPayment: true });
@@ -9016,7 +9016,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const user = req.user;
       const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT';
-      const isFounder = user.id === 1; // Account #1 is Founder (J-son.C)
+      const isFounder = user.id === 0; // Account #0 is Founder (J-son.C)
       const isBusiness = user.role === 'BUSINESS';
       
       if (!isAdmin && !isFounder && !isBusiness) {

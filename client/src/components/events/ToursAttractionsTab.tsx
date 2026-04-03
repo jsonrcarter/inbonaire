@@ -400,7 +400,7 @@ export function ToursAttractionsTab() {
   });
 
   const isAdmin = effectiveRole === 'ADMIN' || effectiveRole === 'SUPERADMIN' || effectiveRole === 'SUPPORT';
-  const isFounder = user?.id === 1;
+  const isFounder = user?.id === 0;
   const hasActiveBusiness = userBusinesses && userBusinesses.length > 0;
   const isTourBusiness = (user as any)?.businessType === 'TOUR' || (userBusinesses?.some((b: any) => b.businessType === 'TOUR'));
   
