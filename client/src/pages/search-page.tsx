@@ -7,13 +7,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BusinessCard } from "@/components/business-card";
-import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag, ShoppingBag, Car, Compass } from "lucide-react";
+import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag, ShoppingBag, Car, Compass, Users } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
+import { useAuth } from "@/hooks/use-auth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function SearchPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
+  const { user: currentUser } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -66,6 +69,19 @@ export default function SearchPage() {
 
   const { data: allTours = [], isLoading: toursLoading } = useQuery<any[]>({
     queryKey: ["/api/tour-listings"],
+  });
+
+  const { data: peopleResults = [], isLoading: peopleLoading } = useQuery<any[]>({
+    queryKey: ["/api/users/search", debouncedQuery],
+    queryFn: async () => {
+      if (!debouncedQuery || debouncedQuery.length < 1) return [];
+      const res = await fetch(`/api/users/search?q=${encodeURIComponent(debouncedQuery)}`, {
+        credentials: "include",
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!currentUser && debouncedQuery.length >= 1,
   });
 
   const matchesQuery = useCallback((text: string | undefined | null) => {
@@ -130,9 +146,10 @@ export default function SearchPage() {
   const filteredProducts = allProducts;
   const filteredRentals = filterRentals(allRentals);
   const filteredTours = filterTours(allTours);
+  const filteredPeople = peopleResults;
 
-  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length + filteredMenuItems.length + filteredProducts.length + filteredRentals.length + filteredTours.length;
-  const isLoading = businessesLoading || eventsLoading || menuItemsLoading || productsLoading || rentalsLoading || toursLoading;
+  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length + filteredMenuItems.length + filteredProducts.length + filteredRentals.length + filteredTours.length + filteredPeople.length;
+  const isLoading = businessesLoading || eventsLoading || menuItemsLoading || productsLoading || rentalsLoading || toursLoading || peopleLoading;
 
   const formatDate = (dateStr: string) => {
     try {
@@ -383,6 +400,45 @@ export default function SearchPage() {
     </div>
   );
 
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const renderPersonCard = (person: any) => (
+    <div
+      key={person.id}
+      className="flex items-center gap-3 p-3 rounded-xl border border-border bg-card hover:bg-accent/50 cursor-pointer transition-all duration-200"
+      onClick={() => navigate(`/profile/${person.id}`)}
+    >
+      <Avatar className="h-12 w-12 flex-shrink-0">
+        <AvatarImage src={person.profilePicture || undefined} alt={person.displayName} />
+        <AvatarFallback className="text-sm font-semibold bg-primary/10 text-primary">
+          {getInitials(person.displayName || person.username || "?")}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-sm text-card-foreground truncate">
+          {person.displayName || person.username}
+        </p>
+        <p className="text-xs text-muted-foreground truncate">@{person.username}</p>
+      </div>
+      <Badge variant="outline" className="text-[10px] px-1.5 h-5 flex-shrink-0 font-mono">
+        #{person.id}
+      </Badge>
+    </div>
+  );
+
+  const renderPeopleList = (people: any[]) => (
+    <div className="flex flex-col gap-2">
+      {people.map(renderPersonCard)}
+    </div>
+  );
+
   const renderSectionHeader = (icon: any, label: string, count: number) => {
     const Icon = icon;
     return (
@@ -448,6 +504,12 @@ export default function SearchPage() {
             {renderEventsGrid(filteredEvents)}
           </div>
         )}
+        {filteredPeople.length > 0 && (
+          <div>
+            {renderSectionHeader(Users, "People", filteredPeople.length)}
+            {renderPeopleList(filteredPeople)}
+          </div>
+        )}
       </div>
     );
   };
@@ -506,6 +568,12 @@ export default function SearchPage() {
                 <Calendar className="h-3.5 w-3.5 mr-1" />
                 {t('search.events')} {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
               </TabsTrigger>
+              {currentUser && (
+                <TabsTrigger value="people" className="flex-shrink-0">
+                  <Users className="h-3.5 w-3.5 mr-1" />
+                  {"People"} {filteredPeople.length > 0 && <span className="ml-1 text-xs">({filteredPeople.length})</span>}
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -559,6 +627,24 @@ export default function SearchPage() {
             {eventsLoading ? renderLoading() :
               filteredEvents.length > 0 ? renderEventsGrid(filteredEvents) :
               renderEmptyState("events")}
+          </TabsContent>
+
+          <TabsContent value="people">
+            {!currentUser ? (
+              <div className="text-center py-12">
+                <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-2">Sign in to search people</h3>
+                <p className="text-muted-foreground">You need to be logged in to search for other users.</p>
+              </div>
+            ) : peopleLoading ? renderLoading() :
+              !debouncedQuery ? (
+                <div className="text-center py-12">
+                  <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Search for people</h3>
+                  <p className="text-muted-foreground">Type a name or account ID to find users.</p>
+                </div>
+              ) : filteredPeople.length > 0 ? renderPeopleList(filteredPeople) :
+              renderEmptyState("people")}
           </TabsContent>
         </Tabs>
       </div>
