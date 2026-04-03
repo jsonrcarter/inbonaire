@@ -57,7 +57,6 @@ import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
 import { NotificationProvider as SlideInNotificationProvider } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
-import { ViewModeProvider } from '@/contexts/view-mode-context';
 
 // Global persistent UI (kept eager — rendered on every route)
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -180,7 +179,6 @@ export default function App() {
       ) : (
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <ViewModeProvider>
             <ThemeProvider>
               <LanguageProvider>
                 <LocationProvider>
@@ -264,7 +262,6 @@ export default function App() {
                 </LocationProvider>
               </LanguageProvider>
             </ThemeProvider>
-            </ViewModeProvider>
           </AuthProvider>
         </QueryClientProvider>
       )}

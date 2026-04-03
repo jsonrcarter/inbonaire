@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, Eye, EyeOff } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +33,6 @@ import { useWebSocket } from "@/hooks/use-websocket";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
-import { useViewMode } from "@/contexts/view-mode-context";
 
 interface AppHeaderProps {
   title?: string;
@@ -73,9 +72,8 @@ export function AppHeader({
   const { theme } = useTheme();
   const { t, language, setLanguage } = useLanguage();
   const { subscribe } = useWebSocket();
-  const { viewMode, toggleViewMode, isConsumerMode } = useViewMode();
   const isSuperAdmin = user?.role === 'SUPERADMIN';
-  const displayName = isSuperAdmin && !isConsumerMode
+  const displayName = isSuperAdmin
     ? 'Inbonaire'
     : ((user as any)?.displayName || user?.username);
   const [hasNewMessages, setHasNewMessages] = useState(false);
@@ -382,29 +380,6 @@ export function AppHeader({
 
           <ThemeToggle />
 
-          {/* View mode toggle — visible to all SUPERADMIN users */}
-          {isSuperAdmin && (
-            <Button
-              variant={isConsumerMode ? "default" : "outline"}
-              size="icon"
-              onClick={toggleViewMode}
-              className={cn(
-                "h-8 w-8 transition-all",
-                isConsumerMode
-                  ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
-                  : "border-primary text-primary hover:bg-primary/10"
-              )}
-              data-testid="button-view-mode-toggle"
-              title={isConsumerMode ? "Switch to Admin Mode" : "Switch to Consumer Mode"}
-            >
-              {isConsumerMode ? (
-                <Eye className="h-4 w-4" />
-              ) : (
-                <EyeOff className="h-4 w-4" />
-              )}
-            </Button>
-          )}
-
           {/* Profile avatar — triggers the combined nav + profile dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -444,9 +419,7 @@ export function AppHeader({
                       <p className="font-semibold text-sm leading-tight">
                         {displayName}
                       </p>
-                      {isSuperAdmin && isConsumerMode ? (
-                        <p className="text-xs text-muted-foreground">Customer</p>
-                      ) : isSuperAdmin ? (
+                      {isSuperAdmin ? (
                         <p className="text-xs text-muted-foreground">Platform Administrator</p>
                       ) : (user as any).displayName ? (
                         <p className="text-xs text-muted-foreground">@{user.username}</p>

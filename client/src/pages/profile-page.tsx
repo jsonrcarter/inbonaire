@@ -27,7 +27,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useFriends } from "@/hooks/use-friends";
-import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { useCartStore } from "@/lib/cart-store";
 import { FriendList } from "@/components/friend-list";
 import { FriendRequests } from "@/components/friend-requests";
@@ -438,7 +437,6 @@ function GiftCardWallet() {
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
-  const effectiveRole = useEffectiveRole();
   const [location, navigate] = useLocation();
 
   const isInBonaireUser = isInBonaireAccount(user);
@@ -1519,7 +1517,7 @@ export default function ProfilePage() {
       const res = await apiRequest('POST', '/api/profile/qr-token');
       return res.json();
     },
-    enabled: !!user && (user.role === 'CUSTOMER' || effectiveRole === 'CUSTOMER'),
+    enabled: !!user && user.role === 'CUSTOMER',
     staleTime: Infinity,
   });
 
@@ -1698,7 +1696,7 @@ export default function ProfilePage() {
               <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
             </div>
           </div>
-          {(effectiveRole === 'SUPERADMIN' || effectiveRole === 'ADMIN') && user?.id !== 1 && (
+          {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
             <div className="flex gap-2">
               <Button
                 onClick={() => navigate('/admin-dashboard')}
