@@ -335,7 +335,7 @@ export default function PublicProfilePage() {
                         <img
                           src={event.imageUrl}
                           alt={event.title}
-                          className="w-full aspect-[4/3] object-cover"
+                          className="w-full aspect-square object-cover"
                           onError={(e) => {
                             const el = e.currentTarget as HTMLImageElement;
                             el.style.display = 'none';
@@ -343,7 +343,7 @@ export default function PublicProfilePage() {
                           }}
                         />
                       ) : null}
-                      <div className={`w-full aspect-[4/3] bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center${event.imageUrl ? ' hidden' : ''}`}>
+                      <div className={`w-full aspect-square bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center${event.imageUrl ? ' hidden' : ''}`}>
                         <Calendar className="h-8 w-8 text-blue-300" />
                       </div>
                       <div className="p-2 flex flex-col gap-1 flex-1">
@@ -390,7 +390,7 @@ export default function PublicProfilePage() {
                         <img
                           src={challenge.imageUrl}
                           alt={challenge.title}
-                          className="w-full aspect-[4/3] object-cover"
+                          className="w-full aspect-square object-cover"
                           onError={(e) => {
                             const el = e.currentTarget as HTMLImageElement;
                             el.style.display = 'none';
@@ -398,7 +398,7 @@ export default function PublicProfilePage() {
                           }}
                         />
                       ) : null}
-                      <div className={`w-full aspect-[4/3] bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center${challenge.imageUrl ? ' hidden' : ''}`}>
+                      <div className={`w-full aspect-square bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center${challenge.imageUrl ? ' hidden' : ''}`}>
                         <Trophy className="h-8 w-8 text-amber-300" />
                       </div>
                       <div className="p-2 flex flex-col gap-1 flex-1">
