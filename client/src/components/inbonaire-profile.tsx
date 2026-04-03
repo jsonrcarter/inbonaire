@@ -444,7 +444,6 @@ export function InBonaireMedia({ isOwner }: InBonaireMediaProps) {
               </div>
               <div>
                 <CardTitle className="text-lg">Media</CardTitle>
-                <CardDescription>Bonaire scenes, platform highlights & community uploads</CardDescription>
               </div>
             </div>
             {isLoggedIn && (
