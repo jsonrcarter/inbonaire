@@ -149,74 +149,114 @@ app.use((req, res, next) => {
 
   // One-time account ID migration: ensure J-son.C=0, inBonaire=1, inBonaire_Support=2
   try {
-    const check = await pool.query(
-      `SELECT id FROM users WHERE username = 'J-son.C' LIMIT 1`
-    );
-    const jasonId = check.rows[0]?.id;
-    if (jasonId !== 0) {
-      logger.info(`[StartupMigration] Running account ID migration (J-son.C currently has id=${jasonId})`);
-      const inBonaireCheck = await pool.query(
-        `SELECT id FROM users WHERE email = 'info@inbonaire.com' LIMIT 1`
-      );
-      const inBonaireId = inBonaireCheck.rows[0]?.id;
-      const supportCheck = await pool.query(
-        `SELECT id FROM users WHERE email = 'support@inbonaire.com' LIMIT 1`
-      );
-      const supportId = supportCheck.rows[0]?.id;
+    const jasonCheck = await pool.query(`SELECT id FROM users WHERE username = 'J-son.C' LIMIT 1`);
+    const inBonaireCheck = await pool.query(`SELECT id FROM users WHERE email = 'info@inbonaire.com' LIMIT 1`);
+    const supportCheck = await pool.query(`SELECT id FROM users WHERE email = 'support@inbonaire.com' LIMIT 1`);
+    const jasonId: number | undefined = jasonCheck.rows[0]?.id;
+    const inBonaireId: number | undefined = inBonaireCheck.rows[0]?.id;
+    const supportId: number | undefined = supportCheck.rows[0]?.id;
 
-      const fkConstraints = [
-        ['event_attendees', 'event_attendees_user_id_users_id_fk', 'user_id'],
-        ['knowledge_base_articles', 'knowledge_base_articles_author_id_users_id_fk', 'author_id'],
-        ['support_chat_messages', 'support_chat_messages_sender_id_users_id_fk', 'sender_id'],
-        ['support_tickets', 'support_tickets_user_id_users_id_fk', 'user_id'],
-        ['user_feedback', 'user_feedback_user_id_users_id_fk', 'user_id'],
+    const alreadyCorrect = jasonId === 0 && inBonaireId === 1 && supportId === 2;
+    if (!alreadyCorrect) {
+      logger.info(`[StartupMigration] Running account ID migration — J-son.C=${jasonId}, inBonaire=${inBonaireId}, inBonaire_Support=${supportId}`);
+
+      // All FK constraints on users.id that must be dropped before swapping IDs
+      const fkConstraints: [string, string][] = [
+        ['event_attendees',       'event_attendees_user_id_users_id_fk'],
+        ['knowledge_base_articles','knowledge_base_articles_author_id_users_id_fk'],
+        ['support_chat_messages', 'support_chat_messages_sender_id_users_id_fk'],
+        ['support_tickets',       'support_tickets_user_id_users_id_fk'],
+        ['user_feedback',         'user_feedback_user_id_users_id_fk'],
       ];
 
+      // EVERY table/column that stores a reference to users.id (FK or not)
+      // Must include FK-constrained tables so they can be updated before constraint is re-added
       const dataTablesCols: [string, string][] = [
-        ['notification_preferences', 'user_id'],
-        ['business_accounts', 'user_id'],
-        ['businesses', 'owner_id'],
-        ['reviews', 'user_id'],
-        ['messages', 'sender_id'],
-        ['messages', 'recipient_id'],
+        // FK-constrained tables (critical — must be here or re-adding FK will fail)
+        ['event_attendees',        'user_id'],
+        ['knowledge_base_articles','author_id'],
+        ['support_chat_messages',  'sender_id'],
+        ['support_tickets',        'user_id'],
+        ['user_feedback',          'user_id'],
+        // Non-FK tables that also reference user IDs
+        ['notification_preferences','user_id'],
+        ['business_accounts',      'user_id'],
+        ['businesses',             'owner_id'],
+        ['reviews',                'user_id'],
+        ['messages',               'sender_id'],
+        ['messages',               'recipient_id'],
+        ['tickets',                'user_id'],
+        ['friendships',            'requester_id'],
+        ['friendships',            'addressee_id'],
+        ['user_notifications',     'user_id'],
+        ['saved_events',           'user_id'],
+        ['bookings',               'user_id'],
+        ['challenge_participations','user_id'],
+        ['favorites',              'user_id'],
+        ['addresses',              'user_id'],
+        ['payment_methods',        'user_id'],
+        ['user_sessions',          'user_id'],
+        ['security_audit_logs',    'user_id'],
+        ['account_deletion_requests','user_id'],
+        ['friend_gifts',           'sender_id'],
+        ['friend_gifts',           'recipient_id'],
+        ['promo_code_usage',       'user_id'],
+        ['saved_carts',            'user_id'],
+        ['new_orders',             'user_id'],
+        ['shopping_cart_items',    'user_id'],
+        ['review_reports',         'user_id'],
       ];
 
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
 
+        // Step 1: Drop all FK constraints that reference users.id
         for (const [table, constraint] of fkConstraints) {
-          await client.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}`);
+          await client.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS "${constraint}"`);
         }
 
-        if (jasonId !== undefined) {
+        // Step 2: Move each system account to a temporary ID to avoid conflicts
+        if (jasonId !== undefined && jasonId !== 0) {
           await client.query(`UPDATE users SET id = 9001 WHERE id = $1`, [jasonId]);
           for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9001 WHERE ${col} = $1`, [jasonId]);
+            await client.query(`UPDATE ${tbl} SET ${col} = 9001 WHERE ${col} = $1`, [jasonId]).catch(() => {});
           }
         }
-        if (supportId !== undefined) {
+        if (supportId !== undefined && supportId !== 2) {
           await client.query(`UPDATE users SET id = 9002 WHERE id = $1`, [supportId]);
           for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9002 WHERE ${col} = $1`, [supportId]);
+            await client.query(`UPDATE ${tbl} SET ${col} = 9002 WHERE ${col} = $1`, [supportId]).catch(() => {});
           }
         }
-        if (inBonaireId !== undefined) {
+        if (inBonaireId !== undefined && inBonaireId !== 1) {
           await client.query(`UPDATE users SET id = 9003 WHERE id = $1`, [inBonaireId]);
           for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9003 WHERE ${col} = $1`, [inBonaireId]);
+            await client.query(`UPDATE ${tbl} SET ${col} = 9003 WHERE ${col} = $1`, [inBonaireId]).catch(() => {});
           }
         }
 
-        await client.query(`UPDATE users SET id = 0 WHERE id = 9001`);
-        await client.query(`UPDATE users SET id = 2 WHERE id = 9002`);
-        await client.query(`UPDATE users SET id = 1 WHERE id = 9003`);
-        for (const [tbl, col] of dataTablesCols) {
-          await client.query(`UPDATE ${tbl} SET ${col} = 0 WHERE ${col} = 9001`);
-          await client.query(`UPDATE ${tbl} SET ${col} = 2 WHERE ${col} = 9002`);
-          await client.query(`UPDATE ${tbl} SET ${col} = 1 WHERE ${col} = 9003`);
+        // Step 3: Move from temp IDs to final IDs
+        if (jasonId !== undefined && jasonId !== 0) {
+          await client.query(`UPDATE users SET id = 0 WHERE id = 9001`);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 0 WHERE ${col} = 9001`).catch(() => {});
+          }
+        }
+        if (supportId !== undefined && supportId !== 2) {
+          await client.query(`UPDATE users SET id = 2 WHERE id = 9002`);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 2 WHERE ${col} = 9002`).catch(() => {});
+          }
+        }
+        if (inBonaireId !== undefined && inBonaireId !== 1) {
+          await client.query(`UPDATE users SET id = 1 WHERE id = 9003`);
+          for (const [tbl, col] of dataTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 1 WHERE ${col} = 9003`).catch(() => {});
+          }
         }
 
+        // Step 4: Re-add all FK constraints
         await client.query(`ALTER TABLE event_attendees ADD CONSTRAINT event_attendees_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users(id)`);
         await client.query(`ALTER TABLE knowledge_base_articles ADD CONSTRAINT knowledge_base_articles_author_id_users_id_fk FOREIGN KEY (author_id) REFERENCES users(id)`);
         await client.query(`ALTER TABLE support_chat_messages ADD CONSTRAINT support_chat_messages_sender_id_users_id_fk FOREIGN KEY (sender_id) REFERENCES users(id)`);
@@ -232,7 +272,7 @@ app.use((req, res, next) => {
         client.release();
       }
     } else {
-      logger.info('[StartupMigration] Account IDs already correct, skipping migration');
+      logger.info('[StartupMigration] Account IDs already correct (J-son.C=0, inBonaire=1, Support=2), skipping');
     }
   } catch (err) {
     logger.error('[StartupMigration] Could not run startup migration:', err);
