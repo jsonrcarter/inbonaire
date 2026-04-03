@@ -73,9 +73,10 @@ export function AppHeader({
   const { t, language, setLanguage } = useLanguage();
   const { subscribe } = useWebSocket();
   const isSuperAdmin = user?.role === 'SUPERADMIN';
-  const displayName = isSuperAdmin
+  const isInBonaireAccount = user?.id === 1;
+  const displayName = isInBonaireAccount
     ? 'Inbonaire'
-    : ((user as any)?.displayName || user?.username);
+    : ((user as any)?.displayName || user?.fullName || user?.username);
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -419,7 +420,9 @@ export function AppHeader({
                       <p className="font-semibold text-sm leading-tight">
                         {displayName}
                       </p>
-                      {isSuperAdmin ? (
+                      {isInBonaireAccount ? (
+                        <p className="text-xs text-muted-foreground">Official inBonaire Account</p>
+                      ) : isSuperAdmin ? (
                         <p className="text-xs text-muted-foreground">Platform Administrator</p>
                       ) : (user as any).displayName ? (
                         <p className="text-xs text-muted-foreground">@{user.username}</p>
