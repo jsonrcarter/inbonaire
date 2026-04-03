@@ -1919,7 +1919,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const query = (req.query.q as string)?.trim();
       const isNumeric = /^\d+$/.test(query || '');
-      if (!query || (!isNumeric && query.length < 2)) {
+      if (!query || query.length < 1) {
         return res.json([]);
       }
 
