@@ -48,16 +48,31 @@ async function getVideoDurationSeconds(buffer: Buffer): Promise<number | null> {
       '-v', 'quiet',
       '-print_format', 'json',
       '-show_streams',
+      '-show_format',
       '-select_streams', 'v:0',
       tmpPath,
     ]);
-    const parsed = JSON.parse(stdout) as { streams?: Array<{ duration?: string; tags?: { DURATION?: string } }> };
+    const parsed = JSON.parse(stdout) as {
+      streams?: Array<{ duration?: string; tags?: { DURATION?: string } }>;
+      format?: { duration?: string };
+    };
     const stream = parsed?.streams?.[0];
-    if (stream?.duration) return parseFloat(stream.duration);
+    // Check stream-level duration (skip "N/A" which parses as NaN)
+    if (stream?.duration && stream.duration !== 'N/A') {
+      const d = parseFloat(stream.duration);
+      if (!isNaN(d)) return d;
+    }
+    // Fall back to format/container-level duration (reliable for WebM from MediaRecorder)
+    if (parsed?.format?.duration && parsed.format.duration !== 'N/A') {
+      const d = parseFloat(parsed.format.duration);
+      if (!isNaN(d)) return d;
+    }
+    // Last resort: DURATION tag (HH:MM:SS.mmm)
     if (stream?.tags?.DURATION) {
       const parts = stream.tags.DURATION.split(':');
       if (parts.length === 3) {
-        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+        const d = parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+        if (!isNaN(d)) return d;
       }
     }
     return null;
@@ -6868,10 +6883,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (isVideoFile) {
             const durationSeconds = await getVideoDurationSeconds(photoFile.data);
             if (durationSeconds === null) {
-              results.push({ success: false, error: "Video duration could not be verified. Please try a different format (MP4 or WebM recommended).", fileName: photoFile.name });
-              continue;
-            }
-            if (durationSeconds > 15) {
+              console.warn(`[vibes upload] Could not determine duration for "${photoFile.name}" — allowing upload (client-side validation already applied).`);
+            } else if (durationSeconds > 15) {
               results.push({ success: false, error: `Video must be 15 seconds or less (this clip is ${Math.round(durationSeconds)}s). Please trim it before uploading.`, fileName: photoFile.name });
               continue;
             }
