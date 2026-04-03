@@ -18154,11 +18154,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         message
       } = req.body;
 
-      const senderId = req.user?.id;
-
-      if (!senderId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const senderId = req.user!.id;
 
       if (!receiverId) {
         return res.status(400).json({ error: 'Receiver ID required' });
@@ -18234,11 +18230,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const giftId = parseInt(req.params.giftId);
       if (isNaN(giftId)) return res.status(400).json({ message: "Invalid ID" });
-      const receiverId = req.user?.id;
-
-      if (!receiverId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const receiverId = req.user!.id;
 
       // Get the gift order
       const giftOrder = await storage.getGiftOrder(giftId);
@@ -19113,11 +19105,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { giftId } = req.params;
       const { recipientUserId, giftMessage } = req.body;
-      const senderUserId = req.user?.id;
-
-      if (!senderUserId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const senderUserId = req.user!.id;
 
       if (!recipientUserId) {
         return res.status(400).json({ error: 'Recipient is required' });
@@ -19499,10 +19487,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Send friend request
   app.post('/api/friends/request', authMiddleware, async (req, res) => {
     try {
-      const requesterId = req.user?.id;
-      if (!requesterId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const requesterId = req.user!.id;
 
       const { userId: addresseeId, message } = req.body;
       if (!addresseeId) {
@@ -19682,10 +19667,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Block user
   app.post('/api/friends/block/:userId', authMiddleware, async (req, res) => {
     try {
-      const blockerId = req.user?.id;
-      if (!blockerId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const blockerId = req.user!.id;
 
       const blockedUserId = parseInt(req.params.userId);
       if (isNaN(blockedUserId)) return res.status(400).json({ message: "Invalid ID" });
@@ -19712,10 +19694,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Send gift to friend
   app.post('/api/friends/gift', authMiddleware, async (req, res) => {
     try {
-      const senderId = req.user?.id;
-      if (!senderId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      const senderId = req.user!.id;
 
       const { friendId, giftType, giftValue, giftDescription, message } = req.body;
       
