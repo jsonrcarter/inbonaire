@@ -5112,11 +5112,16 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/events", async (req, res) => {
     try {
       const category = req.query.category as string;
+      const createdByParam = req.query.createdBy ? parseInt(req.query.createdBy as string) : undefined;
       const events = await storage.getEvents();
 
-      const filteredEvents = category
+      let filteredEvents = category
         ? events.filter(event => event.category === category)
         : events;
+
+      if (createdByParam && !isNaN(createdByParam)) {
+        filteredEvents = filteredEvents.filter(event => event.createdBy === createdByParam);
+      }
 
       const userId = (req as any).user?.id || req.session?.userId;
       if (userId) {
@@ -13367,12 +13372,19 @@ The image must be print-ready and commercially polished. Do not include any spel
       const challengeQuerySchema = z.object({
         status: z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'UPCOMING', 'CANCELLED']).optional(),
         type: z.enum(['PHOTO_CONTEST', 'CHECK_IN', 'PURCHASE_GOAL', 'TRIVIA', 'SCAVENGER_HUNT', 'OTHER']).optional(),
+        businessId: z.string().optional(),
       });
       const queryParsed = challengeQuerySchema.safeParse(req.query);
       if (!queryParsed.success) {
         return res.status(400).json({ error: 'Invalid query parameters', errors: queryParsed.error.flatten().fieldErrors });
       }
-      const { status, type } = queryParsed.data;
+      const { status, type, businessId } = queryParsed.data;
+      if (businessId) {
+        const businessIdNum = parseInt(businessId);
+        if (isNaN(businessIdNum)) return res.status(400).json({ error: 'Invalid businessId' });
+        const challenges = await storage.getChallengesByBusiness(businessIdNum);
+        return res.json(challenges);
+      }
       const challenges = await storage.getChallenges(status, type);
       res.json(challenges);
     } catch (error) {

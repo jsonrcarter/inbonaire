@@ -921,6 +921,40 @@ export default function ProfilePage() {
   const myBusinessId = myBusinessData?.business?.id;
   const myBusinessType = myBusinessData?.business?.businessType;
 
+  // InBonaire-specific: fetch events created by this user
+  const { data: inBonaireEvents = [], isLoading: loadingInBonaireEvents } = useQuery<any[]>({
+    queryKey: ['/api/events', { createdBy: user?.id }],
+    queryFn: async () => {
+      const res = await fetch(`/api/events?createdBy=${user?.id}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user && isInBonaireUser,
+    staleTime: 60000,
+  });
+
+  // InBonaire-specific: fetch challenges created by InBonaire's business.
+  // When businessId is known, fetch by businessId for precise filtering.
+  // Fallback: fetch all challenges when businessId is unavailable (InBonaire is the platform
+  // organizer and all public challenges are InBonaire-owned).
+  const { data: inBonaireChallenges = [], isLoading: loadingInBonaireChallenges } = useQuery<any[]>({
+    queryKey: ['/api/challenges', { businessId: myBusinessId, forInBonaire: true }],
+    queryFn: async () => {
+      if (myBusinessId) {
+        const res = await fetch(`/api/challenges?businessId=${myBusinessId}`);
+        if (!res.ok) return [];
+        return res.json();
+      }
+      // Fallback: fetch all challenges — InBonaire is the platform organizer so all
+      // challenges are associated with InBonaire when business linkage is unavailable.
+      const res = await fetch('/api/challenges');
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user && isInBonaireUser,
+    staleTime: 60000,
+  });
+
   const { data: myMenuItems = [], isLoading: loadingMenuItems } = useQuery<any[]>({
     queryKey: ['/api/menu-items', myBusinessId],
     queryFn: async () => {
@@ -3095,116 +3129,277 @@ export default function ProfilePage() {
             </Card>
             )}
 
-            {/* Challenges Progression */}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center gap-3">
-                  <Trophy className="h-5 w-5 text-yellow-500" />
-                  <CardTitle className="text-lg">{t('events.challenges', 'Challenges')}</CardTitle>
-                  <Badge variant="secondary">{challenges.length}</Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {loadingChallenges ? (
-                  <Skeleton className="h-24 w-full" />
-                ) : challenges.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noChallengesJoined', 'No challenges joined')}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {challenges.map((challenge: any, idx: number) => {
-                      const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
-                      return (
-                        <div 
-                          key={challenge.id || idx} 
-                          className="p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
-                          data-testid={`my-challenge-${idx}`}
-                          onClick={() => openChallengeDetails(challenge)}
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <p className="font-medium text-sm">{challenge.title}</p>
-                            <div className="flex items-center gap-2">
-                              <Badge variant={progress === 100 ? 'default' : 'secondary'}>
-                                {progress === 100 ? 'Completed' : 'In Progress'}
-                              </Badge>
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                className="text-destructive hover:text-destructive h-7 w-7 p-0"
-                                onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
-                                data-testid={`button-leave-challenge-${idx}`}
-                              >
-                                <XCircle className="h-4 w-4" />
-                              </Button>
+            {/* Challenges Section — InBonaire sees created challenges in a grid; others see joined challenges */}
+            {isInBonaireUser ? (
+              (loadingInBonaireChallenges || inBonaireChallenges.length > 0) && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-3">
+                      <Trophy className="h-5 w-5 text-yellow-500" />
+                      <CardTitle className="text-lg">{t('events.challenges', 'Challenges')}</CardTitle>
+                      {!loadingInBonaireChallenges && <Badge variant="secondary">{inBonaireChallenges.length}</Badge>}
+                    </div>
+                    <CardDescription>Challenges created by inBonaire</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingInBonaireChallenges ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {[1, 2, 3].map((i) => <Skeleton key={i} className="h-40 w-full rounded-lg" />)}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {inBonaireChallenges.slice(0, 12).map((challenge: any, idx: number) => {
+                          const statusColor: Record<string, string> = {
+                            ACTIVE: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+                            UPCOMING: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+                            COMPLETED: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+                            DRAFT: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+                            CANCELLED: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+                          };
+                          const status = challenge.status || 'DRAFT';
+                          const startDate = challenge.startDate ? new Date(challenge.startDate) : null;
+                          const endDate = challenge.endDate ? new Date(challenge.endDate) : null;
+                          return (
+                            <div
+                              key={challenge.id || idx}
+                              className="flex flex-col rounded-lg border bg-muted/30 overflow-hidden hover:bg-muted/50 transition-colors"
+                              data-testid={`inbonaire-challenge-${idx}`}
+                            >
+                              <div className="h-24 bg-muted flex items-center justify-center overflow-hidden relative">
+                                {challenge.imageUrl ? (
+                                  <img
+                                    src={challenge.imageUrl}
+                                    alt={challenge.title}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  <Trophy className="h-8 w-8 text-muted-foreground opacity-30" />
+                                )}
+                                <span className={cn('absolute top-1.5 right-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full', statusColor[status] || statusColor.DRAFT)}>
+                                  {status}
+                                </span>
+                              </div>
+                              <div className="p-2 flex flex-col gap-1 flex-1">
+                                <p className="font-medium text-xs truncate leading-tight">{challenge.title}</p>
+                                {challenge.type && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 w-fit">{challenge.type.replace(/_/g, ' ')}</Badge>
+                                )}
+                                {startDate && endDate && (
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {format(startDate, 'MMM d')} – {format(endDate, 'MMM d, yyyy')}
+                                  </p>
+                                )}
+                                {challenge.currentParticipants !== undefined && (
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {challenge.currentParticipants}{challenge.maxParticipants ? `/${challenge.maxParticipants}` : ''} participants
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                          <Progress value={progress} className="h-2" />
-                          <p className="text-xs text-muted-foreground mt-1 text-right">{progress}%</p>
-                        </div>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )
+            ) : (
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <Trophy className="h-5 w-5 text-yellow-500" />
+                    <CardTitle className="text-lg">{t('events.challenges', 'Challenges')}</CardTitle>
+                    <Badge variant="secondary">{challenges.length}</Badge>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardHeader>
+                <CardContent>
+                  {loadingChallenges ? (
+                    <Skeleton className="h-24 w-full" />
+                  ) : challenges.length === 0 ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      <p className="text-sm">{t('profile.noChallengesJoined', 'No challenges joined')}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {challenges.map((challenge: any, idx: number) => {
+                        const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
+                        return (
+                          <div 
+                            key={challenge.id || idx} 
+                            className="p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                            data-testid={`my-challenge-${idx}`}
+                            onClick={() => openChallengeDetails(challenge)}
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <p className="font-medium text-sm">{challenge.title}</p>
+                              <div className="flex items-center gap-2">
+                                <Badge variant={progress === 100 ? 'default' : 'secondary'}>
+                                  {progress === 100 ? 'Completed' : 'In Progress'}
+                                </Badge>
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost" 
+                                  className="text-destructive hover:text-destructive h-7 w-7 p-0"
+                                  onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
+                                  data-testid={`button-leave-challenge-${idx}`}
+                                >
+                                  <XCircle className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            <Progress value={progress} className="h-2" />
+                            <p className="text-xs text-muted-foreground mt-1 text-right">{progress}%</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
-            {/* Confirmed Events */}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center gap-3">
-                  <Calendar className="h-5 w-5 text-green-500" />
-                  <CardTitle className="text-lg">{t('events.upcomingEvents', 'Confirmed Events')}</CardTitle>
-                  <Badge variant="secondary">{confirmedEvents.length}</Badge>
-                </div>
-                <CardDescription>{t('profile.onlyPurchasedTickets', 'Only shows events with purchased tickets')}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {confirmedEvents.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
+            {/* Confirmed Events Section — InBonaire sees created events in a grid; others see purchased ticket events */}
+            {isInBonaireUser ? (
+              (loadingInBonaireEvents || inBonaireEvents.length > 0) && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-3">
+                      <Calendar className="h-5 w-5 text-teal-500" />
+                      <CardTitle className="text-lg">Events</CardTitle>
+                      {!loadingInBonaireEvents && <Badge variant="secondary">{inBonaireEvents.length}</Badge>}
+                    </div>
+                    <CardDescription>Events created by inBonaire</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingInBonaireEvents ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {[1, 2, 3].map((i) => <Skeleton key={i} className="h-40 w-full rounded-lg" />)}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {inBonaireEvents.slice(0, 12).map((event: any, idx: number) => {
+                          const eventStatus = event.status || 'active';
+                          const statusColor: Record<string, string> = {
+                            active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+                            upcoming: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+                            completed: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+                            cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+                            inactive: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+                          };
+                          return (
+                            <div
+                              key={event.id || idx}
+                              className="flex flex-col rounded-lg border bg-muted/30 overflow-hidden hover:bg-muted/50 transition-colors"
+                              data-testid={`inbonaire-event-${idx}`}
+                            >
+                              <div className="h-24 bg-muted flex items-center justify-center overflow-hidden relative">
+                                {event.imageUrl ? (
+                                  <img
+                                    src={event.imageUrl}
+                                    alt={event.title}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  <Calendar className="h-8 w-8 text-muted-foreground opacity-30" />
+                                )}
+                                <span className={cn('absolute top-1.5 right-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize', statusColor[eventStatus] || statusColor.active)}>
+                                  {eventStatus}
+                                </span>
+                              </div>
+                              <div className="p-2 flex flex-col gap-1 flex-1">
+                                <p className="font-medium text-xs truncate leading-tight">{event.title}</p>
+                                {event.startDate && (
+                                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                    <Calendar className="h-2.5 w-2.5 flex-shrink-0" />
+                                    <span>{format(new Date(event.startDate), 'MMM d, yyyy')}</span>
+                                  </div>
+                                )}
+                                {event.location && (
+                                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                    <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
+                                    <span className="truncate">{event.location}</span>
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between gap-1">
+                                  {event.price !== undefined && event.price !== null && (
+                                    <p className="text-[10px] font-semibold text-primary">
+                                      {Number(event.price) === 0 ? 'Free' : `$${Number(event.price).toFixed(2)}`}
+                                    </p>
+                                  )}
+                                  {event.ticketsAvailable === false ? (
+                                    <span className="text-[10px] text-red-600 font-medium">Sold Out</span>
+                                  ) : (
+                                    <span className="text-[10px] text-green-600 font-medium">Tickets</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )
+            ) : (
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <Calendar className="h-5 w-5 text-green-500" />
+                    <CardTitle className="text-lg">{t('events.upcomingEvents', 'Confirmed Events')}</CardTitle>
+                    <Badge variant="secondary">{confirmedEvents.length}</Badge>
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    {confirmedEvents.map((event: any, idx: number) => {
-                      const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
-                      return (
-                        <div
-                          key={idx}
-                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
-                          data-testid={`my-event-${idx}`}
-                          onClick={() => {
-                            if (matchingTicket) {
-                              setSelectedTicket(matchingTicket);
-                              setShowTicketDetailPopup(true);
-                            }
-                          }}
-                        >
-                          <div className="flex items-center justify-between">
-                            <p className="font-medium text-sm">{event.title}</p>
-                            <Ticket className="h-4 w-4 text-green-600 opacity-60" />
+                  <CardDescription>{t('profile.onlyPurchasedTickets', 'Only shows events with purchased tickets')}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {confirmedEvents.length === 0 ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events')}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {confirmedEvents.map((event: any, idx: number) => {
+                        const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
+                        return (
+                          <div
+                            key={idx}
+                            className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
+                            data-testid={`my-event-${idx}`}
+                            onClick={() => {
+                              if (matchingTicket) {
+                                setSelectedTicket(matchingTicket);
+                                setShowTicketDetailPopup(true);
+                              }
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <p className="font-medium text-sm">{event.title}</p>
+                              <Ticket className="h-4 w-4 text-green-600 opacity-60" />
+                            </div>
+                            {event.startDate && (
+                              <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                <Calendar className="h-3 w-3" />
+                                <span>{format(new Date(event.startDate), 'MMM d, yyyy')}</span>
+                                <Clock className="h-3 w-3 ml-2" />
+                                <span>{format(new Date(event.startDate), 'h:mm a')}</span>
+                              </div>
+                            )}
+                            {event.location && (
+                              <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                <MapPin className="h-3 w-3" />
+                                <span>{event.location}</span>
+                              </div>
+                            )}
                           </div>
-                          {event.startDate && (
-                            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                              <Calendar className="h-3 w-3" />
-                              <span>{format(new Date(event.startDate), 'MMM d, yyyy')}</span>
-                              <Clock className="h-3 w-3 ml-2" />
-                              <span>{format(new Date(event.startDate), 'h:mm a')}</span>
-                            </div>
-                          )}
-                          {event.location && (
-                            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                              <MapPin className="h-3 w-3" />
-                              <span>{event.location}</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* inBonaire Media — after events */}
             {isInBonaireUser && (
