@@ -2759,6 +2759,12 @@ app.post("/api/business/setup", async (req, res) => {
         return bCategory;
       };
 
+      // Reject removed categories
+      const REMOVED_CATEGORIES_SETUP = new Set(['VEGAN']);
+      if (businessCategory && REMOVED_CATEGORIES_SETUP.has(businessCategory)) {
+        return res.status(400).json({ message: "This category is no longer available." });
+      }
+
       const mainCategory = resolveMainCategory(validatedBusinessFields.businessType, businessCategory);
       const businessDataToSave = {
         ...validatedBusinessFields,
@@ -3511,6 +3517,14 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const { businessHours, categoryValue, ...rest } = parsed.data;
+
+      // Reject removed categories so they cannot be persisted
+      const REMOVED_CATEGORIES = new Set(['VEGAN']);
+      if ((categoryValue && REMOVED_CATEGORIES.has(categoryValue)) ||
+          (rest.mainCategory && REMOVED_CATEGORIES.has(rest.mainCategory))) {
+        return res.status(400).json({ message: "This category is no longer available." });
+      }
+
       const updateData: any = { ...rest };
       if (businessHours !== undefined && updateData.operatingHours === undefined) {
         updateData.operatingHours = businessHours;
