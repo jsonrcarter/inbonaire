@@ -155,7 +155,7 @@ export function ProfileView({
       {/* Profile Photo & Info Section */}
       <div className="relative px-4 pb-4">
         {/* Profile Photo - positioned to overlap banner */}
-        <div className="relative -mt-12 sm:-mt-16 mb-3">
+        <div className="relative -mt-12 sm:-mt-16 mb-3 flex justify-center">
           <div className="relative inline-block">
             <Avatar className="h-24 w-24 sm:h-32 sm:w-32 border-4 border-background shadow-lg">
               {profilePicture ? (

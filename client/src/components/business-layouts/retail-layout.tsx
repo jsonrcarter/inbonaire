@@ -429,7 +429,7 @@ export function RetailLayout({
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Hero Banner */}
-      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
+      <div className="relative h-32 md:h-40 rounded-xl overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
           <Store className="h-16 w-16 text-white/20" />
         </div>
@@ -469,7 +469,7 @@ export function RetailLayout({
       </div>
 
       {/* Profile Photo & Business Name - Below Banner */}
-      <div className="relative -mt-12 sm:-mt-14 md:-mt-16 mb-2">
+      <div className="relative -mt-12 sm:-mt-14 md:-mt-16 mb-2 flex justify-center">
         <div className="flex flex-col items-center gap-2">
           <div className="relative group/logo flex-shrink-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full border-[3px] border-white dark:border-gray-800 ring-2 ring-black/10 dark:ring-white/20 overflow-hidden shadow-xl bg-background">
