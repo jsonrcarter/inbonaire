@@ -3653,9 +3653,9 @@ export class MemStorage {
       .slice(0, limit);
   }
 
-  async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<Message[]> {
+  async getMessagesByRecipient(userId: number, limit: number = 50): Promise<Message[]> {
     return Array.from(this.messages.values())
-      .filter(message => message.recipientId === recipientId)
+      .filter(message => message.recipientId === userId || message.senderId === userId)
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
       .slice(0, limit);
   }
@@ -9028,31 +9028,62 @@ export class DatabaseStorage {
     return updated;
   }
 
-  async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<any[]> {
+  async getMessagesByRecipient(userId: number, limit: number = 50): Promise<any[]> {
+    // Fetch ALL chat messages where user is sender OR recipient (full conversation history).
+    // SYSTEM messages (e.g., welcome messages) are only included when user is the recipient
+    // to prevent flooding the sender's (inBonaire id=1) inbox with system messages.
     const messageList = await db.select().from(messages)
       .where(and(
-        eq(messages.recipientId, recipientId),
-        eq(messages.isDeleted, false)
+        or(
+          eq(messages.recipientId, userId),
+          and(
+            eq(messages.senderId, userId),
+            sql`${messages.messageType} != 'SYSTEM'`
+          )
+        ),
+        eq(messages.isDeleted, false),
+        // Exclude self-messages (where sender === recipient) to prevent bogus conversations
+        sql`${messages.senderId} != ${messages.recipientId}`
       ))
       .orderBy(desc(messages.createdAt))
-      .limit(limit * 2);
+      .limit(limit * 4);
 
     const filtered = messageList.filter(msg => {
       const meta = (msg.metadata as any);
-      if (meta?.deletedBy && Array.isArray(meta.deletedBy) && meta.deletedBy.includes(recipientId)) {
+      if (meta?.deletedBy && Array.isArray(meta.deletedBy) && meta.deletedBy.includes(userId)) {
         return false;
       }
       return true;
-    }).slice(0, limit);
+    }).slice(0, limit * 2);
     
+    // Cache user lookups to avoid N+1 queries
+    const userCache = new Map<number, any>();
+    const getUser = async (id: number) => {
+      if (!userCache.has(id)) {
+        userCache.set(id, await this.getUser(id));
+      }
+      return userCache.get(id);
+    };
+
     const enrichedMessages = await Promise.all(filtered.map(async (msg) => {
       let senderName = 'inBonaire';
       let businessName = null;
+      let senderProfilePicture: string | null = null;
+      let recipientProfilePicture: string | null = null;
       
-      if (msg.senderId) {
-        const sender = await this.getUser(msg.senderId);
+      if (msg.senderId !== null && msg.senderId !== undefined) {
+        const sender = await getUser(msg.senderId);
         if (sender) {
-          senderName = sender.role === 'SUPERADMIN' ? 'inBonaire' : (sender.fullName || sender.username || 'User');
+          // Only show "inBonaire" for the official inBonaire account (id=1)
+          senderName = sender.id === 1 ? 'inBonaire' : (sender.fullName || sender.username || 'User');
+          senderProfilePicture = sender.profilePicture || null;
+        }
+      }
+
+      if (msg.recipientId !== null && msg.recipientId !== undefined) {
+        const recipient = await getUser(msg.recipientId);
+        if (recipient) {
+          recipientProfilePicture = recipient.profilePicture || null;
         }
       }
       
@@ -9068,7 +9099,9 @@ export class DatabaseStorage {
       return {
         ...msg,
         senderName,
-        businessName
+        businessName,
+        senderProfilePicture,
+        recipientProfilePicture,
       };
     }));
     

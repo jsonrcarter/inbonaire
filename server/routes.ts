@@ -162,6 +162,29 @@ import { translateText, detectLanguage, getTranslationCacheStats, clearTranslati
 let globalWss: WebSocketServer | null = null;
 // Module-level user presence set (userId → online)
 const onlineUserIds = new Set<number>();
+// Module-level per-user socket registry: userId → Set of client ws sockets
+const globalUserSockets = new Map<number, Set<WebSocket>>();
+
+function broadcastToUser(userId: number, data: object) {
+  const sockets = globalUserSockets.get(userId);
+  if (!sockets) return;
+  const payload = JSON.stringify(data);
+  sockets.forEach((ws) => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(payload);
+  });
+}
+
+function registerUserSocket(userId: number, ws: WebSocket) {
+  if (!globalUserSockets.has(userId)) globalUserSockets.set(userId, new Set());
+  globalUserSockets.get(userId)!.add(ws);
+}
+
+function unregisterUserSocket(userId: number, ws: WebSocket) {
+  const sockets = globalUserSockets.get(userId);
+  if (!sockets) return;
+  sockets.delete(ws);
+  if (sockets.size === 0) globalUserSockets.delete(userId);
+}
 
 // In-memory password reset token store (tokens expire in 1 hour)
 const passwordResetTokens = new Map<string, { userId: number; email: string; expiresAt: Date }>();
@@ -13489,32 +13512,45 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       
-      // Fetch real messages from database
-      const messages = await storage.getMessagesByRecipient(userId, 50);
+      // Fetch real messages from database (both sent and received)
+      const userMessages = await storage.getMessagesByRecipient(userId, 50);
       
-      // If no messages yet, send a welcome message to new users
-      if (messages.length === 0) {
-        // Create welcome message for new users
-        const welcomeMessage = await storage.createMessage({
-          senderId: 1, // System/Admin user
-          recipientId: userId,
-          content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island. Explore restaurants, shops, and services around you.",
-          messageType: 'SYSTEM',
-          isRead: false
-        });
+      // If no messages yet, send a welcome message to new regular users.
+      // Skip system accounts (IDs 0, 1, 2) to avoid infinite self-message loops.
+      const isSystemAccount = userId <= 2;
+      if (userMessages.length === 0 && !isSystemAccount) {
+        // Check if a welcome message was already created for this user (received only)
+        const existingWelcome = await db.select({ id: messages.id })
+          .from(messages)
+          .where(and(
+            eq(messages.recipientId, userId),
+            eq(messages.messageType, 'SYSTEM')
+          ))
+          .limit(1);
         
-        res.json([{
-          ...welcomeMessage,
-          senderName: "inBonaire Support",
-          businessName: "inBonaire Support",
-          type: "welcome",
-          priority: "normal"
-        }]);
-        return;
+        if (existingWelcome.length === 0) {
+          // Create welcome message from inBonaire Support (ID 2, never self-sends)
+          const welcomeMessage = await storage.createMessage({
+            senderId: 2,
+            recipientId: userId,
+            content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island. Explore restaurants, shops, and services around you.",
+            messageType: 'SYSTEM',
+            isRead: false
+          });
+          
+          res.json([{
+            ...welcomeMessage,
+            senderName: "inBonaire",
+            businessName: "inBonaire",
+            type: "welcome",
+            priority: "normal"
+          }]);
+          return;
+        }
       }
       
       // Format messages with additional display info
-      const formattedMessages = messages.map(msg => ({
+      const formattedMessages = userMessages.map(msg => ({
         ...msg,
         senderName: msg.senderName || "inBonaire",
         businessName: msg.businessName || "inBonaire",
@@ -13551,6 +13587,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (recipientId) {
         const sender = await storage.getUser(req.user!.id);
         const senderName = sender?.fullName || sender?.username || 'Someone';
+        // Real-time: push NEW_MESSAGE event to recipient via WebSocket
+        broadcastToUser(recipientId, {
+          type: 'NEW_MESSAGE',
+          senderId: req.user!.id,
+          senderName,
+          messageId: newMessage.id,
+        });
+        // Also notify the sender's other sessions (multi-device sync)
+        broadcastToUser(req.user!.id, {
+          type: 'NEW_MESSAGE',
+          senderId: req.user!.id,
+          recipientId,
+          messageId: newMessage.id,
+        });
         sendNewMessageNotification(
           recipientId,
           senderName,
@@ -13611,6 +13661,21 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const sender = await storage.getUser(req.user!.id);
       const senderName = sender?.fullName || sender?.username || 'Someone';
+      // Real-time: push NEW_MESSAGE event to recipient and sender via WebSocket
+      broadcastToUser(recipientId, {
+        type: 'NEW_MESSAGE',
+        senderId: req.user!.id,
+        senderName,
+        messageId: newMessage.id,
+        messageType: 'VOICE',
+      });
+      broadcastToUser(req.user!.id, {
+        type: 'NEW_MESSAGE',
+        senderId: req.user!.id,
+        recipientId,
+        messageId: newMessage.id,
+        messageType: 'VOICE',
+      });
       sendNotificationToUser(
         recipientId,
         `New voice message from ${senderName}`,
@@ -20047,6 +20112,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     const clientId = Math.random().toString(36).substring(7);
     const authenticatedUserId = await getSessionUserId(req);
     connectedClients.set(clientId, { ws, teamCode: null, userId: authenticatedUserId });
+    if (authenticatedUserId) registerUserSocket(authenticatedUserId, ws);
 
     // Send a welcome message
     if (ws.readyState === WebSocket.OPEN) {
@@ -20068,6 +20134,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (client) {
             client.userId = data.userId;
             onlineUserIds.add(data.userId);
+            registerUserSocket(data.userId, ws);
           }
         }
 
@@ -20233,6 +20300,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       syncManager.removeClient(clientId);
 
       if (client?.userId) {
+        unregisterUserSocket(client.userId, ws);
         const stillConnected = Array.from(connectedClients.values()).some(
           c => c !== client && c.userId === client.userId
         );
