@@ -314,6 +314,71 @@ app.use((req, res, next) => {
     logger.error('[StartupMigration] Could not run startup migration:', err);
   }
 
+  // One-time corrective migration: fix messages whose recipient_id was corrupted by the
+  // chained phase-2 ID remapping (old J-son.C id=1 → temp 9001 → 0, old Support id=0 → temp 9002 → 2).
+  // Pattern: SYSTEM welcome messages sent by Support (id=2) to Support (id=2) — sender=recipient is
+  // impossible in legitimate usage since self-messages are excluded by application logic.
+  // These originated as welcome messages addressed to old J-son.C (id=1) that were remapped to
+  // Support (id=2) due to the ID chain. We remap recipient_id back to 0 (J-son.C).
+  // Marker stored in app_settings (not in messages) to avoid type-class mismatch.
+  try {
+    // Use a dedicated migration markers table to track one-time execution
+    // Create table if it doesn't exist, then check for the marker
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS _migration_markers (
+        key text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT NOW()
+      )
+    `);
+    const markerCheck = await pool.query(`
+      SELECT 1 FROM _migration_markers WHERE key = 'recipient_fix_v1' LIMIT 1
+    `);
+    if (markerCheck.rows.length === 0) {
+      // Narrowly-scoped predicate:
+      //   - SYSTEM message type (not TEXT or GROUP)
+      //   - sender_id = 2 (Support) — only Support sends welcome SYSTEM messages
+      //   - recipient_id = 2 (Support) — self-addressed, impossible in normal operation
+      //   - content matches known welcome message prefix (deterministic template check)
+      //   - created before 2026-04-01 (migration ran in March 2026)
+      const suspectRows = await pool.query(`
+        SELECT id, sender_id, recipient_id, message_type
+        FROM messages
+        WHERE message_type = 'SYSTEM'
+          AND sender_id = 2
+          AND recipient_id = 2
+          AND content LIKE 'Welcome to inBonaire!%'
+          AND created_at < '2026-04-01'
+          AND is_deleted IS DISTINCT FROM true
+      `);
+      if (suspectRows.rows.length > 0) {
+        const ids = suspectRows.rows.map((r: any) => r.id);
+        logger.warn(`[RecipientFix] Found ${ids.length} SYSTEM message(s) from Support→Support pre-April-2026 (phase-2 artifact). Correcting recipient_id 2→0 (J-son.C): ids=${ids.join(',')}`);
+        await pool.query(
+          `UPDATE messages SET recipient_id = 0
+           WHERE id = ANY($1::int[])
+             AND sender_id = 2 AND recipient_id = 2 AND message_type = 'SYSTEM'`,
+          [ids]
+        );
+        const verifyRows = await pool.query(
+          `SELECT COUNT(*) AS corrected FROM messages WHERE id = ANY($1::int[]) AND recipient_id = 0`,
+          [ids]
+        );
+        logger.info(`[RecipientFix] Corrected ${verifyRows.rows[0]?.corrected ?? 0} of ${ids.length} messages to recipient_id=0`);
+      } else {
+        logger.info('[RecipientFix] No corrupted SYSTEM messages (sender=2→recipient=2, pre-April-2026) found');
+      }
+      // Write one-time execution marker
+      await pool.query(`
+        INSERT INTO _migration_markers (key) VALUES ('recipient_fix_v1')
+        ON CONFLICT (key) DO NOTHING
+      `);
+    } else {
+      logger.info('[RecipientFix] Migration already applied (marker in _migration_markers), skipping');
+    }
+  } catch (err) {
+    logger.error('[RecipientFix] Could not run corrective recipient migration:', err);
+  }
+
   app.get('/api/health', async (_req, res) => {
     const start = Date.now();
     try {

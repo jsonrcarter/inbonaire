@@ -55,6 +55,8 @@ interface APIMessage {
   isRead: boolean;
   createdAt: string;
   senderName?: string;
+  recipientName?: string;
+  recipientDisplayName?: string;
   businessName?: string;
   messageType?: string;
   fileUrl?: string;
@@ -306,9 +308,9 @@ export default function ChatPage() {
     },
   });
 
-  const markReadMutation = useMutation({
-    mutationFn: async (messageId: number) => {
-      return await apiRequest('POST', `/api/messages/${messageId}/read`);
+  const markReadBatchMutation = useMutation({
+    mutationFn: async (ids: number[]) => {
+      return await apiRequest('POST', '/api/messages/read-batch', { ids });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
@@ -320,7 +322,9 @@ export default function ChatPage() {
     const conversationMap = new Map<number, ConversationChat & { unreadCount: number }>();
     messagesData.forEach((msg: APIMessage) => {
       const partnerId = msg.senderId === user.id ? msg.recipientId : msg.senderId;
-      const partnerName = msg.senderName || msg.businessName || `User #${partnerId}`;
+      const partnerName = msg.senderId === user.id
+        ? (msg.recipientName || msg.recipientDisplayName || msg.businessName || `User #${partnerId}`)
+        : (msg.senderName || msg.businessName || `User #${partnerId}`);
       const existing = conversationMap.get(partnerId);
       const msgDate = new Date(msg.createdAt);
       const isUnread = !msg.isRead && msg.senderId !== user.id;
@@ -409,7 +413,7 @@ export default function ChatPage() {
     }
   }, [location]);
 
-  // Mark as read
+  // Mark as read (batch)
   React.useEffect(() => {
     if (selectedChat && messagesData && Array.isArray(messagesData)) {
       const unreadIds = messagesData
@@ -417,7 +421,7 @@ export default function ChatPage() {
         .map((msg: APIMessage) => msg.id);
       if (unreadIds.length > 0) {
         setMarkedAsReadIds(prev => { const s = new Set(prev); unreadIds.forEach(id => s.add(id)); return s; });
-        unreadIds.forEach(id => markReadMutation.mutate(id));
+        markReadBatchMutation.mutate(unreadIds);
       }
     }
   }, [selectedChat, messagesData]);

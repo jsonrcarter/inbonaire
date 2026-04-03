@@ -513,6 +513,7 @@ export interface IStorage {
   getUnreadMessageCountForUser(userId: number): Promise<number>;
   createMessage(message: InsertMessage): Promise<Message>;
   markMessageAsRead(id: number): Promise<Message>;
+  markMessagesAsReadBatch(ids: number[], recipientId?: number): Promise<void>;
 
   // Financial Analytics methods (Admin)
   getWalletBalances(limit?: number, offset?: number): Promise<any[]>;
@@ -3676,6 +3677,15 @@ export class MemStorage {
     };
     this.messages.set(id, updatedMessage);
     return updatedMessage;
+  }
+
+  async markMessagesAsReadBatch(ids: number[], recipientId?: number): Promise<void> {
+    for (const id of ids) {
+      const message = this.messages.get(id);
+      if (message && (recipientId === undefined || message.recipientId === recipientId)) {
+        this.messages.set(id, { ...message, isRead: true });
+      }
+    }
   }
 
   // Business Analytics methods (inBonairePro)
@@ -9041,12 +9051,13 @@ export class DatabaseStorage {
             sql`${messages.messageType} != 'SYSTEM'`
           )
         ),
-        eq(messages.isDeleted, false),
+        // Treat NULL is_deleted as not-deleted (NULL != false in PostgreSQL)
+        or(eq(messages.isDeleted, false), isNull(messages.isDeleted)),
         // Exclude self-messages (where sender === recipient) to prevent bogus conversations
         sql`${messages.senderId} != ${messages.recipientId}`
       ))
       .orderBy(desc(messages.createdAt))
-      .limit(limit * 4);
+      .limit(limit * 2);
 
     const filtered = messageList.filter(msg => {
       const meta = (msg.metadata as any);
@@ -9054,25 +9065,36 @@ export class DatabaseStorage {
         return false;
       }
       return true;
-    }).slice(0, limit * 2);
+    }).slice(0, limit);
     
-    // Cache user lookups to avoid N+1 queries
-    const userCache = new Map<number, any>();
-    const getUser = async (id: number) => {
-      if (!userCache.has(id)) {
-        userCache.set(id, await this.getUser(id));
-      }
-      return userCache.get(id);
-    };
+    // Batch-fetch all unique user IDs to avoid N+1 queries
+    const uniqueUserIds = Array.from(new Set(
+      filtered.flatMap(msg => [msg.senderId, msg.recipientId]).filter((id): id is number => id !== null && id !== undefined)
+    ));
+    const userRows = uniqueUserIds.length > 0
+      ? await db.select().from(users).where(inArray(users.id, uniqueUserIds))
+      : [];
+    const userMap = new Map<number, any>(userRows.map(u => [u.id, u]));
 
-    const enrichedMessages = await Promise.all(filtered.map(async (msg) => {
+    // Batch-fetch any business IDs referenced in message metadata
+    const uniqueBusinessIds = Array.from(new Set(
+      filtered.map(msg => (msg.metadata as any)?.businessId).filter((id): id is number => typeof id === 'number')
+    ));
+    const businessRows = uniqueBusinessIds.length > 0
+      ? await db.select({ id: businesses.id, name: businesses.name }).from(businesses).where(inArray(businesses.id, uniqueBusinessIds))
+      : [];
+    const businessMap = new Map<number, string>(businessRows.map(b => [b.id, b.name]));
+
+    const enrichedMessages = filtered.map((msg) => {
       let senderName = 'inBonaire';
-      let businessName = null;
+      let recipientName: string | null = null;
+      let recipientDisplayName: string | null = null;
+      let businessName: string | null = null;
       let senderProfilePicture: string | null = null;
       let recipientProfilePicture: string | null = null;
       
       if (msg.senderId !== null && msg.senderId !== undefined) {
-        const sender = await getUser(msg.senderId);
+        const sender = userMap.get(msg.senderId);
         if (sender) {
           // Only show "inBonaire" for the official inBonaire account (id=1)
           senderName = sender.id === 1 ? 'inBonaire' : (sender.fullName || sender.username || 'User');
@@ -9081,29 +9103,30 @@ export class DatabaseStorage {
       }
 
       if (msg.recipientId !== null && msg.recipientId !== undefined) {
-        const recipient = await getUser(msg.recipientId);
+        const recipient = userMap.get(msg.recipientId);
         if (recipient) {
           recipientProfilePicture = recipient.profilePicture || null;
+          recipientName = recipient.id === 1 ? 'inBonaire' : (recipient.fullName || recipient.username || 'User');
+          recipientDisplayName = recipientName;
         }
       }
       
-      const msgAny = msg as any;
-      if (msgAny.businessId) {
-        const business = await this.getBusiness(msgAny.businessId);
-        if (business) {
-          businessName = business.name;
-          senderName = business.name;
-        }
+      const metaBusinessId = (msg.metadata as any)?.businessId;
+      if (metaBusinessId && businessMap.has(metaBusinessId)) {
+        businessName = businessMap.get(metaBusinessId) || null;
+        if (businessName) senderName = businessName;
       }
       
       return {
         ...msg,
         senderName,
+        recipientName,
+        recipientDisplayName,
         businessName,
         senderProfilePicture,
         recipientProfilePicture,
       };
-    }));
+    });
     
     return enrichedMessages;
   }
@@ -9124,6 +9147,14 @@ export class DatabaseStorage {
       .where(eq(messages.id, id))
       .returning();
     return updated;
+  }
+
+  async markMessagesAsReadBatch(ids: number[], recipientId?: number): Promise<void> {
+    if (ids.length === 0) return;
+    const condition = recipientId !== undefined
+      ? and(inArray(messages.id, ids), eq(messages.recipientId, recipientId))
+      : inArray(messages.id, ids);
+    await db.update(messages).set({ isRead: true }).where(condition);
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {

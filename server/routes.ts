@@ -13530,21 +13530,27 @@ The image must be print-ready and commercially polished. Do not include any spel
         
         if (existingWelcome.length === 0) {
           // Create welcome message from inBonaire Support (ID 2, never self-sends)
-          const welcomeMessage = await storage.createMessage({
-            senderId: 2,
-            recipientId: userId,
-            content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island. Explore restaurants, shops, and services around you.",
-            messageType: 'SYSTEM',
-            isRead: false
-          });
-          
-          res.json([{
-            ...welcomeMessage,
-            senderName: "inBonaire",
-            businessName: "inBonaire",
-            type: "welcome",
-            priority: "normal"
-          }]);
+          try {
+            const welcomeMessage = await storage.createMessage({
+              senderId: 2,
+              recipientId: userId,
+              content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island. Explore restaurants, shops, and services around you.",
+              messageType: 'SYSTEM',
+              isRead: false
+            });
+            
+            res.json([{
+              ...welcomeMessage,
+              senderName: "inBonaire",
+              businessName: "inBonaire",
+              type: "welcome",
+              priority: "normal"
+            }]);
+          } catch (welcomeErr) {
+            logRouteError('Failed to create welcome message, returning empty inbox', welcomeErr, req);
+            // Graceful fallback: return empty list so user can still start a conversation
+            res.json([]);
+          }
           return;
         }
       }
@@ -13691,6 +13697,25 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Mark message as read
+  app.post('/api/messages/read-batch', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'number')) {
+        return res.status(400).json({ error: 'ids must be an array of numbers' });
+      }
+      if (ids.length > 500) {
+        return res.status(400).json({ error: 'ids array must not exceed 500 entries' });
+      }
+      // Scope update to messages where the current user is the recipient (authz guard)
+      await storage.markMessagesAsReadBatch(ids, userId);
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error batch-marking messages as read', error, req);
+      res.status(500).json({ error: 'Failed to mark messages as read' });
+    }
+  });
+
   app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
     try {
       const messageId = parseInt(req.params.id);
