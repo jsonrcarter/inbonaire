@@ -169,16 +169,19 @@ app.use((req, res, next) => {
         ['user_feedback',         'user_feedback_user_id_users_id_fk'],
       ];
 
-      // EVERY table/column that stores a reference to users.id (FK or not)
-      // Must include FK-constrained tables so they can be updated before constraint is re-added
-      const dataTablesCols: [string, string][] = [
-        // FK-constrained tables (critical — must be here or re-adding FK will fail)
+      // Phase 1: FK-constrained tables — guaranteed to exist, run inside transaction
+      // These MUST be updated before FK constraints are re-added
+      const fkTablesCols: [string, string][] = [
         ['event_attendees',        'user_id'],
         ['knowledge_base_articles','author_id'],
         ['support_chat_messages',  'sender_id'],
         ['support_tickets',        'user_id'],
         ['user_feedback',          'user_id'],
-        // Non-FK tables that also reference user IDs
+      ];
+
+      // Phase 2: Non-FK tables — may or may not exist in production
+      // Each is run independently outside the transaction so a missing table cannot abort others
+      const nonFkTablesCols: [string, string][] = [
         ['notification_preferences','user_id'],
         ['business_accounts',      'user_id'],
         ['businesses',             'owner_id'],
@@ -207,6 +210,7 @@ app.use((req, res, next) => {
         ['review_reports',         'user_id'],
       ];
 
+      // --- Phase 1: Transactional block (FK tables + constraint drops/re-adds) ---
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -219,40 +223,40 @@ app.use((req, res, next) => {
         // Step 2: Move each system account to a temporary ID to avoid conflicts
         if (jasonId !== undefined && jasonId !== 0) {
           await client.query(`UPDATE users SET id = 9001 WHERE id = $1`, [jasonId]);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9001 WHERE ${col} = $1`, [jasonId]).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9001 WHERE ${col} = $1`, [jasonId]);
           }
         }
         if (supportId !== undefined && supportId !== 2) {
           await client.query(`UPDATE users SET id = 9002 WHERE id = $1`, [supportId]);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9002 WHERE ${col} = $1`, [supportId]).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9002 WHERE ${col} = $1`, [supportId]);
           }
         }
         if (inBonaireId !== undefined && inBonaireId !== 1) {
           await client.query(`UPDATE users SET id = 9003 WHERE id = $1`, [inBonaireId]);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 9003 WHERE ${col} = $1`, [inBonaireId]).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 9003 WHERE ${col} = $1`, [inBonaireId]);
           }
         }
 
         // Step 3: Move from temp IDs to final IDs
         if (jasonId !== undefined && jasonId !== 0) {
           await client.query(`UPDATE users SET id = 0 WHERE id = 9001`);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 0 WHERE ${col} = 9001`).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 0 WHERE ${col} = 9001`);
           }
         }
         if (supportId !== undefined && supportId !== 2) {
           await client.query(`UPDATE users SET id = 2 WHERE id = 9002`);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 2 WHERE ${col} = 9002`).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 2 WHERE ${col} = 9002`);
           }
         }
         if (inBonaireId !== undefined && inBonaireId !== 1) {
           await client.query(`UPDATE users SET id = 1 WHERE id = 9003`);
-          for (const [tbl, col] of dataTablesCols) {
-            await client.query(`UPDATE ${tbl} SET ${col} = 1 WHERE ${col} = 9003`).catch(() => {});
+          for (const [tbl, col] of fkTablesCols) {
+            await client.query(`UPDATE ${tbl} SET ${col} = 1 WHERE ${col} = 9003`);
           }
         }
 
@@ -264,13 +268,45 @@ app.use((req, res, next) => {
         await client.query(`ALTER TABLE user_feedback ADD CONSTRAINT user_feedback_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users(id)`);
 
         await client.query('COMMIT');
-        logger.info('[StartupMigration] Account ID migration completed: J-son.C=0, inBonaire=1, inBonaire_Support=2');
+        logger.info('[StartupMigration] Phase 1 (transactional) completed successfully');
       } catch (migrationErr) {
         await client.query('ROLLBACK');
         logger.error('[StartupMigration] Migration failed, rolled back:', migrationErr);
-      } finally {
         client.release();
+        throw migrationErr;
       }
+      client.release();
+
+      // --- Phase 2: Non-transactional block (non-FK tables, each independent) ---
+      // Map from original IDs to temp IDs and then to final IDs
+      const idRemaps: Array<{ from: number; to: number }> = [];
+      if (jasonId !== undefined && jasonId !== 0) {
+        idRemaps.push({ from: jasonId, to: 9001 });
+        idRemaps.push({ from: 9001, to: 0 });
+      }
+      if (supportId !== undefined && supportId !== 2) {
+        idRemaps.push({ from: supportId, to: 9002 });
+        idRemaps.push({ from: 9002, to: 2 });
+      }
+      if (inBonaireId !== undefined && inBonaireId !== 1) {
+        idRemaps.push({ from: inBonaireId, to: 9003 });
+        idRemaps.push({ from: 9003, to: 1 });
+      }
+
+      for (const [tbl, col] of nonFkTablesCols) {
+        for (const { from, to } of idRemaps) {
+          try {
+            await pool.query(`UPDATE ${tbl} SET ${col} = $1 WHERE ${col} = $2`, [to, from]);
+          } catch (err: any) {
+            const isExpected = /column|table|relation|does not exist/i.test(err?.message ?? '');
+            if (!isExpected) {
+              logger.warn(`[StartupMigration] Phase 2 unexpected error on ${tbl}.${col} (${from}→${to}): ${err?.message}`);
+            }
+          }
+        }
+      }
+
+      logger.info('[StartupMigration] Account ID migration completed: J-son.C=0, inBonaire=1, inBonaire_Support=2');
     } else {
       logger.info('[StartupMigration] Account IDs already correct (J-son.C=0, inBonaire=1, Support=2), skipping');
     }
