@@ -3,7 +3,6 @@ export const RESTAURANT_CATEGORIES = [
   { id: "DINING", label: "Dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast Food" },
-  { id: "VEGAN", label: "Vegan / Health Food" },
   { id: "FOOD_TRUCK", label: "Food Truck" },
   { id: "HOME_KITCHEN", label: "Home Kitchen" },
   { id: "BAKERY", label: "Bakery" }
@@ -50,7 +49,6 @@ export const CATEGORY_OPTIONS: Record<string, { value: string; label: string }[]
     { value: "FOOD_TRUCK", label: "Food Truck" },
     { value: "HOME_KITCHEN", label: "Home Kitchen" },
     { value: "BAKERY", label: "Bakery / Café" },
-    { value: "VEGAN", label: "Vegan / Health Food" },
   ],
   SHOP: [
     { value: "CLOTHING", label: "Clothing & Fashion" },

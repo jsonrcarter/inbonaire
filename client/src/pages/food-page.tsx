@@ -289,7 +289,6 @@ export default function FoodPage() {
     { id: "DINING", label: t('food.categories.fineDining', 'Dining'), icon: Wine },
     { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
     { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
-    { id: "VEGAN", label: t('food.categories.vegan', 'Vegan / Health'), icon: TreePalm },
     { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck },
     { id: "HOME_KITCHEN", label: t('food.categories.homeKitchen', 'Home Kitchen'), icon: Home },
     { id: "BAKERY", label: t('food.categories.bakery', 'Bakery'), icon: Cake }
@@ -485,13 +484,13 @@ export default function FoodPage() {
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}
           <div className="mb-6">
-            <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
               {/* All Category Button */}
               <button
                 onClick={() => setSelectedCategory("ALL")}
                 className={cn(
-                  "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
-                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                  "flex flex-col items-center justify-center p-1.5 rounded-lg border-[1.4px] transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[40px]",
                   selectedCategory === "ALL"
                     ? "bg-primary border-primary text-white shadow-lg"
                     : "bg-card border-primary/60 text-foreground hover:border-primary/80"
@@ -499,11 +498,11 @@ export default function FoodPage() {
                 data-testid="button-category-all"
               >
                 <LayoutGrid className={cn(
-                  "h-6 w-6 mb-1",
+                  "h-4 w-4 mb-0.5",
                   selectedCategory === "ALL" ? "text-white" : "text-primary"
                 )} />
                 <span className={cn(
-                  "text-xs font-medium text-center leading-tight",
+                  "text-[10px] font-medium text-center leading-tight",
                   selectedCategory === "ALL" ? "text-white" : "text-foreground"
                 )}>
                   {t('common.all')}
@@ -522,8 +521,8 @@ export default function FoodPage() {
                     key={category.id}
                     onClick={() => setSelectedCategory(category.id)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
-                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                      "flex flex-col items-center justify-center p-1.5 rounded-lg border-[1.4px] transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[40px]",
                       isSelected
                         ? "bg-primary border-primary text-white shadow-lg"
                         : cn("bg-card text-foreground hover:border-primary/50", borderColor)
@@ -531,11 +530,11 @@ export default function FoodPage() {
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
                     <IconComponent className={cn(
-                      "h-6 w-6 mb-1",
+                      "h-4 w-4 mb-0.5",
                       isSelected ? "text-white" : "text-primary"
                     )} />
                     <span className={cn(
-                      "text-xs font-medium text-center leading-tight",
+                      "text-[10px] font-medium text-center leading-tight",
                       isSelected ? "text-white" : "text-foreground"
                     )}>
                       {category.label}

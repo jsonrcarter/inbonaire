@@ -3526,7 +3526,7 @@ app.post("/api/business/setup", async (req, res) => {
       // categoryValue is the specific enum-valid category (e.g. SPA_WELLNESS, CLOTHING)
       // mainCategory may be a meta-category for services (e.g. WELLNESS, SPECIALISTS)
       const VALID_BUSINESS_CATEGORIES = new Set([
-        'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','VEGAN','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
+        'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
         'CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','SERVICES','OTHER',
         'SPA_WELLNESS','MASSAGE','YOGA','BEAUTY','FITNESS','DIVE_SHOPS','TOUR_GUIDES',
         'RENTAL','EQUIPMENT_RENTAL','EVENT_SPACE','COMMERCIAL_GEAR','CAR_RENTAL',
