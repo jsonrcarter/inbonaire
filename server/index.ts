@@ -202,12 +202,12 @@ app.use((req, res, next) => {
         ['security_audit_logs',    'user_id'],
         ['account_deletion_requests','user_id'],
         ['friend_gifts',           'sender_id'],
-        ['friend_gifts',           'recipient_id'],
+        ['friend_gifts',           'receiver_id'],
         ['promo_code_usage',       'user_id'],
         ['saved_carts',            'user_id'],
         ['new_orders',             'user_id'],
         ['shopping_cart_items',    'user_id'],
-        ['review_reports',         'user_id'],
+        ['review_reports',         'reporter_id'],
       ];
 
       // --- Phase 1: Transactional block (FK tables + constraint drops/re-adds) ---
