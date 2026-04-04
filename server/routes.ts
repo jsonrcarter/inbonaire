@@ -25567,18 +25567,38 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       });
 
+      const employeeRecords = await db.select().from(businessEmployees)
+        .where(eq(businessEmployees.userId, userId));
+      const employeeIds = employeeRecords.map(e => e.id);
+
       let ordersProcessed = 0;
-      const businessIds = new Set(allSessions.map(s => s.businessId));
-      for (const bizId of businessIds) {
-        const orders = await storage.getOrdersByBusinessId(bizId);
-        ordersProcessed += orders.filter((o: any) =>
-          o.status === 'COMPLETED' && o.updatedAt && new Date(o.updatedAt) >= weekStart
-        ).length;
+      let totalOrderCompletionMinutes = 0;
+      let completedOrderCount = 0;
+
+      if (employeeIds.length > 0) {
+        const employeeOrders = await db.select().from(newOrders)
+          .where(
+            and(
+              inArray(newOrders.serverId, employeeIds),
+              eq(newOrders.status, 'COMPLETED'),
+              gte(newOrders.updatedAt, weekStart)
+            )
+          );
+        ordersProcessed = employeeOrders.length;
+
+        for (const order of employeeOrders) {
+          if (order.createdAt && order.updatedAt) {
+            const completionMs = new Date(order.updatedAt).getTime() - new Date(order.createdAt).getTime();
+            if (completionMs > 0) {
+              totalOrderCompletionMinutes += completionMs / 60000;
+              completedOrderCount++;
+            }
+          }
+        }
       }
 
-      const completedSessions = allSessions.filter(s => s.clockOutTime);
-      const avgShiftMinutes = completedSessions.length > 0
-        ? completedSessions.reduce((sum, s) => sum + (s.totalMinutes || 0), 0) / completedSessions.length
+      const avgOrderCompletionMinutes = completedOrderCount > 0
+        ? Math.round(totalOrderCompletionMinutes / completedOrderCount)
         : 0;
 
       const last30Days = new Date(now);
@@ -25589,7 +25609,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       res.json({
         ordersProcessed,
-        avgOrderTime: Math.round(avgShiftMinutes),
+        avgOrderTime: avgOrderCompletionMinutes,
         customerRating: 0,
         attendance,
         weeklyTarget: 40,

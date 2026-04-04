@@ -317,10 +317,18 @@ export function EmployeePerformanceWidget() {
         <Separator />
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div className="p-3 bg-muted/50 rounded-lg text-center">
             <p className="text-2xl font-bold">{metrics.ordersProcessed}</p>
             <p className="text-xs text-muted-foreground">Orders This Week</p>
+          </div>
+          <div className="p-3 bg-muted/50 rounded-lg text-center">
+            <p className="text-2xl font-bold">{metrics.avgOrderTime > 0 ? `${metrics.avgOrderTime}m` : '—'}</p>
+            <p className="text-xs text-muted-foreground">Avg Completion</p>
+          </div>
+          <div className="p-3 bg-muted/50 rounded-lg text-center">
+            <p className="text-2xl font-bold">{metrics.attendance}%</p>
+            <p className="text-xs text-muted-foreground">Attendance</p>
           </div>
           <div className="p-3 bg-muted/50 rounded-lg text-center">
             <p className="text-2xl font-bold">{metrics.totalShifts}</p>
@@ -331,8 +339,8 @@ export function EmployeePerformanceWidget() {
             <p className="text-xs text-muted-foreground">Total Hours</p>
           </div>
           <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.attendance}%</p>
-            <p className="text-xs text-muted-foreground">Attendance</p>
+            <p className="text-2xl font-bold">{metrics.customerRating > 0 ? metrics.customerRating.toFixed(1) : '—'}</p>
+            <p className="text-xs text-muted-foreground">Rating</p>
           </div>
         </div>
 
