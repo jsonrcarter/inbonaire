@@ -1210,14 +1210,24 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
     refetchInterval: 60000,
   });
 
-  const chargeLateFee = useMutation({
-    mutationFn: async ({ id, amount }: { id: number; amount: number }) => {
-      return apiRequest("POST", `/api/rental-bookings/${id}/late-fee`, { amount });
+  const chargeLateFee = useMutation<
+    { lateFeeStatus?: string },
+    Error,
+    { id: number; amount: number }
+  >({
+    mutationFn: async ({ id, amount }) => {
+      const res = await apiRequest("POST", `/api/rental-bookings/${id}/late-fee`, { amount });
+      return await res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
       queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings/overdue", { businessId }] });
-      toast({ title: "Late fee charged" });
+      const isOutstanding = data?.lateFeeStatus === 'OUTSTANDING';
+      toast({ 
+        title: isOutstanding ? "Late fee recorded (outstanding)" : "Late fee charged successfully",
+        description: isOutstanding ? "Customer has insufficient wallet balance. Fee marked as outstanding." : "Amount debited from customer and credited to your wallet.",
+        variant: isOutstanding ? "destructive" : "default"
+      });
       setLateFeeBookingId(null);
       setLateFeeAmount("");
     },
@@ -1487,12 +1497,16 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                         {booking.depositAmount && parseFloat(booking.depositAmount) > 0 && (
                           <span className={booking.depositStatus === 'REFUNDED' ? 'text-green-600' : booking.depositStatus === 'RETAINED' ? 'text-red-600' : 'text-blue-600'}>
                             Deposit: ${booking.depositAmount} ({booking.depositStatus || 'HELD'})
+                            {booking.depositStatus === 'REFUNDED' && ' ✓ Credited to customer wallet'}
+                            {booking.depositStatus === 'RETAINED' && ' ✓ Credited to business wallet'}
                             {booking.depositRetainedReason && ` — ${booking.depositRetainedReason}`}
                           </span>
                         )}
                         {booking.lateFeeAmount && parseFloat(booking.lateFeeAmount) > 0 && (
-                          <span className="text-orange-600">
+                          <span className={booking.lateFeeStatus === 'OUTSTANDING' ? 'text-red-600' : 'text-orange-600'}>
                             Late Fee: ${booking.lateFeeAmount} ({booking.lateFeeStatus || 'PENDING'})
+                            {booking.lateFeeStatus === 'CHARGED' && ' ✓ Debited from customer wallet'}
+                            {booking.lateFeeStatus === 'OUTSTANDING' && ' ⚠ Insufficient customer balance'}
                           </span>
                         )}
                       </div>
@@ -1546,7 +1560,7 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                             <DialogHeader>
                               <DialogTitle>Charge Late Fee</DialogTitle>
                               <DialogDescription>
-                                Confirm the late fee amount to charge for this overdue rental.
+                                The fee will be debited from the customer's wallet and credited to your business wallet. If the customer has insufficient balance, the charge will be marked as outstanding.
                               </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 py-4">
@@ -1610,14 +1624,14 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
                           <RadioGroupItem value="refund" id="refund-deposit" />
                           <Label htmlFor="refund-deposit" className="flex-1 cursor-pointer">
                             <p className="font-medium">Refund Deposit</p>
-                            <p className="text-xs text-muted-foreground">Credit ${booking.depositAmount} back to customer's InWallet</p>
+                            <p className="text-xs text-muted-foreground">Credit ${booking.depositAmount} back to customer's wallet</p>
                           </Label>
                         </div>
                         <div className="flex items-center gap-2 p-3 border rounded-lg">
                           <RadioGroupItem value="retain" id="retain-deposit" />
                           <Label htmlFor="retain-deposit" className="flex-1 cursor-pointer">
                             <p className="font-medium">Retain Deposit</p>
-                            <p className="text-xs text-muted-foreground">Keep the deposit due to damage or policy violation</p>
+                            <p className="text-xs text-muted-foreground">Keep ${booking.depositAmount} — credited to your business wallet</p>
                           </Label>
                         </div>
                       </RadioGroup>

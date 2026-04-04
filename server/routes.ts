@@ -27683,6 +27683,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         } else if (depositAction === 'retain') {
           updateData.depositStatus = 'RETAINED';
           updateData.depositRetainedReason = retainReason || 'Damage noted';
+          updateData._creditBusinessDeposit = true;
         }
       }
 
@@ -27691,21 +27692,47 @@ The image must be print-ready and commercially polished. Do not include any spel
           const [customer] = await tx.select().from(users).where(eq(users.id, updateData._refundCustomerId));
           if (customer) {
             const currentBalance = parseFloat(customer.walletBalance || '0');
+            const newBalance = currentBalance + updateData._refundAmount;
             await tx.update(users).set({
-              walletBalance: (currentBalance + updateData._refundAmount).toFixed(2)
+              walletBalance: newBalance.toFixed(2)
             }).where(eq(users.id, customer.id));
             await tx.insert(walletTransactions).values({
               userId: customer.id,
               type: 'CREDIT',
               amount: updateData._refundAmount.toFixed(2),
+              balanceBefore: currentBalance.toFixed(2),
+              balanceAfter: newBalance.toFixed(2),
               description: `Rental deposit refund - Booking #${bookingId}`,
-              status: 'COMPLETED',
-              referenceId: `rental_deposit_refund_${bookingId}`
             });
           }
         }
+
+        if (updateData._creditBusinessDeposit && hasDeposit && booking.depositStatus === 'HELD') {
+          const biz = await storage.getBusiness(booking.businessId);
+          if (biz && biz.ownerId) {
+            const [owner] = await tx.select().from(users).where(eq(users.id, biz.ownerId));
+            if (owner) {
+              const depositAmt = parseFloat(booking.depositAmount!);
+              const ownerBalance = parseFloat(owner.walletBalance || '0');
+              const ownerNewBalance = ownerBalance + depositAmt;
+              await tx.update(users).set({
+                walletBalance: ownerNewBalance.toFixed(2)
+              }).where(eq(users.id, owner.id));
+              await tx.insert(walletTransactions).values({
+                userId: owner.id,
+                type: 'CREDIT',
+                amount: depositAmt.toFixed(2),
+                balanceBefore: ownerBalance.toFixed(2),
+                balanceAfter: ownerNewBalance.toFixed(2),
+                description: `Rental deposit retained - Booking #${bookingId}${updateData.depositRetainedReason ? ` (${updateData.depositRetainedReason})` : ''}`,
+              });
+            }
+          }
+        }
+
         delete updateData._refundCustomerId;
         delete updateData._refundAmount;
+        delete updateData._creditBusinessDeposit;
 
         const listing = await storage.getRentalListing(booking.rentalListingId);
         if (listing) {
@@ -27814,9 +27841,60 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: "Invalid late fee amount" });
       }
 
-      const updatedBooking = await storage.updateRentalBooking(bookingId, {
-        lateFeeAmount: feeAmount.toFixed(2),
-        lateFeeStatus: 'CHARGED',
+      const updatedBooking = await db.transaction(async (tx) => {
+        let lateFeeStatus = 'OUTSTANDING';
+        let customerDebited = false;
+
+        if (booking.customerUserId) {
+          const [customer] = await tx.select().from(users).where(eq(users.id, booking.customerUserId));
+          if (customer) {
+            const customerBalance = parseFloat(customer.walletBalance || '0');
+            if (customerBalance >= feeAmount) {
+              const newBalance = customerBalance - feeAmount;
+              await tx.update(users).set({
+                walletBalance: newBalance.toFixed(2)
+              }).where(eq(users.id, customer.id));
+              await tx.insert(walletTransactions).values({
+                userId: customer.id,
+                type: 'DEBIT',
+                amount: feeAmount.toFixed(2),
+                balanceBefore: customerBalance.toFixed(2),
+                balanceAfter: newBalance.toFixed(2),
+                description: `Late fee charged - Rental Booking #${bookingId}`,
+              });
+              customerDebited = true;
+              lateFeeStatus = 'CHARGED';
+            }
+          }
+        }
+
+        if (customerDebited) {
+          const biz = await storage.getBusiness(booking.businessId);
+          if (biz && biz.ownerId) {
+            const [owner] = await tx.select().from(users).where(eq(users.id, biz.ownerId));
+            if (owner) {
+              const ownerBalance = parseFloat(owner.walletBalance || '0');
+              const ownerNewBalance = ownerBalance + feeAmount;
+              await tx.update(users).set({
+                walletBalance: ownerNewBalance.toFixed(2)
+              }).where(eq(users.id, owner.id));
+              await tx.insert(walletTransactions).values({
+                userId: owner.id,
+                type: 'CREDIT',
+                amount: feeAmount.toFixed(2),
+                balanceBefore: ownerBalance.toFixed(2),
+                balanceAfter: ownerNewBalance.toFixed(2),
+                description: `Late fee received - Rental Booking #${bookingId}`,
+              });
+            }
+          }
+        }
+
+        const [updated] = await tx.update(rentalBookings).set({
+          lateFeeAmount: feeAmount.toFixed(2),
+          lateFeeStatus,
+        }).where(eq(rentalBookings.id, bookingId)).returning();
+        return updated;
       });
 
       res.json(updatedBooking);
