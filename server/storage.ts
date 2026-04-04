@@ -1077,7 +1077,12 @@ export interface IStorage {
     isOnBreak: boolean;
     breakStartTime: Date | null;
     totalBreakMinutes: number;
+    clockInTime: Date;
+    clockOutTime: Date | null;
+    totalMinutes: number | null;
+    notes: string | null;
   }>): Promise<EmployeeClockSession>;
+  getClockSession(sessionId: number): Promise<EmployeeClockSession | undefined>;
 
   // Time-off request methods
   getTimeOffRequest(id: number): Promise<TimeOffRequest | undefined>;
@@ -11225,6 +11230,10 @@ export class DatabaseStorage {
     isOnBreak: boolean;
     breakStartTime: Date | null;
     totalBreakMinutes: number;
+    clockInTime: Date;
+    clockOutTime: Date | null;
+    totalMinutes: number | null;
+    notes: string | null;
   }>): Promise<EmployeeClockSession> {
     const [updated] = await db.update(employeeClockSessions)
       .set({ 
@@ -11235,6 +11244,13 @@ export class DatabaseStorage {
       .returning();
     if (!updated) throw new Error(`Clock session not found: ${sessionId}`);
     return updated;
+  }
+
+  async getClockSession(sessionId: number): Promise<EmployeeClockSession | undefined> {
+    const [session] = await db.select().from(employeeClockSessions)
+      .where(eq(employeeClockSessions.id, sessionId))
+      .limit(1);
+    return session;
   }
 
   async getEmployeeByUserId(userId: number): Promise<BusinessEmployee | undefined> {

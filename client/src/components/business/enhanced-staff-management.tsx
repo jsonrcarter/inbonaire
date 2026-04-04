@@ -286,6 +286,13 @@ export function EnhancedStaffManagement() {
   const [selectedShiftEmployee, setSelectedShiftEmployee] = useState<number | null>(null);
   const [selectedShiftTemplate, setSelectedShiftTemplate] = useState<string>("");
 
+  // Time record correction state
+  const [showAdjustDialog, setShowAdjustDialog] = useState(false);
+  const [adjustingSession, setAdjustingSession] = useState<any>(null);
+  const [adjustClockIn, setAdjustClockIn] = useState("");
+  const [adjustClockOut, setAdjustClockOut] = useState("");
+  const [adjustNotes, setAdjustNotes] = useState("");
+
   // Payroll state
   const [payrollPeriod, setPayrollPeriod] = useState<"weekly" | "biweekly" | "custom">("biweekly");
   const [payrollStartDate, setPayrollStartDate] = useState(() => {
@@ -316,6 +323,11 @@ export function EnhancedStaffManagement() {
 
   const { data: apiSchedules = [] } = useQuery<Schedule[]>({
     queryKey: ["/api/business/staff/schedules"],
+  });
+
+  const { data: clockSessions = [], isLoading: sessionsLoading } = useQuery<any[]>({
+    queryKey: ["/api/business/staff/clock-sessions"],
+    enabled: activeTab === "clock",
   });
 
   const { data: timeOffRequests = [], isLoading: timeOffLoading } = useQuery<any[]>({
@@ -468,6 +480,24 @@ export function EnhancedStaffManagement() {
     },
     onError: () => {
       toast({ title: t('staff.failedToUpdateTimeOff', 'Failed to update time-off request'), variant: "destructive" });
+    },
+  });
+
+  const adjustSessionMutation = useMutation({
+    mutationFn: async ({ sessionId, data }: { sessionId: number; data: { clockInTime?: string; clockOutTime?: string | null; notes?: string } }) => {
+      const res = await apiRequest("PATCH", `/api/business/staff/clock-sessions/${sessionId}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/clock-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/time-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/payroll-summary"] });
+      setShowAdjustDialog(false);
+      setAdjustingSession(null);
+      toast({ title: t('staff.sessionAdjusted', 'Clock session adjusted successfully') });
+    },
+    onError: () => {
+      toast({ title: t('staff.failedToAdjust', 'Failed to adjust clock session'), variant: "destructive" });
     },
   });
 
@@ -1222,6 +1252,72 @@ export function EnhancedStaffManagement() {
               </ScrollArea>
             </CardContent>
           </Card>
+
+          {/* Past Clock Sessions - Manager Corrections */}
+          {isEditMode && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Undo2 className="h-5 w-5" />
+                  {t('staff.timeRecordCorrections', 'Time Record Corrections')}
+                </CardTitle>
+                <CardDescription>{t('staff.adjustPastSessions', 'Adjust past clock-in/out times for employees')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {sessionsLoading ? (
+                  <p className="text-muted-foreground text-center py-4">{t('common.loading', 'Loading...')}</p>
+                ) : clockSessions.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-4">{t('staff.noClockSessions', 'No clock sessions found')}</p>
+                ) : (
+                  <ScrollArea className="h-[300px]">
+                    <div className="space-y-2">
+                      {clockSessions.slice(0, 50).map((session: any) => (
+                        <div key={session.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/30 transition-colors">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-sm">{session.employeeName}</span>
+                              <Badge variant="outline" className="text-xs">{session.position}</Badge>
+                              {session.isActive && <Badge className="bg-green-100 text-green-700 text-xs">Active</Badge>}
+                            </div>
+                            <div className="flex gap-4 mt-1 text-xs text-muted-foreground">
+                              <span>{t('staff.in', 'In')}: {format(new Date(session.clockInTime), "MMM d, h:mm a")}</span>
+                              {session.clockOutTime && (
+                                <span>{t('staff.out', 'Out')}: {format(new Date(session.clockOutTime), "MMM d, h:mm a")}</span>
+                              )}
+                              {session.totalMinutes != null && (
+                                <span className="font-medium">{Math.floor(session.totalMinutes / 60)}h {session.totalMinutes % 60}m</span>
+                              )}
+                            </div>
+                            {session.notes && (
+                              <p className="text-xs text-muted-foreground mt-1 italic">{session.notes}</p>
+                            )}
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setAdjustingSession(session);
+                              const toLocalDatetime = (d: Date) => {
+                                const offset = d.getTimezoneOffset();
+                                const local = new Date(d.getTime() - offset * 60000);
+                                return local.toISOString().slice(0, 16);
+                              };
+                              setAdjustClockIn(toLocalDatetime(new Date(session.clockInTime)));
+                              setAdjustClockOut(session.clockOutTime ? toLocalDatetime(new Date(session.clockOutTime)) : "");
+                              setAdjustNotes("");
+                              setShowAdjustDialog(true);
+                            }}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* Tips Tab */}
@@ -1829,6 +1925,71 @@ export function EnhancedStaffManagement() {
               }
             }} disabled={!selectedShiftEmployee || !selectedShiftTemplate}>
               {t('staff.addShiftBtn', 'Add Shift')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Adjust Clock Session Dialog */}
+      <Dialog open={showAdjustDialog} onOpenChange={(open) => { if (!open) { setShowAdjustDialog(false); setAdjustingSession(null); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5" />
+              {t('staff.adjustClockSession', 'Adjust Clock Session')}
+            </DialogTitle>
+            <DialogDescription>
+              {adjustingSession && `${adjustingSession.employeeName} — ${adjustingSession.position}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>{t('staff.clockInTime', 'Clock In Time')}</Label>
+              <Input
+                type="datetime-local"
+                value={adjustClockIn}
+                onChange={(e) => setAdjustClockIn(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>{t('staff.clockOutTime', 'Clock Out Time')}</Label>
+              <Input
+                type="datetime-local"
+                value={adjustClockOut}
+                onChange={(e) => setAdjustClockOut(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t('staff.leaveEmptyIfStillActive', 'Leave empty if employee is still clocked in')}</p>
+            </div>
+            <div className="space-y-2">
+              <Label>{t('staff.correctionReason', 'Reason for Correction')}</Label>
+              <Input
+                placeholder={t('staff.correctionReasonPlaceholder', 'e.g., Forgot to clock out')}
+                value={adjustNotes}
+                onChange={(e) => setAdjustNotes(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAdjustDialog(false); setAdjustingSession(null); }}>
+              {t('staff.cancel', 'Cancel')}
+            </Button>
+            <Button
+              onClick={() => {
+                if (!adjustingSession) return;
+                const data: any = {};
+                if (adjustClockIn) data.clockInTime = new Date(adjustClockIn).toISOString();
+                if (adjustClockOut) data.clockOutTime = new Date(adjustClockOut).toISOString();
+                else if (!adjustClockOut && adjustingSession.clockOutTime) data.clockOutTime = null;
+                if (adjustNotes) data.notes = adjustNotes;
+                if (data.clockInTime && data.clockOutTime && new Date(data.clockOutTime) <= new Date(data.clockInTime)) {
+                  toast({ title: "Invalid times", description: "Clock-out must be after clock-in", variant: "destructive" });
+                  return;
+                }
+                adjustSessionMutation.mutate({ sessionId: adjustingSession.id, data });
+              }}
+              disabled={adjustSessionMutation.isPending}
+            >
+              {adjustSessionMutation.isPending ? t('staff.saving', 'Saving...') : t('staff.saveAdjustment', 'Save Adjustment')}
             </Button>
           </DialogFooter>
         </DialogContent>

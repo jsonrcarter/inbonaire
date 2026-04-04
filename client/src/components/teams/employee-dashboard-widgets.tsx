@@ -54,6 +54,8 @@ interface PerformanceMetrics {
   attendance: number;
   weeklyTarget: number;
   weeklyActual: number;
+  totalShifts: number;
+  totalHours: number;
 }
 
 const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -277,7 +279,9 @@ const defaultPerformance: PerformanceMetrics = {
   customerRating: 0,
   attendance: 0,
   weeklyTarget: 0,
-  weeklyActual: 0
+  weeklyActual: 0,
+  totalShifts: 0,
+  totalHours: 0
 };
 
 export function EmployeePerformanceWidget() {
@@ -316,18 +320,15 @@ export function EmployeePerformanceWidget() {
         <div className="grid grid-cols-2 gap-3">
           <div className="p-3 bg-muted/50 rounded-lg text-center">
             <p className="text-2xl font-bold">{metrics.ordersProcessed}</p>
-            <p className="text-xs text-muted-foreground">Orders</p>
+            <p className="text-xs text-muted-foreground">Orders This Week</p>
           </div>
           <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.avgOrderTime}m</p>
-            <p className="text-xs text-muted-foreground">Avg Time</p>
+            <p className="text-2xl font-bold">{metrics.totalShifts}</p>
+            <p className="text-xs text-muted-foreground">Total Shifts</p>
           </div>
           <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <div className="flex items-center justify-center gap-1">
-              <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-              <span className="text-2xl font-bold">{metrics.customerRating.toFixed(1)}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">Rating</p>
+            <p className="text-2xl font-bold">{metrics.totalHours}h</p>
+            <p className="text-xs text-muted-foreground">Total Hours</p>
           </div>
           <div className="p-3 bg-muted/50 rounded-lg text-center">
             <p className="text-2xl font-bold">{metrics.attendance}%</p>
@@ -336,11 +337,11 @@ export function EmployeePerformanceWidget() {
         </div>
 
         {/* Achievement Badge */}
-        {metrics.customerRating >= 4.5 && (
+        {metrics.attendance >= 90 && metrics.totalShifts > 0 && (
           <div className="flex items-center gap-2 p-2 bg-yellow-50 dark:bg-yellow-950/20 rounded-lg border border-yellow-200">
             <Award className="h-5 w-5 text-yellow-600" />
             <div>
-              <p className="text-sm font-medium">Top Performer!</p>
+              <p className="text-sm font-medium">Great Attendance!</p>
               <p className="text-xs text-muted-foreground">Keep up the great work</p>
             </div>
           </div>
