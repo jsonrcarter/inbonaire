@@ -90,6 +90,8 @@ import {
   Activity,
   Copy,
   Sparkles,
+  Share2,
+  Check,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -218,8 +220,15 @@ function GiftCardWallet() {
   const [selectedDenomination, setSelectedDenomination] = React.useState<number>(25);
   const [selectedBusinessId, setSelectedBusinessId] = React.useState<number | null>(null);
   const [gcMessage, setGcMessage] = React.useState('');
-  const [gcRecipientId, setGcRecipientId] = React.useState('');
   const [isPurchasing, setIsPurchasing] = React.useState(false);
+
+  const [recipientSearch, setRecipientSearch] = React.useState('');
+  const [selectedRecipient, setSelectedRecipient] = React.useState<{ id: number; displayName: string; username: string; profilePicture?: string } | null>(null);
+  const [showRecipientResults, setShowRecipientResults] = React.useState(false);
+  const recipientSearchRef = React.useRef<HTMLDivElement>(null);
+
+  const [purchasedCard, setPurchasedCard] = React.useState<{ code: string; denomination: number; businessName: string; recipientName?: string } | null>(null);
+  const [codeCopied, setCodeCopied] = React.useState(false);
 
   const { data: myGiftCards = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/gift-cards/my'],
@@ -230,9 +239,40 @@ function GiftCardWallet() {
     enabled: showPurchaseDialog,
   });
 
+  const debouncedRecipientSearch = React.useMemo(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    return (val: string) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setRecipientSearch(val), 300);
+    };
+  }, []);
+
+  const [recipientInput, setRecipientInput] = React.useState('');
+
+  const { data: recipientResults = [] } = useQuery<any[]>({
+    queryKey: ['/api/users/search', recipientSearch],
+    queryFn: async () => {
+      if (!recipientSearch || recipientSearch.length < 2) return [];
+      const res = await fetch(`/api/users/search?q=${encodeURIComponent(recipientSearch)}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: recipientSearch.length >= 2 && !selectedRecipient,
+  });
+
+  React.useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (recipientSearchRef.current && !recipientSearchRef.current.contains(e.target as Node)) {
+        setShowRecipientResults(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handlePurchase = async () => {
     if (!selectedBusinessId) {
-      toast({ title: "Select a business", variant: "destructive" });
+      toast({ title: t('profile.gc.selectBusiness', 'Select a business'), variant: "destructive" });
       return;
     }
     setIsPurchasing(true);
@@ -240,34 +280,58 @@ function GiftCardWallet() {
       const res = await apiRequest('POST', '/api/gift-cards/purchase', {
         businessId: selectedBusinessId,
         denomination: selectedDenomination,
-        recipientUserId: gcRecipientId ? parseInt(gcRecipientId) : null,
+        recipientUserId: selectedRecipient?.id || null,
         giftMessage: gcMessage || null,
         paymentMethod: 'wallet',
       });
       const result = await res.json();
       if (result.success) {
-        toast({ title: "Gift card purchased!", description: `Code: ${result.giftCard.code}` });
+        const business = allBusinesses.find((b: any) => b.id === selectedBusinessId);
+        setPurchasedCard({
+          code: result.giftCard.code,
+          denomination: selectedDenomination,
+          businessName: business?.name || 'Business',
+          recipientName: selectedRecipient?.displayName || selectedRecipient?.username,
+        });
         queryClient.invalidateQueries({ queryKey: ['/api/gift-cards/my'] });
         queryClient.invalidateQueries({ queryKey: ['/api/user'] });
         setShowPurchaseDialog(false);
         setGcMessage('');
-        setGcRecipientId('');
+        setSelectedRecipient(null);
+        setRecipientInput('');
+        setRecipientSearch('');
       }
     } catch (error: any) {
-      toast({ title: "Purchase failed", description: error.message || "Could not purchase gift card", variant: "destructive" });
+      toast({ title: t('profile.gc.purchaseFailed', 'Purchase failed'), description: error.message || t('profile.gc.couldNotPurchase', 'Could not purchase gift card'), variant: "destructive" });
     } finally {
       setIsPurchasing(false);
     }
   };
 
+  const handleCopyCode = (code: string) => {
+    navigator.clipboard.writeText(code);
+    setCodeCopied(true);
+    toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.codeCopied', 'Gift card code copied to clipboard') });
+    setTimeout(() => setCodeCopied(false), 2000);
+  };
+
+  const handleShareCode = (code: string, businessName: string, denomination: number) => {
+    const shareText = `Here's a $${denomination} gift card for ${businessName}! Code: ${code}`;
+    if (navigator.share) {
+      navigator.share({ title: 'Gift Card', text: shareText }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(shareText);
+      toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.shareTextCopied', 'Share text copied to clipboard') });
+    }
+  };
+
   const getStatusBadge = (card: any) => {
     const balance = parseFloat(card.balance);
-    const denomination = parseFloat(card.denomination);
-    if (card.status === 'FULLY_REDEEMED') return <Badge variant="secondary">Fully Redeemed</Badge>;
-    if (card.status === 'EXPIRED') return <Badge variant="destructive">Expired</Badge>;
-    if (card.status === 'CANCELLED') return <Badge variant="destructive">Cancelled</Badge>;
-    if (card.status === 'PARTIALLY_REDEEMED') return <Badge className="bg-amber-500">Partial — ${balance.toFixed(2)} left</Badge>;
-    return <Badge className="bg-green-500">Active — ${balance.toFixed(2)}</Badge>;
+    if (card.status === 'FULLY_REDEEMED') return <Badge variant="secondary">{t('profile.gc.fullyRedeemed', 'Fully Redeemed')}</Badge>;
+    if (card.status === 'EXPIRED') return <Badge variant="destructive">{t('profile.gc.expired', 'Expired')}</Badge>;
+    if (card.status === 'CANCELLED') return <Badge variant="destructive">{t('profile.gc.cancelled', 'Cancelled')}</Badge>;
+    if (card.status === 'PARTIALLY_REDEEMED') return <Badge className="bg-amber-500">{t('profile.gc.partial', 'Partial')} — ${balance.toFixed(2)} {t('profile.gc.left', 'left')}</Badge>;
+    return <Badge className="bg-green-500">{t('profile.gc.active', 'Active')} — ${balance.toFixed(2)}</Badge>;
   };
 
   const activeCards = myGiftCards.filter((c: any) => c.status === 'ACTIVE' || c.status === 'PARTIALLY_REDEEMED');
@@ -287,7 +351,7 @@ function GiftCardWallet() {
             </div>
             <Button onClick={() => setShowPurchaseDialog(true)} size="sm">
               <Plus className="h-4 w-4 mr-1" />
-              Buy Gift Card
+              {t('profile.gc.buyGiftCard', 'Buy Gift Card')}
             </Button>
           </div>
         </CardHeader>
@@ -299,8 +363,8 @@ function GiftCardWallet() {
           ) : myGiftCards.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Gift className="h-12 w-12 mx-auto mb-3 opacity-20" />
-              <p>No gift cards yet</p>
-              <p className="text-sm">Purchase a gift card to get started!</p>
+              <p>{t('profile.gc.noCards', 'No gift cards yet')}</p>
+              <p className="text-sm">{t('profile.gc.getStarted', 'Purchase a gift card to get started!')}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -315,11 +379,11 @@ function GiftCardWallet() {
                       <p className="text-sm text-muted-foreground">{card.businessName || 'Business'}</p>
                       <div className="flex items-center gap-2 mt-1">
                         <code className="text-xs bg-muted px-2 py-1 rounded font-mono">{card.code}</code>
-                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => {
-                          navigator.clipboard.writeText(card.code);
-                          toast({ title: "Copied!", description: "Gift card code copied to clipboard" });
-                        }}>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => handleCopyCode(card.code)}>
                           <Copy className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => handleShareCode(card.code, card.businessName, parseFloat(card.denomination))}>
+                          <Share2 className="h-3 w-3" />
                         </Button>
                       </div>
                       {card.giftMessage && (
@@ -327,11 +391,11 @@ function GiftCardWallet() {
                       )}
                     </div>
                     <div className="text-right text-xs text-muted-foreground">
-                      <p>Value: ${parseFloat(card.denomination).toFixed(2)}</p>
+                      <p>{t('profile.gc.value', 'Value')}: ${parseFloat(card.denomination).toFixed(2)}</p>
                       {card.expiresAt && (
-                        <p>Expires: {format(new Date(card.expiresAt), 'MMM dd, yyyy')}</p>
+                        <p>{t('profile.gc.expires', 'Expires')}: {format(new Date(card.expiresAt), 'MMM dd, yyyy')}</p>
                       )}
-                      <p className="mt-1">{card.isPurchaser ? 'Purchased' : 'Received'}</p>
+                      <p className="mt-1">{card.isPurchaser ? t('profile.gc.purchased', 'Purchased') : t('profile.gc.received', 'Received')}</p>
                     </div>
                   </div>
                   <div className="mt-2">
@@ -344,7 +408,7 @@ function GiftCardWallet() {
                   <CollapsibleTrigger asChild>
                     <Button variant="ghost" size="sm" className="w-full">
                       <ChevronDown className="h-4 w-4 mr-1" />
-                      {inactiveCards.length} used/expired cards
+                      {inactiveCards.length} {t('profile.gc.usedExpired', 'used/expired cards')}
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-2 mt-2">
@@ -358,7 +422,7 @@ function GiftCardWallet() {
                           <div className="text-right">
                             {getStatusBadge(card)}
                             <p className="text-xs text-muted-foreground mt-1">
-                              ${parseFloat(card.denomination).toFixed(2)} value
+                              ${parseFloat(card.denomination).toFixed(2)} {t('profile.gc.value', 'value')}
                             </p>
                           </div>
                         </div>
@@ -372,21 +436,29 @@ function GiftCardWallet() {
         </CardContent>
       </Card>
 
-      <Dialog open={showPurchaseDialog} onOpenChange={setShowPurchaseDialog}>
+      <Dialog open={showPurchaseDialog} onOpenChange={(open) => {
+        setShowPurchaseDialog(open);
+        if (!open) {
+          setSelectedRecipient(null);
+          setRecipientInput('');
+          setRecipientSearch('');
+          setShowRecipientResults(false);
+        }
+      }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Gift className="h-5 w-5 text-purple-500" />
-              Purchase Gift Card
+              {t('profile.gc.purchaseTitle', 'Purchase Gift Card')}
             </DialogTitle>
-            <DialogDescription>Buy a gift card for yourself or someone else</DialogDescription>
+            <DialogDescription>{t('profile.gc.purchaseDesc', 'Buy a gift card for yourself or someone else')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label className="text-sm font-medium">Select Business</Label>
+              <Label className="text-sm font-medium">{t('profile.gc.selectBusiness', 'Select Business')}</Label>
               <Select value={selectedBusinessId?.toString() || ''} onValueChange={(v) => setSelectedBusinessId(parseInt(v))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Choose a business" />
+                  <SelectValue placeholder={t('profile.gc.chooseBusiness', 'Choose a business')} />
                 </SelectTrigger>
                 <SelectContent>
                   {allBusinesses.map((b: any) => (
@@ -396,7 +468,7 @@ function GiftCardWallet() {
               </Select>
             </div>
             <div>
-              <Label className="text-sm font-medium">Denomination</Label>
+              <Label className="text-sm font-medium">{t('profile.gc.denomination', 'Denomination')}</Label>
               <div className="grid grid-cols-4 gap-2 mt-1">
                 {[10, 25, 50, 100].map((d) => (
                   <Button
@@ -410,24 +482,158 @@ function GiftCardWallet() {
                 ))}
               </div>
             </div>
+
+            <div ref={recipientSearchRef}>
+              <Label className="text-sm font-medium">{t('profile.gc.recipient', 'Recipient')} ({t('common.optional', 'optional')})</Label>
+              {selectedRecipient ? (
+                <div className="flex items-center gap-3 mt-1 p-3 border rounded-lg bg-green-50 dark:bg-green-950/30">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={selectedRecipient.profilePicture} />
+                    <AvatarFallback>{(selectedRecipient.displayName || selectedRecipient.username)?.[0]?.toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{selectedRecipient.displayName || selectedRecipient.username}</p>
+                    <p className="text-xs text-muted-foreground">@{selectedRecipient.username}</p>
+                  </div>
+                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => {
+                    setSelectedRecipient(null);
+                    setRecipientInput('');
+                    setRecipientSearch('');
+                  }}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="relative mt-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder={t('profile.gc.searchRecipient', 'Search by name or profile number...')}
+                      value={recipientInput}
+                      onChange={(e) => {
+                        setRecipientInput(e.target.value);
+                        debouncedRecipientSearch(e.target.value);
+                        setShowRecipientResults(true);
+                      }}
+                      onFocus={() => setShowRecipientResults(true)}
+                      className="pl-9"
+                    />
+                  </div>
+                  {showRecipientResults && recipientInput.length >= 2 && (
+                    <div className="absolute z-50 w-full mt-1 bg-background border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      {recipientResults.length === 0 ? (
+                        <div className="p-3 text-sm text-muted-foreground text-center">
+                          {t('profile.gc.noUsersFound', 'No users found')}
+                        </div>
+                      ) : (
+                        recipientResults.map((u: any) => (
+                          <button
+                            key={u.id}
+                            className="w-full flex items-center gap-3 px-3 py-2 hover:bg-muted transition-colors text-left"
+                            onClick={() => {
+                              setSelectedRecipient({
+                                id: u.id,
+                                displayName: u.displayName || u.fullName,
+                                username: u.username,
+                                profilePicture: u.profilePicture,
+                              });
+                              setShowRecipientResults(false);
+                              setRecipientInput('');
+                              setRecipientSearch('');
+                            }}
+                          >
+                            <Avatar className="h-7 w-7">
+                              <AvatarImage src={u.profilePicture} />
+                              <AvatarFallback className="text-xs">{(u.displayName || u.username)?.[0]?.toUpperCase()}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">{u.displayName || u.fullName || u.username}</p>
+                              <p className="text-xs text-muted-foreground">@{u.username} · #{u.id}</p>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground mt-1">
+                {t('profile.gc.recipientHint', 'Leave empty to keep the gift card for yourself or share the code later')}
+              </p>
+            </div>
+
             <div>
-              <Label className="text-sm font-medium">Gift Message (optional)</Label>
+              <Label className="text-sm font-medium">{t('profile.gc.giftMessage', 'Gift Message')} ({t('common.optional', 'optional')})</Label>
               <Input
-                placeholder="Add a personal message..."
+                placeholder={t('profile.gc.messagePlaceholder', 'Add a personal message...')}
                 value={gcMessage}
                 onChange={(e) => setGcMessage(e.target.value)}
               />
             </div>
             <Button onClick={handlePurchase} disabled={isPurchasing || !selectedBusinessId} className="w-full">
               {isPurchasing ? (
-                <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processing...</>
+                <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('profile.gc.processing', 'Processing...')}</>
               ) : (
-                <>Purchase ${selectedDenomination} Gift Card</>
+                <>{t('profile.gc.purchaseBtn', `Purchase $${selectedDenomination} Gift Card`)}</>
               )}
             </Button>
             <p className="text-xs text-muted-foreground text-center">
-              Payment will be deducted from your inWallet balance
+              {t('profile.gc.walletDeduction', 'Payment will be deducted from your inWallet balance')}
             </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!purchasedCard} onOpenChange={(open) => { if (!open) { setPurchasedCard(null); setCodeCopied(false); } }}>
+        <DialogContent className="max-w-sm">
+          <div className="text-center space-y-4 py-2">
+            <div className="mx-auto w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+              <Check className="h-8 w-8 text-green-600" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold">{t('profile.gc.purchaseSuccess', 'Gift Card Purchased!')}</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                ${purchasedCard?.denomination} {t('profile.gc.forBusiness', 'for')} {purchasedCard?.businessName}
+                {purchasedCard?.recipientName && (
+                  <> — {t('profile.gc.sentTo', 'sent to')} {purchasedCard.recipientName}</>
+                )}
+              </p>
+            </div>
+
+            <div className="bg-muted/50 rounded-lg p-4 space-y-3">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('profile.gc.yourCode', 'Your Gift Card Code')}</Label>
+              <p className="text-2xl font-mono font-bold tracking-widest">{purchasedCard?.code}</p>
+              <div className="flex items-center justify-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => purchasedCard && handleCopyCode(purchasedCard.code)}
+                  className="gap-1"
+                >
+                  {codeCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {codeCopied ? t('profile.gc.copied', 'Copied!') : t('profile.gc.copyCode', 'Copy Code')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => purchasedCard && handleShareCode(purchasedCard.code, purchasedCard.businessName, purchasedCard.denomination)}
+                  className="gap-1"
+                >
+                  <Share2 className="h-3 w-3" />
+                  {t('profile.gc.share', 'Share')}
+                </Button>
+              </div>
+            </div>
+
+            {!purchasedCard?.recipientName && (
+              <p className="text-xs text-muted-foreground">
+                {t('profile.gc.shareHint', 'Share this code with the recipient so they can redeem it at checkout')}
+              </p>
+            )}
+
+            <Button onClick={() => { setPurchasedCard(null); setCodeCopied(false); }} className="w-full">
+              {t('common.done', 'Done')}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
