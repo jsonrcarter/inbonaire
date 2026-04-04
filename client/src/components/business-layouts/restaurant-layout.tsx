@@ -67,7 +67,7 @@ import { FullscreenGalleryPopup } from "@/components/fullscreen-gallery-popup";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { GoogleMapsButton } from "@/components/google-maps-button";
 import { ProductShareButton } from "@/components/product-share-button";
-import { MenuItemUploadForm } from "@/components/business/menu-item-upload-form";
+import { MenuItemForm, type MenuItemEditData } from "@/components/business/menu-item-form";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { Trash2, Eye, EyeOff, Palmtree } from "lucide-react";
@@ -79,19 +79,36 @@ interface MenuItem {
   price: string;
   image: string;
   category: string;
+  categoryId?: number;
   dietary?: string[];
   popular?: boolean;
   isPopular?: boolean;
   isSeasonal?: boolean;
   isSpecial?: boolean;
+  isAvailable?: boolean;
+  budgetEligible?: boolean;
+  itemType?: string;
+  preparationTime?: number;
+  calories?: number;
+  spiceLevel?: string;
+  allergens?: string[];
+  ingredients?: string;
   sizeKidsAvailable?: boolean;
   sizeSmallAvailable?: boolean;
   sizeLargeAvailable?: boolean;
   sizeKidsPrice?: string;
   sizeSmallPrice?: string;
   sizeLargePrice?: string;
+  priceKids?: string;
+  priceSmall?: string;
+  priceLarge?: string;
+  displayPriceOption?: string;
   availableQuantity?: number | null;
-  quantityMode?: 'manual' | 'neutral' | 'MANUAL' | 'NEUTRAL';
+  quantityMode?: 'manual' | 'neutral' | 'MANUAL' | 'NEUTRAL' | 'INFINITE';
+  imageUrl?: string;
+  dietaryTags?: string[];
+  prepStation?: string;
+  prepTimeMinutes?: number;
 }
 
 interface CartItem {
@@ -431,7 +448,7 @@ export function RestaurantLayout({
   const [popupQuantity, setPopupQuantity] = useState(1);
   const [specialRequests, setSpecialRequests] = useState<string>("");
 
-  const [editingMenuItem, setEditingMenuItem] = useState<any | null>(null);
+  const [editingMenuItem, setEditingMenuItem] = useState<MenuItemEditData | null>(null);
   const [showEditMenuItemDialog, setShowEditMenuItemDialog] = useState(false);
   const [deletingMenuItemId, setDeletingMenuItemId] = useState<number | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -491,7 +508,7 @@ export function RestaurantLayout({
     },
     enabled: !!selectedMenuItem?.id && showMenuItemDetails
   });
-  
+
   const handlePasswordVerified = () => {
     setShowPasswordVerification(false);
   };
@@ -684,6 +701,11 @@ export function RestaurantLayout({
 
   const ownerVerified = isOwner || Boolean(user && user.id === business.id);
 
+  const { data: restaurantCategories = [] } = useQuery<{ id: number; name: string }[]>({
+    queryKey: ['/api/business/menu-categories'],
+    enabled: ownerVerified,
+  });
+
   const openItemDetails = (item: MenuItem) => {
     setSelectedMenuItem(item);
     setShowMenuItemDetails(true);
@@ -768,25 +790,25 @@ export function RestaurantLayout({
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-border" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-1">
               <Switch
-                checked={(item as any).isAvailable !== false}
+                checked={item.isAvailable !== false}
                 onCheckedChange={(checked) => toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked })}
               />
               <span className="text-[10px] text-muted-foreground">
-                {(item as any).isAvailable !== false ? "On" : "Off"}
+                {item.isAvailable !== false ? "On" : "Off"}
               </span>
             </div>
             <div className="flex items-center gap-1">
               <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => {
                 setEditingMenuItem({
                   id: item.id, name: item.name, description: item.description,
-                  price: Number(item.price), categoryId: (item as any).categoryId, imageUrl: item.image,
-                  isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
+                  price: Number(item.price), categoryId: item.categoryId, imageUrl: item.image,
+                  isAvailable: item.isAvailable ?? true, dietaryTags: item.dietary || [],
                   isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
                   sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
-                  sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: (item as any).budgetEligible,
-                  itemType: (item as any).itemType, preparationTime: (item as any).preparationTime,
-                  calories: (item as any).calories, spiceLevel: (item as any).spiceLevel,
-                  allergens: (item as any).allergens, ingredients: (item as any).ingredients,
+                  sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: item.budgetEligible,
+                  itemType: item.itemType, preparationTime: item.preparationTime,
+                  calories: item.calories, spiceLevel: item.spiceLevel,
+                  allergens: item.allergens, ingredients: item.ingredients,
                 });
                 setShowEditMenuItemDialog(true);
               }}>
@@ -1540,27 +1562,27 @@ export function RestaurantLayout({
                               <div className="flex items-center justify-between mt-3 pt-3 border-t border-border" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex items-center gap-2">
                                   <Switch
-                                    checked={(item as any).isAvailable !== false}
+                                    checked={item.isAvailable !== false}
                                     onCheckedChange={(checked) => {
                                       toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked });
                                     }}
                                   />
                                   <span className="text-xs text-muted-foreground">
-                                    {(item as any).isAvailable !== false ? "Available" : "Unavailable"}
+                                    {item.isAvailable !== false ? "Available" : "Unavailable"}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <Button size="sm" variant="outline" onClick={() => {
                                     setEditingMenuItem({
                                       id: item.id, name: item.name, description: item.description,
-                                      price: Number(item.price), categoryId: (item as any).categoryId, imageUrl: item.image,
-                                      isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
+                                      price: Number(item.price), categoryId: item.categoryId, imageUrl: item.image,
+                                      isAvailable: item.isAvailable ?? true, dietaryTags: item.dietary || [],
                                       isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
                                       sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
-                                      sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: (item as any).budgetEligible,
-                                      itemType: (item as any).itemType, preparationTime: (item as any).preparationTime,
-                                      calories: (item as any).calories, spiceLevel: (item as any).spiceLevel,
-                                      allergens: (item as any).allergens, ingredients: (item as any).ingredients,
+                                      sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: item.budgetEligible,
+                                      itemType: item.itemType, preparationTime: item.preparationTime,
+                                      calories: item.calories, spiceLevel: item.spiceLevel,
+                                      allergens: item.allergens, ingredients: item.ingredients,
                                     });
                                     setShowEditMenuItemDialog(true);
                                   }}>
@@ -1752,13 +1774,13 @@ export function RestaurantLayout({
                             <div className="flex items-center justify-between mt-3 pt-3 border-t border-border" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center gap-2">
                                 <Switch
-                                  checked={(item as any).isAvailable !== false}
+                                  checked={item.isAvailable !== false}
                                   onCheckedChange={(checked) => {
                                     toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked });
                                   }}
                                 />
                                 <span className="text-xs text-muted-foreground">
-                                  {(item as any).isAvailable !== false ? "Available" : "Unavailable"}
+                                  {item.isAvailable !== false ? "Available" : "Unavailable"}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2">
@@ -1771,22 +1793,22 @@ export function RestaurantLayout({
                                       name: item.name,
                                       description: item.description,
                                       price: Number(item.price),
-                                      categoryId: (item as any).categoryId,
+                                      categoryId: item.categoryId,
                                       imageUrl: item.image,
-                                      isAvailable: (item as any).isAvailable ?? true,
+                                      isAvailable: item.isAvailable ?? true,
                                       dietaryTags: item.dietary || [],
                                       isSeasonal: item.isSeasonal,
                                       isSpecial: item.isSpecial,
                                       sizeKidsAvailable: item.sizeKidsAvailable,
                                       sizeSmallAvailable: item.sizeSmallAvailable,
                                       sizeLargeAvailable: item.sizeLargeAvailable,
-                                      budgetEligible: (item as any).budgetEligible,
-                                      itemType: (item as any).itemType,
-                                      preparationTime: (item as any).preparationTime,
-                                      calories: (item as any).calories,
-                                      spiceLevel: (item as any).spiceLevel,
-                                      allergens: (item as any).allergens,
-                                      ingredients: (item as any).ingredients,
+                                      budgetEligible: item.budgetEligible,
+                                      itemType: item.itemType,
+                                      preparationTime: item.preparationTime,
+                                      calories: item.calories,
+                                      spiceLevel: item.spiceLevel,
+                                      allergens: item.allergens,
+                                      ingredients: item.ingredients,
                                     });
                                     setShowEditMenuItemDialog(true);
                                   }}
@@ -1875,14 +1897,20 @@ export function RestaurantLayout({
             <DialogHeader>
               <DialogTitle>{editingMenuItem ? t('businessProfile.editMenuItem', 'Edit Menu Item') : t('businessProfile.addMenuItem', 'Add Menu Item')}</DialogTitle>
             </DialogHeader>
-            <MenuItemUploadForm
+            <MenuItemForm
               key={editingMenuItem ? `edit-${editingMenuItem.id}` : 'add-new'}
               businessId={business.id}
               editItem={editingMenuItem}
+              categories={restaurantCategories}
               onSuccess={() => {
                 setShowEditMenuItemDialog(false);
                 setEditingMenuItem(null);
               }}
+              onCancel={() => {
+                setShowEditMenuItemDialog(false);
+                setEditingMenuItem(null);
+              }}
+              showInventoryLink={false}
             />
           </DialogContent>
         </Dialog>
