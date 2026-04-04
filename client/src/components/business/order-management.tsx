@@ -41,6 +41,7 @@ import {
   Truck,
   Navigation,
   PackageCheck,
+  AlertTriangle,
   type LucideIcon
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -75,6 +76,8 @@ interface Order {
   customerEmail?: string;
   customerAccountNumber?: string;
   items?: OrderItem[];
+  refundAmount?: string | number;
+  manualPayoutRequired?: boolean;
 }
 
 interface OrderManagementProps {
@@ -147,12 +150,13 @@ interface Employee {
 }
 
 const STATUS_FLOW = {
-  PENDING: ['CONFIRMED', 'CANCELLED'],
+  PENDING: ['CONFIRMED', 'CANCELLED', 'REJECTED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
   PREPARING: ['READY', 'CANCELLED'],
-  READY: ['COMPLETED', 'PREPARING', 'CANCELLED'],
+  READY: ['COMPLETED', 'CANCELLED'],
   COMPLETED: [],
-  CANCELLED: []
+  CANCELLED: [],
+  REJECTED: []
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -161,7 +165,8 @@ const STATUS_COLORS: Record<string, string> = {
   PREPARING: 'bg-orange-500',
   READY: 'bg-green-500',
   COMPLETED: 'bg-gray-500',
-  CANCELLED: 'bg-red-500'
+  CANCELLED: 'bg-red-500',
+  REJECTED: 'bg-red-700'
 };
 
 const STATUS_ICONS: Record<string, LucideIcon> = {
@@ -169,8 +174,9 @@ const STATUS_ICONS: Record<string, LucideIcon> = {
   CONFIRMED: CheckCircle,
   PREPARING: ChefHat,
   READY: Package,
-  COMPLETED: CheckCircle, // Completed order icon (pickup-only, no delivery)
-  CANCELLED: XCircle
+  COMPLETED: CheckCircle,
+  CANCELLED: XCircle,
+  REJECTED: XCircle
 };
 
 export function OrderManagement({ businessId, businessType }: OrderManagementProps) {
@@ -378,7 +384,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   );
   
   const completedOrders = orders.filter(order => 
-    ['COMPLETED', 'CANCELLED'].includes(order.status)
+    ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(order.status)
   );
 
   const filteredOrders = (activeTab === "active" ? activeOrders : completedOrders)
@@ -548,19 +554,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                             </Button>
                           )}
 
-                          {order.status === 'READY' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleStatusChange(order.id, 'PREPARING')}
-                              disabled={updateStatusMutation.isPending}
-                            >
-                              <ChefHat className="h-3 w-3 mr-1" />
-                              {t("business.orders.actions.revertToPreparing", "Back to Preparing")}
-                            </Button>
-                          )}
-                          
-                          {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && (
+                          {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && order.status !== 'REJECTED' && (
                             <Button 
                               variant="destructive" 
                               size="sm"
@@ -980,6 +974,17 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                           <span className="text-muted-foreground text-sm">
                             {formatOrderTime(order.createdAt)}
                           </span>
+                          {order.manualPayoutRequired && (
+                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
+                              <AlertTriangle className="h-3 w-3 mr-1" />
+                              {t("business.orders.manualPayoutRequired", "Manual Payout Required")}
+                            </Badge>
+                          )}
+                          {order.refundAmount && parseFloat(String(order.refundAmount)) > 0 && (
+                            <Badge variant="outline" className="text-xs">
+                              {t("business.orders.refunded", "Refunded")}: {formatCurrency(order.refundAmount)}
+                            </Badge>
+                          )}
                         </div>
                         <Button 
                           variant="ghost" 
@@ -1050,6 +1055,28 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                     <span className="text-sm font-medium">{t("business.orders.orderDate")}:</span>
                     <span>{format(new Date(selectedOrder.createdAt), 'PPp')}</span>
                   </div>
+
+                  {selectedOrder.refundAmount && parseFloat(String(selectedOrder.refundAmount)) > 0 && (
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm font-medium">{t("business.orders.refundAmount", "Refund Amount")}:</span>
+                      <span>{formatCurrency(selectedOrder.refundAmount)}</span>
+                    </div>
+                  )}
+
+                  {selectedOrder.manualPayoutRequired && (
+                    <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-lg p-3 flex items-start gap-2">
+                      <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                          {t("business.orders.manualPayoutRequired", "Manual Payout Required")}
+                        </p>
+                        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                          {t("business.orders.manualPayoutDesc", "This order was paid via card/bank. The refund of {amount} must be processed manually outside the platform.").replace("{amount}", formatCurrency(selectedOrder.refundAmount || 0))}
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                 </div>
 

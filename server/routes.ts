@@ -18709,6 +18709,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Order not found' });
       }
 
+      const validTransitions: Record<string, string[]> = {
+        PENDING: ['CONFIRMED', 'CANCELLED', 'REJECTED'],
+        CONFIRMED: ['PREPARING', 'CANCELLED'],
+        PREPARING: ['READY', 'CANCELLED'],
+        READY: ['COMPLETED', 'CANCELLED'],
+        COMPLETED: [],
+        CANCELLED: [],
+        REJECTED: [],
+      };
+
+      const currentStatus = currentOrder.status || 'PENDING';
+      const allowedNext = validTransitions[currentStatus] || [];
+      if (!allowedNext.includes(status)) {
+        return res.status(400).json({
+          error: `Invalid status transition from ${currentStatus} to ${status}. Allowed transitions: ${allowedNext.join(', ') || 'none'}`
+        });
+      }
+
       const userId = req.user!.id;
       const userRole = req.user!.role;
       const isOrderOwner = currentOrder.userId === userId;
@@ -18731,8 +18749,82 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const previousStatus = currentOrder.status;
 
-      // Update order status in storage
-      const updatedOrder = await storage.updateOrder(orderId, { status });
+      // For cancellation/rejection of paid orders, handle status update + refund atomically
+      let updatedOrder: any;
+      const isCancellation = (status === 'CANCELLED' || status === 'REJECTED') && previousStatus !== 'CANCELLED' && previousStatus !== 'REJECTED';
+      const orderPaymentMethod = (currentOrder as any).paymentMethod;
+      const orderPaymentStatus = (currentOrder as any).paymentStatus;
+      const isPaidOrder = orderPaymentStatus === 'PAID';
+      const refundAmount = parseFloat(String(currentOrder.totalAmount || '0'));
+
+      if (isCancellation && isPaidOrder && refundAmount > 0) {
+        const normalizedPaymentMethod = (orderPaymentMethod || '').toLowerCase();
+        const isWalletPayment = normalizedPaymentMethod === 'inwallet' || normalizedPaymentMethod === 'wallet' || normalizedPaymentMethod === 'credits';
+
+        if (isWalletPayment) {
+          await db.transaction(async (tx) => {
+            await tx.update(newOrders)
+              .set({ status, paymentStatus: 'REFUNDED', refundAmount: refundAmount.toFixed(2), updatedAt: new Date() })
+              .where(eq(newOrders.id, orderId));
+
+            const [lockedUser] = await tx.select().from(users).where(eq(users.id, currentOrder.userId)).for('update');
+            if (!lockedUser) throw new Error('User not found for wallet refund');
+
+            const currentBalance = parseFloat(lockedUser.walletBalance || '0');
+            const newBalance = currentBalance + refundAmount;
+            const finalBalance = newBalance.toFixed(2);
+
+            await tx.update(users)
+              .set({ walletBalance: finalBalance })
+              .where(eq(users.id, currentOrder.userId));
+
+            await tx.insert(walletTransactions).values({
+              userId: currentOrder.userId,
+              type: 'CREDIT',
+              amount: refundAmount.toFixed(2),
+              balanceBefore: currentBalance.toFixed(2),
+              balanceAfter: finalBalance,
+              description: `Refund for cancelled order #${currentOrder.orderNumber || orderId}`,
+              createdAt: new Date()
+            });
+
+            const paymentRecord = await tx.select().from(payments).where(eq(payments.orderId, orderId)).then(r => r[0]);
+            if (paymentRecord) {
+              await tx.update(payments)
+                .set({ disputeStatus: 'APPROVED', disputeResolvedAt: new Date() })
+                .where(eq(payments.id, paymentRecord.id));
+            }
+          });
+
+          updatedOrder = await storage.getOrder(orderId);
+
+          sendRefundCompletionNotification(
+            currentOrder.userId,
+            currentOrder.orderNumber || `ORD-${orderId}`,
+            refundAmount.toFixed(2)
+          ).catch(err => logger.error('Failed to send refund push notification:', err));
+
+          logger.info(`Auto wallet refund of $${refundAmount.toFixed(2)} processed for order #${orderId}`);
+        } else {
+          await db.transaction(async (tx) => {
+            await tx.update(newOrders)
+              .set({
+                status,
+                paymentStatus: 'REFUNDED',
+                refundAmount: refundAmount.toFixed(2),
+                manualPayoutRequired: true,
+                updatedAt: new Date()
+              })
+              .where(eq(newOrders.id, orderId));
+          });
+
+          updatedOrder = await storage.getOrder(orderId);
+
+          logger.info(`Non-wallet refund of $${refundAmount.toFixed(2)} recorded for order #${orderId} — manual payout required`);
+        }
+      } else {
+        updatedOrder = await storage.updateOrder(orderId, { status });
+      }
 
       if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
         const orderItemsJson = (currentOrder as any).items;
