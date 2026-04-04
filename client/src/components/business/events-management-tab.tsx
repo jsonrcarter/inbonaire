@@ -65,6 +65,7 @@ import {
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { EVENT_CATEGORIES, getEventCategoryLabel } from "@shared/constants";
 
 interface EventsManagementTabProps {
   business: any;
@@ -100,16 +101,7 @@ interface TicketTier {
   _deleted?: boolean;
 }
 
-const EVENT_CATEGORIES = [
-  "Music",
-  "Food",
-  "Sport",
-  "Cultural",
-  "Wellness",
-  "Festival",
-  "Community",
-  "Other",
-];
+const EVENT_CATEGORY_NAMES = EVENT_CATEGORIES.map(c => c.name);
 
 const EVENT_STATUSES = ["active", "draft", "cancelled", "completed"];
 const CREATION_STATUSES = ["active", "draft"];
@@ -357,6 +349,10 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       toast({ title: "Title and start date are required", variant: "destructive" });
       return;
     }
+    if (formData.endDate && formData.startDate && new Date(formData.endDate) <= new Date(formData.startDate)) {
+      toast({ title: "End date must be after start date", variant: "destructive" });
+      return;
+    }
     if (editingEvent) {
       updateMutation.mutate({ id: editingEvent.id, data: buildPayload() });
     } else {
@@ -508,7 +504,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                       {event.category && (
                         <div className="flex items-center gap-2">
                           <Tag className="h-3.5 w-3.5 flex-shrink-0" />
-                          <span>{event.category}</span>
+                          <span>{getEventCategoryLabel(event.category)}</span>
                         </div>
                       )}
                       {event.price && parseFloat(event.price) > 0 && (
@@ -731,8 +727,8 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                   </SelectTrigger>
                   <SelectContent>
                     {EVENT_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.icon} {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -69,6 +69,7 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { calculateOnlineFee } from "@shared/pricing";
+import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import LoadingFallback from "@/components/loading-fallback";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
@@ -779,6 +780,10 @@ export default function EventsPage() {
       toast({ title: "Error", description: "Title is required", variant: "destructive" });
       return;
     }
+    if (editEventData.endDate && editEventData.startDate && new Date(editEventData.endDate) <= new Date(editEventData.startDate)) {
+      toast({ title: "Error", description: "End date must be after start date", variant: "destructive" });
+      return;
+    }
     const payload: any = {
       title: editEventData.title.trim(),
       description: editEventData.description.trim() || null,
@@ -940,7 +945,7 @@ export default function EventsPage() {
 
     // Category filter
     if (selectedCategory !== 'All Events') {
-      filtered = filtered.filter(event => event.category === selectedCategory);
+      filtered = filtered.filter(event => normalizeEventCategory(event.category) === selectedCategory);
     }
 
     // Date filter
@@ -998,7 +1003,7 @@ export default function EventsPage() {
   }, [events, searchQuery, selectedCategory, locationFilter, dateFilter, userLocation]);
 
   // Get unique categories for filter options
-  const categories = ['All Events', ...Array.from(new Set(events.map(event => event.category)))];
+  const categories = ['All Events', ...EVENT_CATEGORIES.map(c => c.id)];
 
   // Clear all filters
   const clearFilters = () => {
@@ -1082,7 +1087,7 @@ export default function EventsPage() {
               variant="secondary"
               className="absolute bottom-2 left-2 text-xs px-2 py-1"
             >
-              {event.category}
+              {getEventCategoryLabel(event.category)}
             </Badge>
           </div>
 
@@ -1585,7 +1590,7 @@ export default function EventsPage() {
                               onClick={() => setSelectedCategory(category)}
                               className="text-xs"
                             >
-                              {category}
+                              {category === 'All Events' ? category : getEventCategoryLabel(category)}
                             </Button>
                           ))}
                         </div>
@@ -2325,8 +2330,8 @@ export default function EventsPage() {
                           <SelectValue placeholder="Select category" />
                         </SelectTrigger>
                         <SelectContent>
-                          {["Music", "Food", "Sport", "Cultural", "Wellness", "Festival", "Community", "Other"].map((cat) => (
-                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          {EVENT_CATEGORIES.map((cat) => (
+                            <SelectItem key={cat.id} value={cat.id}>{cat.icon} {cat.name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -2500,7 +2505,7 @@ export default function EventsPage() {
                       variant="secondary"
                       className="text-sm px-3 py-1"
                     >
-                      {selectedEvent.category}
+                      {getEventCategoryLabel(selectedEvent.category)}
                     </Badge>
                   </div>
                 </div>

@@ -169,6 +169,7 @@ import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount } fr
 import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from './sentooClient';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '@shared/pricing';
+import { EVENT_CATEGORIES, normalizeEventCategory } from '@shared/constants';
 
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 import { translateText, detectLanguage, getTranslationCacheStats, clearTranslationCache, SUPPORTED_LANGUAGES } from './translation';
@@ -5263,7 +5264,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const matchesQuery = !query || 
           event.title.toLowerCase().includes(query.toLowerCase()) || 
           event.description?.toLowerCase().includes(query.toLowerCase());
-        const matchesCategory = !category || event.category === category;
+        const matchesCategory = !category || normalizeEventCategory(event.category) === normalizeEventCategory(category);
         return matchesQuery && matchesCategory;
       });
 
@@ -5281,7 +5282,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const events = await storage.getEvents();
 
       let filteredEvents = category
-        ? events.filter(event => event.category === category)
+        ? events.filter(event => normalizeEventCategory(event.category) === normalizeEventCategory(category))
         : events;
 
       if (createdByParam && !isNaN(createdByParam)) {
@@ -5370,6 +5371,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (eventData.endDate && typeof eventData.endDate === 'string') {
         eventData.endDate = new Date(eventData.endDate);
       }
+      if (eventData.endDate && eventData.startDate && new Date(eventData.endDate) <= new Date(eventData.startDate)) {
+        return res.status(400).json({ message: "End date must be after start date" });
+      }
       if (!isAdmin) {
         const bizAccount = await storage.getBusinessAccountByUserId(user.id);
         if (bizAccount) {
@@ -5422,6 +5426,21 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       if (updateData.endDate && typeof updateData.endDate === 'string') {
         updateData.endDate = new Date(updateData.endDate);
+      }
+      if (updateData.endDate && updateData.startDate && new Date(updateData.endDate) <= new Date(updateData.startDate)) {
+        return res.status(400).json({ message: "End date must be after start date" });
+      }
+      if (updateData.endDate && !updateData.startDate) {
+        const existingEvent = await storage.getEvent(id);
+        if (existingEvent && existingEvent.startDate && new Date(updateData.endDate) <= new Date(existingEvent.startDate)) {
+          return res.status(400).json({ message: "End date must be after start date" });
+        }
+      }
+      if (updateData.startDate && !updateData.endDate) {
+        const existingEvent = await storage.getEvent(id);
+        if (existingEvent && existingEvent.endDate && new Date(existingEvent.endDate) <= new Date(updateData.startDate)) {
+          return res.status(400).json({ message: "End date must be after start date" });
+        }
       }
       const updated = await storage.updateEvent(id, updateData);
       res.json(updated);
@@ -5683,12 +5702,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/events/categories", async (_req, res) => {
     res.json([
       { id: "all", name: "All Events", icon: "🎉" },
-      { id: "party", name: "Parties", icon: "🎊" },
-      { id: "music", name: "Music", icon: "🎵" },
-      { id: "food", name: "Food & Drink", icon: "🍷" },
-      { id: "wellness", name: "Wellness", icon: "🧘" },
-      { id: "sports", name: "Sports", icon: "🏃" },
-      { id: "kids", name: "Kids", icon: "👶" }
+      ...EVENT_CATEGORIES,
     ]);
   });
 

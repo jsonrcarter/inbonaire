@@ -78,6 +78,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
+import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 
 interface EventsPOSProps {
@@ -146,12 +147,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     queryKey: ['/api/events/categories'],
     initialData: [
       { id: "all", name: "All Events", icon: "🎉" },
-      { id: "party", name: "Parties", icon: "🎊" },
-      { id: "music", name: "Music", icon: "🎵" },
-      { id: "food", name: "Food & Drink", icon: "🍷" },
-      { id: "wellness", name: "Wellness", icon: "🧘" },
-      { id: "sports", name: "Sports", icon: "🏃" },
-      { id: "kids", name: "Kids", icon: "👶" }
+      ...EVENT_CATEGORIES,
     ]
   });
   
@@ -227,6 +223,11 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
 
     const startDate = new Date(`${eventForm.date}T${eventForm.startTime}`);
     const endDate = eventForm.endTime ? new Date(`${eventForm.date}T${eventForm.endTime}`) : null;
+
+    if (endDate && endDate <= startDate) {
+      toast({ title: t('pos.invalidDates', 'Invalid Dates'), description: t('pos.endDateMustBeAfterStart', 'End date must be after start date'), variant: "destructive" });
+      return;
+    }
 
     createEventMutation.mutate({
       title: eventForm.title,
@@ -407,7 +408,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     return events.filter(event => {
       const matchesSearch = (event.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                            (event.description || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCategory = selectedCategory === 'all' || event.category === selectedCategory;
+      const matchesCategory = selectedCategory === 'all' || normalizeEventCategory(event.category) === selectedCategory;
       return matchesSearch && matchesCategory;
     });
   }, [events, searchTerm, selectedCategory]);
@@ -936,7 +937,7 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                           >
                             <div className="flex items-start justify-between mb-2">
                               <Badge className={getStatusColor(event.status || 'draft')}>{event.status || 'draft'}</Badge>
-                              {event.category && <Badge variant="outline">{event.category}</Badge>}
+                              {event.category && <Badge variant="outline">{getEventCategoryLabel(event.category)}</Badge>}
                             </div>
                             <p className="font-medium">{event.title}</p>
                             <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{event.description || ''}</p>

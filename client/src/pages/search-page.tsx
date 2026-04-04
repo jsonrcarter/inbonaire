@@ -10,6 +10,7 @@ import { BusinessCard } from "@/components/business-card";
 import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag, ShoppingBag, Car, Compass, Users } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
+import { getEventCategoryLabel } from "@shared/constants";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -358,7 +359,7 @@ export default function SearchPage() {
           {event.category && (
             <div className="absolute top-2 right-2">
               <Badge className="bg-primary text-primary-foreground text-xs">
-                {event.category}
+                {getEventCategoryLabel(event.category)}
               </Badge>
             </div>
           )}
@@ -386,7 +387,7 @@ export default function SearchPage() {
         {!event.imageUrl && event.category && (
           <div className="mt-2">
             <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground">
-              {event.category}
+              {getEventCategoryLabel(event.category)}
             </Badge>
           </div>
         )}

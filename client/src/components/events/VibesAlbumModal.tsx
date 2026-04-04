@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { getEventCategoryLabel } from "@shared/constants";
 import {
   Select,
   SelectContent,
@@ -790,7 +791,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     </div>
                     {album.event.category && (
                       <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
-                        {album.event.category}
+                        {getEventCategoryLabel(album.event.category)}
                       </Badge>
                     )}
                   </>
@@ -804,7 +805,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     </div>
                     {album.event.category && (
                       <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
-                        {album.event.category}
+                        {getEventCategoryLabel(album.event.category)}
                       </Badge>
                     )}
                   </div>
