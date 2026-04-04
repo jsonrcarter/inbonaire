@@ -120,7 +120,9 @@ export function usePoolPayments(userId?: number) {
       toast({ title: "Contribution recorded" });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to contribute", description: error.message, variant: "destructive" });
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Failed to contribute", description: msg, variant: "destructive" });
     }
   });
 

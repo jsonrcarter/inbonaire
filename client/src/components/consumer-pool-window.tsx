@@ -176,7 +176,9 @@ export function ConsumerPoolWindow({
       setPayAmount("");
     },
     onError: (error: Error) => {
-      toast({ title: "Payment failed", description: error.message, variant: "destructive" });
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Payment failed", description: msg, variant: "destructive" });
     }
   });
 
@@ -973,15 +975,6 @@ export function ConsumerPoolWindow({
                     )}
                   </div>
                   
-                  {/* Full Share Button (wallet, shown to both roles) */}
-                  <Button 
-                    className="w-full mt-2" 
-                    variant="secondary"
-                    onClick={() => handlePayFullShare('wallet')}
-                    disabled={contributeMutation.isPending}
-                  >
-                    Pay Full Share ({formatCurrency(myRemaining)})
-                  </Button>
                 </div>
               )}
             </div>
