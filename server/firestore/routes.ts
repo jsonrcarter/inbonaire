@@ -6,6 +6,7 @@ import { socialRepository } from './repositories/social';
 import { supportRepository } from './repositories/support';
 import { initializeFirestoreAdmin } from './index';
 import { logger, logSecurityEvent } from '../logger';
+import { storage } from '../storage';
 import { 
   InsertUserSchema, 
   InsertBusinessSchema, 
@@ -69,11 +70,24 @@ function isAdminSupportOrSuperadmin(req: Request): boolean {
   return role === 'ADMIN' || role === 'SUPERADMIN' || role === 'SUPPORT';
 }
 
-async function userOwnsFirestoreBusiness(userId: string, businessId: string): Promise<boolean> {
+async function userOwnsOrManagesFirestoreBusiness(userId: string, businessId: string): Promise<boolean> {
   try {
     const business = await commerceRepository.getBusiness(businessId);
     if (!business) return false;
-    return business.ownerId === userId;
+    if (business.ownerId === userId) return true;
+    const numericUserId = parseInt(userId);
+    if (!isNaN(numericUserId)) {
+      const employees = await storage.getEmployeesByUserId(numericUserId);
+      const numericBizId = parseInt(businessId);
+      if (!isNaN(numericBizId) && employees.some((e: any) => e.businessId === numericBizId && e.isActive !== false)) {
+        return true;
+      }
+      const account = await storage.getBusinessAccountByUserId(numericUserId);
+      if (account && !isNaN(numericBizId) && account.businessId === numericBizId) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }
@@ -238,7 +252,7 @@ router.post('/products', requireAuth, async (req: Request, res: Response) => {
     const uid = currentUserId(req);
     const validatedData = InsertProductSchema.parse(req.body);
     const bizId = (validatedData as any).businessId;
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, bizId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, bizId))) {
       return denyAccess(res, `create product for business ${bizId}`, uid);
     }
     const productId = await commerceRepository.createProduct(validatedData as any);
@@ -290,7 +304,7 @@ router.patch('/products/:productId', requireAuth, async (req: Request, res: Resp
     if (!isAdminOrSuperadmin(req)) {
       const product = await commerceRepository.getProduct(req.params.productId);
       if (!product) return res.status(404).json({ error: 'Product not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, product.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, product.businessId))) {
         return denyAccess(res, `update product ${req.params.productId}`, uid);
       }
     }
@@ -308,7 +322,7 @@ router.delete('/products/:productId', requireAuth, async (req: Request, res: Res
     if (!isAdminOrSuperadmin(req)) {
       const product = await commerceRepository.getProduct(req.params.productId);
       if (!product) return res.status(404).json({ error: 'Product not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, product.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, product.businessId))) {
         return denyAccess(res, `delete product ${req.params.productId}`, uid);
       }
     }
@@ -326,7 +340,7 @@ router.post('/menu-items', requireAuth, async (req: Request, res: Response) => {
     const uid = currentUserId(req);
     const validatedData = InsertMenuItemSchema.parse(req.body);
     const bizId = (validatedData as any).businessId;
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, bizId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, bizId))) {
       return denyAccess(res, `create menu item for business ${bizId}`, uid);
     }
     const menuItemId = await commerceRepository.createMenuItem(validatedData as any);
@@ -365,7 +379,7 @@ router.patch('/menu-items/:menuItemId', requireAuth, async (req: Request, res: R
     if (!isAdminOrSuperadmin(req)) {
       const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
       if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, menuItem.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, menuItem.businessId))) {
         return denyAccess(res, `update menu item ${req.params.menuItemId}`, uid);
       }
     }
@@ -383,7 +397,7 @@ router.delete('/menu-items/:menuItemId', requireAuth, async (req: Request, res: 
     if (!isAdminOrSuperadmin(req)) {
       const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
       if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, menuItem.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, menuItem.businessId))) {
         return denyAccess(res, `delete menu item ${req.params.menuItemId}`, uid);
       }
     }
@@ -422,7 +436,7 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `read orders for user ${userId}`, uid);
     }
     if (businessId && !isAdminOrSuperadmin(req)) {
-      if (!(await userOwnsFirestoreBusiness(uid, businessId as string))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, businessId as string))) {
         return denyAccess(res, `read orders for business ${businessId}`, uid);
       }
     }
@@ -449,7 +463,7 @@ router.patch('/orders/:orderId/status', requireAuth, async (req: Request, res: R
     if (!isAdminOrSuperadmin(req)) {
       const order = await commerceRepository.getOrder(req.params.orderId);
       if (!order) return res.status(404).json({ error: 'Order not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, order.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, order.businessId))) {
         return denyAccess(res, `update order status ${req.params.orderId}`, uid);
       }
     }
@@ -468,7 +482,7 @@ router.post('/events', requireAuth, async (req: Request, res: Response) => {
     const uid = currentUserId(req);
     const validatedData = InsertEventSchema.parse(req.body);
     const orgBizId = (validatedData as any).organizerBusinessId;
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, orgBizId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, orgBizId))) {
       return denyAccess(res, `create event for business ${orgBizId}`, uid);
     }
     const eventId = await eventsRepository.createEvent(validatedData as any);
@@ -519,7 +533,7 @@ router.patch('/events/:eventId', requireAuth, async (req: Request, res: Response
     if (!isAdminOrSuperadmin(req)) {
       const event = await eventsRepository.getEvent(req.params.eventId);
       if (!event) return res.status(404).json({ error: 'Event not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
         return denyAccess(res, `update event ${req.params.eventId}`, uid);
       }
     }
@@ -537,7 +551,7 @@ router.delete('/events/:eventId', requireAuth, async (req: Request, res: Respons
     if (!isAdminOrSuperadmin(req)) {
       const event = await eventsRepository.getEvent(req.params.eventId);
       if (!event) return res.status(404).json({ error: 'Event not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
         return denyAccess(res, `delete event ${req.params.eventId}`, uid);
       }
     }
@@ -682,7 +696,7 @@ router.post('/challenges', requireAuth, async (req: Request, res: Response) => {
     const uid = currentUserId(req);
     const validatedData = InsertChallengeSchema.parse(req.body);
     const bizId = (validatedData as any).businessId;
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, bizId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, bizId))) {
       return denyAccess(res, `create challenge for business ${bizId}`, uid);
     }
     const challengeId = await eventsRepository.createChallenge(validatedData as any);
@@ -1022,7 +1036,7 @@ router.post('/ads', requireAuth, async (req: Request, res: Response) => {
     const uid = currentUserId(req);
     const validatedData = InsertAdSchema.parse(req.body);
     const bizId = (validatedData as any).businessId;
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, bizId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, bizId))) {
       return denyAccess(res, `create ad for business ${bizId}`, uid);
     }
     const adId = await commerceRepository.createAd(validatedData as any);
@@ -1060,7 +1074,7 @@ router.patch('/ads/:adId', requireAuth, async (req: Request, res: Response) => {
     if (!isAdminOrSuperadmin(req)) {
       const ad = await commerceRepository.getAd(req.params.adId);
       if (!ad) return res.status(404).json({ error: 'Ad not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, ad.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, ad.businessId))) {
         return denyAccess(res, `update ad ${req.params.adId}`, uid);
       }
     }
@@ -1078,7 +1092,7 @@ router.delete('/ads/:adId', requireAuth, async (req: Request, res: Response) => 
     if (!isAdminOrSuperadmin(req)) {
       const ad = await commerceRepository.getAd(req.params.adId);
       if (!ad) return res.status(404).json({ error: 'Ad not found' });
-      if (!(await userOwnsFirestoreBusiness(uid, ad.businessId))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, ad.businessId))) {
         return denyAccess(res, `delete ad ${req.params.adId}`, uid);
       }
     }
@@ -1117,7 +1131,7 @@ router.get('/transactions', requireAuth, async (req: Request, res: Response) => 
       return denyAccess(res, `read transactions for user ${userId}`, uid);
     }
     if (businessId && !isAdminOrSuperadmin(req)) {
-      if (!(await userOwnsFirestoreBusiness(uid, businessId as string))) {
+      if (!(await userOwnsOrManagesFirestoreBusiness(uid, businessId as string))) {
         return denyAccess(res, `read transactions for business ${businessId}`, uid);
       }
     }
@@ -1140,7 +1154,7 @@ router.get('/transactions', requireAuth, async (req: Request, res: Response) => 
 router.post('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, req.params.businessId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
       return denyAccess(res, `create teams subscription for business ${req.params.businessId}`, uid);
     }
     const validatedData = InsertTeamsSubscriptionSchema.parse(req.body);
@@ -1171,7 +1185,7 @@ router.get('/teams-subscriptions/:businessId', requireAuth, async (req: Request,
 router.patch('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, req.params.businessId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
       return denyAccess(res, `update teams subscription for business ${req.params.businessId}`, uid);
     }
     await commerceRepository.updateTeamsSubscription(req.params.businessId, req.body);
@@ -1185,7 +1199,7 @@ router.patch('/teams-subscriptions/:businessId', requireAuth, async (req: Reques
 router.delete('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsFirestoreBusiness(uid, req.params.businessId))) {
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
       return denyAccess(res, `cancel teams subscription for business ${req.params.businessId}`, uid);
     }
     await commerceRepository.cancelTeamsSubscription(req.params.businessId);
