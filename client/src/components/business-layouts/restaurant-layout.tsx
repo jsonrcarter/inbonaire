@@ -779,7 +779,7 @@ export function RestaurantLayout({
               <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => {
                 setEditingMenuItem({
                   id: item.id, name: item.name, description: item.description,
-                  price: Number(item.price), category: item.category, imageUrl: item.image,
+                  price: Number(item.price), categoryId: (item as any).categoryId, imageUrl: item.image,
                   isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
                   isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
                   sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
@@ -1553,7 +1553,7 @@ export function RestaurantLayout({
                                   <Button size="sm" variant="outline" onClick={() => {
                                     setEditingMenuItem({
                                       id: item.id, name: item.name, description: item.description,
-                                      price: Number(item.price), category: item.category, imageUrl: item.image,
+                                      price: Number(item.price), categoryId: (item as any).categoryId, imageUrl: item.image,
                                       isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
                                       isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
                                       sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
@@ -1771,7 +1771,7 @@ export function RestaurantLayout({
                                       name: item.name,
                                       description: item.description,
                                       price: Number(item.price),
-                                      category: item.category,
+                                      categoryId: (item as any).categoryId,
                                       imageUrl: item.image,
                                       isAvailable: (item as any).isAvailable ?? true,
                                       dietaryTags: item.dietary || [],

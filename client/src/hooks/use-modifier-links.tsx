@@ -1,18 +1,21 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { apiRequest, queryClient } from '@/lib/queryClient';
+import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
+import type { ModifierGroup, Modifier } from '@shared/schema';
+
+export type ModifierGroupWithModifiers = ModifierGroup & { modifiers: Modifier[] };
 
 export function useModifierLinks(businessId: number | undefined, menuItemId: number | undefined, enabled: boolean) {
   const { toast } = useToast();
   const { t } = useLanguage();
 
-  const allModifierGroupsQuery = useQuery<any[]>({
+  const allModifierGroupsQuery = useQuery<ModifierGroupWithModifiers[]>({
     queryKey: [`/api/business/${businessId}/modifier-groups`],
     enabled: !!businessId && enabled,
   });
 
-  const itemModifierLinksQuery = useQuery<any[]>({
+  const itemModifierLinksQuery = useQuery<ModifierGroupWithModifiers[]>({
     queryKey: ['/api/menu-items', menuItemId, 'modifier-groups'],
     queryFn: async () => {
       if (!menuItemId) return [];
@@ -33,7 +36,7 @@ export function useModifierLinks(businessId: number | undefined, menuItemId: num
       itemModifierLinksQuery.refetch();
       toast({ title: t('common.success', 'Success'), description: t('business.menu.modifierLinked', 'Modifier group linked') });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({ title: t('common.error', 'Error'), description: error.message || 'Failed to link modifier group', variant: "destructive" });
     },
   });
@@ -46,7 +49,7 @@ export function useModifierLinks(businessId: number | undefined, menuItemId: num
       itemModifierLinksQuery.refetch();
       toast({ title: t('common.success', 'Success'), description: t('business.menu.modifierUnlinked', 'Modifier group removed') });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({ title: t('common.error', 'Error'), description: error.message || 'Failed to unlink modifier group', variant: "destructive" });
     },
   });
@@ -54,8 +57,8 @@ export function useModifierLinks(businessId: number | undefined, menuItemId: num
   return {
     allModifierGroups: allModifierGroupsQuery.data ?? [],
     itemModifierLinks: itemModifierLinksQuery.data ?? [],
-    isLoadingLinks: itemModifierLinksQuery.isLoading,
-    linksError: itemModifierLinksQuery.error,
+    isLoading: allModifierGroupsQuery.isLoading || itemModifierLinksQuery.isLoading,
+    error: allModifierGroupsQuery.error || itemModifierLinksQuery.error,
     linkModifier: linkModifierMutation.mutate,
     unlinkModifier: unlinkModifierMutation.mutate,
     isLinking: linkModifierMutation.isPending || unlinkModifierMutation.isPending,

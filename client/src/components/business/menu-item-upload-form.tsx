@@ -27,7 +27,7 @@ import { Camera, Loader2, Plus, X, Image as ImageIcon, Video, Play, ScanLine } f
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { ModifierLinkSection } from './modifier-link-section';
 import { parseContentViolationError } from "@/lib/content-moderation";
@@ -36,10 +36,10 @@ import { type BarcodeData } from "@/components/barcode-scanner";
 
 // Form validation schema factory
 const createMenuItemUploadSchema = (t: (key: string, fallback: string) => string) => z.object({
-  name: z.string().min(1, t('validation.nameRequired', 'Name is required')),
-  description: z.string().min(1, t('validation.descriptionRequired', 'Description is required')),
+  name: z.string().min(2, t('validation.nameMinLength', 'Name must be at least 2 characters')),
+  description: z.string().optional(),
   price: z.coerce.number().min(0, t('validation.priceMustBePositive', 'Price must be a positive number')).optional().default(0),
-  category: z.string().min(1, t('validation.categoryRequired', 'Category is required')),
+  categoryId: z.coerce.number().min(1, t('validation.categoryRequired', 'Category is required')),
   imageUrl: z.string().optional().or(z.literal("")),
   isAvailable: z.boolean().default(true),
   budgetEligible: z.boolean().default(true),
@@ -72,16 +72,13 @@ const ALLERGENS = [
   "wheat", "soybeans", "sesame"
 ];
 
-const CATEGORIES = [
-  "Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"
-];
-
 interface EditMenuItem {
   id: number;
   name: string;
   description: string;
   price: number | string;
-  category: string;
+  category?: string;
+  categoryId?: number;
   imageUrl?: string;
   isAvailable?: boolean;
   budgetEligible?: boolean;
@@ -122,6 +119,10 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
   const [showScanner, setShowScanner] = useState(false);
   const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
 
+  const { data: rawCategories = [] } = useQuery<{ id: number; name: string; description?: string }[]>({
+    queryKey: ['/api/business/menu-categories'],
+  });
+
   const handleBarcodeScan = async (data: BarcodeData) => {
     setShowScanner(false);
     setIsLookingUpBarcode(true);
@@ -131,7 +132,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       if (result.found) {
         if (result.name) form.setValue("name", result.name);
         if (result.description) form.setValue("description", result.description);
-        if (result.category) form.setValue("category", result.category);
+        if (result.categoryId) form.setValue("categoryId", result.categoryId);
         if (result.imageUrl) {
           form.setValue("imageUrl", result.imageUrl);
           setImagePreview(result.imageUrl);
@@ -154,7 +155,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       name: editItem?.name || "",
       description: editItem?.description || "",
       price: editItem?.price ? Number(editItem.price) : 0,
-      category: editItem?.category || "",
+      categoryId: editItem?.categoryId || 0,
       imageUrl: editItem?.imageUrl || "",
       isAvailable: editItem?.isAvailable ?? true,
       budgetEligible: editItem?.budgetEligible ?? true,
@@ -417,20 +418,20 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
 
           <FormField
             control={form.control}
-            name="category"
+            name="categoryId"
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('business.menu.category', 'Category')}*</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select onValueChange={(v) => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder={t('business.menu.selectCategory', 'Select category')} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {CATEGORIES.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {t(`business.menu.categories.${category.toLowerCase().replace(/\s+/g, '')}`, category)}
+                    {rawCategories.map((cat) => (
+                      <SelectItem key={cat.id} value={String(cat.id)}>
+                        {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -991,7 +992,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
                   name: "",
                   description: "",
                   price: 0,
-                  category: "",
+                  categoryId: 0,
                   imageUrl: "",
                   isAvailable: true,
                   budgetEligible: true,

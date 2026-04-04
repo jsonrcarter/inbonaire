@@ -2,7 +2,7 @@ import { Switch } from '@/components/ui/switch';
 import { FormLabel } from '@/components/ui/form';
 import { Link2, Loader2, AlertCircle } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
-import { useModifierLinks } from '@/hooks/use-modifier-links';
+import { useModifierLinks, type ModifierGroupWithModifiers } from '@/hooks/use-modifier-links';
 
 interface ModifierLinkSectionProps {
   businessId: number | undefined;
@@ -15,8 +15,8 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
   const {
     allModifierGroups,
     itemModifierLinks,
-    isLoadingLinks,
-    linksError,
+    isLoading,
+    error,
     linkModifier,
     unlinkModifier,
     isLinking,
@@ -24,7 +24,7 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
 
   if (!enabled || !menuItemId) return null;
 
-  if (isLoadingLinks) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-4 border rounded-lg border-dashed">
         <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -33,7 +33,7 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
     );
   }
 
-  if (linksError) {
+  if (error) {
     return (
       <div className="flex items-center gap-2 py-3 px-4 border rounded-lg border-destructive/50 bg-destructive/5">
         <AlertCircle className="h-4 w-4 text-destructive" />
@@ -62,8 +62,8 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
         {t('business.menu.modifierGroupsDesc', 'Attach modifier groups (e.g. Size, Toppings) to this item. These will appear in the POS when ordering.')}
       </p>
       <div className="space-y-2">
-        {allModifierGroups.map((group: any) => {
-          const isLinked = itemModifierLinks.some((l: any) => l.id === group.id);
+        {allModifierGroups.map((group: ModifierGroupWithModifiers) => {
+          const isLinked = itemModifierLinks.some((l: ModifierGroupWithModifiers) => l.id === group.id);
           return (
             <div key={group.id} className="flex items-center justify-between p-2 rounded border bg-background">
               <div className="flex-1">
@@ -74,7 +74,7 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
                 </span>
                 {group.modifiers?.length > 0 && (
                   <span className="text-xs text-muted-foreground ml-1">
-                    — {group.modifiers.map((m: any) => m.name).join(', ')}
+                    — {group.modifiers.map((m) => m.name).join(', ')}
                   </span>
                 )}
               </div>
