@@ -1089,7 +1089,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       customerPhone,
       partySize: orderType === "dine-in" ? parseInt(partySize) : null,
       status: 'COMPLETED',
-      priority: isRushOrder ? 'RUSH' : 'NORMAL'
+      priority: isRushOrder ? 'RUSH' : 'NORMAL',
+      locationId: business?.locationId || null
     };
 
     if (splitBillEnabled && splitPayments.length > 0) {

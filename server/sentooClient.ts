@@ -16,6 +16,7 @@
  */
 
 import crypto from 'crypto';
+import { logger } from './logger';
 
 export interface SentooResponse {
   configured: boolean;
@@ -107,7 +108,7 @@ export async function createTransaction(rawAmount: number, description: string):
       let body: any = null;
       try { body = await response.json(); } catch {}
       const userMessage = mapSentooError(response.status, response.statusText, body);
-      console.error(`Sentoo createTransaction error: HTTP ${response.status}`, body);
+      logger.error(`Sentoo createTransaction error: HTTP ${response.status}`, { body });
       return { configured: true, success: false, error: userMessage };
     }
 
@@ -121,10 +122,10 @@ export async function createTransaction(rawAmount: number, description: string):
     };
   } catch (error: any) {
     if (error.name === 'AbortError') {
-      console.error('Sentoo createTransaction timed out');
+      logger.error('Sentoo createTransaction timed out');
       return { configured: true, success: false, error: 'Bank payment request timed out. Please try again.' };
     }
-    console.error('Sentoo createTransaction error:', error);
+    logger.error('Sentoo createTransaction error:', { error: error?.message });
     return { configured: true, success: false, error: 'Unable to connect to bank payment service. Please try again.' };
   } finally {
     clearTimeout(timeoutId);
@@ -169,7 +170,7 @@ export async function getTransactionStatus(transactionId: string): Promise<Sento
       let body: any = null;
       try { body = await response.json(); } catch {}
       const userMessage = mapSentooError(response.status, response.statusText, body);
-      console.error(`Sentoo getTransactionStatus error: HTTP ${response.status}`, body);
+      logger.error(`Sentoo getTransactionStatus error: HTTP ${response.status}`, { body });
       return { configured: true, success: false, error: userMessage };
     }
 
@@ -182,10 +183,10 @@ export async function getTransactionStatus(transactionId: string): Promise<Sento
     };
   } catch (error: any) {
     if (error.name === 'AbortError') {
-      console.error('Sentoo getTransactionStatus timed out');
+      logger.error('Sentoo getTransactionStatus timed out');
       return { configured: true, success: false, error: 'Status check timed out. Please try again.' };
     }
-    console.error('Sentoo getTransactionStatus error:', error);
+    logger.error('Sentoo getTransactionStatus error:', { error: error?.message });
     return { configured: true, success: false, error: 'Unable to check payment status. Please try again.' };
   } finally {
     clearTimeout(timeoutId);

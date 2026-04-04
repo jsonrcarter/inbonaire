@@ -536,7 +536,8 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
       customerName,
       customerPhone: customerPhone || null,
       customerEmail,
-      status: 'COMPLETED'
+      status: 'COMPLETED',
+      locationId: business?.locationId || null
     };
 
     if (!isOnline) {

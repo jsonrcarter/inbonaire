@@ -447,7 +447,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       customerAddress: cart.some(item => item.isMobile) ? customerAddress : null,
       appointmentDate: appointmentDate || null,
       appointmentTime: appointmentTime || null,
-      status: cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED'
+      status: cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED',
+      locationId: business?.locationId || null
     };
 
     if (!isOnline) {

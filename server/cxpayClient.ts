@@ -209,24 +209,24 @@ async function cybersourceRequestWithFallback(
       try {
         const result = await cybersourceRequest(method, resource, body, primaryCreds);
         if (result.status === 401 || result.status === 403) {
-          console.warn('CXPay: Primary key auth failed, trying backup...');
+          logger.warn('CXPay: Primary key auth failed, trying backup...');
           break;
         }
         if (isTransientError(result.status) && attempt < MAX_RETRIES) {
-          console.warn(`CXPay: Transient error (${result.status}), retrying in ${RETRY_DELAY_MS}ms...`);
+          logger.warn(`CXPay: Transient error (${result.status}), retrying in ${RETRY_DELAY_MS}ms...`);
           await sleep(RETRY_DELAY_MS * (attempt + 1));
           continue;
         }
         return result;
       } catch (error: any) {
         if (error.name === 'AbortError') {
-          console.warn(`CXPay: Request timed out (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
+          logger.warn(`CXPay: Request timed out (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
           if (attempt < MAX_RETRIES) {
             await sleep(RETRY_DELAY_MS * (attempt + 1));
             continue;
           }
         }
-        console.warn('CXPay: Primary key request failed, trying backup...', error);
+        logger.warn('CXPay: Primary key request failed, trying backup...', { error: error?.message });
         break;
       }
     }

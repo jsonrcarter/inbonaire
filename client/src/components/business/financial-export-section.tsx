@@ -770,7 +770,6 @@ export function AdminPlatformExportSection() {
       doc.setFontSize(7);
       [...allOrders]
         .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        .slice(0, 200)
         .forEach((order: any) => {
           checkPage();
           const gross = parseFloat(order.subtotal || order.totalAmount || 0);

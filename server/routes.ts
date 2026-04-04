@@ -11108,7 +11108,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -11325,7 +11325,36 @@ The image must be print-ready and commercially polished. Do not include any spel
         validatedGiftCard = card;
       }
 
-      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount - giftCardDiscount);
+      let loyaltyDiscount = 0;
+      let validatedLoyaltyRewardId: number | null = null;
+      if (loyaltyRewardId) {
+        try {
+          const [claimed] = await db.update(rewardRedemptions)
+            .set({ status: 'APPLIED' })
+            .where(
+              and(
+                eq(rewardRedemptions.id, loyaltyRewardId),
+                eq(rewardRedemptions.userId, req.user!.id),
+                eq(rewardRedemptions.businessId, businessId),
+                eq(rewardRedemptions.status, 'PENDING')
+              )
+            )
+            .returning();
+          if (claimed) {
+            const rewardValue = parseFloat(claimed.rewardValue || '0');
+            if (claimed.rewardType === 'DISCOUNT_PERCENT') {
+              loyaltyDiscount = subtotal * (rewardValue / 100);
+            } else {
+              loyaltyDiscount = Math.min(rewardValue, subtotal);
+            }
+            validatedLoyaltyRewardId = claimed.id;
+          }
+        } catch (loyaltyErr) {
+          logger.warn('Failed to validate loyalty reward:', loyaltyErr);
+        }
+      }
+
+      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount - giftCardDiscount - loyaltyDiscount);
 
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
@@ -11605,6 +11634,16 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         } catch (promoErr) {
           logger.warn('Failed to record promo code usage:', promoErr);
+        }
+      }
+
+      if (validatedLoyaltyRewardId && loyaltyDiscount > 0) {
+        try {
+          await db.update(rewardRedemptions)
+            .set({ orderId: order.id })
+            .where(eq(rewardRedemptions.id, validatedLoyaltyRewardId));
+        } catch (loyaltyErr) {
+          logger.warn(`Failed to link loyalty reward ${validatedLoyaltyRewardId} to order:`, loyaltyErr);
         }
       }
 

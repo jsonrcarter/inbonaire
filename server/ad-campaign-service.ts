@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { businesses, advertisements, userNotifications, type InsertUserNotification } from "@shared/schema";
 import { eq, and, lte, gte } from "drizzle-orm";
+import { logger } from "./logger";
 
 const activeCampaigns = new Map<number, boolean>();
 const campaignEndDates = new Map<number, Date>();
@@ -35,7 +36,7 @@ async function refreshCampaignCache() {
 
     if (ad.endDate <= twentyFourHoursFromNow) {
       sendExpiryNotification(ad).catch(err => {
-        console.error("[AdCampaigns] Failed to send expiry notification:", err);
+        logger.error("[AdCampaigns] Failed to send expiry notification:", err);
       });
     }
   }
@@ -75,7 +76,7 @@ async function sendExpiryNotification(ad: { id: number; businessId: number; titl
 
     await db.insert(userNotifications).values(notification);
   } catch (err) {
-    console.error("[AdCampaigns] Error inserting expiry notification:", err);
+    logger.error("[AdCampaigns] Error inserting expiry notification:", err);
   }
 }
 
@@ -85,7 +86,7 @@ export async function initializeAdCampaigns() {
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(() => {
     refreshCampaignCache().catch(err => {
-      console.error("[AdCampaigns] Cache refresh failed:", err);
+      logger.error("[AdCampaigns] Cache refresh failed:", err);
     });
   }, CACHE_REFRESH_INTERVAL_MS);
 }

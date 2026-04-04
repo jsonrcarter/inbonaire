@@ -12266,10 +12266,7 @@ export class DatabaseStorage {
 
   async getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]> {
     return await db.select().from(posReturns)
-      .where(and(
-        eq(posReturns.originalOrderId, originalOrderId),
-        eq(posReturns.status, 'COMPLETED')
-      ))
+      .where(eq(posReturns.originalOrderId, originalOrderId))
       .orderBy(desc(posReturns.createdAt));
   }
 

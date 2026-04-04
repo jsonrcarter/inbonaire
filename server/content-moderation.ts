@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { db } from './db';
 import { moderationLogs } from '../shared/schema';
+import { logger } from './logger';
 
 type ViolationCategory = 'profanity' | 'sexual' | 'slurs' | 'hate_speech' | 'threats';
 
@@ -221,10 +222,10 @@ export function contentModerationMiddleware(req: Request, res: Response, next: N
       violationCategory: categories.join(', '),
       action: 'BLOCKED',
     }).execute().catch(err => {
-      console.error('[ContentModeration] Failed to log violation:', err);
+      logger.error('[ContentModeration] Failed to log violation:', err);
     });
   } catch (err) {
-    console.error('[ContentModeration] Failed to log violation:', err);
+    logger.error('[ContentModeration] Failed to log violation:', err);
   }
 
   return res.status(400).json({

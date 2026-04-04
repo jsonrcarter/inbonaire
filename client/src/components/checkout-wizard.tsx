@@ -957,6 +957,7 @@ export function CheckoutWizard({
           locationId: locationId || undefined,
           giftCardCode: giftCardApplied?.code || undefined,
           giftCardAmount: giftCardApplied?.discountAmount || undefined,
+          loyaltyRewardId: loyaltyReward?.id || undefined,
         };
         
         const response = await apiRequest('POST', '/api/orders', orderPayload);

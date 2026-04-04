@@ -645,7 +645,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       })),
       subtotal: subtotal.toFixed(2), tax: tax.toFixed(2), totalAmount: total.toFixed(2),
       paymentMethod: !isOnline ? 'cash' : paymentMethod, orderType: 'RETAIL_POS',
-      customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED'
+      customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED',
+      locationId: business?.locationId || null
     };
     if (!isOnline) {
       const { offlineOrder } = queueOfflineOrder(orderData);
