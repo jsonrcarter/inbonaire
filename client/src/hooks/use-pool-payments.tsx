@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useWebSocket } from "@/hooks/use-websocket";
 
 interface PoolParticipant {
   id: number;
@@ -42,11 +44,20 @@ interface PoolShare {
 export function usePoolPayments(userId?: number) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { lastMessage } = useWebSocket();
 
   const activePools = useQuery<PoolShare[]>({
     queryKey: ['/api/pool-shares'],
     enabled: !!userId,
   });
+
+  // Invalidate active pools list when any pool is settled or has a contribution
+  useEffect(() => {
+    if (!lastMessage || lastMessage.type !== 'POOL_UPDATE') return;
+    if (lastMessage.eventType === 'SETTLED' || lastMessage.eventType === 'CONTRIBUTION') {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+    }
+  }, [lastMessage?.poolId, lastMessage?.eventType]);
 
   const createPool = useMutation({
     mutationFn: async (data: { businessId: number; maxParticipants?: number }) => {

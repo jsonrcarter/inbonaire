@@ -8253,8 +8253,12 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Update pool collected amount
       const newCollected = parseFloat(pool.collectedAmount?.toString() || '0') + contributionAmount;
+      const totalAmount = parseFloat(pool.totalAmount?.toString() || '0');
+      const isFullyPaid = totalAmount > 0 && newCollected >= totalAmount;
+
       await storage.updatePoolShare(poolId, {
-        collectedAmount: newCollected.toFixed(2)
+        collectedAmount: newCollected.toFixed(2),
+        ...(isFullyPaid ? { status: 'SETTLED' as any } : {})
       } as any);
 
       // Broadcast pool update to connected clients
@@ -8265,6 +8269,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         paymentMethod,
         newTotal: newCollected
       });
+
+      // Auto-settle: broadcast SETTLED if fully paid
+      if (isFullyPaid) {
+        broadcastPoolUpdate(poolId, pool.poolCode, 'SETTLED', {
+          settledBy: 'AUTO',
+          settledAt: new Date().toISOString(),
+          amount: newCollected
+        });
+      }
 
       res.json({ success: true, message: "Contribution successful", paymentMethod });
     } catch (error) {
@@ -26567,6 +26580,23 @@ The image must be print-ready and commercially polished. Do not include any spel
             order.orderNumber || `ORD-${order.id}`,
             String(order.totalAmount || '0')
           ).catch(err => logger.error('Failed to send pool payment confirmation push:', err));
+        }
+      }
+
+      // Settle any linked pool share record (matched via groupOrderToken = poolCode)
+      const poolShareCodes = new Set<string>();
+      for (const order of poolOrders) {
+        if (order.groupOrderToken) poolShareCodes.add(order.groupOrderToken);
+      }
+      for (const code of poolShareCodes) {
+        const linkedPoolShare = await storage.getPoolShareByCode(code);
+        if (linkedPoolShare && linkedPoolShare.status !== 'SETTLED' && linkedPoolShare.status !== 'CANCELLED') {
+          await storage.updatePoolShare(linkedPoolShare.id, { status: 'SETTLED' as any } as any);
+          broadcastPoolUpdate(linkedPoolShare.id, linkedPoolShare.poolCode, 'SETTLED', {
+            settledBy: 'PAYMENT_POOL',
+            settledAt: new Date().toISOString(),
+            amount: linkedPoolShare.totalAmount
+          });
         }
       }
 

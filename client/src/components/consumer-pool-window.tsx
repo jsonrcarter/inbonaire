@@ -145,6 +145,15 @@ export function ConsumerPoolWindow({
       lookupByCode(pool.poolCode).then(updatedPool => {
         if (updatedPool) setPool(updatedPool);
       });
+    } else if (eventType === 'SETTLED') {
+      toast({
+        title: 'Pool fully paid!',
+        description: 'All contributions have been collected. This pool is now settled.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
     }
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
 
