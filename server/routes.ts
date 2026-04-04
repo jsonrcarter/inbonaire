@@ -11962,6 +11962,28 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.get('/api/orders/:orderId', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+
+      if (order.userId !== req.user!.id) {
+        const business = await storage.getBusinessByOwner(req.user!.id);
+        if (!business || business.id !== order.businessId) {
+          return res.status(403).json({ error: 'Access denied' });
+        }
+      }
+
+      res.json(order);
+    } catch (error) {
+      logRouteError('Error fetching order', error, req);
+      res.status(500).json({ error: 'Failed to fetch order' });
+    }
+  });
+
   // Get messages for a specific order (customer view)
   app.get('/api/orders/:orderId/messages', authMiddleware, async (req, res) => {
     try {

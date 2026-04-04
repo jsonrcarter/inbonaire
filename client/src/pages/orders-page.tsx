@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2, Key, UserPlus } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2, Key, UserPlus, Truck } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -165,7 +165,7 @@ export default function OrdersPage() {
   });
 
   const canRequestCancellation = (order: any) => {
-    if (order.status === 'CANCELLED' || order.status === 'COMPLETED' || order.status === 'READY') return false;
+    if (order.status === 'CANCELLED' || order.status === 'COMPLETED' || order.status === 'DELIVERED' || order.status === 'READY' || order.status === 'OUT_FOR_DELIVERY') return false;
     const createdAt = new Date(order.createdAt);
     const diffMinutes = (Date.now() - createdAt.getTime()) / 1000 / 60;
     return diffMinutes > 5;
@@ -318,6 +318,7 @@ export default function OrdersPage() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'COMPLETED':
+      case 'DELIVERED':
         return <CheckCircle className="h-5 w-5 text-green-500" />;
       case 'CANCELLED':
         return <XCircle className="h-5 w-5 text-red-500" />;
@@ -325,6 +326,8 @@ export default function OrdersPage() {
         return <Package className="h-5 w-5 text-blue-500" />;
       case 'PREPARING':
         return <Clock className="h-5 w-5 text-yellow-500" />;
+      case 'OUT_FOR_DELIVERY':
+        return <Truck className="h-5 w-5 text-purple-500" />;
       default:
         return <Clock className="h-5 w-5 text-gray-500" />;
     }
@@ -332,10 +335,12 @@ export default function OrdersPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'COMPLETED': return 'bg-green-500';
+      case 'COMPLETED':
+      case 'DELIVERED': return 'bg-green-500';
       case 'CANCELLED': return 'bg-red-500';
       case 'READY': return 'bg-blue-500';
       case 'PREPARING': return 'bg-yellow-500';
+      case 'OUT_FOR_DELIVERY': return 'bg-purple-500';
       default: return 'bg-gray-500';
     }
   };
@@ -343,10 +348,12 @@ export default function OrdersPage() {
   const getStatusText = (status: string) => {
     switch (status) {
       case 'COMPLETED': return t('orders.completed');
+      case 'DELIVERED': return 'Delivered';
       case 'CANCELLED': return t('orders.cancelled');
       case 'READY': return t('orders.readyForPickup');
       case 'PREPARING': return t('orders.preparing');
       case 'PENDING': return t('orders.pending');
+      case 'OUT_FOR_DELIVERY': return 'Out for Delivery';
       default: return status;
     }
   };
@@ -416,16 +423,17 @@ export default function OrdersPage() {
                 </div>
               </div>
               
-              {['PENDING', 'CONFIRMED', 'PREPARING', 'READY'].includes(order.status) && (
+              {['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(order.status) && (
                 <OrderStatusTracker 
                   status={order.status} 
                   orderType={order.orderType}
+                  isDelivery={order.serviceType === 'DELIVERY' || order.orderType === 'DELIVERY'}
                   estimatedPickupTime={order.estimatedPickupTime}
                   className="mb-3"
                 />
               )}
               
-              {order.status === 'READY' && (
+              {order.status === 'READY' && order.serviceType !== 'DELIVERY' && order.orderType !== 'DELIVERY' && (
                 <div className="mb-3">
                   {showQrForOrder === order.id ? (
                     <div className="bg-white dark:bg-zinc-900 p-4 rounded-lg border-2 border-primary/30 text-center">

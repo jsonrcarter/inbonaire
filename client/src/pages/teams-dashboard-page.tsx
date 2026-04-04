@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
+import QRCode from 'qrcode';
+import jsQR from 'jsqr';
 import {
   ShoppingCart,
   ShoppingBag,
@@ -31,7 +33,12 @@ import {
   Timer,
   ChevronLeft,
   QrCode,
-  ScanLine
+  ScanLine,
+  MapPin,
+  Camera,
+  CameraOff,
+  Navigation,
+  Loader2
 } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
@@ -104,6 +111,11 @@ export default function TeamsDashboardPage() {
   const [elapsedTime, setElapsedTime] = useState("");
   const [showClockInScanner, setShowClockInScanner] = useState(false);
   const [showClockOutScanner, setShowClockOutScanner] = useState(false);
+  const [showDeliveryScanner, setShowDeliveryScanner] = useState(false);
+  const [selectedDelivery, setSelectedDelivery] = useState<any>(null);
+  const [showDropoffQR, setShowDropoffQR] = useState(false);
+  const [dropoffQrImage, setDropoffQrImage] = useState("");
+  const [deliveryFilter, setDeliveryFilter] = useState<'all' | 'mine'>('mine');
   const { toast } = useToast();
 
   const { data: portalData, isLoading: portalLoading, isError: portalError, error: portalErrorObj } = useQuery<PortalData>({
@@ -204,6 +216,40 @@ export default function TeamsDashboardPage() {
       toast({ title: "Failed to send message", variant: "destructive" });
     }
   });
+
+  const deliveryScanMutation = useMutation({
+    mutationFn: async (token: string) => {
+      const response = await apiRequest("POST", "/api/delivery/scan-qr", { token });
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: data.message || "Delivery scan successful" });
+      setShowDeliveryScanner(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/deliveries"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan failed", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const loadDropoffQR = useCallback(async (delivery: any) => {
+    if (!delivery?.orderId) return;
+    try {
+      const res = await fetch(`/api/business/deliveries/${delivery.orderId}/qr-codes`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to load QR codes');
+      const data = await res.json();
+      if (data.dropoffQr?.token) {
+        const qrImg = await QRCode.toDataURL(data.dropoffQr.token, { width: 280, margin: 2 });
+        setDropoffQrImage(qrImg);
+        setSelectedDelivery(delivery);
+        setShowDropoffQR(true);
+      } else {
+        toast({ title: "No dropoff QR available", description: "QR code has not been generated yet", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Failed to load QR code", variant: "destructive" });
+    }
+  }, [toast]);
 
   useEffect(() => {
     if (!portalData?.session) return;
@@ -758,47 +804,161 @@ export default function TeamsDashboardPage() {
           <TabsContent value="deliveries" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Truck className="h-5 w-5" />
-                  Deliveries
-                </CardTitle>
-                <CardDescription>Track delivery orders and assignments</CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Truck className="h-5 w-5" />
+                      Deliveries
+                    </CardTitle>
+                    <CardDescription>Track and manage delivery orders</CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex rounded-lg border overflow-hidden">
+                      <Button
+                        variant={deliveryFilter === 'mine' ? 'default' : 'ghost'}
+                        size="sm"
+                        className="rounded-none"
+                        onClick={() => setDeliveryFilter('mine')}
+                      >
+                        My Deliveries
+                      </Button>
+                      <Button
+                        variant={deliveryFilter === 'all' ? 'default' : 'ghost'}
+                        size="sm"
+                        className="rounded-none"
+                        onClick={() => setDeliveryFilter('all')}
+                      >
+                        All
+                      </Button>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                      onClick={() => setShowDeliveryScanner(true)}
+                    >
+                      <ScanLine className="h-4 w-4 mr-1" />
+                      Scan Pickup
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {deliveriesLoading ? (
                   <p className="text-muted-foreground text-center py-4">Loading deliveries...</p>
                 ) : deliveries.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-8">No active deliveries</p>
+                  <div className="text-center py-8">
+                    <Truck className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                    <p className="text-muted-foreground">No active deliveries</p>
+                  </div>
                 ) : (
                   <div className="space-y-3">
-                    {deliveries.map((delivery: any) => (
-                      <div key={delivery.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
-                        <div>
-                          <p className="font-semibold">Order #{delivery.orderId}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {delivery.customer?.fullName || 'Customer'}
-                            {delivery.driver && ` • Driver: ${delivery.driver.name}`}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge className={getDeliveryStatusColor(delivery.deliveryStatus)}>
-                            {delivery.deliveryStatus?.replace(/_/g, ' ')}
-                          </Badge>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setSelectedOrder({ id: delivery.orderId, customerName: delivery.customer?.fullName })}
-                          >
-                            <MessageSquare className="h-4 w-4" />
-                          </Button>
-                          {delivery.customer?.phone && (
-                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => window.open(`tel:${delivery.customer.phone}`)}>
-                              <Phone className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
+                    {deliveries
+                      .filter((d: any) => {
+                        if (deliveryFilter === 'mine') {
+                          return d.driverUserId === portalData?.session?.userId || d.driver?.userId === portalData?.session?.userId;
+                        }
+                        return true;
+                      })
+                      .map((delivery: any) => {
+                        const isMyDelivery = delivery.driverUserId === portalData?.session?.userId || delivery.driver?.userId === portalData?.session?.userId;
+                        const isOutForDelivery = delivery.deliveryStatus === 'OUT_FOR_DELIVERY';
+                        const isAssigned = delivery.deliveryStatus === 'ASSIGNED' || delivery.deliveryStatus === 'PICKED_UP';
+                        const isPending = delivery.deliveryStatus === 'PENDING';
+                        const addr = typeof delivery.deliveryAddress === 'string'
+                          ? delivery.deliveryAddress
+                          : delivery.deliveryAddress?.address || '';
+
+                        return (
+                          <div key={delivery.id} className={`p-4 border rounded-lg transition-colors ${isMyDelivery ? 'border-purple-200 bg-purple-50/30' : 'hover:bg-muted/50'}`}>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex-1 space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-semibold text-lg">Order #{delivery.orderId}</p>
+                                  <Badge className={getDeliveryStatusColor(delivery.deliveryStatus)}>
+                                    {delivery.deliveryStatus?.replace(/_/g, ' ')}
+                                  </Badge>
+                                  {isMyDelivery && (
+                                    <Badge variant="outline" className="border-purple-300 text-purple-700 text-xs">
+                                      Assigned to you
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                  <User className="h-3 w-3 inline mr-1" />
+                                  {delivery.customer?.fullName || 'Customer'}
+                                  {delivery.driver && !isMyDelivery && ` • Driver: ${delivery.driver.name}`}
+                                </p>
+                                {addr && (
+                                  <p className="text-sm text-muted-foreground">
+                                    <MapPin className="h-3 w-3 inline mr-1" />
+                                    {addr}
+                                  </p>
+                                )}
+                                {delivery.deliveryNotes && (
+                                  <p className="text-xs text-muted-foreground italic mt-1">
+                                    Note: {delivery.deliveryNotes}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex flex-col items-end gap-2">
+                                {isMyDelivery && (isPending || isAssigned) && (
+                                  <Button
+                                    size="sm"
+                                    className="bg-purple-600 hover:bg-purple-700 text-white"
+                                    onClick={() => setShowDeliveryScanner(true)}
+                                  >
+                                    <ScanLine className="h-4 w-4 mr-1" />
+                                    Scan Pickup
+                                  </Button>
+                                )}
+                                {isMyDelivery && isOutForDelivery && (
+                                  <Button
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white"
+                                    onClick={() => loadDropoffQR(delivery)}
+                                  >
+                                    <QrCode className="h-4 w-4 mr-1" />
+                                    Show Dropoff QR
+                                  </Button>
+                                )}
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-8 w-8"
+                                    onClick={() => setSelectedOrder({ id: delivery.orderId, customerName: delivery.customer?.fullName })}
+                                  >
+                                    <MessageSquare className="h-4 w-4" />
+                                  </Button>
+                                  {delivery.customer?.phone && (
+                                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => window.open(`tel:${delivery.customer.phone}`)}>
+                                      <Phone className="h-4 w-4" />
+                                    </Button>
+                                  )}
+                                  {addr && (
+                                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => window.open(`https://maps.google.com/?q=${encodeURIComponent(addr)}`)}>
+                                      <Navigation className="h-4 w-4" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    {deliveries.filter((d: any) => {
+                      if (deliveryFilter === 'mine') {
+                        return d.driverUserId === portalData?.session?.userId || d.driver?.userId === portalData?.session?.userId;
+                      }
+                      return true;
+                    }).length === 0 && (
+                      <div className="text-center py-8">
+                        <Truck className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                        <p className="text-muted-foreground">
+                          {deliveryFilter === 'mine' ? 'No deliveries assigned to you' : 'No active deliveries'}
+                        </p>
                       </div>
-                    ))}
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -930,6 +1090,169 @@ export default function TeamsDashboardPage() {
           />
         </DialogContent>
       </Dialog>
+
+      <Dialog open={showDeliveryScanner} onOpenChange={(open) => { if (!open) setShowDeliveryScanner(false); }}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="h-5 w-5 text-purple-600" />
+              Scan Pickup QR
+            </DialogTitle>
+          </DialogHeader>
+          <DeliveryQRScanner
+            onScan={(token: string) => deliveryScanMutation.mutate(token)}
+            isPending={deliveryScanMutation.isPending}
+            onClose={() => setShowDeliveryScanner(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDropoffQR} onOpenChange={(open) => { if (!open) { setShowDropoffQR(false); setSelectedDelivery(null); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-green-600" />
+              Delivery Dropoff QR
+            </DialogTitle>
+          </DialogHeader>
+          <div className="text-center space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Show this QR code to the customer for Order #{selectedDelivery?.orderId}
+            </p>
+            {dropoffQrImage && (
+              <img src={dropoffQrImage} alt="Dropoff QR Code" className="mx-auto rounded-lg border" />
+            )}
+            <p className="text-xs text-muted-foreground">
+              Customer scans this to confirm delivery receipt
+            </p>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => { setShowDropoffQR(false); setSelectedDelivery(null); }}
+            >
+              Done
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function DeliveryQRScanner({ onScan, isPending, onClose }: { onScan: (token: string) => void; isPending: boolean; onClose: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const scannedRef = useRef(false);
+  const [manualToken, setManualToken] = useState("");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        setCameraActive(true);
+        scanFrame();
+      }
+    } catch {
+      setCameraError(true);
+    }
+  }, []);
+
+  const scanFrame = useCallback(() => {
+    if (scannedRef.current || !videoRef.current || !canvasRef.current) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || video.readyState !== video.HAVE_ENOUGH_DATA) {
+      animationRef.current = requestAnimationFrame(scanFrame);
+      return;
+    }
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height);
+    if (code?.data && !scannedRef.current) {
+      scannedRef.current = true;
+      stopCamera();
+      onScan(code.data);
+      return;
+    }
+    animationRef.current = requestAnimationFrame(scanFrame);
+  }, [onScan, stopCamera]);
+
+  useEffect(() => {
+    startCamera();
+    return () => stopCamera();
+  }, [startCamera, stopCamera]);
+
+  return (
+    <div className="space-y-4">
+      {isPending ? (
+        <div className="text-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-purple-600 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">Processing scan...</p>
+        </div>
+      ) : cameraError ? (
+        <div className="text-center py-6">
+          <CameraOff className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground mb-4">Camera not available. Enter QR code manually:</p>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Paste QR token..."
+              value={manualToken}
+              onChange={(e) => setManualToken(e.target.value)}
+            />
+            <Button onClick={() => manualToken.trim() && onScan(manualToken.trim())} disabled={!manualToken.trim()}>
+              Submit
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="relative rounded-lg overflow-hidden bg-black aspect-square">
+            <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
+            <canvas ref={canvasRef} className="hidden" />
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-48 h-48 border-2 border-purple-400 rounded-lg opacity-70" />
+            </div>
+          </div>
+          <p className="text-xs text-center text-muted-foreground">
+            Point your camera at the pickup QR code at the business
+          </p>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Or paste token manually..."
+              value={manualToken}
+              onChange={(e) => setManualToken(e.target.value)}
+              className="flex-1"
+            />
+            <Button size="sm" onClick={() => manualToken.trim() && onScan(manualToken.trim())} disabled={!manualToken.trim()}>
+              Submit
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { CheckCircle, Clock, ChefHat, Package, ShoppingBag, XCircle } from "lucide-react";
+import { CheckCircle, Clock, ChefHat, Package, ShoppingBag, XCircle, Truck, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
@@ -6,13 +6,15 @@ interface OrderStatusTrackerProps {
   status: string;
   orderId?: number;
   orderType?: string;
+  isDelivery?: boolean;
+  driverName?: string;
   estimatedPickupTime?: string;
   className?: string;
   pollingInterval?: number;
   onStatusUpdate?: (newStatus: string) => void;
 }
 
-const ORDER_STATUSES = [
+const PICKUP_STATUSES = [
   { key: 'PENDING', label: 'Order Placed', icon: Clock },
   { key: 'CONFIRMED', label: 'Confirmed', icon: CheckCircle },
   { key: 'PREPARING', label: 'Preparing', icon: ChefHat },
@@ -20,7 +22,16 @@ const ORDER_STATUSES = [
   { key: 'COMPLETED', label: 'Picked Up', icon: ShoppingBag },
 ];
 
-export function OrderStatusTracker({ status: initialStatus, orderId, orderType, estimatedPickupTime, className, pollingInterval = 10000, onStatusUpdate }: OrderStatusTrackerProps) {
+const DELIVERY_STATUSES = [
+  { key: 'PENDING', label: 'Order Placed', icon: Clock },
+  { key: 'CONFIRMED', label: 'Confirmed', icon: CheckCircle },
+  { key: 'PREPARING', label: 'Preparing', icon: ChefHat },
+  { key: 'READY', label: 'Ready', icon: Package },
+  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: Truck },
+  { key: 'DELIVERED', label: 'Delivered', icon: MapPin },
+];
+
+export function OrderStatusTracker({ status: initialStatus, orderId, orderType, isDelivery, driverName, estimatedPickupTime, className, pollingInterval = 10000, onStatusUpdate }: OrderStatusTrackerProps) {
   const [status, setStatus] = useState(initialStatus);
 
   useEffect(() => {
@@ -28,7 +39,7 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
   }, [initialStatus]);
 
   useEffect(() => {
-    if (!orderId || status === 'COMPLETED' || status === 'CANCELLED') return;
+    if (!orderId || status === 'COMPLETED' || status === 'CANCELLED' || status === 'DELIVERED') return;
 
     const poll = async () => {
       try {
@@ -64,13 +75,14 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
     );
   }
 
+  const ORDER_STATUSES = isDelivery ? DELIVERY_STATUSES : PICKUP_STATUSES;
   const currentIndex = ORDER_STATUSES.findIndex(s => s.key === status);
   
   return (
     <div className={cn("p-4 bg-gradient-to-br from-primary/5 to-primary/10 dark:from-primary/10 dark:to-primary/20 rounded-lg border border-primary/20", className)}>
-      {estimatedPickupTime && status !== 'COMPLETED' && (
+      {estimatedPickupTime && status !== 'COMPLETED' && status !== 'DELIVERED' && (
         <div className="mb-4 text-center">
-          <p className="text-sm text-muted-foreground">Estimated Pickup</p>
+          <p className="text-sm text-muted-foreground">{isDelivery ? 'Estimated Delivery' : 'Estimated Pickup'}</p>
           <p className="text-lg font-semibold text-primary">{estimatedPickupTime}</p>
         </div>
       )}
@@ -114,17 +126,46 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
           <div 
             className="h-full bg-green-500 transition-all duration-500"
             style={{ 
-              width: `${(currentIndex / (ORDER_STATUSES.length - 1)) * 100}%`
+              width: `${(Math.max(0, currentIndex) / (ORDER_STATUSES.length - 1)) * 100}%`
             }}
           />
         </div>
       </div>
       
-      {status === 'READY' && (
+      {status === 'READY' && !isDelivery && (
         <div className="mt-4 p-3 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800">
           <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
             <Package className="h-5 w-5 animate-bounce" />
             <span className="font-medium">Your order is ready for pickup!</span>
+          </div>
+        </div>
+      )}
+
+      {status === 'READY' && isDelivery && (
+        <div className="mt-4 p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-200 dark:border-blue-800">
+          <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300">
+            <Package className="h-5 w-5" />
+            <span className="font-medium">Order is ready — waiting for driver pickup</span>
+          </div>
+        </div>
+      )}
+
+      {status === 'OUT_FOR_DELIVERY' && (
+        <div className="mt-4 p-3 bg-purple-100 dark:bg-purple-900/30 rounded-lg border border-purple-200 dark:border-purple-800">
+          <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
+            <Truck className="h-5 w-5 animate-bounce" />
+            <span className="font-medium">
+              Your order is on its way!{driverName ? ` Driver: ${driverName}` : ''}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {status === 'DELIVERED' && (
+        <div className="mt-4 p-3 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800">
+          <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+            <MapPin className="h-5 w-5" />
+            <span className="font-medium">Order has been delivered!</span>
           </div>
         </div>
       )}
@@ -141,7 +182,7 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
   );
 }
 
-export function CompactOrderStatusTracker({ status }: { status: string }) {
+export function CompactOrderStatusTracker({ status, isDelivery }: { status: string; isDelivery?: boolean }) {
   if (status === 'CANCELLED') {
     return (
       <div className="flex items-center gap-2 text-red-600">
@@ -151,6 +192,7 @@ export function CompactOrderStatusTracker({ status }: { status: string }) {
     );
   }
 
+  const ORDER_STATUSES = isDelivery ? DELIVERY_STATUSES : PICKUP_STATUSES;
   const currentIndex = ORDER_STATUSES.findIndex(s => s.key === status);
   
   return (
