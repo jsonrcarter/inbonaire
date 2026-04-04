@@ -32,11 +32,16 @@ const DELIVERY_STATUSES = [
 ];
 
 export function OrderStatusTracker({ status: initialStatus, orderId, orderType, isDelivery, driverName, estimatedPickupTime, className, pollingInterval = 10000, onStatusUpdate }: OrderStatusTrackerProps) {
-  const [status, setStatus] = useState(initialStatus);
+  const normalizeStatus = (s: string) => {
+    if (isDelivery && s === 'COMPLETED') return 'DELIVERED';
+    return s;
+  };
+
+  const [status, setStatus] = useState(normalizeStatus(initialStatus));
 
   useEffect(() => {
-    setStatus(initialStatus);
-  }, [initialStatus]);
+    setStatus(normalizeStatus(initialStatus));
+  }, [initialStatus, isDelivery]);
 
   const [polledDriverName, setPolledDriverName] = useState<string | undefined>(undefined);
 
@@ -48,9 +53,12 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
         const res = await fetch(`/api/orders/${orderId}`);
         if (res.ok) {
           const order = await res.json();
-          if (order.status && order.status !== status) {
-            setStatus(order.status);
-            onStatusUpdate?.(order.status);
+          const deliveryStatus = order.deliveryInfo?.deliveryStatus;
+          const effectiveStatus = isDelivery && deliveryStatus ? deliveryStatus : order.status;
+          const normalized = normalizeStatus(effectiveStatus);
+          if (normalized && normalized !== status) {
+            setStatus(normalized);
+            onStatusUpdate?.(normalized);
           }
           if (order.deliveryInfo?.driverName) {
             setPolledDriverName(order.deliveryInfo.driverName);
@@ -62,7 +70,7 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
 
     const interval = setInterval(poll, pollingInterval);
     return () => clearInterval(interval);
-  }, [orderId, status, pollingInterval, onStatusUpdate]);
+  }, [orderId, status, pollingInterval, onStatusUpdate, isDelivery]);
 
   if (status === 'CANCELLED') {
     return (
