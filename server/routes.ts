@@ -8136,35 +8136,69 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      // Determine privilege level for this request.
-      // Privilege is ROLE-BASED, not pool-business-scoped:
-      //   SUPERADMIN / BUSINESS / MANAGER / ADMIN accounts can use all payment methods
-      //   and record delegated payments for any pool member.
-      // Cross-pool mutation is already prevented by scoping participant lookup to THIS pool.
-      const isPrivileged = ['SUPERADMIN', 'BUSINESS', 'MANAGER', 'ADMIN'].includes(req.user!.role || '');
+      // ── Two separate privilege concepts ────────────────────────────────────
+      //
+      // 1. canUseAllMethods: pure role check — SUPERADMIN/BUSINESS/MANAGER/ADMIN
+      //    can submit card/cash/qr; consumers are wallet-only.
+      //
+      // 2. canDelegate: role + pool-scope check — required when supplying
+      //    targetParticipantId. Caller must ALSO be connected to this pool as:
+      //    a) SUPERADMIN (global), OR
+      //    b) participant/creator of the pool, OR
+      //    c) staff/owner of the pool's business.
+      //    This prevents a privileged-but-unrelated-to-pool user from mutating
+      //    pool contributions they have no business touching.
 
-      // ── Role-based payment method enforcement ──────────────────────────────
-      // Consumers may ONLY use 'wallet'. Any other method is forbidden.
-      if (!isPrivileged && paymentMethod !== 'wallet') {
+      const PRIVILEGED_ROLES = ['SUPERADMIN', 'BUSINESS', 'MANAGER', 'ADMIN'] as const;
+      const isSuperadmin = req.user!.role === 'SUPERADMIN';
+      const canUseAllMethods = PRIVILEGED_ROLES.includes(req.user!.role as typeof PRIVILEGED_ROLES[number]);
+
+      // Pool-scope check for delegated payments (evaluated lazily below)
+      let canDelegate = false;
+      if (targetParticipantId && canUseAllMethods) {
+        if (isSuperadmin) {
+          canDelegate = true; // Superadmin has global access
+        } else {
+          // Check if caller is a pool participant, the pool creator, or staff of pool's business
+          const callerParticipant = await storage.getPoolParticipant(poolId, req.user!.id);
+          const isPoolParticipant = !!callerParticipant;
+          const isPoolCreator = pool.creatorId === req.user!.id;
+          const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+          const isStaffOfPoolBusiness = !!businessAccount && businessAccount.businessId === pool.businessId;
+          canDelegate = isPoolParticipant || isPoolCreator || isStaffOfPoolBusiness;
+        }
+      }
+      // ─────────────────────────────────────────────────────────────────────
+
+      // ── Role-based payment method enforcement ────────────────────────────
+      // Consumers may ONLY use 'wallet'. Any other method returns 403.
+      if (!canUseAllMethods && paymentMethod !== 'wallet') {
         return res.status(403).json({ 
           message: "Consumer accounts may only pay using inWallet. Please use your inWallet balance." 
         });
       }
 
-      // Only privileged users may supply targetParticipantId (delegated payment)
-      if (targetParticipantId && !isPrivileged) {
-        return res.status(403).json({ 
-          message: "Only business accounts or employees of this business may record payment for other participants." 
-        });
+      // Delegated payment: requires role AND pool-scope authorization
+      if (targetParticipantId) {
+        if (!canUseAllMethods) {
+          return res.status(403).json({ 
+            message: "Only business accounts or employees may record payment for other participants." 
+          });
+        }
+        if (!canDelegate) {
+          return res.status(403).json({ 
+            message: "You must be a participant in or staff of this pool to record payment for other members." 
+          });
+        }
       }
-      // ───────────────────────────────────────────────────────────────────────
+      // ─────────────────────────────────────────────────────────────────────
 
       // Resolve which participant to credit
       let participant: any;
       let isDelegated = false;
-      if (targetParticipantId && isPrivileged) {
-        // Business/employee recording payment on behalf of another member
-        // Participant must belong to THIS pool (prevent cross-pool mutation)
+      if (targetParticipantId && canDelegate) {
+        // Privileged + pool-scoped: recording payment on behalf of another member
+        // Participant lookup scoped to THIS pool (prevents cross-pool mutation)
         const all = await storage.getPoolParticipants(poolId);
         participant = all.find((p: any) => p.id === Number(targetParticipantId));
         if (!participant) {
