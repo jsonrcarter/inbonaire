@@ -25845,6 +25845,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
+      try {
+        const statusLabel = status === 'APPROVED' ? 'approved' : 'denied';
+        const dateRange = `${existing.startDate} to ${existing.endDate}`;
+        await db.insert(userNotifications).values({
+          userId: existing.userId,
+          senderName: business.name || 'Your Manager',
+          type: status === 'APPROVED' ? 'success' : 'info',
+          icon: status === 'APPROVED' ? 'check' : 'x',
+          details: `Your time-off request (${dateRange}) has been ${statusLabel}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
+        });
+      } catch (notifError) {
+        console.error('Failed to create time-off notification:', notifError);
+      }
+
       res.json({ ...updated, scheduleConflicts });
     } catch (error: any) {
       logRouteError('Error updating time-off request', error, req);
