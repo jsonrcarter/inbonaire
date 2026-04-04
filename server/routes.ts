@@ -3596,10 +3596,22 @@ app.post("/api/business/setup", async (req, res) => {
       let deals = await storage.getDeals();
 
       const now = new Date();
+
+      // Pre-compute SUPERADMIN business IDs so their deals bypass payment check
+      const uniqueBizIds = [...new Set(deals.map((d) => d.businessId))];
+      const superadminBizIds = new Set<number>();
+      for (const bizId of uniqueBizIds) {
+        const biz = await storage.getBusiness(bizId);
+        if (biz?.ownerId) {
+          const owner = await storage.getUser(biz.ownerId);
+          if (owner?.role === 'SUPERADMIN') superadminBizIds.add(bizId);
+        }
+      }
+
       deals = deals.filter((deal) => {
         if (deal.isActive === false) return false;
-        if (deal.paymentStatus !== 'PAID') return false;
         if (deal.validUntil && new Date(deal.validUntil) < now) return false;
+        if (deal.paymentStatus !== 'PAID' && !superadminBizIds.has(deal.businessId)) return false;
         return true;
       });
 

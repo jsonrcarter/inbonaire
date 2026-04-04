@@ -176,18 +176,18 @@ export default function PublicProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <div className={isInBonairePage ? "w-full px-0 pb-nav-safe" : "container mx-auto px-4 py-6 pb-nav-safe max-w-2xl"}>
+      <div className="w-full px-0 pb-nav-safe">
         <Button
           variant="ghost"
           onClick={() => window.history.back()}
-          className={`mb-4${isInBonairePage ? " ml-4" : ""}`}
+          className="mt-4 mb-4 ml-2"
           data-testid="button-back"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           {t('common.back')}
         </Button>
 
-        <Card className="overflow-hidden rounded-none border-0 shadow-none">
+        <Card className={`overflow-hidden rounded-none border-0 shadow-none${isInBonairePage ? "" : " max-w-2xl mx-auto"}`}>
           <ProfileView
             userId={profile.id}
             displayName={profile.displayName}

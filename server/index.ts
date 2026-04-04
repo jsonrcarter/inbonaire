@@ -379,6 +379,38 @@ app.use((req, res, next) => {
     logger.error('[RecipientFix] Could not run corrective recipient migration:', err);
   }
 
+  // One-time fix: activate all existing deals belonging to SUPERADMIN-owned businesses.
+  // Deals created before the auto-activate feature (Task #195) shipped were left at PENDING.
+  // The GET /api/deals filter now bypasses paymentStatus for SUPERADMIN business deals, but
+  // we also backfill here so the admin panel and future logic see clean canonical data.
+  try {
+    const markerCheck = await pool.query(`
+      SELECT 1 FROM _migration_markers WHERE key = 'superadmin_deals_activate_v1' LIMIT 1
+    `);
+    if (markerCheck.rows.length === 0) {
+      const result = await pool.query(`
+        UPDATE deals d
+        SET payment_status = 'PAID',
+            is_active      = true,
+            paid_at        = NOW()
+        FROM businesses b
+        JOIN users u ON b.owner_id = u.id
+        WHERE d.business_id = b.id
+          AND u.role = 'SUPERADMIN'
+          AND d.payment_status != 'PAID'
+      `);
+      logger.info(`[SuperadminDealsFix] Activated ${result.rowCount} SUPERADMIN deal(s) to PAID`);
+      await pool.query(`
+        INSERT INTO _migration_markers (key) VALUES ('superadmin_deals_activate_v1')
+        ON CONFLICT (key) DO NOTHING
+      `);
+    } else {
+      logger.info('[SuperadminDealsFix] Migration already applied, skipping');
+    }
+  } catch (err) {
+    logger.error('[SuperadminDealsFix] Could not activate SUPERADMIN deals:', err);
+  }
+
   app.get('/api/health', async (_req, res) => {
     const start = Date.now();
     try {
