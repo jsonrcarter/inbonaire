@@ -1176,13 +1176,9 @@ export class MemStorage {
 
   // Happy Hour Listings
   private happyHourListingsMap: Map<number, HappyHourListing>;
-  private rentalListings: Map<number, RentalListing>;
-  private rentalBookings: Map<number, RentalBooking>;
 
   private tradingItemsMap: Map<number, TradingItem>;
   private qrTokensMap: Map<number, QrToken>;
-  private tourListingsMap: Map<number, TourListing>;
-  private tourListingReviewsMap: Map<number, TourListingReview>;
   private orderDeliveriesMap: Map<number, OrderDelivery>;
   private knowledgeBaseArticlesMap: Map<number, KnowledgeBaseArticle>;
   private posReturnsMap: Map<number, PosReturn>;
@@ -1263,13 +1259,9 @@ export class MemStorage {
 
   // Happy Hour Listings ID
   private happyHourListingCurrentId: number;
-  private rentalListingCurrentId: number;
-  private rentalBookingCurrentId: number;
 
   private tradingItemCurrentId: number;
   private qrTokenCurrentId: number;
-  private tourListingCurrentId: number;
-  private tourListingReviewCurrentId: number;
   private orderDeliveryCurrentId: number;
   private knowledgeBaseArticleCurrentId: number;
   private posReturnCurrentId: number;
@@ -1360,8 +1352,6 @@ export class MemStorage {
 
     // Happy Hour Listings
     this.happyHourListingsMap = new Map();
-    this.rentalListings = new Map();
-    this.rentalBookings = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -1438,13 +1428,9 @@ export class MemStorage {
 
     // Happy Hour Listings ID
     this.happyHourListingCurrentId = 1;
-    this.rentalListingCurrentId = 1;
-    this.rentalBookingCurrentId = 1;
 
     this.tradingItemsMap = new Map();
     this.qrTokensMap = new Map();
-    this.tourListingsMap = new Map();
-    this.tourListingReviewsMap = new Map();
     this.orderDeliveriesMap = new Map();
     this.knowledgeBaseArticlesMap = new Map();
     this.posReturnsMap = new Map();
@@ -1455,8 +1441,6 @@ export class MemStorage {
 
     this.tradingItemCurrentId = 1;
     this.qrTokenCurrentId = 1;
-    this.tourListingCurrentId = 1;
-    this.tourListingReviewCurrentId = 1;
     this.orderDeliveryCurrentId = 1;
     this.knowledgeBaseArticleCurrentId = 1;
     this.posReturnCurrentId = 1;
@@ -1550,8 +1534,6 @@ export class MemStorage {
 
     this.tradingItemsMap = new Map();
     this.qrTokensMap = new Map();
-    this.tourListingsMap = new Map();
-    this.tourListingReviewsMap = new Map();
     this.orderDeliveriesMap = new Map();
     this.knowledgeBaseArticlesMap = new Map();
     this.posReturnsMap = new Map();
@@ -1561,8 +1543,6 @@ export class MemStorage {
     this.walletTransactionsMap = new Map();
     this.tradingItemCurrentId = 1;
     this.qrTokenCurrentId = 1;
-    this.tourListingCurrentId = 1;
-    this.tourListingReviewCurrentId = 1;
     this.orderDeliveryCurrentId = 1;
     this.knowledgeBaseArticleCurrentId = 1;
     this.posReturnCurrentId = 1;
@@ -5940,144 +5920,6 @@ export class MemStorage {
 
   generateSecureToken(prefix: string = 'qr'): string {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
-  }
-
-  // Rental methods (MemStorage stubs)
-  async getRentalListing(id: number): Promise<RentalListing | undefined> {
-    return this.rentalListings.get(id);
-  }
-
-  async getRentalListings(businessId?: number, category?: string): Promise<RentalListing[]> {
-    let listings = Array.from(this.rentalListings.values());
-    if (businessId) listings = listings.filter(l => l.businessId === businessId);
-    if (category) listings = listings.filter(l => l.category === category);
-    return listings;
-  }
-
-  async createRentalListing(listing: InsertRentalListing): Promise<RentalListing> {
-    const id = this.rentalListingCurrentId++;
-    const newListing: RentalListing = {
-      ...listing,
-      id,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    } as any;
-    this.rentalListings.set(id, newListing);
-    return newListing;
-  }
-
-  async updateRentalListing(id: number, data: Partial<InsertRentalListing>): Promise<RentalListing> {
-    const existing = this.rentalListings.get(id);
-    if (!existing) throw new Error("Rental listing not found");
-    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
-    this.rentalListings.set(id, updated);
-    return updated;
-  }
-
-  async deleteRentalListing(id: number): Promise<void> {
-    this.rentalListings.delete(id);
-  }
-
-  async getRentalBookingsByUser(userId: number): Promise<RentalBooking[]> {
-    return Array.from(this.rentalBookings.values())
-      .filter(b => b.userId === userId)
-      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
-  }
-
-  async getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]> {
-    return Array.from(this.rentalBookings.values())
-      .filter(b => b.businessId === businessId)
-      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
-  }
-
-  async getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]> {
-    let bookings = Array.from(this.rentalBookings.values());
-    if (businessId) bookings = bookings.filter(b => b.businessId === businessId);
-    if (userId != null) bookings = bookings.filter(b => b.userId === userId);
-    if (status) bookings = bookings.filter(b => b.status === status);
-    return bookings.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
-  }
-
-  async getRentalBooking(id: number): Promise<RentalBooking | undefined> {
-    return this.rentalBookings.get(id);
-  }
-
-  async createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking> {
-    const id = this.rentalBookingCurrentId++;
-    const newBooking: RentalBooking = {
-      ...booking,
-      id,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    } as any;
-    this.rentalBookings.set(id, newBooking);
-    return newBooking;
-  }
-
-  async updateRentalBooking(id: number, data: Partial<InsertRentalBooking>): Promise<RentalBooking> {
-    const existing = this.rentalBookings.get(id);
-    if (!existing) throw new Error("Rental booking not found");
-    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
-    this.rentalBookings.set(id, updated);
-    return updated;
-  }
-
-  // Tour Listings
-  async getTourListing(id: number): Promise<TourListing | undefined> {
-    return this.tourListingsMap.get(id);
-  }
-
-  async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
-    let listings = Array.from(this.tourListingsMap.values());
-    if (activeOnly) listings = listings.filter(l => (l as any).isActive !== false);
-    return listings;
-  }
-
-  async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
-    return Array.from(this.tourListingsMap.values()).filter(l => l.businessId === businessId);
-  }
-
-  async getTourListingsByUser(userId: number): Promise<TourListing[]> {
-    return Array.from(this.tourListingsMap.values()).filter(l => (l as any).userId === userId);
-  }
-
-  async createTourListing(listing: InsertTourListing): Promise<TourListing> {
-    const id = this.tourListingCurrentId++;
-    const newListing: TourListing = {
-      ...listing,
-      id,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    } as any;
-    this.tourListingsMap.set(id, newListing);
-    return newListing;
-  }
-
-  async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
-    const existing = this.tourListingsMap.get(id);
-    if (!existing) throw new Error("Tour listing not found");
-    const updated = { ...existing, ...data, updatedAt: new Date() } as any;
-    this.tourListingsMap.set(id, updated);
-    return updated;
-  }
-
-  async deleteTourListing(id: number): Promise<void> {
-    this.tourListingsMap.delete(id);
-  }
-
-  async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
-    return Array.from(this.tourListingReviewsMap.values()).filter(r => r.tourListingId === tourListingId);
-  }
-
-  async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
-    const id = this.tourListingReviewCurrentId++;
-    const newReview: TourListingReview = {
-      ...review,
-      id,
-      createdAt: new Date(),
-    } as any;
-    this.tourListingReviewsMap.set(id, newReview);
-    return newReview;
   }
 
   // Order Deliveries
