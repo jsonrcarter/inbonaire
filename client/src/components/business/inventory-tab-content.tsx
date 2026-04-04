@@ -65,6 +65,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CSVColumnMapper, type MappedRow, type ImportResult, type TargetField } from './csv-column-mapper';
 import { SupplierManagementSection } from './supplier-management-section';
 import { PurchaseOrdersSection } from './purchase-orders-section';
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 
 
 // Item form schema factory
@@ -185,10 +186,23 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     },
   });
 
-  // Real API query for inventory items
+  const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
+
   const businessId = businessAccount?.businessId;
   const { data: rawInventoryItems = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/business', businessId, 'inventory'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/inventory`, { credentials: 'include' });
+      if (res.status === 403) {
+        const body = await res.json();
+        if (body.error === 'UPGRADE_REQUIRED') {
+          setUpgradeRequired({ requiredTier: body.requiredTier, businessId: body.businessId });
+          return [];
+        }
+      }
+      if (!res.ok) throw new Error('Failed to fetch inventory');
+      return res.json();
+    },
     enabled: !!businessId,
   });
 
@@ -622,6 +636,18 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
   // Colors for pie chart
   const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
+
+  if (upgradeRequired) {
+    return (
+      <div className="space-y-4">
+        <UpgradeRequiredAlert
+          requiredTier={upgradeRequired.requiredTier}
+          businessId={upgradeRequired.businessId || businessId}
+          featureName={t('business.inventory.title', 'Inventory Management')}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
