@@ -369,8 +369,8 @@ export default function ShoppingPage() {
                     key={category.id}
                     onClick={() => setSelectedShopCategory(category.id)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
-                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                      "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px]",
                       isSelected 
                         ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg" 
                         : cn("bg-card text-foreground hover:border-[#FFA600]/50", borderColor)
@@ -378,7 +378,7 @@ export default function ShoppingPage() {
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
                     <IconComponent className={cn(
-                      "h-6 w-6 mb-1",
+                      "h-5 w-5 mb-0.5",
                       isSelected ? "text-white" : "text-[#FFA600]"
                     )} />
                     <span className={cn(
