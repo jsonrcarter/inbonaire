@@ -69,6 +69,7 @@ export function ConsumerPoolWindow({
   const [pool, setPool] = useState<any>(initialPool || null);
   const [poolQRCode, setPoolQRCode] = useState<string>("");
   const [payAmount, setPayAmount] = useState("");
+  const [customAmountMethod, setCustomAmountMethod] = useState<string>('wallet');
   const [menuPickerOpen, setMenuPickerOpen] = useState(false);
   const [, setTimerTick] = useState(0);
 
@@ -884,12 +885,35 @@ export function ConsumerPoolWindow({
                       />
                     </div>
                     <Button 
-                      onClick={() => handlePayMyShare(isBusinessUser ? undefined : 'wallet')}
+                      onClick={() => handlePayMyShare(customAmountMethod)}
                       disabled={contributeMutation.isPending}
                     >
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
+
+                  {/* Business users: pick method for custom amount */}
+                  {isBusinessUser && (
+                    <div className="flex gap-1.5">
+                      {([
+                        { method: 'wallet', label: 'Wallet', icon: <Wallet className="h-3 w-3" />, cls: 'border-purple-500 text-purple-600' },
+                        { method: 'card', label: 'Card', icon: <CreditCard className="h-3 w-3" />, cls: 'border-blue-500 text-blue-600' },
+                        { method: 'cash', label: 'Cash', icon: <Banknote className="h-3 w-3" />, cls: 'border-emerald-500 text-emerald-600' },
+                        { method: 'qr', label: 'QR', icon: <ScanLine className="h-3 w-3" />, cls: 'border-amber-500 text-amber-600' },
+                      ]).map(({ method, label, icon, cls }) => (
+                        <Button
+                          key={method}
+                          size="sm"
+                          variant={customAmountMethod === method ? 'default' : 'outline'}
+                          className={`flex-1 h-7 text-xs px-1 ${customAmountMethod !== method ? cls : ''}`}
+                          onClick={() => setCustomAmountMethod(method)}
+                        >
+                          {icon}
+                          <span className="ml-1">{label}</span>
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   
                   {/* Payment Method Buttons - Role Based */}
                   <div className="space-y-2">
