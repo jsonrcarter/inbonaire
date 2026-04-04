@@ -8136,16 +8136,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      // Determine privilege level for this request
-      // Superadmin: global access to all pools
-      // Business/Manager/Admin: only privileged for pools owned by their own business
-      const isSuperadmin = req.user!.role === 'SUPERADMIN';
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      const isStaffOfThisPool = !!businessAccount && businessAccount.businessId === pool.businessId &&
-        ['BUSINESS', 'MANAGER', 'ADMIN'].includes(req.user!.role || '');
-      const isBusinessOwner = !!businessAccount && businessAccount.businessId === pool.businessId;
-      // isPrivileged = superadmin (global) OR staff/owner of THIS pool's business
-      const isPrivileged = isSuperadmin || isStaffOfThisPool || isBusinessOwner;
+      // Determine privilege level for this request.
+      // Privilege is ROLE-BASED, not pool-business-scoped:
+      //   SUPERADMIN / BUSINESS / MANAGER / ADMIN accounts can use all payment methods
+      //   and record delegated payments for any pool member.
+      // Cross-pool mutation is already prevented by scoping participant lookup to THIS pool.
+      const isPrivileged = ['SUPERADMIN', 'BUSINESS', 'MANAGER', 'ADMIN'].includes(req.user!.role || '');
 
       // ── Role-based payment method enforcement ──────────────────────────────
       // Consumers may ONLY use 'wallet'. Any other method is forbidden.
