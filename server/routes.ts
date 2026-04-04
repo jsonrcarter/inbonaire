@@ -365,20 +365,32 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
         businessId = parseInt(req.params.businessId);
       } else if (req.path.startsWith('/api/teams/')) {
         const session = await storage.getActiveClockSession(req.user!.id);
-        if (session) businessId = session.businessId;
-        if (!businessId) {
-          const emp = await storage.getBusinessEmployeeByUserId(0, req.user!.id);
-          if (emp) businessId = (emp as any).businessId;
+        if (session) {
+          businessId = session.businessId;
+        } else {
+          const emp = await storage.getEmployeeByUserId(req.user!.id);
+          if (emp) businessId = emp.businessId;
         }
       }
 
       if (!businessId || isNaN(businessId)) {
-        return next();
+        return res.status(403).json({
+          error: 'UPGRADE_REQUIRED',
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          requiredTier: minTier,
+          currentTier: null,
+        });
       }
 
       const business = await storage.getBusiness(businessId);
       if (!business) {
-        return next();
+        return res.status(403).json({
+          error: 'UPGRADE_REQUIRED',
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          requiredTier: minTier,
+          currentTier: null,
+          businessId,
+        });
       }
 
       if (business.isInFreeTrial && business.trialEndsAt && new Date() < new Date(business.trialEndsAt)) {
@@ -406,7 +418,7 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       next();
     } catch (error) {
       logRouteError('Feature gate middleware error', error, req);
-      next();
+      res.status(500).json({ error: 'FEATURE_GATE_ERROR', message: 'Unable to verify subscription status' });
     }
   };
 }
