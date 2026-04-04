@@ -12113,14 +12113,34 @@ export class DatabaseStorage {
   }
 
   async getDisputeReport(startDate: Date, endDate: Date): Promise<any> {
+    const allPayments = await db.select().from(payments)
+      .where(and(
+        gte(payments.createdAt, startDate),
+        lte(payments.createdAt, endDate)
+      ));
+
+    const disputed = allPayments.filter(p => p.isDisputed === true);
+    const resolved = disputed.filter(p => p.disputeResolvedAt !== null);
+    const refunded = allPayments.filter(p => p.status === 'REFUNDED');
+    const amountDisputed = disputed.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
+    const amountRefunded = refunded.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
+
     return {
       period: { start: startDate, end: endDate },
-      totalDisputes: 0,
-      resolvedDisputes: 0,
-      disputeRate: 0,
-      amountDisputed: 0,
-      amountRefunded: 0,
-      disputes: []
+      totalDisputes: disputed.length,
+      resolvedDisputes: resolved.length,
+      disputeRate: allPayments.length > 0 ? (disputed.length / allPayments.length) * 100 : 0,
+      amountDisputed: Math.round(amountDisputed * 100) / 100,
+      amountRefunded: Math.round(amountRefunded * 100) / 100,
+      disputes: disputed.map(d => ({
+        id: d.id,
+        amount: d.amount,
+        status: d.disputeResolvedAt ? 'resolved' : (d.disputeStatus || 'open'),
+        reason: d.disputeReason,
+        createdAt: d.createdAt,
+        resolvedAt: d.disputeResolvedAt,
+        orderId: d.orderId,
+      }))
     };
   }
 

@@ -120,6 +120,10 @@ export default function BusinessDetailPage() {
 
   // Cart handlers using global store
   const handleAddToCart = (product: any) => {
+    if (business?.vacationInfo?.isOnVacation) {
+      toast({ title: "Business Closed", description: "This business is currently on vacation and not accepting orders.", variant: "destructive" });
+      return;
+    }
     const { needsWarning, currentBusinessName } = needsBusinessSwitchWarning(businessId);
     
     if (needsWarning) {
@@ -474,6 +478,8 @@ export default function BusinessDetailPage() {
     );
   }
 
+  const isOnVacation = !!business?.vacationInfo?.isOnVacation;
+
   // Render business type-specific layout
   const renderBusinessLayout = () => {
     const defaultHeroImage = business.imageUrl || null;
@@ -566,9 +572,9 @@ export default function BusinessDetailPage() {
             }))}
             happyHours={businessHappyHours}
             challenges={businessChallenges}
-            onReserveTable={() => setIsBookingOpen(true)}
-            onJoinWaitlist={allTablesOccupied ? () => setIsWaitlistOpen(true) : undefined}
-            onStartTab={() => navigate(`/start-tab/${business.id}`)}
+            onReserveTable={isOnVacation ? undefined : () => setIsBookingOpen(true)}
+            onJoinWaitlist={isOnVacation ? undefined : (allTablesOccupied ? () => setIsWaitlistOpen(true) : undefined)}
+            onStartTab={isOnVacation ? undefined : () => navigate(`/start-tab/${business.id}`)}
             isOwner={!!isOwner}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
@@ -699,8 +705,8 @@ export default function BusinessDetailPage() {
             business={businessData}
             services={serviceItems}
             photoGallery={business.galleryImages || []}
-            onViewCalendar={() => setIsBookingOpen(true)}
-            onStartTab={() => navigate(`/start-tab/${business.id}`)}
+            onViewCalendar={isOnVacation ? undefined : () => setIsBookingOpen(true)}
+            onStartTab={isOnVacation ? undefined : () => navigate(`/start-tab/${business.id}`)}
             isOwner={!!isOwner}
             deals={businessDeals.map((deal: any) => ({
               id: deal.id,
