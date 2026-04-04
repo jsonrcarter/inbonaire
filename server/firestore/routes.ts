@@ -5,7 +5,8 @@ import { eventsRepository } from './repositories/events';
 import { socialRepository } from './repositories/social';
 import { supportRepository } from './repositories/support';
 import { initializeFirestoreAdmin } from './index';
-import { logger } from '../logger';
+import { logger, logSecurityEvent } from '../logger';
+import { storage } from '../storage';
 import { 
   InsertUserSchema, 
   InsertBusinessSchema, 
@@ -47,12 +48,48 @@ function requireAuth(req: Request, res: Response, next: Function) {
   next();
 }
 
+const PRIVILEGED_ROLES = ['ADMIN', 'SUPERADMIN', 'SUPPORT'];
+
+function isPrivileged(user: any): boolean {
+  return user && PRIVILEGED_ROLES.includes(user.role);
+}
+
+function isAdminOrSuperadmin(user: any): boolean {
+  return user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN');
+}
+
+function isAdminSupportOrSuperadmin(user: any): boolean {
+  return user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT');
+}
+
+async function userOwnsBusiness(userId: number, businessId: number): Promise<boolean> {
+  try {
+    const business = await storage.getBusiness(businessId);
+    if (!business) return false;
+    if (business.ownerId === userId) return true;
+    const account = await storage.getBusinessAccountByUserId(userId);
+    if (account && account.businessId === businessId) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function denyAccess(res: Response, action: string, userId: number | undefined) {
+  logSecurityEvent(`IDOR blocked: user ${userId} attempted unauthorized ${action} via Firestore route`);
+  return res.status(403).json({ error: 'Permission denied' });
+}
+
 router.use(requireFirestore);
 
 // ==================== USER ROUTES ====================
 router.post('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
+    const currentUser = req.user as any;
+    if (String(currentUser.id) !== userId && !isAdminOrSuperadmin(currentUser)) {
+      return denyAccess(res, 'create user profile', currentUser?.id);
+    }
     const validatedData = InsertUserSchema.parse(req.body);
     await accountsRepository.createUser(userId, validatedData as any);
     res.status(201).json({ success: true, userId });
@@ -80,6 +117,10 @@ router.get('/users/:userId', requireAuth, async (req: Request, res: Response) =>
 
 router.patch('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (String(currentUser.id) !== req.params.userId && !isAdminOrSuperadmin(currentUser)) {
+      return denyAccess(res, `update user ${req.params.userId}`, currentUser?.id);
+    }
     await accountsRepository.updateUser(req.params.userId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -90,6 +131,10 @@ router.patch('/users/:userId', requireAuth, async (req: Request, res: Response) 
 
 router.delete('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (String(currentUser.id) !== req.params.userId && !isAdminOrSuperadmin(currentUser)) {
+      return denyAccess(res, `delete user ${req.params.userId}`, currentUser?.id);
+    }
     await accountsRepository.deleteUser(req.params.userId);
     res.json({ success: true });
   } catch (error) {
@@ -146,6 +191,11 @@ router.get('/businesses/:businessId', async (req: Request, res: Response) => {
 
 router.patch('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    const businessId = parseInt(req.params.businessId);
+    if (!isPrivileged(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `update business ${businessId}`, currentUser?.id);
+    }
     await commerceRepository.updateBusiness(req.params.businessId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -156,6 +206,11 @@ router.patch('/businesses/:businessId', requireAuth, async (req: Request, res: R
 
 router.delete('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    const businessId = parseInt(req.params.businessId);
+    if (!isAdminOrSuperadmin(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `delete business ${businessId}`, currentUser?.id);
+    }
     await commerceRepository.deleteBusiness(req.params.businessId);
     res.json({ success: true });
   } catch (error) {
@@ -167,7 +222,12 @@ router.delete('/businesses/:businessId', requireAuth, async (req: Request, res: 
 // ==================== PRODUCT ROUTES ====================
 router.post('/products', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const validatedData = InsertProductSchema.parse(req.body);
+    const businessId = parseInt((validatedData as any).businessId);
+    if (!isNaN(businessId) && !isPrivileged(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `create product for business ${businessId}`, currentUser?.id);
+    }
     const productId = await commerceRepository.createProduct(validatedData as any);
     res.status(201).json({ success: true, productId });
   } catch (error) {
@@ -213,6 +273,15 @@ router.get('/products/:productId', async (req: Request, res: Response) => {
 
 router.patch('/products/:productId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const product = await commerceRepository.getProduct(req.params.productId);
+      if (!product) return res.status(404).json({ error: 'Product not found' });
+      const businessId = parseInt((product as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `update product ${req.params.productId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.updateProduct(req.params.productId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -223,6 +292,15 @@ router.patch('/products/:productId', requireAuth, async (req: Request, res: Resp
 
 router.delete('/products/:productId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const product = await commerceRepository.getProduct(req.params.productId);
+      if (!product) return res.status(404).json({ error: 'Product not found' });
+      const businessId = parseInt((product as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `delete product ${req.params.productId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.deleteProduct(req.params.productId);
     res.json({ success: true });
   } catch (error) {
@@ -234,7 +312,12 @@ router.delete('/products/:productId', requireAuth, async (req: Request, res: Res
 // ==================== MENU ITEM ROUTES ====================
 router.post('/menu-items', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const validatedData = InsertMenuItemSchema.parse(req.body);
+    const businessId = parseInt((validatedData as any).businessId);
+    if (!isNaN(businessId) && !isPrivileged(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `create menu item for business ${businessId}`, currentUser?.id);
+    }
     const menuItemId = await commerceRepository.createMenuItem(validatedData as any);
     res.status(201).json({ success: true, menuItemId });
   } catch (error) {
@@ -267,6 +350,15 @@ router.get('/menu-items', async (req: Request, res: Response) => {
 
 router.patch('/menu-items/:menuItemId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
+      if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
+      const businessId = parseInt((menuItem as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `update menu item ${req.params.menuItemId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.updateMenuItem(req.params.menuItemId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -277,6 +369,15 @@ router.patch('/menu-items/:menuItemId', requireAuth, async (req: Request, res: R
 
 router.delete('/menu-items/:menuItemId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
+      if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
+      const businessId = parseInt((menuItem as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `delete menu item ${req.params.menuItemId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.deleteMenuItem(req.params.menuItemId);
     res.json({ success: true });
   } catch (error) {
@@ -303,6 +404,16 @@ router.post('/orders', requireAuth, async (req: Request, res: Response) => {
 router.get('/orders', requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId, businessId, status } = req.query;
+    const currentUser = req.user as any;
+    if (userId && String(currentUser.id) !== userId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read orders for user ${userId}`, currentUser?.id);
+    }
+    if (businessId && !isPrivileged(currentUser)) {
+      const bId = parseInt(businessId as string);
+      if (!isNaN(bId) && !(await userOwnsBusiness(currentUser.id, bId))) {
+        return denyAccess(res, `read orders for business ${businessId}`, currentUser?.id);
+      }
+    }
     let orders;
     if (businessId && status) {
       orders = await commerceRepository.getOrdersByStatus(businessId as string, status as string);
@@ -322,6 +433,15 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
 
 router.patch('/orders/:orderId/status', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const order = await commerceRepository.getOrder(req.params.orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+      const businessId = parseInt((order as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `update order status ${req.params.orderId}`, currentUser?.id);
+      }
+    }
     const { status } = req.body;
     await commerceRepository.updateOrderStatus(req.params.orderId, status);
     res.json({ success: true });
@@ -379,6 +499,17 @@ router.get('/events/:eventId', async (req: Request, res: Response) => {
 
 router.patch('/events/:eventId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const event = await eventsRepository.getEvent(req.params.eventId);
+      if (!event) return res.status(404).json({ error: 'Event not found' });
+      const isOrganizer = (event as any).createdBy && String((event as any).createdBy) === String(currentUser.id);
+      const eventBusinessId = parseInt((event as any).businessId);
+      const ownsBusiness = !isNaN(eventBusinessId) && await userOwnsBusiness(currentUser.id, eventBusinessId);
+      if (!isOrganizer && !ownsBusiness) {
+        return denyAccess(res, `update event ${req.params.eventId}`, currentUser?.id);
+      }
+    }
     await eventsRepository.updateEvent(req.params.eventId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -389,6 +520,17 @@ router.patch('/events/:eventId', requireAuth, async (req: Request, res: Response
 
 router.delete('/events/:eventId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const event = await eventsRepository.getEvent(req.params.eventId);
+      if (!event) return res.status(404).json({ error: 'Event not found' });
+      const isOrganizer = (event as any).createdBy && String((event as any).createdBy) === String(currentUser.id);
+      const eventBusinessId = parseInt((event as any).businessId);
+      const ownsBusiness = !isNaN(eventBusinessId) && await userOwnsBusiness(currentUser.id, eventBusinessId);
+      if (!isOrganizer && !ownsBusiness) {
+        return denyAccess(res, `delete event ${req.params.eventId}`, currentUser?.id);
+      }
+    }
     await eventsRepository.deleteEvent(req.params.eventId);
     res.json({ success: true });
   } catch (error) {
@@ -415,6 +557,10 @@ router.post('/tickets', requireAuth, async (req: Request, res: Response) => {
 router.get('/tickets', requireAuth, async (req: Request, res: Response) => {
   try {
     const { ownerId, eventId, active } = req.query;
+    const currentUser = req.user as any;
+    if (ownerId && String(currentUser.id) !== ownerId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read tickets for user ${ownerId}`, currentUser?.id);
+    }
     let tickets;
     if (ownerId && active === 'true') {
       tickets = await eventsRepository.getActiveTicketsByOwner(ownerId as string);
@@ -434,6 +580,14 @@ router.get('/tickets', requireAuth, async (req: Request, res: Response) => {
 
 router.patch('/tickets/:ticketId/transfer', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const ticket = await eventsRepository.getTicket(req.params.ticketId);
+      if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+      if (!(ticket as any).ownerId || String((ticket as any).ownerId) !== String(currentUser.id)) {
+        return denyAccess(res, `transfer ticket ${req.params.ticketId}`, currentUser?.id);
+      }
+    }
     const { newOwnerId } = req.body;
     await eventsRepository.transferTicket(req.params.ticketId, newOwnerId);
     res.json({ success: true });
@@ -509,7 +663,12 @@ router.post('/vibes/photos/:photoId/flag', requireAuth, async (req: Request, res
 // ==================== CHALLENGE ROUTES ====================
 router.post('/challenges', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const validatedData = InsertChallengeSchema.parse(req.body);
+    const businessId = parseInt((validatedData as any).businessId);
+    if (!isNaN(businessId) && !isPrivileged(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `create challenge for business ${businessId}`, currentUser?.id);
+    }
     const challengeId = await eventsRepository.createChallenge(validatedData as any);
     res.status(201).json({ success: true, challengeId });
   } catch (error) {
@@ -543,8 +702,13 @@ router.get('/challenges', async (req: Request, res: Response) => {
 
 router.post('/challenges/:challengeId/join', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const { userId } = req.body;
-    await eventsRepository.joinChallenge(req.params.challengeId, userId);
+    if (userId && String(currentUser.id) !== String(userId) && !isPrivileged(currentUser)) {
+      return denyAccess(res, `join challenge on behalf of user ${userId}`, currentUser?.id);
+    }
+    const resolvedUserId = userId || String(currentUser.id);
+    await eventsRepository.joinChallenge(req.params.challengeId, resolvedUserId);
     res.json({ success: true });
   } catch (error) {
     logger.error('Error joining challenge:', error);
@@ -554,8 +718,13 @@ router.post('/challenges/:challengeId/join', requireAuth, async (req: Request, r
 
 router.post('/challenges/:challengeId/complete', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const { userId } = req.body;
-    await eventsRepository.completeChallenge(req.params.challengeId, userId);
+    if (userId && String(currentUser.id) !== String(userId) && !isPrivileged(currentUser)) {
+      return denyAccess(res, `complete challenge on behalf of user ${userId}`, currentUser?.id);
+    }
+    const resolvedUserId = userId || String(currentUser.id);
+    await eventsRepository.completeChallenge(req.params.challengeId, resolvedUserId);
     res.json({ success: true });
   } catch (error) {
     logger.error('Error completing challenge:', error);
@@ -581,6 +750,13 @@ router.post('/gifts', requireAuth, async (req: Request, res: Response) => {
 router.get('/gifts', requireAuth, async (req: Request, res: Response) => {
   try {
     const { receiverId, senderId, pending } = req.query;
+    const currentUser = req.user as any;
+    if (receiverId && String(currentUser.id) !== receiverId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read gifts for user ${receiverId}`, currentUser?.id);
+    }
+    if (senderId && String(currentUser.id) !== senderId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read sent gifts for user ${senderId}`, currentUser?.id);
+    }
     let gifts;
     if (receiverId && pending === 'true') {
       gifts = await socialRepository.getPendingGiftsForUser(receiverId as string);
@@ -600,6 +776,14 @@ router.get('/gifts', requireAuth, async (req: Request, res: Response) => {
 
 router.post('/gifts/:giftId/accept', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const gift = await socialRepository.getGift(req.params.giftId);
+      if (!gift) return res.status(404).json({ error: 'Gift not found' });
+      if (!(gift as any).receiverId || String((gift as any).receiverId) !== String(currentUser.id)) {
+        return denyAccess(res, `accept gift ${req.params.giftId}`, currentUser?.id);
+      }
+    }
     await socialRepository.acceptGift(req.params.giftId);
     res.json({ success: true });
   } catch (error) {
@@ -610,6 +794,14 @@ router.post('/gifts/:giftId/accept', requireAuth, async (req: Request, res: Resp
 
 router.post('/gifts/:giftId/decline', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const gift = await socialRepository.getGift(req.params.giftId);
+      if (!gift) return res.status(404).json({ error: 'Gift not found' });
+      if (!(gift as any).receiverId || String((gift as any).receiverId) !== String(currentUser.id)) {
+        return denyAccess(res, `decline gift ${req.params.giftId}`, currentUser?.id);
+      }
+    }
     await socialRepository.declineGift(req.params.giftId);
     res.json({ success: true });
   } catch (error) {
@@ -638,6 +830,10 @@ router.get('/friendships', requireAuth, async (req: Request, res: Response) => {
     if (!userId) {
       return res.status(400).json({ error: 'userId required' });
     }
+    const currentUser = req.user as any;
+    if (String(currentUser.id) !== userId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read friendships for user ${userId}`, currentUser?.id);
+    }
     let friendships;
     if (accepted === 'true') {
       friendships = await socialRepository.getAcceptedFriendships(userId as string);
@@ -655,6 +851,16 @@ router.get('/friendships', requireAuth, async (req: Request, res: Response) => {
 
 router.post('/friendships/:friendshipId/accept', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const friendship = await socialRepository.getFriendship(req.params.friendshipId);
+      if (!friendship) return res.status(404).json({ error: 'Friendship request not found' });
+      const isRecipient = ((friendship as any).friendId && String((friendship as any).friendId) === String(currentUser.id)) ||
+                          ((friendship as any).userB && String((friendship as any).userB) === String(currentUser.id));
+      if (!isRecipient) {
+        return denyAccess(res, `accept friendship ${req.params.friendshipId}`, currentUser?.id);
+      }
+    }
     await socialRepository.acceptFriendship(req.params.friendshipId);
     res.json({ success: true });
   } catch (error) {
@@ -680,6 +886,10 @@ router.post('/messages', requireAuth, async (req: Request, res: Response) => {
 router.get('/messages', requireAuth, async (req: Request, res: Response) => {
   try {
     const { chatId, userId, unread } = req.query;
+    const currentUser = req.user as any;
+    if (userId && String(currentUser.id) !== userId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read messages for user ${userId}`, currentUser?.id);
+    }
     let messages;
     if (chatId) {
       messages = await socialRepository.getMessagesByChat(chatId as string);
@@ -699,6 +909,19 @@ router.get('/messages', requireAuth, async (req: Request, res: Response) => {
 
 router.post('/messages/:messageId/read', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const message = await socialRepository.getMessage(req.params.messageId);
+      if (message) {
+        const isSender = (message as any).senderId && String((message as any).senderId) === String(currentUser.id);
+        const isRecipient = (message as any).receiverId && String((message as any).receiverId) === String(currentUser.id);
+        if (!isSender && !isRecipient) {
+          return denyAccess(res, `mark message ${req.params.messageId} as read`, currentUser?.id);
+        }
+      } else {
+        return res.status(404).json({ error: 'Message not found' });
+      }
+    }
     await socialRepository.markMessageAsRead(req.params.messageId);
     res.json({ success: true });
   } catch (error) {
@@ -725,6 +948,13 @@ router.post('/support-tickets', requireAuth, async (req: Request, res: Response)
 router.get('/support-tickets', requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId, status, category } = req.query;
+    const currentUser = req.user as any;
+    if (userId && String(currentUser.id) !== userId && !isAdminSupportOrSuperadmin(currentUser)) {
+      return denyAccess(res, `read support tickets for user ${userId}`, currentUser?.id);
+    }
+    if (!userId && !isAdminSupportOrSuperadmin(currentUser)) {
+      return denyAccess(res, 'list all support tickets', currentUser?.id);
+    }
     let tickets;
     if (userId) {
       tickets = await supportRepository.getSupportTicketsByUser(userId as string);
@@ -744,6 +974,10 @@ router.get('/support-tickets', requireAuth, async (req: Request, res: Response) 
 
 router.get('/support-tickets/stats', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isAdminSupportOrSuperadmin(currentUser)) {
+      return denyAccess(res, 'view support ticket stats', currentUser?.id);
+    }
     const stats = await supportRepository.getTicketStats();
     res.json(stats);
   } catch (error) {
@@ -754,6 +988,10 @@ router.get('/support-tickets/stats', requireAuth, async (req: Request, res: Resp
 
 router.patch('/support-tickets/:ticketId/status', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isAdminSupportOrSuperadmin(currentUser)) {
+      return denyAccess(res, `update support ticket status ${req.params.ticketId}`, currentUser?.id);
+    }
     const { status } = req.body;
     await supportRepository.updateTicketStatus(req.params.ticketId, status);
     res.json({ success: true });
@@ -766,7 +1004,12 @@ router.patch('/support-tickets/:ticketId/status', requireAuth, async (req: Reque
 // ==================== AD ROUTES ====================
 router.post('/ads', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
     const validatedData = InsertAdSchema.parse(req.body);
+    const businessId = parseInt((validatedData as any).businessId);
+    if (!isNaN(businessId) && !isPrivileged(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `create ad for business ${businessId}`, currentUser?.id);
+    }
     const adId = await commerceRepository.createAd(validatedData as any);
     res.status(201).json({ success: true, adId });
   } catch (error) {
@@ -798,6 +1041,15 @@ router.get('/ads', async (req: Request, res: Response) => {
 
 router.patch('/ads/:adId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const ad = await commerceRepository.getAd(req.params.adId);
+      if (!ad) return res.status(404).json({ error: 'Ad not found' });
+      const businessId = parseInt((ad as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `update ad ${req.params.adId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.updateAd(req.params.adId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -808,6 +1060,15 @@ router.patch('/ads/:adId', requireAuth, async (req: Request, res: Response) => {
 
 router.delete('/ads/:adId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    if (!isPrivileged(currentUser)) {
+      const ad = await commerceRepository.getAd(req.params.adId);
+      if (!ad) return res.status(404).json({ error: 'Ad not found' });
+      const businessId = parseInt((ad as any).businessId);
+      if (isNaN(businessId) || !(await userOwnsBusiness(currentUser.id, businessId))) {
+        return denyAccess(res, `delete ad ${req.params.adId}`, currentUser?.id);
+      }
+    }
     await commerceRepository.deleteAd(req.params.adId);
     res.json({ success: true });
   } catch (error) {
@@ -834,6 +1095,16 @@ router.post('/transactions', requireAuth, async (req: Request, res: Response) =>
 router.get('/transactions', requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId, businessId } = req.query;
+    const currentUser = req.user as any;
+    if (userId && String(currentUser.id) !== userId && !isPrivileged(currentUser)) {
+      return denyAccess(res, `read transactions for user ${userId}`, currentUser?.id);
+    }
+    if (businessId && !isPrivileged(currentUser)) {
+      const bId = parseInt(businessId as string);
+      if (!isNaN(bId) && !(await userOwnsBusiness(currentUser.id, bId))) {
+        return denyAccess(res, `read transactions for business ${businessId}`, currentUser?.id);
+      }
+    }
     let transactions;
     if (businessId) {
       transactions = await commerceRepository.getTransactionsByBusiness(businessId as string);
@@ -852,6 +1123,11 @@ router.get('/transactions', requireAuth, async (req: Request, res: Response) => 
 // ==================== TEAMS SUBSCRIPTION ROUTES ====================
 router.post('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    const businessId = parseInt(req.params.businessId);
+    if (!isAdminOrSuperadmin(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `create teams subscription for business ${businessId}`, currentUser?.id);
+    }
     const validatedData = InsertTeamsSubscriptionSchema.parse(req.body);
     await commerceRepository.createTeamsSubscription(req.params.businessId, validatedData as any);
     res.status(201).json({ success: true });
@@ -879,6 +1155,11 @@ router.get('/teams-subscriptions/:businessId', requireAuth, async (req: Request,
 
 router.patch('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    const businessId = parseInt(req.params.businessId);
+    if (!isAdminOrSuperadmin(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `update teams subscription for business ${businessId}`, currentUser?.id);
+    }
     await commerceRepository.updateTeamsSubscription(req.params.businessId, req.body);
     res.json({ success: true });
   } catch (error) {
@@ -889,6 +1170,11 @@ router.patch('/teams-subscriptions/:businessId', requireAuth, async (req: Reques
 
 router.delete('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
+    const currentUser = req.user as any;
+    const businessId = parseInt(req.params.businessId);
+    if (!isAdminOrSuperadmin(currentUser) && !(await userOwnsBusiness(currentUser.id, businessId))) {
+      return denyAccess(res, `cancel teams subscription for business ${businessId}`, currentUser?.id);
+    }
     await commerceRepository.cancelTeamsSubscription(req.params.businessId);
     res.json({ success: true });
   } catch (error) {
