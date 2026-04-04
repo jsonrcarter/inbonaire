@@ -3603,11 +3603,14 @@ app.post("/api/business/setup", async (req, res) => {
         return true;
       });
 
-      // Pre-filter deals by business type if specified (more efficient)
       if (businessType) {
         const filteredDealsPromises = deals.map(async (deal) => {
           const business = await storage.getBusiness(deal.businessId);
-          return business && business.businessType === businessType ? deal : null;
+          if (!business) return null;
+          if (business.businessType === businessType) return deal;
+          const owner = await storage.getUser(business.ownerId);
+          if (owner && owner.role === 'SUPERADMIN') return deal;
+          return null;
         });
         const filteredResults = await Promise.all(filteredDealsPromises);
         deals = filteredResults.filter((deal): deal is typeof deals[0] => deal !== null);
@@ -4419,7 +4422,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      const deal = await storage.createDeal(validationResult.data);
+      const dealData = { ...validationResult.data };
+      if (req.user!.role === 'SUPERADMIN') {
+        dealData.paymentStatus = 'PAID';
+        dealData.isActive = true;
+        dealData.paidAt = new Date();
+      }
+
+      const deal = await storage.createDeal(dealData);
 
       sendNewDealNotification(deal.id).catch(err =>
         logger.error('Failed to send new deal push notifications:', err)

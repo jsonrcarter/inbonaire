@@ -1858,7 +1858,7 @@ export class MemStorage {
     return this.deals.get(id);
   }
 
-  async getDeals(limit: number = 10): Promise<Deal[]> {
+  async getDeals(limit: number = 200): Promise<Deal[]> {
     return Array.from(this.deals.values())
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
       .slice(0, limit);
@@ -6530,7 +6530,7 @@ export class DatabaseStorage {
     return deal || undefined;
   }
 
-  async getDeals(limit: number = 10): Promise<Deal[]> {
+  async getDeals(limit: number = 200): Promise<Deal[]> {
     return await db.select().from(deals).orderBy(desc(deals.createdAt)).limit(limit);
   }
 
