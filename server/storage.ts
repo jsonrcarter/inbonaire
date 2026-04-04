@@ -5389,8 +5389,8 @@ export class MemStorage {
       const created = new Date(p.createdAt);
       return created >= startDate && created <= endDate;
     });
-    const disputed = allPayments.filter(p => (p as any).isDisputed === true);
-    const resolved = disputed.filter(p => (p as any).disputeResolvedAt != null);
+    const disputed = allPayments.filter(p => p.isDisputed === true);
+    const resolved = disputed.filter(p => p.disputeResolvedAt != null);
     const amountDisputed = disputed.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
     const refunded = allPayments.filter(p => p.status === 'REFUNDED');
     const amountRefunded = refunded.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
@@ -5405,10 +5405,10 @@ export class MemStorage {
       disputes: disputed.map(d => ({
         id: d.id,
         amount: d.amount,
-        status: (d as any).disputeResolvedAt ? 'resolved' : ((d as any).disputeStatus || 'open'),
-        reason: (d as any).disputeReason,
+        status: d.disputeResolvedAt ? 'resolved' : (d.disputeStatus || 'open'),
+        reason: d.disputeReason,
         createdAt: d.createdAt,
-        resolvedAt: (d as any).disputeResolvedAt,
+        resolvedAt: d.disputeResolvedAt,
         orderId: d.orderId,
       }))
     };
