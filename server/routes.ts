@@ -11108,6 +11108,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     let validatedLoyaltyRewardId: number | null = null;
+    let orderCreated = false;
     try {
       const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId } = req.body;
       
@@ -11329,7 +11330,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       let loyaltyDiscount = 0;
       if (loyaltyRewardId) {
         try {
-          const [pendingReward] = await db.select().from(rewardRedemptions)
+          const [claimed] = await db.update(rewardRedemptions)
+            .set({ status: 'APPLIED' })
             .where(
               and(
                 eq(rewardRedemptions.id, loyaltyRewardId),
@@ -11337,15 +11339,16 @@ The image must be print-ready and commercially polished. Do not include any spel
                 eq(rewardRedemptions.businessId, businessId),
                 eq(rewardRedemptions.status, 'PENDING')
               )
-            );
-          if (pendingReward) {
-            const rewardValue = parseFloat(pendingReward.rewardValue || '0');
-            if (pendingReward.rewardType === 'DISCOUNT_PERCENT') {
+            )
+            .returning();
+          if (claimed) {
+            const rewardValue = parseFloat(claimed.rewardValue || '0');
+            if (claimed.rewardType === 'DISCOUNT_PERCENT') {
               loyaltyDiscount = subtotal * (rewardValue / 100);
             } else {
               loyaltyDiscount = Math.min(rewardValue, subtotal);
             }
-            validatedLoyaltyRewardId = pendingReward.id;
+            validatedLoyaltyRewardId = claimed.id;
           }
         } catch (loyaltyErr) {
           logger.warn('Failed to validate loyalty reward:', loyaltyErr);
@@ -11447,6 +11450,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return createdOrder;
         });
         walletPaymentProcessed = true;
+        orderCreated = true;
       } else {
         const mappedItems = items.map((item: any) => ({
           itemId: item.id || item.itemId,
@@ -11495,6 +11499,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           idempotencyKey: idempotencyKey || null,
         };
         order = await storage.createOrder(orderData);
+        orderCreated = true;
 
         if (validatedGiftCard && giftCardDiscount > 0) {
           const gcBalance = parseFloat(validatedGiftCard.balance);
@@ -11637,20 +11642,11 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (validatedLoyaltyRewardId && loyaltyDiscount > 0) {
         try {
-          const [claimed] = await db.update(rewardRedemptions)
-            .set({ status: 'APPLIED', orderId: order.id })
-            .where(
-              and(
-                eq(rewardRedemptions.id, validatedLoyaltyRewardId),
-                eq(rewardRedemptions.status, 'PENDING')
-              )
-            )
-            .returning();
-          if (!claimed) {
-            logger.warn(`Loyalty reward ${validatedLoyaltyRewardId} was already claimed by a concurrent request`);
-          }
+          await db.update(rewardRedemptions)
+            .set({ orderId: order.id })
+            .where(eq(rewardRedemptions.id, validatedLoyaltyRewardId));
         } catch (loyaltyErr) {
-          logger.warn(`Failed to apply loyalty reward ${validatedLoyaltyRewardId} to order:`, loyaltyErr);
+          logger.warn(`Failed to link loyalty reward ${validatedLoyaltyRewardId} to order:`, loyaltyErr);
         }
       }
 
@@ -11685,6 +11681,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
       });
     } catch (error: any) {
+      if (validatedLoyaltyRewardId && !orderCreated) {
+        try {
+          await db.update(rewardRedemptions)
+            .set({ status: 'PENDING' })
+            .where(and(
+              eq(rewardRedemptions.id, validatedLoyaltyRewardId),
+              eq(rewardRedemptions.status, 'APPLIED')
+            ));
+          logger.info(`Rolled back loyalty reward ${validatedLoyaltyRewardId} to PENDING (order was not created)`);
+        } catch (rollbackErr) {
+          logger.error(`Failed to rollback loyalty reward ${validatedLoyaltyRewardId}:`, rollbackErr);
+        }
+      }
       if (error?.message === 'USER_NOT_FOUND') {
         return res.status(404).json({ error: 'User not found' });
       }
