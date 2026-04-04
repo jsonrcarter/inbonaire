@@ -11329,8 +11329,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       let loyaltyDiscount = 0;
       if (loyaltyRewardId) {
         try {
-          const [claimed] = await db.update(rewardRedemptions)
-            .set({ status: 'APPLIED' })
+          const [pendingReward] = await db.select().from(rewardRedemptions)
             .where(
               and(
                 eq(rewardRedemptions.id, loyaltyRewardId),
@@ -11338,16 +11337,15 @@ The image must be print-ready and commercially polished. Do not include any spel
                 eq(rewardRedemptions.businessId, businessId),
                 eq(rewardRedemptions.status, 'PENDING')
               )
-            )
-            .returning();
-          if (claimed) {
-            const rewardValue = parseFloat(claimed.rewardValue || '0');
-            if (claimed.rewardType === 'DISCOUNT_PERCENT') {
+            );
+          if (pendingReward) {
+            const rewardValue = parseFloat(pendingReward.rewardValue || '0');
+            if (pendingReward.rewardType === 'DISCOUNT_PERCENT') {
               loyaltyDiscount = subtotal * (rewardValue / 100);
             } else {
               loyaltyDiscount = Math.min(rewardValue, subtotal);
             }
-            validatedLoyaltyRewardId = claimed.id;
+            validatedLoyaltyRewardId = pendingReward.id;
           }
         } catch (loyaltyErr) {
           logger.warn('Failed to validate loyalty reward:', loyaltyErr);
@@ -11639,11 +11637,20 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (validatedLoyaltyRewardId && loyaltyDiscount > 0) {
         try {
-          await db.update(rewardRedemptions)
-            .set({ orderId: order.id })
-            .where(eq(rewardRedemptions.id, validatedLoyaltyRewardId));
+          const [claimed] = await db.update(rewardRedemptions)
+            .set({ status: 'APPLIED', orderId: order.id })
+            .where(
+              and(
+                eq(rewardRedemptions.id, validatedLoyaltyRewardId),
+                eq(rewardRedemptions.status, 'PENDING')
+              )
+            )
+            .returning();
+          if (!claimed) {
+            logger.warn(`Loyalty reward ${validatedLoyaltyRewardId} was already claimed by a concurrent request`);
+          }
         } catch (loyaltyErr) {
-          logger.warn(`Failed to link loyalty reward ${validatedLoyaltyRewardId} to order:`, loyaltyErr);
+          logger.warn(`Failed to apply loyalty reward ${validatedLoyaltyRewardId} to order:`, loyaltyErr);
         }
       }
 
@@ -11678,18 +11685,6 @@ The image must be print-ready and commercially polished. Do not include any spel
         poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
       });
     } catch (error: any) {
-      if (validatedLoyaltyRewardId) {
-        try {
-          await db.update(rewardRedemptions)
-            .set({ status: 'PENDING' })
-            .where(and(
-              eq(rewardRedemptions.id, validatedLoyaltyRewardId),
-              eq(rewardRedemptions.status, 'APPLIED')
-            ));
-        } catch (rollbackErr) {
-          logger.error(`Failed to rollback loyalty reward ${validatedLoyaltyRewardId}:`, rollbackErr);
-        }
-      }
       if (error?.message === 'USER_NOT_FOUND') {
         return res.status(404).json({ error: 'User not found' });
       }
