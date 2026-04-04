@@ -8123,18 +8123,39 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
 
       // paymentMethod: 'wallet' (default) | 'card' | 'cash' | 'qr'
-      // targetParticipantId: optional — business/employee can record payment on behalf of any member
-      const { amount, paymentMethod = 'wallet', targetParticipantId } = req.body;
+      // targetParticipantId: optional — privileged users can record payment on behalf of any member
+      const { amount, paymentMethod: rawMethod, targetParticipantId } = req.body;
+
+      // Validate paymentMethod strictly
+      const ALLOWED_METHODS = ['wallet', 'card', 'cash', 'qr'] as const;
+      type AllowedMethod = typeof ALLOWED_METHODS[number];
+      const paymentMethod: AllowedMethod = ALLOWED_METHODS.includes(rawMethod) ? rawMethod : 'wallet';
 
       const pool = await storage.getPoolShare(poolId);
       if (!pool) {
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      // Determine whether current user is a privileged (business / employee / superadmin) user
+      // Determine whether current user is privileged (Business / Employee / Superadmin)
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
       const isBusinessOwner = businessAccount?.businessId === pool.businessId;
       const isPrivileged = isBusinessOwner || ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
+
+      // ── Role-based payment method enforcement ──────────────────────────────
+      // Consumers may ONLY use 'wallet'. Any other method is forbidden.
+      if (!isPrivileged && paymentMethod !== 'wallet') {
+        return res.status(403).json({ 
+          message: "Consumer accounts may only pay using inWallet. Please use your inWallet balance." 
+        });
+      }
+
+      // Only privileged users may supply targetParticipantId
+      if (targetParticipantId && !isPrivileged) {
+        return res.status(403).json({ 
+          message: "Only business accounts or employees may record payment for other participants." 
+        });
+      }
+      // ───────────────────────────────────────────────────────────────────────
 
       // Resolve which participant to credit
       let participant: any;
@@ -8159,8 +8180,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Invalid contribution amount" });
       }
 
-      // Wallet deduction only when paymentMethod is 'wallet' (the default)
-      if (paymentMethod === 'wallet' || !paymentMethod) {
+      // Wallet deduction only when paymentMethod is 'wallet'
+      if (paymentMethod === 'wallet') {
         const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
         const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
 
@@ -8172,7 +8193,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           walletBalance: (walletBalance - contributionAmount).toFixed(2)
         });
       }
-      // For cash / card / qr: skip wallet — physical payment recorded as-is
+      // For card / cash / qr: physical payment — skip wallet deduction
 
       // Update participant contribution
       const newContribution = parseFloat(participant.amountContributed?.toString() || '0') + contributionAmount;
