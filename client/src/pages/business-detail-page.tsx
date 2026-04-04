@@ -683,7 +683,7 @@ export default function BusinessDetailPage() {
             happyHours={businessHappyHours}
             challenges={businessChallenges}
             tabsEnabled={businessData.tabsEnabled}
-            onStartTab={() => navigate(`/start-tab/${business.id}`)}
+            onStartTab={isOnVacation ? undefined : () => navigate(`/start-tab/${business.id}`)}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
