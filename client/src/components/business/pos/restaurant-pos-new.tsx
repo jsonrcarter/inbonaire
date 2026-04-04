@@ -1223,7 +1223,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       customerName: customerName || null,
       customerPhone: customerPhone || null,
       tableNumber: selectedTable?.tableNumber || null,
-      status: 'COMPLETED'
+      status: 'COMPLETED',
+      locationId: business?.locationId || null
     };
 
     if (!isOnline) {

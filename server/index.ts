@@ -509,7 +509,7 @@ app.use((req, res, next) => {
     import.meta.url?.endsWith('.ts')
   );
   const env = process.env.NODE_ENV || (isDevMode ? "development" : "production");
-  console.log("Environment:", env);
+  logger.info(`Environment: ${env}`);
 
   if (!process.env.SENTOO_WEBHOOK_SECRET) {
     logger.warn('[STARTUP] SENTOO_WEBHOOK_SECRET is not set. Sentoo bank payment webhooks will not verify signatures. Set this secret in your environment to enable webhook signature verification.');
@@ -525,10 +525,10 @@ app.use((req, res, next) => {
 
   if (env === "development") {
     await setupVite(app, httpServer);
-    console.log("Using Vite development server");
+    logger.info("Using Vite development server");
   } else {
     serveStatic(app);
-    console.log("Using static file serving for production");
+    logger.info("Using static file serving for production");
   }
 
   const PORT = process.env.PORT || 5000;

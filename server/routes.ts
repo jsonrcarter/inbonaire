@@ -11678,6 +11678,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
       });
     } catch (error: any) {
+      if (validatedLoyaltyRewardId) {
+        try {
+          await db.update(rewardRedemptions)
+            .set({ status: 'PENDING' })
+            .where(and(
+              eq(rewardRedemptions.id, validatedLoyaltyRewardId),
+              eq(rewardRedemptions.status, 'APPLIED')
+            ));
+        } catch (rollbackErr) {
+          logger.error(`Failed to rollback loyalty reward ${validatedLoyaltyRewardId}:`, rollbackErr);
+        }
+      }
       if (error?.message === 'USER_NOT_FOUND') {
         return res.status(404).json({ error: 'User not found' });
       }
