@@ -35,7 +35,6 @@ import {
   QrCode,
   ScanLine,
   MapPin,
-  Camera,
   CameraOff,
   Navigation,
   Loader2
@@ -1146,7 +1145,6 @@ function DeliveryQRScanner({ onScan, isPending, onClose }: { onScan: (token: str
   const animationRef = useRef<number | null>(null);
   const scannedRef = useRef(false);
   const [manualToken, setManualToken] = useState("");
-  const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(false);
 
   const stopCamera = useCallback(() => {
@@ -1158,11 +1156,11 @@ function DeliveryQRScanner({ onScan, isPending, onClose }: { onScan: (token: str
       cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
     }
-    setCameraActive(false);
   }, []);
 
   const startCamera = useCallback(async () => {
     try {
+      scannedRef.current = false;
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
       });
@@ -1170,7 +1168,6 @@ function DeliveryQRScanner({ onScan, isPending, onClose }: { onScan: (token: str
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        setCameraActive(true);
         scanFrame();
       }
     } catch {
