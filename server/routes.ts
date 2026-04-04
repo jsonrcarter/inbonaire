@@ -346,6 +346,71 @@ async function ensureInBonaireAccounts() {
   }
 }
 
+const TIER_LEVEL: Record<string, number> = {
+  NONE: 0,
+  BUSINESS_ACCOUNT: 1,
+  INBONAIRE_TEAMS: 2,
+};
+
+function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS') {
+  return async (req: any, res: any, next: any) => {
+    try {
+      if (req.user && ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return next();
+      }
+
+      let businessId: number | null = null;
+
+      if (req.params.businessId) {
+        businessId = parseInt(req.params.businessId);
+      } else if (req.path.startsWith('/api/teams/')) {
+        const session = await storage.getActiveClockSession(req.user!.id);
+        if (session) businessId = session.businessId;
+        if (!businessId) {
+          const emp = await storage.getBusinessEmployeeByUserId(0, req.user!.id);
+          if (emp) businessId = (emp as any).businessId;
+        }
+      }
+
+      if (!businessId || isNaN(businessId)) {
+        return next();
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) {
+        return next();
+      }
+
+      if (business.isInFreeTrial && business.trialEndsAt && new Date() < new Date(business.trialEndsAt)) {
+        return next();
+      }
+
+      if (business.subscriptionGracePeriodEnd && new Date() < new Date(business.subscriptionGracePeriodEnd)) {
+        return next();
+      }
+
+      const currentTier = (business.subscriptionType as string) || 'NONE';
+      const currentLevel = TIER_LEVEL[currentTier] ?? 0;
+      const requiredLevel = TIER_LEVEL[minTier] ?? 0;
+
+      if (business.subscriptionStatus !== 'active' || currentLevel < requiredLevel) {
+        return res.status(403).json({
+          error: 'UPGRADE_REQUIRED',
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          requiredTier: minTier,
+          currentTier: currentTier === 'NONE' ? null : currentTier,
+          businessId,
+        });
+      }
+
+      next();
+    } catch (error) {
+      logRouteError('Feature gate middleware error', error, req);
+      next();
+    }
+  };
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   await initializeVapid();
   await initializeAdCampaigns();
@@ -15561,6 +15626,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryItems
   );
   
@@ -15598,6 +15664,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/low-stock', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getLowStockItems
   );
   
@@ -15605,6 +15672,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/stats', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryStats
   );
 
@@ -15612,6 +15680,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/analytics',
     authMiddleware,
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryAnalytics
   );
 
@@ -15619,6 +15688,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/inventory/transactions', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.createInventoryTransaction
   );
 
@@ -15626,6 +15696,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryItem
   );
   
@@ -15633,6 +15704,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/inventory', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.createInventoryItem
   );
   
@@ -15640,6 +15712,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.put('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.updateInventoryItem
   );
   
@@ -15647,6 +15720,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.deleteInventoryItem
   );
   
@@ -15654,6 +15728,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/:itemId/transactions', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryTransactions
   );
 
@@ -16629,7 +16704,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // ===== Employee POS Role API =====
 
-  app.patch('/api/business/:businessId/employees/:employeeId/pos-role', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+  app.patch('/api/business/:businessId/employees/:employeeId/pos-role', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
@@ -16680,7 +16755,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.get('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
+  app.get('/api/business/:businessId/employees', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
@@ -16710,7 +16785,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.post('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
+  app.post('/api/business/:businessId/employees', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
@@ -16745,7 +16820,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
+  app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
@@ -16834,7 +16909,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
+  app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
@@ -24931,7 +25006,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // ============================================================================
 
   // Get current user's active clock session (if any)
-  app.get('/api/teams/clock-status', authMiddleware, async (req, res) => {
+  app.get('/api/teams/clock-status', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25001,7 +25076,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     return { valid: true, businessId, type: type as 'CLOCK_IN' | 'CLOCK_OUT' };
   }
 
-  app.post('/api/teams/clock-scan', authMiddleware, async (req, res) => {
+  app.post('/api/teams/clock-scan', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const validationResult = clockQrSchema.safeParse(req.body);
       if (!validationResult.success) {
@@ -25139,7 +25214,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Manual clock out (if user can't scan QR)
-  app.post('/api/teams/clock-out', authMiddleware, async (req, res) => {
+  app.post('/api/teams/clock-out', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25181,7 +25256,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Toggle break status for clocked-in employee
-  app.post('/api/teams/break', authMiddleware, async (req, res) => {
+  app.post('/api/teams/break', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25252,7 +25327,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get portal data for clocked-in employee
-  app.get('/api/teams/portal', authMiddleware, async (req, res) => {
+  app.get('/api/teams/portal', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25305,7 +25380,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get orders for employee portal (same business they're clocked into)
-  app.get('/api/teams/orders', authMiddleware, async (req, res) => {
+  app.get('/api/teams/orders', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25323,7 +25398,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get deliveries for employee portal
-  app.get('/api/teams/deliveries', authMiddleware, async (req, res) => {
+  app.get('/api/teams/deliveries', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25370,7 +25445,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get inventory for employee portal
-  app.get('/api/teams/inventory', authMiddleware, async (req, res) => {
+  app.get('/api/teams/inventory', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25388,7 +25463,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get team members for employee portal
-  app.get('/api/teams/members', authMiddleware, async (req, res) => {
+  app.get('/api/teams/members', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25423,7 +25498,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Send message to customer about their order (employee portal)
-  app.post('/api/teams/orders/:orderId/message', authMiddleware, async (req, res) => {
+  app.post('/api/teams/orders/:orderId/message', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
@@ -25471,7 +25546,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Update order status (employee portal)
-  app.patch('/api/teams/orders/:orderId/status', authMiddleware, async (req, res) => {
+  app.patch('/api/teams/orders/:orderId/status', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
@@ -25577,7 +25652,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get messages for an order (employee portal)
-  app.get('/api/teams/orders/:orderId/messages', authMiddleware, async (req, res) => {
+  app.get('/api/teams/orders/:orderId/messages', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const orderId = parseInt(req.params.orderId);
@@ -25603,7 +25678,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get clock sessions for current employee
-  app.get('/api/teams/clock-sessions', authMiddleware, async (req, res) => {
+  app.get('/api/teams/clock-sessions', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const sessions = await db.select().from(employeeClockSessions).where(eq(employeeClockSessions.userId, userId));
@@ -25615,7 +25690,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get employee's schedule
-  app.get('/api/teams/my-schedule', authMiddleware, async (req, res) => {
+  app.get('/api/teams/my-schedule', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const schedules = await db.select().from(employeeSchedules).where(eq(employeeSchedules.employeeId, userId));
@@ -25627,7 +25702,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get employee's performance metrics (real data from clock sessions and orders)
-  app.get('/api/teams/my-performance', authMiddleware, async (req, res) => {
+  app.get('/api/teams/my-performance', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const now = new Date();
@@ -25821,7 +25896,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // ==================== TIME-OFF REQUEST ROUTES ====================
 
-  app.post('/api/teams/time-off', authMiddleware, async (req, res) => {
+  app.post('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -25854,7 +25929,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.get('/api/teams/time-off', authMiddleware, async (req, res) => {
+  app.get('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -26148,7 +26223,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // ==================== TEAM CHAT ROUTES ====================
 
-  app.get('/api/teams/chat', authMiddleware, async (req, res) => {
+  app.get('/api/teams/chat', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);
@@ -26164,7 +26239,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.post('/api/teams/chat', authMiddleware, async (req, res) => {
+  app.post('/api/teams/chat', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const session = await storage.getActiveClockSession(userId);

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
@@ -117,12 +118,27 @@ export default function TeamsDashboardPage() {
   const [deliveryFilter, setDeliveryFilter] = useState<'all' | 'mine'>('mine');
   const { toast } = useToast();
 
+  const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
+
   const { data: portalData, isLoading: portalLoading, isError: portalError, error: portalErrorObj } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
+    queryFn: async () => {
+      const res = await fetch('/api/teams/portal', { credentials: 'include' });
+      if (res.status === 403) {
+        const body = await res.json();
+        if (body.error === 'UPGRADE_REQUIRED') {
+          setUpgradeRequired({ requiredTier: body.requiredTier, businessId: body.businessId });
+          throw new Error('UPGRADE_REQUIRED');
+        }
+        throw new Error(body.error || 'Forbidden');
+      }
+      if (!res.ok) throw new Error('Failed to fetch portal data');
+      return res.json();
+    },
     retry: false,
   });
 
-  const isNotClockedIn = portalError && (
+  const isNotClockedIn = portalError && !upgradeRequired && (
     !portalErrorObj ||
     (portalErrorObj instanceof Error && (
       portalErrorObj.message.includes('401') ||
@@ -279,6 +295,24 @@ export default function TeamsDashboardPage() {
         <div className="text-center">
           <Clock className="h-16 w-16 animate-spin text-green-600 mx-auto mb-4" />
           <p className="text-xl font-semibold text-green-800">Loading inBonaireTeams...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (upgradeRequired) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50 to-orange-50 p-4">
+        <div className="max-w-md w-full space-y-4">
+          <UpgradeRequiredAlert
+            requiredTier={upgradeRequired.requiredTier}
+            businessId={upgradeRequired.businessId}
+            featureName="inBonaire Teams Portal"
+          />
+          <Button onClick={() => navigate("/")} variant="outline" className="w-full">
+            <ChevronLeft className="h-4 w-4 mr-2" />
+            Return Home
+          </Button>
         </div>
       </div>
     );

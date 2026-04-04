@@ -13,6 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { format, formatDistanceToNow } from "date-fns";
 import { 
   Clock, 
@@ -139,8 +140,22 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     posRole: "CASHIER"
   });
 
+  const [upgradeRequired, setUpgradeRequired] = React.useState<{ requiredTier: string; businessId?: number } | null>(null);
+
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: [`/api/business/${effectiveBusinessId}/employees`],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${effectiveBusinessId}/employees`, { credentials: 'include' });
+      if (res.status === 403) {
+        const body = await res.json();
+        if (body.error === 'UPGRADE_REQUIRED') {
+          setUpgradeRequired({ requiredTier: body.requiredTier, businessId: body.businessId });
+          return [];
+        }
+      }
+      if (!res.ok) throw new Error('Failed to fetch employees');
+      return res.json();
+    },
     enabled: !!effectiveBusinessId,
   });
 
@@ -286,6 +301,18 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const getEmployeeSchedule = (employeeId: number, dayOfWeek: number) => {
     return schedules.find(s => s.employeeId === employeeId && s.dayOfWeek === dayOfWeek);
   };
+
+  if (upgradeRequired) {
+    return (
+      <div className="space-y-4">
+        <UpgradeRequiredAlert
+          requiredTier={upgradeRequired.requiredTier}
+          businessId={upgradeRequired.businessId || effectiveBusinessId}
+          featureName="Staff & Employee Management"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
