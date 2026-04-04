@@ -200,7 +200,7 @@ export default function PublicProfilePage() {
             isOwner={profile.isOwner}
             onProfileUpdate={handleProfileUpdate}
             fullBleedBanner={true}
-            avatarAlign={isInBonairePage ? 'left' : 'center'}
+            {...(isInBonairePage ? { avatarAlign: 'left' } : {})}
           />
           
           <Separator />
