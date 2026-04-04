@@ -8121,32 +8121,58 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const poolId = parseInt(req.params.id);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
-      const { amount } = req.body;
+
+      // paymentMethod: 'wallet' (default) | 'card' | 'cash' | 'qr'
+      // targetParticipantId: optional — business/employee can record payment on behalf of any member
+      const { amount, paymentMethod = 'wallet', targetParticipantId } = req.body;
 
       const pool = await storage.getPoolShare(poolId);
       if (!pool) {
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      // Check if user is a participant
-      let participant = await storage.getPoolParticipant(poolId, req.user!.id);
-      if (!participant) {
-        return res.status(403).json({ message: "You must join the pool first" });
+      // Determine whether current user is a privileged (business / employee / superadmin) user
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      const isBusinessOwner = businessAccount?.businessId === pool.businessId;
+      const isPrivileged = isBusinessOwner || ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
+
+      // Resolve which participant to credit
+      let participant: any;
+      if (targetParticipantId && isPrivileged) {
+        // Business/employee recording payment on behalf of another member
+        const all = await storage.getPoolParticipants(poolId);
+        participant = all.find((p: any) => p.id === Number(targetParticipantId));
+        if (!participant) {
+          return res.status(404).json({ message: "Target participant not found in pool" });
+        }
+      } else {
+        // Normal self-contribution — caller must be in the pool
+        participant = await storage.getPoolParticipant(poolId, req.user!.id);
+        if (!participant) {
+          return res.status(403).json({ message: "You must join the pool first" });
+        }
       }
 
       const user = await storage.getUser(req.user!.id);
-      const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
-      const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
       const contributionAmount = parseFloat(amount);
-
-      if (availableBalance < contributionAmount) {
-        return res.status(400).json({ message: "Insufficient wallet balance" });
+      if (isNaN(contributionAmount) || contributionAmount <= 0) {
+        return res.status(400).json({ message: "Invalid contribution amount" });
       }
 
-      // Deduct from wallet
-      await storage.updateUser(req.user!.id, {
-        walletBalance: (walletBalance - contributionAmount).toFixed(2)
-      });
+      // Wallet deduction only when paymentMethod is 'wallet' (the default)
+      if (paymentMethod === 'wallet' || !paymentMethod) {
+        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+        const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
+
+        if (availableBalance < contributionAmount) {
+          return res.status(400).json({ message: "Insufficient wallet balance" });
+        }
+
+        await storage.updateUser(req.user!.id, {
+          walletBalance: (walletBalance - contributionAmount).toFixed(2)
+        });
+      }
+      // For cash / card / qr: skip wallet — physical payment recorded as-is
 
       // Update participant contribution
       const newContribution = parseFloat(participant.amountContributed?.toString() || '0') + contributionAmount;
@@ -8167,10 +8193,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         userId: req.user!.id,
         userName: user?.displayName || 'Someone',
         amount: contributionAmount,
+        paymentMethod,
         newTotal: newCollected
       });
 
-      res.json({ success: true, message: "Contribution successful" });
+      res.json({ success: true, message: "Contribution successful", paymentMethod });
     } catch (error) {
       logRouteError('Error contributing to pool', error, req);
       res.status(500).json({ message: "Failed to contribute to pool" });
@@ -8612,13 +8639,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized to remove this item" });
       }
       
-      // Enforce 3-minute cancellation window for consumers (non-business users)
+      // Enforce 4-minute cancellation window for consumers (non-business users)
       if (!isBusinessOrEmployee && isItemOwner && !isPoolCreator) {
         const addedAt = new Date(item.createdAt || Date.now());
-        const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000);
-        if (addedAt <= threeMinutesAgo) {
+        const fourMinutesAgo = new Date(Date.now() - 4 * 60 * 1000);
+        if (addedAt <= fourMinutesAgo) {
           return res.status(403).json({ 
-            message: "Cancellation window expired. Items can only be cancelled within 3 minutes of adding them." 
+            message: "Cancellation window expired. Items can only be cancelled within 4 minutes of adding them." 
           });
         }
       }

@@ -161,8 +161,8 @@ export function ConsumerPoolWindow({
   const myRemaining = myShare - myContribution;
 
   const contributeMutation = useMutation({
-    mutationFn: async ({ poolId, amount }: { poolId: number; amount: number }) => {
-      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount });
+    mutationFn: async ({ poolId, amount, paymentMethod = 'wallet', targetParticipantId }: { poolId: number; amount: number; paymentMethod?: string; targetParticipantId?: number }) => {
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount, paymentMethod, targetParticipantId });
       return response.json();
     },
     onSuccess: async () => {
@@ -179,19 +179,24 @@ export function ConsumerPoolWindow({
     }
   });
 
-  const handlePayMyShare = () => {
+  const handlePayMyShare = (paymentMethod = 'wallet') => {
     if (!pool || !payAmount) return;
     const amount = parseFloat(payAmount);
     if (isNaN(amount) || amount <= 0) {
       toast({ title: "Enter a valid amount", variant: "destructive" });
       return;
     }
-    contributeMutation.mutate({ poolId: pool.id, amount });
+    contributeMutation.mutate({ poolId: pool.id, amount, paymentMethod });
   };
 
-  const handlePayFullShare = () => {
+  const handlePayFullShare = (paymentMethod = 'wallet') => {
     if (!pool || myRemaining <= 0) return;
-    contributeMutation.mutate({ poolId: pool.id, amount: myRemaining });
+    contributeMutation.mutate({ poolId: pool.id, amount: myRemaining, paymentMethod });
+  };
+
+  const handlePayForParticipant = (participantId: number, pRemaining: number, paymentMethod: string) => {
+    if (!pool || pRemaining <= 0) return;
+    contributeMutation.mutate({ poolId: pool.id, amount: pRemaining, paymentMethod, targetParticipantId: participantId });
   };
 
   const downloadReceipt = () => {
@@ -389,17 +394,17 @@ export function ConsumerPoolWindow({
     const isItemOwner = item.addedByUserId === user?.id;
     if (!isItemOwner) return false;
     
-    // Check if within 3 minute cancellation window
+    // Check if within 4 minute cancellation window
     const addedAt = new Date(item.addedAt || item.createdAt);
-    const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000);
-    return addedAt > threeMinutesAgo;
+    const fourMinutesAgo = new Date(Date.now() - 4 * 60 * 1000);
+    return addedAt > fourMinutesAgo;
   };
   
   // Get time remaining for item removal (for consumers)
   const getRemovalTimeRemaining = (item: any) => {
     if (isBusinessOrEmployee) return null; // No time limit
     const addedAt = new Date(item.addedAt || item.createdAt);
-    const expiresAt = new Date(addedAt.getTime() + 3 * 60 * 1000);
+    const expiresAt = new Date(addedAt.getTime() + 4 * 60 * 1000);
     const remaining = expiresAt.getTime() - Date.now();
     if (remaining <= 0) return null;
     const minutes = Math.floor(remaining / 60000);
@@ -615,6 +620,56 @@ export function ConsumerPoolWindow({
                                 </span>
                               )}
                             </div>
+
+                            {/* Business/Employee only: per-participant payment method buttons */}
+                            {isBusinessUser && !isPaidFull && (
+                              <div className="mt-3 pt-3 border-t border-border/50">
+                                <p className="text-xs text-muted-foreground font-medium mb-2">
+                                  Record payment for {p.name || 'this member'} ({formatCurrency(pRemaining)} left)
+                                </p>
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0 text-xs px-2 py-1 h-8"
+                                    onClick={() => handlePayForParticipant(p.id, pRemaining, 'wallet')}
+                                    disabled={contributeMutation.isPending}
+                                  >
+                                    <Wallet className="h-3 w-3 mr-1" />
+                                    Wallet
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 text-xs px-2 py-1 h-8"
+                                    onClick={() => handlePayForParticipant(p.id, pRemaining, 'card')}
+                                    disabled={contributeMutation.isPending}
+                                  >
+                                    <CreditCard className="h-3 w-3 mr-1" />
+                                    Card
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-xs px-2 py-1 h-8"
+                                    onClick={() => handlePayForParticipant(p.id, pRemaining, 'cash')}
+                                    disabled={contributeMutation.isPending}
+                                  >
+                                    <Banknote className="h-3 w-3 mr-1" />
+                                    Cash
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950 text-xs px-2 py-1 h-8"
+                                    onClick={() => handlePayForParticipant(p.id, pRemaining, 'qr')}
+                                    disabled={contributeMutation.isPending}
+                                  >
+                                    <ScanLine className="h-3 w-3 mr-1" />
+                                    QR
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -829,7 +884,7 @@ export function ConsumerPoolWindow({
                       />
                     </div>
                     <Button 
-                      onClick={handlePayMyShare} 
+                      onClick={() => handlePayMyShare(isBusinessUser ? undefined : 'wallet')}
                       disabled={contributeMutation.isPending}
                     >
                       <ArrowRight className="h-4 w-4" />
@@ -840,34 +895,42 @@ export function ConsumerPoolWindow({
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground font-medium">Payment Methods</p>
                     
-                    {/* Consumer Payment Options: inWallet and Swipe Card */}
-                    <div className="grid grid-cols-2 gap-2">
+                    {/* Consumer: inWallet only */}
+                    {!isBusinessUser && (
                       <Button 
                         className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0" 
-                        onClick={handlePayFullShare}
+                        onClick={() => handlePayFullShare('wallet')}
                         disabled={contributeMutation.isPending}
                       >
                         <Wallet className="h-4 w-4 mr-2" />
-                        inWallet
+                        Pay with inWallet
                       </Button>
-                      <Button 
-                        variant="outline"
-                        className="w-full border-2 border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950" 
-                        onClick={handlePayFullShare}
-                        disabled={contributeMutation.isPending}
-                      >
-                        <CreditCard className="h-4 w-4 mr-2" />
-                        Swipe Card
-                      </Button>
-                    </div>
-                    
-                    {/* Business Account Additional Options: Cash and QR Scan */}
+                    )}
+
+                    {/* Business / Employee / Superadmin: all 4 methods */}
                     {isBusinessUser && (
-                      <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button 
+                          className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0" 
+                          onClick={() => handlePayFullShare('wallet')}
+                          disabled={contributeMutation.isPending}
+                        >
+                          <Wallet className="h-4 w-4 mr-2" />
+                          inWallet
+                        </Button>
+                        <Button 
+                          variant="outline"
+                          className="w-full border-2 border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950" 
+                          onClick={() => handlePayFullShare('card')}
+                          disabled={contributeMutation.isPending}
+                        >
+                          <CreditCard className="h-4 w-4 mr-2" />
+                          Swipe Card
+                        </Button>
                         <Button 
                           variant="outline"
                           className="w-full border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950" 
-                          onClick={handlePayFullShare}
+                          onClick={() => handlePayFullShare('cash')}
                           disabled={contributeMutation.isPending}
                         >
                           <Banknote className="h-4 w-4 mr-2" />
@@ -876,7 +939,7 @@ export function ConsumerPoolWindow({
                         <Button 
                           variant="outline"
                           className="w-full border-2 border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950" 
-                          onClick={handlePayFullShare}
+                          onClick={() => handlePayFullShare('qr')}
                           disabled={contributeMutation.isPending}
                         >
                           <ScanLine className="h-4 w-4 mr-2" />
@@ -886,11 +949,11 @@ export function ConsumerPoolWindow({
                     )}
                   </div>
                   
-                  {/* Full Share Button */}
+                  {/* Full Share Button (wallet, shown to both roles) */}
                   <Button 
                     className="w-full mt-2" 
                     variant="secondary"
-                    onClick={handlePayFullShare}
+                    onClick={() => handlePayFullShare('wallet')}
                     disabled={contributeMutation.isPending}
                   >
                     Pay Full Share ({formatCurrency(myRemaining)})

@@ -111,8 +111,8 @@ export function usePoolPayments(userId?: number) {
   });
 
   const contribute = useMutation({
-    mutationFn: async ({ poolId, amount }: { poolId: number; amount: number }) => {
-      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount });
+    mutationFn: async ({ poolId, amount, paymentMethod = 'wallet', targetParticipantId }: { poolId: number; amount: number; paymentMethod?: string; targetParticipantId?: number }) => {
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount, paymentMethod, targetParticipantId });
       return response.json();
     },
     onSuccess: () => {
