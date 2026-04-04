@@ -213,12 +213,8 @@ router.get('/businesses/:businessId', async (req: Request, res: Response) => {
 router.patch('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req)) {
-      const business = await commerceRepository.getBusiness(req.params.businessId);
-      if (!business) return res.status(404).json({ error: 'Business not found' });
-      if (business.ownerId !== uid) {
-        return denyAccess(res, `update business ${req.params.businessId}`, uid);
-      }
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
+      return denyAccess(res, `update business ${req.params.businessId}`, uid);
     }
     await commerceRepository.updateBusiness(req.params.businessId, req.body);
     res.json({ success: true });
@@ -231,12 +227,8 @@ router.patch('/businesses/:businessId', requireAuth, async (req: Request, res: R
 router.delete('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req)) {
-      const business = await commerceRepository.getBusiness(req.params.businessId);
-      if (!business) return res.status(404).json({ error: 'Business not found' });
-      if (business.ownerId !== uid) {
-        return denyAccess(res, `delete business ${req.params.businessId}`, uid);
-      }
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
+      return denyAccess(res, `delete business ${req.params.businessId}`, uid);
     }
     await commerceRepository.deleteBusiness(req.params.businessId);
     res.json({ success: true });
