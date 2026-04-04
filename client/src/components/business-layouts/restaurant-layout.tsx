@@ -809,6 +809,9 @@ export function RestaurantLayout({
                   itemType: item.itemType, preparationTime: item.preparationTime,
                   calories: item.calories, spiceLevel: item.spiceLevel,
                   allergens: item.allergens, ingredients: item.ingredients,
+                  priceKids: item.priceKids, priceSmall: item.priceSmall, priceLarge: item.priceLarge,
+                  displayPriceOption: item.displayPriceOption, prepStation: item.prepStation,
+                  prepTimeMinutes: item.prepTimeMinutes, quantityMode: item.quantityMode,
                 });
                 setShowEditMenuItemDialog(true);
               }}>
@@ -1583,6 +1586,9 @@ export function RestaurantLayout({
                                       itemType: item.itemType, preparationTime: item.preparationTime,
                                       calories: item.calories, spiceLevel: item.spiceLevel,
                                       allergens: item.allergens, ingredients: item.ingredients,
+                                      priceKids: item.priceKids, priceSmall: item.priceSmall, priceLarge: item.priceLarge,
+                                      displayPriceOption: item.displayPriceOption, prepStation: item.prepStation,
+                                      prepTimeMinutes: item.prepTimeMinutes, quantityMode: item.quantityMode,
                                     });
                                     setShowEditMenuItemDialog(true);
                                   }}>
@@ -1809,6 +1815,13 @@ export function RestaurantLayout({
                                       spiceLevel: item.spiceLevel,
                                       allergens: item.allergens,
                                       ingredients: item.ingredients,
+                                      priceKids: item.priceKids,
+                                      priceSmall: item.priceSmall,
+                                      priceLarge: item.priceLarge,
+                                      displayPriceOption: item.displayPriceOption,
+                                      prepStation: item.prepStation,
+                                      prepTimeMinutes: item.prepTimeMinutes,
+                                      quantityMode: item.quantityMode,
                                     });
                                     setShowEditMenuItemDialog(true);
                                   }}

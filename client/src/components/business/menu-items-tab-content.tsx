@@ -43,6 +43,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ModifierGroupsManager } from './modifier-groups-manager';
 import { MenuItemForm, type MenuItemEditData } from './menu-item-form';
 
+const DIETARY_TAGS = [
+  { value: 'VEGAN', labelKey: 'business.menu.tagVegan', labelDefault: 'Vegan' },
+  { value: 'GLUTEN_FREE', labelKey: 'business.menu.tagGlutenFree', labelDefault: 'Gluten-Free' },
+  { value: 'HEALTHY_CHOICE', labelKey: 'business.menu.tagHealthyChoice', labelDefault: 'Healthy Choice' },
+];
+
 const createCategorySchema = (t: (key: string, fallback: string) => string) => z.object({
   name: z.string().min(2, t('validation.categoryNameMinLength', 'Category name must be at least 2 characters')),
   description: z.string().optional(),
