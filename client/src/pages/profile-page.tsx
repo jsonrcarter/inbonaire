@@ -249,7 +249,7 @@ function GiftCardWallet() {
 
   const [recipientInput, setRecipientInput] = React.useState('');
 
-  const { data: recipientResults = [] } = useQuery<any[]>({
+  const { data: recipientResults = [], isFetching: isSearchingRecipients } = useQuery<any[]>({
     queryKey: ['/api/users/search', recipientSearch],
     queryFn: async () => {
       if (!recipientSearch || recipientSearch.length < 2) return [];
@@ -309,19 +309,29 @@ function GiftCardWallet() {
   };
 
   const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCodeCopied(true);
-    toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.codeCopied', 'Gift card code copied to clipboard') });
-    setTimeout(() => setCodeCopied(false), 2000);
+    navigator.clipboard.writeText(code).then(() => {
+      setCodeCopied(true);
+      toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.codeCopied', 'Gift card code copied to clipboard') });
+      setTimeout(() => setCodeCopied(false), 2000);
+    }).catch(() => {
+      toast({ title: t('profile.gc.copyFailed', 'Copy failed'), description: t('profile.gc.copyFailedDesc', 'Please copy the code manually'), variant: 'destructive' });
+    });
   };
 
   const handleShareCode = (code: string, businessName: string, denomination: number) => {
     const shareText = `Here's a $${denomination} gift card for ${businessName}! Code: ${code}`;
     if (navigator.share) {
-      navigator.share({ title: 'Gift Card', text: shareText }).catch(() => {});
+      navigator.share({ title: 'Gift Card', text: shareText }).catch(() => {
+        navigator.clipboard.writeText(shareText).then(() => {
+          toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.shareTextCopied', 'Share text copied to clipboard') });
+        }).catch(() => {});
+      });
     } else {
-      navigator.clipboard.writeText(shareText);
-      toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.shareTextCopied', 'Share text copied to clipboard') });
+      navigator.clipboard.writeText(shareText).then(() => {
+        toast({ title: t('profile.gc.copied', 'Copied!'), description: t('profile.gc.shareTextCopied', 'Share text copied to clipboard') });
+      }).catch(() => {
+        toast({ title: t('profile.gc.copyFailed', 'Copy failed'), variant: 'destructive' });
+      });
     }
   };
 
@@ -521,7 +531,12 @@ function GiftCardWallet() {
                   </div>
                   {showRecipientResults && recipientInput.length >= 2 && (
                     <div className="absolute z-50 w-full mt-1 bg-background border rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                      {recipientResults.length === 0 ? (
+                      {isSearchingRecipients ? (
+                        <div className="p-3 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          {t('profile.gc.searching', 'Searching...')}
+                        </div>
+                      ) : recipientResults.length === 0 ? (
                         <div className="p-3 text-sm text-muted-foreground text-center">
                           {t('profile.gc.noUsersFound', 'No users found')}
                         </div>
