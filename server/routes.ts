@@ -9002,6 +9002,25 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
           break;
 
+        case 'DELIVERY_PICKUP':
+        case 'DELIVERY_DROPOFF': {
+          const deliveryOrder = await storage.getOrderDelivery(qrToken.referenceId);
+          if (deliveryOrder) {
+            const deliveryBiz = await storage.getBusiness(deliveryOrder.businessId);
+            const isPickup = qrToken.qrType === 'DELIVERY_PICKUP';
+            if (isPickup && deliveryOrder.driverUserId === req.user!.id) {
+              await storage.updateDeliveryStatus(qrToken.referenceId, 'OUT_FOR_DELIVERY');
+              contextData = { orderId: qrToken.referenceId, newStatus: 'OUT_FOR_DELIVERY', message: 'Pickup confirmed - Order is now out for delivery', businessName: deliveryBiz?.name };
+            } else if (!isPickup && deliveryOrder.customerId === req.user!.id) {
+              await storage.updateDeliveryStatus(qrToken.referenceId, 'DELIVERED');
+              contextData = { orderId: qrToken.referenceId, newStatus: 'DELIVERED', message: 'Delivery confirmed - Order has been delivered', businessName: deliveryBiz?.name };
+            } else {
+              return res.status(403).json({ valid: false, error: isPickup ? 'Only the assigned driver can scan pickup QR' : 'Only the customer can confirm delivery receipt' });
+            }
+          }
+          break;
+        }
+
         default:
           contextData = { referenceId: qrToken.referenceId };
       }
@@ -11977,7 +11996,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json(order);
+      let deliveryInfo = null;
+      const delivery = await storage.getOrderDelivery(orderId);
+      if (delivery) {
+        let driverName = null;
+        if (delivery.driverUserId) {
+          const driverUser = await storage.getUser(delivery.driverUserId);
+          driverName = driverUser?.fullName || driverUser?.username || null;
+        }
+        deliveryInfo = {
+          deliveryStatus: delivery.deliveryStatus,
+          driverName,
+          estimatedDeliveryTime: delivery.estimatedDeliveryTime
+        };
+      }
+
+      res.json({ ...order, deliveryInfo });
     } catch (error) {
       logRouteError('Error fetching order', error, req);
       res.status(500).json({ error: 'Failed to fetch order' });

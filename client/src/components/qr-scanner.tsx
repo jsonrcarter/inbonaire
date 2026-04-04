@@ -25,7 +25,7 @@ interface TorchConstraintSet extends MediaTrackConstraintSet {
   torch?: boolean;
 }
 
-export type ScanResultType = 'EVENT_TICKET' | 'POOL_SHARE' | 'CHALLENGE_STEP' | 'ORDER' | 'PRODUCT_SERVICE' | 'GIFT_ORDER';
+export type ScanResultType = 'EVENT_TICKET' | 'POOL_SHARE' | 'CHALLENGE_STEP' | 'ORDER' | 'PRODUCT_SERVICE' | 'GIFT_ORDER' | 'DELIVERY_PICKUP' | 'DELIVERY_DROPOFF';
 
 interface ScanResult {
   valid: boolean;
@@ -48,6 +48,8 @@ interface ScanResult {
   orderStatus?: string;
   stepId?: number;
   completed?: boolean;
+  newStatus?: string;
+  message?: string;
 }
 
 interface QRScannerProps {

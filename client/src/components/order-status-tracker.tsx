@@ -38,6 +38,8 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
     setStatus(initialStatus);
   }, [initialStatus]);
 
+  const [polledDriverName, setPolledDriverName] = useState<string | undefined>(undefined);
+
   useEffect(() => {
     if (!orderId || status === 'COMPLETED' || status === 'CANCELLED' || status === 'DELIVERED') return;
 
@@ -49,6 +51,9 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
           if (order.status && order.status !== status) {
             setStatus(order.status);
             onStatusUpdate?.(order.status);
+          }
+          if (order.deliveryInfo?.driverName) {
+            setPolledDriverName(order.deliveryInfo.driverName);
           }
         }
       } catch {
@@ -155,7 +160,7 @@ export function OrderStatusTracker({ status: initialStatus, orderId, orderType, 
           <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
             <Truck className="h-5 w-5 animate-bounce" />
             <span className="font-medium">
-              Your order is on its way!{driverName ? ` Driver: ${driverName}` : ''}
+              Your order is on its way!{(driverName || polledDriverName) ? ` Driver: ${driverName || polledDriverName}` : ''}
             </span>
           </div>
         </div>
