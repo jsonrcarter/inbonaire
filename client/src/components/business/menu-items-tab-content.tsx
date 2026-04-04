@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ModifierGroupsManager } from './modifier-groups-manager';
+import { ModifierLinkSection } from './modifier-link-section';
 
 const DIETARY_TAGS = [
   { value: 'VEGAN', labelKey: 'business.menu.tagVegan', labelDefault: 'Vegan' },
@@ -1084,6 +1085,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             </div>
           )}
         </div>
+
+        <ModifierLinkSection
+          businessId={businessAccount?.id}
+          menuItemId={selectedItem?.id}
+          enabled={showEditDialog && !!selectedItem}
+        />
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => {

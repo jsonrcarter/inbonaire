@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { ModifierLinkSection } from './modifier-link-section';
 import { parseContentViolationError } from "@/lib/content-moderation";
 import { BarcodeScannerTool } from "@/components/inventory/barcode-scanner-tool";
 import { type BarcodeData } from "@/components/barcode-scanner";
@@ -963,6 +964,12 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
               </FormItem>
             );
           }}
+        />
+
+        <ModifierLinkSection
+          businessId={businessId}
+          menuItemId={editItem?.id}
+          enabled={isEditing && !!editItem}
         />
 
         {/* Submit Button */}
