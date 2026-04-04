@@ -65,7 +65,7 @@ import {
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { EVENT_CATEGORIES, getEventCategoryLabel } from "@shared/constants";
+import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 
 interface EventsManagementTabProps {
   business: any;
@@ -100,8 +100,6 @@ interface TicketTier {
   description: string;
   _deleted?: boolean;
 }
-
-const EVENT_CATEGORY_NAMES = EVENT_CATEGORIES.map(c => c.name);
 
 const EVENT_STATUSES = ["active", "draft", "cancelled", "completed"];
 const CREATION_STATUSES = ["active", "draft"];
@@ -296,7 +294,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       location: event.location || "",
       startDate: event.startDate ? new Date(event.startDate).toISOString().slice(0, 16) : "",
       endDate: event.endDate ? new Date(event.endDate).toISOString().slice(0, 16) : "",
-      category: event.category || "",
+      category: normalizeEventCategory(event.category) || "",
       organizer: event.organizer || business?.name || "",
       ticketLink: event.ticketLink || "",
       price: event.price || "0",

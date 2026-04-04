@@ -718,7 +718,7 @@ export default function EventsPage() {
       title: event.title || '',
       description: event.description || '',
       location: event.location || '',
-      category: event.category || '',
+      category: normalizeEventCategory(event.category) || '',
       imageUrl: event.imageUrl || '',
       startDate: dateStr,
       endDate: endDateStr,
