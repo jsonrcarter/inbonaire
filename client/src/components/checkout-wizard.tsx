@@ -3442,7 +3442,6 @@ function LoyaltyRewardSection({ businessId, subtotal, loyaltyReward, onApply, on
                   rewardLabel: reward.rewardLabel,
                   discountAmount,
                 });
-                apiRequest('POST', '/api/loyalty/apply-reward', { redemptionId: reward.id }).catch(() => {});
               }}
             >
               Apply (-{formatCurrency(discountAmount)})

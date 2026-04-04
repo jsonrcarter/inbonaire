@@ -11107,6 +11107,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
+    let validatedLoyaltyRewardId: number | null = null;
     try {
       const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId } = req.body;
       
@@ -11326,7 +11327,6 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       let loyaltyDiscount = 0;
-      let validatedLoyaltyRewardId: number | null = null;
       if (loyaltyRewardId) {
         try {
           const [claimed] = await db.update(rewardRedemptions)
