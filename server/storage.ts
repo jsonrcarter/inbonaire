@@ -5385,16 +5385,30 @@ export class MemStorage {
   }
 
   async getDisputeReport(startDate: Date, endDate: Date): Promise<any> {
-    // In a real implementation, this would track payment disputes
-    // For this implementation, we'll return a placeholder report
+    const allPayments = Array.from(this.payments.values()).filter(p => {
+      const created = new Date(p.createdAt);
+      return created >= startDate && created <= endDate;
+    });
+    const disputed = allPayments.filter(p => p.status === 'DISPUTED');
+    const resolved = disputed.filter(p => (p as any).disputeResolved === true);
+    const amountDisputed = disputed.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
+    const refunded = allPayments.filter(p => p.status === 'REFUNDED');
+    const amountRefunded = refunded.reduce((sum, p) => sum + parseFloat(String(p.amount || '0')), 0);
+
     return {
       period: { start: startDate, end: endDate },
-      totalDisputes: 0,
-      resolvedDisputes: 0,
-      disputeRate: 0,
-      amountDisputed: 0,
-      amountRefunded: 0,
-      disputes: []
+      totalDisputes: disputed.length,
+      resolvedDisputes: resolved.length,
+      disputeRate: allPayments.length > 0 ? (disputed.length / allPayments.length) * 100 : 0,
+      amountDisputed: Math.round(amountDisputed * 100) / 100,
+      amountRefunded: Math.round(amountRefunded * 100) / 100,
+      disputes: disputed.map(d => ({
+        id: d.id,
+        amount: d.amount,
+        status: (d as any).disputeResolved ? 'resolved' : 'open',
+        createdAt: d.createdAt,
+        orderId: d.orderId,
+      }))
     };
   }
 

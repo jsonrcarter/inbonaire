@@ -608,23 +608,15 @@ export function setupAuth(app: Express) {
         if (emailSent) {
           logger.info(`Password reset email sent successfully to ${email}`);
         } else {
-          logger.warn(`Failed to send password reset email to ${email}, falling back to console log`);
-          // Fallback: log to console in development
+          logger.warn(`Failed to send password reset email to ${email}`);
           if (process.env.NODE_ENV !== 'production') {
-            console.log(`\n========================================`);
-            console.log(`[DEV FALLBACK] PASSWORD RESET LINK for ${email}:`);
-            console.log(resetUrl);
-            console.log(`========================================\n`);
+            logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
           }
         }
       } catch (emailError) {
         logger.error(`Error sending password reset email to ${email}:`, emailError);
-        // Fallback: log to console in development
         if (process.env.NODE_ENV !== 'production') {
-          console.log(`\n========================================`);
-          console.log(`[DEV FALLBACK] PASSWORD RESET LINK for ${email}:`);
-          console.log(resetUrl);
-          console.log(`========================================\n`);
+          logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
         }
       }
 

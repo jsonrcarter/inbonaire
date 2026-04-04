@@ -741,6 +741,22 @@ export default function BusinessDetailPage() {
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
 
+      {business?.vacationInfo?.isOnVacation && (
+        <div className="w-full bg-amber-500 text-white px-4 py-3">
+          <div className="container mx-auto flex items-center gap-3">
+            <span className="text-lg">🏖️</span>
+            <div className="flex-1">
+              <p className="font-semibold text-sm">Temporarily Closed — On Vacation</p>
+              {business.vacationInfo.vacationMessage && (
+                <p className="text-xs opacity-90">{business.vacationInfo.vacationMessage}</p>
+              )}
+              {business.vacationInfo.returnDate && (
+                <p className="text-xs opacity-90">Expected return: {new Date(business.vacationInfo.returnDate).toLocaleDateString()}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}

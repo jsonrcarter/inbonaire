@@ -244,6 +244,7 @@ export default function EventsPage() {
           businessId: event.businessId,
           createdBy: event.createdBy,
           isFavorite: event.isFavorite || false,
+          isAttending: event.isAttending ?? false,
           ticketLink: event.ticketLink || null,
           organizer: event.organizer || null,
           startDate: event.startDate || event.date || event.eventDate,
