@@ -211,7 +211,8 @@ export function QRScanner({
         (code.data.startsWith('qr_') || code.data.startsWith('eve_') ||
           code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
           code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
-          code.data.startsWith('gif_'))
+          code.data.startsWith('gif_') || code.data.startsWith('del_pickup') ||
+          code.data.startsWith('del_dropoff'))
       ) {
         validateMutation.mutate(code.data);
       } else if (!autoValidate) {

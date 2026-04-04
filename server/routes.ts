@@ -8934,13 +8934,27 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Token is required" });
       }
 
+      const preCheckToken = await storage.getQrToken(token);
+      if (preCheckToken && (preCheckToken.qrType === 'DELIVERY_PICKUP' || preCheckToken.qrType === 'DELIVERY_DROPOFF')) {
+        const preDelivery = await storage.getOrderDelivery(preCheckToken.referenceId);
+        if (!preDelivery) {
+          return res.status(404).json({ valid: false, error: 'Delivery not found' });
+        }
+        const isPickupType = preCheckToken.qrType === 'DELIVERY_PICKUP';
+        if (isPickupType && preDelivery.driverUserId !== req.user!.id) {
+          return res.status(403).json({ valid: false, error: 'Only the assigned driver can scan pickup QR' });
+        }
+        if (!isPickupType && preDelivery.customerId !== req.user!.id) {
+          return res.status(403).json({ valid: false, error: 'Only the customer can confirm delivery receipt' });
+        }
+      }
+
       const result = await storage.validateAndUseQrToken(token, req.user!.id);
 
       if (!result.valid) {
         return res.status(400).json({ valid: false, error: result.error });
       }
 
-      // Get additional context based on qrType
       let contextData: any = {};
       const qrToken = result.qrToken!;
 
@@ -9005,18 +9019,26 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'DELIVERY_PICKUP':
         case 'DELIVERY_DROPOFF': {
           const deliveryOrder = await storage.getOrderDelivery(qrToken.referenceId);
-          if (deliveryOrder) {
-            const deliveryBiz = await storage.getBusiness(deliveryOrder.businessId);
-            const isPickup = qrToken.qrType === 'DELIVERY_PICKUP';
-            if (isPickup && deliveryOrder.driverUserId === req.user!.id) {
-              await storage.updateDeliveryStatus(qrToken.referenceId, 'OUT_FOR_DELIVERY');
-              contextData = { orderId: qrToken.referenceId, newStatus: 'OUT_FOR_DELIVERY', message: 'Pickup confirmed - Order is now out for delivery', businessName: deliveryBiz?.name };
-            } else if (!isPickup && deliveryOrder.customerId === req.user!.id) {
-              await storage.updateDeliveryStatus(qrToken.referenceId, 'DELIVERED');
-              contextData = { orderId: qrToken.referenceId, newStatus: 'DELIVERED', message: 'Delivery confirmed - Order has been delivered', businessName: deliveryBiz?.name };
-            } else {
-              return res.status(403).json({ valid: false, error: isPickup ? 'Only the assigned driver can scan pickup QR' : 'Only the customer can confirm delivery receipt' });
-            }
+          if (!deliveryOrder) {
+            contextData = { orderId: qrToken.referenceId, error: 'Delivery not found' };
+            break;
+          }
+          const deliveryBiz = await storage.getBusiness(deliveryOrder.businessId);
+          const isPickup = qrToken.qrType === 'DELIVERY_PICKUP';
+          if (isPickup && deliveryOrder.driverUserId !== req.user!.id) {
+            return res.status(403).json({ valid: false, error: 'Only the assigned driver can scan pickup QR' });
+          }
+          if (!isPickup && deliveryOrder.customerId !== req.user!.id) {
+            return res.status(403).json({ valid: false, error: 'Only the customer can confirm delivery receipt' });
+          }
+          if (isPickup) {
+            await storage.updateDeliveryStatus(qrToken.referenceId, 'OUT_FOR_DELIVERY');
+            await storage.updateOrderStatus(qrToken.referenceId, 'OUT_FOR_DELIVERY');
+            contextData = { orderId: qrToken.referenceId, newStatus: 'OUT_FOR_DELIVERY', message: 'Pickup confirmed - Order is now out for delivery', businessName: deliveryBiz?.name };
+          } else {
+            await storage.updateDeliveryStatus(qrToken.referenceId, 'DELIVERED');
+            await storage.updateOrderStatus(qrToken.referenceId, 'COMPLETED');
+            contextData = { orderId: qrToken.referenceId, newStatus: 'DELIVERED', message: 'Delivery confirmed - Order has been delivered', businessName: deliveryBiz?.name };
           }
           break;
         }
@@ -24661,17 +24683,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Delivery not found' });
       }
 
-      // Handle pickup scan (driver picks up from business)
       if (qrToken.qrType === 'DELIVERY_PICKUP') {
-        // Verify scanner is the assigned driver
         if (delivery.driverUserId !== userId) {
           return res.status(403).json({ error: 'Only the assigned driver can scan pickup QR' });
         }
 
-        // Update status to out for delivery
         await storage.updateDeliveryStatus(orderId, 'OUT_FOR_DELIVERY');
-        
-        // Mark QR as used
+        await storage.updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
         await storage.validateAndUseQrToken(token, userId);
 
         res.json({ 
@@ -24680,17 +24698,13 @@ The image must be print-ready and commercially polished. Do not include any spel
           newStatus: 'OUT_FOR_DELIVERY'
         });
       }
-      // Handle dropoff scan (customer receives from driver)
       else if (qrToken.qrType === 'DELIVERY_DROPOFF') {
-        // Verify scanner is the customer
         if (delivery.customerId !== userId) {
           return res.status(403).json({ error: 'Only the customer can confirm delivery receipt' });
         }
 
-        // Update status to delivered
         await storage.updateDeliveryStatus(orderId, 'DELIVERED');
-        
-        // Mark QR as used
+        await storage.updateOrderStatus(orderId, 'COMPLETED');
         await storage.validateAndUseQrToken(token, userId);
 
         res.json({ 

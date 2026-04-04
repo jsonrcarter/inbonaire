@@ -426,8 +426,10 @@ export default function OrdersPage() {
               {['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(order.status) && (
                 <OrderStatusTracker 
                   status={order.status} 
+                  orderId={order.id}
                   orderType={order.orderType}
                   isDelivery={order.serviceType === 'DELIVERY' || order.orderType === 'DELIVERY'}
+                  driverName={order.deliveryInfo?.driverName}
                   estimatedPickupTime={order.estimatedPickupTime}
                   className="mb-3"
                 />
