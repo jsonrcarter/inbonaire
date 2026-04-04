@@ -8136,10 +8136,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      // Determine whether current user is privileged (Business / Employee / Superadmin)
+      // Determine privilege level for this request
+      // Superadmin: global access to all pools
+      // Business/Manager/Admin: only privileged for pools owned by their own business
+      const isSuperadmin = req.user!.role === 'SUPERADMIN';
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      const isBusinessOwner = businessAccount?.businessId === pool.businessId;
-      const isPrivileged = isBusinessOwner || ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user!.role || '');
+      const isStaffOfThisPool = !!businessAccount && businessAccount.businessId === pool.businessId &&
+        ['BUSINESS', 'MANAGER', 'ADMIN'].includes(req.user!.role || '');
+      const isBusinessOwner = !!businessAccount && businessAccount.businessId === pool.businessId;
+      // isPrivileged = superadmin (global) OR staff/owner of THIS pool's business
+      const isPrivileged = isSuperadmin || isStaffOfThisPool || isBusinessOwner;
 
       // ── Role-based payment method enforcement ──────────────────────────────
       // Consumers may ONLY use 'wallet'. Any other method is forbidden.
@@ -8149,23 +8155,26 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      // Only privileged users may supply targetParticipantId
+      // Only privileged users may supply targetParticipantId (delegated payment)
       if (targetParticipantId && !isPrivileged) {
         return res.status(403).json({ 
-          message: "Only business accounts or employees may record payment for other participants." 
+          message: "Only business accounts or employees of this business may record payment for other participants." 
         });
       }
       // ───────────────────────────────────────────────────────────────────────
 
       // Resolve which participant to credit
       let participant: any;
+      let isDelegated = false;
       if (targetParticipantId && isPrivileged) {
         // Business/employee recording payment on behalf of another member
+        // Participant must belong to THIS pool (prevent cross-pool mutation)
         const all = await storage.getPoolParticipants(poolId);
         participant = all.find((p: any) => p.id === Number(targetParticipantId));
         if (!participant) {
-          return res.status(404).json({ message: "Target participant not found in pool" });
+          return res.status(404).json({ message: "Target participant not found in this pool" });
         }
+        isDelegated = true;
       } else {
         // Normal self-contribution — caller must be in the pool
         participant = await storage.getPoolParticipant(poolId, req.user!.id);
@@ -8174,7 +8183,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const user = await storage.getUser(req.user!.id);
+      const actorUser = await storage.getUser(req.user!.id);
       const contributionAmount = parseFloat(amount);
       if (isNaN(contributionAmount) || contributionAmount <= 0) {
         return res.status(400).json({ message: "Invalid contribution amount" });
@@ -8182,18 +8191,30 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Wallet deduction only when paymentMethod is 'wallet'
       if (paymentMethod === 'wallet') {
-        const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
-        const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
-
-        if (availableBalance < contributionAmount) {
-          return res.status(400).json({ message: "Insufficient wallet balance" });
+        if (isDelegated) {
+          // Delegated wallet payment: deduct from the TARGET participant's wallet
+          const targetUser = await storage.getUser(participant.userId);
+          const targetAvailable = await storage.getUserAvailableBalance(participant.userId);
+          const targetWalletBalance = parseFloat(targetUser?.walletBalance?.toString() || '0');
+          if (targetAvailable < contributionAmount) {
+            return res.status(400).json({ message: "Target participant has insufficient wallet balance" });
+          }
+          await storage.updateUser(participant.userId, {
+            walletBalance: (targetWalletBalance - contributionAmount).toFixed(2)
+          });
+        } else {
+          // Self wallet payment: deduct from caller's own wallet
+          const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
+          const walletBalance = parseFloat(actorUser?.walletBalance?.toString() || '0');
+          if (availableBalance < contributionAmount) {
+            return res.status(400).json({ message: "Insufficient wallet balance" });
+          }
+          await storage.updateUser(req.user!.id, {
+            walletBalance: (walletBalance - contributionAmount).toFixed(2)
+          });
         }
-
-        await storage.updateUser(req.user!.id, {
-          walletBalance: (walletBalance - contributionAmount).toFixed(2)
-        });
       }
-      // For card / cash / qr: physical payment — skip wallet deduction
+      // For card / cash / qr: physical payment — no wallet deduction regardless of delegation
 
       // Update participant contribution
       const newContribution = parseFloat(participant.amountContributed?.toString() || '0') + contributionAmount;
@@ -8212,7 +8233,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Broadcast pool update to connected clients
       broadcastPoolUpdate(poolId, pool.poolCode, 'CONTRIBUTION', {
         userId: req.user!.id,
-        userName: user?.displayName || 'Someone',
+        userName: actorUser?.displayName || 'Someone',
         amount: contributionAmount,
         paymentMethod,
         newTotal: newCollected
