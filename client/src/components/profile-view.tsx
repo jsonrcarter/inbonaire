@@ -45,6 +45,7 @@ interface ProfileViewProps {
   shareBirthday?: boolean;
   onProfileUpdate?: () => void;
   fullBleedBanner?: boolean;
+  avatarAlign?: 'left' | 'center';
 }
 
 const BIO_MAX_LENGTH = 200;
@@ -63,7 +64,8 @@ export function ProfileView({
   dateOfBirth,
   shareBirthday = true,
   onProfileUpdate,
-  fullBleedBanner = false
+  fullBleedBanner = false,
+  avatarAlign = 'center'
 }: ProfileViewProps) {
   const { toast } = useToast();
   
@@ -155,7 +157,7 @@ export function ProfileView({
       {/* Profile Photo & Info Section */}
       <div className="relative px-4 pb-4">
         {/* Profile Photo - positioned to overlap banner */}
-        <div className="relative -mt-12 sm:-mt-16 mb-3 flex justify-center">
+        <div className={`relative -mt-12 sm:-mt-16 mb-3 flex ${avatarAlign === 'left' ? 'justify-start' : 'justify-center'}`}>
           <div className="relative inline-block">
             <Avatar className="h-24 w-24 sm:h-32 sm:w-32 border-4 border-background shadow-lg">
               {profilePicture ? (

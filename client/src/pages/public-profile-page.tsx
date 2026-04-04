@@ -187,7 +187,7 @@ export default function PublicProfilePage() {
           {t('common.back')}
         </Button>
 
-        <Card className={`overflow-hidden${isInBonairePage ? " rounded-none border-0 shadow-none" : ""}`}>
+        <Card className="overflow-hidden rounded-none border-0 shadow-none">
           <ProfileView
             userId={profile.id}
             displayName={profile.displayName}
@@ -199,7 +199,8 @@ export default function PublicProfilePage() {
             shareBirthday={profile.shareBirthday !== false}
             isOwner={profile.isOwner}
             onProfileUpdate={handleProfileUpdate}
-            fullBleedBanner={isInBonairePage}
+            fullBleedBanner={true}
+            avatarAlign={isInBonairePage ? 'left' : 'center'}
           />
           
           <Separator />
