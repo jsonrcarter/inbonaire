@@ -1106,6 +1106,7 @@ export interface IStorage {
   deleteKnowledgeBaseArticle(id: number): Promise<void>;
 }
 
+/** @deprecated Legacy in-memory storage — NOT used in production. The app uses DatabaseStorage (PostgreSQL). Retained only for potential test use. */
 export class MemStorage {
   private users: Map<number, User>;
   private businesses: Map<number, Business>;
