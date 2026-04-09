@@ -36,24 +36,19 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   // Listen for auth state changes when the component mounts
   React.useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
-      console.log("Firebase not configured, skipping auth listener");
       setIsLoading(false);
       return;
     }
 
-    console.log("Setting up Firebase auth listener");
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      console.log("Firebase auth state changed", user ? "User authenticated" : "No user");
       setCurrentUser(user);
       setIsLoading(false);
     }, (error) => {
-      console.error("Firebase auth error:", error);
+      if (import.meta.env.DEV) console.error("Firebase auth error:", error);
       setIsLoading(false);
     });
 
-    // Clean up subscription on unmount
     return () => {
-      console.log("Cleaning up Firebase auth listener");
       unsubscribe();
     };
   }, []);
@@ -64,7 +59,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
       if (!currentUser || !auth || !isFirebaseConfigured) return null;
       return await getIdToken(currentUser);
     } catch (error) {
-      console.error("Error getting ID token:", error);
+      if (import.meta.env.DEV) console.error("Error getting ID token:", error);
       return null;
     }
   }, [currentUser]);
@@ -75,7 +70,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
       if (!auth || !isFirebaseConfigured) return;
       await signOut(auth);
     } catch (error) {
-      console.error("Error signing out:", error);
+      if (import.meta.env.DEV) console.error("Error signing out:", error);
       throw error;
     }
   }, []);

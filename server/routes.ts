@@ -101,7 +101,7 @@ function logRouteError(context: string, error: unknown, req?: Request): void {
     }
     logger.error(`[Route] ${context}`, meta);
   } catch {
-    console.error(`[Route] ${context}:`, String(error));
+    logger.error(`[Route] ${context}`, { error: String(error) });
   }
 }
 
@@ -7024,7 +7024,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (isVideoFile) {
             const durationSeconds = await getVideoDurationSeconds(photoFile.data);
             if (durationSeconds === null) {
-              console.warn(`[vibes upload] Could not determine duration for "${photoFile.name}" — allowing upload (client-side validation already applied).`);
+              logger.warn(`[vibes upload] Could not determine duration for "${photoFile.name}" — allowing upload (client-side validation already applied).`);
             } else if (durationSeconds > 15) {
               results.push({ success: false, error: `Video must be 15 seconds or less (this clip is ${Math.round(durationSeconds)}s). Please trim it before uploading.`, fileName: photoFile.name });
               continue;
@@ -26049,7 +26049,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           details: `Your time-off request (${dateRange}) has been ${statusLabel}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
         });
       } catch (notifError) {
-        console.error('Failed to create time-off notification:', notifError);
+        logger.error('Failed to create time-off notification:', { error: String(notifError) });
       }
 
       res.json({ ...updated, scheduleConflicts });

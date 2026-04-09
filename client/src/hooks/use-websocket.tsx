@@ -54,7 +54,6 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         setIsConnected(true);
         setConnectionStatus('connected');
         reconnectAttempts.current = 0;
-        console.log('WebSocket connected');
       };
 
       wsRef.current.onmessage = (event) => {
@@ -68,21 +67,19 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
             }
           }
         } catch (error) {
-          console.error('Failed to parse WebSocket message:', error);
+          if (import.meta.env.DEV) console.error('Failed to parse WebSocket message:', error);
         }
       };
 
       wsRef.current.onclose = () => {
         setIsConnected(false);
         setConnectionStatus('disconnected');
-        console.log('WebSocket disconnected');
         
         // Attempt to reconnect with capped exponential backoff
         if (reconnectAttempts.current < maxReconnectAttempts) {
           reconnectAttempts.current++;
           const delay = Math.min(3000 * reconnectAttempts.current, 30000); // cap at 30s
           reconnectTimeoutRef.current = setTimeout(() => {
-            console.log(`WebSocket reconnection attempt ${reconnectAttempts.current}`);
             connect();
           }, delay);
         } else {
@@ -96,11 +93,11 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
       wsRef.current.onerror = (error) => {
         setConnectionStatus('error');
-        console.error('WebSocket error:', error);
+        if (import.meta.env.DEV) console.error('WebSocket error:', error);
       };
     } catch (error) {
       setConnectionStatus('error');
-      console.error('Failed to create WebSocket connection:', error);
+      if (import.meta.env.DEV) console.error('Failed to create WebSocket connection:', error);
     }
   };
 
@@ -125,10 +122,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       try {
         wsRef.current.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Failed to send WebSocket message:', error);
+        if (import.meta.env.DEV) console.error('Failed to send WebSocket message:', error);
       }
-    } else {
-      console.warn('WebSocket is not connected. Message not sent:', message);
     }
   };
 
@@ -163,7 +158,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 export function useWebSocket() {
   const context = useContext(WebSocketContext);
   if (!context) {
-    console.warn('useWebSocket hook used outside of WebSocketProvider! Using default offline context.');
+    if (import.meta.env.DEV) console.warn('useWebSocket hook used outside of WebSocketProvider! Using default offline context.');
     return defaultContext;
   }
   return context;

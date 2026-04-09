@@ -44,13 +44,12 @@ try {
     facebookProvider.addScope('email');
     facebookProvider.addScope('public_profile');
     
-    console.log("Firebase initialized successfully");
+    if (import.meta.env.DEV) console.log("Firebase initialized successfully");
   } else {
-    console.error("VITE_FIREBASE_API_KEY is not set. Firebase configuration missing. Social login features will be disabled.");
-    console.warn("Firebase configuration missing. Social login features will be disabled.");
+    if (import.meta.env.DEV) console.warn("Firebase configuration missing. Social login features will be disabled.");
   }
 } catch (error) {
-  console.error("Firebase initialization error:", error);
+  if (import.meta.env.DEV) console.error("Firebase initialization error:", error);
 }
 
 // Firestore helper functions

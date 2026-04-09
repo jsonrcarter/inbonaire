@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import OpenAI, { toFile } from "openai";
 import { Buffer } from "node:buffer";
+import { logger } from '../../logger';
 
 export const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -20,7 +21,7 @@ export async function generateImageBuffer(
     try {
       return await generateWithFlux(prompt, size);
     } catch (error) {
-      console.warn("Flux generation failed, falling back to DALL-E 3:", error);
+      logger.warn("Flux generation failed, falling back to DALL-E 3", { error: String(error) });
       // Fall through to DALL-E fallback
     }
   }

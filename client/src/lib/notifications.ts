@@ -5,7 +5,7 @@ export async function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     try {
       const registration = await navigator.serviceWorker.register('/service-worker.js');
-      console.log('Service Worker registered:', registration);
+      if (import.meta.env.DEV) console.log('Service Worker registered:', registration);
       return registration;
     } catch (error) {
       console.error('Service Worker registration failed:', error);
@@ -18,7 +18,7 @@ export async function registerServiceWorker() {
 // Permission Request
 export async function requestNotificationPermission(): Promise<boolean> {
   if (!('Notification' in window)) {
-    console.log('This browser does not support notifications');
+    if (import.meta.env.DEV) console.log('This browser does not support notifications');
     return false;
   }
 
@@ -34,7 +34,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function subscribeToPushNotifications(vapidPublicKey: string) {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      console.log('Push notifications not supported');
+      if (import.meta.env.DEV) console.log('Push notifications not supported');
       return null;
     }
 
@@ -56,7 +56,7 @@ export async function subscribeToPushNotifications(vapidPublicKey: string) {
     };
     
     subscription = await registration.pushManager.subscribe(options);
-    console.log('Push notification subscription:', subscription);
+    if (import.meta.env.DEV) console.log('Push notification subscription:', subscription);
     
     return subscription;
   } catch (error) {

@@ -35,7 +35,7 @@ export function useInterAppSync() {
   }, [lastMessage]);
 
   const handleIncomingSync = useCallback((message: any) => {
-    console.log('Received sync from:', message.source, message.payload);
+    if (import.meta.env.DEV) console.log('Received sync from:', message.source, message.payload);
 
     switch (message.payload.dataType) {
       case 'business_data':

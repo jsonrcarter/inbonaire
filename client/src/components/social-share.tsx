@@ -71,7 +71,7 @@ export function SocialShare({
         text: description,
         url: shareUrl,
       })
-      .catch((error) => console.log('Error sharing', error));
+      .catch(() => {});
     }
   };
   

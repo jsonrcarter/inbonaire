@@ -91,11 +91,11 @@ export function useSync(options: UseSyncOptions = {}) {
     // Connect to sync service
     syncService.connect(syncOptions)
       .then(() => {
-        console.log('Sync service connected successfully');
+        if (import.meta.env.DEV) console.log('Sync service connected successfully');
         setConnectionStatus(syncService.getConnectionStatus());
       })
       .catch((error) => {
-        console.error('Failed to connect to sync service:', error);
+        if (import.meta.env.DEV) console.error('Failed to connect to sync service:', error);
         toast({
           title: "Connection Error",
           description: "Failed to connect to real-time sync service",
