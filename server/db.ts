@@ -4,7 +4,30 @@ import ws from "ws";
 import * as schema from "@shared/schema";
 import { logger } from './logger';
 
-neonConfig.webSocketConstructor = ws;
+// The @neondatabase/serverless package uses WebSocket addEventListener('error', ...)
+// which causes the ws library to wrap errors in ErrorEvent objects. ErrorEvent.message
+// is a read-only getter, but pg-pool internally tries to SET it (e.g. setting
+// "Connection terminated due to connection timeout"). This throws a TypeError that
+// crashes the server. Fix: intercept addEventListener('error') and pass the underlying
+// plain Error (event.error) instead of the ErrorEvent, so .message remains writable.
+class SafeWebSocket extends ws {
+  addEventListener(type: string, listener: any, options?: any): void {
+    if (type === 'error') {
+      const safeListener = (event: any) => {
+        if (event && typeof event === 'object' && event.error instanceof Error) {
+          listener(event.error);
+        } else {
+          listener(event);
+        }
+      };
+      super.addEventListener(type, safeListener as any, options as any);
+    } else {
+      super.addEventListener(type, listener as any, options as any);
+    }
+  }
+}
+
+neonConfig.webSocketConstructor = SafeWebSocket;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
