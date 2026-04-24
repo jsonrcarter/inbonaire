@@ -235,7 +235,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 export function useNotificationContext() {
   const context = useContext(NotificationContext);
   if (!context) {
-    console.warn('useNotificationContext used outside NotificationProvider - using safe defaults');
+    if (import.meta.env.DEV) console.warn('useNotificationContext used outside NotificationProvider - using safe defaults');
     return {
       isEnabled: false,
       isLoading: false,

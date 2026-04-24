@@ -62,7 +62,7 @@ export default function EnhancedButton({
     }
 
     // Log slow responses for debugging
-    if (responseTime && responseTime > maxResponseTime) {
+    if (import.meta.env.DEV && responseTime && responseTime > maxResponseTime) {
       console.warn(`Button response time: ${responseTime.toFixed(2)}ms (target: <${maxResponseTime}ms)`);
     }
   }, [onClick, onAsyncClick, fastFeedback, maxResponseTime, successText, responseTime]);

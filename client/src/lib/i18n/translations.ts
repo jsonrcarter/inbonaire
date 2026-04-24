@@ -63,7 +63,7 @@ export const getTranslation = (path: TranslationPath, lang: Language): string =>
     if (result && result[key] !== undefined) {
       result = result[key];
     } else {
-      console.warn(`Translation not found: ${path} in language ${lang}`);
+      if (import.meta.env.DEV) console.warn(`Translation not found: ${path} in language ${lang}`);
       
       // Try to fall back to English
       if (lang !== 'en') {

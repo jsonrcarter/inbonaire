@@ -112,7 +112,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      console.warn('Failed to load theme from localStorage:', error);
+      if (import.meta.env.DEV) console.warn('Failed to load theme from localStorage:', error);
     }
   }, []);
 
@@ -121,7 +121,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem('inbonaire-theme-schedule', JSON.stringify(newSchedule));
     } catch (error) {
-      console.warn('Failed to save schedule to localStorage:', error);
+      if (import.meta.env.DEV) console.warn('Failed to save schedule to localStorage:', error);
     }
   };
 
@@ -142,7 +142,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem('inbonaire-theme', theme);
     } catch (error) {
-      console.warn('Failed to save theme to localStorage:', error);
+      if (import.meta.env.DEV) console.warn('Failed to save theme to localStorage:', error);
     }
   }, [theme, schedule]);
 

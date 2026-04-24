@@ -24,7 +24,7 @@ export { COLLECTIONS };
 
 export function checkFirestoreAvailable(): boolean {
   if (!isFirebaseConfigured || !db) {
-    console.warn('Firestore not available');
+    if (import.meta.env.DEV) console.warn('Firestore not available');
     return false;
   }
   return true;

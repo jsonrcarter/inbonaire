@@ -128,7 +128,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           fetchedAt: newSunTimes.fetchedAt
         }));
       } catch (error: any) {
-        console.warn('Failed to get location or sun times:', error);
+        if (import.meta.env.DEV) console.warn('Failed to get location or sun times:', error);
         if (error.code === 1) {
           setLocationError('Location permission denied. Using system theme instead.');
         } else {
@@ -168,7 +168,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.classList.add(resolvedTheme);
         localStorage.setItem('theme', theme);
       } catch (error) {
-        console.warn('Theme application failed:', error);
+        if (import.meta.env.DEV) console.warn('Theme application failed:', error);
       }
     };
 

@@ -10,7 +10,7 @@ export default function ThemeEnforcer() {
         root.classList.add(prefersDark ? 'dark' : 'light');
       }
     } catch (error) {
-      console.warn('Theme enforcement failed:', error);
+      if (import.meta.env.DEV) console.warn('Theme enforcement failed:', error);
     }
   }, []);
 

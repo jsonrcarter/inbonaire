@@ -91,7 +91,7 @@ export function AppHeader({
         setHasNewMessages(data.count > 0);
       }
     } catch (error) {
-      console.warn('Error fetching unread count:', error);
+      if (import.meta.env.DEV) console.warn('Error fetching unread count:', error);
     }
   }, [user]);
 
@@ -158,7 +158,7 @@ export function AppHeader({
     try {
       onSearch?.(query);
     } catch (error) {
-      console.warn('Search handler error:', error);
+      if (import.meta.env.DEV) console.warn('Search handler error:', error);
     }
   };
 
