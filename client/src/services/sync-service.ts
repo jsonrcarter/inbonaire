@@ -39,6 +39,7 @@ class SyncService {
         this.ws = new WebSocket(wsUrl);
 
         this.ws.onopen = () => {
+          if (import.meta.env.DEV) console.log('Connected to sync service');
           this.isConnected = true;
           this.reconnectAttempts = 0;
           this.registerApp();
@@ -55,6 +56,7 @@ class SyncService {
         };
 
         this.ws.onclose = () => {
+          if (import.meta.env.DEV) console.log('Disconnected from sync service');
           this.isConnected = false;
           this.attemptReconnect();
         };
@@ -85,9 +87,12 @@ class SyncService {
   }
 
   private handleMessage(message: SyncMessage) {
+    if (import.meta.env.DEV) console.log('Received sync message:', message.type);
+
     switch (message.type) {
       case 'sync_registered':
         this.clientId = message.data?.clientId;
+        if (import.meta.env.DEV) console.log('Sync registration confirmed:', this.clientId);
         break;
 
       case 'order_created':
@@ -111,6 +116,7 @@ class SyncService {
         break;
 
       case 'connection_established':
+        if (import.meta.env.DEV) console.log('Connection established with server');
         break;
 
       case 'error':
@@ -120,6 +126,8 @@ class SyncService {
   }
 
   private handleOrderCreated(order: any) {
+    if (import.meta.env.DEV) console.log('New order received:', order);
+    
     queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
     
@@ -133,6 +141,8 @@ class SyncService {
   }
 
   private handleOrderUpdated(order: any) {
+    if (import.meta.env.DEV) console.log('Order updated:', order);
+    
     queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
     
@@ -146,6 +156,8 @@ class SyncService {
   }
 
   private handleInventoryUpdated(inventory: any) {
+    if (import.meta.env.DEV) console.log('Inventory updated:', inventory);
+    
     queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
     queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
     
@@ -155,6 +167,8 @@ class SyncService {
   }
 
   private handleMenuUpdated(menu: any) {
+    if (import.meta.env.DEV) console.log('Menu updated:', menu);
+    
     queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
     queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
     
@@ -164,6 +178,8 @@ class SyncService {
   }
 
   private handleBusinessStatusChanged(status: any) {
+    if (import.meta.env.DEV) console.log('Business status changed:', status);
+    
     queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
     queryClient.invalidateQueries({ queryKey: ['/api/business'] });
     
@@ -180,14 +196,18 @@ class SyncService {
 
   private attemptReconnect() {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      if (import.meta.env.DEV) console.error('Max reconnection attempts reached');
       return;
     }
 
     this.reconnectAttempts++;
+    if (import.meta.env.DEV) console.log(`Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
 
     setTimeout(() => {
       if (this.options) {
-        this.connect(this.options).catch(() => {});
+        this.connect(this.options).catch(error => {
+          if (import.meta.env.DEV) console.error('Reconnection failed:', error);
+        });
       }
     }, this.reconnectDelay * this.reconnectAttempts);
   }
@@ -195,6 +215,8 @@ class SyncService {
   send(data: any) {
     if (this.ws && this.isConnected && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(data));
+    } else {
+      if (import.meta.env.DEV) console.warn('Cannot send message: WebSocket not connected');
     }
   }
 

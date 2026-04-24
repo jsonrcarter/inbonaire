@@ -110,7 +110,7 @@ export async function ensureFirebaseAuth(): Promise<void> {
   try {
     await signInAnonymously(auth);
   } catch (e) {
-    console.warn("Firebase anonymous auth failed:", e);
+    if (import.meta.env.DEV) console.warn("Firebase anonymous auth failed:", e);
   }
 }
 
@@ -139,7 +139,7 @@ export async function deleteFromFirebase(urlOrPath: string): Promise<void> {
     }
     await deleteObject(storageRef);
   } catch (e) {
-    console.warn("Firebase delete failed (may already be gone):", e);
+    if (import.meta.env.DEV) console.warn("Firebase delete failed (may already be gone):", e);
   }
 }
 

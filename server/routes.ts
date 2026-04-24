@@ -26049,7 +26049,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           details: `Your time-off request (${dateRange}) has been ${statusLabel}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
         });
       } catch (notifError) {
-        logger.error('Failed to create time-off notification:', { error: String(notifError) });
+        logger.error('Failed to create time-off notification', { error: String(notifError) });
       }
 
       res.json({ ...updated, scheduleConflicts });
