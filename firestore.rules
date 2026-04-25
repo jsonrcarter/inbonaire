@@ -2,6 +2,20 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBusinessOwner(businessId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    function isEventOrganizer(eventId) {
+      return isSignedIn() &&
+        isBusinessOwner(get(/databases/$(database)/documents/events/$(eventId)).data.organizerBusinessId);
+    }
+
     match /users/{userId} {
       allow read, update: if request.auth.uid == userId;
       allow create: if request.auth != null;
@@ -30,33 +44,63 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isBusinessOwner(resource.data.businessId)
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.userId;
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isBusinessOwner(resource.data.businessId)
+      );
+      allow delete: if isSignedIn() &&
+        request.auth.uid == resource.data.userId;
     }
 
     match /events/{eventId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isSignedIn() &&
+        isBusinessOwner(request.resource.data.organizerBusinessId);
+      allow update, delete: if isSignedIn() &&
+        isBusinessOwner(resource.data.organizerBusinessId);
     }
 
     match /tickets/{ticketId} {
-      allow read: if request.auth.uid == resource.data.ownerId;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.ownerId ||
+        isEventOrganizer(resource.data.eventId)
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && (
+        request.auth.uid == resource.data.ownerId ||
+        isEventOrganizer(resource.data.eventId)
+      );
     }
 
     match /vibesAlbums/{albumId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isSignedIn() &&
+        isEventOrganizer(request.resource.data.eventId);
+      allow update, delete: if isSignedIn() &&
+        isEventOrganizer(resource.data.eventId);
     }
 
     match /vibesPhotos/{photoId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.uploaderId;
+      allow update, delete: if isSignedIn() &&
+        request.auth.uid == resource.data.uploaderId;
     }
 
     match /challenges/{challengeId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isSignedIn() &&
+        isBusinessOwner(request.resource.data.businessId);
+      allow update, delete: if isSignedIn() &&
+        isBusinessOwner(resource.data.businessId);
     }
 
     match /favorites/{userId} {
@@ -68,23 +112,59 @@ service cloud.firestore {
     }
 
     match /gifts/{giftId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.senderId ||
+        request.auth.uid == resource.data.receiverId
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.senderId;
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.senderId ||
+        request.auth.uid == resource.data.receiverId
+      );
+      allow delete: if isSignedIn() &&
+        request.auth.uid == resource.data.senderId;
     }
 
     match /friendships/{friendshipId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.userA ||
+        request.auth.uid == resource.data.userB
+      );
+      allow create: if isSignedIn() && (
+        request.auth.uid == request.resource.data.userA ||
+        request.auth.uid == request.resource.data.userB
+      );
+      allow update, delete: if isSignedIn() && (
+        request.auth.uid == resource.data.userA ||
+        request.auth.uid == resource.data.userB
+      );
     }
 
     match /poolShares/{poolId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.ownerId ||
+        request.auth.uid in resource.data.participants
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.ownerId;
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.ownerId ||
+        request.auth.uid in resource.data.participants
+      );
+      allow delete: if isSignedIn() &&
+        request.auth.uid == resource.data.ownerId;
     }
 
     match /messages/{messageId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.senderId ||
+        request.auth.uid == resource.data.receiverId
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.senderId;
+      allow update, delete: if isSignedIn() &&
+        request.auth.uid == resource.data.senderId;
     }
 
     match /supportTickets/{ticketId} {
@@ -94,17 +174,23 @@ service cloud.firestore {
 
     match /ads/{adId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isSignedIn() &&
+        isBusinessOwner(request.resource.data.businessId);
+      allow update, delete: if isSignedIn() &&
+        isBusinessOwner(resource.data.businessId);
     }
 
     match /transactions/{transactionId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isBusinessOwner(resource.data.businessId)
+      );
+      allow write: if false;
     }
 
     match /inbonaireTeamsSubscriptions/{businessId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isBusinessOwner(businessId);
+      allow write: if false;
     }
   }
 }
