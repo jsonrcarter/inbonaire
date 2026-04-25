@@ -1,5 +1,6 @@
 
 import * as React from 'react';
+import { devWarn } from '@/lib/debug-log';
 
 export default function ThemeEnforcer() {
   React.useEffect(() => {
@@ -10,7 +11,7 @@ export default function ThemeEnforcer() {
         root.classList.add(prefersDark ? 'dark' : 'light');
       }
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Theme enforcement failed:', error);
+      devWarn('Theme enforcement failed:', error);
     }
   }, []);
 

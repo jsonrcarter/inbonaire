@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { devWarn } from '@/lib/debug-log';
 
 type ThemeMode = 'light' | 'dark' | 'sunset' | 'automatic';
 type ActualTheme = 'light' | 'dark' | 'sunset';
@@ -112,7 +113,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Failed to load theme from localStorage:', error);
+      devWarn('Failed to load theme from localStorage:', error);
     }
   }, []);
 
@@ -121,7 +122,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem('inbonaire-theme-schedule', JSON.stringify(newSchedule));
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Failed to save schedule to localStorage:', error);
+      devWarn('Failed to save schedule to localStorage:', error);
     }
   };
 
@@ -142,7 +143,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem('inbonaire-theme', theme);
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Failed to save theme to localStorage:', error);
+      devWarn('Failed to save theme to localStorage:', error);
     }
   }, [theme, schedule]);
 

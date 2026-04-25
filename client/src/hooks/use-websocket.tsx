@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react';
+import { devWarn } from '@/lib/debug-log';
 
 interface WebSocketMessage {
   type: string;
@@ -158,7 +159,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 export function useWebSocket() {
   const context = useContext(WebSocketContext);
   if (!context) {
-    if (import.meta.env.DEV) console.warn('useWebSocket hook used outside of WebSocketProvider! Using default offline context.');
+    devWarn('useWebSocket hook used outside of WebSocketProvider! Using default offline context.');
     return defaultContext;
   }
   return context;

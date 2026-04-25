@@ -3,6 +3,7 @@ import { useEffect, useCallback } from 'react';
 import { useWebSocket } from './use-websocket';
 import { useAuth } from './use-auth';
 import { queryClient } from '@/lib/queryClient';
+import { devLog } from '@/lib/debug-log';
 
 interface SyncMessage {
   type: string;
@@ -35,7 +36,7 @@ export function useInterAppSync() {
   }, [lastMessage]);
 
   const handleIncomingSync = useCallback((message: any) => {
-    if (import.meta.env.DEV) console.log('Received sync from:', message.source, message.payload);
+    devLog('Received sync from:', message.source, message.payload);
 
     switch (message.payload.dataType) {
       case 'business_data':

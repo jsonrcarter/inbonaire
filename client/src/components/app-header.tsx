@@ -33,6 +33,7 @@ import { useWebSocket } from "@/hooks/use-websocket";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
+import { devWarn } from "@/lib/debug-log";
 
 interface AppHeaderProps {
   title?: string;
@@ -91,7 +92,7 @@ export function AppHeader({
         setHasNewMessages(data.count > 0);
       }
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Error fetching unread count:', error);
+      devWarn('Error fetching unread count:', error);
     }
   }, [user]);
 
@@ -158,7 +159,7 @@ export function AppHeader({
     try {
       onSearch?.(query);
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Search handler error:', error);
+      devWarn('Search handler error:', error);
     }
   };
 

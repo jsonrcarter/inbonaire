@@ -1,4 +1,5 @@
 import { translations } from './translations';
+import { devWarn } from '@/lib/debug-log';
 
 // Utility to recursively find all translation keys in the English translations
 export function getAllTranslationKeys(obj: any, prefix = ''): string[] {
@@ -57,7 +58,8 @@ export function logMissingTranslations(): void {
     const totalMissing = Object.values(missing).reduce((sum, arr) => sum + arr.length, 0);
     
     if (totalMissing > 0) {
-      console.warn(`🌐 Missing ${totalMissing} translations across ${Object.keys(missing).length} languages.`);
+      devWarn(`🌐 Missing ${totalMissing} translations across ${Object.keys(missing).length} languages.`);
+      // eslint-disable-next-line no-console -- intentional dev-only debug aid inside DEV-gated block
       console.table(
         Object.entries(missing).map(([lang, keys]) => ({
           Language: lang,

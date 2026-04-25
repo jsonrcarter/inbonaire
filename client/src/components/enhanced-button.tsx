@@ -3,6 +3,7 @@ import { Button, ButtonProps } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import { devWarn } from "@/lib/debug-log";
 
 interface EnhancedButtonProps extends ButtonProps {
   fastFeedback?: boolean;
@@ -61,9 +62,9 @@ export default function EnhancedButton({
       setResponseTime(endTime - startTime);
     }
 
-    // Log slow responses for debugging
-    if (import.meta.env.DEV && responseTime && responseTime > maxResponseTime) {
-      console.warn(`Button response time: ${responseTime.toFixed(2)}ms (target: <${maxResponseTime}ms)`);
+    // Log slow responses for debugging (devWarn is a no-op outside DEV)
+    if (responseTime && responseTime > maxResponseTime) {
+      devWarn(`Button response time: ${responseTime.toFixed(2)}ms (target: <${maxResponseTime}ms)`);
     }
   }, [onClick, onAsyncClick, fastFeedback, maxResponseTime, successText, responseTime]);
 

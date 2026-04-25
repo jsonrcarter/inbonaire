@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useBusinessAccount } from '@/hooks/use-business-account';
 import { syncService, SyncOptions } from '@/services/sync-service';
 import { useToast } from '@/hooks/use-toast';
+import { devLog } from '@/lib/debug-log';
 
 interface UseSyncOptions {
   enabled?: boolean;
@@ -91,7 +92,7 @@ export function useSync(options: UseSyncOptions = {}) {
     // Connect to sync service
     syncService.connect(syncOptions)
       .then(() => {
-        if (import.meta.env.DEV) console.log('Sync service connected successfully');
+        devLog('Sync service connected successfully');
         setConnectionStatus(syncService.getConnectionStatus());
       })
       .catch((error) => {

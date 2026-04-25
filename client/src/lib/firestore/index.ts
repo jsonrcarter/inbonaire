@@ -1,4 +1,5 @@
 import { db, isFirebaseConfigured } from '../firebase';
+import { devWarn } from '@/lib/debug-log';
 import { 
   doc, 
   setDoc, 
@@ -24,7 +25,7 @@ export { COLLECTIONS };
 
 export function checkFirestoreAvailable(): boolean {
   if (!isFirebaseConfigured || !db) {
-    if (import.meta.env.DEV) console.warn('Firestore not available');
+    devWarn('Firestore not available');
     return false;
   }
   return true;

@@ -3,6 +3,7 @@ import nlTranslations from './nl.json';
 import esTranslations from './es.json';
 import papTranslations from './pap.json';
 import zhTranslations from './zh.json';
+import { devWarn } from '@/lib/debug-log';
 
 // Define available languages
 export type Language = 'en' | 'nl' | 'es' | 'pap' | 'zh';
@@ -63,7 +64,7 @@ export const getTranslation = (path: TranslationPath, lang: Language): string =>
     if (result && result[key] !== undefined) {
       result = result[key];
     } else {
-      if (import.meta.env.DEV) console.warn(`Translation not found: ${path} in language ${lang}`);
+      devWarn(`Translation not found: ${path} in language ${lang}`);
       
       // Try to fall back to English
       if (lang !== 'en') {

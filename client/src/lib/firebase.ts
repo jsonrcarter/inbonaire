@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail, signInAnonymously } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { devLog, devWarn } from "@/lib/debug-log";
 
 // Check if Firebase is properly configured
 const isFirebaseConfigured = !!(
@@ -44,9 +45,9 @@ try {
     facebookProvider.addScope('email');
     facebookProvider.addScope('public_profile');
     
-    if (import.meta.env.DEV) console.log("Firebase initialized successfully");
+    devLog("Firebase initialized successfully");
   } else {
-    if (import.meta.env.DEV) console.warn("Firebase configuration missing. Social login features will be disabled.");
+    devWarn("Firebase configuration missing. Social login features will be disabled.");
   }
 } catch (error) {
   if (import.meta.env.DEV) console.error("Firebase initialization error:", error);
@@ -110,7 +111,7 @@ export async function ensureFirebaseAuth(): Promise<void> {
   try {
     await signInAnonymously(auth);
   } catch (e) {
-    if (import.meta.env.DEV) console.warn("Firebase anonymous auth failed:", e);
+    devWarn("Firebase anonymous auth failed:", e);
   }
 }
 
@@ -139,7 +140,7 @@ export async function deleteFromFirebase(urlOrPath: string): Promise<void> {
     }
     await deleteObject(storageRef);
   } catch (e) {
-    if (import.meta.env.DEV) console.warn("Firebase delete failed (may already be gone):", e);
+    devWarn("Firebase delete failed (may already be gone):", e);
   }
 }
 

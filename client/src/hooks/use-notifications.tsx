@@ -12,6 +12,7 @@ import {
 import { useToast } from './use-toast';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
+import { devWarn } from '@/lib/debug-log';
 
 export interface NotificationPreferences {
   deals: boolean;
@@ -235,7 +236,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 export function useNotificationContext() {
   const context = useContext(NotificationContext);
   if (!context) {
-    if (import.meta.env.DEV) console.warn('useNotificationContext used outside NotificationProvider - using safe defaults');
+    devWarn('useNotificationContext used outside NotificationProvider - using safe defaults');
     return {
       isEnabled: false,
       isLoading: false,

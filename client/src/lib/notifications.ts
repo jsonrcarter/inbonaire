@@ -1,11 +1,12 @@
 import { apiRequest } from './queryClient';
+import { devLog } from '@/lib/debug-log';
 
 // Service Worker Registration
 export async function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     try {
       const registration = await navigator.serviceWorker.register('/service-worker.js');
-      if (import.meta.env.DEV) console.log('Service Worker registered:', registration);
+      devLog('Service Worker registered:', registration);
       return registration;
     } catch (error) {
       console.error('Service Worker registration failed:', error);
@@ -18,7 +19,7 @@ export async function registerServiceWorker() {
 // Permission Request
 export async function requestNotificationPermission(): Promise<boolean> {
   if (!('Notification' in window)) {
-    if (import.meta.env.DEV) console.log('This browser does not support notifications');
+    devLog('This browser does not support notifications');
     return false;
   }
 
@@ -34,7 +35,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function subscribeToPushNotifications(vapidPublicKey: string) {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      if (import.meta.env.DEV) console.log('Push notifications not supported');
+      devLog('Push notifications not supported');
       return null;
     }
 
@@ -56,7 +57,7 @@ export async function subscribeToPushNotifications(vapidPublicKey: string) {
     };
     
     subscription = await registration.pushManager.subscribe(options);
-    if (import.meta.env.DEV) console.log('Push notification subscription:', subscription);
+    devLog('Push notification subscription:', subscription);
     
     return subscription;
   } catch (error) {

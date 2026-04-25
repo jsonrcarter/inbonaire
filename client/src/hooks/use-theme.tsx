@@ -1,5 +1,6 @@
 
 import * as React from 'react';
+import { devWarn } from '@/lib/debug-log';
 
 type Theme = 'light' | 'dark' | 'system' | 'sunset';
 
@@ -128,7 +129,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           fetchedAt: newSunTimes.fetchedAt
         }));
       } catch (error: any) {
-        if (import.meta.env.DEV) console.warn('Failed to get location or sun times:', error);
+        devWarn('Failed to get location or sun times:', error);
         if (error.code === 1) {
           setLocationError('Location permission denied. Using system theme instead.');
         } else {
@@ -168,7 +169,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.classList.add(resolvedTheme);
         localStorage.setItem('theme', theme);
       } catch (error) {
-        if (import.meta.env.DEV) console.warn('Theme application failed:', error);
+        devWarn('Theme application failed:', error);
       }
     };
 
