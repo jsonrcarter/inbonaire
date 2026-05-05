@@ -1157,9 +1157,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const user = await storage.verifyUserByToken(token);
       if (!user) {
+        logSecurityEvent('email.verification_invalid_token', {
+          event: 'EMAIL_VERIFICATION_INVALID_TOKEN',
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
         return res.status(400).json({ error: 'Invalid or expired verification token' });
       }
 
+      logSecurityEvent('email.verification_completed', {
+        event: 'EMAIL_VERIFICATION_COMPLETED',
+        userId: user.id,
+        email: user.email,
+        ip: req.ip,
+      });
       res.redirect(`/auth?verified=true`);
     } catch (error: any) {
       logRouteError('Error verifying email token', error, req);
@@ -1185,8 +1196,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
 
       const sent = await sendVerificationEmail(user.email, verifyUrl, user.fullName || user.username);
-      if (!sent) return res.status(500).json({ error: 'Failed to send verification email' });
+      if (!sent) {
+        logSecurityEvent('email.verification_send_failed', {
+          event: 'EMAIL_VERIFICATION_SEND_FAILED',
+          userId,
+          email: user.email,
+          ip: req.ip,
+        });
+        return res.status(500).json({ error: 'Failed to send verification email' });
+      }
 
+      logSecurityEvent('email.verification_resent', {
+        event: 'EMAIL_VERIFICATION_RESENT',
+        userId,
+        email: user.email,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
       res.json({ success: true, message: 'Verification email sent' });
     } catch (error: any) {
       logRouteError('Error resending verification email', error, req);
@@ -1899,6 +1925,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.warn(`[SECURITY] Verification code generated for user ${userId} - code sent via fallback channel`);
       }
 
+      logSecurityEvent('security.verification_code_sent', {
+        event: 'SECURITY_VERIFICATION_CODE_SENT',
+        userId,
+        action,
+        emailSent,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
       res.json({ success: true, message: "Verification code sent to your email" });
     } catch (error) {
       logRouteError('Error sending verification code', error, req);
@@ -1969,6 +2004,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Clear the verification code
       verificationCodes.delete(userId);
 
+      logSecurityEvent('password.changed', {
+        event: 'PASSWORD_CHANGED',
+        userId,
+        method: 'verified_self_service',
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
       res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
       logRouteError('Error changing password', error, req);
@@ -1994,6 +2037,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Clear the verification code
       verificationCodes.delete(userId);
+
+      logSecurityEvent('account.deleted', {
+        event: 'ACCOUNT_DELETED',
+        userId,
+        endpoint: '/api/user/delete-confirmed',
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
 
       // Logout the user
       req.logout((err) => {
@@ -14324,6 +14375,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       reason: "User requested deletion"
     });
 
+    logSecurityEvent('account.deletion_requested', {
+      event: 'ACCOUNT_DELETION_REQUESTED',
+      userId: req.user!.id,
+      endpoint: '/api/account/delete',
+      ip: req.ip,
+      userAgent: req.get('user-agent') || undefined,
+    });
+
     // Log out the user
     req.logout((err) => {
       if (err) {
@@ -18016,6 +18075,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateUser(userId, { preferredPaymentMethod: 'card' });
       }
 
+      logSecurityEvent('payment.initiated', {
+        event: 'PAYMENT_INITIATED',
+        userId,
+        amount,
+        currency: 'USD',
+        method: 'card',
+        purpose: 'wallet_topup',
+        provider: 'cxpay',
+        savedCard: !!vaultId,
+        ip: req.ip,
+      });
+
       if (vaultId) {
         chargeResult = await chargeVault(vaultId, amount, 'Wallet top-up (Saved Card)');
       } else if (paymentToken) {
@@ -18029,6 +18100,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       if (!chargeResult.success) {
+        logSecurityEvent('payment.failed', {
+          event: 'PAYMENT_FAILED',
+          userId,
+          amount,
+          method: 'card',
+          purpose: 'wallet_topup',
+          provider: 'cxpay',
+          error: chargeResult.error,
+          ip: req.ip,
+        });
         return res.status(400).json({ error: chargeResult.error });
       }
 
@@ -18055,6 +18136,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       });
 
+      logSecurityEvent('payment.completed', {
+        event: 'PAYMENT_COMPLETED',
+        userId,
+        amount,
+        method: 'card',
+        purpose: 'wallet_topup',
+        provider: 'cxpay',
+        transactionId: chargeResult.transactionId,
+        newBalance,
+        ip: req.ip,
+      });
+
       res.json({
         success: true,
         transactionId: chargeResult.transactionId,
@@ -18064,6 +18157,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Wallet top-up card error', error, req);
+      logSecurityEvent('payment.failed', {
+        event: 'PAYMENT_FAILED',
+        userId,
+        method: 'card',
+        purpose: 'wallet_topup',
+        provider: 'cxpay',
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.status(500).json({ error: 'Failed to process card top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -18099,12 +18201,33 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateUser(userId, { preferredPaymentMethod: 'bank' });
       }
 
+      logSecurityEvent('payment.initiated', {
+        event: 'PAYMENT_INITIATED',
+        userId,
+        amount,
+        currency: 'USD',
+        method: 'bank',
+        purpose: 'wallet_topup',
+        provider: 'sentoo',
+        ip: req.ip,
+      });
+
       const sentooResponse = await createSentooTransaction(amount, 'Wallet top-up');
       if (!sentooResponse.configured) {
         return res.status(503).json({ configured: false, message: sentooResponse.message });
       }
 
       if (!sentooResponse.success) {
+        logSecurityEvent('payment.failed', {
+          event: 'PAYMENT_FAILED',
+          userId,
+          amount,
+          method: 'bank',
+          purpose: 'wallet_topup',
+          provider: 'sentoo',
+          error: sentooResponse.error,
+          ip: req.ip,
+        });
         return res.status(400).json({ error: sentooResponse.error });
       }
 
@@ -18126,6 +18249,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Wallet top-up bank error', error, req);
+      logSecurityEvent('payment.failed', {
+        event: 'PAYMENT_FAILED',
+        userId,
+        method: 'bank',
+        purpose: 'wallet_topup',
+        provider: 'sentoo',
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.status(500).json({ error: 'Failed to initiate bank top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -18372,6 +18504,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: `Maximum top-up amount is $${maxTopUp.toLocaleString()}` });
       }
 
+      logSecurityEvent('payment.initiated', {
+        event: 'PAYMENT_INITIATED',
+        userId,
+        amount,
+        currency: 'USD',
+        method: 'card',
+        purpose: 'wallet_topup_legacy',
+        externalRef: paymentIntentId || transactionId,
+        ip: req.ip,
+      });
+
       let newBalance = 0;
       await db.transaction(async (tx) => {
         const [lockedUser] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
@@ -18394,7 +18537,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           createdAt: new Date()
         });
       });
-      
+
+      logSecurityEvent('payment.completed', {
+        event: 'PAYMENT_COMPLETED',
+        userId,
+        amount,
+        method: 'card',
+        purpose: 'wallet_topup_legacy',
+        externalRef: paymentIntentId || transactionId,
+        newBalance,
+        ip: req.ip,
+      });
+
       const transaction = {
         id: `topup_${Date.now()}`,
         amount,
@@ -18406,6 +18560,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json(transaction);
     } catch (error) {
       logRouteError('Wallet top-up error', error, req);
+      logSecurityEvent('payment.failed', {
+        event: 'PAYMENT_FAILED',
+        userId,
+        method: 'card',
+        purpose: 'wallet_topup_legacy',
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.status(500).json({ error: 'Failed to process top-up' });
     } finally {
       releasePaymentLock(lockKey);
@@ -18459,6 +18621,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: newBalance.toFixed(2),
         description: 'Withdrawal to bank account'
+      });
+
+      logSecurityEvent('payment.withdrawal', {
+        event: 'WALLET_WITHDRAWAL',
+        userId,
+        role: userRole,
+        amount,
+        balanceBefore: currentBalance,
+        balanceAfter: newBalance,
+        ip: req.ip,
       });
 
       res.json({
@@ -18720,16 +18892,46 @@ The image must be print-ready and commercially polished. Do not include any spel
       let status = 'COMPLETED';
       let paymentUrl: string | null = null;
 
+      logSecurityEvent('payment.initiated', {
+        event: 'PAYMENT_INITIATED',
+        userId,
+        amount: normalizedAmount,
+        currency: 'USD',
+        method: paymentMethod,
+        orderId: orderId || null,
+        ip: req.ip,
+      });
+
+      const failPayment = (reason: string, extra: Record<string, any> = {}) => {
+        logSecurityEvent('payment.failed', {
+          event: 'PAYMENT_FAILED',
+          userId,
+          amount: normalizedAmount,
+          method: paymentMethod,
+          orderId: orderId || null,
+          reason,
+          ip: req.ip,
+          ...extra,
+        });
+      };
+
       if (paymentMethod === 'wallet' || paymentMethod === 'inWallet') {
         const userRecord = await storage.getUser(userId);
-        if (!userRecord) return res.status(404).json({ error: 'Wallet not found' });
+        if (!userRecord) {
+          failPayment('WALLET_NOT_FOUND');
+          return res.status(404).json({ error: 'Wallet not found' });
+        }
         const balance = parseFloat(userRecord.walletBalance?.toString() || '0');
-        if (balance < normalizedAmount) return res.status(400).json({ error: 'Insufficient wallet balance' });
+        if (balance < normalizedAmount) {
+          failPayment('INSUFFICIENT_WALLET_BALANCE', { balance });
+          return res.status(400).json({ error: 'Insufficient wallet balance' });
+        }
         await storage.updateUser(userId, { walletBalance: (balance - normalizedAmount).toFixed(2) });
         transactionId = `wallet_${Date.now()}_${userId}`;
 
       } else if (paymentMethod === 'card' || paymentMethod === 'cxpay') {
         if (!cardToken && !vaultId) {
+          failPayment('MISSING_CARD_CREDENTIALS', { provider: 'cxpay' });
           return res.status(400).json({ error: 'Card token or vault ID required for card payment' });
         }
         let result;
@@ -18739,9 +18941,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           result = await createCharge(normalizedAmount, cardToken, description || `Order #${orderId}`);
         }
         if (!result.configured) {
+          failPayment('PROVIDER_NOT_CONFIGURED', { provider: 'cxpay' });
           return res.status(503).json({ configured: false, message: result.message });
         }
         if (!result.success) {
+          failPayment('CARD_DECLINED', { provider: 'cxpay', error: result.error });
           return res.status(402).json({ error: result.error || 'Card payment declined' });
         }
         transactionId = result.transactionId || `cxpay_${Date.now()}`;
@@ -18749,9 +18953,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else if (paymentMethod === 'sentoo' || paymentMethod === 'bank') {
         const sentooResult = await createSentooTransaction(normalizedAmount, description || `Order #${orderId}`);
         if (!sentooResult.configured) {
+          failPayment('PROVIDER_NOT_CONFIGURED', { provider: 'sentoo' });
           return res.status(503).json({ configured: false, message: sentooResult.message });
         }
         if (!sentooResult.success) {
+          failPayment('BANK_PAYMENT_INITIATION_FAILED', { provider: 'sentoo', error: sentooResult.error });
           return res.status(400).json({ error: sentooResult.error || 'Bank payment could not be initiated' });
         }
         transactionId = sentooResult.transactionId || `sentoo_${Date.now()}`;
@@ -18762,6 +18968,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         transactionId = `cash_${Date.now()}_${userId}`;
 
       } else {
+        failPayment('UNSUPPORTED_PAYMENT_METHOD');
         return res.status(400).json({ error: `Unsupported payment method: ${paymentMethod}` });
       }
 
@@ -18782,9 +18989,30 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (paymentUrl) {
         response.paymentUrl = paymentUrl;
       }
+
+      logSecurityEvent(status === 'PENDING' ? 'payment.pending' : 'payment.completed', {
+        event: status === 'PENDING' ? 'PAYMENT_PENDING' : 'PAYMENT_COMPLETED',
+        userId,
+        amount: normalizedAmount,
+        method: paymentMethod,
+        orderId: orderId || null,
+        transactionId,
+        status,
+        ip: req.ip,
+      });
+
       res.json(response);
     } catch (error) {
       logRouteError('Payment processing error', error, req);
+      logSecurityEvent('payment.failed', {
+        event: 'PAYMENT_FAILED',
+        userId: req.user?.id,
+        amount: Number(req.body?.amount) || undefined,
+        method: req.body?.paymentMethod,
+        orderId: req.body?.orderId || null,
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.status(500).json({ error: 'Failed to process payment' });
     }
   });
@@ -23074,6 +23302,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { reason }
       });
 
+      logSecurityEvent('admin.user_suspended', {
+        event: 'ADMIN_USER_SUSPENDED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        targetUserId: userId,
+        reason,
+        ip: req.ip,
+      });
+
       res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error suspending user', error, req);
@@ -23093,6 +23330,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         action: 'USER_UNSUSPENDED',
         targetType: 'USER',
         targetId: userId
+      });
+
+      logSecurityEvent('admin.user_unsuspended', {
+        event: 'ADMIN_USER_UNSUSPENDED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        targetUserId: userId,
+        ip: req.ip,
       });
 
       res.json({ success: true });
@@ -23116,6 +23361,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Only superadmins can promote to admin, superadmin, or support' });
       }
 
+      const previousUser = await storage.getUser(userId);
+      const previousRole = previousUser?.role;
       const updated = await storage.updateUser(userId, { role });
       
       await storage.logAdminActivity({
@@ -23124,6 +23371,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         targetType: 'USER',
         targetId: userId,
         details: { newRole: role }
+      });
+
+      logSecurityEvent('admin.role_changed', {
+        event: 'ADMIN_USER_ROLE_CHANGED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        targetUserId: userId,
+        previousRole,
+        newRole: role,
+        privilegeEscalation: ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(role),
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
       });
 
       res.json(updated);
@@ -23155,6 +23414,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         targetType: 'USER',
         targetId: userId,
         details: { email: user.email }
+      });
+
+      logSecurityEvent('admin.password_reset', {
+        event: 'ADMIN_PASSWORD_RESET',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        targetUserId: userId,
+        targetEmail: user.email,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
       });
 
       const emailHtml = `

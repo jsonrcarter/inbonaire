@@ -8,7 +8,7 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { User as SelectUser, InsertBusinessCategory } from "@shared/schema";
 import { verifyFirebaseToken } from "./firebase";
-import { logger } from "./logger";
+import { logger, logSecurityEvent } from "./logger";
 import { sendPasswordResetEmail } from "./gmail";
 
 const registerSchema = z.object({
@@ -159,6 +159,16 @@ export function setupAuth(app: Express) {
 
       let user = await storage.createUser(validUserFields);
 
+      logSecurityEvent('user.registered', {
+        event: 'USER_REGISTERED',
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        authProvider: user.authProvider,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
       try {
         const token = await storage.regenerateVerificationToken(user.id);
         if (token && user.email) {
@@ -169,8 +179,20 @@ export function setupAuth(app: Express) {
           const sent = await sendVerificationEmail(user.email, verifyUrl, user.fullName || user.username);
           if (sent) {
             logger.info(`Verification email sent for user: ${user.id}`);
+            logSecurityEvent('email.verification_sent', {
+              event: 'EMAIL_VERIFICATION_SENT',
+              userId: user.id,
+              email: user.email,
+              ip: req.ip,
+            });
           } else {
             logger.warn(`Verification email delivery failed for user: ${user.id}`);
+            logSecurityEvent('email.verification_send_failed', {
+              event: 'EMAIL_VERIFICATION_SEND_FAILED',
+              userId: user.id,
+              email: user.email,
+              ip: req.ip,
+            });
           }
         }
       } catch (emailError) {
@@ -271,7 +293,16 @@ export function setupAuth(app: Express) {
     }
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
-      if (!user) return res.status(401).send(info?.message || "Authentication failed");
+      if (!user) {
+        logSecurityEvent('auth.login_failed', {
+          event: 'LOGIN_FAILED',
+          usernameAttempted: req.body.username,
+          reason: info?.message || 'Authentication failed',
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
+        return res.status(401).send(info?.message || "Authentication failed");
+      }
 
       req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
@@ -283,6 +314,15 @@ export function setupAuth(app: Express) {
           // Extend session to 30 days for persistent login
           req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
         }
+
+        logSecurityEvent('auth.login_success', {
+          event: 'LOGIN_SUCCESS',
+          userId: user.id,
+          role: user.role,
+          keepLoggedIn,
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
 
         // Remove password from the response
         const userResponse = { ...user, password: undefined };
@@ -463,6 +503,13 @@ export function setupAuth(app: Express) {
       await storage.deleteUser(userId);
 
       logger.info(`User account deleted: ${userId}`);
+      logSecurityEvent('account.deleted', {
+        event: 'ACCOUNT_DELETED',
+        userId,
+        endpoint: '/api/user/delete',
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
 
       // Log out the user and destroy session before sending response
       req.logout((logoutErr) => {
@@ -567,12 +614,28 @@ export function setupAuth(app: Express) {
       // Always return success to prevent email enumeration attacks
       if (!user) {
         logger.info(`Password reset requested for non-existent email: ${email}`);
+        logSecurityEvent('password_reset.requested', {
+          event: 'PASSWORD_RESET_REQUESTED',
+          emailAttempted: email,
+          userFound: false,
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
         return res.json({ message: "If an account exists with that email, a reset link has been sent." });
       }
 
       // Check if user uses social login (no password to reset)
       if (user.authProvider !== 'LOCAL') {
         logger.info(`Password reset requested for social login user: ${email}`);
+        logSecurityEvent('password_reset.requested', {
+          event: 'PASSWORD_RESET_REQUESTED',
+          userId: user.id,
+          email,
+          userFound: true,
+          rejected: 'SOCIAL_LOGIN',
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
         return res.json({ message: "If an account exists with that email, a reset link has been sent." });
       }
 
@@ -602,6 +665,16 @@ export function setupAuth(app: Express) {
       const protocol = req.protocol || 'https';
       const resetUrl = `${protocol}://${host}/reset-password?token=${resetToken}`;
       
+      logSecurityEvent('password_reset.requested', {
+        event: 'PASSWORD_RESET_REQUESTED',
+        userId: user.id,
+        email,
+        userFound: true,
+        tokenIssued: true,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
       // Send password reset email via Gmail
       try {
         const emailSent = await sendPasswordResetEmail(email, resetUrl, user.fullName || user.username);
@@ -643,12 +716,22 @@ export function setupAuth(app: Express) {
       const user = await storage.getUserByResetToken(token);
 
       if (!user) {
+        logSecurityEvent('password_reset.invalid_token', {
+          event: 'PASSWORD_RESET_INVALID_TOKEN',
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
         return res.status(400).json({ message: "Invalid or expired reset link" });
       }
 
       // Check if token has expired
       if (!user.resetPasswordExpiry || new Date() > new Date(user.resetPasswordExpiry)) {
         await storage.clearResetPasswordToken(user.id);
+        logSecurityEvent('password_reset.expired_token', {
+          event: 'PASSWORD_RESET_EXPIRED_TOKEN',
+          userId: user.id,
+          ip: req.ip,
+        });
         return res.status(400).json({ message: "Reset link has expired. Please request a new one." });
       }
 
@@ -658,6 +741,13 @@ export function setupAuth(app: Express) {
       await storage.clearResetPasswordToken(user.id);
 
       logger.info(`Password reset successful for user: ${user.email}`);
+      logSecurityEvent('password_reset.completed', {
+        event: 'PASSWORD_RESET_COMPLETED',
+        userId: user.id,
+        email: user.email,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
       res.json({ message: "Password has been reset successfully. You can now log in." });
     } catch (error) {
       logger.error("Reset password error:", error);
