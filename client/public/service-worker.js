@@ -1,6 +1,6 @@
-const CACHE_NAME = 'inbonaire-v3';
-const APP_SHELL_CACHE = 'inbonaire-shell-v3';
-const STATIC_CACHE = 'inbonaire-static-v3';
+const CACHE_NAME = 'inbonaire-v4';
+const APP_SHELL_CACHE = 'inbonaire-shell-v4';
+const STATIC_CACHE = 'inbonaire-static-v4';
 
 const ICON_URLS = [
   '/images/icon-192x192.png',
