@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Management — inBonaire</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+  :root{--amber:#C9943A;--dark:#0F1C2E;--mid:#1a2d42;--panel:#1e3050;--green:#22c55e;--blue:#60a5fa;--red:#ef4444}
+  body{background:var(--dark);color:#fff;min-height:100vh;padding:0}
+  /* Top nav */
+  .topnav{background:var(--mid);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.07)}
+  .logo{color:var(--amber);font-weight:900;font-size:16px;letter-spacing:0.5px}
+  .nav-tabs{display:flex;gap:4px}
+  .nav-tab{padding:5px 12px;border-radius:6px;font-size:12px;color:rgba(255,255,255,0.5);cursor:pointer}
+  .nav-tab.active{background:rgba(201,148,58,0.15);color:var(--amber);font-weight:600;border:1px solid rgba(201,148,58,0.3)}
+  /* Header row */
+  .header-row{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 10px}
+  .page-title{font-size:20px;font-weight:800}
+  .filter-row{display:flex;gap:8px}
+  .filter-btn{padding:5px 12px;border-radius:6px;font-size:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);cursor:pointer;border:1px solid rgba(255,255,255,0.08)}
+  .filter-btn.active{background:rgba(201,148,58,0.15);color:var(--amber);border-color:rgba(201,148,58,0.3)}
+  /* Stat pills */
+  .stats-row{display:flex;gap:10px;padding:0 20px 14px}
+  .stat-pill{padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .pill-new{background:rgba(96,165,250,0.12);color:var(--blue);border:1px solid rgba(96,165,250,0.25)}
+  .pill-cooking{background:rgba(201,148,58,0.12);color:var(--amber);border:1px solid rgba(201,148,58,0.25)}
+  .pill-ready{background:rgba(34,197,94,0.12);color:var(--green);border:1px solid rgba(34,197,94,0.25)}
+  .pill-done{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.45);border:1px solid rgba(255,255,255,0.1)}
+  /* Orders grid */
+  .orders-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:0 20px 20px}
+  .order-card{background:var(--panel);border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.06);cursor:pointer;transition:border-color 0.15s}
+  .order-card:hover{border-color:rgba(201,148,58,0.3)}
+  .order-card.status-new{border-left:3px solid var(--blue)}
+  .order-card.status-cooking{border-left:3px solid var(--amber)}
+  .order-card.status-ready{border-left:3px solid var(--green)}
+  .order-card.status-done{border-left:3px solid rgba(255,255,255,0.15)}
+  .order-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .order-id{font-size:13px;font-weight:800;color:#fff}
+  .order-table{font-size:11px;color:rgba(255,255,255,0.4);margin-top:1px}
+  .status-badge{padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700}
+  .badge-new{background:rgba(96,165,250,0.15);color:var(--blue)}
+  .badge-cooking{background:rgba(201,148,58,0.15);color:var(--amber)}
+  .badge-ready{background:rgba(34,197,94,0.15);color:var(--green)}
+  .badge-done{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.4)}
+  .order-items{margin-bottom:10px}
+  .order-item{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+  .order-item:last-child{border-bottom:none}
+  .item-name{font-size:12px;color:rgba(255,255,255,0.75)}
+  .item-qty{font-size:11px;color:rgba(255,255,255,0.35)}
+  .item-price{font-size:12px;color:rgba(255,255,255,0.55)}
+  .order-footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06)}
+  .order-total{font-size:15px;font-weight:800;color:var(--amber)}
+  .order-time{font-size:11px;color:rgba(255,255,255,0.3)}
+  .order-actions{display:flex;gap:6px;margin-top:10px}
+  .action-btn{flex:1;padding:6px 8px;border-radius:7px;font-size:11px;font-weight:700;text-align:center;cursor:pointer}
+  .btn-advance{background:var(--amber);color:#fff}
+  .btn-reject{background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.2)}
+  .btn-print{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5)}
+  /* Type badges */
+  .order-type{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:6px}
+  .type-dine{background:rgba(96,165,250,0.1);color:#60a5fa}
+  .type-delivery{background:rgba(34,197,94,0.1);color:#22c55e}
+  .type-takeout{background:rgba(201,148,58,0.1);color:var(--amber)}
+  /* Timer */
+  .order-timer{font-size:10px;color:rgba(255,255,255,0.3);display:flex;align-items:center;gap:3px}
+  .timer-warn{color:#f97316}
+</style>
+</head>
+<body>
+<div class="topnav">
+  <div class="logo">inBonaire · Zeezicht Restaurant</div>
+  <div class="nav-tabs">
+    <div class="nav-tab">Analytics</div>
+    <div class="nav-tab active">Live Orders</div>
+    <div class="nav-tab">Menu</div>
+    <div class="nav-tab">Staff</div>
+    <div class="nav-tab">Settings</div>
+  </div>
+  <div style="font-size:12px;color:rgba(255,255,255,0.35);">Wed · 8:14 PM</div>
+</div>
+
+<div class="header-row">
+  <div>
+    <div class="page-title">Live Orders</div>
+    <div style="font-size:12px;color:rgba(255,255,255,0.35);margin-top:2px;">Real-time order management · 14 active orders</div>
+  </div>
+  <div class="filter-row">
+    <div class="filter-btn active">All Orders</div>
+    <div class="filter-btn">Dine-in</div>
+    <div class="filter-btn">Delivery</div>
+    <div class="filter-btn">Takeout</div>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-pill pill-new">● New&nbsp;<strong>4</strong></div>
+  <div class="stat-pill pill-cooking">🔥 Cooking&nbsp;<strong>6</strong></div>
+  <div class="stat-pill pill-ready">✓ Ready&nbsp;<strong>3</strong></div>
+  <div class="stat-pill pill-done">✔ Done today&nbsp;<strong>41</strong></div>
+  <div style="margin-left:auto;font-size:12px;color:rgba(255,255,255,0.35);display:flex;align-items:center;gap:6px;">
+    <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:pulse 1.5s infinite"></span>
+    Live sync on
+  </div>
+</div>
+
+<div class="orders-grid">
+  <!-- New orders -->
+  <div class="order-card status-new">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1051 <span class="type-dine order-type">Dine-in</span></div>
+        <div class="order-table">Table 7 · 4 guests · Maria R.</div>
+      </div>
+      <div><div class="status-badge badge-new">New</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Grilled Mahi-Mahi</span><span class="item-qty">×2</span><span class="item-price">$56</span></div>
+      <div class="order-item"><span class="item-name">Mango Salad</span><span class="item-qty">×1</span><span class="item-price">$14</span></div>
+      <div class="order-item"><span class="item-name">Sparkling Water</span><span class="item-qty">×4</span><span class="item-price">$16</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$86.00</div>
+      <div class="order-timer">⏱ 0:42 ago</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance">Accept → Cooking</div>
+      <div class="action-btn btn-reject">Reject</div>
+    </div>
+  </div>
+
+  <div class="order-card status-new">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1052 <span class="type-takeout order-type">Takeout</span></div>
+        <div class="order-table">Walk-in · John T. · inWallet</div>
+      </div>
+      <div><div class="status-badge badge-new">New</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Cheeseburger</span><span class="item-qty">×1</span><span class="item-price">$18</span></div>
+      <div class="order-item"><span class="item-name">Truffle Fries</span><span class="item-qty">×1</span><span class="item-price">$9</span></div>
+      <div class="order-item"><span class="item-name">Amstel Bright</span><span class="item-qty">×2</span><span class="item-price">$10</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$37.00</div>
+      <div class="order-timer">⏱ 1:15 ago</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance">Accept → Cooking</div>
+      <div class="action-btn btn-reject">Reject</div>
+    </div>
+  </div>
+
+  <!-- Cooking orders -->
+  <div class="order-card status-cooking">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1048 <span class="type-delivery order-type">Delivery</span></div>
+        <div class="order-table">Driver: Carlos M. · ETA 18 min · inWallet</div>
+      </div>
+      <div><div class="status-badge badge-cooking">🔥 Cooking</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Pasta Carbonara</span><span class="item-qty">×2</span><span class="item-price">$38</span></div>
+      <div class="order-item"><span class="item-name">Caesar Salad</span><span class="item-qty">×1</span><span class="item-price">$13</span></div>
+      <div class="order-item"><span class="item-name">Delivery fee</span><span class="item-qty">—</span><span class="item-price">$5</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$56.00</div>
+      <div class="order-timer timer-warn">⏱ 14:22 cooking</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance">Mark Ready ✓</div>
+      <div class="action-btn btn-print">🖨 Receipt</div>
+    </div>
+  </div>
+
+  <div class="order-card status-cooking">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1049 <span class="type-dine order-type">Dine-in</span></div>
+        <div class="order-table">Table 2 · 2 guests · Loyalty Gold ★</div>
+      </div>
+      <div><div class="status-badge badge-cooking">🔥 Cooking</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Snapper Fillet</span><span class="item-qty">×2</span><span class="item-price">$64</span></div>
+      <div class="order-item"><span class="item-name">House Wine (btl)</span><span class="item-qty">×1</span><span class="item-price">$34</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$98.00</div>
+      <div class="order-timer">⏱ 8:10 cooking</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance">Mark Ready ✓</div>
+      <div class="action-btn btn-print">🖨 Receipt</div>
+    </div>
+  </div>
+
+  <div class="order-card status-cooking">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1050 <span class="type-delivery order-type">Delivery</span></div>
+        <div class="order-table">Driver: Anita K. · Flamingo Beach area</div>
+      </div>
+      <div><div class="status-badge badge-cooking">🔥 Cooking</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Pizza Margherita</span><span class="item-qty">×1</span><span class="item-price">$22</span></div>
+      <div class="order-item"><span class="item-name">Garlic Bread</span><span class="item-qty">×2</span><span class="item-price">$10</span></div>
+      <div class="order-item"><span class="item-name">Tiramisu</span><span class="item-qty">×1</span><span class="item-price">$10</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$47.00</div>
+      <div class="order-timer">⏱ 6:38 cooking</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance">Mark Ready ✓</div>
+      <div class="action-btn btn-print">🖨 Receipt</div>
+    </div>
+  </div>
+
+  <!-- Ready orders -->
+  <div class="order-card status-ready">
+    <div class="order-top">
+      <div>
+        <div class="order-id">#1045 <span class="type-dine order-type">Dine-in</span></div>
+        <div class="order-table">Table 4 · CXPay card</div>
+      </div>
+      <div><div class="status-badge badge-ready">✓ Ready</div></div>
+    </div>
+    <div class="order-items">
+      <div class="order-item"><span class="item-name">Lobster Bisque</span><span class="item-qty">×2</span><span class="item-price">$28</span></div>
+      <div class="order-item"><span class="item-name">Flan de Coco</span><span class="item-qty">×2</span><span class="item-price">$18</span></div>
+    </div>
+    <div class="order-footer">
+      <div class="order-total">$46.00</div>
+      <div class="order-timer">⏱ Ready 2:05</div>
+    </div>
+    <div class="order-actions">
+      <div class="action-btn btn-advance" style="background:#22c55e;">Delivered ✓</div>
+      <div class="action-btn btn-print">🖨 Receipt</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
