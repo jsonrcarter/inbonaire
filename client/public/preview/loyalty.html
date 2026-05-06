@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>inBonaire · Loyalty Program</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#070C1F;color:#fff;min-height:100vh;}
+.top-bar{background:#0d1635;border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 24px;display:flex;align-items:center;justify-content:space-between;}
+.logo{font-size:14px;font-weight:800;color:#FFA500;}
+.biz{font-size:13px;color:rgba(255,255,255,0.6);}
+.content{padding:24px;}
+.section-title{font-size:18px;font-weight:800;color:#fff;margin-bottom:4px;}
+.section-sub{font-size:13px;color:rgba(255,255,255,0.45);margin-bottom:20px;}
+.top-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.loyalty-card{background:linear-gradient(135deg,#1a2d4a 0%,#0d1635 100%);border-radius:16px;padding:24px;border:1px solid rgba(255,165,0,0.2);position:relative;overflow:hidden;}
+.lc-glow{position:absolute;top:-40px;right:-40px;width:140px;height:140px;border-radius:50%;background:rgba(255,165,0,0.08);}
+.lc-tier{font-size:11px;font-weight:700;color:#FFA500;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;}
+.lc-points{font-size:48px;font-weight:900;color:#fff;line-height:1;}
+.lc-pts-lbl{font-size:13px;color:rgba(255,255,255,0.45);margin-top:2px;}
+.lc-progress{margin-top:16px;}
+.lc-prog-row{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:6px;}
+.lc-bar{height:6px;background:rgba(255,255,255,0.1);border-radius:999px;overflow:hidden;}
+.lc-fill{height:100%;background:linear-gradient(90deg,#FFA500,#FFD700);border-radius:999px;}
+.lc-next{font-size:11px;color:rgba(255,255,255,0.4);margin-top:6px;}
+.punch-card{background:#09143D;border-radius:16px;padding:20px;}
+.pc-title{font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;}
+.pc-sub{font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:14px;}
+.punches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.punch{width:100%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.punch.filled{background:linear-gradient(135deg,#FFA500,#ff6b00);box-shadow:0 2px 8px rgba(255,165,0,0.4);}
+.punch.empty{background:rgba(255,255,255,0.06);border:2px dashed rgba(255,255,255,0.15);}
+.punch.reward{background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 2px 8px rgba(34,197,94,0.4);}
+.rewards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+.reward-card{background:#09143D;border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05);}
+.rc-pts{font-size:11px;font-weight:700;color:#FFA500;margin-bottom:6px;}
+.rc-name{font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;}
+.rc-desc{font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:10px;}
+.rc-btn{width:100%;padding:7px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;border:none;}
+.rc-btn-avail{background:#FFA500;color:#fff;}
+.rc-btn-locked{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.3);}
+.history{background:#09143D;border-radius:12px;padding:16px;}
+.h-title{font-size:13px;font-weight:700;color:rgba(255,255,255,0.6);margin-bottom:12px;}
+.h-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.h-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.h-icon-earn{background:rgba(255,165,0,0.15);}
+.h-icon-redeem{background:rgba(34,197,94,0.15);}
+.h-info{flex:1;}
+.h-name{font-size:12px;font-weight:600;color:#fff;}
+.h-date{font-size:10px;color:rgba(255,255,255,0.4);}
+.h-pts{font-size:12px;font-weight:700;}
+.h-earn{color:#FFA500;}
+.h-red{color:#22c55e;}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="logo">inBonaire</span>
+    <span style="color:rgba(255,255,255,0.2);">|</span>
+    <span class="biz">Maria R. · Customer Profile · Loyalty & Rewards</span>
+  </div>
+</div>
+<div class="content">
+  <div class="section-title">My Loyalty Rewards</div>
+  <div class="section-sub">Earn points with every purchase — redeem for discounts, free items, and exclusive perks</div>
+  <div class="top-grid">
+    <!-- Points card -->
+    <div class="loyalty-card">
+      <div class="lc-glow"></div>
+      <div class="lc-tier">⭐ Gold Member</div>
+      <div class="lc-points">2,480</div>
+      <div class="lc-pts-lbl">loyalty points available</div>
+      <div class="lc-progress">
+        <div class="lc-prog-row"><span>Gold</span><span>Platinum at 5,000 pts</span></div>
+        <div class="lc-bar"><div class="lc-fill" style="width:49.6%;"></div></div>
+        <div class="lc-next">2,520 pts more to unlock Platinum tier — 2× earn rate</div>
+      </div>
+    </div>
+    <!-- Punch card -->
+    <div class="punch-card">
+      <div class="pc-title">☕ Zeezicht Loyalty Card</div>
+      <div class="pc-sub">7 / 10 punches — 3 more visits for a free main course</div>
+      <div class="punches">
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch filled">☕</div>
+        <div class="punch empty"></div>
+        <div class="punch empty"></div>
+        <div class="punch reward">🎁</div>
+      </div>
+      <p style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:10px;">Scan your QR at checkout to earn punches automatically</p>
+    </div>
+  </div>
+  <!-- Rewards -->
+  <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:12px;">Redeem Points</div>
+  <div class="rewards-grid">
+    <div class="reward-card">
+      <div class="rc-pts">500 pts</div>
+      <div class="rc-name">$5 Discount</div>
+      <div class="rc-desc">Applied automatically at checkout on your next order</div>
+      <button class="rc-btn rc-btn-avail">Redeem Now →</button>
+    </div>
+    <div class="reward-card">
+      <div class="rc-pts">1,000 pts</div>
+      <div class="rc-name">Free Starter</div>
+      <div class="rc-desc">Any starter from any participating Zeezicht menu</div>
+      <button class="rc-btn rc-btn-avail">Redeem Now →</button>
+    </div>
+    <div class="reward-card">
+      <div class="rc-pts">2,500 pts</div>
+      <div class="rc-name">Free Main Course</div>
+      <div class="rc-desc">Any main up to $30 at Zeezicht Restaurant</div>
+      <button class="rc-btn rc-btn-locked">48 pts needed</button>
+    </div>
+    <div class="reward-card">
+      <div class="rc-pts">500 pts</div>
+      <div class="rc-name">Free Drink</div>
+      <div class="rc-desc">Any non-alcoholic or beer at your next visit</div>
+      <button class="rc-btn rc-btn-avail">Redeem Now →</button>
+    </div>
+    <div class="reward-card">
+      <div class="rc-pts">1,500 pts</div>
+      <div class="rc-name">10% Off Order</div>
+      <div class="rc-desc">One-time 10% discount on any order total</div>
+      <button class="rc-btn rc-btn-avail">Redeem Now →</button>
+    </div>
+    <div class="reward-card">
+      <div class="rc-pts">5,000 pts</div>
+      <div class="rc-name">Dinner for Two</div>
+      <div class="rc-desc">Full dinner experience — Platinum members only</div>
+      <button class="rc-btn rc-btn-locked">Platinum required</button>
+    </div>
+  </div>
+  <!-- History -->
+  <div class="history">
+    <div class="h-title">Points History</div>
+    <div class="h-item">
+      <div class="h-icon h-icon-earn">🍽</div>
+      <div class="h-info"><div class="h-name">Order at Zeezicht Restaurant</div><div class="h-date">Apr 30, 2026 · $125.28</div></div>
+      <div class="h-pts h-earn">+125 pts</div>
+    </div>
+    <div class="h-item">
+      <div class="h-icon h-icon-redeem">🎁</div>
+      <div class="h-info"><div class="h-name">Redeemed: Free Starter</div><div class="h-date">Apr 28, 2026 · Zeezicht</div></div>
+      <div class="h-pts h-red">−1,000 pts</div>
+    </div>
+    <div class="h-item">
+      <div class="h-icon h-icon-earn">🛍</div>
+      <div class="h-info"><div class="h-name">Order at Bonaire Dive Shop</div><div class="h-date">Apr 25, 2026 · $89.00</div></div>
+      <div class="h-pts h-earn">+89 pts</div>
+    </div>
+    <div class="h-item">
+      <div class="h-icon h-icon-earn">🎉</div>
+      <div class="h-info"><div class="h-name">Flamingo Beach Carnival — Ticket</div><div class="h-date">Apr 20, 2026 · $45.00</div></div>
+      <div class="h-pts h-earn">+45 pts</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

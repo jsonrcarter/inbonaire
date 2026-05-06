@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>inBonaire · Restaurant POS</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#070C1F;color:#fff;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+.top-bar{background:#0d1635;border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.top-bar .logo{font-size:14px;font-weight:800;color:#FFA500;}
+.top-bar .biz{font-size:13px;color:rgba(255,255,255,0.6);}
+.top-bar .badges{display:flex;gap:8px;}
+.badge{font-size:11px;padding:3px 10px;border-radius:999px;font-weight:600;}
+.badge-green{background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);}
+.badge-amber{background:rgba(255,165,0,0.15);color:#FFA500;border:1px solid rgba(255,165,0,0.3);}
+.main{display:flex;flex:1;overflow:hidden;}
+/* Left side */
+.left{flex:1;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid rgba(255,255,255,0.05);}
+.tabs{display:flex;gap:2px;padding:8px 12px;background:#0d1635;border-bottom:1px solid rgba(255,255,255,0.05);}
+.tab{font-size:12px;padding:5px 14px;border-radius:6px;cursor:pointer;font-weight:500;color:rgba(255,255,255,0.5);}
+.tab.active{background:#FFA500;color:#fff;font-weight:700;}
+.search-row{padding:8px 12px;display:flex;gap:8px;border-bottom:1px solid rgba(255,255,255,0.05);}
+.search{flex:1;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 12px;font-size:12px;color:#fff;font-family:inherit;}
+.search::placeholder{color:rgba(255,255,255,0.3);}
+.cats{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.05);overflow-x:auto;}
+.cat{font-size:11px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);cursor:pointer;white-space:nowrap;font-weight:500;}
+.cat.sel{background:#FFA500;color:#fff;font-weight:700;}
+.grid{flex:1;overflow-y:auto;padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start;}
+.item{background:#09143D;border-radius:10px;padding:12px;cursor:pointer;border:1px solid rgba(255,255,255,0.05);transition:all 0.15s;}
+.item:hover{border-color:rgba(255,165,0,0.4);background:#0d1845;}
+.item-emoji{font-size:26px;margin-bottom:6px;}
+.item-name{font-size:12px;font-weight:600;color:#fff;margin-bottom:2px;}
+.item-desc{font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:6px;}
+.item-price{font-size:14px;font-weight:800;color:#FFA500;}
+.item-stock{font-size:10px;color:rgba(255,255,255,0.3);}
+/* Right cart */
+.cart{width:300px;display:flex;flex-direction:column;background:#0a1020;}
+.cart-header{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;}
+.cart-title{font-size:13px;font-weight:700;color:#fff;}
+.cart-table{font-size:11px;color:#FFA500;font-weight:600;}
+.cart-items{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px;}
+.ci{display:flex;align-items:center;gap:8px;padding:8px;background:#09143D;border-radius:8px;}
+.ci-emoji{font-size:18px;flex-shrink:0;}
+.ci-info{flex:1;}
+.ci-name{font-size:11px;font-weight:600;color:#fff;}
+.ci-mod{font-size:10px;color:rgba(255,255,255,0.4);}
+.ci-qty{display:flex;align-items:center;gap:6px;margin-top:4px;}
+.qty-btn{width:18px;height:18px;border-radius:4px;background:rgba(255,255,255,0.1);border:none;color:#fff;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.qty-num{font-size:11px;font-weight:700;color:#fff;}
+.ci-price{font-size:12px;font-weight:700;color:#FFA500;flex-shrink:0;}
+.cart-totals{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.06);}
+.totals-row{display:flex;justify-content:space-between;margin-bottom:4px;}
+.totals-label{font-size:11px;color:rgba(255,255,255,0.5);}
+.totals-val{font-size:11px;color:#fff;font-weight:500;}
+.totals-total{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);}
+.totals-total-label{font-size:13px;font-weight:700;color:#fff;}
+.totals-total-val{font-size:15px;font-weight:800;color:#FFA500;}
+.pay-methods{display:flex;gap:6px;padding:10px 16px;border-top:1px solid rgba(255,255,255,0.06);}
+.pm{flex:1;padding:7px;border-radius:7px;text-align:center;font-size:11px;font-weight:700;cursor:pointer;border:none;font-family:inherit;}
+.pm-qr{background:rgba(255,165,0,0.15);color:#FFA500;border:1px solid rgba(255,165,0,0.3);}
+.pm-card{background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.1);}
+.pm-sentoo{background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.1);}
+.charge-btn{margin:0 16px 14px;background:#FFA500;border:none;border-radius:10px;padding:12px;text-align:center;cursor:pointer;font-family:inherit;}
+.charge-btn-label{font-size:15px;font-weight:800;color:#fff;}
+.charge-btn-sub{font-size:10px;color:rgba(255,255,255,0.7);margin-top:1px;}
+.customer-row{margin:0 16px 8px;background:#09143D;border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:8px;}
+.customer-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#FFA500,#ff6b00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;}
+.customer-name{font-size:11px;font-weight:600;color:#fff;}
+.customer-pts{font-size:10px;color:#FFA500;}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="logo">inBonaire</span>
+    <span style="color:rgba(255,255,255,0.2);">|</span>
+    <span class="biz">Zeezicht Restaurant · Restaurant POS</span>
+  </div>
+  <div class="badges">
+    <span class="badge badge-green">● Online</span>
+    <span class="badge badge-amber">Table 4 — Open</span>
+  </div>
+</div>
+<div class="main">
+  <div class="left">
+    <div class="tabs">
+      <div class="tab active">Menu</div>
+      <div class="tab">Floor Plan</div>
+      <div class="tab">Reservations</div>
+      <div class="tab">Waitlist</div>
+    </div>
+    <div class="search-row">
+      <input class="search" placeholder="🔍  Search menu items or scan barcode…" readonly>
+    </div>
+    <div class="cats">
+      <div class="cat sel">All</div>
+      <div class="cat">Starters</div>
+      <div class="cat">Mains</div>
+      <div class="cat">Pizza</div>
+      <div class="cat">Seafood</div>
+      <div class="cat">Desserts</div>
+      <div class="cat">Drinks</div>
+      <div class="cat">Cocktails</div>
+    </div>
+    <div class="grid">
+      <div class="item">
+        <div class="item-emoji">🍝</div>
+        <div class="item-name">Pasta Carbonara</div>
+        <div class="item-desc">Guanciale, pecorino, egg</div>
+        <div class="item-price">$18.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🦞</div>
+        <div class="item-name">Grilled Lobster</div>
+        <div class="item-desc">Butter, lemon, herbs</div>
+        <div class="item-price">$42.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🐟</div>
+        <div class="item-name">Mahi-Mahi</div>
+        <div class="item-desc">Local catch, mango salsa</div>
+        <div class="item-price">$28.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🥗</div>
+        <div class="item-name">Caesar Salad</div>
+        <div class="item-desc">Romaine, anchovy, crouton</div>
+        <div class="item-price">$12.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍔</div>
+        <div class="item-name">Wagyu Burger</div>
+        <div class="item-desc">Wagyu, gouda, truffle aioli</div>
+        <div class="item-price">$22.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍕</div>
+        <div class="item-name">Prosciutto Pizza</div>
+        <div class="item-desc">Arugula, parmesan, fig</div>
+        <div class="item-price">$20.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍮</div>
+        <div class="item-name">Pumpkin Flan</div>
+        <div class="item-desc">Bonaire spice, caramel</div>
+        <div class="item-price">$9.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍷</div>
+        <div class="item-name">House Red Wine</div>
+        <div class="item-desc">Rioja, 150ml glass</div>
+        <div class="item-price">$9.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍺</div>
+        <div class="item-name">Amstel Lager</div>
+        <div class="item-desc">330ml bottle, chilled</div>
+        <div class="item-price">$5.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🦐</div>
+        <div class="item-name">Garlic Shrimp</div>
+        <div class="item-desc">Starter, 6pcs</div>
+        <div class="item-price">$14.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🥩</div>
+        <div class="item-name">Ribeye Steak</div>
+        <div class="item-desc">300g, chimichurri</div>
+        <div class="item-price">$36.00</div>
+      </div>
+      <div class="item">
+        <div class="item-emoji">🍹</div>
+        <div class="item-name">Mango Colada</div>
+        <div class="item-desc">Rum, coconut, fresh mango</div>
+        <div class="item-price">$11.00</div>
+      </div>
+    </div>
+  </div>
+  <!-- Cart -->
+  <div class="cart">
+    <div class="cart-header">
+      <span class="cart-title">Current Order</span>
+      <span class="cart-table">Table 4 · Dine-in</span>
+    </div>
+    <div class="customer-row">
+      <div class="customer-avatar">MR</div>
+      <div>
+        <div class="customer-name">Maria R. · #INB-00421</div>
+        <div class="customer-pts">★ 820 loyalty points</div>
+      </div>
+    </div>
+    <div class="cart-items">
+      <div class="ci">
+        <div class="ci-emoji">🦞</div>
+        <div class="ci-info">
+          <div class="ci-name">Grilled Lobster</div>
+          <div class="ci-mod">Lemon butter, extra herbs</div>
+          <div class="ci-qty"><button class="qty-btn">−</button><span class="qty-num">1</span><button class="qty-btn">+</button></div>
+        </div>
+        <div class="ci-price">$42.00</div>
+      </div>
+      <div class="ci">
+        <div class="ci-emoji">🍝</div>
+        <div class="ci-info">
+          <div class="ci-name">Pasta Carbonara</div>
+          <div class="ci-mod">No modifications</div>
+          <div class="ci-qty"><button class="qty-btn">−</button><span class="qty-num">2</span><button class="qty-btn">+</button></div>
+        </div>
+        <div class="ci-price">$36.00</div>
+      </div>
+      <div class="ci">
+        <div class="ci-emoji">🍷</div>
+        <div class="ci-info">
+          <div class="ci-name">House Red Wine</div>
+          <div class="ci-mod">150ml glass</div>
+          <div class="ci-qty"><button class="qty-btn">−</button><span class="qty-num">2</span><button class="qty-btn">+</button></div>
+        </div>
+        <div class="ci-price">$18.00</div>
+      </div>
+      <div class="ci">
+        <div class="ci-emoji">🥗</div>
+        <div class="ci-info">
+          <div class="ci-name">Caesar Salad</div>
+          <div class="ci-mod">No anchovies</div>
+          <div class="ci-qty"><button class="qty-btn">−</button><span class="qty-num">1</span><button class="qty-btn">+</button></div>
+        </div>
+        <div class="ci-price">$12.00</div>
+      </div>
+    </div>
+    <div class="cart-totals">
+      <div class="totals-row"><span class="totals-label">Subtotal</span><span class="totals-val">$108.00</span></div>
+      <div class="totals-row"><span class="totals-label">OB Tax (6%)</span><span class="totals-val">$6.48</span></div>
+      <div class="totals-row"><span class="totals-label">Service charge</span><span class="totals-val">$10.80</span></div>
+      <div class="totals-total"><span class="totals-total-label">Total</span><span class="totals-total-val">$125.28</span></div>
+    </div>
+    <div class="pay-methods">
+      <button class="pm pm-qr">QR Pay</button>
+      <button class="pm pm-card">Card</button>
+      <button class="pm pm-sentoo">Sentoo</button>
+    </div>
+    <button class="charge-btn">
+      <div class="charge-btn-label">Charge $125.28</div>
+      <div class="charge-btn-sub">inWallet · CXPay · Sentoo · Cash</div>
+    </button>
+  </div>
+</div>
+</body>
+</html>
