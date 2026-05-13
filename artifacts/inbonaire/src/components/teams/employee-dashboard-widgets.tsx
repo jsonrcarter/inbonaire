@@ -1,6 +1,7 @@
 import * as React from "react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,11 +67,20 @@ const defaultRecentSessions: ClockSession[] = [];
 export function EmployeeClockWidget() {
   const [, navigate] = useLocation();
   const [showScanOut, setShowScanOut] = useState(false);
+  const { subscribe } = useWebSocket();
 
   const { data: apiClockStatus } = useQuery<{ isClockedIn: boolean; session?: ClockSession }>({
     queryKey: ["/api/teams/clock-status"],
-    refetchInterval: 30000,
+    staleTime: 60000,
   });
+
+  // Replace 30-second polling with WebSocket subscription
+  useEffect(() => {
+    return subscribe("teams:clock-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-sessions"] });
+    });
+  }, [subscribe]);
 
   const { data: apiRecentSessions = [] } = useQuery<ClockSession[]>({
     queryKey: ["/api/teams/clock-sessions"],
@@ -273,24 +283,14 @@ export function EmployeeScheduleWidget() {
   );
 }
 
-const defaultPerformance: PerformanceMetrics = {
-  ordersProcessed: 0,
-  avgOrderTime: 0,
-  customerRating: 0,
-  attendance: 0,
-  weeklyTarget: 0,
-  weeklyActual: 0,
-  totalShifts: 0,
-  totalHours: 0
-};
-
 export function EmployeePerformanceWidget() {
-  const { data: apiPerformance } = useQuery<PerformanceMetrics>({
+  const { data: apiPerformance, isLoading } = useQuery<PerformanceMetrics>({
     queryKey: ["/api/teams/my-performance"],
   });
 
-  const metrics = apiPerformance || defaultPerformance;
-  const targetProgress = metrics.weeklyTarget > 0 ? Math.min((metrics.weeklyActual / metrics.weeklyTarget) * 100, 100) : 0;
+  const hasData = !!apiPerformance && (apiPerformance.totalShifts > 0 || apiPerformance.weeklyActual > 0);
+  const metrics = apiPerformance;
+  const targetProgress = metrics && metrics.weeklyTarget > 0 ? Math.min((metrics.weeklyActual / metrics.weeklyTarget) * 100, 100) : 0;
 
   return (
     <Card>
@@ -302,57 +302,71 @@ export function EmployeePerformanceWidget() {
         <CardDescription>This week's metrics</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Weekly Progress */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="flex items-center gap-1">
-              <Target className="h-4 w-4" />
-              Weekly Target
-            </span>
-            <span className="font-medium">{metrics.weeklyActual} / {metrics.weeklyTarget}</span>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-          <Progress value={targetProgress} className="h-2" />
-        </div>
-
-        <Separator />
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.ordersProcessed}</p>
-            <p className="text-xs text-muted-foreground">Orders This Week</p>
+        ) : !hasData ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center gap-2">
+            <BarChart3 className="h-10 w-10 text-muted-foreground/40" />
+            <p className="text-sm font-medium text-muted-foreground">No shifts recorded yet</p>
+            <p className="text-xs text-muted-foreground">Your performance data will appear here once you complete your first shift.</p>
           </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.avgOrderTime > 0 ? `${metrics.avgOrderTime}m` : '—'}</p>
-            <p className="text-xs text-muted-foreground">Avg Completion</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.attendance}%</p>
-            <p className="text-xs text-muted-foreground">Attendance</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.totalShifts}</p>
-            <p className="text-xs text-muted-foreground">Total Shifts</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.totalHours}h</p>
-            <p className="text-xs text-muted-foreground">Total Hours</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{metrics.customerRating > 0 ? metrics.customerRating.toFixed(1) : '—'}</p>
-            <p className="text-xs text-muted-foreground">Rating</p>
-          </div>
-        </div>
-
-        {/* Achievement Badge */}
-        {metrics.attendance >= 90 && metrics.totalShifts > 0 && (
-          <div className="flex items-center gap-2 p-2 bg-yellow-50 dark:bg-yellow-950/20 rounded-lg border border-yellow-200">
-            <Award className="h-5 w-5 text-yellow-600" />
-            <div>
-              <p className="text-sm font-medium">Great Attendance!</p>
-              <p className="text-xs text-muted-foreground">Keep up the great work</p>
+        ) : (
+          <>
+            {/* Weekly Progress */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-1">
+                  <Target className="h-4 w-4" />
+                  Weekly Target
+                </span>
+                <span className="font-medium">{metrics!.weeklyActual}h / {metrics!.weeklyTarget}h</span>
+              </div>
+              <Progress value={targetProgress} className="h-2" />
             </div>
-          </div>
+
+            <Separator />
+
+            {/* Stats Grid */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.ordersProcessed}</p>
+                <p className="text-xs text-muted-foreground">Orders This Week</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.avgOrderTime > 0 ? `${metrics!.avgOrderTime}m` : '—'}</p>
+                <p className="text-xs text-muted-foreground">Avg Completion</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.attendance}%</p>
+                <p className="text-xs text-muted-foreground">Attendance</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.totalShifts}</p>
+                <p className="text-xs text-muted-foreground">Total Shifts</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.totalHours}h</p>
+                <p className="text-xs text-muted-foreground">Total Hours</p>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-center">
+                <p className="text-2xl font-bold">{metrics!.customerRating > 0 ? metrics!.customerRating.toFixed(1) : '—'}</p>
+                <p className="text-xs text-muted-foreground">Rating</p>
+              </div>
+            </div>
+
+            {/* Achievement Badge */}
+            {metrics!.attendance >= 90 && metrics!.totalShifts > 0 && (
+              <div className="flex items-center gap-2 p-2 bg-yellow-50 dark:bg-yellow-950/20 rounded-lg border border-yellow-200">
+                <Award className="h-5 w-5 text-yellow-600" />
+                <div>
+                  <p className="text-sm font-medium">Great Attendance!</p>
+                  <p className="text-xs text-muted-foreground">Keep up the great work</p>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

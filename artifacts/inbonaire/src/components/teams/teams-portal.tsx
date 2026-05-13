@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,7 @@ const POS_ROLE_BADGE_COLORS: Record<string, string> = {
 export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
   const [activeTab, setActiveTab] = useState("orders");
   const { toast } = useToast();
+  const { subscribe } = useWebSocket();
 
   const { data: portalData, isLoading: portalLoading, isError: portalError } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
@@ -85,18 +87,34 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
   const { data: orders = [], isLoading: ordersLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/orders"],
     enabled: isOpen && activeTab === "orders",
+    meta: {
+      onError: () => toast({ title: "Failed to load orders", variant: "destructive" }),
+    },
   });
-
 
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/inventory"],
     enabled: isOpen && activeTab === "inventory",
+    meta: {
+      onError: () => toast({ title: "Failed to load inventory", variant: "destructive" }),
+    },
   });
 
   const { data: members = [], isLoading: membersLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/members"],
     enabled: isOpen && activeTab === "myPeople",
+    meta: {
+      onError: () => toast({ title: "Failed to load team members", variant: "destructive" }),
+    },
   });
+
+  // Real-time order updates via WebSocket
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribe("teams:order-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/orders"] });
+    });
+  }, [isOpen, subscribe]);
 
   const clockOutMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/teams/clock-out"),

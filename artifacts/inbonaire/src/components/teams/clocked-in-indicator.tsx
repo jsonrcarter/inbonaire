@@ -4,6 +4,8 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Clock, X, ChevronUp } from "lucide-react";
+import { useWebSocket } from "@/hooks/use-websocket";
+import { queryClient } from "@/lib/queryClient";
 
 interface ClockSession {
   id: number;
@@ -24,11 +26,19 @@ export function ClockedInIndicator() {
   const [, navigate] = useLocation();
   const [isMinimized, setIsMinimized] = useState(false);
   const [elapsedTime, setElapsedTime] = useState("");
+  const { subscribe } = useWebSocket();
 
   const { data: clockStatus, isLoading } = useQuery<ClockStatusResponse>({
     queryKey: ["/api/teams/clock-status"],
-    refetchInterval: 30000,
+    staleTime: 60000,
   });
+
+  // Real-time clock status updates via WebSocket instead of polling
+  useEffect(() => {
+    return subscribe("teams:clock-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+    });
+  }, [subscribe]);
 
   useEffect(() => {
     if (!clockStatus?.clockedIn || !clockStatus.session) return;

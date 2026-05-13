@@ -25374,6 +25374,30 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Check for orphaned (stale active) clock sessions — sessions open > 16 hours
+  app.get('/api/teams/orphaned-session', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) return res.json({ orphaned: false });
+      const ageHours = (Date.now() - new Date(session.clockInTime).getTime()) / 3600000;
+      if (ageHours < 16) return res.json({ orphaned: false });
+      const business = await storage.getBusiness(session.businessId);
+      res.json({
+        orphaned: true,
+        session: {
+          id: session.id,
+          clockInTime: session.clockInTime,
+          businessName: business?.name || 'Unknown Business',
+          ageHours: Math.round(ageHours),
+        }
+      });
+    } catch (error: any) {
+      logRouteError('Error checking orphaned session', error, req);
+      res.status(500).json({ error: 'Failed to check session' });
+    }
+  });
+
   // Scan QR code to clock in/out
   const clockQrSchema = z.object({
     token: z.string().min(1)
@@ -25498,6 +25522,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           },
           businessName: business?.name
         });
+        broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
       } else {
         // Check if user is clocked into another business
         const otherSession = await storage.getActiveClockSession(userId);
@@ -25539,6 +25564,19 @@ The image must be print-ready and commercially polished. Do not include any spel
             clockInTime: newSession.clockInTime
           },
           portalAccess: true
+        });
+        broadcastToUser(userId, {
+          type: 'teams:clock-update',
+          data: {
+            clockedIn: true,
+            session: {
+              id: newSession.id,
+              businessId,
+              businessName: business?.name,
+              clockInTime: newSession.clockInTime,
+              position: employee.position,
+            }
+          }
         });
       }
     } catch (error: any) {
@@ -25583,6 +25621,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         },
         businessName: business?.name
       });
+      broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
     } catch (error: any) {
       logRouteError('Error clocking out', error, req);
       res.status(500).json({ error: 'Failed to clock out' });
@@ -25978,6 +26017,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
+      // Notify all clocked-in employees at this business about the order update
+      try {
+        const bizSessions = await storage.getClockSessionsByBusiness(session.businessId, true);
+        for (const bs of bizSessions) {
+          broadcastToUser(bs.userId, { type: 'teams:order-update', data: { orderId, status, businessId: session.businessId } });
+        }
+      } catch { /* non-critical */ }
+
       res.json({ success: true, order: updatedOrder });
     } catch (error: any) {
       logRouteError('Error updating order status', error, req);

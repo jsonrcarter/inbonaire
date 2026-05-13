@@ -58,6 +58,7 @@ import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
 import { NotificationProvider as SlideInNotificationProvider } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
+import { OrphanedSessionRecovery } from '@/components/teams/orphaned-session-recovery';
 
 // Global persistent UI (kept eager — rendered on every route)
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -192,6 +193,7 @@ export default function App() {
                           <WebSocketProvider>
                           <BookingReminderWrapper />
                           <WebSocketOrderListener />
+                          <OrphanedSessionRecovery />
                           <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                             <div className="min-h-screen bg-background text-foreground">
                               <OfflineIndicator />
