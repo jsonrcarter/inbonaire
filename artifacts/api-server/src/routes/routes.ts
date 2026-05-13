@@ -17379,6 +17379,58 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Budget Services API - Get active service businesses under a price limit for budget filter
+  app.get('/api/budget-services', async (req, res) => {
+    try {
+      const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
+
+      const allServices = await storage.getBusinessesByType('SERVICE');
+
+      const budgetServices = allServices
+        .filter((service) => {
+          // Skip businesses in vacation/inactive mode
+          if (service.isActive === false) return false;
+
+          const min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
+          const max = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+
+          // Require parseable price data — exclude services with no pricing info
+          if (min !== null && !isNaN(min)) return min <= priceLimit;
+          if (max !== null && !isNaN(max)) return max <= priceLimit;
+          return false;
+        })
+        .map((service) => ({
+          id: service.id,
+          name: service.name,
+          description: service.description,
+          imageUrl: service.imageUrl,
+          address: service.address,
+          businessType: service.businessType,
+          categories: service.categories,
+          priceRangeMin: service.priceRangeMin,
+          priceRangeMax: service.priceRangeMax,
+          priceRange: service.priceRange,
+          avgRating: service.avgRating,
+          reviewCount: service.reviewCount,
+          isOpen: service.isOpen,
+          isPremium: service.isPremium,
+          verificationStatus: service.verificationStatus,
+          safetyCertified: service.safetyCertified,
+          giftsEnabled: service.giftsEnabled,
+          mobileServiceAvailable: service.mobileServiceAvailable,
+          hasBookingCalendar: service.hasBookingCalendar,
+          mainCategory: service.mainCategory,
+          subCategory: service.subCategory,
+          isActive: service.isActive,
+        }));
+
+      res.json(budgetServices);
+    } catch (error) {
+      logRouteError('Error fetching budget services', error, req);
+      res.status(500).json({ error: 'Failed to fetch budget services' });
+    }
+  });
+
   app.get('/api/menu-items', async (req, res) => {
     try {
       const businessId = req.query.businessId ? parseInt(req.query.businessId as string) : null;

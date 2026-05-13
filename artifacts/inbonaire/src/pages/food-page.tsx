@@ -79,7 +79,15 @@ export default function FoodPage() {
   useEffect(() => {
     localStorage.setItem("inbonaire_food_budget", budgetFilterActive.toString());
   }, [budgetFilterActive]);
-  const [budgetLimit, setBudgetLimit] = useState(14.00);
+  const [budgetLimit, setBudgetLimit] = useState<number>(() => {
+    const saved = localStorage.getItem("inbonaire_food_budget_limit");
+    const parsed = saved ? parseFloat(saved) : NaN;
+    return Number.isFinite(parsed) ? parsed : 14.00;
+  });
+
+  useEffect(() => {
+    localStorage.setItem("inbonaire_food_budget_limit", budgetLimit.toString());
+  }, [budgetLimit]);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);

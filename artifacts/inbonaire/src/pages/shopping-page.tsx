@@ -164,6 +164,10 @@ export default function ShoppingPage() {
       }
       
       // Price range filter
+      // Enum-to-dollar approximations (update these if business pricing tiers change):
+      //   LOW    → $5  – $15
+      //   MEDIUM → $15 – $35
+      //   HIGH   → $35 – $75
       const hasPriceData = shop.priceRangeMin != null || shop.priceRangeMax != null || shop.priceRange != null;
       const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : null);
       const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : shop.priceRange === 'HIGH' ? 75 : null);

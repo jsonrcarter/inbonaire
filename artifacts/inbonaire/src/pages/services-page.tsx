@@ -64,6 +64,68 @@ import { useLanguage } from '@/hooks/use-language';
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import { ViewServicesPopup } from "@/components/view-services-popup";
 
+interface BudgetFilterControlProps {
+  active: boolean;
+  onToggle: () => void;
+  limit: number;
+  onLimitChange: (value: number) => void;
+  presets: number[];
+  className?: string;
+}
+
+function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, className }: BudgetFilterControlProps) {
+  return (
+    <div className={cn("mb-4 space-y-3", className)}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <button
+          onClick={onToggle}
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
+            active
+              ? "bg-orange-500 border-orange-500 text-white"
+              : "bg-card border-orange-500/50 text-foreground hover:border-orange-500"
+          )}
+        >
+          <DollarSign className="h-4 w-4" />
+          <span className="text-sm font-medium">Budget ${limit}</span>
+        </button>
+        {active && (
+          <div className="flex items-center gap-1 flex-wrap">
+            {presets.map((preset) => (
+              <button
+                key={preset}
+                onClick={() => onLimitChange(preset)}
+                className={cn(
+                  "px-3 py-1 rounded-full text-xs font-medium border transition-all",
+                  limit === preset
+                    ? "bg-orange-500 border-orange-500 text-white"
+                    : "bg-card border-border text-foreground hover:border-orange-400"
+                )}
+              >
+                ${preset}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {active && (
+        <div className="flex items-center gap-3 px-1">
+          <span className="text-xs text-muted-foreground w-6">$5</span>
+          <Slider
+            value={[limit]}
+            onValueChange={([val]) => onLimitChange(val)}
+            min={5}
+            max={150}
+            step={5}
+            className="flex-1"
+          />
+          <span className="text-xs text-muted-foreground w-8">$150</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ServicesPage() {
   const { t } = useLanguage();
   const cartStore = useCartStore();
@@ -188,6 +250,17 @@ export default function ServicesPage() {
     }
   });
 
+  // Fetch budget services from API (enabled only when budget filter is active)
+  const { data: budgetServices = [] } = useQuery<any[]>({
+    queryKey: ["/api/budget-services", { maxPrice: budgetLimit }],
+    queryFn: async () => {
+      const res = await fetch(`/api/budget-services?maxPrice=${budgetLimit}`);
+      if (!res.ok) throw new Error("Failed to fetch budget services");
+      return res.json();
+    },
+    enabled: budgetFilterActive
+  });
+
   // Filter rentals based on sub-tab
   const filteredRentals = useMemo(() => {
     return rentalListings.filter((rental: any) => {
@@ -199,10 +272,22 @@ export default function ServicesPage() {
       }
 
       if (budgetFilterActive) {
+        // Derive an effective daily rate: use dailyRate first, then weeklyRate/7, then monthlyRate/30
+        let effectiveDailyRate: number | null = null;
         if (rental.dailyRate != null) {
-          const price = parseFloat(String(rental.dailyRate).replace(/[^0-9.]/g, ''));
-          if (Number.isFinite(price) && price > budgetLimit) return false;
+          const r = parseFloat(String(rental.dailyRate).replace(/[^0-9.]/g, ''));
+          if (Number.isFinite(r)) effectiveDailyRate = r;
         }
+        if (effectiveDailyRate === null && rental.weeklyRate != null) {
+          const r = parseFloat(String(rental.weeklyRate).replace(/[^0-9.]/g, ''));
+          if (Number.isFinite(r)) effectiveDailyRate = r / 7;
+        }
+        if (effectiveDailyRate === null && rental.monthlyRate != null) {
+          const r = parseFloat(String(rental.monthlyRate).replace(/[^0-9.]/g, ''));
+          if (Number.isFinite(r)) effectiveDailyRate = r / 30;
+        }
+        if (effectiveDailyRate === null) return false; // No parseable rate — exclude when budget is active
+        if (effectiveDailyRate > budgetLimit) return false;
       }
 
       const vehicleCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'VEHICLES'];
@@ -343,9 +428,11 @@ export default function ServicesPage() {
   };
 
   // Filter services based on selected category, tab, budget, and search
-  // Each tab has its own filtering logic
+  // When budget is active, use API-fetched budgetServices as the primary source;
+  // client-side price checks below remain as a secondary safety net.
   const filteredServices = useMemo(() => {
-    return services.filter((service: any) => {
+    const source = budgetFilterActive ? budgetServices : services;
+    return source.filter((service: any) => {
       // Search filter - applies to all tabs
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -372,9 +459,14 @@ export default function ServicesPage() {
         }
         
         if (budgetFilterActive) {
-          if (service.priceRangeMin != null) {
-            const price = parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, ''));
-            if (Number.isFinite(price) && price > budgetLimit) return false;
+          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
+          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
+          if (min !== null && Number.isFinite(min)) {
+            if (min > budgetLimit) return false;
+          } else if (max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else {
+            return false; // No price data — exclude when budget filter is active
           }
         }
       } else if (activeTab === 'SPECIALISTS') {
@@ -397,9 +489,14 @@ export default function ServicesPage() {
         }
         
         if (budgetFilterActive) {
-          if (service.priceRangeMin != null) {
-            const price = parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, ''));
-            if (Number.isFinite(price) && price > budgetLimit) return false;
+          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
+          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
+          if (min !== null && Number.isFinite(min)) {
+            if (min > budgetLimit) return false;
+          } else if (max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else {
+            return false; // No price data — exclude when budget filter is active
           }
         }
       }
@@ -413,7 +510,7 @@ export default function ServicesPage() {
       
       return true;
     });
-  }, [services, activeTab, activeSubTab, selectedCategory, budgetFilterActive, budgetLimit, searchQuery]);
+  }, [services, budgetServices, activeTab, activeSubTab, selectedCategory, budgetFilterActive, budgetLimit, searchQuery]);
 
   // Check if service provider is verified
   const isVerified = (service: any) => {
@@ -641,25 +738,9 @@ export default function ServicesPage() {
                   </Tabs>
                 </div>
 
-                {/* Budget Filter + Category filters */}
+                {/* Category filters */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-1.5 sm:space-x-2 pb-2">
-                    {/* Budget Filter Button */}
-                    <Button
-                      variant={budgetFilterActive ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
-                      className={cn(
-                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200 text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
-                        budgetFilterActive
-                          ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
-                          : "text-orange-600 border-orange-500 hover:bg-orange-50"
-                      )}
-                    >
-                      <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />
-                      Budget ${budgetLimit}
-                    </Button>
-                    
                     {getActiveCategories().map((category, idx) => {
                       const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];
@@ -686,38 +767,13 @@ export default function ServicesPage() {
                   </div>
                 </ScrollArea>
 
-                {budgetFilterActive && (
-                  <div className="mb-4 space-y-3">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {BUDGET_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          onClick={() => setBudgetLimit(preset)}
-                          className={cn(
-                            "px-3 py-1 rounded-full text-xs font-medium border transition-all",
-                            budgetLimit === preset
-                              ? "bg-orange-500 border-orange-500 text-white"
-                              : "bg-card border-border text-foreground hover:border-orange-400"
-                          )}
-                        >
-                          ${preset}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-3 px-1">
-                      <span className="text-xs text-muted-foreground w-6">$5</span>
-                      <Slider
-                        value={[budgetLimit]}
-                        onValueChange={([val]) => setBudgetLimit(val)}
-                        min={5}
-                        max={150}
-                        step={5}
-                        className="flex-1"
-                      />
-                      <span className="text-xs text-muted-foreground w-8">$150</span>
-                    </div>
-                  </div>
-                )}
+                <BudgetFilterControl
+                  active={budgetFilterActive}
+                  onToggle={() => setBudgetFilterActive(!budgetFilterActive)}
+                  limit={budgetLimit}
+                  onLimitChange={setBudgetLimit}
+                  presets={BUDGET_PRESETS}
+                />
 
                 {/* Search Bar - Above Business Cards */}
                 <div className="mb-4">
@@ -904,7 +960,11 @@ export default function ServicesPage() {
                         ))}
                       </div>
                     }
-                    emptyMessage={t('services.noServicesFound', 'No services found in this category')}
+                    emptyMessage={
+                      budgetFilterActive
+                        ? `No wellness services found under $${budgetLimit}. Try increasing your budget or clearing the filter.`
+                        : t('services.noServicesFound', 'No services found in this category')
+                    }
                   />}
                 </div>
               </TabsContent>
@@ -944,54 +1004,13 @@ export default function ServicesPage() {
                   </Tabs>
                 </div>
 
-                <div className="mb-4 space-y-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
-                      className={cn(
-                        "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
-                        budgetFilterActive
-                          ? "bg-orange-500 border-orange-500 text-white"
-                          : "bg-card border-orange-500/50 text-foreground hover:border-orange-500"
-                      )}
-                    >
-                      <DollarSign className="h-4 w-4" />
-                      <span className="text-sm font-medium">Budget ${budgetLimit}</span>
-                    </button>
-                    {budgetFilterActive && (
-                      <div className="flex items-center gap-1">
-                        {BUDGET_PRESETS.map((preset) => (
-                          <button
-                            key={preset}
-                            onClick={() => setBudgetLimit(preset)}
-                            className={cn(
-                              "px-3 py-1 rounded-full text-xs font-medium border transition-all",
-                              budgetLimit === preset
-                                ? "bg-orange-500 border-orange-500 text-white"
-                                : "bg-card border-border text-foreground hover:border-orange-400"
-                            )}
-                          >
-                            ${preset}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  {budgetFilterActive && (
-                    <div className="flex items-center gap-3 px-1">
-                      <span className="text-xs text-muted-foreground w-6">$5</span>
-                      <Slider
-                        value={[budgetLimit]}
-                        onValueChange={([val]) => setBudgetLimit(val)}
-                        min={5}
-                        max={150}
-                        step={5}
-                        className="flex-1"
-                      />
-                      <span className="text-xs text-muted-foreground w-8">$150</span>
-                    </div>
-                  )}
-                </div>
+                <BudgetFilterControl
+                  active={budgetFilterActive}
+                  onToggle={() => setBudgetFilterActive(!budgetFilterActive)}
+                  limit={budgetLimit}
+                  onLimitChange={setBudgetLimit}
+                  presets={BUDGET_PRESETS}
+                />
 
                 {rentalsError ? (
                   <LoadingFallback
@@ -1093,12 +1112,16 @@ export default function ServicesPage() {
                        <Package className="h-8 w-8 text-muted-foreground/40" />}
                     </div>
                     <h3 className="text-lg font-semibold mb-1">
-                      {activeSubTab === 'VEHICLES' ? t('services.noVehiclesAvailable') || "No vehicles available yet" :
-                       activeSubTab === 'HOUSING' ? t('services.noHousingAvailable') || "No housing available yet" :
-                       t('services.noRentalsAvailable') || "No rentals available yet"}
+                      {budgetFilterActive
+                        ? `No ${activeSubTab === 'VEHICLES' ? 'vehicles' : activeSubTab === 'HOUSING' ? 'housing' : 'rentals'} found under $${budgetLimit}/day`
+                        : activeSubTab === 'VEHICLES' ? t('services.noVehiclesAvailable') || "No vehicles available yet"
+                        : activeSubTab === 'HOUSING' ? t('services.noHousingAvailable') || "No housing available yet"
+                        : t('services.noRentalsAvailable') || "No rentals available yet"}
                     </h3>
                     <p className="text-muted-foreground text-sm max-w-xs mx-auto">
-                      Check back soon for new listings in this category.
+                      {budgetFilterActive
+                        ? "Try increasing your budget limit or clearing the filter."
+                        : "Check back soon for new listings in this category."}
                     </p>
                   </div>
                 )}
@@ -1109,20 +1132,6 @@ export default function ServicesPage() {
                 {/* Budget + Specialist Categories */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-1.5 sm:space-x-2 pb-2">
-                    <Button
-                      variant={budgetFilterActive ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
-                      className={cn(
-                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200 text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
-                        budgetFilterActive
-                          ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
-                          : "text-orange-600 border-orange-500 hover:bg-orange-50"
-                      )}
-                    >
-                      <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />
-                      Budget ${budgetLimit}
-                    </Button>
                     {SPECIALIST_CATEGORIES.map((category, idx) => {
                       const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];
@@ -1150,38 +1159,13 @@ export default function ServicesPage() {
                   </div>
                 </ScrollArea>
 
-                {budgetFilterActive && (
-                  <div className="mb-4 space-y-3">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {BUDGET_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          onClick={() => setBudgetLimit(preset)}
-                          className={cn(
-                            "px-3 py-1 rounded-full text-xs font-medium border transition-all",
-                            budgetLimit === preset
-                              ? "bg-orange-500 border-orange-500 text-white"
-                              : "bg-card border-border text-foreground hover:border-orange-400"
-                          )}
-                        >
-                          ${preset}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-3 px-1">
-                      <span className="text-xs text-muted-foreground w-6">$5</span>
-                      <Slider
-                        value={[budgetLimit]}
-                        onValueChange={([val]) => setBudgetLimit(val)}
-                        min={5}
-                        max={150}
-                        step={5}
-                        className="flex-1"
-                      />
-                      <span className="text-xs text-muted-foreground w-8">$150</span>
-                    </div>
-                  </div>
-                )}
+                <BudgetFilterControl
+                  active={budgetFilterActive}
+                  onToggle={() => setBudgetFilterActive(!budgetFilterActive)}
+                  limit={budgetLimit}
+                  onLimitChange={setBudgetLimit}
+                  presets={BUDGET_PRESETS}
+                />
                 
                 {/* Search Bar - Above Business Cards */}
                 <div className="mb-4">
@@ -1380,7 +1364,11 @@ export default function ServicesPage() {
                         ))}
                       </div>
                     }
-                    emptyMessage="No specialists found in this category"
+                    emptyMessage={
+                      budgetFilterActive
+                        ? `No specialists found under $${budgetLimit}. Try increasing your budget or clearing the filter.`
+                        : "No specialists found in this category"
+                    }
                   />}
                 </div>
               </TabsContent>
