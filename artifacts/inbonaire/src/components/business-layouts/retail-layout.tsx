@@ -931,10 +931,10 @@ export function RetailLayout({
                     <CardContent className="p-2 flex flex-col gap-1">
                       <h3 className="font-medium text-xs line-clamp-2 min-w-0">{product.name}</h3>
                       <div className="flex items-center justify-between gap-1 min-w-0">
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-bold text-sm leading-tight truncate">{formatCurrency(getDisplayPrice(product))}</span>
+                        <div className="flex items-center gap-1 flex-wrap min-w-0">
+                          <span className="font-bold text-sm leading-tight">{formatCurrency(getDisplayPrice(product))}</span>
                           {product.rating && (
-                            <div className="flex items-center gap-0.5">
+                            <div className="flex items-center gap-0.5 shrink-0">
                               <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
                               <span className="text-[10px]">{product.rating}</span>
                             </div>
