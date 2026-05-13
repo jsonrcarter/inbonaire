@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>inBonaire — Business Presentation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+:root {
+  --amber: #C9943A;
+  --amber-light: #F5C842;
+  --amber-dark: #9B6F22;
+  --dark: #0F1C2E;
+  --navy: #162032;
+  --gray: #6B7280;
+  --light: #FAFAF8;
+  --W: 1280px;
+  --H: 720px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: #0a0a0a; overscroll-behavior: none; }
+
+/* ── slide host ───────────────────────────────────── */
+.wrap { display: flex; flex-direction: column; align-items: center; gap: 32px; padding: 32px 0 120px; }
+.slide {
+  width: var(--W); height: var(--H); border-radius: 14px;
+  overflow: hidden; position: relative; flex-shrink: 0;
+  box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+  display: none;
+}
+.slide.on { display: flex; }
+
+/* ── nav ───────────────────────────────────────────── */
+#nav {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(10px);
+  padding: 10px 20px; border-radius: 999px; z-index: 100;
+  color: #fff; font-size: 13px;
+}
+#nav button {
+  background: none; border: 1px solid rgba(255,255,255,0.25); color: #fff;
+  padding: 6px 16px; border-radius: 999px; cursor: pointer;
+  font-size: 13px; transition: background 0.15s;
+}
+#nav button:hover { background: rgba(255,255,255,0.12); }
+#ctr { min-width: 64px; text-align: center; font-weight: 600; }
+
+#pdf-btn {
+  position: fixed; top: 16px; right: 16px; z-index: 100;
+  background: var(--amber); color: #fff; border: none;
+  padding: 9px 20px; border-radius: 999px; cursor: pointer;
+  font-size: 13px; font-family: inherit; font-weight: 700;
+  box-shadow: 0 4px 16px rgba(201,148,58,0.4);
+  transition: transform 0.15s;
+}
+#pdf-btn:hover { transform: translateY(-1px); }
+
+/* ── shared components ─────────────────────────────── */
+.lbl { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; opacity: 0.5; }
+.amber { color: var(--amber); }
+.amber-light { color: var(--amber-light); }
+
+/* ── callout system ─────────────────────────────────── */
+.callout-badge {
+  position: absolute;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--amber); color: #fff;
+  font-size: 13px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 12px rgba(201,148,58,0.6);
+  z-index: 10; cursor: default;
+  border: 2px solid #fff;
+}
+.callout-badge::after {
+  content: attr(data-tip);
+  position: absolute; left: 36px; top: 50%; transform: translateY(-50%);
+  background: rgba(0,0,0,0.85); color: #fff; font-size: 11px;
+  white-space: nowrap; padding: 4px 10px; border-radius: 6px;
+  pointer-events: none; opacity: 0; transition: opacity 0.2s;
+}
+.callout-badge:hover::after { opacity: 1; }
+
+.callout-legend {
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cl-item {
+  display: flex; align-items: flex-start; gap: 10px;
+}
+.cl-num {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--amber); color: #fff; font-size: 11px;
+  font-weight: 800; display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0;
+}
+.cl-text { font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.4; }
+.cl-text strong { color: #fff; }
+
+/* ── device frames ─────────────────────────────────── */
+.phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.phone-f {
+  background: #1c1c1e; border-radius: 36px; padding: 10px;
+  border: 2px solid #3a3a3c; box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+.phone-notch { width: 50px; height: 7px; background: #3a3a3c; border-radius: 4px; margin: 0 auto 6px; }
+.phone-screen { border-radius: 26px; overflow: hidden; }
+
+.tablet-f {
+  background: #1c1c1e; border-radius: 18px; padding: 10px;
+  border: 2px solid #3a3a3c; box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+.tablet-screen { border-radius: 10px; overflow: hidden; }
+
+.desktop-f {
+  background: #1c1c1e; border-radius: 10px 10px 0 0; padding: 8px;
+  border: 2px solid #3a3a3c; box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+.desktop-bar { display: flex; gap: 5px; padding: 2px 4px; margin-bottom: 4px; }
+.dd { width: 9px; height: 9px; border-radius: 50%; }
+.dr { background: #ff5f57; } .dy { background: #febc2e; } .dg { background: #28c840; }
+.desktop-screen { border-radius: 4px; overflow: hidden; }
+.desktop-stand { width: 50px; height: 12px; background: #2c2c2e; margin: 0 auto; border-radius: 0 0 6px 6px; }
+.dev-label { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.45); text-align: center; }
+
+/* ── CSS mockup mini-UI ─────────────────────────────── */
+.ui { width: 100%; height: 100%; overflow: hidden; font-size: 6px; }
+.ui-top { background: var(--dark); height: 13%; display: flex; align-items: center; padding: 0 6px; gap: 3px; }
+.ui-top .ld { width: 7px; height: 7px; background: var(--amber); border-radius: 50%; }
+.ui-top .lt { color: var(--amber); font-weight: 800; font-size: 6.5px; }
+.ui-hero { height: 24%; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; background: #1e2d42; }
+.ui-hero .ht { font-size: 7.5px; font-weight: 800; color: #fff; }
+.ui-hero .hs { font-size: 5px; color: rgba(255,255,255,0.5); margin-top: 1px; }
+.ui-cards { display: flex; gap: 3px; padding: 4px 5px; flex-wrap: wrap; background: #f8f5f0; }
+.ui-card { background: #fff; border-radius: 4px; padding: 3px; flex: 1; min-width: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.ui-img { height: 10px; border-radius: 2px; margin-bottom: 2px; }
+.ui-ct { font-size: 5px; font-weight: 700; color: #1a1a1a; }
+.ui-cp { font-size: 5px; color: var(--amber); font-weight: 700; }
+.ui-bot { background: #fff; height: 14%; display: flex; align-items: center; justify-content: space-around; border-top: 1px solid #eee; }
+.ui-tab { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.ui-tab .ti { font-size: 8px; }
+.ui-tab .tl { font-size: 4px; color: #9ca3af; }
+.ui-tab.act .tl { color: var(--amber); }
+
+.pos { width: 100%; height: 100%; font-size: 6px; background: #f8f5f0; }
+.pos-top { background: var(--dark); height: 13%; display: flex; align-items: center; padding: 0 6px; justify-content: space-between; }
+.pos-top span { color: var(--amber); font-weight: 800; font-size: 6.5px; }
+.pos-body { display: flex; height: 73%; }
+.pos-grid { flex: 1; padding: 3px; display: flex; flex-direction: column; gap: 2px; }
+.pos-row { display: flex; gap: 2px; }
+.pos-item { flex: 1; background: #fff; border-radius: 3px; padding: 2px 3px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.pos-n { font-size: 5px; font-weight: 700; color: #1a1a1a; }
+.pos-p { font-size: 5px; color: var(--amber); }
+.pos-cart { width: 44px; background: var(--dark); padding: 3px; display: flex; flex-direction: column; justify-content: space-between; }
+.pos-ci { display: flex; justify-content: space-between; padding: 1.5px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.pos-ci span { font-size: 4.5px; color: rgba(255,255,255,0.8); }
+.pos-total { background: var(--amber); padding: 2px; border-radius: 2px; text-align: center; font-size: 5px; font-weight: 700; color: #fff; }
+.pos-bot { height: 14%; background: #fff; border-top: 1px solid #eee; display: flex; align-items: center; gap: 3px; padding: 0 4px; }
+.pbtn { flex: 1; padding: 3px; border-radius: 4px; text-align: center; font-size: 5px; font-weight: 700; }
+.pbtn-a { background: var(--amber); color: #fff; }
+.pbtn-o { border: 1px solid var(--amber); color: var(--amber); }
+
+.an { width: 100%; height: 100%; font-size: 6px; background: #f8f5f0; }
+.an-top { background: var(--dark); height: 13%; display: flex; align-items: center; padding: 0 6px; justify-content: space-between; }
+.an-top span { color: var(--amber-light); font-size: 6.5px; font-weight: 800; }
+.an-cards { display: flex; gap: 3px; padding: 3px 5px; }
+.an-card { flex: 1; background: #fff; border-radius: 4px; padding: 4px; }
+.an-l { font-size: 4.5px; color: #9ca3af; margin-bottom: 2px; }
+.an-v { font-size: 9px; font-weight: 800; color: #1a1a1a; line-height: 1; }
+.an-u { font-size: 4px; color: #22c55e; }
+.an-chart { margin: 0 5px; height: 38%; background: #fff; border-radius: 4px; padding: 4px; display: flex; align-items: flex-end; gap: 2px; }
+.bar { background: var(--amber); border-radius: 2px 2px 0 0; flex: 1; opacity: 0.75; }
+.bar.hi { opacity: 1; }
+
+/* ── speaker notes ──────────────────────────────────── */
+.notes { display: none; background: #111; color: #999; padding: 16px 24px; border-radius: 8px; font-size: 13px; line-height: 1.7; max-width: var(--W); width: var(--W); margin-top: 12px; }
+.notes strong { color: #fff; }
+
+/* ── print ──────────────────────────────────────────── */
+@media print {
+  body { background: #fff; }
+  #nav, #pdf-btn { display: none !important; }
+  .slide { display: flex !important; page-break-after: always; box-shadow: none; border-radius: 0; width: 100%; height: auto; min-height: 380px; }
+  .wrap { gap: 0; padding: 0; }
+  .notes { display: block !important; }
+}
+</style>
+</head>
+<body>
+
+<button id="pdf-btn" onclick="window.print()">⬇ Export PDF</button>
+
+<div class="wrap" id="wrap">
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 1 · COVER                                        -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide on" id="s1" style="background:#0F1C2E;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px;">
+  <!-- Island artwork strip -->
+  <div style="position:absolute;inset:0;overflow:hidden;">
+    <img src="/screenshots/home.jpg" style="width:100%;height:100%;object-fit:cover;opacity:0.18;filter:blur(2px) saturate(1.2);" onerror="this.style.display='none'">
+    <div style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(15,28,46,0.3) 0%,rgba(15,28,46,0.85) 40%,rgba(15,28,46,0.98) 100%);"></div>
+  </div>
+  <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;">
+    <img src="/inbonaire-flamingo.png" style="height:88px;margin-bottom:24px;" onerror="this.style.display='none'" alt="">
+    <div style="font-size:12px;font-weight:700;letter-spacing:3px;color:var(--amber);text-transform:uppercase;margin-bottom:16px;">Business Presentation 2026</div>
+    <h1 style="font-size:58px;font-weight:900;color:#fff;letter-spacing:-2px;line-height:1.05;margin-bottom:20px;">Grow Your Business<br>on <span style="color:var(--amber-light);">Bonaire</span></h1>
+    <p style="font-size:18px;color:rgba(255,255,255,0.55);max-width:580px;line-height:1.6;margin-bottom:40px;">inBonaire is the all-in-one digital platform built exclusively for the island — connecting local businesses with residents and tourists.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🍽 Restaurants</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🛍 Retail</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🛎 Services</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">📅 Bookings</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🎉 Events</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🏠 Rentals</span>
+      <span style="padding:7px 16px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;">🤿 Tours</span>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Welcome. This is inBonaire — the first dedicated digital platform for businesses on the island of Bonaire. Today we'll walk through what the platform does, what makes it stand out, and exactly how it helps your type of business grow. No generic tools — this is built for Bonaire.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 2 · THE CHALLENGE                                -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s2" style="background:#fff;flex-direction:row;">
+  <div style="width:42%;background:var(--dark);padding:64px 48px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:32px;">
+      <img src="/inbonaire-flamingo.png" style="height:30px;" onerror="this.style.display='none'" alt="">
+      <span style="font-weight:800;font-size:17px;color:#fff;">in<span style="color:var(--amber-light);">Bonaire</span></span>
+    </div>
+    <div class="lbl" style="color:rgba(255,255,255,0.35);">The Challenge</div>
+    <h2 style="font-size:38px;font-weight:900;color:#fff;line-height:1.15;margin-top:14px;letter-spacing:-1px;">Running a business on Bonaire is hard.</h2>
+    <p style="color:rgba(255,255,255,0.5);font-size:14px;line-height:1.65;margin-top:18px;">Without the right tools, reaching customers, managing payments, and keeping up with tourism demand is a daily struggle.</p>
+  </div>
+  <div style="flex:1;padding:56px 48px;display:flex;flex-direction:column;justify-content:center;gap:22px;">
+    <div style="display:flex;gap:16px;padding:20px;border-radius:12px;background:#FFF8ED;border-left:4px solid var(--amber);">
+      <div style="font-size:28px;flex-shrink:0;">💸</div>
+      <div><h4 style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--dark);">Payments are fragmented</h4><p style="font-size:13px;color:var(--gray);line-height:1.5;">Tourists carry cards, locals prefer Sentoo bank transfers, and cash is still everywhere — managing all three costs time and causes mistakes.</p></div>
+    </div>
+    <div style="display:flex;gap:16px;padding:20px;border-radius:12px;background:#FFF8ED;border-left:4px solid var(--amber);">
+      <div style="font-size:28px;flex-shrink:0;">📣</div>
+      <div><h4 style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--dark);">Tourists can't find you</h4><p style="font-size:13px;color:var(--gray);line-height:1.5;">Visitors arrive not knowing where to eat, what to do, or where to shop. Without a local discovery platform, your business is invisible to them.</p></div>
+    </div>
+    <div style="display:flex;gap:16px;padding:20px;border-radius:12px;background:#FFF8ED;border-left:4px solid var(--amber);">
+      <div style="font-size:28px;flex-shrink:0;">📋</div>
+      <div><h4 style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--dark);">No unified management system</h4><p style="font-size:13px;color:var(--gray);line-height:1.5;">Inventory, orders, staff, and reports are managed across disconnected apps — or on paper — wasting hours every single week.</p></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Let's be honest about the challenges first. Bonaire businesses face three big daily problems: fragmented payment methods, invisibility to tourists, and no single system to manage operations. inBonaire solves all three simultaneously.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 3 · REAL SCREENSHOT TOUR — DISCOVERY PAGE        -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s3" style="background:var(--dark);flex-direction:row;">
+  <!-- Left: annotated screenshot -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:36px;overflow:hidden;">
+    <div style="position:relative;display:inline-block;">
+      <!-- Desktop frame -->
+      <div class="desktop-f" style="width:560px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:12px;margin-left:8px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:8px;color:#666;">inbonaire.com/food</span></div></div>
+        <div class="desktop-screen" style="height:360px;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire food discovery page">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+
+      <!-- Callout badges overlaid on screenshot (adjusted for frame offset) -->
+      <div class="callout-badge" style="top:50px;left:16px;" data-tip="Platform logo & navigation">1</div>
+      <div class="callout-badge" style="top:50px;right:40px;" data-tip="Search, theme toggle, profile">2</div>
+      <div class="callout-badge" style="top:155px;left:80px;" data-tip="Smart dietary & budget filters">3</div>
+      <div class="callout-badge" style="top:195px;left:16px;" data-tip="Category grid: Local Cuisine, Dining, International...">4</div>
+      <div class="callout-badge" style="top:320px;left:60px;" data-tip="Restaurant search bar">5</div>
+      <div class="callout-badge" style="bottom:48px;left:120px;" data-tip="Bottom navigation: Food, Shopping, Services, Events">6</div>
+    
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="App discovery mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="App discovery tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+  <!-- Right: legend -->
+  <div style="width:340px;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;border-left:1px solid rgba(255,255,255,0.06);">
+    <div class="lbl amber">Live App · Discovery</div>
+    <h2 style="font-size:30px;font-weight:900;color:#fff;letter-spacing:-0.8px;margin:12px 0 28px;line-height:1.2;">How customers find your business</h2>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">1</div><div class="cl-text"><strong>inBonaire navigation</strong> — platform logo, dark mode, and profile on every page</div></div>
+      <div class="cl-item"><div class="cl-num">2</div><div class="cl-text"><strong>Search &amp; personalisation</strong> — quick search and theme controls always accessible</div></div>
+      <div class="cl-item"><div class="cl-num">3</div><div class="cl-text"><strong>Smart filters</strong> — Budget ≤$14, Vegan, Gluten-Free, Healthy Choice filters in one tap</div></div>
+      <div class="cl-item"><div class="cl-num">4</div><div class="cl-text"><strong>Category grid</strong> — Local Cuisine, Dining, International, Fast Food, Food Truck, Bakery &amp; more</div></div>
+      <div class="cl-item"><div class="cl-num">5</div><div class="cl-text"><strong>Restaurant search</strong> — search by name, location, or cuisine type instantly</div></div>
+      <div class="cl-item"><div class="cl-num">6</div><div class="cl-text"><strong>Bottom navigation</strong> — Food, Shopping, Services, Events always one tap away</div></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> This is a live screenshot of the real inBonaire app — the Food Discovery page. When a customer opens the app, this is what they see. Category filters, smart dietary tags, and a search bar that finds your restaurant by name, location, or cuisine. No barriers, no sign-up required to browse.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 4 · REAL SCREENSHOT TOUR — BUSINESS SIGN-UP      -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s4" style="background:var(--dark);flex-direction:row;">
+  <!-- Left: legend -->
+  <div style="width:340px;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid rgba(255,255,255,0.06);">
+    <div class="lbl amber">Live App · Registration</div>
+    <h2 style="font-size:30px;font-weight:900;color:#fff;letter-spacing:-0.8px;margin:12px 0 28px;line-height:1.2;">Getting your business on the platform</h2>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">1</div><div class="cl-text"><strong>Flamingo branding</strong> — instantly recognizable; matches Bonaire's iconic identity</div></div>
+      <div class="cl-item"><div class="cl-num">2</div><div class="cl-text"><strong>Login / Register tabs</strong> — returning and new businesses in one clean screen</div></div>
+      <div class="cl-item"><div class="cl-num">3</div><div class="cl-text"><strong>Secure login</strong> — username, email, or Account ID login with 30-day remember-me</div></div>
+      <div class="cl-item"><div class="cl-num">4</div><div class="cl-text"><strong>For Customers panel</strong> — what residents and tourists can do in the app</div></div>
+      <div class="cl-item"><div class="cl-num">5</div><div class="cl-text"><strong>For Business Owners panel</strong> — manage profile, process orders, handle payments, track analytics</div></div>
+      <div class="cl-item"><div class="cl-num">6</div><div class="cl-text"><strong>Community CTA</strong> — "Join our community today" — one sign-up for both business and consumer</div></div>
+    </div>
+  </div>
+  <!-- Right: annotated screenshot -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:36px;overflow:hidden;">
+    <div style="position:relative;display:inline-block;">
+      <div class="desktop-f" style="width:560px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:12px;margin-left:8px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:8px;color:#666;">inbonaire.com/auth</span></div></div>
+        <div class="desktop-screen" style="height:360px;">
+          <img src="/screenshots/s3-dashboard.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire login and registration page">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <!-- Callout badges -->
+      <div class="callout-badge" style="top:70px;left:120px;" data-tip="inBonaire flamingo logo">1</div>
+      <div class="callout-badge" style="top:120px;left:60px;" data-tip="Login / Register tabs">2</div>
+      <div class="callout-badge" style="top:185px;left:16px;" data-tip="Secure username / email login">3</div>
+      <div class="callout-badge" style="top:120px;right:50px;" data-tip="For Customers feature list">4</div>
+      <div class="callout-badge" style="top:200px;right:30px;" data-tip="For Business Owners feature list">5</div>
+      <div class="callout-badge" style="bottom:78px;right:60px;" data-tip="Join community CTA">6</div>
+    
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/s3-dashboard.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Business dashboard mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/s3-dashboard.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Business dashboard tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> This is the actual login and registration screen. The left panel handles account access — businesses can log in with their username, email, or Account ID. The right amber panel clearly communicates the dual value proposition: what customers get and what business owners get. Registration takes under 5 minutes.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 4b · REAL SCREENSHOT — SHOPPING DISCOVERY       -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s4b" style="background:var(--dark);flex-direction:row;">
+  <!-- Left: annotated screenshot -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:32px;overflow:hidden;">
+    <div style="position:relative;display:inline-block;">
+      <div class="desktop-f" style="width:560px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:12px;margin-left:8px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:8px;color:#666;">inbonaire.com/shopping</span></div></div>
+        <div class="desktop-screen" style="height:360px;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Shopping page">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:52px;left:18px;" data-tip="Marketplace banner — peer-to-peer trading">1</div>
+      <div class="callout-badge" style="top:105px;left:16px;" data-tip="All category selected (active, amber)">2</div>
+      <div class="callout-badge" style="top:105px;right:55px;" data-tip="Category grid: Clothing, Groceries, Gifts, Art & Crafts…">3</div>
+      <div class="callout-badge" style="top:195px;left:16px;" data-tip="Filters dropdown + Budget $25 tag">4</div>
+      <div class="callout-badge" style="top:260px;left:18px;" data-tip="Product card with favourite heart icon">5</div>
+      <div class="callout-badge" style="bottom:48px;left:120px;" data-tip="Bottom nav: Food, Shopping (active), Services, Events">6</div>
+    
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Retail shopping mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Retail shopping tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+  <!-- Right: legend -->
+  <div style="width:340px;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;border-left:1px solid rgba(255,255,255,0.06);">
+    <div class="lbl amber">Live App · Shopping</div>
+    <h2 style="font-size:30px;font-weight:900;color:#fff;letter-spacing:-0.8px;margin:12px 0 28px;line-height:1.2;">Where customers find your products</h2>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">1</div><div class="cl-text"><strong>Marketplace entry</strong> — peer-to-peer buying, selling, and trading integrated into Shopping</div></div>
+      <div class="cl-item"><div class="cl-num">2</div><div class="cl-text"><strong>Active category filter</strong> — "All" selected (amber); one tap filters to a specific product type</div></div>
+      <div class="cl-item"><div class="cl-num">3</div><div class="cl-text"><strong>Category grid</strong> — Clothing, Groceries &amp; Food, Gifts &amp; Jewelry, Art &amp; Crafts, Souvenirs, Electronics, and more</div></div>
+      <div class="cl-item"><div class="cl-num">4</div><div class="cl-text"><strong>Smart filters</strong> — price range, availability, and Budget $25 tag in one tap</div></div>
+      <div class="cl-item"><div class="cl-num">5</div><div class="cl-text"><strong>Product cards</strong> — photo, name, price, and save-to-favourites in a clean grid</div></div>
+      <div class="cl-item"><div class="cl-num">6</div><div class="cl-text"><strong>Bottom navigation</strong> — Shopping tab active; Food, Services, and Events always reachable</div></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> This is the live Shopping discovery page. Every retail business on inBonaire appears here. Customers browse by category — Clothing, Groceries, Gifts, Art & Crafts, Souvenirs — filter by budget, and tap a product to buy instantly. The Marketplace banner lets customers also buy and sell second-hand items locally.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 4c · REAL SCREENSHOT — EVENTS & CHALLENGES      -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s4c" style="background:#0B1420;flex-direction:row;gap:0;">
+  <!-- Left: Events screenshot -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:28px 16px 28px 28px;overflow:hidden;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;">
+      <div class="lbl amber" style="align-self:flex-start;margin-left:8px;">Live App · Events</div>
+      <div style="position:relative;display:inline-block;width:100%;max-width:480px;">
+        <div class="desktop-f" style="width:100%;">
+          <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com/events</span></div></div>
+          <div class="desktop-screen" style="height:300px;">
+            <img src="/screenshots/ss-events2.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Events page">
+          </div>
+        </div>
+        <div class="desktop-stand"></div>
+        <div class="callout-badge" style="top:44px;left:8px;" data-tip="Events / Happy Hour / Challenges tab bar">A</div>
+        <div class="callout-badge" style="top:44px;right:24px;" data-tip="Map View toggle for location-based discovery">B</div>
+        <div class="callout-badge" style="top:110px;left:8px;" data-tip="Tours & Attractions · Upcoming Events · Vibes sub-tabs">C</div>
+        <div class="callout-badge" style="top:185px;left:8px;" data-tip="Live event card — Flamingo Beach Carnival · Kralendijk">D</div>
+        <div class="callout-badge" style="top:185px;right:24px;" data-tip="Free badge · Join Event amber CTA button">E</div>
+      </div>
+    </div>
+  </div>
+  <!-- Right: Challenges screenshot -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:28px 28px 28px 16px;overflow:hidden;border-left:1px solid rgba(255,255,255,0.05);">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;">
+      <div class="lbl" style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--amber);align-self:flex-start;margin-left:8px;">Live App · Challenges</div>
+      <div style="position:relative;display:inline-block;width:100%;max-width:480px;">
+        <div class="desktop-f" style="width:100%;">
+          <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com/challenges</span></div></div>
+          <div class="desktop-screen" style="height:300px;">
+            <img src="/screenshots/ss-challenges.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Challenges page">
+          </div>
+        </div>
+        <div class="desktop-stand"></div>
+        <div class="callout-badge" style="top:44px;right:24px;" data-tip="Events, Happy Hour, Challenges — 3 discovery tabs">1</div>
+        <div class="callout-badge" style="top:105px;left:8px;" data-tip="Community Challenges hero — win prizes from businesses">2</div>
+        <div class="callout-badge" style="top:145px;right:24px;" data-tip="All Types dropdown filter">3</div>
+        <div class="callout-badge" style="top:185px;left:8px;" data-tip="All Challenges · Active · My Challenges filter tabs">4</div>
+        <div class="callout-badge" style="bottom:60px;left:50%;" data-tip="Trophy icon — challenges drive loyal repeat customers">5</div>
+      
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-events2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Events listing mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-events2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Events listing tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Two more live pages. Left: the Events tab shows upcoming events in Kralendijk with real listings, a Map View toggle, and sub-tabs for Tours and Vibes. Right: the Challenges tab — businesses sponsor community challenges where customers earn prizes. This drives repeat visits and word-of-mouth at zero cost to you beyond the prize.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 4d · REAL SCREENSHOT — SERVICES DISCOVERY       -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s4d" style="background:var(--dark);flex-direction:row;">
+  <!-- Right: annotated screenshot (services) -->
+  <div style="flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:32px;overflow:hidden;">
+    <div style="position:relative;display:inline-block;">
+      <div class="desktop-f" style="width:560px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:12px;margin-left:8px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:8px;color:#666;">inbonaire.com/services</span></div></div>
+        <div class="desktop-screen" style="height:360px;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Services page">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:52px;left:16px;" data-tip="Services section heading">1</div>
+      <div class="callout-badge" style="top:100px;left:16px;" data-tip="Wellness category — active, amber highlight">2</div>
+      <div class="callout-badge" style="top:100px;right:40px;" data-tip="Specialist and Rentals tabs beside Wellness">3</div>
+      <div class="callout-badge" style="top:168px;left:16px;" data-tip="Beauty, Care, Fitness sub-category row">4</div>
+      <div class="callout-badge" style="top:235px;left:16px;" data-tip="Budget $25, Spa & Wellness, Beauty & Salon, Massage, Tailor filter pills">5</div>
+      <div class="callout-badge" style="top:285px;left:16px;" data-tip="Search bar — find by name or service type">6</div>
+    
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Services listing mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Services listing tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+  <!-- Left: legend -->
+  <div style="width:340px;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid rgba(255,255,255,0.06);order:-1;">
+    <div class="lbl amber">Live App · Services</div>
+    <h2 style="font-size:30px;font-weight:900;color:#fff;letter-spacing:-0.8px;margin:12px 0 28px;line-height:1.2;">How service businesses get discovered</h2>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">1</div><div class="cl-text"><strong>Services hub</strong> — dedicated section separate from restaurants and retail</div></div>
+      <div class="cl-item"><div class="cl-num">2</div><div class="cl-text"><strong>Wellness (active)</strong> — amber highlight shows selected top-level category; switches to Specialist or Rentals instantly</div></div>
+      <div class="cl-item"><div class="cl-num">3</div><div class="cl-text"><strong>Specialist &amp; Rentals tabs</strong> — legal, financial, equipment rental, and more in separate discoverable buckets</div></div>
+      <div class="cl-item"><div class="cl-num">4</div><div class="cl-text"><strong>Sub-categories</strong> — Beauty, Care, Fitness rows drill into the exact service type</div></div>
+      <div class="cl-item"><div class="cl-num">5</div><div class="cl-text"><strong>Filter pills</strong> — Budget, Spa &amp; Wellness, Beauty &amp; Salon, Massage, Tailor — one-tap intent matching</div></div>
+      <div class="cl-item"><div class="cl-num">6</div><div class="cl-text"><strong>Search bar</strong> — find any service provider by name, category, or keyword instantly</div></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> This is the live Services discovery page. Customers choose between Wellness, Specialist, and Rentals at the top, then narrow down by sub-category and filter pill. A spa, beauty salon, massage therapist, or tailor is never more than two taps away. This is the page your business appears on.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 5 · WHAT IS INBONAIRE                           -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s5" style="background:#FFF8ED;flex-direction:column;padding:52px 72px;justify-content:center;">
+  <div class="lbl amber">The Solution</div>
+  <h2 style="font-size:44px;font-weight:900;color:var(--dark);letter-spacing:-1.5px;margin-top:10px;">One platform. Every type of business.<br><span class="amber">The whole island.</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:36px;">
+    <div style="background:#fff;border-radius:14px;padding:24px 20px;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+      <div style="font-size:32px;margin-bottom:10px;">🛒</div>
+      <h4 style="font-size:15px;font-weight:700;color:var(--dark);margin-bottom:6px;">Digital Storefront</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">A public profile and storefront that works for restaurants, retail, services, events, rentals, and tours — all under one roof.</p>
+    </div>
+    <div style="background:#fff;border-radius:14px;padding:24px 20px;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+      <div style="font-size:32px;margin-bottom:10px;">💳</div>
+      <h4 style="font-size:15px;font-weight:700;color:var(--dark);margin-bottom:6px;">Smart Payments</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Accept card payments (CXPay), local bank transfers (Sentoo), and inWallet digital payments — all from one dashboard.</p>
+    </div>
+    <div style="background:#fff;border-radius:14px;padding:24px 20px;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+      <div style="font-size:32px;margin-bottom:10px;">📊</div>
+      <h4 style="font-size:15px;font-weight:700;color:var(--dark);margin-bottom:6px;">Business Dashboard</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Real-time orders, inventory, staff management, analytics, and financial reports — everything in one place.</p>
+    </div>
+    <div style="background:#fff;border-radius:14px;padding:24px 20px;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+      <div style="font-size:32px;margin-bottom:10px;">🌍</div>
+      <h4 style="font-size:15px;font-weight:700;color:var(--dark);margin-bottom:6px;">Tourist-Ready</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Multi-language (EN/NL/ES/Papiamento), multi-currency (USD/EUR/ANG), and dedicated Tourist Mode for visitors.</p>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> inBonaire isn't just an app — it's a complete business operating system for Bonaire. Your business gets a discovery-ready digital storefront, smart payment handling, a full management dashboard, and it's built to serve tourists in their own language and currency automatically.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 6 · HOW IT WORKS                                 -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s6" style="background:var(--dark);flex-direction:column;padding:52px 72px;justify-content:center;">
+  <div class="lbl amber">Getting Started</div>
+  <h2 style="font-size:44px;font-weight:900;color:#fff;letter-spacing:-1.5px;margin-top:10px;">Up and running in <span class="amber-light">3 simple steps.</span></h2>
+  <div style="display:flex;gap:0;margin-top:52px;align-items:flex-start;">
+    <div style="flex:1;text-align:center;position:relative;">
+      <div style="width:56px;height:56px;border-radius:50%;background:var(--amber);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">1</div>
+      <h4 style="font-size:16px;font-weight:700;color:#fff;margin-bottom:8px;">Create your profile</h4>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.5;max-width:200px;margin:0 auto;">Sign up, choose your business type, and set up your storefront with photos, hours, and contact details.</p>
+      <div style="position:absolute;top:28px;left:60%;width:80%;height:2px;background:rgba(201,148,58,0.25);"></div>
+    </div>
+    <div style="flex:1;text-align:center;position:relative;">
+      <div style="width:56px;height:56px;border-radius:50%;background:var(--amber);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">2</div>
+      <h4 style="font-size:16px;font-weight:700;color:#fff;margin-bottom:8px;">Add your products or services</h4>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.5;max-width:200px;margin:0 auto;">Upload your menu, products, services, or listings. Set prices, availability, and photos — takes minutes.</p>
+      <div style="position:absolute;top:28px;left:60%;width:80%;height:2px;background:rgba(201,148,58,0.25);"></div>
+    </div>
+    <div style="flex:1;text-align:center;position:relative;">
+      <div style="width:56px;height:56px;border-radius:50%;background:var(--amber);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">3</div>
+      <h4 style="font-size:16px;font-weight:700;color:#fff;margin-bottom:8px;">Start receiving orders</h4>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.5;max-width:200px;margin:0 auto;">Customers find you, order through the app, and pay instantly. You manage everything from your dashboard.</p>
+      <div style="position:absolute;top:28px;left:60%;width:80%;height:2px;background:rgba(201,148,58,0.25);"></div>
+    </div>
+    <div style="flex:1;text-align:center;">
+      <div style="width:56px;height:56px;border-radius:50%;background:var(--amber);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">4</div>
+      <h4 style="font-size:16px;font-weight:700;color:#fff;margin-bottom:8px;">Grow with insights</h4>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.5;max-width:200px;margin:0 auto;">Track sales, loyalty redemptions, staff performance, and export financial reports anytime.</p>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Getting on inBonaire is quick. You create your profile, add what you sell, and immediately start receiving orders and payments. The platform handles notifications, email receipts, and reporting automatically from day one.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 7 · STANDOUT FEATURES PART 1                    -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s7" style="background:#fff;flex-direction:column;padding:48px 64px;justify-content:center;">
+  <div class="lbl amber">What Makes Us Different · Part 1</div>
+  <h2 style="font-size:38px;font-weight:900;color:var(--dark);letter-spacing:-1px;margin-top:10px;">Built for how Bonaire <span class="amber">actually works.</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:30px;">
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">🖥</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">Universal POS — Offline Too</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">A full point-of-sale system for every business type. If the internet drops, it keeps working and syncs automatically when you reconnect.</p>
+    </div>
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">💳</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">CXPay + Sentoo Payments</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Accept Visa/Mastercard via CXPay and local bank transfers via Sentoo — the two payment methods your customers already use on Bonaire.</p>
+    </div>
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">🎁</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">Gift Cards</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Sell $10, $25, $50, and $100 store-value gift cards for your business. Customers buy in the app and redeem at checkout — zero effort for you.</p>
+    </div>
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">🏆</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">Loyalty Program (CRP)</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Built-in points-per-dollar rewards, tiered memberships, and digital punch cards. Keeps customers coming back without extra work from you.</p>
+    </div>
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">📦</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">Real-Time Inventory</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Stock levels update the moment a sale is made — online or at the till. Low stock badges and flash sale timers appear automatically on your storefront.</p>
+    </div>
+    <div style="border-radius:14px;padding:24px;background:#FFF8ED;border:1px solid rgba(201,148,58,0.15);">
+      <div style="font-size:28px;margin-bottom:10px;">🚚</div>
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--dark);">Delivery System</h4>
+      <p style="font-size:12px;color:var(--gray);line-height:1.5;">Retail businesses can offer delivery with configurable fees and radius. Driver assignment built in — no third-party service needed.</p>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> These are the features that genuinely set inBonaire apart. The offline POS is critical for Bonaire — internet isn't always reliable. CXPay and Sentoo are what your customers already use. The loyalty program runs completely automatically once you set it up.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8 · STANDOUT FEATURES PART 2                    -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8" style="background:var(--dark);flex-direction:column;padding:48px 64px;justify-content:center;">
+  <div class="lbl amber">What Makes Us Different · Part 2</div>
+  <h2 style="font-size:38px;font-weight:900;color:#fff;letter-spacing:-1px;margin-top:10px;">More tools. <span class="amber-light">Less admin.</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px;">
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">👥</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Staff Management</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Employee CRUD, QR code time-tracking, scheduling, and POS permission levels.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">📈</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Financial Reports</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Gross sales, tax, fees, and net earnings. Export CSV or PDF in one click. Tax season sorted.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">🌐</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">4 Languages · 3 Currencies</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">English, Dutch, Spanish, Papiamento. USD, EUR, ANG — automatically for each visitor.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">🤖</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">AI Poster Maker</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Generate professional promotional posters using AI. No design skills needed.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">🔔</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Instant Notifications</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Push alerts the moment an order arrives, a payment confirms, or a review posts.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">📱</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Works on Any Device</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Installs on any phone, tablet, or computer from the browser — iOS, Android, Windows. No app store needed.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">⭐</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Reviews &amp; Responses</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Customers leave reviews; you respond publicly — building trust with every new visitor.</p>
+    </div>
+    <div style="border-radius:12px;padding:20px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);">
+      <div style="font-size:26px;margin-bottom:8px;">🏖</div>
+      <h4 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Vacation Mode</h4>
+      <p style="font-size:11px;color:rgba(255,255,255,0.45);line-height:1.5;">Going off-island? One tap pauses new orders while keeping your profile visible.</p>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Beyond core commerce, inBonaire gives you a complete business toolkit. Staff management with QR clock-in, AI marketing posters, automatic multi-language storefronts, and one-click financial reporting — things that used to require four or five separate subscriptions.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8b · BUSINESS DASHBOARD                          -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8b" style="background:linear-gradient(135deg,#0F1C2E 0%,#162032 100%);flex-direction:row;gap:0;">
+  <!-- Left: header + legend -->
+  <div style="width:38%;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;gap:20px;">
+    <div class="lbl amber">My Business · Dashboard</div>
+    <h2 style="font-size:36px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">Your entire business<br><span class="amber-light">in one view.</span></h2>
+    <p style="font-size:13px;color:rgba(255,255,255,0.55);line-height:1.7;">The My Business dashboard centralises analytics, wallet, orders, and staff into a single password-protected hub — visible on phone, tablet, or desktop.</p>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num" style="background:var(--amber);">1</div><div class="cl-text"><strong>Revenue snapshot</strong> — gross, fees & net this period</div></div>
+      <div class="cl-item"><div class="cl-num" style="background:var(--amber);">2</div><div class="cl-text"><strong>Live order feed</strong> — new, preparing, ready, delivered</div></div>
+      <div class="cl-item"><div class="cl-num" style="background:var(--amber);">3</div><div class="cl-text"><strong>Bar chart</strong> — daily sales trend with peak-day highlight</div></div>
+      <div class="cl-item"><div class="cl-num" style="background:var(--amber);">4</div><div class="cl-text"><strong>Export</strong> — one-click CSV / PDF financial reports</div></div>
+      <div class="cl-item"><div class="cl-num" style="background:var(--amber);">5</div><div class="cl-text"><strong>Staff tab</strong> — QR clock-in, scheduling, permissions</div></div>
+    </div>
+  </div>
+  <!-- Right: real screenshot — analytics + phone frame -->
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:20px;padding:20px;">
+    <!-- Phone frame with screenshot crop -->
+    <div class="phone-wrap">
+      <div class="phone-f" style="width:112px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:210px;overflow:hidden;">
+          <img src="/screenshots/ss-analytics.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top left;" alt="Analytics dashboard mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-analytics.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Analytics dashboard tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    <!-- Desktop frame with real screenshot -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div class="desktop-f" style="width:480px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#888;">inbonaire.com/my-business · Analytics</span></div></div>
+        <div class="desktop-screen" style="height:280px;position:relative;">
+          <img src="/screenshots/ss-analytics.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="Business analytics dashboard">
+          <div class="callout-badge" style="top:8px;left:8px;" data-tip="Gross Sales: $18,420 — ↑ 14.3% vs March">1</div>
+          <div class="callout-badge" style="top:8px;left:44px;" data-tip="Tax collected (OB 6%): $1,105 due 15 May">2</div>
+          <div class="callout-badge" style="top:8px;right:44px;" data-tip="Net Earnings highlighted in amber: $15,105">3</div>
+          <div class="callout-badge" style="top:100px;left:8px;" data-tip="Daily revenue bar chart — peak day starred">4</div>
+          <div class="callout-badge" style="top:100px;right:8px;" data-tip="Payment method split: inWallet 54%, CXPay 21%, Sentoo 14%">5</div>
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="dev-label">💻 Financial Analytics · /my-business</div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> The My Business hub is password-protected and shows everything in one place: revenue, live orders, staff, and exports. Business owners get an immediate overview when they open the app each morning, and can export a full tax-ready financial report with one click.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8c · POS & CHECKOUT                             -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8c" style="background:#fff;flex-direction:row;gap:0;">
+  <!-- Left panel -->
+  <div style="width:38%;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;gap:18px;background:linear-gradient(135deg,#FFF8ED,#FFF0D0);">
+    <div class="lbl amber">POS · Checkout · Payments</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);letter-spacing:-1px;line-height:1.1;">Sell anywhere,<br><span class="amber">get paid instantly.</span></h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.7;">Every business type gets a dedicated POS system built for their flow — restaurant tables, retail shelves, event doors. Works offline; syncs the moment you reconnect.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.7);border:1px solid rgba(201,148,58,0.2);">
+        <span style="color:var(--amber);font-size:16px;flex-shrink:0;">💳</span>
+        <span style="font-size:12px;font-weight:500;color:var(--dark);"><strong>CXPay card + Sentoo bank transfer</strong> — Bonaire's two dominant payment rails, both in one tap</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.7);border:1px solid rgba(201,148,58,0.2);">
+        <span style="color:var(--amber);font-size:16px;flex-shrink:0;">📲</span>
+        <span style="font-size:12px;font-weight:500;color:var(--dark);"><strong>QR token checkout</strong> — customer scans, pays from inWallet in seconds, no card reader needed</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.7);border:1px solid rgba(201,148,58,0.2);">
+        <span style="color:var(--amber);font-size:16px;flex-shrink:0;">🎁</span>
+        <span style="font-size:12px;font-weight:500;color:var(--dark);"><strong>Gift cards & loyalty at checkout</strong> — redeemed automatically, zero manual steps for staff</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.7);border:1px solid rgba(201,148,58,0.2);">
+        <span style="color:var(--amber);font-size:16px;flex-shrink:0;">📧</span>
+        <span style="font-size:12px;font-weight:500;color:var(--dark);"><strong>Auto email receipt</strong> — customer gets a branded HTML receipt the moment payment clears</span>
+      </div>
+    </div>
+  </div>
+  <!-- Right: real POS screenshot in desktop frame -->
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:20px;background:rgba(201,148,58,0.04);">
+    <!-- Desktop frame with real POS screenshot -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div class="desktop-f" style="width:490px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#888;">inbonaire.com/pos/restaurant · Zeezicht · Table 4</span></div></div>
+        <div class="desktop-screen" style="height:280px;position:relative;">
+          <img src="/screenshots/ss-pos.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="Restaurant POS system">
+          <div class="callout-badge" style="top:8px;left:8px;" data-tip="Menu · Floor Plan · Reservations · Waitlist tabs">1</div>
+          <div class="callout-badge" style="top:8px;right:8px;" data-tip="Current Order cart — Table 4 · Customer loyalty shown">2</div>
+          <div class="callout-badge" style="top:50px;left:8px;" data-tip="Category filter bar + barcode scanner search">3</div>
+          <div class="callout-badge" style="top:140px;left:8px;" data-tip="Menu item grid — emoji, name, desc, orange price">4</div>
+          <div class="callout-badge" style="top:230px;right:8px;" data-tip="QR Pay · Card · Sentoo · Charge $125.28 buttons">5</div>
+        
+    <!-- Phone companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-pos.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="POS system mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-pos.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="POS system tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="dev-label">💻 Restaurant POS · Tablet/Desktop</div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> The POS works across all 7 business types, each with a tailored layout. Staff ring up items on the tablet; customers can pay instantly via inWallet QR scan, CXPay card terminal, Sentoo bank transfer, or cash. Gift cards and loyalty points are redeemed automatically at checkout — no manual discounting needed.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8d · LOYALTY & REWARDS                           -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8d" style="background:linear-gradient(135deg,#0F1C2E 0%,#162032 100%);flex-direction:row;gap:0;">
+  <div style="width:38%;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;gap:18px;">
+    <div class="lbl amber">Loyalty · CRP · Punch Cards</div>
+    <h2 style="font-size:36px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">Keep customers<br><span class="amber-light">coming back.</span></h2>
+    <p style="font-size:13px;color:rgba(255,255,255,0.55);line-height:1.7;">The Customer Relationship &amp; Loyalty Program (CRP) rewards every purchase with points, tiers, and digital punch cards — automatic, zero extra effort for your team.</p>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">A</div><div class="cl-text"><strong>Points balance</strong> — Gold / Platinum tiers, progress bar to next tier</div></div>
+      <div class="cl-item"><div class="cl-num">B</div><div class="cl-text"><strong>Digital punch card</strong> — 7/10 visits shown, reward unlocked at 10th</div></div>
+      <div class="cl-item"><div class="cl-num">C</div><div class="cl-text"><strong>Redeem catalog</strong> — free items, discounts, exclusive member perks</div></div>
+      <div class="cl-item"><div class="cl-num">D</div><div class="cl-text"><strong>Points history</strong> — every earn and redemption logged transparently</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:20px;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div class="desktop-f" style="width:490px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#888;">inbonaire.com/profile/loyalty · Maria R.</span></div></div>
+        <div class="desktop-screen" style="height:280px;position:relative;">
+          <img src="/screenshots/ss-loyalty.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="Loyalty rewards screen">
+          <div class="callout-badge" style="top:8px;left:8px;" data-tip="Gold Member · 2,480 points · Platinum at 5,000">A</div>
+          <div class="callout-badge" style="top:8px;right:8px;" data-tip="Zeezicht digital punch card — 7/10 punches filled">B</div>
+          <div class="callout-badge" style="top:168px;left:8px;" data-tip="Redeem catalog — $5 off (500pts), Free Starter (1000pts)">C</div>
+          <div class="callout-badge" style="top:230px;left:8px;" data-tip="Redeem Now button (amber) for unlocked rewards">D</div>
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="dev-label">💻 Customer Loyalty Dashboard</div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone-f" style="width:112px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:210px;overflow:hidden;">
+          <img src="/screenshots/ss-loyalty.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Loyalty rewards mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-loyalty.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Loyalty rewards tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Every purchase on inBonaire automatically earns loyalty points. Customers see their balance, tier progress, and available rewards right in the app. Business owners configure the rewards catalog once — the system handles all earning, redeeming, and tracking automatically. Punch cards work digitally: customers scan their QR at checkout and progress is recorded instantly.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8e · STAFF MANAGEMENT                            -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8e" style="background:linear-gradient(135deg,#0F1C2E 0%,#162032 100%);flex-direction:row;gap:0;">
+  <div style="width:38%;padding:48px 36px;display:flex;flex-direction:column;justify-content:center;gap:18px;">
+    <div class="lbl amber">Staff Management · Time Tracking</div>
+    <h2 style="font-size:36px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">Run your team<br><span class="amber-light">with one screen.</span></h2>
+    <p style="font-size:13px;color:rgba(255,255,255,0.55);line-height:1.7;">Add staff, set POS permission levels, publish weekly schedules, and track attendance — all from the same dashboard. QR clock-in records GPS and timestamp automatically.</p>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">A</div><div class="cl-text"><strong>Staff list</strong> — name, role, POS permission level, live status</div></div>
+      <div class="cl-item"><div class="cl-num">B</div><div class="cl-text"><strong>QR clock-in station</strong> — staff scan with app, GPS + timestamp logged</div></div>
+      <div class="cl-item"><div class="cl-num">C</div><div class="cl-text"><strong>Today's clock events</strong> — real-time hours tracker per employee</div></div>
+      <div class="cl-item"><div class="cl-num">D</div><div class="cl-text"><strong>Weekly schedule grid</strong> — password-protected shift planner</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:20px;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div class="desktop-f" style="width:490px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#888;">inbonaire.com/my-business · Staff Management</span></div></div>
+        <div class="desktop-screen" style="height:280px;position:relative;">
+          <img src="/screenshots/ss-staff.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="Staff management screen">
+          <div class="callout-badge" style="top:8px;left:8px;" data-tip="Staff List tab active · 6 team members shown">A</div>
+          <div class="callout-badge" style="top:8px;right:8px;" data-tip="4 Clocked In badge — live status indicator">B</div>
+          <div class="callout-badge" style="top:60px;left:8px;" data-tip="Marco Ríos · Head Chef · 6h 12m clocked in today">C</div>
+          <div class="callout-badge" style="top:60px;right:8px;" data-tip="QR Clock-In Station — scan to clock in/out with GPS">D</div>
+          <div class="callout-badge" style="top:160px;right:8px;" data-tip="Today's Clock Events — time-stamped QR scan log">E</div>
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="dev-label">💻 Staff Management · /my-business</div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone-f" style="width:112px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:210px;overflow:hidden;">
+          <img src="/screenshots/ss-staff.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Staff management mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-staff.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Staff management tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Staff management is built directly into the My Business dashboard. You add employees, assign their POS access level (full, limited, or view-only), and publish weekly schedules. Employees clock in and out by scanning the station QR code with their inBonaire app — no time cards, no manual entry. Hours and shifts export to the financial reports for accurate payroll.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 8f · ORDER MANAGEMENT                            -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s8f" style="background:linear-gradient(135deg,#0F1C2E 0%,#162032 100%);flex-direction:row;gap:0;">
+  <div style="width:36%;padding:44px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px;">
+    <div class="lbl amber">Live Order Management</div>
+    <h2 style="font-size:34px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1.1;">Every order,<br><span class="amber-light">in real time.</span></h2>
+    <p style="font-size:13px;color:rgba(255,255,255,0.55);line-height:1.7;">From the moment a customer places an order to the moment it's delivered — every status update is live and instant. Works for dine-in, takeout, and delivery.</p>
+    <div class="callout-legend">
+      <div class="cl-item"><div class="cl-num">1</div><div class="cl-text"><strong>New orders</strong> — Accept or reject with one tap; timer counts up</div></div>
+      <div class="cl-item"><div class="cl-num">2</div><div class="cl-text"><strong>Cooking status</strong> — colour-coded urgency; 🔥 timer warns overdue orders</div></div>
+      <div class="cl-item"><div class="cl-num">3</div><div class="cl-text"><strong>Ready &amp; Delivered</strong> — one-tap confirmation closes the loop, triggers receipt email</div></div>
+      <div class="cl-item"><div class="cl-num">4</div><div class="cl-text"><strong>Filter by type</strong> — Dine-in / Delivery / Takeout views, live driver ETA shown</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:20px;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div class="desktop-f" style="width:510px;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#888;">inbonaire.com/my-business · Live Orders · Zeezicht</span></div></div>
+        <div class="desktop-screen" style="height:290px;position:relative;">
+          <img src="/screenshots/ss-orders.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="Live order management screen">
+          <div class="callout-badge" style="top:8px;left:8px;" data-tip="New 4 · Cooking 6 · Ready 3 · Done today 41 status pills">1</div>
+          <div class="callout-badge" style="top:8px;right:8px;" data-tip="Filter: All / Dine-in / Delivery / Takeout · Live sync ON indicator">4</div>
+          <div class="callout-badge" style="top:100px;left:8px;" data-tip="New order #1051 — Accept → Cooking or Reject buttons">1</div>
+          <div class="callout-badge" style="top:100px;right:8px;" data-tip="Cooking #1048 — ⏱ 14:22 orange timer warning (overdue)">2</div>
+          <div class="callout-badge" style="top:220px;left:200px;" data-tip="Ready order #1045 — Delivered ✓ green button closes order">3</div>
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="dev-label">💻 Live Order Management · /my-business</div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone-f" style="width:112px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:210px;overflow:hidden;">
+          <img src="/screenshots/ss-orders.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Order management mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-orders.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Live order management tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> The Live Orders board is updated in real time via WebSockets — no refreshing needed. Staff see every order the moment it comes in. Each card shows order type (dine-in, delivery, takeout), items, total, payment method, and a timer. Orange timers flag orders that have been cooking too long. One tap moves an order to the next status and auto-fires a push notification to the customer. Delivery orders show the assigned driver and live ETA.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 9 · RESTAURANT                                   -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s9" style="background:linear-gradient(135deg,#FFF8ED 60%,#FFF0D0 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🍽</div>
+    <div class="lbl amber">Business Type 1 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Restaurants &amp;<br>Food Businesses</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">From beachside snack bars to full-service restaurants — manage your menu, orders, and tables from one screen.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(201,148,58,0.2);">
+        <span class="amber" style="font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Digital menu with availability toggles</strong> — mark items sold out instantly, no reprinting</span>
+      </div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(201,148,58,0.2);">
+        <span class="amber" style="font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Restaurant POS + PDF menu upload</strong> — take orders at the table or let customers order from their phones</span>
+      </div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(201,148,58,0.2);">
+        <span class="amber" style="font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Happy Hour management</strong> — schedule deals that activate and expire automatically</span>
+      </div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(201,148,58,0.2);">
+        <span class="amber" style="font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Order receipt emails sent automatically</strong> — no manual paperwork for customers or staff</span>
+      </div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(201,148,58,0.2);">
+        <span class="amber" style="font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Shown to tourists in 4 languages</strong> — your menu displays in EN/NL/ES/Papiamento automatically</span>
+      </div>
+    </div>
+  </div>
+  <!-- Real screenshot right side — Restaurant -->
+  <div style="flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:12px;background:rgba(201,148,58,0.06);">
+    <div class="lbl amber" style="align-self:flex-start;">Live App · Food Discovery</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;width:100%;">
+      <div style="flex:1;position:relative;">
+      <div class="desktop-f" style="width:100%;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com</span></div></div>
+        <div class="desktop-screen" style="height:340px;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire food discovery">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:46px;left:8px;" data-tip="Category grid — Local Cuisine, Dining, International, Fast Food…">1</div>
+      <div class="callout-badge" style="top:100px;left:8px;" data-tip="Smart filters: Budget ≤$14, Vegan, Gluten-Free">2</div>
+      <div class="callout-badge" style="top:170px;left:8px;" data-tip="Restaurant cards with photos, name, and price range">3</div>
+      <div class="callout-badge" style="top:46px;right:16px;" data-tip="Search, dark-mode toggle, profile — always visible">4</div>
+      <div class="callout-badge" style="bottom:52px;left:50%;" data-tip="Food tab active (amber) in bottom navigation">5</div>
+    </div>
+    <div style="display:flex;gap:16px;margin-top:4px;">
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);display:flex;align-items:center;gap:5px;"><span class="callout-badge" style="position:static;width:18px;height:18px;font-size:10px;">1</span> Category grid</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);display:flex;align-items:center;gap:5px;"><span class="callout-badge" style="position:static;width:18px;height:18px;font-size:10px;">2</span> Smart filters</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);display:flex;align-items:center;gap:5px;"><span class="callout-badge" style="position:static;width:18px;height:18px;font-size:10px;">3</span> Restaurant cards</div>
+    
+    </div><!-- /inner position:relative -->
+    <!-- Phone frame companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Restaurant discovery mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Restaurant discovery tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> For restaurants, inBonaire provides a full POS system that works even without internet. Customers browse your menu in their language, order from their phone, and you get an instant push notification. The analytics dashboard shows revenue, popular dishes, and peak hours at a glance.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 10 · RETAIL / SHOP                               -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s10" style="background:linear-gradient(135deg,#EDF5FF 60%,#D6EAFF 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🛍</div>
+    <div class="lbl" style="color:#2563EB;">Business Type 2 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Retail &amp;<br>Shop Businesses</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Souvenirs, clothing, dive gear, groceries — manage stock, sell online, and deliver island-wide from one dashboard.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(37,99,235,0.2);"><span style="color:#2563EB;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Real-time inventory</strong> — stock updates the moment a sale happens, online or at the till</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(37,99,235,0.2);"><span style="color:#2563EB;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Delivery system built in</strong> — set fee and radius; customers order from home, you assign a driver</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(37,99,235,0.2);"><span style="color:#2563EB;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Returns &amp; exchanges</strong> — handle refunds and swaps directly from the POS</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(37,99,235,0.2);"><span style="color:#2563EB;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Flash sales &amp; low-stock badges</strong> — create urgency automatically when stock runs low</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(37,99,235,0.2);"><span style="color:#2563EB;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Age verification for restricted items</strong> — built-in prompts at POS, no extra hardware</span></div>
+    </div>
+  </div>
+  <!-- Real screenshot right side — Shopping -->
+  <div style="flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:12px;background:rgba(37,99,235,0.04);">
+    <div class="lbl" style="color:#2563EB;align-self:flex-start;">Live App · Shopping Discovery</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;width:100%;">
+      <div style="flex:1;position:relative;">
+      <div class="desktop-f" style="width:100%;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com/shopping</span></div></div>
+        <div class="desktop-screen" style="height:340px;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire shopping discovery">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:46px;left:8px;" data-tip="Marketplace — buy, sell & trade locally">1</div>
+      <div class="callout-badge" style="top:96px;left:8px;" data-tip="All / Clothing / Groceries / Gifts / Art & Crafts categories">2</div>
+      <div class="callout-badge" style="top:160px;left:8px;" data-tip="Souvenirs / Electronics / General / Other row">3</div>
+      <div class="callout-badge" style="top:215px;left:8px;" data-tip="Filters + Budget $25 tag">4</div>
+      <div class="callout-badge" style="top:270px;left:8px;" data-tip="Product card with heart favourite">5</div>
+    
+    </div><!-- /inner position:relative -->
+    <!-- Phone frame companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Retail shopping mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-shopping2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Retail shopping tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Retail businesses get a complete inventory management system. Stock updates in real-time across online and in-store sales. The delivery system lets you offer island-wide delivery without a third-party service. Returns and exchanges are handled right at the POS — no separate system needed.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 11 · SERVICES                                    -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s11" style="background:linear-gradient(135deg,#F0FDF4 60%,#DCFCE7 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🛎</div>
+    <div class="lbl" style="color:#16a34a;">Business Type 3 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Services &amp;<br>Professionals</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Hair salons, spas, laundries, cleaning services — take bookings, manage your team, and get paid, all in one app.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(22,163,74,0.2);"><span style="color:#16a34a;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Online booking system</strong> — customers book 24/7 without calling you</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(22,163,74,0.2);"><span style="color:#16a34a;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Staff selection at booking</strong> — customers choose their preferred stylist or technician</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(22,163,74,0.2);"><span style="color:#16a34a;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Availability calendars</strong> — your schedule stays accurate, zero double-bookings</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(22,163,74,0.2);"><span style="color:#16a34a;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Instant payment at checkout</strong> — customers pay through the app; you get paid immediately</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(22,163,74,0.2);"><span style="color:#16a34a;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Special offers &amp; deals</strong> — run promotions that appear on the discovery page</span></div>
+    </div>
+  </div>
+  <!-- Real screenshot right side — Services -->
+  <div style="flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:12px;background:rgba(22,163,74,0.04);">
+    <div class="lbl" style="color:#16a34a;align-self:flex-start;">Live App · Services Discovery</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;width:100%;">
+      <div style="flex:1;position:relative;">
+      <div class="desktop-f" style="width:100%;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com/services</span></div></div>
+        <div class="desktop-screen" style="height:340px;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire services discovery">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:46px;left:8px;" data-tip="Wellness (active amber) / Specialist / Rentals top tabs">1</div>
+      <div class="callout-badge" style="top:46px;right:16px;" data-tip="Search, dark mode, profile icons">2</div>
+      <div class="callout-badge" style="top:115px;left:8px;" data-tip="Beauty / Care / Fitness sub-category row">3</div>
+      <div class="callout-badge" style="top:175px;left:8px;" data-tip="Budget · Spa & Wellness · Beauty & Salon · Massage · Tailor filter pills">4</div>
+      <div class="callout-badge" style="top:235px;left:8px;" data-tip="Search bar for service providers">5</div>
+    
+    </div><!-- /inner position:relative -->
+    <!-- Phone frame companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Services booking mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-services.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Services booking tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Service businesses like spas and salons benefit most from the online booking system. Customers book 24/7, pick their preferred staff member, and pay in advance — reducing no-shows dramatically and freeing up your phone line entirely.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 12 · BOOKINGS                                    -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s12" style="background:linear-gradient(135deg,#FFF1F2 60%,#FFE4E6 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">📅</div>
+    <div class="lbl" style="color:#e11d48;">Business Type 4 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Bookings &amp;<br>Appointments</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Personal trainers, photographers, tutors, consultants — a full booking and scheduling system built right into the platform.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.2);"><span style="color:#e11d48;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>24/7 self-booking</strong> — customers schedule themselves; you wake up to confirmed appointments</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.2);"><span style="color:#e11d48;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Staff availability calendars</strong> — each team member manages their own slot; zero double-bookings</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.2);"><span style="color:#e11d48;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Services catalogue</strong> — list every service with duration, price, and description</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.2);"><span style="color:#e11d48;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Automatic reminders</strong> — server-side notifications reduce no-shows without effort from you</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.2);"><span style="color:#e11d48;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Loyalty rewards on bookings</strong> — customers earn points on every appointment</span></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px;gap:16px;background:rgba(225,29,72,0.03);">
+    <div style="font-size:11px;font-weight:700;color:#e11d48;letter-spacing:1.5px;text-transform:uppercase;">Loyalty · Booking · Analytics</div>
+    <div style="display:flex;gap:14px;align-items:flex-end;">
+      <!-- Phone: loyalty card -->
+      <div class="phone-wrap">
+        <div class="phone-f" style="width:105px;"><div class="phone-notch"></div><div class="phone-screen" style="height:188px;background:var(--dark);"><div style="font-size:6px;overflow:hidden;width:100%;height:100%;padding:6px;"><div style="background:linear-gradient(135deg,var(--amber),#f5c842);border-radius:6px;padding:6px;margin-bottom:4px;"><div style="font-size:5px;color:rgba(255,255,255,0.8);">Loyalty Points</div><div style="font-size:16px;font-weight:900;color:#fff;line-height:1;">1,240</div><div style="font-size:5.5px;font-weight:700;color:#fff;margin-top:4px;">Maria v/d Berg · Gold</div></div><div style="display:flex;gap:2px;margin-bottom:4px;"><div style="flex:1;height:4px;border-radius:2px;background:var(--amber);"></div><div style="flex:1;height:4px;border-radius:2px;background:var(--amber);"></div><div style="flex:1;height:4px;border-radius:2px;background:var(--amber);"></div><div style="flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.15);"></div></div><div style="font-size:5px;color:rgba(255,255,255,0.5);margin-bottom:3px;">Yoga Punch Card (7/10)</div><div style="display:flex;flex-wrap:wrap;gap:2px;"><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:var(--amber);border:1px solid var(--amber);"></div><div style="width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);"></div><div style="width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);"></div><div style="width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);"></div></div><div style="font-size:4.5px;color:rgba(255,255,255,0.4);margin-top:4px;">3 sessions to free class 🎁</div></div></div></div>
+        <div class="dev-label">📱 Loyalty Card</div>
+      </div>
+      <!-- Tablet: booking slots -->
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="tablet-f" style="width:196px;"><div class="tablet-screen" style="height:146px;background:#FFF1F2;"><div style="font-size:6px;overflow:hidden;width:100%;height:100%;"><div style="background:#881337;height:14%;display:flex;align-items:center;padding:0 6px;"><span style="color:#fda4af;font-weight:800;font-size:6.5px;">Book Appointment</span></div><div style="padding:3px 5px;font-size:5px;font-weight:700;color:#e11d48;">Available · May 6, 2026</div><div style="display:flex;flex-direction:column;gap:2px;padding:0 5px;"><div style="background:#fff;border-radius:3px;padding:2.5px 4px;font-size:4.5px;display:flex;justify-content:space-between;border-left:2px solid #e11d48;"><span style="color:#1a1a1a;">09:00 · Carlos · Personal Training</span><span style="color:#e11d48;font-weight:700;">Book</span></div><div style="background:#fff;border-radius:3px;padding:2.5px 4px;font-size:4.5px;display:flex;justify-content:space-between;border-left:2px solid #9ca3af;"><span style="color:#9ca3af;">10:00 · Carlos · Taken</span></div><div style="background:#fff;border-radius:3px;padding:2.5px 4px;font-size:4.5px;display:flex;justify-content:space-between;border-left:2px solid #e11d48;"><span style="color:#1a1a1a;">11:00 · Ana · Personal Training</span><span style="color:#e11d48;font-weight:700;">Book</span></div><div style="background:#fff;border-radius:3px;padding:2.5px 4px;font-size:4.5px;display:flex;justify-content:space-between;border-left:2px solid #e11d48;"><span style="color:#1a1a1a;">14:00 · Ana · Personal Training</span><span style="color:#e11d48;font-weight:700;">Book</span></div></div></div></div></div>
+        <div class="dev-label">📟 Booking Slots</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+        <div class="desktop-f" style="width:220px;"><div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div></div><div class="desktop-screen" style="height:110px;"><div class="an" style="background:#FFF1F2;"><div class="an-top" style="background:#881337;"><span>Schedule · FitBonaire</span></div><div class="an-cards"><div class="an-card"><div class="an-l">Bookings</div><div class="an-v">56</div><div class="an-u" style="color:#e11d48;">↑ 12%</div></div><div class="an-card"><div class="an-l">Revenue</div><div class="an-v">$2,800</div></div><div class="an-card"><div class="an-l">No-shows</div><div class="an-v">2%</div></div></div><div class="an-chart"><div class="bar" style="height:35%;background:#e11d48;"></div><div class="bar" style="height:55%;background:#e11d48;"></div><div class="bar" style="height:40%;background:#e11d48;"></div><div class="bar" style="height:80%;background:#e11d48;"></div><div class="bar hi" style="height:100%;background:#e11d48;"></div><div class="bar" style="height:60%;background:#e11d48;"></div></div></div></div></div><div class="desktop-stand"></div>
+        <div class="dev-label">💻 Desktop Dashboard</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Appointment businesses love the self-booking system. Instead of managing a WhatsApp calendar manually, customers book online, automatic reminders go out, and no-shows drop to near zero. The loyalty punch card shown keeps clients coming back for their 10th free session automatically.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 13 · EVENTS                                      -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s13" style="background:linear-gradient(135deg,#FDF4FF 60%,#F3E8FF 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🎉</div>
+    <div class="lbl" style="color:#9333ea;">Business Type 5 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Events &amp;<br>Organizers</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Festivals, concerts, diving championships, community nights — sell tickets, manage waitlists, and run a smooth event POS.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(147,51,234,0.2);"><span style="color:#9333ea;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Online ticket sales</strong> — sell tickets with QR code entry; no paper printing needed</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(147,51,234,0.2);"><span style="color:#9333ea;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Waitlist for sold-out events</strong> — automatically notify waitlisted customers when spots open</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(147,51,234,0.2);"><span style="color:#9333ea;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Per-event refund toggle</strong> — choose whether tickets are refundable, event by event</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(147,51,234,0.2);"><span style="color:#9333ea;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Event POS at the door</strong> — take last-minute sales and drink orders on any device</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(147,51,234,0.2);"><span style="color:#9333ea;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Community Challenges</strong> — prize competitions that drive engagement and repeat visits</span></div>
+    </div>
+  </div>
+  <!-- Real screenshot right side — Events -->
+  <div style="flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:12px;background:rgba(147,51,234,0.04);">
+    <div class="lbl" style="color:#9333ea;align-self:flex-start;">Live App · Events Discovery</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;width:100%;">
+      <div style="flex:1;position:relative;">
+      <div class="desktop-f" style="width:100%;">
+        <div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div><div style="flex:1;background:#2c2c2e;border-radius:4px;height:11px;margin-left:6px;display:flex;align-items:center;padding:0 6px;"><span style="font-size:7px;color:#666;">inbonaire.com/events</span></div></div>
+        <div class="desktop-screen" style="height:340px;">
+          <img src="/screenshots/ss-events2.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire events page">
+        </div>
+      </div>
+      <div class="desktop-stand"></div>
+      <div class="callout-badge" style="top:46px;left:8px;" data-tip="Events / Happy Hour / Challenges tab bar">1</div>
+      <div class="callout-badge" style="top:46px;right:16px;" data-tip="Map View — see events by location on Bonaire">2</div>
+      <div class="callout-badge" style="top:110px;left:8px;" data-tip="Tours & Attractions · Upcoming Events · Vibes sub-tabs">3</div>
+      <div class="callout-badge" style="top:182px;left:8px;" data-tip="Community event card — Flamingo Beach Carnival · Kralendijk">4</div>
+      <div class="callout-badge" style="top:230px;right:16px;" data-tip="Free ticket + Join Event amber CTA — one tap to register">5</div>
+    
+    </div><!-- /inner position:relative -->
+    <!-- Phone frame companion -->
+    <div class="phone-wrap" style="flex-shrink:0;margin-top:6px;">
+      <div class="phone-f" style="width:100px;">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" style="height:186px;overflow:hidden;">
+          <img src="/screenshots/ss-events2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Events listing mobile">
+        </div>
+      </div>
+      <div class="dev-label">📱 Mobile</div>
+    </div>
+    <!-- Tablet frame companion -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;">
+      <div class="tablet-f" style="width:190px;">
+        <div class="tablet-screen" style="height:240px;overflow:hidden;">
+          <img src="/screenshots/ss-events2.jpg" style="width:100%;height:auto;object-fit:cover;object-position:top;" alt="Events listing tablet">
+        </div>
+      </div>
+      <div class="dev-label">📟 Tablet</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Event organizers can sell tickets, manage waitlists, and run a full door POS — all from one platform. QR code scanning at entry, real-time ticket counts, and automatic refund processing when needed. The Community Challenges feature drives viral word-of-mouth for your events.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 14 · RENTALS                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s14" style="background:linear-gradient(135deg,#FFF7ED 60%,#FFEDD5 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🏠</div>
+    <div class="lbl" style="color:#ea580c;">Business Type 6 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Rental<br>Businesses</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Cars, scooters, kayaks, dive equipment, holiday villas — list what you have and let customers book and pay instantly.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(234,88,12,0.2);"><span style="color:#ea580c;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Rental listings with photos</strong> — showcase your fleet with descriptions, availability, and pricing</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(234,88,12,0.2);"><span style="color:#ea580c;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Instant online booking</strong> — tourists book and pay before they land on the island</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(234,88,12,0.2);"><span style="color:#ea580c;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Rental POS for walk-ins</strong> — handle in-person pickups and returns smoothly</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(234,88,12,0.2);"><span style="color:#ea580c;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Multi-currency pricing</strong> — USD, EUR, or ANG — international visitors see the right price automatically</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(234,88,12,0.2);"><span style="color:#ea580c;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Review responses</strong> — respond publicly to customer reviews to build trust with new visitors</span></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px;gap:16px;background:rgba(234,88,12,0.04);">
+    <div style="font-size:11px;font-weight:700;color:#ea580c;letter-spacing:1.5px;text-transform:uppercase;">Phone · Fleet · Desktop</div>
+    <div style="display:flex;gap:14px;align-items:flex-end;">
+      <div class="phone-wrap">
+        <div class="phone-f" style="width:105px;"><div class="phone-notch"></div><div class="phone-screen" style="height:188px;background:#FFF7ED;"><div class="ui"><div class="ui-top" style="background:#431407;"><div class="ld" style="background:#ea580c;"></div><div class="lt" style="color:#fb923c;">Rentals</div></div><div class="ui-hero" style="background:#7c2d12;"><div class="ht">Bonaire Wheels</div><div class="hs">Cars · Scooters · Bikes</div></div><div class="ui-cards" style="background:#FFF7ED;"><div class="ui-card"><div class="ui-img" style="background:linear-gradient(135deg,#ea580c,#c2410c);"></div><div class="ui-ct">Toyota RAV4</div><div class="ui-cp" style="color:#ea580c;">$75/day</div></div><div class="ui-card"><div class="ui-img" style="background:linear-gradient(135deg,#f97316,#ea580c);"></div><div class="ui-ct">Scooter 125</div><div class="ui-cp" style="color:#ea580c;">$35/day</div></div></div><div class="ui-bot"><div class="ui-tab act"><div class="ti">🏠</div><div class="tl" style="color:#ea580c;">Home</div></div><div class="ui-tab"><div class="ti">📅</div><div class="tl">Book</div></div><div class="ui-tab"><div class="ti">🛒</div><div class="tl">Cart</div></div><div class="ui-tab"><div class="ti">👤</div><div class="tl">Me</div></div></div></div></div></div>
+        <div class="dev-label">📱 Phone</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="tablet-f" style="width:196px;"><div class="tablet-screen" style="height:146px;background:#FFF7ED;"><div style="font-size:6px;overflow:hidden;width:100%;height:100%;"><div style="background:#431407;height:14%;display:flex;align-items:center;padding:0 6px;"><span style="color:#fb923c;font-weight:800;font-size:6.5px;">Fleet Overview</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;"><div style="background:#fff;border-radius:3px;padding:2px;"><div style="height:12px;background:linear-gradient(135deg,#ea580c,#c2410c);border-radius:2px;margin-bottom:1px;"></div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">RAV4 · Available</div><div style="font-size:4.5px;color:#ea580c;">$75/day</div></div><div style="background:#fff;border-radius:3px;padding:2px;"><div style="height:12px;background:linear-gradient(135deg,#16a34a,#15803d);border-radius:2px;margin-bottom:1px;"></div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Scooter · Booked</div><div style="font-size:4.5px;color:#9ca3af;">$35/day</div></div><div style="background:#fff;border-radius:3px;padding:2px;"><div style="height:12px;background:linear-gradient(135deg,#2563eb,#1e40af);border-radius:2px;margin-bottom:1px;"></div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Kayak · Available</div><div style="font-size:4.5px;color:#ea580c;">$25/day</div></div><div style="background:#fff;border-radius:3px;padding:2px;"><div style="height:12px;background:linear-gradient(135deg,#ea580c,#c2410c);border-radius:2px;margin-bottom:1px;"></div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Honda CRV · Available</div><div style="font-size:4.5px;color:#ea580c;">$65/day</div></div></div></div></div></div>
+        <div class="dev-label">📟 Fleet View</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+        <div class="desktop-f" style="width:220px;"><div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div></div><div class="desktop-screen" style="height:110px;"><div class="an" style="background:#FFF7ED;"><div class="an-top" style="background:#431407;"><span>Bookings · B. Wheels</span></div><div class="an-cards"><div class="an-card"><div class="an-l">Bookings</div><div class="an-v">38</div><div class="an-u" style="color:#ea580c;">↑ 31%</div></div><div class="an-card"><div class="an-l">Revenue</div><div class="an-v">$4,750</div></div><div class="an-card"><div class="an-l">Fleet Used</div><div class="an-v">73%</div></div></div><div class="an-chart"><div class="bar" style="height:35%;background:#ea580c;"></div><div class="bar" style="height:55%;background:#ea580c;"></div><div class="bar" style="height:60%;background:#ea580c;"></div><div class="bar" style="height:80%;background:#ea580c;"></div><div class="bar hi" style="height:100%;background:#ea580c;"></div><div class="bar" style="height:70%;background:#ea580c;"></div></div></div></div></div><div class="desktop-stand"></div>
+        <div class="dev-label">💻 Desktop Dashboard</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Rental businesses benefit immediately because tourists can browse and book before they arrive. Your fleet availability updates in real-time. Walk-ins are handled through the rental POS, and everything feeds into the same analytics dashboard.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 15 · TOURS                                       -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s15" style="background:linear-gradient(135deg,#ECFDF5 60%,#D1FAE5 100%);flex-direction:row;">
+  <div style="width:50%;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:44px;margin-bottom:10px;">🤿</div>
+    <div class="lbl" style="color:#0d9488;">Business Type 7 of 7</div>
+    <h2 style="font-size:36px;font-weight:900;color:var(--dark);line-height:1.1;letter-spacing:-1px;margin:10px 0 18px;">Tours &amp;<br>Activities</h2>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:22px;">Dive tours, snorkelling trips, wildlife safaris, jeep tours — let tourists find and book you before they even pack their bags.</p>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(13,148,136,0.2);"><span style="color:#0d9488;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Tour listings</strong> — photos, duration, difficulty, equipment included, and departure times</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(13,148,136,0.2);"><span style="color:#0d9488;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Tourist Mode discovery</strong> — visitors see your tours highlighted when they activate Tourist Mode</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(13,148,136,0.2);"><span style="color:#0d9488;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Instant booking &amp; payment</strong> — no email back-and-forth; customers book and pay in seconds</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(13,148,136,0.2);"><span style="color:#0d9488;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Multi-language listing</strong> — descriptions auto-displayed in the customer's language</span></div>
+      <div style="display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.65);border:1px solid rgba(13,148,136,0.2);"><span style="color:#0d9488;font-size:15px;flex-shrink:0;">✓</span><span style="font-size:13px;font-weight:500;color:var(--dark);"><strong>Verified reviews</strong> — only customers who booked can review; keeps your reputation authentic</span></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px;gap:16px;background:rgba(13,148,136,0.04);">
+    <div style="font-size:11px;font-weight:700;color:#0d9488;letter-spacing:1.5px;text-transform:uppercase;">Phone · Listings · Desktop</div>
+    <div style="display:flex;gap:14px;align-items:flex-end;">
+      <div class="phone-wrap">
+        <div class="phone-f" style="width:105px;"><div class="phone-notch"></div><div class="phone-screen" style="height:188px;background:#ECFDF5;"><div class="ui"><div class="ui-top" style="background:#134e4a;"><div class="ld" style="background:#0d9488;"></div><div class="lt" style="color:#5eead4;">Tours</div></div><div class="ui-hero" style="background:#115e59;"><div class="ht">Blue Coral Dive</div><div class="hs">⭐ 4.9 · 128 reviews</div></div><div class="ui-cards" style="background:#ECFDF5;"><div class="ui-card"><div class="ui-img" style="background:linear-gradient(135deg,#0d9488,#0f766e);"></div><div class="ui-ct">Reef Dive 3hr</div><div class="ui-cp" style="color:#0d9488;">$85</div></div><div class="ui-card"><div class="ui-img" style="background:linear-gradient(135deg,#0891b2,#0e7490);"></div><div class="ui-ct">Night Dive</div><div class="ui-cp" style="color:#0d9488;">$95</div></div></div><div style="padding:2px 5px;"><div style="background:#0d9488;border-radius:4px;padding:3px;text-align:center;font-size:5px;font-weight:700;color:#fff;">📅 Book Now</div></div><div class="ui-bot"><div class="ui-tab act"><div class="ti">🤿</div><div class="tl" style="color:#0d9488;">Tours</div></div><div class="ui-tab"><div class="ti">🏠</div><div class="tl">Home</div></div><div class="ui-tab"><div class="ti">🛒</div><div class="tl">Cart</div></div><div class="ui-tab"><div class="ti">👤</div><div class="tl">Me</div></div></div></div></div></div>
+        <div class="dev-label">📱 Phone</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="tablet-f" style="width:196px;"><div class="tablet-screen" style="height:146px;background:#ECFDF5;"><div style="font-size:6px;overflow:hidden;width:100%;height:100%;"><div style="background:#134e4a;height:14%;display:flex;align-items:center;padding:0 6px;"><span style="color:#5eead4;font-weight:800;font-size:6.5px;">Tour Listings</span></div><div style="display:flex;flex-direction:column;gap:2px;padding:3px;"><div style="background:#fff;border-radius:3px;padding:2px 3px;display:flex;gap:3px;align-items:center;"><div style="width:18px;height:14px;background:linear-gradient(135deg,#0d9488,#0f766e);border-radius:2px;flex-shrink:0;"></div><div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Reef Dive · 3hr</div><div style="font-size:4.5px;color:#0d9488;">$85 per person</div></div></div><div style="background:#fff;border-radius:3px;padding:2px 3px;display:flex;gap:3px;align-items:center;"><div style="width:18px;height:14px;background:linear-gradient(135deg,#0891b2,#0e7490);border-radius:2px;flex-shrink:0;"></div><div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Night Dive · 2hr</div><div style="font-size:4.5px;color:#0d9488;">$95 per person</div></div></div><div style="background:#fff;border-radius:3px;padding:2px 3px;display:flex;gap:3px;align-items:center;"><div style="width:18px;height:14px;background:linear-gradient(135deg,#16a34a,#15803d);border-radius:2px;flex-shrink:0;"></div><div><div style="font-size:4.5px;font-weight:700;color:#1a1a1a;">Mangrove Kayak · 4hr</div><div style="font-size:4.5px;color:#0d9488;">$65 per person</div></div></div><div style="padding:3px;"><div style="background:#0d9488;border-radius:3px;padding:2px;text-align:center;font-size:4.5px;font-weight:700;color:#fff;">📅 Book a Tour</div></div></div></div></div></div>
+        <div class="dev-label">📟 Tour Listings</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+        <div class="desktop-f" style="width:220px;"><div class="desktop-bar"><div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div></div><div class="desktop-screen" style="height:110px;"><div class="an" style="background:#ECFDF5;"><div class="an-top" style="background:#134e4a;"><span>Bookings · Blue Coral</span></div><div class="an-cards"><div class="an-card"><div class="an-l">Bookings</div><div class="an-v">64</div><div class="an-u" style="color:#0d9488;">↑ 27%</div></div><div class="an-card"><div class="an-l">Revenue</div><div class="an-v">$5,440</div></div><div class="an-card"><div class="an-l">Rating</div><div class="an-v" style="font-size:7px;">4.9 ⭐</div></div></div><div class="an-chart"><div class="bar" style="height:30%;background:#0d9488;"></div><div class="bar" style="height:45%;background:#0d9488;"></div><div class="bar" style="height:55%;background:#0d9488;"></div><div class="bar" style="height:80%;background:#0d9488;"></div><div class="bar hi" style="height:100%;background:#0d9488;"></div><div class="bar" style="height:75%;background:#0d9488;"></div></div></div></div></div><div class="desktop-stand"></div>
+        <div class="dev-label">💻 Desktop Dashboard</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Tour operators are perfectly positioned to benefit from inBonaire's tourist-facing features. Visitors activating Tourist Mode see your tours first. Booking and payment happen instantly — no emails, no phone tags — and verified reviews build credibility automatically.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 16 · MULTI-DEVICE WITH REAL SCREENSHOT           -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s16" style="background:var(--dark);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 64px;">
+  <div class="lbl amber" style="margin-bottom:10px;">Works Everywhere</div>
+  <h2 style="font-size:42px;font-weight:900;color:#fff;letter-spacing:-1.5px;margin-bottom:40px;">Your customers are on <span class="amber-light">every device.</span><br>So is inBonaire.</h2>
+  <div style="display:flex;gap:36px;align-items:flex-end;justify-content:center;">
+    <!-- Phone with real discovery screenshot -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <div style="background:#1c1c1e;border-radius:40px;padding:12px;border:2px solid #3a3a3c;box-shadow:0 16px 48px rgba(0,0,0,0.6);width:180px;">
+        <div style="width:56px;height:8px;background:#3a3a3c;border-radius:4px;margin:0 auto 8px;"></div>
+        <div style="border-radius:28px;overflow:hidden;height:300px;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Food Discovery">
+        </div>
+      </div>
+      <div style="color:rgba(255,255,255,0.6);font-size:13px;font-weight:600;">📱 Smartphone</div>
+      <div style="color:rgba(255,255,255,0.3);font-size:11px;">iOS &amp; Android</div>
+    </div>
+    <!-- Tablet with real login screenshot -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <div style="background:#1c1c1e;border-radius:20px;padding:10px;border:2px solid #3a3a3c;box-shadow:0 16px 48px rgba(0,0,0,0.6);width:320px;">
+        <div style="border-radius:12px;overflow:hidden;height:220px;">
+          <img src="/screenshots/s3-dashboard.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Business Login">
+        </div>
+      </div>
+      <div style="color:rgba(255,255,255,0.6);font-size:13px;font-weight:600;">📟 Tablet</div>
+      <div style="color:rgba(255,255,255,0.3);font-size:11px;">iPad &amp; Android tablets</div>
+    </div>
+    <!-- Desktop with real discovery screenshot -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div style="background:#1c1c1e;border-radius:12px 12px 0 0;padding:9px;border:2px solid #3a3a3c;box-shadow:0 16px 48px rgba(0,0,0,0.6);width:440px;">
+        <div style="display:flex;gap:5px;padding:2px 4px;margin-bottom:5px;">
+          <div class="dd dr"></div><div class="dd dy"></div><div class="dd dg"></div>
+          <div style="flex:1;background:#2c2c2e;border-radius:4px;height:13px;margin-left:6px;display:flex;align-items:center;padding:0 8px;"><span style="font-size:8px;color:#555;">inbonaire.com</span></div>
+        </div>
+        <div style="border-radius:4px;overflow:hidden;height:190px;">
+          <img src="/screenshots/s1-discovery.jpg" style="width:100%;height:100%;object-fit:cover;object-position:top;" alt="inBonaire Desktop View">
+        </div>
+      </div>
+      <div style="width:60px;height:14px;background:#2c2c2e;border-radius:0 0 6px 6px;margin:0 auto;"></div>
+      <div style="color:rgba(255,255,255,0.6);font-size:13px;font-weight:600;margin-top:10px;">💻 Desktop &amp; Laptop</div>
+      <div style="color:rgba(255,255,255,0.3);font-size:11px;">Windows, Mac, Chrome</div>
+    </div>
+  </div>
+  <p style="color:rgba(255,255,255,0.35);font-size:13px;margin-top:28px;">Progressive Web App — installs from the browser in one tap, no app store required.</p>
+</div>
+<div class="notes"><strong>Speaker note:</strong> These are real screenshots of inBonaire running right now. The app installs on any device — no app store required. Customers use it on their phones, your staff use it on tablets at the till, and you review your reports on your laptop. Everything syncs in real-time, even when the internet cuts out briefly thanks to offline mode.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 17 · PRICING                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s17" style="background:#FFF8ED;flex-direction:column;padding:48px 72px;justify-content:center;">
+  <div class="lbl amber">Plans &amp; Pricing</div>
+  <h2 style="font-size:40px;font-weight:900;color:var(--dark);letter-spacing:-1px;margin-top:10px;">Simple pricing. <span class="amber">No hidden fees.</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:28px;">
+    <div style="background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 4px 20px rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:14px;">
+      <h4 style="font-size:16px;font-weight:800;color:var(--dark);">Starter</h4>
+      <div style="font-size:36px;font-weight:900;color:var(--amber);">$XX <span style="font-size:14px;font-weight:400;color:var(--gray);">/month</span></div>
+      <div style="font-size:12px;color:var(--gray);line-height:1.5;">Perfect for small businesses getting started on inBonaire.</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:7px;">
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Digital storefront &amp; profile</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Basic POS system</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>CXPay &amp; Sentoo payments</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Up to 50 products/listings</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Email support</li>
+      </ul>
+    </div>
+    <div style="background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 4px 20px rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:14px;border:2px solid var(--amber);position:relative;">
+      <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--amber);color:#fff;padding:3px 14px;border-radius:999px;font-size:11px;font-weight:700;">MOST POPULAR</div>
+      <h4 style="font-size:16px;font-weight:800;color:var(--dark);">Growth</h4>
+      <div style="font-size:36px;font-weight:900;color:var(--amber);">$XX <span style="font-size:14px;font-weight:400;color:var(--gray);">/month</span></div>
+      <div style="font-size:12px;color:var(--gray);line-height:1.5;">Everything you need to grow and manage your business professionally.</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:7px;">
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Everything in Starter</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Full POS + offline mode</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Loyalty program (CRP)</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Staff management + scheduling</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Financial reports · CSV/PDF export</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>AI Poster Maker</li>
+      </ul>
+    </div>
+    <div style="background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 4px 20px rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:14px;">
+      <h4 style="font-size:16px;font-weight:800;color:var(--dark);">Pro</h4>
+      <div style="font-size:36px;font-weight:900;color:var(--amber);">$XX <span style="font-size:14px;font-weight:400;color:var(--gray);">/month</span></div>
+      <div style="font-size:12px;color:var(--gray);line-height:1.5;">For high-volume businesses and multi-location operations.</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:7px;">
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Everything in Growth</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Multi-location support</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Delivery system</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Gift cards</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Advanced analytics</li>
+        <li style="font-size:13px;color:var(--dark);display:flex;gap:8px;"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">✓</span>Dedicated account manager</li>
+      </ul>
+    </div>
+  </div>
+  <p style="text-align:center;margin-top:18px;font-size:12px;color:var(--gray);">* Prices shown as placeholder — contact inBonaire for current rates. All plans include a 30-day free trial.</p>
+</div>
+<div class="notes"><strong>Speaker note:</strong> Three simple plans — Starter, Growth, and Pro. All plans include card and bank-transfer payment processing. There are no surprise transaction fees on top. Contact us for current rates; all new businesses receive a free 30-day trial with zero credit card required.</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SLIDE 18 · CTA                                         -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="slide" id="s18" style="background:linear-gradient(135deg,#0F1C2E 0%,#1E3A2F 100%);flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:60px;position:relative;overflow:hidden;">
+  <!-- Background artwork -->
+  <div style="position:absolute;inset:0;overflow:hidden;">
+    <img src="/screenshots/home.jpg" style="width:100%;height:100%;object-fit:cover;opacity:0.1;filter:blur(4px) saturate(0.5);" onerror="this.style.display='none'">
+    <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(15,28,46,0.95) 0%,rgba(30,58,47,0.9) 100%);"></div>
+  </div>
+  <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;">
+    <img src="/inbonaire-flamingo.png" style="height:72px;margin-bottom:20px;opacity:0.9;" onerror="this.style.display='none'" alt="">
+    <div class="lbl amber-light" style="margin-bottom:14px;">Ready to grow?</div>
+    <h2 style="font-size:50px;font-weight:900;color:#fff;line-height:1.1;letter-spacing:-2px;margin-bottom:18px;">Join inBonaire today.<br><span class="amber-light">Your island. Your business.</span></h2>
+    <p style="font-size:17px;color:rgba(255,255,255,0.55);max-width:520px;line-height:1.6;margin-bottom:36px;">Sign up in minutes, get a free 30-day trial, and start reaching more customers across Bonaire — residents and tourists alike.</p>
+    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:44px;">
+      <div style="padding:14px 32px;background:var(--amber);color:#fff;border-radius:999px;font-size:15px;font-weight:700;box-shadow:0 4px 20px rgba(201,148,58,0.4);">🚀 Start Free Trial</div>
+      <div style="padding:14px 32px;border:2px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.8);border-radius:999px;font-size:15px;font-weight:600;">📞 Talk to Us</div>
+    </div>
+    <div style="display:flex;gap:44px;">
+      <div style="text-align:center;"><div style="font-size:32px;font-weight:900;color:var(--amber-light);">7</div><div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">Business Types</div></div>
+      <div style="text-align:center;"><div style="font-size:32px;font-weight:900;color:var(--amber-light);">4</div><div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">Languages</div></div>
+      <div style="text-align:center;"><div style="font-size:32px;font-weight:900;color:var(--amber-light);">3</div><div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">Currencies</div></div>
+      <div style="text-align:center;"><div style="font-size:32px;font-weight:900;color:var(--amber-light);">30</div><div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">Day Free Trial</div></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><strong>Speaker note:</strong> That's inBonaire. One platform, every type of business, the whole island. Sign up takes under 5 minutes and the first 30 days are completely free — no credit card required. After the presentation, I'll share the direct link to register. Any questions?</div>
+
+</div><!-- /wrap -->
+
+<!-- ── Navigation ──────────────────────────────────────── -->
+<div id="nav">
+  <button onclick="go(-1)">← Prev</button>
+  <span id="ctr">1 / 26</span>
+  <button onclick="go(1)">Next →</button>
+  <span style="opacity:0.35;margin-left:8px;font-size:12px;">← → or Space</span>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const TOTAL = slides.length;
+  let cur = 0;
+
+  function show(n) {
+    slides[cur].classList.remove('on');
+    cur = ((n % TOTAL) + TOTAL) % TOTAL;
+    slides[cur].classList.add('on');
+    document.getElementById('ctr').textContent = (cur + 1) + ' / ' + TOTAL;
+    slides[cur].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function go(d) { show(cur + d); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                    { e.preventDefault(); go(-1); }
+    if (e.key === 'Home') { e.preventDefault(); show(0); }
+    if (e.key === 'End')  { e.preventDefault(); show(TOTAL - 1); }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>inBonaire · Staff Management</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#070C1F;color:#fff;min-height:100vh;}
+.top-bar{background:#0d1635;border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 24px;display:flex;align-items:center;justify-content:space-between;}
+.logo{font-size:14px;font-weight:800;color:#FFA500;}
+.tabs{display:flex;gap:2px;padding:10px 24px;background:#0a1020;border-bottom:1px solid rgba(255,255,255,0.05);}
+.tab{font-size:12px;padding:6px 16px;border-radius:7px;cursor:pointer;font-weight:500;color:rgba(255,255,255,0.5);}
+.tab.active{background:#FFA500;color:#fff;font-weight:700;}
+.content{padding:20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.card{background:#09143D;border-radius:12px;padding:18px;}
+.card-title{font-size:13px;font-weight:700;color:rgba(255,255,255,0.6);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.add-btn{font-size:11px;padding:4px 10px;border-radius:6px;background:rgba(255,165,0,0.15);color:#FFA500;border:1px solid rgba(255,165,0,0.3);cursor:pointer;font-family:inherit;font-weight:600;}
+.staff-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;}
+.info{flex:1;}
+.name{font-size:13px;font-weight:600;color:#fff;}
+.role{font-size:11px;color:rgba(255,255,255,0.4);}
+.status-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:600;}
+.clocked-in{background:rgba(34,197,94,0.15);color:#22c55e;}
+.clocked-out{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.4);}
+.hrs{font-size:11px;color:rgba(255,255,255,0.5);text-align:right;}
+.qr-section{text-align:center;padding:20px;}
+.qr-box{width:120px;height:120px;margin:0 auto 12px;background:rgba(255,255,255,0.06);border-radius:12px;border:2px dashed rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:40px;}
+.qr-label{font-size:12px;color:rgba(255,255,255,0.5);line-height:1.5;}
+.schedule-grid{display:grid;grid-template-columns:80px repeat(7,1fr);gap:3px;font-size:10px;}
+.sg-header{background:rgba(255,255,255,0.06);border-radius:4px;padding:4px;text-align:center;color:rgba(255,255,255,0.5);font-weight:600;}
+.sg-name{background:rgba(255,255,255,0.04);border-radius:4px;padding:4px 6px;color:rgba(255,255,255,0.7);display:flex;align-items:center;}
+.shift{border-radius:4px;padding:3px;text-align:center;}
+.shift-on{background:rgba(255,165,0,0.2);color:#FFA500;font-weight:600;}
+.shift-off{background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.2);}
+.shift-off::after{content:'—';}
+.time-entries{display:flex;flex-direction:column;gap:6px;}
+.te{display:flex;align-items:center;gap:10px;padding:8px;background:rgba(255,255,255,0.04);border-radius:8px;}
+.te-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;}
+.te-info{flex:1;}
+.te-name{font-size:11px;font-weight:600;color:#fff;}
+.te-time{font-size:10px;color:rgba(255,255,255,0.4);}
+.te-dur{font-size:11px;font-weight:700;color:#FFA500;}
+.te-method{font-size:9px;color:rgba(255,255,255,0.3);}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="logo">inBonaire</span>
+    <span style="color:rgba(255,255,255,0.2);">|</span>
+    <span style="font-size:13px;color:rgba(255,255,255,0.6);">My Business · Zeezicht Restaurant · Staff Management</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-size:11px;padding:3px 10px;border-radius:999px;background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);font-weight:600;">4 Clocked In</span>
+  </div>
+</div>
+<div class="tabs">
+  <div class="tab active">Staff List</div>
+  <div class="tab">Schedule</div>
+  <div class="tab">Time Log</div>
+  <div class="tab">QR Clock-In</div>
+  <div class="tab">Permissions</div>
+</div>
+<div class="content">
+  <!-- Staff list -->
+  <div class="card">
+    <div class="card-title"><span>Team Members (6)</span><button class="add-btn">+ Add Staff</button></div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#FFA500,#ff6b00);">MR</div>
+      <div class="info"><div class="name">Marco Ríos</div><div class="role">Head Chef · Full POS access</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-in">● Clocked In</span><div class="hrs">6h 12m today</div></div>
+    </div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#22c55e,#16a34a);">AS</div>
+      <div class="info"><div class="name">Ana Sánchez</div><div class="role">Server · Limited POS</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-in">● Clocked In</span><div class="hrs">4h 30m today</div></div>
+    </div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#60a5fa,#3b82f6);">JK</div>
+      <div class="info"><div class="name">Johan Kooiman</div><div class="role">Bar Manager · Full access</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-in">● Clocked In</span><div class="hrs">5h 45m today</div></div>
+    </div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#a855f7,#9333ea);">LM</div>
+      <div class="info"><div class="name">Lisa Martina</div><div class="role">Server · Limited POS</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-in">● Clocked In</span><div class="hrs">3h 20m today</div></div>
+    </div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#f43f5e,#e11d48);">PB</div>
+      <div class="info"><div class="name">Pedro Boekhoudt</div><div class="role">Sous Chef · Kitchen only</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-out">Off today</span><div class="hrs">—</div></div>
+    </div>
+    <div class="staff-item">
+      <div class="avatar" style="background:linear-gradient(135deg,#64748b,#475569);">NF</div>
+      <div class="info"><div class="name">Nena Flamingo</div><div class="role">Host · View-only</div></div>
+      <div style="text-align:right;"><span class="status-badge clocked-out">Off today</span><div class="hrs">—</div></div>
+    </div>
+  </div>
+  <!-- QR Clock-in -->
+  <div class="card">
+    <div class="card-title">QR Clock-In Station</div>
+    <div class="qr-section">
+      <div class="qr-box">⬛</div>
+      <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:6px;">Scan to Clock In or Out</div>
+      <div class="qr-label">Staff members scan this QR with the inBonaire app.<br>Clock-in is logged instantly with GPS + timestamp.</div>
+      <div style="margin-top:14px;font-size:11px;padding:6px 12px;border-radius:7px;background:rgba(255,165,0,0.1);color:#FFA500;border:1px solid rgba(255,165,0,0.25);display:inline-block;">Zeezicht Restaurant · QR-CIN-4821</div>
+    </div>
+    <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:14px;">
+      <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.5);margin-bottom:10px;">Today's Clock Events</div>
+      <div class="time-entries">
+        <div class="te"><div class="te-avatar" style="background:linear-gradient(135deg,#FFA500,#ff6b00);">MR</div><div class="te-info"><div class="te-name">Marco Ríos</div><div class="te-time">Clock-in 09:14 AM</div></div><div><div class="te-dur">6h 12m</div><div class="te-method">QR Scan</div></div></div>
+        <div class="te"><div class="te-avatar" style="background:linear-gradient(135deg,#60a5fa,#3b82f6);">JK</div><div class="te-info"><div class="te-name">Johan Kooiman</div><div class="te-time">Clock-in 09:41 AM</div></div><div><div class="te-dur">5h 45m</div><div class="te-method">QR Scan</div></div></div>
+        <div class="te"><div class="te-avatar" style="background:linear-gradient(135deg,#22c55e,#16a34a);">AS</div><div class="te-info"><div class="te-name">Ana Sánchez</div><div class="te-time">Clock-in 10:56 AM</div></div><div><div class="te-dur">4h 30m</div><div class="te-method">QR Scan</div></div></div>
+        <div class="te"><div class="te-avatar" style="background:linear-gradient(135deg,#a855f7,#9333ea);">LM</div><div class="te-info"><div class="te-name">Lisa Martina</div><div class="te-time">Clock-in 12:06 PM</div></div><div><div class="te-dur">3h 20m</div><div class="te-method">QR Scan</div></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- Weekly schedule -->
+  <div class="card" style="grid-column:1/-1;">
+    <div class="card-title">Weekly Schedule — Week of Apr 28, 2026</div>
+    <div class="schedule-grid">
+      <div class="sg-header">Staff</div>
+      <div class="sg-header">Mon</div><div class="sg-header">Tue</div><div class="sg-header">Wed</div>
+      <div class="sg-header">Thu</div><div class="sg-header">Fri</div><div class="sg-header">Sat</div><div class="sg-header">Sun</div>
+      <div class="sg-name">Marco R.</div>
+      <div class="shift shift-on">9–5</div><div class="shift shift-on">9–5</div><div class="shift shift-off"></div>
+      <div class="shift shift-on">9–5</div><div class="shift shift-on">9–5</div><div class="shift shift-on">11–8</div><div class="shift shift-off"></div>
+      <div class="sg-name">Ana S.</div>
+      <div class="shift shift-off"></div><div class="shift shift-on">11–7</div><div class="shift shift-on">11–7</div>
+      <div class="shift shift-on">11–7</div><div class="shift shift-on">11–7</div><div class="shift shift-on">12–9</div><div class="shift shift-on">12–8</div>
+      <div class="sg-name">Johan K.</div>
+      <div class="shift shift-on">4–12</div><div class="shift shift-on">4–12</div><div class="shift shift-on">4–12</div>
+      <div class="shift shift-off"></div><div class="shift shift-on">4–12</div><div class="shift shift-on">4–12</div><div class="shift shift-on">4–12</div>
+      <div class="sg-name">Lisa M.</div>
+      <div class="shift shift-on">12–8</div><div class="shift shift-off"></div><div class="shift shift-on">12–8</div>
+      <div class="shift shift-on">12–8</div><div class="shift shift-on">12–8</div><div class="shift shift-off"></div><div class="shift shift-on">12–8</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

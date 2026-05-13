@@ -1,0 +1,13 @@
+import * as React from 'react';
+
+function PerformanceMonitorComponent() {
+  React.useEffect(() => {
+    if (typeof window !== 'undefined' && 'performance' in window) {
+    }
+  }, []);
+
+  return null;
+}
+
+export default PerformanceMonitorComponent;
+export { PerformanceMonitorComponent as PerformanceMonitor };

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="192" height="192" rx="48" fill="#FF9500"/>
+  <path d="M96 86C101.523 86 106 81.5228 106 76C106 70.4772 101.523 66 96 66C90.4772 66 86 70.4772 86 76C86 81.5228 90.4772 86 96 86Z" fill="white"/>
+  <path d="M77 98.5C77 94.3579 80.3579 91 84.5 91H107.5C111.642 91 115 94.3579 115 98.5V114C115 117.314 112.314 120 109 120H83C79.6863 120 77 117.314 77 114V98.5Z" fill="white"/>
+  <text x="96" y="50" font-family="Arial" font-size="20" text-anchor="middle" fill="white">inBonaire</text>
+</svg>

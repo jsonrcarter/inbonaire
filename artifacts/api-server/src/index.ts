@@ -1,0 +1,86 @@
+import app from "./app";
+import { logger } from "./logger";
+import { registerRoutes } from "./routes/routes";
+import firestoreRoutes from "./firestore/routes";
+import uploadRoutes from "./routes/upload";
+import { startBillingJobs } from "./billing-jobs";
+import { startVibesJobs } from "./vibes-jobs";
+import { startBookingReminderJobs } from "./booking-reminder-jobs";
+import { safeErrorMessage, safeErrorStack } from "./utils/errors";
+
+const rawPort = process.env["PORT"];
+
+if (!rawPort) {
+  throw new Error("PORT environment variable is required but was not provided.");
+}
+
+const port = Number(rawPort);
+
+if (Number.isNaN(port) || port <= 0) {
+  throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+let isShuttingDown = false;
+
+function gracefulShutdown(reason: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  logger.error(`[SHUTDOWN] Initiating graceful shutdown: ${reason}`);
+  const forceExit = setTimeout(() => {
+    logger.error("[SHUTDOWN] Forced exit after timeout");
+    process.exit(1);
+  }, 5000);
+  forceExit.unref();
+  if (typeof (globalThis as any).__httpServer?.close === "function") {
+    (globalThis as any).__httpServer.close(() => {
+      logger.error("[SHUTDOWN] HTTP server closed");
+      process.exit(1);
+    });
+  } else {
+    process.exit(1);
+  }
+}
+
+process.on("uncaughtException", (error) => {
+  try {
+    const msg = safeErrorMessage(error);
+    const stack = safeErrorStack(error);
+    logger.error(`[FATAL] Uncaught Exception: ${msg}`, { stack });
+  } catch { /* prevent recursive crash */ }
+  gracefulShutdown("uncaughtException");
+});
+
+process.on("unhandledRejection", (reason) => {
+  try {
+    const msg = safeErrorMessage(reason);
+    const stack = safeErrorStack(reason);
+    logger.error(`[FATAL] Unhandled Promise Rejection: ${msg}`, { stack });
+  } catch { /* prevent recursive crash */ }
+  gracefulShutdown("unhandledRejection");
+});
+
+(async () => {
+  const httpServer = await registerRoutes(app);
+  (globalThis as any).__httpServer = httpServer;
+
+  app.use("/api/firestore", firestoreRoutes);
+  app.use("/api", uploadRoutes);
+
+  startBillingJobs();
+  startVibesJobs();
+  startBookingReminderJobs();
+
+  httpServer.on("error", (error: any) => {
+    if (error.code === "EADDRINUSE") {
+      logger.error(`Port ${port} is already in use.`);
+      process.exit(1);
+    } else {
+      logger.error("Server error:", error);
+      process.exit(1);
+    }
+  });
+
+  httpServer.listen({ port, host: "0.0.0.0", reusePort: true }, () => {
+    logger.info({ port }, "Server listening");
+  });
+})();

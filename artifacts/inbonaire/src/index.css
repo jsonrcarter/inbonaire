@@ -1,0 +1,421 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Animated border glow for event subtabs */
+@keyframes borderGlow {
+  0%, 100% {
+    border-color: rgba(255, 166, 0, 0.6);
+  }
+  33% {
+    border-color: rgba(34, 197, 94, 0.6);
+  }
+  66% {
+    border-color: rgba(59, 130, 246, 0.6);
+  }
+}
+
+.animate-border-glow-orange {
+  animation: borderGlow 14.4s ease-in-out infinite;
+  will-change: border-color;
+}
+
+.animate-border-glow-green {
+  animation: borderGlow 14.4s ease-in-out infinite;
+  animation-delay: -4.8s;
+  will-change: border-color;
+}
+
+.animate-border-glow-blue {
+  animation: borderGlow 14.4s ease-in-out infinite;
+  animation-delay: -9.6s;
+  will-change: border-color;
+}
+
+@layer base {
+  :root {
+    /* Bottom navigation height for safe area calculations */
+    --bottom-nav-height: 4rem; /* 64px - h-16 */
+    
+    /* Light mode variables */
+    --background: 0 0% 100%;  /* Pure white for light mode */
+    --foreground: 0 0% 3.9%;  /* Very dark text */
+
+    --card: 0 0% 88.6% / 0.12;  /* #E2E2E2 at 12% opacity */
+    --card-foreground: 0 0% 3.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+
+    --primary: 39 100% 50%;  /* Orange (#FFA500) */
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 0 100% 50%;  /* Red (#FF0000) */
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
+
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 75.3%;  /* #C0C0C0 */
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    /* Dark mode variables */
+    --background: 218 62% 13%;  /* Custom dark blue background #070C1F */
+    --foreground: 0 0% 98%;   /* Very light text */
+
+    --card: 222 63% 14%;  /* #09143D */
+    --card-foreground: 0 0% 98%;
+
+    --popover: 218 62% 16%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 39 100% 50%;  /* Orange (#FFA500) */
+    --primary-foreground: 0 0% 9%;
+
+    --secondary: 0 100% 50%;  /* Red (#FF0000) */
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 210 100% 33%;  /* #0049A8 */
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
+  }
+
+  .sunset {
+    /* Sunset mode variables - warm golden hour tones */
+    --background: 30 60% 96%;  /* Warm cream background */
+    --foreground: 20 30% 15%;  /* Warm dark brown text */
+
+    --card: 35 50% 92%;  /* Warm beige card */
+    --card-foreground: 20 30% 15%;
+
+    --popover: 30 60% 96%;
+    --popover-foreground: 20 30% 15%;
+
+    --primary: 25 95% 53%;  /* Warm orange-red */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 15 90% 55%;  /* Coral red */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 35 40% 88%;
+    --muted-foreground: 20 20% 40%;
+
+    --accent: 40 60% 85%;  /* Golden accent */
+    --accent-foreground: 20 30% 15%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 30 40% 75%;  /* Warm border */
+    --input: 35 45% 90%;
+    --ring: 25 80% 50%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  /* Comprehensive theme enforcement for all components */
+  .bottom-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+  
+  .dark .bottom-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .app-header {
+    @apply bg-background border-border text-foreground;
+  }
+  
+  .dark .app-header {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .sunset .app-header {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .tab-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+  
+  .dark .tab-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .sunset .tab-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .sunset .bottom-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  /* Ensure all cards have proper contrast */
+  .card {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  /* Fix button contrast issues */
+  .button-primary {
+    @apply bg-primary text-primary-foreground;
+    color: hsl(var(--primary-foreground)) !important;
+  }
+  
+  .button-secondary {
+    @apply bg-secondary text-secondary-foreground;
+    color: hsl(var(--secondary-foreground)) !important;
+  }
+
+  /* Ensure input fields are visible in both themes */
+  input, textarea, select {
+    @apply bg-background border-input text-foreground;
+    color: hsl(var(--foreground)) !important;
+  }
+  
+  .dark input, .dark textarea, .dark select {
+    @apply bg-card border-input text-card-foreground;
+    color: hsl(var(--card-foreground)) !important;
+  }
+
+  /* Fix modal and dialog backgrounds */
+  .dialog-content {
+    @apply bg-background text-foreground;
+  }
+  
+  .dark .dialog-content {
+    @apply bg-card text-card-foreground;
+  }
+
+  /* Ensure proper text contrast in all containers */
+  .force-muted-foreground {
+    color: hsl(var(--muted-foreground)) !important;
+  }
+  
+  .force-foreground {
+    color: hsl(var(--foreground)) !important;
+  }
+  
+  .dark .force-foreground {
+    color: hsl(var(--card-foreground)) !important;
+  }
+
+  /* Custom card border color */
+  .card {
+    border-color: hsl(var(--border)) !important;
+  }
+
+  /* Light mode overrides */
+  .light .bottom-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .app-header {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .tab-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .card {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .light .drawer {
+    @apply bg-background border-border text-foreground;
+  }
+
+  /* Ensure text is always readable - targeted overrides */
+  .dark .text-gray-900 {
+    color: hsl(var(--foreground));
+  }
+  .dark .text-gray-800 {
+    color: hsl(var(--foreground));
+  }
+  .dark .text-black {
+    color: hsl(var(--foreground));
+  }
+
+  .dark .text-gray-500 {
+    @apply text-muted-foreground;
+  }
+
+  .light .text-gray-400 {
+    @apply text-muted-foreground;
+  }
+
+  /* Smooth transition for all elements */
+  *, *::before, *::after {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+@keyframes logo-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes underline-grow {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slow-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+.animate-logo-pulse {
+  animation: logo-pulse 2s ease-in-out infinite;
+}
+
+.animate-underline-grow {
+  animation: underline-grow 1s ease-out forwards;
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite;
+}
+
+.animate-slow-pulse {
+  animation: slow-pulse 2s ease-in-out infinite;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+  20%, 40%, 60%, 80% { transform: translateX(2px); }
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Slide-in notification animations - GPU accelerated */
+@keyframes slide-in-right {
+  0% {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-out-right {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-out-right {
+  animation: slide-out-right 0.3s cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-in-right,
+  .animate-slide-out-right {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@layer utilities {
+  /* Safe area padding for bottom navigation */
+  .pb-nav-safe {
+    padding-bottom: calc(var(--bottom-nav-height) + 1rem);
+  }
+  
+  .mb-nav-safe {
+    margin-bottom: calc(var(--bottom-nav-height) + 0.5rem);
+  }
+  
+  /* Prevent horizontal overflow */
+  .overflow-x-safe {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  
+  /* Modal safe height - accounts for bottom nav and top spacing */
+  .max-h-modal-safe {
+    max-height: calc(100vh - var(--bottom-nav-height) - 2rem);
+    max-height: calc(100dvh - var(--bottom-nav-height) - 2rem);
+  }
+  
+  /* Full height minus bottom nav */
+  .min-h-screen-nav {
+    min-height: calc(100vh - var(--bottom-nav-height));
+    min-height: calc(100dvh - var(--bottom-nav-height));
+  }
+
+  /* Bottom margin safe for modals and dialogs on mobile */
+  .mb-safe {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
