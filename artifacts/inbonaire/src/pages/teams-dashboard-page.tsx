@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,6 +118,7 @@ export default function TeamsDashboardPage() {
   const [dropoffQrImage, setDropoffQrImage] = useState("");
   const [deliveryFilter, setDeliveryFilter] = useState<'all' | 'mine'>('mine');
   const { toast } = useToast();
+  const { subscribe, connectionStatus } = useWebSocket();
 
   const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
 
@@ -172,7 +174,8 @@ export default function TeamsDashboardPage() {
   const { data: chatMessages = [], isLoading: chatLoading, refetch: refetchChat } = useQuery<any[]>({
     queryKey: ["/api/teams/chat"],
     enabled: !!portalData && activeTab === "chat",
-    refetchInterval: activeTab === "chat" ? 5000 : false,
+    // Poll as fallback when WebSocket is disconnected; rely on WS push events otherwise
+    refetchInterval: (activeTab === "chat" && connectionStatus !== 'connected') ? 5000 : false,
   });
 
   const { data: orderMessages = [], refetch: refetchMessages } = useQuery<OrderMessage[]>({
@@ -265,6 +268,13 @@ export default function TeamsDashboardPage() {
       toast({ title: "Failed to load QR code", variant: "destructive" });
     }
   }, [toast]);
+
+  // Real-time chat: invalidate messages on WS push, fallback polling handles the rest
+  useEffect(() => {
+    return subscribe("teams:chat-new", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/chat"] });
+    });
+  }, [subscribe]);
 
   useEffect(() => {
     if (!portalData?.session) return;

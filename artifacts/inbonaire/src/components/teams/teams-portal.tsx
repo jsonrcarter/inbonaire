@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { canAccessInventory } from "@/lib/teams-permissions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -262,7 +263,7 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            {portalData?.capabilities.inventory && (
+            {(portalData?.capabilities.inventory || canAccessInventory(portalData?.employee.posRole)) && (
               <TabsTrigger value="inventory" className="flex items-center gap-2">
                 <Package className="h-4 w-4" />
                 Inventory

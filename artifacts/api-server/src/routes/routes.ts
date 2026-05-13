@@ -26212,10 +26212,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       const scheduledDays = 22;
       const attendance = scheduledDays > 0 ? Math.min(Math.round((recentSessions.length / scheduledDays) * 100), 100) : 100;
 
+      // Compute customer rating from the business the employee is most recently associated with
+      let customerRating = 0;
+      if (employeeRecords.length > 0) {
+        const primaryBusinessId = employeeRecords[0].businessId;
+        const avgRating = await storage.getAverageRating(primaryBusinessId);
+        customerRating = typeof avgRating === 'number' ? Math.round(avgRating * 10) / 10 : 0;
+      }
+
       res.json({
         ordersProcessed,
         avgOrderTime: avgOrderCompletionMinutes,
-        customerRating: 0,
+        customerRating,
         attendance,
         weeklyTarget: 40,
         weeklyActual: Math.round(weeklyHours * 10) / 10,
@@ -26833,6 +26841,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       res.json(message);
+
+      // Broadcast to all clocked-in teammates so they receive the message in real-time
+      const bizSessions = await storage.getClockSessionsByBusiness(session.businessId, true);
+      for (const bs of bizSessions) {
+        broadcastToUser(bs.userId, {
+          type: 'teams:chat-new',
+          data: { businessId: session.businessId, message: { ...message, senderName } },
+        });
+      }
     } catch (error: any) {
       logRouteError('Error sending team chat message', error, req);
       res.status(500).json({ error: 'Failed to send message' });
