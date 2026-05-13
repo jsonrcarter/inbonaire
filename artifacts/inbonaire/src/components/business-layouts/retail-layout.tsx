@@ -901,7 +901,7 @@ export function RetailLayout({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {paginatedProducts.map(product => (
                   <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
-                    <div className="aspect-square relative">
+                    <div className="aspect-[2/3] relative">
                       <img 
                         src={getDisplayImage(product)}
                         alt={product.name}
@@ -928,16 +928,29 @@ export function RetailLayout({
                         </Button>
                       </div>
                     </div>
-                    <CardContent className="p-2">
-                      <h3 className="font-medium text-xs mb-1 line-clamp-2">{product.name}</h3>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-sm">{formatCurrency(getDisplayPrice(product))}</span>
-                        {product.rating && (
-                          <div className="flex items-center gap-0.5">
-                            <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
-                            <span className="text-[10px]">{product.rating}</span>
-                          </div>
-                        )}
+                    <CardContent className="p-2 flex flex-col gap-1">
+                      <h3 className="font-medium text-xs line-clamp-2 min-w-0">{product.name}</h3>
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-sm leading-tight truncate">{formatCurrency(getDisplayPrice(product))}</span>
+                          {product.rating && (
+                            <div className="flex items-center gap-0.5">
+                              <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
+                              <span className="text-[10px]">{product.rating}</span>
+                            </div>
+                          )}
+                        </div>
+                        <Button
+                          size="icon"
+                          className="h-8 w-8 shrink-0"
+                          disabled={!product.inStock}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAddToCart(product.id);
+                          }}
+                        >
+                          <ShoppingCart className="h-4 w-4" />
+                        </Button>
                       </div>
                       {product.inStock ? (
                         product.stockQuantity <= 5 ? (
@@ -948,18 +961,6 @@ export function RetailLayout({
                       ) : (
                         <LowStockBadge stock={0} />
                       )}
-                      <Button
-                        size="sm"
-                        className="w-full mt-2"
-                        disabled={!product.inStock}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleAddToCart(product.id);
-                        }}
-                      >
-                        <Plus className="h-3 w-3 mr-1" />
-                        {t('businessProfile.addToCart', 'Add to Cart')}
-                      </Button>
                     </CardContent>
                   </Card>
                 ))}
