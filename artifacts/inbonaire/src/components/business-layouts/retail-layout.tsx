@@ -944,6 +944,7 @@ export function RetailLayout({
                           size="icon"
                           className="h-8 w-8 shrink-0"
                           disabled={!product.inStock}
+                          aria-label={t('businessProfile.addToCart', 'Add to Cart')}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleAddToCart(product.id);
