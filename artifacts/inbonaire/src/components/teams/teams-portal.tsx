@@ -85,29 +85,33 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     retry: false,
   });
 
-  const { data: orders = [], isLoading: ordersLoading } = useQuery<any[]>({
+  const { data: orders = [], isLoading: ordersLoading, isError: ordersError } = useQuery<any[]>({
     queryKey: ["/api/teams/orders"],
     enabled: isOpen && activeTab === "orders",
-    meta: {
-      onError: () => toast({ title: "Failed to load orders", variant: "destructive" }),
-    },
   });
 
-  const { data: inventory = [], isLoading: inventoryLoading } = useQuery<any[]>({
+  const { data: inventory = [], isLoading: inventoryLoading, isError: inventoryError } = useQuery<any[]>({
     queryKey: ["/api/teams/inventory"],
     enabled: isOpen && activeTab === "inventory",
-    meta: {
-      onError: () => toast({ title: "Failed to load inventory", variant: "destructive" }),
-    },
   });
 
-  const { data: members = [], isLoading: membersLoading } = useQuery<any[]>({
+  const { data: members = [], isLoading: membersLoading, isError: membersError } = useQuery<any[]>({
     queryKey: ["/api/teams/members"],
     enabled: isOpen && activeTab === "myPeople",
-    meta: {
-      onError: () => toast({ title: "Failed to load team members", variant: "destructive" }),
-    },
   });
+
+  // Surface fetch failures as user-visible toasts (onError not supported in useQuery v5+)
+  useEffect(() => {
+    if (ordersError) toast({ title: "Failed to load orders", variant: "destructive" });
+  }, [ordersError]);
+
+  useEffect(() => {
+    if (inventoryError) toast({ title: "Failed to load inventory", variant: "destructive" });
+  }, [inventoryError]);
+
+  useEffect(() => {
+    if (membersError) toast({ title: "Failed to load team members", variant: "destructive" });
+  }, [membersError]);
 
   // Real-time order updates via WebSocket
   useEffect(() => {

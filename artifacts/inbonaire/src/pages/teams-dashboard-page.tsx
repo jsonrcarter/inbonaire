@@ -275,6 +275,13 @@ export default function TeamsDashboardPage() {
     });
   }, [subscribe]);
 
+  // Real-time orders: invalidate orders query when a coworker updates order status
+  useEffect(() => {
+    return subscribe("teams:order-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/orders"] });
+    });
+  }, [subscribe]);
+
   useEffect(() => {
     if (!portalData?.session) return;
 
@@ -813,7 +820,7 @@ export default function TeamsDashboardPage() {
 
           <TabsContent value="inventory" className="space-y-4">
             <InventoryTabContent
-              businessAccount={portalData?.businessAccount}
+              businessAccount={{ businessId: portalData?.business?.id }}
               skipPasscode={canAccessInventory(portalData?.employee?.posRole)}
             />
           </TabsContent>
