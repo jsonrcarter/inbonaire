@@ -4,7 +4,7 @@ import logoImage from "@assets/inBonaire -05.png";
 import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
 import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_PM_1764965852210.png";
 
-const DEV_PASSWORD = import.meta.env.VITE_DEV_ACCESS_CODE || "1134";
+const DEV_PASSWORD = import.meta.env.VITE_DEV_ACCESS_CODE || "";
 const SESSION_KEY = "inbonaire_dev_access";
 
 interface DevAccessGateProps {
@@ -30,6 +30,12 @@ export function DevAccessGate({ children }: DevAccessGateProps) {
   }, []);
 
   useEffect(() => {
+    // If no access code is configured, gate is disabled — let everyone through
+    if (!DEV_PASSWORD) {
+      setIsAuthenticated(true);
+      setIsChecking(false);
+      return;
+    }
     const hasAccess = sessionStorage.getItem(SESSION_KEY);
     if (hasAccess === "true") {
       setIsAuthenticated(true);

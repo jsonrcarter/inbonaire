@@ -18269,11 +18269,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const webhookSecret = process.env.SENTOO_WEBHOOK_SECRET;
       if (!webhookSecret) {
-        if (process.env.NODE_ENV === 'production' || process.env.REPL_SLUG) {
-          logger.error('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — rejecting request');
-          return res.status(503).json({ error: 'Webhook verification not configured' });
-        }
-        logger.warn('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — accepting in dev mode only');
+        logger.error('Sentoo webhook: SENTOO_WEBHOOK_SECRET not configured — rejecting request');
+        return res.status(503).json({ error: 'Webhook verification not configured' });
       } else {
         const signature = req.headers['x-sentoo-signature'] as string | undefined;
         if (!signature) {

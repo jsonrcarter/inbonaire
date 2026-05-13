@@ -8,6 +8,7 @@ import { BottomNavigation } from '@/components/bottom-navigation';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
 import { PwaInstallBanner } from '@/components/pwa-install-banner';
+import { CookieConsentBanner } from '@/components/cookie-consent-banner';
 
 class GlobalErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -109,6 +110,8 @@ const MyBusinessPage = lazy(() => import('@/pages/my-business-page'));
 const SearchPage = lazy(() => import('@/pages/search-page'));
 const CustomerDisplayPage = lazy(() => import('@/pages/customer-display-page'));
 const TradingPage = lazy(() => import('@/pages/trading-page'));
+const TermsPage = lazy(() => import('@/pages/terms-page'));
+const PrivacyPage = lazy(() => import('@/pages/privacy-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -232,6 +235,8 @@ export default function App() {
                               <Route path="/challenges"><Redirect to="/events?tab=challenges" /></Route>
                               <Route path="/challenge-board"><Redirect to="/events?tab=challenges" /></Route>
                               <Route path="/trading" component={TradingPage} />
+                              <Route path="/terms" component={TermsPage} />
+                              <Route path="/privacy" component={PrivacyPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={WalletRedirect} />
@@ -252,6 +257,7 @@ export default function App() {
                             <PoolFloatingButton />
                             <Toaster />
                             <PwaInstallBanner />
+                            <CookieConsentBanner />
                             </div>
                           </Router>
                           </WebSocketProvider>
