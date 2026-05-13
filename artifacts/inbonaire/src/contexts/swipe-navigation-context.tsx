@@ -157,7 +157,7 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
       // Don't intercept swipes that originate on or near text inputs
       const activeTag = document.activeElement?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || (document.activeElement as HTMLElement)?.isContentEditable) return;
-      if (target.closest('input, textarea, [contenteditable="true"]')) return;
+      if (target.closest('input, textarea, [contenteditable]')) return;
 
       if (target.closest('[data-swipe-disabled="true"]') ||
           target.closest('[role="dialog"]') ||
