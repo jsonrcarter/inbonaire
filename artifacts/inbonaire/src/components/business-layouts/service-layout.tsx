@@ -1794,15 +1794,15 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
           <div className="mt-auto flex items-center justify-between">
             <span className="font-bold text-lg">{formatCurrency(service.price)}</span>
             <Button
-              size="sm"
+              size="icon"
+              className="h-8 w-8 shrink-0"
               onClick={(e) => {
                 e.stopPropagation();
                 onBook();
               }}
               data-testid={`service-add-cart-${service.id}`}
             >
-              <ShoppingCart className="h-3 w-3 mr-1" />
-              {t('businessProfile.addToCart', 'Add to Cart')}
+              <ShoppingCart className="h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -1862,15 +1862,15 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
         <div className="flex items-center justify-between gap-2 pt-1 border-t">
           <span className="text-base font-bold">{formatCurrency(service.price)}</span>
           <Button 
-            size="sm"
+            size="icon"
+            className="h-8 w-8 shrink-0"
             onClick={(e) => {
               e.stopPropagation();
               onBook();
             }}
             data-testid={`service-add-cart-${service.id}`}
           >
-            <ShoppingCart className="h-3 w-3 mr-1" />
-            {t('businessProfile.addToCart', 'Add to Cart')}
+            <ShoppingCart className="h-4 w-4" />
           </Button>
         </div>
       </div>
