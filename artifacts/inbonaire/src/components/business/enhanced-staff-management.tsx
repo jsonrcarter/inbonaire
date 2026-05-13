@@ -255,7 +255,7 @@ function TipsSummaryCard() {
   );
 }
 
-export function EnhancedStaffManagement() {
+export function EnhancedStaffManagement({ businessId }: { businessId?: number } = {}) {
   const { toast } = useToast();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
@@ -336,9 +336,14 @@ export function EnhancedStaffManagement() {
   });
 
   const { data: payrollData, isLoading: payrollLoading } = useQuery<any>({
-    queryKey: ["/api/business/staff/payroll-summary", payrollStartDate, payrollEndDate, payrollPeriod],
+    queryKey: [businessId ? `/api/business/${businessId}/payroll-summary` : "/api/business/staff/payroll-summary", payrollStartDate, payrollEndDate, payrollPeriod],
     queryFn: async () => {
-      const res = await fetch(`/api/business/staff/payroll-summary?startDate=${payrollStartDate}&endDate=${payrollEndDate}&period=${payrollPeriod}`, { credentials: 'include' });
+      // Use manager endpoint when businessId is explicitly provided (e.g. from Teams portal),
+      // otherwise use the owner auto-discover endpoint.
+      const url = businessId
+        ? `/api/business/${businessId}/payroll-summary?startDate=${payrollStartDate}&endDate=${payrollEndDate}&period=${payrollPeriod}`
+        : `/api/business/staff/payroll-summary?startDate=${payrollStartDate}&endDate=${payrollEndDate}&period=${payrollPeriod}`;
+      const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch payroll');
       return res.json();
     },

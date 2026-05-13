@@ -87,9 +87,11 @@ type ItemFormValues = z.infer<ReturnType<typeof createItemSchema>>;
 
 interface InventoryTabContentProps {
   businessAccount: any;
+  /** When true, bypasses the passcode gate for MANAGER/OWNER roles. */
+  skipPasscode?: boolean;
 }
 
-export function InventoryTabContent({ businessAccount }: InventoryTabContentProps) {
+export function InventoryTabContent({ businessAccount, skipPasscode = false }: InventoryTabContentProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
@@ -385,6 +387,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
   // Handle showing passcode dialog before add item dialog
   const handleShowAddItemDialog = (method: 'manual' | 'scan') => {
+    if (skipPasscode) {
+      // MANAGER / OWNER — bypass passcode entirely
+      setAddItemMethod(method);
+      setShowAddItemDialog(true);
+      if (method === 'scan') setOpenScanner(true);
+      return;
+    }
     setPendingAction(method);
     setShowPasscodeDialog(true);
   };

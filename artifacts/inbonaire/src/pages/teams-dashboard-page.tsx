@@ -42,6 +42,8 @@ import {
   Loader2
 } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
+import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
@@ -53,6 +55,7 @@ import {
   EmployeeQuickActions 
 } from "@/components/teams/employee-dashboard-widgets";
 import { Home, BarChart3, CalendarDays } from "lucide-react";
+import { canAccessInventory, canAccessPeople } from "@/lib/teams-permissions";
 
 interface PortalData {
   session: {
@@ -71,6 +74,7 @@ interface PortalData {
   employee: {
     id: number;
     position: string;
+    posRole?: string;
   };
   businessAccount?: {
     id: number;
@@ -103,7 +107,7 @@ const QUICK_MESSAGES = [
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
-  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team", "chat"];
+  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team", "chat", "payroll"];
   const urlTab = new URLSearchParams(window.location.search).get("tab");
   const [activeTab, setActiveTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "dashboard");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
@@ -159,11 +163,6 @@ export default function TeamsDashboardPage() {
   const { data: deliveries = [], isLoading: deliveriesLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/deliveries"],
     enabled: !!portalData,
-  });
-
-  const { data: inventory = [], isLoading: inventoryLoading } = useQuery<any[]>({
-    queryKey: ["/api/teams/inventory"],
-    enabled: !!portalData && activeTab === "inventory",
   });
 
   const { data: members = [], isLoading: membersLoading } = useQuery<any[]>({
@@ -544,10 +543,12 @@ export default function TeamsDashboardPage() {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            <TabsTrigger value="inventory" className="flex items-center gap-2 py-3 px-4">
-              <Package className="h-4 w-4" />
-              Inventory
-            </TabsTrigger>
+            {(portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole)) && (
+              <TabsTrigger value="inventory" className="flex items-center gap-2 py-3 px-4">
+                <Package className="h-4 w-4" />
+                Inventory
+              </TabsTrigger>
+            )}
             <TabsTrigger value="deliveries" className="flex items-center gap-2 py-3 px-4">
               <Truck className="h-4 w-4" />
               Deliveries
@@ -564,6 +565,12 @@ export default function TeamsDashboardPage() {
               <MessageSquare className="h-4 w-4" />
               Team Chat
             </TabsTrigger>
+            {canAccessPeople(portalData?.employee?.posRole) && (
+              <TabsTrigger value="payroll" className="flex items-center gap-2 py-3 px-4">
+                <BarChart3 className="h-4 w-4" />
+                Payroll
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {/* Employee Dashboard Tab */}
@@ -579,11 +586,11 @@ export default function TeamsDashboardPage() {
               <EmployeePerformanceWidget />
             </div>
 
-            <EmployeeQuickActions permissions={[
+            <EmployeeQuickActions posRole={portalData?.employee?.posRole} permissions={[
               ...(portalData?.capabilities?.orders ? ['orders'] : []),
-              ...(portalData?.capabilities?.inventory ? ['inventory'] : []),
+              ...((portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole)) ? ['inventory'] : []),
               ...(portalData?.capabilities?.pos ? ['pos'] : []),
-              ...(portalData?.capabilities?.myPeople ? ['staff'] : [])
+              ...((portalData?.capabilities?.myPeople || canAccessPeople(portalData?.employee?.posRole)) ? ['staff'] : [])
             ]} />
           </TabsContent>
 
@@ -805,39 +812,10 @@ export default function TeamsDashboardPage() {
           </TabsContent>
 
           <TabsContent value="inventory" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="h-5 w-5" />
-                  Inventory
-                </CardTitle>
-                <CardDescription>View current stock levels</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {inventoryLoading ? (
-                  <p className="text-muted-foreground text-center py-4">Loading inventory...</p>
-                ) : inventory.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-8">No inventory items</p>
-                ) : (
-                  <div className="space-y-3">
-                    {inventory.map((item: any) => (
-                      <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div>
-                          <p className="font-semibold">{item.itemName}</p>
-                          <p className="text-sm text-muted-foreground">{item.category}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold">{item.currentStock} {item.unit}</p>
-                          {item.currentStock <= item.minStockThreshold && (
-                            <Badge variant="destructive" className="text-xs">Low Stock</Badge>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <InventoryTabContent
+              businessAccount={portalData?.businessAccount}
+              skipPasscode={canAccessInventory(portalData?.employee?.posRole)}
+            />
           </TabsContent>
 
           <TabsContent value="quicksell" className="space-y-4">
@@ -1109,6 +1087,13 @@ export default function TeamsDashboardPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Payroll tab — MANAGER / OWNER only */}
+          {canAccessPeople(portalData?.employee?.posRole) && (
+            <TabsContent value="payroll" className="space-y-4">
+              <EnhancedStaffManagement businessId={portalData?.business?.id} />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 

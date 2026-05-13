@@ -698,7 +698,13 @@ export function HeroImageEditor({
   };
 
   const handleHeroSave = async (file: File) => {
-    const url = await uploadToServer(file, 'business-covers', businessId);
+    let url: string;
+    try {
+      url = await uploadToServer(file, 'business-covers', businessId);
+    } catch (err: any) {
+      toast({ title: "Image upload failed", description: err.message || "Could not upload cover image", variant: "destructive" });
+      return;
+    }
     setHeroImage(url);
     setIsSaving(true);
     try {
@@ -716,7 +722,13 @@ export function HeroImageEditor({
   };
 
   const handleProfileSave = async (file: File) => {
-    const url = await uploadToServer(file, 'business-logos', businessId);
+    let url: string;
+    try {
+      url = await uploadToServer(file, 'business-logos', businessId);
+    } catch (err: any) {
+      toast({ title: "Image upload failed", description: err.message || "Could not upload profile photo", variant: "destructive" });
+      return;
+    }
     setProfileImage(url);
     setIsSaving(true);
     try {
