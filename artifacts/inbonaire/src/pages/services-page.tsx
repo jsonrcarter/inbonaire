@@ -6,7 +6,7 @@ import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import LoadingFallback from "@/components/loading-fallback";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
@@ -71,9 +71,12 @@ interface BudgetFilterControlProps {
   onLimitChange: (value: number) => void;
   presets: number[];
   className?: string;
+  wasActiveOnMount?: boolean;
+  bannerDismissed?: boolean;
+  onDismissBanner?: () => void;
 }
 
-function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, className }: BudgetFilterControlProps) {
+function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, className, wasActiveOnMount, bannerDismissed, onDismissBanner }: BudgetFilterControlProps) {
   return (
     <div className={cn("mb-4 space-y-3", className)}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -122,6 +125,20 @@ function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, 
           <span className="text-xs text-muted-foreground w-8">$150</span>
         </div>
       )}
+      {wasActiveOnMount && active && !bannerDismissed && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-800/40">
+          <span className="text-xs text-orange-700 dark:text-orange-300 font-medium flex-1">
+            Budget filter from last visit — showing services under ${limit}
+          </span>
+          <button
+            onClick={onDismissBanner}
+            className="text-orange-400 hover:text-orange-600 dark:hover:text-orange-200 flex-shrink-0 transition-colors"
+            aria-label="Dismiss budget filter notice"
+          >
+            <XIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -133,6 +150,8 @@ export default function ServicesPage() {
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_services_budget") === "true");
+  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_services_budget") === "true");
+  const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_services_budget_limit");
     const parsed = saved ? Number(saved) : 25;
@@ -773,6 +792,9 @@ export default function ServicesPage() {
                   limit={budgetLimit}
                   onLimitChange={setBudgetLimit}
                   presets={BUDGET_PRESETS}
+                  wasActiveOnMount={budgetWasActiveOnMount.current}
+                  bannerDismissed={budgetBannerDismissed}
+                  onDismissBanner={() => setBudgetBannerDismissed(true)}
                 />
 
                 {/* Search Bar - Above Business Cards */}
@@ -1010,6 +1032,9 @@ export default function ServicesPage() {
                   limit={budgetLimit}
                   onLimitChange={setBudgetLimit}
                   presets={BUDGET_PRESETS}
+                  wasActiveOnMount={budgetWasActiveOnMount.current}
+                  bannerDismissed={budgetBannerDismissed}
+                  onDismissBanner={() => setBudgetBannerDismissed(true)}
                 />
 
                 {rentalsError ? (
@@ -1165,6 +1190,9 @@ export default function ServicesPage() {
                   limit={budgetLimit}
                   onLimitChange={setBudgetLimit}
                   presets={BUDGET_PRESETS}
+                  wasActiveOnMount={budgetWasActiveOnMount.current}
+                  bannerDismissed={budgetBannerDismissed}
+                  onDismissBanner={() => setBudgetBannerDismissed(true)}
                 />
                 
                 {/* Search Bar - Above Business Cards */}

@@ -9521,6 +9521,27 @@ export class DatabaseStorage {
     return await db.select().from(products);
   }
 
+  async getMenuItemsByMaxPrice(maxPrice: number): Promise<MenuItem[]> {
+    return await db.select().from(menuItems)
+      .where(
+        and(
+          lte(menuItems.price, String(maxPrice)),
+          or(isNull(menuItems.budgetEligible), eq(menuItems.budgetEligible, true))
+        )
+      );
+  }
+
+  async getProductsByMaxPrice(maxPrice: number): Promise<Product[]> {
+    return await db.select().from(products)
+      .where(
+        and(
+          lte(products.price, String(maxPrice)),
+          or(isNull(products.inStock), eq(products.inStock, true)),
+          or(isNull(products.isActive), eq(products.isActive, true))
+        )
+      );
+  }
+
   async getAllInventoryItems(): Promise<InventoryItem[]> {
     return await db.select().from(inventoryItems);
   }

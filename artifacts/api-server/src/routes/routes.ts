@@ -17300,18 +17300,11 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 14.00;
       
-      // Get all menu items
-      const allMenuItems = await storage.getAllMenuItems();
+      // Fetch menu items filtered at DB level by price and budgetEligible flag
+      const dbMenuItems = await storage.getMenuItemsByMaxPrice(priceLimit);
       
-      // Filter by price, itemType, and budgetEligible
       const budgetItems = await Promise.all(
-        allMenuItems
-          .filter(item => {
-            const price = typeof item.price === 'string' ? parseFloat(item.price) : Number(item.price);
-            // Check budgetEligible field (defaults to true if not set)
-            const isBudgetEligible = (item as any).budgetEligible !== false;
-            return price <= priceLimit && !isNaN(price) && isBudgetEligible;
-          })
+        dbMenuItems
           .map(async (item) => {
             const business = await storage.getBusinessById(item.businessId);
             const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
@@ -17354,14 +17347,11 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
 
-      const allProducts = await storage.getAllProducts();
+      // Fetch products filtered at DB level by price, inStock, and isActive
+      const dbProducts = await storage.getProductsByMaxPrice(priceLimit);
 
       const budgetProducts = await Promise.all(
-        allProducts
-          .filter(product => {
-            const price = typeof product.price === 'string' ? parseFloat(product.price) : Number(product.price);
-            return !isNaN(price) && price <= priceLimit && product.inStock !== false && product.isActive !== false;
-          })
+        dbProducts
           .map(async (product) => {
             const business = await storage.getBusinessById(product.businessId);
             if (!business || business.businessType !== 'SHOP') return null;

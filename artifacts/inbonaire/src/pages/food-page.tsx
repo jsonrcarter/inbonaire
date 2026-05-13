@@ -10,7 +10,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import LoadingFallback from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck, MapPin, Store, Building2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,8 @@ export default function FoodPage() {
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(() => localStorage.getItem("inbonaire_food_gluten_free") === "true");
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(() => localStorage.getItem("inbonaire_food_healthy") === "true");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_food_budget") === "true");
+  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_food_budget") === "true");
+  const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
 
   useEffect(() => {
     localStorage.setItem("inbonaire_food_category", selectedCategory);
@@ -469,6 +471,21 @@ export default function FoodPage() {
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
             onToggleBudget={toggleBudgetFilter}
           />
+
+          {budgetWasActiveOnMount.current && budgetFilterActive && !budgetBannerDismissed && (
+            <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-800/40">
+              <span className="text-xs text-orange-700 dark:text-orange-300 font-medium flex-1">
+                Budget filter from last visit — showing items under ${budgetLimit}
+              </span>
+              <button
+                onClick={() => setBudgetBannerDismissed(true)}
+                className="text-orange-400 hover:text-orange-600 dark:hover:text-orange-200 flex-shrink-0 transition-colors"
+                aria-label="Dismiss budget filter notice"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {budgetFilterActive && (
             <div className="mb-6 flex items-center gap-4 bg-muted/50 p-4 rounded-lg border border-dashed">

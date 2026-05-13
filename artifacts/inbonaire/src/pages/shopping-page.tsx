@@ -4,11 +4,11 @@ import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import LoadingFallback from "@/components/loading-fallback";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ChevronUp, ShoppingBag, Store, Tag,
-  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles, Building2
+  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles, Building2, X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,8 @@ export default function ShoppingPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");
+  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_shop_budget") === "true");
+  const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_shop_budget_limit");
     return saved ? Number(saved) : 25;
@@ -451,6 +453,20 @@ export default function ShoppingPage() {
                   className="flex-1"
                 />
                 <span className="text-xs text-muted-foreground w-8">$100</span>
+              </div>
+            )}
+            {budgetWasActiveOnMount.current && budgetFilterActive && !budgetBannerDismissed && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800/40">
+                <span className="text-xs text-green-700 dark:text-green-300 font-medium flex-1">
+                  Budget filter from last visit — showing products under ${budgetLimit}
+                </span>
+                <button
+                  onClick={() => setBudgetBannerDismissed(true)}
+                  className="text-green-400 hover:text-green-600 dark:hover:text-green-200 flex-shrink-0 transition-colors"
+                  aria-label="Dismiss budget filter notice"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             )}
           </div>
