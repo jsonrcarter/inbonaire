@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { CreditCard, Banknote, QrCode, Wallet, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine, Clock } from "lucide-react";
+import { CreditCard, Banknote, QrCode, Wallet, Mail, Printer, Check, Loader2, Gift, Plus, Minus, Info, X, ScanLine, Clock } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { PRICING } from "@shared/pricing";
@@ -105,17 +105,6 @@ const calculateTransactionId = (): string => {
   return `TXN-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 };
 
-const calculateWalletTransactionId = (): string => {
-  return `WLT-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-};
-
-const calculateInviteCode = (): string => {
-  return `INV-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
-};
-
-const calculatePoolProgress = (total: number, totalPoolContributions: number): number => {
-  return total > 0 ? (totalPoolContributions / total) * 100 : 0;
-};
 
 export function PaymentDialog({
   open,
@@ -161,13 +150,6 @@ export function PaymentDialog({
   const [splitBill, setSplitBill] = useState(false);
   const [splitParts, setSplitParts] = useState(2);
   
-  const [poolPaymentMode, setPoolPaymentMode] = useState(false);
-  const [previousPaymentMethod, setPreviousPaymentMethod] = useState<'card' | 'cash' | 'qr' | 'wallet'>('card');
-  const [inviteCode, setInviteCode] = useState(calculateInviteCode());
-  const [walletTransactionId, setWalletTransactionId] = useState(calculateWalletTransactionId());
-  const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
-    { name: "Member 1", contribution: 0, paid: false }
-  ]);
   
   const [walletLookupMode, setWalletLookupMode] = useState<'scan' | 'id'>('scan');
   const [consumerProfileId, setConsumerProfileId] = useState('');
@@ -240,11 +222,6 @@ export function PaymentDialog({
   const cashReceived = Number(cashAmount) || 0;
   const change = cashReceived > total ? cashReceived - total : 0;
   
-  const totalPoolContributions = poolMembers.reduce((sum, m) => sum + m.contribution, 0);
-  const remainingPoolAmount = Math.max(0, Math.round((total - totalPoolContributions) * 100) / 100);
-  const poolProgress = total > 0 ? (totalPoolContributions / total) * 100 : 0;
-  const paidMembersCount = poolMembers.filter(m => m.paid).length;
-  const unpaidMembersCount = poolMembers.length - paidMembersCount;
   
   useEffect(() => {
     if (paymentMethod === 'cash') {
@@ -266,11 +243,6 @@ export function PaymentDialog({
       setIsProcessing(false);
       setSplitBill(false);
       setSplitParts(2);
-      setPoolPaymentMode(false);
-      setPreviousPaymentMethod('card');
-      setInviteCode(calculateInviteCode());
-      setWalletTransactionId(calculateWalletTransactionId());
-      setPoolMembers([{ name: "Member 1", contribution: 0, paid: false }]);
       setShowTopUpPrompt(false);
       setWalletLookupMode('scan');
       setConsumerProfileId('');
@@ -336,18 +308,6 @@ export function PaymentDialog({
       }
     }
   }, [lookupConsumerByAccountNumber]);
-
-  const handlePoolToggle = (enabled: boolean) => {
-    if (enabled) {
-      if (paymentMethod !== 'pool') {
-        setPreviousPaymentMethod(paymentMethod as 'card' | 'cash' | 'qr' | 'wallet');
-      }
-      setPaymentMethod('pool');
-    } else {
-      setPaymentMethod(previousPaymentMethod);
-    }
-    setPoolPaymentMode(enabled);
-  };
 
   const handleOpenTab = async () => {
     if (!businessId) {
@@ -427,25 +387,7 @@ export function PaymentDialog({
   };
 
   const validatePayment = (): boolean => {
-    if (paymentMethod === 'pool') {
-      if (unpaidMembersCount > 0) {
-        toast({
-          title: "Pool Incomplete",
-          description: `${unpaidMembersCount} member(s) still need to pay their portion`,
-          variant: "destructive"
-        });
-        return false;
-      }
-      const currentPoolTotal = poolMembers.reduce((sum, m) => sum + m.contribution, 0);
-      if (currentPoolTotal < total - 0.01) {
-        toast({
-          title: "Insufficient Pool Total",
-          description: `Pool total is ${formatCurrency(currentPoolTotal)}, but bill is ${formatCurrency(total)}`,
-          variant: "destructive"
-        });
-        return false;
-      }
-    } else if (paymentMethod === 'card') {
+    if (paymentMethod === 'card') {
       // Card payment is handled via POS machine - last 4 digits are optional for receipt
     } else if (paymentMethod === 'cash') {
       if (cashReceived < total) {
@@ -493,7 +435,7 @@ export function PaymentDialog({
     setIsProcessing(true);
     
     try {
-      const finalPaymentMethod = poolPaymentMode ? 'pool' : paymentMethod;
+      const finalPaymentMethod = paymentMethod;
       let transactionId = calculateTransactionId();
 
       if (finalPaymentMethod === 'wallet') {
@@ -534,16 +476,9 @@ export function PaymentDialog({
         receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
         timestamp: new Date(),
         transactionId,
-        inviteCode: poolPaymentMode ? inviteCode : undefined,
-        poolMembers: poolPaymentMode ? poolMembers : undefined,
       };
       
-      if (poolPaymentMode) {
-        toast({
-          title: "Pool Share Successful",
-          description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}`,
-        });
-      } else if (paymentMethod === 'wallet') {
+      if (paymentMethod === 'wallet') {
         toast({
           title: "Payment Successful",
           description: `${formatCurrency(total)} charged to ${consumerWalletInfo?.displayName}'s inWallet`,
@@ -575,106 +510,6 @@ export function PaymentDialog({
     setShowTopUpPrompt(false);
   };
 
-  const updatePoolContribution = (index: number, amount: number) => {
-    const updated = [...poolMembers];
-    updated[index].contribution = amount;
-    setPoolMembers(updated);
-  };
-
-  const updatePoolMemberName = (index: number, name: string) => {
-    const updated = [...poolMembers];
-    updated[index].name = name;
-    setPoolMembers(updated);
-  };
-
-  const markMemberPaid = (index: number, method: string) => {
-    const updated = [...poolMembers];
-    updated[index].paid = true;
-    updated[index].paymentMethod = method;
-    setPoolMembers(updated);
-    toast({
-      title: "Payment Received",
-      description: `${updated[index].name} paid ${formatCurrency(updated[index].contribution)} via ${method}`,
-    });
-  };
-
-  const addPoolMember = () => {
-    setPoolMembers([...poolMembers, { name: `Guest ${poolMembers.length + 1}`, contribution: 0, paid: false }]);
-  };
-
-  const removePoolMember = (index: number) => {
-    if (poolMembers.length > 1) {
-      const updated = poolMembers.filter((_, i) => i !== index);
-      setPoolMembers(updated);
-    }
-  };
-
-  const splitEvenly = () => {
-    const count = poolMembers.length;
-    const totalCents = Math.round(total * 100);
-    const baseCents = Math.floor(totalCents / count);
-    const remainder = totalCents % count;
-    
-    const updated = poolMembers.map((m, i) => ({
-      ...m,
-      contribution: (baseCents + (i < remainder ? 1 : 0)) / 100
-    }));
-    setPoolMembers(updated);
-  };
-
-  const recalculateInviteCode = () => {
-    setInviteCode(calculateInviteCode());
-    toast({
-      title: "Code Regenerated",
-      description: "New invite code generated",
-    });
-  };
-
-  const copyInviteCode = () => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(inviteCode);
-        toast({
-          title: "Copied",
-          description: "Invite code copied to clipboard",
-        });
-      } else {
-        toast({
-          title: "Copy Failed",
-          description: `Code: ${inviteCode}`,
-          variant: "destructive"
-        });
-      }
-    } catch {
-      toast({
-        title: "Copy Failed",
-        description: `Code: ${inviteCode}`,
-        variant: "destructive"
-      });
-    }
-  };
-
-  const sendInviteViaChat = () => {
-    toast({
-      title: "Invite Sent",
-      description: "Pool invite code sent to customer's chat",
-    });
-  };
-
-  const sendInviteViaSMS = () => {
-    if (!orderInfo?.phoneNumber) {
-      toast({
-        title: "Cannot Send SMS",
-        description: "No phone number provided for this order",
-        variant: "destructive"
-      });
-      return;
-    }
-    toast({
-      title: "SMS Sent",
-      description: `Pool invite code sent to ${orderInfo.phoneNumber}`,
-    });
-  };
 
   return (
     <>
@@ -1067,192 +902,8 @@ export function PaymentDialog({
                 </Card>
               )}
 
-              <Separator />
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="pool-toggle" className="font-medium flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  Pool Share
-                </Label>
-                <Switch
-                  id="pool-toggle"
-                  checked={poolPaymentMode}
-                  onCheckedChange={handlePoolToggle}
-                  disabled={isGiftOrder}
-                  data-testid="switch-pool-payment"
-                />
-              </div>
-
-              {poolPaymentMode && (
-                <div className="space-y-4 border rounded-lg p-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium">Pool Members</Label>
-                    <Button variant="outline" size="sm" onClick={addPoolMember} data-testid="button-add-member">
-                      <Plus className="h-4 w-4 mr-1" /> Add Member
-                    </Button>
-                  </div>
-
-                  <div className="space-y-3 max-h-48 overflow-y-auto">
-                    {poolMembers.map((member, index) => (
-                      <Card key={index} className={member.paid ? 'bg-green-50 dark:bg-green-900/20' : ''}>
-                        <CardContent className="p-3 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <Input
-                              placeholder="Guest name"
-                              value={member.name}
-                              onChange={(e) => updatePoolMemberName(index, e.target.value)}
-                              className="w-32 h-8"
-                              disabled={member.paid}
-                              data-testid={`input-member-name-${index}`}
-                            />
-                            <div className="flex items-center gap-2">
-                              <Input
-                                type="number"
-                                placeholder="0.00"
-                                value={member.contribution || ''}
-                                onChange={(e) => updatePoolContribution(index, Number(e.target.value) || 0)}
-                                className="w-24 h-8"
-                                disabled={member.paid}
-                                data-testid={`input-pool-contribution-${index}`}
-                              />
-                              {poolMembers.length > 1 && !member.paid && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => removePoolMember(index)}
-                                  data-testid={`button-remove-member-${index}`}
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          
-                          {!member.paid && member.contribution > 0 && (
-                            <div className="grid grid-cols-3 gap-1">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                                onClick={() => markMemberPaid(index, 'card')}
-                                data-testid={`button-pay-card-${index}`}
-                              >
-                                <CreditCard className="h-3 w-3 mr-1" /> Card
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                                onClick={() => markMemberPaid(index, 'cash')}
-                                data-testid={`button-pay-cash-${index}`}
-                              >
-                                <Banknote className="h-3 w-3 mr-1" /> Cash
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                                onClick={() => markMemberPaid(index, 'wallet')}
-                                data-testid={`button-pay-wallet-${index}`}
-                              >
-                                <Wallet className="h-3 w-3 mr-1" /> Wallet
-                              </Button>
-                            </div>
-                          )}
-                          
-                          {member.paid && (
-                            <Badge variant="default" className="bg-green-600">
-                              <Check className="h-3 w-3 mr-1" /> Paid via {member.paymentMethod}
-                            </Badge>
-                          )}
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-between text-sm border-t pt-2">
-                    <span>Total Contributed</span>
-                    <span className="font-medium">{formatCurrency(totalPoolContributions)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Bill Total</span>
-                    <span className="font-medium">{formatCurrency(total)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Difference</span>
-                    <span className={`font-medium ${remainingPoolAmount > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      {remainingPoolAmount > 0 ? `-${formatCurrency(remainingPoolAmount)}` : formatCurrency(totalPoolContributions - total)}
-                    </span>
-                  </div>
-
-                  <Card className="bg-gray-50 dark:bg-gray-800">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Pool Status</CardTitle>
-                      <CardDescription className="text-xs">
-                        Total bill: {formatCurrency(total)} • Pool: {formatCurrency(totalPoolContributions)}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      <Progress value={Math.min(poolProgress, 100)} className="h-2" />
-                      <p className="text-xs text-center text-muted-foreground">{Math.round(poolProgress)}% collected</p>
-                    </CardContent>
-                  </Card>
-
-                  <Button variant="outline" className="w-full" onClick={splitEvenly} data-testid="button-split-evenly">
-                    Split Evenly
-                  </Button>
-
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm">Invite to Table Pot</CardTitle>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={recalculateInviteCode}>
-                          <RefreshCw className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="flex justify-center">
-                        <div className="w-32 h-32 bg-white p-2 rounded-lg border flex items-center justify-center">
-                          <svg viewBox="0 0 100 100" className="w-full h-full">
-                            <rect x="0" y="0" width="100" height="100" fill="white"/>
-                            <rect x="5" y="5" width="25" height="25" fill="black"/>
-                            <rect x="10" y="10" width="15" height="15" fill="white"/>
-                            <rect x="13" y="13" width="9" height="9" fill="black"/>
-                            <rect x="70" y="5" width="25" height="25" fill="black"/>
-                            <rect x="75" y="10" width="15" height="15" fill="white"/>
-                            <rect x="78" y="13" width="9" height="9" fill="black"/>
-                            <rect x="5" y="70" width="25" height="25" fill="black"/>
-                            <rect x="10" y="75" width="15" height="15" fill="white"/>
-                            <rect x="13" y="78" width="9" height="9" fill="black"/>
-                          </svg>
-                        </div>
-                      </div>
-                      <p className="text-xs text-center text-muted-foreground">Scan to join pool</p>
-                      
-                      <div className="flex items-center justify-center gap-2">
-                        <span className="font-mono text-2xl font-bold tracking-wider">{inviteCode}</span>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={copyInviteCode}>
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button variant="outline" size="sm" onClick={sendInviteViaChat} data-testid="button-share-chat">
-                          <MessageCircle className="h-4 w-4 mr-1" /> Send via Chat
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={sendInviteViaSMS} data-testid="button-share-sms">
-                          <Phone className="h-4 w-4 mr-1" /> Send via SMS
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
-
               {/* Keep Tab Open - for dine-in orders */}
-              {orderType === 'dine-in' && businessId && !isGiftOrder && !poolPaymentMode && (
+              {orderType === 'dine-in' && businessId && !isGiftOrder && (
                 <>
                   <Separator />
                   <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-900/20">
@@ -1444,7 +1095,7 @@ export function PaymentDialog({
                           </div>
                           <div className="flex justify-between">
                             <span>Payment</span>
-                            <span className="capitalize">{poolPaymentMode ? 'Pool' : paymentMethod}</span>
+                            <span className="capitalize">{paymentMethod}</span>
                           </div>
                         </div>
                         
@@ -1496,9 +1147,6 @@ export function PaymentDialog({
                         
                         <div className="text-center pt-2 space-y-1">
                           <p className="text-xs">Thank you for dining with us!</p>
-                          {poolPaymentMode && (
-                            <p className="text-xs text-muted-foreground">Pool Code: {inviteCode}</p>
-                          )}
                           <p className="text-xs text-muted-foreground">{new Date().toISOString()}</p>
                         </div>
                       </CardContent>
