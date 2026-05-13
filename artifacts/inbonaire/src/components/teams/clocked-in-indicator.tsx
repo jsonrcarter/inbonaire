@@ -26,14 +26,16 @@ export function ClockedInIndicator() {
   const [, navigate] = useLocation();
   const [isMinimized, setIsMinimized] = useState(false);
   const [elapsedTime, setElapsedTime] = useState("");
-  const { subscribe } = useWebSocket();
+  const { subscribe, connectionStatus } = useWebSocket();
 
+  // Poll as fallback when WebSocket is disconnected; rely on WS events otherwise
   const { data: clockStatus, isLoading } = useQuery<ClockStatusResponse>({
     queryKey: ["/api/teams/clock-status"],
     staleTime: 60000,
+    refetchInterval: connectionStatus !== 'connected' ? 30000 : false,
   });
 
-  // Real-time clock status updates via WebSocket instead of polling
+  // Real-time clock status updates via WebSocket
   useEffect(() => {
     return subscribe("teams:clock-update", () => {
       queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });

@@ -25382,6 +25382,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!session) return res.json({ orphaned: false });
       const ageHours = (Date.now() - new Date(session.clockInTime).getTime()) / 3600000;
       if (ageHours < 16) return res.json({ orphaned: false });
+      // Check if the employee has already acknowledged this orphaned session
+      if (session.notes && session.notes.includes('orphan_acknowledged')) {
+        return res.json({ orphaned: false });
+      }
       const business = await storage.getBusiness(session.businessId);
       res.json({
         orphaned: true,
@@ -25395,6 +25399,47 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error checking orphaned session', error, req);
       res.status(500).json({ error: 'Failed to check session' });
+    }
+  });
+
+  // Resolve an orphaned clock session — end the shift or acknowledge and resume
+  app.post('/api/teams/orphaned-session/resolve', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const { action } = req.body as { action: 'end_shift' | 'resume' };
+
+      if (action !== 'end_shift' && action !== 'resume') {
+        return res.status(400).json({ error: "action must be 'end_shift' or 'resume'" });
+      }
+
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) return res.status(404).json({ error: 'No active session found' });
+
+      if (action === 'end_shift') {
+        const endedSession = await storage.endClockSession(session.id);
+        await storage.createEmployeeTimeRecord({
+          employeeId: session.employeeId,
+          businessId: session.businessId,
+          userId,
+          recordType: 'CLOCK_OUT',
+          timestamp: new Date(),
+          notes: 'Auto-ended: orphaned session recovery'
+        });
+        broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
+        return res.json({ resolved: true, action: 'end_shift', session: { id: endedSession.id, totalMinutes: endedSession.totalMinutes } });
+      }
+
+      // action === 'resume': mark the session as acknowledged so it won't be flagged again
+      const existingNotes = session.notes || '';
+      const acknowledgedNote = `orphan_acknowledged:${new Date().toISOString()}`;
+      await db.update(employeeClockSessions)
+        .set({ notes: existingNotes ? `${existingNotes}\n${acknowledgedNote}` : acknowledgedNote, updatedAt: new Date() })
+        .where(eq(employeeClockSessions.id, session.id));
+
+      return res.json({ resolved: true, action: 'resume' });
+    } catch (error: any) {
+      logRouteError('Error resolving orphaned session', error, req);
+      res.status(500).json({ error: 'Failed to resolve session' });
     }
   });
 
@@ -25527,6 +25572,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Check if user is clocked into another business
         const otherSession = await storage.getActiveClockSession(userId);
         if (otherSession) {
+          const ageHours = (Date.now() - new Date(otherSession.clockInTime).getTime()) / 3600000;
+          // If the other-business session is orphaned (>16h) and not yet acknowledged, surface recovery flow
+          if (ageHours >= 16 && !(otherSession.notes && otherSession.notes.includes('orphan_acknowledged'))) {
+            const sessionBusiness = await storage.getBusiness(otherSession.businessId);
+            return res.status(409).json({
+              error: 'ORPHANED_SESSION',
+              message: 'You have an unclosed shift from a previous session. Please resolve it before clocking in.',
+              sessionId: otherSession.id,
+              clockedInAt: otherSession.clockInTime,
+              businessName: sessionBusiness?.name || 'Unknown Business',
+            });
+          }
           const otherBusiness = await storage.getBusiness(otherSession.businessId);
           return res.status(400).json({ 
             error: `You are already clocked in at ${otherBusiness?.name || 'another business'}. Please clock out first.` 
@@ -26598,6 +26655,138 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error generating payroll summary', error, req);
+      res.status(500).json({ error: 'Failed to generate payroll summary' });
+    }
+  });
+
+  // Payroll summary by explicit businessId — accessible to business owners and managers
+  app.get('/api/business/:businessId/payroll-summary', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid businessId' });
+
+      // Verify the requesting user has access to this business
+      const ownedBusiness = await storage.getBusinessByOwner(userId);
+      let hasAccess = ownedBusiness?.id === businessId;
+
+      if (!hasAccess) {
+        const emp = await storage.getBusinessEmployeeByUserId(businessId, userId);
+        hasAccess = !!emp && emp.status === 'ACTIVE' && ['MANAGER', 'OWNER'].includes(emp.posRole || '');
+      }
+
+      if (!hasAccess) {
+        return res.status(403).json({ error: 'Access denied: owner or manager role required' });
+      }
+
+      const { startDate, endDate } = req.query;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'startDate and endDate query params are required' });
+      }
+
+      const start = new Date(startDate as string);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(endDate as string);
+      end.setHours(23, 59, 59, 999);
+
+      const employees = await storage.getBusinessEmployees(businessId);
+      const settings = await db.select().from(businessStaffSettings).where(eq(businessStaffSettings.businessId, businessId)).limit(1);
+      const regularHoursPerWeek = settings[0]?.regularHoursPerWeek || 40;
+      const overtimeMultiplier = parseFloat(settings[0]?.overtimeMultiplier || '1.50');
+
+      const periodType = (req.query.period as string) || 'custom';
+      let periodWeeks: number;
+      if (periodType === 'weekly') {
+        periodWeeks = 1;
+      } else if (periodType === 'biweekly') {
+        periodWeeks = 2;
+      } else {
+        const startDay = new Date(startDate as string);
+        startDay.setHours(0, 0, 0, 0);
+        const endDay = new Date(endDate as string);
+        endDay.setHours(0, 0, 0, 0);
+        const inclusiveDays = Math.round((endDay.getTime() - startDay.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        periodWeeks = Math.max(inclusiveDays / 7, 1);
+      }
+      const regularHoursForPeriod = regularHoursPerWeek * periodWeeks;
+
+      const sessions = await db.select().from(employeeClockSessions)
+        .where(and(
+          eq(employeeClockSessions.businessId, businessId),
+          gte(employeeClockSessions.clockInTime, start),
+          sql`${employeeClockSessions.clockInTime} <= ${end}`
+        ));
+
+      const periodTipAllocations = await db.select().from(tipAllocationsTable)
+        .where(and(
+          eq(tipAllocationsTable.businessId, businessId),
+          gte(tipAllocationsTable.createdAt, start),
+          sql`${tipAllocationsTable.createdAt} <= ${end}`
+        )).catch(() => [] as any[]);
+
+      const payrollData = employees.map((emp) => {
+        const empSessions = sessions.filter(s => s.employeeId === emp.id);
+        let totalMinutes = 0;
+        let totalBreakMinutes = 0;
+        empSessions.forEach(s => {
+          if (s.clockOutTime && s.clockInTime) {
+            const worked = (new Date(s.clockOutTime).getTime() - new Date(s.clockInTime).getTime()) / (1000 * 60);
+            totalMinutes += worked;
+            totalBreakMinutes += s.totalBreakMinutes || 0;
+          } else if (s.totalMinutes) {
+            totalMinutes += s.totalMinutes;
+            totalBreakMinutes += s.totalBreakMinutes || 0;
+          }
+        });
+        const netMinutes = totalMinutes - totalBreakMinutes;
+        const totalHours = Math.max(netMinutes / 60, 0);
+        const regularHours = Math.min(totalHours, regularHoursForPeriod);
+        const overtimeHours = Math.max(totalHours - regularHoursForPeriod, 0);
+        const hourlyRate = parseFloat(emp.hourlyRate || '0');
+        const regularPay = regularHours * hourlyRate;
+        const overtimePay = overtimeHours * hourlyRate * overtimeMultiplier;
+        const grossPay = regularPay + overtimePay;
+        const empTips = periodTipAllocations.filter((t: any) => t.employeeId === emp.id);
+        const totalTips = empTips.reduce((sum: number, t: any) => sum + parseFloat(t.amount || '0'), 0);
+        return {
+          employeeId: emp.id,
+          userId: emp.userId,
+          position: emp.position,
+          hourlyRate,
+          totalHours: Math.round(totalHours * 100) / 100,
+          regularHours: Math.round(regularHours * 100) / 100,
+          overtimeHours: Math.round(overtimeHours * 100) / 100,
+          breakHours: Math.round((totalBreakMinutes / 60) * 100) / 100,
+          regularPay: Math.round(regularPay * 100) / 100,
+          overtimePay: Math.round(overtimePay * 100) / 100,
+          totalPay: Math.round(grossPay * 100) / 100,
+          totalTips: Math.round(totalTips * 100) / 100,
+          sessionsCount: empSessions.length,
+        };
+      });
+
+      const enrichedPayroll = await Promise.all(payrollData.map(async (p) => {
+        const user = await storage.getUser(p.userId);
+        return { ...p, employeeName: user?.fullName || user?.username || 'Unknown' };
+      }));
+
+      res.json({
+        businessId,
+        startDate: startDate as string,
+        endDate: endDate as string,
+        regularHoursPerWeek,
+        overtimeMultiplier,
+        employees: enrichedPayroll,
+        totals: {
+          totalHours: enrichedPayroll.reduce((s, e) => s + e.totalHours, 0),
+          regularHours: enrichedPayroll.reduce((s, e) => s + e.regularHours, 0),
+          overtimeHours: enrichedPayroll.reduce((s, e) => s + e.overtimeHours, 0),
+          totalPay: enrichedPayroll.reduce((s, e) => s + e.totalPay, 0),
+          totalTips: enrichedPayroll.reduce((s, e) => s + e.totalTips, 0),
+        }
+      });
+    } catch (error: any) {
+      logRouteError('Error generating payroll summary by businessId', error, req);
       res.status(500).json({ error: 'Failed to generate payroll summary' });
     }
   });

@@ -33,19 +33,30 @@ export function OrphanedSessionRecovery() {
     retry: false,
   });
 
-  const endShiftMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/teams/clock-out"),
-    onSuccess: () => {
-      toast({
-        title: "Shift ended",
-        description: "Your previous session has been clocked out.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+  const resolveMutation = useMutation({
+    mutationFn: (action: 'end_shift' | 'resume') =>
+      apiRequest("POST", "/api/teams/orphaned-session/resolve", { action }),
+    onSuccess: (_data, action) => {
+      if (action === 'end_shift') {
+        toast({
+          title: "Shift ended",
+          description: "Your previous session has been clocked out.",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+      } else {
+        toast({
+          title: "Shift resumed",
+          description: "Your shift is still active. Don't forget to clock out when you're done.",
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/teams/orphaned-session"] });
       setDismissed(true);
     },
-    onError: () => {
-      toast({ title: "Failed to end shift", variant: "destructive" });
+    onError: (_err, action) => {
+      toast({
+        title: action === 'end_shift' ? "Failed to end shift" : "Failed to resume shift",
+        variant: "destructive",
+      });
     },
   });
 
@@ -93,21 +104,21 @@ export function OrphanedSessionRecovery() {
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">
           <Button
-            onClick={() => endShiftMutation.mutate()}
-            disabled={endShiftMutation.isPending}
+            onClick={() => resolveMutation.mutate('end_shift')}
+            disabled={resolveMutation.isPending}
             className="w-full bg-amber-600 hover:bg-amber-700 text-white"
           >
             <LogOut className="h-4 w-4 mr-2" />
-            {endShiftMutation.isPending ? "Ending shift..." : "End Shift Now"}
+            {resolveMutation.isPending ? "Ending shift..." : "End Shift Now"}
           </Button>
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => setDismissed(true)}
-            disabled={endShiftMutation.isPending}
+            onClick={() => resolveMutation.mutate('resume')}
+            disabled={resolveMutation.isPending}
           >
             <Play className="h-4 w-4 mr-2" />
-            Resume — I'm still on shift
+            {resolveMutation.isPending ? "Resuming..." : "Resume — I'm still on shift"}
           </Button>
         </DialogFooter>
       </DialogContent>

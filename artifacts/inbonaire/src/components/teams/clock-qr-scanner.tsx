@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
 import { Button } from '@/components/ui/button';
-import { Camera, CameraOff, Loader2, RefreshCw, CheckCircle, XCircle, QrCode } from 'lucide-react';
+import { Camera, CameraOff, Loader2, RefreshCw, CheckCircle, XCircle, QrCode, AlertTriangle, LogOut, Play } from 'lucide-react';
+import { format } from 'date-fns';
 import jsQR from 'jsqr';
 
 interface ClockScanResult {
@@ -17,23 +17,21 @@ interface ClockScanResult {
   totalMinutes?: number;
 }
 
+interface OrphanedSessionData {
+  sessionId: number;
+  clockedInAt: string;
+  businessName: string;
+  message: string;
+}
+
 type ScannerMode = 'any' | 'clock-in-only' | 'clock-out-only';
-type ScannerState = 'scanning' | 'processing' | 'success-in' | 'success-out' | 'error' | 'denied';
+type ScannerState = 'scanning' | 'processing' | 'success-in' | 'success-out' | 'error' | 'denied' | 'orphaned-session';
 
 interface ClockQRScannerProps {
   onClockIn?: (result: ClockScanResult) => void;
   onClockOut?: (result: ClockScanResult) => void;
   onClose?: () => void;
   mode?: ScannerMode;
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const msg = (error as { message: unknown }).message;
-    if (typeof msg === 'string') return msg;
-  }
-  return 'An error occurred. Please try again.';
 }
 
 export function ClockQRScanner({
@@ -47,11 +45,14 @@ export function ClockQRScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const animationRef = useRef<number | null>(null);
   const scannedRef = useRef(false);
+  const pendingTokenRef = useRef<string | null>(null);
 
   const [state, setState] = useState<ScannerState>('scanning');
   const [result, setResult] = useState<ClockScanResult | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [isScanning, setIsScanning] = useState(false);
+  const [orphanedData, setOrphanedData] = useState<OrphanedSessionData | null>(null);
+  const [isResolvingOrphan, setIsResolvingOrphan] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -67,8 +68,20 @@ export function ClockQRScanner({
 
   const clockScanMutation = useMutation({
     mutationFn: async (token: string) => {
-      const response = await apiRequest('POST', '/api/teams/clock-scan', { token });
-      return response.json() as Promise<ClockScanResult>;
+      const response = await fetch('/api/teams/clock-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ token }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const err = new Error(data.message || data.error || 'Scan failed') as Error & { code?: string; sessionData?: OrphanedSessionData };
+        err.code = data.error;
+        err.sessionData = data;
+        throw err;
+      }
+      return data as ClockScanResult;
     },
     onSuccess: (data) => {
       stopCamera();
@@ -83,9 +96,16 @@ export function ClockQRScanner({
       }
     },
     onError: (error: unknown) => {
+      const typedErr = error as Error & { code?: string; sessionData?: OrphanedSessionData };
+      if (typedErr.code === 'ORPHANED_SESSION' && typedErr.sessionData) {
+        stopCamera();
+        setOrphanedData(typedErr.sessionData);
+        setState('orphaned-session');
+        return;
+      }
       stopCamera();
       scannedRef.current = false;
-      setErrorMessage(extractErrorMessage(error));
+      setErrorMessage(typedErr.message || 'An error occurred. Please try again.');
       setState('error');
     },
   });
@@ -115,6 +135,7 @@ export function ClockQRScanner({
     }
 
     scannedRef.current = true;
+    pendingTokenRef.current = token;
     stopCamera();
     setState('processing');
     clockScanMutation.mutate(token);
@@ -194,9 +215,62 @@ export function ClockQRScanner({
 
   const handleTryAgain = () => {
     scannedRef.current = false;
+    pendingTokenRef.current = null;
     setErrorMessage('');
+    setOrphanedData(null);
     setState('scanning');
     startCamera();
+  };
+
+  // Resolve orphaned session then retry the clock-in scan
+  const handleEndOrphanedShiftAndRetry = async () => {
+    if (!orphanedData) return;
+    setIsResolvingOrphan(true);
+    try {
+      const res = await fetch('/api/teams/orphaned-session/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'end_shift' }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMessage(data.error || 'Failed to end previous shift. Please try again.');
+        setState('error');
+        return;
+      }
+      // Retry the original scan now that the orphaned session is cleared
+      if (pendingTokenRef.current) {
+        setState('processing');
+        setOrphanedData(null);
+        clockScanMutation.mutate(pendingTokenRef.current);
+      } else {
+        handleTryAgain();
+      }
+    } catch {
+      setErrorMessage('Failed to end previous shift. Please try again.');
+      setState('error');
+    } finally {
+      setIsResolvingOrphan(false);
+    }
+  };
+
+  const handleResumeOrphanedShift = async () => {
+    if (!orphanedData) return;
+    setIsResolvingOrphan(true);
+    try {
+      await fetch('/api/teams/orphaned-session/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'resume' }),
+      });
+    } catch {
+      // non-fatal, dismiss anyway
+    } finally {
+      setIsResolvingOrphan(false);
+      onClose?.();
+    }
   };
 
   const modeLabel =
@@ -262,6 +336,47 @@ export function ClockQRScanner({
           <p className="text-lg text-green-700">Shift duration: {durationStr}</p>
         )}
         <p className="text-green-600">See you next time!</p>
+      </div>
+    );
+  }
+
+  if (state === 'orphaned-session' && orphanedData) {
+    const clockedInDate = new Date(orphanedData.clockedInAt);
+    return (
+      <div className="flex flex-col items-center justify-center p-6 gap-4 min-h-[400px]">
+        <AlertTriangle className="h-16 w-16 text-amber-500" />
+        <h2 className="text-xl font-bold text-center">Previous Shift Not Closed</h2>
+        <div className="w-full p-4 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800 space-y-1 text-sm">
+          <p className="font-semibold text-amber-800 dark:text-amber-300">{orphanedData.businessName}</p>
+          <p className="text-muted-foreground">
+            Clocked in {format(clockedInDate, "EEE, MMM d 'at' h:mm a")}
+          </p>
+        </div>
+        <p className="text-sm text-muted-foreground text-center">
+          You must resolve this shift before clocking in again.
+        </p>
+        <div className="flex flex-col gap-2 w-full">
+          <Button
+            className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+            onClick={handleEndOrphanedShiftAndRetry}
+            disabled={isResolvingOrphan}
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            {isResolvingOrphan ? 'Processing...' : 'End Previous Shift & Clock In Now'}
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={handleResumeOrphanedShift}
+            disabled={isResolvingOrphan}
+          >
+            <Play className="h-4 w-4 mr-2" />
+            Resume Previous Shift Instead
+          </Button>
+          <Button variant="ghost" className="w-full" onClick={onClose} disabled={isResolvingOrphan}>
+            Cancel
+          </Button>
+        </div>
       </div>
     );
   }

@@ -32,6 +32,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 import { ClockQRScanner } from "@/components/teams/clock-qr-scanner";
+import { canAccessInventory } from "@/lib/teams-permissions";
 
 interface EmployeeSchedule {
   dayOfWeek: number;
@@ -67,14 +68,16 @@ const defaultRecentSessions: ClockSession[] = [];
 export function EmployeeClockWidget() {
   const [, navigate] = useLocation();
   const [showScanOut, setShowScanOut] = useState(false);
-  const { subscribe } = useWebSocket();
+  const { subscribe, connectionStatus } = useWebSocket();
 
+  // Poll as fallback when WebSocket is disconnected; rely on WS events otherwise
   const { data: apiClockStatus } = useQuery<{ isClockedIn: boolean; session?: ClockSession }>({
     queryKey: ["/api/teams/clock-status"],
     staleTime: 60000,
+    refetchInterval: connectionStatus !== 'connected' ? 30000 : false,
   });
 
-  // Replace 30-second polling with WebSocket subscription
+  // Real-time clock status updates via WebSocket
   useEffect(() => {
     return subscribe("teams:clock-update", () => {
       queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
@@ -373,7 +376,8 @@ export function EmployeePerformanceWidget() {
   );
 }
 
-export function EmployeeQuickActions({ permissions = [] }: { permissions?: string[] }) {
+export function EmployeeQuickActions({ permissions = [], posRole }: { permissions?: string[]; posRole?: string }) {
+  const inventoryAllowed = canAccessInventory(posRole) || permissions.includes('inventory');
   const { toast } = useToast();
   const [showTimeOffDialog, setShowTimeOffDialog] = useState(false);
   const [timeOffStartDate, setTimeOffStartDate] = useState("");
@@ -431,7 +435,7 @@ export function EmployeeQuickActions({ permissions = [] }: { permissions?: strin
               <Clock className="h-5 w-5" />
               <span className="text-xs">Time Sheets</span>
             </Button>
-            {permissions.includes('inventory') && (
+            {inventoryAllowed && (
               <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=inventory'; }}>
                 <BarChart3 className="h-5 w-5" />
                 <span className="text-xs">Inventory</span>
@@ -494,7 +498,7 @@ export function EmployeeQuickActions({ permissions = [] }: { permissions?: strin
   );
 }
 
-export function EmployeeDashboardSection() {
+export function EmployeeDashboardSection({ posRole }: { posRole?: string }) {
   return (
     <div className="space-y-6">
       <div>
@@ -508,7 +512,7 @@ export function EmployeeDashboardSection() {
         <EmployeePerformanceWidget />
       </div>
 
-      <EmployeeQuickActions permissions={['orders']} />
+      <EmployeeQuickActions permissions={['orders']} posRole={posRole} />
     </div>
   );
 }
