@@ -76,6 +76,456 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Separator } from "@/components/ui/separator";
 import { RestaurantMap } from "@/components/restaurant-map";
 
+const eventGradients = [
+  'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+  'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+  'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+  'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+  'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+  'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
+  'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
+  'linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)',
+];
+
+function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLng/2) * Math.sin(dLng/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+interface EventCardProps {
+  event: any;
+  showTickets?: boolean;
+  userLocation: { lat: number; lng: number } | null;
+  user: any;
+  businessAccounts: any[];
+  isAdminOrSupport: boolean;
+  deleteEventMutation: any;
+  setSelectedEvent: (event: any) => void;
+  setShowEventDetails: (show: boolean) => void;
+  startEditEvent: (event: any) => void;
+  handleToggleFavorite: (businessId: number) => void;
+  favorites: any[];
+  myWaitlistEntries: any[];
+  leaveWaitlistMutation: any;
+  joinWaitlistMutation: any;
+  handleBuyTickets: (event: any) => void;
+  handleJoinFreeEvent: (event: any) => void;
+  unjoinEventMutation: any;
+  setSelectedEventTitle: (title: string) => void;
+  setShowInviteDialog: (show: boolean) => void;
+  t: (key: string, fallback?: string) => string;
+}
+
+function EventCard({
+  event,
+  showTickets = true,
+  userLocation,
+  user,
+  businessAccounts,
+  isAdminOrSupport,
+  deleteEventMutation,
+  setSelectedEvent,
+  setShowEventDetails,
+  startEditEvent,
+  handleToggleFavorite,
+  favorites,
+  myWaitlistEntries,
+  leaveWaitlistMutation,
+  joinWaitlistMutation,
+  handleBuyTickets,
+  handleJoinFreeEvent,
+  unjoinEventMutation,
+  setSelectedEventTitle,
+  setShowInviteDialog,
+  t,
+}: EventCardProps) {
+  const distance = userLocation ? calculateDistance(
+    userLocation.lat, userLocation.lng,
+    event.lat, event.lng
+  ) : null;
+
+  const isOrganizer = event.createdBy === user?.id;
+  const isOwner = event.businessId && businessAccounts.some((acc: any) => acc.id === event.businessId);
+
+  return (
+    <Card
+      key={event.id}
+      className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer"
+      onClick={() => {
+        setSelectedEvent(event);
+        setShowEventDetails(true);
+      }}
+    >
+      <div className="relative flex">
+        {/* Left Side - Image (40% width) */}
+        <div className="relative w-2/5 overflow-hidden">
+          <div className="absolute inset-0 w-full aspect-square" style={{ background: eventGradients[(event.id || 0) % eventGradients.length] }} />
+          {event.imageUrl && (
+            <img
+              src={event.imageUrl}
+              alt={event.title}
+              className="relative w-full object-cover aspect-square"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
+          )}
+          {/* Right fade overlay on image */}
+          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
+
+          {(isAdminOrSupport || isOrganizer || isOwner) && (
+            <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
+              <Button
+                variant="destructive"
+                size="icon"
+                className="h-7 w-7 bg-destructive/80 backdrop-blur-sm hover:bg-destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (confirm('Are you sure you want to delete this event?')) {
+                    deleteEventMutation.mutate(event.id);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+              {isAdminOrSupport && (
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-7 w-7 bg-background/80 backdrop-blur-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedEvent(event);
+                    startEditEvent(event);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
+
+          {distance !== null && (
+            <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
+              {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
+            </Badge>
+          )}
+          <Badge
+            variant="secondary"
+            className="absolute bottom-2 left-2 text-xs px-2 py-1"
+          >
+            {getEventCategoryLabel(event.category)}
+          </Badge>
+        </div>
+
+        {/* Right Side - Content (60% width) */}
+        <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
+          <div className="space-y-2 flex-1">
+            <div className="flex items-start justify-between">
+              <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{event.title}</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 w-6 p-0 flex-shrink-0"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleFavorite(event.businessId);
+                }}
+              >
+                <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === event.businessId) && "fill-red-500 text-red-500")} />
+              </Button>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {event.description}
+            </p>
+
+            <div className="text-xs text-muted-foreground space-y-1">
+              <div className="flex items-center">
+                <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
+                <span className="truncate">{format(event.date, "MMM d")} at {event.time}</span>
+              </div>
+              <div className="flex items-center">
+                <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                <span className="truncate">{event.location}</span>
+              </div>
+            </div>
+
+            <div className="text-xs text-muted-foreground">
+              <span
+                className="font-medium cursor-pointer hover:text-primary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.location.href = `/business/${event.businessId || 1}`;
+                }}
+              >
+                {event.businessName}
+              </span>
+            </div>
+
+            {event.price !== undefined && event.price !== null && (
+              <div className="text-xs text-green-600 font-medium">
+                {parseFloat(event.price) === 0 || event.price === 0 ? (
+                  <Badge className="bg-green-500 hover:bg-green-600 text-white">{t('events.free', 'FREE')}</Badge>
+                ) : (
+                  `$${event.price}`
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Footer Actions */}
+          <div className="space-y-2 mt-2">
+            <div className="flex items-center gap-1">
+              {showTickets && event.ticketsAvailable ? (
+                event.isAttending ? (
+                  <Button
+                    size="sm"
+                    className="h-6 px-2 text-xs flex-1 bg-green-500 hover:bg-green-600 text-white"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!(event.price && parseFloat(event.price) > 0)) {
+                        unjoinEventMutation.mutate(event.id);
+                      }
+                    }}
+                  >
+                    <Check className="h-3 w-3 mr-1" />
+                    {t('events.attending', 'Attending')}
+                  </Button>
+                ) : event.price && parseFloat(event.price) > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-6 px-2 text-xs flex-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleBuyTickets(event);
+                    }}
+                  >
+                    <Ticket className="h-3 w-3 mr-1" />
+                    {t('events.buy', 'Buy')} - ${event.price}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-6 px-2 text-xs flex-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleJoinFreeEvent(event);
+                    }}
+                  >
+                    <Check className="h-3 w-3 mr-1" />
+                    {t('events.joinEvent', 'Join Event')}
+                  </Button>
+                )
+              ) : !event.ticketsAvailable ? (
+                (() => {
+                  const waitlistEntry = myWaitlistEntries.find((w: any) => w.eventId === event.id);
+                  return waitlistEntry ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 px-2 text-xs flex-1 border-primary text-primary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        leaveWaitlistMutation.mutate(event.id);
+                      }}
+                      disabled={leaveWaitlistMutation.isPending}
+                    >
+                      <Clock className="h-3 w-3 mr-1" />
+                      Waitlisted #{waitlistEntry.displayPosition}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      className="h-6 px-2 text-xs flex-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        joinWaitlistMutation.mutate(event.id);
+                      }}
+                      disabled={joinWaitlistMutation.isPending}
+                    >
+                      <Clock className="h-3 w-3 mr-1" />
+                      {t('events.joinWaitlist', 'Join Waitlist')}
+                    </Button>
+                  );
+                })()
+              ) : (
+                <Button
+                  size="sm"
+                  variant="default"
+                  className="h-6 px-2 text-xs flex-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleJoinFreeEvent(event);
+                  }}
+                >
+                  <Check className="h-3 w-3 mr-1" />
+                  Join Event
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedEventTitle(event.title);
+                  setShowInviteDialog(true);
+                }}
+              >
+                <UserPlus className="h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+interface ChallengeCardProps {
+  challenge: any;
+  handleToggleFavorite: (businessId: number) => void;
+  favorites: any[];
+  joinChallengeMutation: any;
+  setSelectedChallenge: (challenge: any) => void;
+  setShowChallengeDetails: (show: boolean) => void;
+  setSelectedEventTitle: (title: string) => void;
+  setShowInviteDialog: (show: boolean) => void;
+  t: (key: string, fallback?: string) => string;
+}
+
+function ChallengeCard({
+  challenge,
+  handleToggleFavorite,
+  favorites,
+  joinChallengeMutation,
+  setSelectedChallenge,
+  setShowChallengeDetails,
+  setSelectedEventTitle,
+  setShowInviteDialog,
+  t,
+}: ChallengeCardProps) {
+  return (
+    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
+      <div
+        className="relative flex"
+        onClick={() => {
+          setSelectedChallenge(challenge);
+          setShowChallengeDetails(true);
+        }}
+      >
+        {/* Left Side - Image (40% width) */}
+        <div className="relative w-2/5 overflow-hidden">
+          <img
+            src={challenge.imageUrl}
+            alt={challenge.title}
+            className="w-full object-cover aspect-square"
+          />
+          {/* Right fade overlay on image */}
+          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
+
+          <Badge
+            variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
+            className="absolute top-2 left-2 text-xs px-2 py-1"
+          >
+            {challenge.status}
+          </Badge>
+          {challenge.isParticipating && (
+            <Badge className="absolute bottom-2 left-2 text-xs bg-green-500 hover:bg-green-600">
+              {t('events.joined', 'Joined')}
+            </Badge>
+          )}
+        </div>
+
+        {/* Right Side - Content (60% width) */}
+        <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
+          <div className="space-y-2 flex-1">
+            <div className="flex items-start justify-between">
+              <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{challenge.title}</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 w-6 p-0 flex-shrink-0"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleFavorite(challenge.businessId);
+                }}
+              >
+                <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === challenge.businessId) && "fill-red-500 text-red-500")} />
+              </Button>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {challenge.description}
+            </p>
+
+            <div className="text-xs text-muted-foreground">
+              <span
+                className="font-medium cursor-pointer hover:text-primary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.location.href = `/business/${challenge.businessId}`;
+                }}
+              >
+                {challenge.businessName}
+              </span>
+            </div>
+
+            <div className="text-xs text-green-600 font-medium">
+              Prize: {challenge.prize}
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="space-y-2 mt-2">
+            <div className="text-xs text-muted-foreground">
+              <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant={challenge.isParticipating ? "secondary" : "default"}
+                className="h-6 px-2 text-xs flex-1"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!challenge.isParticipating) {
+                    joinChallengeMutation.mutate(challenge.id);
+                  }
+                }}
+                disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
+              >
+                <Target className="h-3 w-3 mr-1" />
+                {challenge.isParticipating ? t('events.joined', 'Joined') : t('events.join', 'Join')}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedEventTitle(challenge.title);
+                  setShowInviteDialog(true);
+                }}
+              >
+                <UserPlus className="h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function EventsPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -207,17 +657,6 @@ export default function EventsPage() {
     if (event.image) return event.image;
     return null;
   };
-
-  const eventGradients = [
-    'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-    'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-    'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-    'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
-    'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
-    'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
-    'linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)',
-  ];
 
   // Transform API events to match expected format
   const events = React.useMemo(() => {
@@ -470,18 +909,6 @@ export default function EventsPage() {
       top: 0,
       behavior: "smooth"
     });
-  };
-
-  // Calculate distance between two coordinates
-  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
-    const R = 6371; // Earth's radius in kilometers
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLng = (lng2 - lng1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLng/2) * Math.sin(dLng/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
   };
 
   const happyHourEvents = Array.isArray(happyHourListings) ? happyHourListings : [];
@@ -1013,364 +1440,6 @@ export default function EventsPage() {
     setDateFilter('all');
   };
 
-  const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => {
-    const distance = userLocation ? calculateDistance(
-      userLocation.lat, userLocation.lng,
-      event.lat, event.lng
-    ) : null;
-
-    const isOrganizer = event.createdBy === user?.id;
-    const isOwner = event.businessId && businessAccounts.some((acc: any) => acc.id === event.businessId);
-
-    return (
-      <Card 
-        key={event.id} 
-        className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer"
-        onClick={() => {
-          setSelectedEvent(event);
-          setShowEventDetails(true);
-        }}
-      >
-        <div className="relative flex">
-          {/* Left Side - Image (40% width) */}
-          <div className="relative w-2/5 overflow-hidden">
-            <div className="absolute inset-0 w-full aspect-square" style={{ background: eventGradients[(event.id || 0) % eventGradients.length] }} />
-            {event.imageUrl && (
-              <img 
-                src={event.imageUrl} 
-                alt={event.title}
-                className="relative w-full object-cover aspect-square"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-              />
-            )}
-            {/* Right fade overlay on image */}
-            <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
-
-            {(isAdminOrSupport || isOrganizer || isOwner) && (
-              <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
-                <Button 
-                  variant="destructive" 
-                  size="icon" 
-                  className="h-7 w-7 bg-destructive/80 backdrop-blur-sm hover:bg-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (confirm('Are you sure you want to delete this event?')) {
-                      deleteEventMutation.mutate(event.id);
-                    }
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-                {isAdminOrSupport && (
-                  <Button 
-                    variant="secondary" 
-                    size="icon" 
-                    className="h-7 w-7 bg-background/80 backdrop-blur-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEvent(event);
-                      startEditEvent(event);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {distance !== null && (
-              <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
-                {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
-              </Badge>
-            )}
-            <Badge 
-              variant="secondary"
-              className="absolute bottom-2 left-2 text-xs px-2 py-1"
-            >
-              {getEventCategoryLabel(event.category)}
-            </Badge>
-          </div>
-
-          {/* Right Side - Content (60% width) */}
-          <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
-            <div className="space-y-2 flex-1">
-              <div className="flex items-start justify-between">
-                <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{event.title}</h3>
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
-                  className="h-6 w-6 p-0 flex-shrink-0"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleFavorite(event.businessId);
-                  }}
-                >
-                  <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === event.businessId) && "fill-red-500 text-red-500")} />
-                </Button>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {event.description}
-              </p>
-
-              <div className="text-xs text-muted-foreground space-y-1">
-                <div className="flex items-center">
-                  <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
-                  <span className="truncate">{format(event.date, "MMM d")} at {event.time}</span>
-                </div>
-                <div className="flex items-center">
-                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                  <span className="truncate">{event.location}</span>
-                </div>
-              </div>
-
-              <div className="text-xs text-muted-foreground">
-                <span 
-                  className="font-medium cursor-pointer hover:text-primary" 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    window.location.href = `/business/${event.businessId || 1}`;
-                  }}
-                >
-                  {event.businessName}
-                </span>
-              </div>
-
-              {event.price !== undefined && event.price !== null && (
-                <div className="text-xs text-green-600 font-medium">
-                  {parseFloat(event.price) === 0 || event.price === 0 ? (
-                    <Badge className="bg-green-500 hover:bg-green-600 text-white">{t('events.free', 'FREE')}</Badge>
-                  ) : (
-                    `$${event.price}`
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="space-y-2 mt-2">
-              <div className="flex items-center gap-1">
-                {showTickets && event.ticketsAvailable ? (
-                  event.isAttending ? (
-                    <Button 
-                      size="sm" 
-                      className="h-6 px-2 text-xs flex-1 bg-green-500 hover:bg-green-600 text-white"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!(event.price && parseFloat(event.price) > 0)) {
-                          unjoinEventMutation.mutate(event.id);
-                        }
-                      }}
-                    >
-                      <Check className="h-3 w-3 mr-1" />
-                      {t('events.attending', 'Attending')}
-                    </Button>
-                  ) : event.price && parseFloat(event.price) > 0 ? (
-                    <Button 
-                      size="sm" 
-                      variant="default"
-                      className="h-6 px-2 text-xs flex-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBuyTickets(event);
-                      }}
-                    >
-                      <Ticket className="h-3 w-3 mr-1" />
-                      {t('events.buy', 'Buy')} - ${event.price}
-                    </Button>
-                  ) : (
-                    <Button 
-                      size="sm" 
-                      variant="default"
-                      className="h-6 px-2 text-xs flex-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleJoinFreeEvent(event);
-                      }}
-                    >
-                      <Check className="h-3 w-3 mr-1" />
-                      {t('events.joinEvent', 'Join Event')}
-                    </Button>
-                  )
-                ) : !event.ticketsAvailable ? (
-                  (() => {
-                    const waitlistEntry = myWaitlistEntries.find((w: any) => w.eventId === event.id);
-                    return waitlistEntry ? (
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        className="h-6 px-2 text-xs flex-1 border-primary text-primary"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          leaveWaitlistMutation.mutate(event.id);
-                        }}
-                        disabled={leaveWaitlistMutation.isPending}
-                      >
-                        <Clock className="h-3 w-3 mr-1" />
-                        Waitlisted #{waitlistEntry.displayPosition}
-                      </Button>
-                    ) : (
-                      <Button 
-                        size="sm" 
-                        variant="default"
-                        className="h-6 px-2 text-xs flex-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          joinWaitlistMutation.mutate(event.id);
-                        }}
-                        disabled={joinWaitlistMutation.isPending}
-                      >
-                        <Clock className="h-3 w-3 mr-1" />
-                        {t('events.joinWaitlist', 'Join Waitlist')}
-                      </Button>
-                    );
-                  })()
-                ) : (
-                  <Button 
-                    size="sm" 
-                    variant="default"
-                    className="h-6 px-2 text-xs flex-1"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleJoinFreeEvent(event);
-                    }}
-                  >
-                    <Check className="h-3 w-3 mr-1" />
-                    Join Event
-                  </Button>
-                )}
-                <Button 
-                  size="sm" 
-                  variant="outline"
-                  className="h-6 px-2 text-xs"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedEventTitle(event.title);
-                    setShowInviteDialog(true);
-                  }}
-                >
-                  <UserPlus className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Card>
-    );
-  };
-
-  const ChallengeCard = ({ challenge }: { challenge: any }) => (
-    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
-      <div 
-        className="relative flex"
-        onClick={() => {
-          setSelectedChallenge(challenge);
-          setShowChallengeDetails(true);
-        }}
-      >
-        {/* Left Side - Image (40% width) */}
-        <div className="relative w-2/5 overflow-hidden">
-          <img 
-            src={challenge.imageUrl} 
-            alt={challenge.title}
-            className="w-full object-cover aspect-square"
-          />
-          {/* Right fade overlay on image */}
-          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
-
-          <Badge 
-            variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
-            className="absolute top-2 left-2 text-xs px-2 py-1"
-          >
-            {challenge.status}
-          </Badge>
-          {challenge.isParticipating && (
-            <Badge className="absolute bottom-2 left-2 text-xs bg-green-500 hover:bg-green-600">
-              {t('events.joined', 'Joined')}
-            </Badge>
-          )}
-        </div>
-
-        {/* Right Side - Content (60% width) */}
-        <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
-          <div className="space-y-2 flex-1">
-            <div className="flex items-start justify-between">
-              <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{challenge.title}</h3>
-              <Button 
-                size="sm" 
-                variant="ghost" 
-                className="h-6 w-6 p-0 flex-shrink-0"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleFavorite(challenge.businessId);
-                }}
-              >
-                <Heart className={cn("h-4 w-4", favorites.some((f: any) => f.businessId === challenge.businessId) && "fill-red-500 text-red-500")} />
-              </Button>
-            </div>
-
-            <p className="text-xs text-muted-foreground">
-              {challenge.description}
-            </p>
-
-            <div className="text-xs text-muted-foreground">
-              <span 
-                className="font-medium cursor-pointer hover:text-primary" 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.location.href = `/business/${challenge.businessId}`;
-                }}
-              >
-                {challenge.businessName}
-              </span>
-            </div>
-
-            <div className="text-xs text-green-600 font-medium">
-              Prize: {challenge.prize}
-            </div>
-          </div>
-
-          {/* Footer Actions */}
-          <div className="space-y-2 mt-2">
-            <div className="text-xs text-muted-foreground">
-              <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <Button 
-                size="sm" 
-                variant={challenge.isParticipating ? "secondary" : "default"}
-                className="h-6 px-2 text-xs flex-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!challenge.isParticipating) {
-                    joinChallengeMutation.mutate(challenge.id);
-                  }
-                }}
-                disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
-              >
-                <Target className="h-3 w-3 mr-1" />
-                {challenge.isParticipating ? t('events.joined', 'Joined') : t('events.join', 'Join')}
-              </Button>
-              <Button 
-                size="sm" 
-                variant="outline"
-                className="h-6 px-2 text-xs"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedEventTitle(challenge.title);
-                  setShowInviteDialog(true);
-                }}
-              >
-                <UserPlus className="h-3 w-3" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-
   return (
     <div className="min-h-screen bg-background text-foreground pb-nav-safe overflow-x-hidden">
       <AppHeader />
@@ -1697,7 +1766,29 @@ export default function EventsPage() {
                   </div>
                 ) : filteredEvents.length > 0 ? (
                   filteredEvents.map((event) => (
-                    <EventCard key={event.id} event={event} />
+                    <EventCard
+                      key={event.id}
+                      event={event}
+                      userLocation={userLocation}
+                      user={user}
+                      businessAccounts={businessAccounts}
+                      isAdminOrSupport={isAdminOrSupport}
+                      deleteEventMutation={deleteEventMutation}
+                      setSelectedEvent={setSelectedEvent}
+                      setShowEventDetails={setShowEventDetails}
+                      startEditEvent={startEditEvent}
+                      handleToggleFavorite={handleToggleFavorite}
+                      favorites={favorites}
+                      myWaitlistEntries={myWaitlistEntries}
+                      leaveWaitlistMutation={leaveWaitlistMutation}
+                      joinWaitlistMutation={joinWaitlistMutation}
+                      handleBuyTickets={handleBuyTickets}
+                      handleJoinFreeEvent={handleJoinFreeEvent}
+                      unjoinEventMutation={unjoinEventMutation}
+                      setSelectedEventTitle={setSelectedEventTitle}
+                      setShowInviteDialog={setShowInviteDialog}
+                      t={t}
+                    />
                   ))
                 ) : (
                   <div className="col-span-full text-center py-8">
@@ -1979,7 +2070,18 @@ export default function EventsPage() {
               ) : filteredChallenges.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4">
                   {filteredChallenges.map((challenge: any) => (
-                    <ChallengeCard key={challenge.id} challenge={challenge} />
+                    <ChallengeCard
+                      key={challenge.id}
+                      challenge={challenge}
+                      handleToggleFavorite={handleToggleFavorite}
+                      favorites={favorites}
+                      joinChallengeMutation={joinChallengeMutation}
+                      setSelectedChallenge={setSelectedChallenge}
+                      setShowChallengeDetails={setShowChallengeDetails}
+                      setSelectedEventTitle={setSelectedEventTitle}
+                      setShowInviteDialog={setShowInviteDialog}
+                      t={t}
+                    />
                   ))}
                 </div>
               ) : (
