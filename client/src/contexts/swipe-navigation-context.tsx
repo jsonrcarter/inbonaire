@@ -153,7 +153,12 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
 
     const handleTouchStart = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
-      
+
+      // Don't intercept swipes that originate on or near text inputs
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || (document.activeElement as HTMLElement)?.isContentEditable) return;
+      if (target.closest('input, textarea, [contenteditable="true"]')) return;
+
       if (target.closest('[data-swipe-disabled="true"]') ||
           target.closest('[role="dialog"]') ||
           target.closest('[data-radix-dialog-content]') ||
