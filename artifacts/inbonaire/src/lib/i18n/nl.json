@@ -1862,7 +1862,7 @@
       "qrCodesDescription": "Print of download QR-codes voor elke stap. Plaats ze op je locaties zodat deelnemers ze kunnen scannen.",
       "step": "Stap",
       "checkpoint": "Controlepunt",
-      "setLocation": "Set Locatie",
+      "setLocation": "Locatie instellen",
       "noQRCodes": "Geen QR-codes beschikbaar",
       "qrDownloaded": "QR-codes gedownload",
       "downloaded": "Gedownload",

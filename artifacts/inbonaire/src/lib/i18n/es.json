@@ -1862,7 +1862,7 @@
       "qrCodesDescription": "Imprime o descarga códigos QR para cada paso. Colócalos en tus ubicaciones para que los participantes los escaneen.",
       "step": "Paso",
       "checkpoint": "Punto de control",
-      "setLocation": "Set Ubicación",
+      "setLocation": "Establecer ubicación",
       "noQRCodes": "No hay códigos QR disponibles",
       "qrDownloaded": "Códigos QR descargados",
       "downloaded": "Descargado",
