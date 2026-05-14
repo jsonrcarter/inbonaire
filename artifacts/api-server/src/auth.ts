@@ -98,12 +98,25 @@ export function setupAuth(app: Express) {
           user = await storage.getUser(parseInt(username, 10));
         }
 
-        if (!user || !user.password || !(await comparePasswords(password, user.password))) {
+        if (!user) {
+          logger.warn('Login failed: user not found', { usernameAttempted: username });
+          return done(null, false, { message: 'Invalid credentials' });
+        }
+
+        if (!user.password) {
+          logger.warn('Login failed: account has no password (social-only account?)', { userId: user.id, username: user.username });
+          return done(null, false, { message: 'Invalid credentials' });
+        }
+
+        const passwordMatch = await comparePasswords(password, user.password);
+        if (!passwordMatch) {
+          logger.warn('Login failed: wrong password', { userId: user.id, username: user.username });
           return done(null, false, { message: 'Invalid credentials' });
         }
 
         return done(null, user);
       } catch (error) {
+        logger.error('Login error in LocalStrategy', { error });
         return done(error);
       }
     }),
