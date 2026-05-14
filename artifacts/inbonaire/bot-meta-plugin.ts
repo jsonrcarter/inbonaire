@@ -107,8 +107,6 @@ export function botMetaPlugin(apiPort = 8080): Plugin {
 
   return {
     name: 'inbonaire-bot-meta',
-    apply: 'serve',
-
     configureServer(s) {
       server = s;
 
