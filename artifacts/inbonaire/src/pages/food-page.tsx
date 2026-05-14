@@ -37,6 +37,7 @@ import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
+import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 import { queryClient } from "@/lib/queryClient";
@@ -1213,6 +1214,7 @@ export default function FoodPage() {
         />
         </SectionErrorBoundary>
       )}
+      <LegalFooterLinks />
     </div>
   );
 }

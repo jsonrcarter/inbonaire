@@ -69,6 +69,7 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { calculateOnlineFee } from "@shared/pricing";
+import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import LoadingFallback from "@/components/loading-fallback";
@@ -3081,6 +3082,7 @@ export default function EventsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <LegalFooterLinks />
     </div>
   );
 }

@@ -259,7 +259,6 @@ export default function App() {
                             </Switch>
                             </Suspense>
                             <BottomNavigation />
-                            <LegalFooterLinks />
                             <TeamsWrapper />
                             <OrderNotificationBanner />
                             <PoolFloatingButton />

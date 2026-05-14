@@ -474,7 +474,7 @@ export function ConsumerPoolWindow({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[93vw] max-w-[93vw] max-h-[90vh] p-0 overflow-hidden flex flex-col gap-0">
+      <DialogContent className="w-[93vw] max-w-[93vw] max-h-[90vh] p-0 overflow-hidden flex flex-col gap-0 bg-white dark:bg-[#09143D]">
         {/* Header - Colorful Card with Purple-Pink Gradient Stroke Border */}
         <div className="m-3 mb-0 rounded-xl p-[2px] bg-gradient-to-r from-purple-500 via-pink-500 to-fuchsia-500">
           <div className="bg-background rounded-[10px] p-4">

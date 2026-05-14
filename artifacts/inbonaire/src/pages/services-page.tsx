@@ -62,6 +62,7 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
+import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { ViewServicesPopup } from "@/components/view-services-popup";
 
 interface BudgetFilterControlProps {
@@ -1642,6 +1643,7 @@ export default function ServicesPage() {
           )}
         </DialogContent>
       </Dialog>
+      <LegalFooterLinks />
     </div>
   );
 }

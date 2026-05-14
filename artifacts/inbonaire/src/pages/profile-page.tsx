@@ -37,6 +37,7 @@ import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia, InBonaireContentHub } from '@/components/inbonaire-profile';
+import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -5966,6 +5967,7 @@ export default function ProfilePage() {
         open={showConsumerPoolWindow}
         onClose={() => setShowConsumerPoolWindow(false)}
       />
+      <LegalFooterLinks />
     </div>
   );
 }

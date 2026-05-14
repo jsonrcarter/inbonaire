@@ -2735,6 +2735,7 @@
     "passwordsDoNotMatch": "Wachtwoordnan No Ta Igual"
   },
   "wallet": {
+    "title": "Wallet",
     "balance": "Balansi",
     "currentBalance": "Balansi Aktual",
     "availableBalance": "Balansi Disponibel",
@@ -3412,7 +3413,19 @@
     "addedFrom": "Agregá For di",
     "addedToCart": "Agregá na Karí",
     "addToCart": "Agregá na Karí",
-    "switchWarning": "Alerta di Kambio"
+    "switchWarning": "Alerta di Kambio",
+    "orderPlaced": "Pedido Poni!",
+    "expressOrderDesc": "Pedido express konfirmá. Tuma den ~20 minüt.",
+    "expressCheckoutFailed": "Express Checkout a Faya",
+    "expressCheckoutErrorDesc": "No por a hasi e pedido. Purba checkout regular.",
+    "cartSavedForLater": "{name} a wordu warda pa despues.",
+    "couldNotSaveCart": "No por a warda e karí. Purba atrobe.",
+    "each": "kadans",
+    "tax": "Taks",
+    "expressCheckout": "Express Checkout",
+    "cartLoaded": "Karí Karga!",
+    "cartLoadedDesc": "{name} a wordu karga den bo karí.",
+    "saveCartPlaceholder": "p.e., Mi pedido faborito, Weekend brunch..."
   },
   "support": {
     "title": "Panel di Soporte",

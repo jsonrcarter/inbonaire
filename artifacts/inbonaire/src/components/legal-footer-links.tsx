@@ -5,7 +5,7 @@ export function LegalFooterLinks() {
   const { t } = useLanguage();
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-10 flex justify-center items-center gap-3 py-1 pointer-events-none select-none">
+    <div className="flex justify-center items-center gap-3 py-1 select-none">
       <Link
         href="/terms"
         className="text-[10px] text-muted-foreground/50 hover:text-muted-foreground transition-colors pointer-events-auto"

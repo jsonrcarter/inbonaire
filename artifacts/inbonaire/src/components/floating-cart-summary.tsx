@@ -119,8 +119,8 @@ export function FloatingCartSummary({
     },
     onSuccess: (data) => {
       toast({
-        title: "Order Placed!",
-        description: `Express order confirmed. Pick up in ~20 minutes.`
+        title: t('cart.orderPlaced', 'Order Placed!'),
+        description: t('cart.expressOrderDesc', 'Express order confirmed. Pick up in ~20 minutes.')
       });
       onClearCart();
       if (onExpressOrderComplete) {
@@ -130,8 +130,8 @@ export function FloatingCartSummary({
     },
     onError: (error: any) => {
       toast({
-        title: "Express Checkout Failed",
-        description: error.message || "Could not place order. Please try regular checkout.",
+        title: t('cart.expressCheckoutFailed', 'Express Checkout Failed'),
+        description: error.message || t('cart.expressCheckoutErrorDesc', 'Could not place order. Please try regular checkout.'),
         variant: "destructive"
       });
     }
@@ -160,7 +160,7 @@ export function FloatingCartSummary({
     onSuccess: () => {
       toast({
         title: t('cart.cartSaved', 'Cart Saved!'),
-        description: `"${saveCartName}" has been saved for later.`
+        description: t('cart.cartSavedForLater', '{name} has been saved for later.').replace('{name}', `"${saveCartName}"`)
       });
       setShowSaveCartDialog(false);
       setSaveCartName('');
@@ -169,7 +169,7 @@ export function FloatingCartSummary({
     onError: (error: any) => {
       toast({
         title: t('common.error', 'Error'),
-        description: error.message || "Could not save cart. Please try again.",
+        description: error.message || t('cart.couldNotSaveCart', 'Could not save cart. Please try again.'),
         variant: "destructive"
       });
     }
@@ -188,7 +188,7 @@ export function FloatingCartSummary({
   return (
     <div className="fixed bottom-[calc(var(--bottom-nav-height)+0.5rem)] left-0 right-0 z-30 px-4 md:px-8">
       <Card className={cn(
-        "mx-auto max-w-lg shadow-xl border-2 border-primary/20 transition-all duration-300",
+        "mx-auto max-w-lg shadow-xl border-2 border-primary/20 transition-all duration-300 bg-background",
         isExpanded ? "rounded-2xl" : "rounded-full"
       )}>
         <div 
@@ -246,7 +246,7 @@ export function FloatingCartSummary({
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        ${Number(item.price).toFixed(2)} each
+                        ${Number(item.price).toFixed(2)} {t('cart.each', 'each')}
                       </p>
                     </div>
                   </div>
@@ -296,7 +296,7 @@ export function FloatingCartSummary({
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>Tax (6%)</span>
+                <span>{t('cart.tax', 'Tax')} (6%)</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-semibold">
@@ -319,12 +319,12 @@ export function FloatingCartSummary({
                   {expressCheckoutMutation.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Processing...
+                      {t('common.processing', 'Processing...')}
                     </>
                   ) : (
                     <>
                       <Zap className="h-4 w-4 mr-2" />
-                      Express Checkout · {defaultPaymentMethod?.last4 ? `****${defaultPaymentMethod.last4}` : 'Wallet'}
+                      {t('cart.expressCheckout', 'Express Checkout')} · {defaultPaymentMethod?.last4 ? `****${defaultPaymentMethod.last4}` : t('wallet.title', 'Wallet')}
                     </>
                   )}
                 </Button>
@@ -361,8 +361,8 @@ export function FloatingCartSummary({
                           onClick={() => {
                             onLoadSavedCart(savedCart.items);
                             toast({
-                              title: t('cart.cartSaved', 'Cart Loaded!'),
-                              description: `"${savedCart.name}" has been loaded into your cart.`
+                              title: t('cart.cartLoaded', 'Cart Loaded!'),
+                              description: t('cart.cartLoadedDesc', '{name} has been loaded into your cart.').replace('{name}', `"${savedCart.name}"`)
                             });
                           }}
                           className="cursor-pointer"
@@ -420,7 +420,7 @@ export function FloatingCartSummary({
               <Label htmlFor="cart-name">{t('cart.savedCart', 'Saved Cart')}</Label>
               <Input
                 id="cart-name"
-                placeholder="e.g., My favorite order, Weekend brunch..."
+                placeholder={t('cart.saveCartPlaceholder', 'e.g., My favorite order, Weekend brunch...')}
                 value={saveCartName}
                 onChange={(e) => setSaveCartName(e.target.value)}
               />
@@ -446,7 +446,7 @@ export function FloatingCartSummary({
               {saveCartMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Saving...
+                  {t('common.saving', 'Saving...')}
                 </>
               ) : (
                 t('cart.saveCart', 'Save Cart')

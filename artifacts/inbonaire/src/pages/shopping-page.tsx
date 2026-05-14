@@ -24,6 +24,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
+import { LegalFooterLinks } from "@/components/legal-footer-links";
 
 import { BusinessCard } from "@/components/business-card";
 
@@ -568,6 +569,7 @@ export default function ShoppingPage() {
           <ChevronUp className="h-5 w-5" />
         </Button>
       )}
+      <LegalFooterLinks />
     </div>
   );
 }

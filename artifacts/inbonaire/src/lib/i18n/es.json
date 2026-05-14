@@ -303,7 +303,8 @@
       "bakery": "Panadería"
     },
     "budgetLimitDescription": "Descripción del límite de presupuesto",
-    "setBudgetLimit": "Establecer límite de presupuesto"
+    "setBudgetLimit": "Establecer límite de presupuesto",
+    "noFavorites": "Aún no tienes restaurantes favoritos. Guarda tus favoritos tocando el icono del corazón en un restaurante."
   },
   "shopping": {
     "specialOffers": "Ofertas Especiales",
@@ -2734,6 +2735,7 @@
     "passwordsDoNotMatch": "Las contraseñas no coinciden"
   },
   "wallet": {
+    "title": "Cartera",
     "balance": "Saldo",
     "currentBalance": "Saldo Actual",
     "availableBalance": "Saldo Disponible",
@@ -3411,7 +3413,19 @@
     "addedFrom": "Agregado desde",
     "addedToCart": "Agregado al carrito",
     "addToCart": "Agregar al carrito",
-    "switchWarning": "Advertencia de cambio"
+    "switchWarning": "Advertencia de cambio",
+    "orderPlaced": "¡Pedido realizado!",
+    "expressOrderDesc": "Pedido express confirmado. Recogida en ~20 minutos.",
+    "expressCheckoutFailed": "Pago express fallido",
+    "expressCheckoutErrorDesc": "No se pudo realizar el pedido. Prueba el pago regular.",
+    "cartSavedForLater": "{name} ha sido guardado para más tarde.",
+    "couldNotSaveCart": "No se pudo guardar el carrito. Inténtalo de nuevo.",
+    "each": "c/u",
+    "tax": "Impuesto",
+    "expressCheckout": "Pago Express",
+    "cartLoaded": "¡Carrito cargado!",
+    "cartLoadedDesc": "{name} ha sido cargado en tu carrito.",
+    "saveCartPlaceholder": "ej., Mi pedido favorito, Brunch de fin de semana..."
   },
   "support": {
     "title": "Panel de Soporte",
