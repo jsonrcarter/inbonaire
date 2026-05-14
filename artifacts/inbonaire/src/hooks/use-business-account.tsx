@@ -75,12 +75,15 @@ export function useBusinessAccount() {
   const businessData = data as BusinessAccountData | undefined;
   const hasBusinessAccount = !!businessData;
   
+  // A 404 means "no business account found" — expected for admins and new users, not a real error
+  const visibleError = (error as Error | null)?.message?.includes('404') ? null : error;
+
   return {
     business: businessData?.business,
     businessAccount: businessData?.businessAccount,
     currentCategoryValue: businessData?.currentCategoryValue ?? null,
     isLoading: isAuthLoading || (isBusinessUser && isBusinessLoading),
-    error,
+    error: visibleError,
     hasBusinessAccount,
   };
 }
