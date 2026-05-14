@@ -410,7 +410,7 @@ export function AppHeader({
                 <>
                   <div
                     className="flex flex-col items-center gap-2 px-4 py-4 cursor-pointer hover:bg-muted/40 rounded-t-md transition-colors"
-                    onClick={() => (['BUSINESS','ADMIN','SUPERADMIN'].includes(user.role as string)) ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}
+                    onClick={() => user.role === 'BUSINESS' ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}
                     data-testid="dropdown-profile-header"
                   >
                     <Avatar className="h-16 w-16 ring-2 ring-primary/20">
@@ -504,7 +504,7 @@ export function AppHeader({
               {user && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => (['BUSINESS','ADMIN','SUPERADMIN'].includes(user.role as string)) ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}>
+                  <DropdownMenuItem onClick={() => user.role === 'BUSINESS' ? navigate('/business-dashboard') : navigate('/profile?tab=dashboard')}>
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {t('navigation.dashboard')}
                   </DropdownMenuItem>
