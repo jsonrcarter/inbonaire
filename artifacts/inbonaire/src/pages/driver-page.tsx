@@ -36,7 +36,7 @@ interface DeliveryOrder {
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; next?: string; nextLabel?: string }> = {
   PENDING:    { label: 'Pending',      color: 'bg-gray-100 text-gray-700',   next: 'ASSIGNED',   nextLabel: 'Accept Order' },
-  ASSIGNED:   { label: 'Assigned',     color: 'bg-blue-100 text-blue-700',   next: 'PICKED_UP',  nextLabel: 'Mark Picked Up' },
+  ASSIGNED:   { label: 'Assigned',     color: 'bg-blue-100 text-blue-700',   next: 'PICKED_UP',  nextLabel: 'Accept & Pick Up' },
   PICKED_UP:  { label: 'Picked Up',    color: 'bg-amber-100 text-amber-700', next: 'IN_TRANSIT', nextLabel: 'Start Delivery' },
   IN_TRANSIT: { label: 'In Transit',   color: 'bg-purple-100 text-purple-700', next: 'DELIVERED', nextLabel: 'Mark Delivered' },
   DELIVERED:  { label: 'Delivered',    color: 'bg-green-100 text-green-700' },

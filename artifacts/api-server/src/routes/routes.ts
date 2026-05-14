@@ -30011,6 +30011,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!driverUser || driverUser.role !== 'DRIVER') {
         res.status(400).json({ message: 'User is not a registered driver' }); return;
       }
+      // Enforce that driver is active and roster-compatible with the order's business
+      const [driverRecord] = await db.select().from(drivers)
+        .where(eq(drivers.userId, driverUser.id)).limit(1);
+      if (!driverRecord || !driverRecord.isActive) {
+        res.status(400).json({ message: 'Driver is not active in the driver roster' }); return;
+      }
+      if (driverRecord.assignedBusinessId !== null && driverRecord.assignedBusinessId !== order.businessId) {
+        res.status(403).json({ message: 'Driver is not assigned to this business' }); return;
+      }
       let delivery = await storage.getOrderDelivery(orderId);
       if (!delivery) {
         delivery = await storage.createOrderDelivery({
