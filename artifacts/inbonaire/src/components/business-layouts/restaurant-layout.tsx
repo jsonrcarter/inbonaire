@@ -869,8 +869,8 @@ export function RestaurantLayout({
           </Button>
         </div>
 
-        {/* Logo — absolutely positioned, 50% overlapping banner bottom */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
+        {/* Logo — centered on the hero's bottom edge, overlapping the banner */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
           <div className="relative group/logo flex-shrink-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full border-[3px] border-white dark:border-gray-800 ring-2 ring-black/10 dark:ring-white/20 overflow-hidden shadow-xl bg-background">
               <div className="absolute inset-0 flex items-center justify-center">
