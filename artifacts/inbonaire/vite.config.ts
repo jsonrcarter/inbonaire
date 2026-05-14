@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import themePlugin from "@replit/vite-plugin-shadcn-theme-json";
+import { botMetaPlugin } from "./bot-meta-plugin";
 
 const rawPort = process.env.PORT;
 
@@ -32,6 +33,7 @@ export default defineConfig({
     react(),
     themePlugin(),
     runtimeErrorOverlay(),
+    botMetaPlugin(8080),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined
       ? [
