@@ -111,7 +111,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -17056,22 +17056,52 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!hasAccess) {
         return res.status(403).json({ error: 'Insufficient permissions to view shift summary' });
       }
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const orders = await db.select().from(newOrders)
-        .where(and(
-          eq(newOrders.businessId, businessId),
-          sql`${newOrders.createdAt} >= ${today}`
-        ));
+      // Determine shift bounds: prefer shiftId (DB-backed, cashier-scoped) over raw startTime
+      const shiftIdParam = req.query.shiftId ? Number(req.query.shiftId) : null;
+      const startTimeParam = req.query.startTime as string | undefined;
+      let shiftStart: Date;
+      let shiftEnd: Date | null = null;
+      let shiftOwnerId: number | null = null;
+      if (shiftIdParam) {
+        const [shiftRecord] = await db.select().from(posShifts)
+          .where(and(eq(posShifts.id, shiftIdParam), eq(posShifts.businessId, businessId)));
+        if (!shiftRecord) return res.status(404).json({ error: 'Shift not found' });
+        shiftStart = shiftRecord.openedAt!;
+        shiftEnd = shiftRecord.closedAt || null;
+        shiftOwnerId = shiftRecord.openedByUserId;
+      } else {
+        shiftStart = startTimeParam ? new Date(startTimeParam) : (() => {
+          const t = new Date(); t.setHours(0, 0, 0, 0); return t;
+        })();
+      }
+      const orderWhereConditions = [
+        eq(newOrders.businessId, businessId),
+        sql`${newOrders.createdAt} >= ${shiftStart}`,
+        ...(shiftEnd ? [sql`${newOrders.createdAt} <= ${shiftEnd}`] : []),
+      ];
+      // Scope to cashier's orders when shift is tied to a specific user
+      if (shiftOwnerId) {
+        orderWhereConditions.push(eq(newOrders.userId, shiftOwnerId));
+      }
+      const orders = await db.select().from(newOrders).where(and(...orderWhereConditions));
       const completedOrders = orders.filter(o => o.status === 'COMPLETED');
       const returnOrders = orders.filter(o => o.status === 'CANCELLED' && o.paymentStatus === 'REFUNDED');
       const totalSales = completedOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
       const totalRefunds = returnOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount || '0'), 0);
+      const paymentTotals: Record<string, { count: number; amount: number }> = {};
+      for (const o of completedOrders) {
+        const method = o.paymentMethod || 'unknown';
+        if (!paymentTotals[method]) paymentTotals[method] = { count: 0, amount: 0 };
+        paymentTotals[method].count++;
+        paymentTotals[method].amount += parseFloat(o.totalAmount || '0');
+      }
+      const paymentBreakdown = Object.entries(paymentTotals).map(([method, data]) => ({ method, ...data }));
       res.json({
         totalOrders: completedOrders.length,
         totalSales,
         totalReturns: returnOrders.length,
         totalRefunds,
+        paymentBreakdown,
       });
     } catch (error) {
       logRouteError('Error fetching shift summary', error, req);
@@ -17122,13 +17152,183 @@ The image must be print-ready and commercially polished. Do not include any spel
             or(eq(businessEmployees.posRole, 'SUPERVISOR'), eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))
           ));
         const overrideRole = managerEmps.length > 0 ? managerEmps[0].posRole : 'MANAGER';
-        return res.json({ valid: true, role: overrideRole, authorizedBy: 'manager_pin' });
+        const authorizedAt = new Date().toISOString();
+        logger.info(`POS manager override: businessId=${businessId} authorizedByRole=${overrideRole} requestedBy=userId:${req.user!.id} at=${authorizedAt}`);
+        return res.json({ valid: true, role: overrideRole, authorizedBy: 'manager_pin', authorizedAt });
       }
 
       return res.json({ valid: false });
     } catch (error) {
       logRouteError('Error verifying staff PIN', error, req);
       res.status(500).json({ error: 'Failed to verify PIN' });
+    }
+  });
+
+  // Verify manager override PIN against employee staffPin records (preferred) or business-level PIN (fallback)
+  app.post('/api/business/:businessId/verify-manager-pin', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const { pin } = req.body;
+      if (!pin || String(pin).length < 4) return res.status(400).json({ error: 'PIN required (min 4 digits)' });
+      const pinStr = String(pin);
+      const authorizedAt = new Date().toISOString();
+
+      // Verify requester is owner, admin, or active employee of this business
+      const requesterId = req.user!.id;
+      const requesterRole = (req.user as any).role;
+      const isAdminReq = ['ADMIN', 'SUPERADMIN'].includes(requesterRole);
+      if (!isAdminReq) {
+        const bizAcct = await storage.getBusinessAccountByBusinessId(businessId);
+        const isBizOwner = bizAcct?.userId === requesterId;
+        if (!isBizOwner) {
+          const [membership] = await db.select().from(businessEmployees)
+            .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, requesterId), eq(businessEmployees.status, 'ACTIVE')));
+          if (!membership) return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
+
+      // Check eligible employee PIN records first (SUPERVISOR / MANAGER / OWNER with staffPin set)
+      const managerEmps = await db.select().from(businessEmployees)
+        .where(and(
+          eq(businessEmployees.businessId, businessId),
+          eq(businessEmployees.status, 'ACTIVE'),
+          or(eq(businessEmployees.posRole, 'SUPERVISOR'), eq(businessEmployees.posRole, 'MANAGER'), eq(businessEmployees.posRole, 'OWNER'))
+        ));
+      for (const emp of managerEmps) {
+        if (emp.staffPin && await comparePasswords(pinStr, emp.staffPin)) {
+          logger.info(`POS manager override (employee PIN): businessId=${businessId} employeeId=${emp.id} role=${emp.posRole} requestedBy=userId:${req.user!.id} at=${authorizedAt}`);
+          return res.json({ valid: true, role: emp.posRole, authorizedBy: 'employee_pin', employeeId: emp.id, authorizedAt });
+        }
+      }
+
+      // Legacy fallback: business-level plain-text PIN (deprecated — migrate to employee staffPin)
+      // Only used when no manager employees have a staffPin set yet.
+      const hasNoEmployeePins = managerEmps.every(e => !e.staffPin);
+      if (hasNoEmployeePins) {
+        const business = await storage.getBusiness(businessId);
+        if (business?.managerOverridePin && pinStr === business.managerOverridePin) {
+          const fallbackRole = managerEmps.length > 0 ? managerEmps[0].posRole : 'MANAGER';
+          logger.warn(`POS manager override (DEPRECATED plain-text business PIN): businessId=${businessId} role=${fallbackRole} requestedBy=userId:${req.user!.id} at=${authorizedAt}. Migrate to employee staffPin.`);
+          return res.json({ valid: true, role: fallbackRole, authorizedBy: 'business_pin', authorizedAt });
+        }
+      }
+
+      return res.json({ valid: false });
+    } catch (error) {
+      logRouteError('Error verifying manager PIN', error, req);
+      res.status(500).json({ error: 'Failed to verify PIN' });
+    }
+  });
+
+  // Set/update an employee's staff PIN (hashed) — MANAGER/OWNER only
+  app.patch('/api/business/:businessId/employees/:employeeId/staff-pin', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const employeeId = Number(req.params.employeeId);
+      const { pin } = req.body;
+      if (!pin || String(pin).length < 4 || String(pin).length > 8) {
+        return res.status(400).json({ error: 'PIN must be 4-8 digits' });
+      }
+      const userId = req.user!.id;
+      const bizAccount = await storage.getBusinessAccountByBusinessId(businessId);
+      const isOwner = bizAccount?.userId === userId;
+      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes((req.user as any).role);
+      if (!isOwner && !isAdmin) {
+        const [requestorEmp] = await db.select().from(businessEmployees)
+          .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
+        if (!requestorEmp || !['MANAGER', 'OWNER'].includes(requestorEmp.posRole || '')) {
+          return res.status(403).json({ error: 'Only managers or owners can set employee PINs' });
+        }
+      }
+      const hashed = await hashPassword(String(pin));
+      // Verify target employee belongs to this business before updating
+      const [updated] = await db.update(businessEmployees)
+        .set({ staffPin: hashed })
+        .where(and(eq(businessEmployees.id, employeeId), eq(businessEmployees.businessId, businessId)))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Employee not found in this business' });
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error setting employee staff PIN', error, req);
+      res.status(500).json({ error: 'Failed to set staff PIN' });
+    }
+  });
+
+  // Shared helper: verify caller is owner, admin, or active employee of businessId
+  async function assertBusinessAccess(businessId: number, userId: number, userRole: string): Promise<string | null> {
+    if (['ADMIN', 'SUPERADMIN'].includes(userRole)) return null;
+    const bizAcct = await storage.getBusinessAccountByBusinessId(businessId);
+    if (bizAcct?.userId === userId) return null;
+    const [emp] = await db.select().from(businessEmployees)
+      .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
+    if (emp) return null;
+    return 'Not authorized for this business';
+  }
+
+  // POS Shift management — open a shift
+  app.post('/api/business/:businessId/shifts/open', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      if (denied) return res.status(403).json({ error: denied });
+      // Close any stale open shifts for this user first
+      await db.update(posShifts)
+        .set({ status: 'CLOSED', closedAt: new Date(), closedByUserId: userId })
+        .where(and(eq(posShifts.businessId, businessId), eq(posShifts.openedByUserId, userId), eq(posShifts.status, 'OPEN')));
+      const [shift] = await db.insert(posShifts).values({
+        businessId,
+        openedByUserId: userId,
+        status: 'OPEN',
+        openedAt: new Date(),
+      }).returning();
+      logger.info(`POS shift opened: shiftId=${shift.id} businessId=${businessId} userId=${userId}`);
+      res.json(shift);
+    } catch (error) {
+      logRouteError('Error opening POS shift', error, req);
+      res.status(500).json({ error: 'Failed to open shift' });
+    }
+  });
+
+  // POS Shift management — close a shift
+  app.post('/api/business/:businessId/shifts/close', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      if (denied) return res.status(403).json({ error: denied });
+      const { shiftId } = req.body;
+      const whereClause = shiftId
+        ? and(eq(posShifts.id, Number(shiftId)), eq(posShifts.businessId, businessId))
+        : and(eq(posShifts.businessId, businessId), eq(posShifts.openedByUserId, userId), eq(posShifts.status, 'OPEN'));
+      const [closed] = await db.update(posShifts)
+        .set({ status: 'CLOSED', closedAt: new Date(), closedByUserId: userId })
+        .where(whereClause!)
+        .returning();
+      if (!closed) return res.status(404).json({ error: 'No open shift found' });
+      logger.info(`POS shift closed: shiftId=${closed.id} businessId=${businessId} userId=${userId} openedAt=${closed.openedAt}`);
+      res.json(closed);
+    } catch (error) {
+      logRouteError('Error closing POS shift', error, req);
+      res.status(500).json({ error: 'Failed to close shift' });
+    }
+  });
+
+  // Get current open shift for this business/user
+  app.get('/api/business/:businessId/shifts/current', authMiddleware, async (req: any, res: any) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const userId = req.user!.id;
+      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      if (denied) return res.status(403).json({ error: denied });
+      const [shift] = await db.select().from(posShifts)
+        .where(and(eq(posShifts.businessId, businessId), eq(posShifts.openedByUserId, userId), eq(posShifts.status, 'OPEN')))
+        .orderBy(desc(posShifts.openedAt))
+        .limit(1);
+      res.json(shift || null);
+    } catch (error) {
+      logRouteError('Error fetching current shift', error, req);
+      res.status(500).json({ error: 'Failed to fetch current shift' });
     }
   });
 
@@ -18594,6 +18794,119 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error checking bank payment status', error, req);
       res.status(500).json({ error: 'Failed to check payment status' });
+    }
+  });
+
+  // Sentoo POS payment status check (for polling in POS bank-payment flow)
+  app.get('/api/payments/sentoo/pos-status', authMiddleware, async (req: any, res: any) => {
+    try {
+      const { ref, businessId } = req.query as { ref?: string; businessId?: string };
+      if (!ref) return res.status(400).json({ error: 'Missing ref' });
+      if (businessId) {
+        const bizId = Number(businessId);
+        const bizAccount = await storage.getBusinessAccountByBusinessId(bizId);
+        const userId = req.user!.id;
+        const userRole = (req.user as any).role;
+        const isOwner = bizAccount?.userId === userId;
+        const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(userRole);
+        if (!isOwner && !isAdmin) {
+          const [emp] = await db.select().from(businessEmployees)
+            .where(and(eq(businessEmployees.businessId, bizId), eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
+          if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
+        }
+      }
+
+      // Check if any order for this business was paid with this sentooRef stored in specialInstructions
+      if (businessId) {
+        const bizId = Number(businessId);
+        const recentOrders = await db.select().from(newOrders)
+          .where(and(
+            eq(newOrders.businessId, bizId),
+            eq(newOrders.paymentMethod, 'bank'),
+            sql`${newOrders.specialInstructions}::text LIKE ${'%' + ref + '%'}`
+          ))
+          .limit(1);
+        if (recentOrders.length > 0 && recentOrders[0].status === 'COMPLETED') {
+          return res.json({ status: 'verified', orderId: recentOrders[0].id });
+        }
+      }
+
+      // Fall back: check Sentoo API if configured (ref acts as transactionId lookup)
+      const sentooStatus = await getSentooTransactionStatus(ref);
+      if (!sentooStatus.configured) {
+        return res.json({ status: 'pending', configured: false });
+      }
+      if (sentooStatus.status === 'Success') {
+        return res.json({ status: 'verified', configured: true });
+      }
+      return res.json({ status: 'pending', configured: true });
+    } catch (error) {
+      logRouteError('Error checking Sentoo POS status', error, req);
+      res.json({ status: 'pending' });
+    }
+  });
+
+  // Confirm bank/Sentoo payment for a POS order (server-side mark as COMPLETED)
+  app.post('/api/orders/:orderId/confirm-bank-payment', authMiddleware, async (req: any, res: any) => {
+    try {
+      const orderId = Number(req.params.orderId);
+      const { sentooRef } = req.body;
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+      if (order.paymentMethod !== 'bank') return res.status(400).json({ error: 'Order is not a bank payment' });
+
+      // Verify requesting user has access to this business (owner, admin, or active employee)
+      const userId = req.user!.id;
+      const bizAccount = await storage.getBusinessAccountByBusinessId(order.businessId!);
+      const isOwner = bizAccount?.userId === userId;
+      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes((req.user as any).role);
+      let isEmployee = false;
+      if (!isOwner && !isAdmin) {
+        const [emp] = await db.select().from(businessEmployees)
+          .where(and(eq(businessEmployees.businessId, order.businessId!), eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
+        if (!emp) return res.status(403).json({ error: 'Not authorized for this business' });
+        isEmployee = true;
+      }
+
+      // Server-side payment verification: check Sentoo/bank status before marking paid
+      const ref = sentooRef || (() => {
+        try { const si = JSON.parse(order.specialInstructions || '{}'); return si.sentooRef; } catch { return null; }
+      })();
+      let paymentVerified = false;
+      if (ref) {
+        try {
+          const sentooStatus = await getSentooTransactionStatus(ref);
+          if (sentooStatus.configured && sentooStatus.status === 'Success') {
+            paymentVerified = true;
+          } else if (!sentooStatus.configured) {
+            // Sentoo not configured — only owner/admin may manually confirm
+            if (isOwner || isAdmin) {
+              paymentVerified = true;
+            }
+          }
+        } catch {
+          // Sentoo check failed — owner/admin may still confirm
+          if (isOwner || isAdmin) paymentVerified = true;
+        }
+      } else {
+        // No ref — only owner/admin can confirm (manual bank transfer)
+        if (isOwner || isAdmin) paymentVerified = true;
+      }
+
+      if (!paymentVerified) {
+        return res.status(402).json({ error: 'Payment not yet verified by Sentoo. Please wait for confirmation or ask a manager to confirm manually.' });
+      }
+
+      const updated = await storage.updateOrder(orderId, {
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+      });
+      logger.info(`POS bank payment confirmed: orderId=${orderId} ref=${ref} confirmedBy=userId:${userId}`);
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error confirming bank payment', error, req);
+      res.status(500).json({ error: 'Failed to confirm payment' });
     }
   });
 

@@ -87,6 +87,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
 import { QuickSellGrid } from "./quick-sell-grid";
 import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
@@ -2453,7 +2454,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <Button 
                 variant="ghost" 
                 size="sm" 
-                onClick={() => toast({ title: t('pos.cashDrawer', 'Cash Drawer'), description: t('pos.cashDrawerOpened', 'Cash drawer opened') })}
+                onClick={async () => {
+                  const result = await openCashDrawer();
+                  if (result.success) toast({ title: t('pos.cashDrawerOpened', 'Cash drawer opened') });
+                  else toast({ title: t('pos.cashDrawerError', 'Drawer error'), description: result.error || 'Could not open drawer', variant: 'destructive' });
+                }}
                 className="w-full text-muted-foreground"
               >
                 {t('pos.openCashDrawer', 'Open Cash Drawer')}
@@ -2601,11 +2606,28 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </span>
                 </div>
                 <div className="space-y-2">
-                  {splitPayments.map((payment, idx) => (
-                    <div key={idx} className={`flex items-center justify-between p-2 rounded ${payment.paid ? 'bg-green-100 dark:bg-green-900/30' : 'bg-background'}`}>
-                      <span className="text-sm">{t('pos.guest', 'Guest')} {payment.guestNumber}</span>
-                      <span className="text-sm font-medium">${payment.amount.toFixed(2)}</span>
-                      <div className="flex items-center gap-2">
+                  {splitPayments.map((payment, idx) => {
+                    const splitAllocated = splitPayments.reduce((s, p) => s + (p.amount || 0), 0);
+                    const splitUnbalanced = Math.abs(splitAllocated - total) > 0.01;
+                    return (
+                    <div key={idx} className={`flex flex-col gap-1 p-2 rounded border ${payment.paid ? 'bg-green-50 dark:bg-green-900/20 border-green-200' : 'bg-background border-border'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium min-w-[60px]">{t('pos.guest', 'Guest')} {payment.guestNumber}</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={payment.amount}
+                            disabled={payment.paid}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              setSplitPayments(prev => prev.map((p, i) => i === idx ? {...p, amount: val} : p));
+                            }}
+                            className="w-20 h-7 text-sm text-right border rounded px-1 bg-background disabled:opacity-60"
+                          />
+                        </div>
                         <Select 
                           value={payment.method} 
                           onValueChange={(v) => {
@@ -2613,6 +2635,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                               i === idx ? {...p, method: v} : p
                             ));
                           }}
+                          disabled={payment.paid}
                         >
                           <SelectTrigger className="w-20 h-7 text-xs">
                             <SelectValue />
@@ -2628,9 +2651,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                           variant={payment.paid ? "default" : "outline"} 
                           size="sm"
                           className="h-7 text-xs"
+                          disabled={!payment.paid && payment.method === 'pending'}
+                          title={!payment.paid && payment.method === 'pending' ? 'Select payment method first' : undefined}
                           onClick={() => {
                             setSplitPayments(prev => prev.map((p, i) => 
-                              i === idx ? {...p, paid: !p.paid, method: p.method === 'pending' ? paymentMethod : p.method} : p
+                              i === idx ? {...p, paid: !p.paid} : p
                             ));
                           }}
                         >
@@ -2638,8 +2663,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </Button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
+                {(() => {
+                  const splitAllocated = splitPayments.reduce((s, p) => s + (p.amount || 0), 0);
+                  const splitDiff = total - splitAllocated;
+                  return Math.abs(splitDiff) > 0.01 ? (
+                    <p className="text-xs text-amber-600 font-medium">
+                      {splitDiff > 0 ? `Under by $${splitDiff.toFixed(2)}` : `Over by $${Math.abs(splitDiff).toFixed(2)}`} — adjust guest amounts to equal total
+                    </p>
+                  ) : null;
+                })()}
                 <div className="flex justify-between text-sm pt-2 border-t">
                   <span>{t('pos.paid', 'Paid')}: {splitPayments.filter(p => p.paid).length}/{splitCount}</span>
                   <span className={splitPayments.every(p => p.paid) ? 'text-green-600 font-medium' : ''}>
@@ -2738,10 +2773,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </Button>
             <Button 
               onClick={processPayment}
-              disabled={createOrderMutation.isPending}
+              disabled={createOrderMutation.isPending || (splitBillEnabled && !splitPayments.every(p => p.paid))}
               className={isRushOrder ? 'bg-orange-500 hover:bg-orange-600' : ''}
+              title={splitBillEnabled && !splitPayments.every(p => p.paid) ? 'All guests must be marked as paid' : undefined}
             >
-              {createOrderMutation.isPending ? t('pos.processing', 'Processing...') : `${isRushOrder ? '🔥 ' : ''}${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
+              {createOrderMutation.isPending 
+                ? t('pos.processing', 'Processing...') 
+                : splitBillEnabled && !splitPayments.every(p => p.paid)
+                  ? `${t('pos.waitingForGuests', 'Waiting')} (${splitPayments.filter(p => p.paid).length}/${splitCount})`
+                  : `${isRushOrder ? '🔥 ' : ''}${t('pos.pay', 'Pay')} $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2861,7 +2901,34 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 {voidOrderMutation.isPending ? t('pos.voiding', 'Voiding...') : t('pos.voidOrder', 'Void Order')}
               </Button>
             )}
-            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+            <Button variant="outline" onClick={async () => {
+              const result = await openCashDrawer();
+              if (result.success) toast({ title: t('pos.drawerOpened', 'Cash drawer opened') });
+              else toast({ title: t('pos.drawerError', 'Drawer error'), description: result.error, variant: 'destructive' });
+            }} className="flex items-center gap-2">
+              <Monitor className="h-4 w-4" />
+              {t('pos.openDrawer', 'Open Drawer')}
+            </Button>
+            <Button variant="outline" onClick={() => {
+              if (lastOrder) {
+                printFormattedReceipt({
+                  businessName: business?.name || 'Restaurant',
+                  logoUrl: business?.logoUrl || business?.imageUrl || undefined,
+                  orderId: lastOrder.id,
+                  items: (lastOrder.items || cart).map((item: any) => ({
+                    name: item.name,
+                    quantity: item.quantity || 1,
+                    price: parseFloat(item.price) || 0,
+                  })),
+                  subtotal: parseFloat(lastOrder.subtotal || '0') || subtotal,
+                  tax: parseFloat(lastOrder.tax || '0') || tax,
+                  taxRate: 0.06,
+                  total: parseFloat(lastOrder.totalAmount || '0') || total,
+                  paymentMethod: lastOrder.paymentMethod || paymentMethod,
+                  customerName: selectedCustomer?.fullName || undefined,
+                });
+              }
+            }} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               {t('pos.printReceipt', 'Print Receipt')}
             </Button>

@@ -22,6 +22,7 @@ interface ReceiptData {
   change?: number;
   customerName?: string;
   date?: Date;
+  logoUrl?: string;
 }
 
 function escapeHtml(str: string): string {
@@ -96,6 +97,7 @@ export function printFormattedReceipt(data: ReceiptData) {
 </head>
 <body>
   <div class="center">
+    ${data.logoUrl ? `<div style="margin-bottom:6px;"><img src="${escapeHtml(data.logoUrl)}" alt="logo" style="width:64px;height:64px;object-fit:contain;border-radius:8px;" crossorigin="anonymous" /></div>` : ''}
     <div class="bold" style="font-size:16px;margin-bottom:2px;">${escapeHtml(data.businessName)}</div>
     <div style="font-size:10px;color:#555;">SALES RECEIPT</div>
   </div>

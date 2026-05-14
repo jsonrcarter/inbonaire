@@ -213,6 +213,49 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
   const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
   const [showShiftSummary, setShowShiftSummary] = useState(false);
+  const [shiftOpenedAt, setShiftOpenedAt] = React.useState<string>(() => {
+    return sessionStorage.getItem('pos-shift-start') || new Date().toISOString();
+  });
+  const [currentShiftId, setCurrentShiftId] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!business?.id) return;
+    apiRequest("GET", `/api/business/${business.id}/shifts/current`)
+      .then(r => r.ok ? r.json() : null)
+      .then(shift => {
+        if (shift?.id) {
+          setCurrentShiftId(shift.id);
+          const openedAt = shift.openedAt || new Date().toISOString();
+          setShiftOpenedAt(openedAt);
+          sessionStorage.setItem('pos-shift-start', openedAt);
+        } else {
+          apiRequest("POST", `/api/business/${business.id}/shifts/open`, {})
+            .then(r => r.ok ? r.json() : null)
+            .then(newShift => {
+              if (newShift?.id) {
+                setCurrentShiftId(newShift.id);
+                const openedAt = newShift.openedAt || new Date().toISOString();
+                setShiftOpenedAt(openedAt);
+                sessionStorage.setItem('pos-shift-start', openedAt);
+              }
+            }).catch(() => {});
+        }
+      }).catch(() => {});
+  }, [business?.id]);
+
+  const confirmCloseShift = async () => {
+    try {
+      await apiRequest("POST", `/api/business/${business?.id}/shifts/close`, { shiftId: currentShiftId });
+    } catch {}
+    const newShiftRes = await apiRequest("POST", `/api/business/${business?.id}/shifts/open`, {}).catch(() => null);
+    const newShift = newShiftRes?.ok ? await newShiftRes.json() : null;
+    const now = newShift?.openedAt || new Date().toISOString();
+    setCurrentShiftId(newShift?.id || null);
+    setShiftOpenedAt(now);
+    sessionStorage.setItem('pos-shift-start', now);
+    setShowShiftSummary(false);
+    toast({ title: "Shift closed", description: "A new shift has been started." });
+  };
   const [showPromoInput, setShowPromoInput] = useState(false);
 
   const {
@@ -254,13 +297,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       return;
     }
     try {
-      const res = await apiRequest("POST", `/api/business/${business?.id}/verify-staff-pin`, { pin: managerPin });
+      const res = await apiRequest("POST", `/api/business/${business?.id}/verify-manager-pin`, { pin: managerPin });
       if (res.ok) {
         const data = await res.json();
         if (data.valid) {
           setLastVerifiedPin(managerPin);
           setShowManagerOverride(false);
           setManagerPin("");
+          toast({ title: `Override authorized`, description: `Role: ${data.role} · ${data.authorizedBy === 'employee_pin' ? 'Employee PIN' : 'Business PIN'} · ${new Date(data.authorizedAt).toLocaleTimeString()}` });
           if (pendingAction) {
             pendingAction();
             setPendingAction(null);
@@ -758,11 +802,14 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     OWNER: 'bg-green-100 text-green-800',
   };
 
-  const { data: shiftSummaryData } = useQuery<{ totalSales: number; totalOrders: number; totalReturns: number; totalRefunds: number }>({
-    queryKey: ['/api/business', business?.id, 'shift-summary'],
+  const { data: shiftSummaryData } = useQuery<{ totalSales: number; totalOrders: number; totalReturns: number; totalRefunds: number; paymentBreakdown: { method: string; count: number; amount: number }[] }>({
+    queryKey: ['/api/business', business?.id, 'shift-summary', currentShiftId ?? shiftOpenedAt],
     queryFn: async () => {
-      const res = await apiRequest("GET", `/api/business/${business?.id}/shift-summary`);
-      if (!res.ok) return { totalSales: 0, totalOrders: 0, totalReturns: 0, totalRefunds: 0 };
+      const params = currentShiftId
+        ? `shiftId=${currentShiftId}`
+        : `startTime=${encodeURIComponent(shiftOpenedAt)}`;
+      const res = await apiRequest("GET", `/api/business/${business?.id}/shift-summary?${params}`);
+      if (!res.ok) return { totalSales: 0, totalOrders: 0, totalReturns: 0, totalRefunds: 0, paymentBreakdown: [] };
       return res.json();
     },
     enabled: !!business?.id && showShiftSummary,
@@ -1688,20 +1735,20 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
 
       {/* Checkout Dialog removed - now inline in cart sidebar */}
 
-      {/* Shift Sales Summary Dialog */}
+      {/* Shift Sales Summary / Z-Report Dialog */}
       <Dialog open={showShiftSummary} onOpenChange={setShowShiftSummary}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ClipboardList className="h-5 w-5" />
-              Shift Sales Summary
+              Z-Report — Shift Sales Summary
             </DialogTitle>
             <DialogDescription>
-              Sales data for the current shift
+              Shift started: {new Date(shiftOpenedAt).toLocaleString()} · {new Date().toLocaleDateString()}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <div className="p-4 border rounded-lg text-center">
                 <p className="text-2xl font-bold">{shiftSummaryData?.totalOrders ?? 0}</p>
                 <p className="text-sm text-muted-foreground">Total Orders</p>
@@ -1719,8 +1766,59 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                 <p className="text-sm text-muted-foreground">Refunds</p>
               </div>
             </div>
+
+            {shiftSummaryData?.paymentBreakdown && shiftSummaryData.paymentBreakdown.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Payment Method Breakdown</p>
+                <div className="border rounded-lg divide-y">
+                  {shiftSummaryData.paymentBreakdown.map((row) => (
+                    <div key={row.method} className="flex items-center justify-between px-3 py-2 text-sm">
+                      <span className="capitalize text-muted-foreground">{row.method}</span>
+                      <span className="text-xs text-muted-foreground mr-auto ml-3">{row.count} order{row.count !== 1 ? 's' : ''}</span>
+                      <span className="font-semibold">${row.amount.toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="destructive" onClick={confirmCloseShift} className="flex items-center gap-2">
+              <XCircle className="h-4 w-4" />
+              Close Shift
+            </Button>
+            <Button variant="outline" onClick={() => {
+              const d = shiftSummaryData;
+              if (!d) return;
+              const w = window.open('', '_blank', 'width=400,height=600');
+              if (!w) return;
+              const breakdown = (d.paymentBreakdown || []).map(r =>
+                `<tr><td style="padding:4px 8px;text-transform:capitalize;">${r.method}</td><td style="padding:4px 8px;color:#555;">${r.count} orders</td><td style="padding:4px 8px;text-align:right;font-weight:bold;">$${r.amount.toFixed(2)}</td></tr>`
+              ).join('');
+              w.document.write(`<!DOCTYPE html><html><head><title>Z-Report</title>
+                <style>@page{margin:0;size:80mm auto;}body{font-family:'Courier New',monospace;font-size:12px;width:80mm;padding:4mm;color:#000;}
+                h2{text-align:center;font-size:15px;margin:0 0 4px;}p{text-align:center;font-size:10px;color:#555;margin:0 0 8px;}
+                table{width:100%;border-collapse:collapse;}.divider{border-top:1px dashed #000;margin:8px 0;}.total{font-weight:bold;font-size:13px;}</style></head>
+                <body><h2>${business?.name || 'Store'}</h2>
+                <p>Z-Report &mdash; ${new Date().toLocaleString()}</p>
+                <div class="divider"></div>
+                <table>
+                  <tr><td>Orders</td><td style="text-align:right;font-weight:bold;">${d.totalOrders}</td></tr>
+                  <tr><td>Total Sales</td><td style="text-align:right;font-weight:bold;">$${d.totalSales.toFixed(2)}</td></tr>
+                  <tr><td>Returns</td><td style="text-align:right;">${d.totalReturns}</td></tr>
+                  <tr><td>Refunds</td><td style="text-align:right;">$${d.totalRefunds.toFixed(2)}</td></tr>
+                </table>
+                ${breakdown ? `<div class="divider"></div><p style="text-align:left;font-weight:bold;margin-bottom:4px;">Payment Breakdown</p>
+                <table>${breakdown}</table>` : ''}
+                <div class="divider"></div>
+                <p style="margin-top:8px;">*** END OF Z-REPORT ***</p>
+                <script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};setTimeout(function(){window.close();},10000);};</script>
+                </body></html>`);
+              w.document.close();
+            }} className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              Print Z-Report
+            </Button>
             <Button onClick={() => setShowShiftSummary(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>

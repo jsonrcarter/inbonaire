@@ -3324,6 +3324,7 @@ export const businessEmployees = pgTable("business_employees", {
   hireDate: timestamp("hire_date").defaultNow(),
   hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
   notes: text("notes"),
+  staffPin: text("staff_pin"), // Hashed PIN for manager override; only set for SUPERVISOR/MANAGER/OWNER roles
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -4194,3 +4195,26 @@ export const sessions = pgTable("session", {
   sess: json("sess").notNull(),
   expire: timestamp("expire", { precision: 6, withTimezone: false }).notNull(),
 });
+
+// POS Shifts — tracks open/closed cashier shifts for Z-report scoping
+export const posShiftStatusEnum = pgEnum('pos_shift_status', ['OPEN', 'CLOSED']);
+
+export const posShifts = pgTable("pos_shifts", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  openedByUserId: integer("opened_by_user_id").notNull(),
+  closedByUserId: integer("closed_by_user_id"),
+  openedAt: timestamp("opened_at").defaultNow().notNull(),
+  closedAt: timestamp("closed_at"),
+  status: posShiftStatusEnum("status").default('OPEN').notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPosShiftSchema = createInsertSchema(posShifts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PosShift = typeof posShifts.$inferSelect;
+export type InsertPosShift = z.infer<typeof insertPosShiftSchema>;
