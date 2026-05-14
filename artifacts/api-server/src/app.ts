@@ -6,6 +6,8 @@ import { sanitizeMiddleware } from "./sanitize";
 import { logger } from "./logger";
 import { authLimiter, apiLimiter, paymentLimiter } from "./rate-limit";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
+import { record, getVitalsSummary, getRecentErrors } from "./lib/performance-store";
+import { authMiddleware, rbacMiddleware } from "./rbac";
 
 const app: Express = express();
 
@@ -111,6 +113,59 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 app.get("/api/healthz", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+// ── Performance monitoring routes ───────────────────────────────────────────────────────────────
+
+app.post("/api/vitals", (req, res) => {
+  const { pageUrl, name, value, id, rating } = req.body || {};
+  if (!name || typeof value !== "number") {
+    res.status(400).json({ message: "Missing required fields: name, value" });
+    return;
+  }
+  record({
+    type: "web-vitals",
+    pageUrl: pageUrl || req.headers.referer || "unknown",
+    name,
+    value,
+    id: id || "unknown",
+    rating: rating || "unknown",
+    timestamp: Date.now(),
+    userAgent: req.headers["user-agent"] as string | undefined,
+  });
+  logger.info(`[Vitals] ${name}=${value} (${rating})`, { pageUrl, name, value, rating });
+  res.status(204).send();
+});
+
+app.post("/api/client-errors", (req, res) => {
+  const { pageUrl, message, stack, source, lineno, colno } = req.body || {};
+  if (!message) {
+    res.status(400).json({ message: "Missing required field: message" });
+    return;
+  }
+  record({
+    type: "client-error",
+    pageUrl: pageUrl || req.headers.referer || "unknown",
+    message,
+    stack,
+    source,
+    lineno,
+    colno,
+    timestamp: Date.now(),
+    userAgent: req.headers["user-agent"] as string | undefined,
+  });
+  logger.error(`[Client Error] ${message}`, { pageUrl, source, lineno, colno, stack });
+  res.status(204).send();
+});
+
+app.get("/api/vitals/summary", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), (req, res) => {
+  const summary = getVitalsSummary();
+  const errors = getRecentErrors(20);
+  res.json({
+    generatedAt: new Date().toISOString(),
+    vitals: summary,
+    recentErrors: errors,
+  });
 });
 
 export default app;

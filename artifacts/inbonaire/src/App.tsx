@@ -57,6 +57,7 @@ import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
 import { NotificationProvider as SlideInNotificationProvider } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
+import { usePerformanceMonitoring } from '@/hooks/use-performance-monitoring';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 import { OrphanedSessionRecovery } from '@/components/teams/orphaned-session-recovery';
 
@@ -168,6 +169,8 @@ function MyBusinessPageWrapper() {
 
 export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  usePerformanceMonitoring();
 
   useEffect(() => {
     const timer = setTimeout(() => {
