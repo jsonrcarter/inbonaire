@@ -6,6 +6,7 @@ import uploadRoutes from "./routes/upload";
 import { startBillingJobs } from "./billing-jobs";
 import { startVibesJobs } from "./vibes-jobs";
 import { startBookingReminderJobs } from "./booking-reminder-jobs";
+import { startSupportEscalationJobs } from "./support-escalation-jobs";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 
 const rawPort = process.env["PORT"];
@@ -69,6 +70,7 @@ process.on("unhandledRejection", (reason) => {
   startBillingJobs();
   startVibesJobs();
   startBookingReminderJobs();
+  startSupportEscalationJobs();
 
   httpServer.on("error", (error: any) => {
     if (error.code === "EADDRINUSE") {

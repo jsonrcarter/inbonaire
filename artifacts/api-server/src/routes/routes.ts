@@ -11031,6 +11031,30 @@ The image must be print-ready and commercially polished. Do not include any spel
       };
       
       const ticket = await storage.createSupportTicket(ticketData);
+
+      // Notify all support/admin agents who have newTicket notifications enabled
+      try {
+        const allUsers = await storage.getAllUsers({ limit: 200 });
+        const agents = allUsers.filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''));
+        await Promise.all(agents.map(async agent => {
+          const prefs = agent.supportNotificationPrefs;
+          if (!prefs || prefs.newTicket !== false) {
+            await storage.createUserNotification({
+              userId: agent.id,
+              senderName: ticketData.userName || 'Customer',
+              senderPhoto: null,
+              type: 'new_support_ticket',
+              details: `New support ticket #${ticket.id}: ${ticket.subject || ticket.message?.substring(0, 80) || '(no message)'}`,
+              icon: 'ticket',
+              deepLink: '/support-dashboard',
+              isRead: false,
+            });
+          }
+        }));
+      } catch (notifyErr) {
+        logger.warn('[SupportTicket] Failed to notify agents of new ticket:', notifyErr);
+      }
+
       res.status(201).json(ticket);
     } catch (error) {
       logRouteError('Error creating ticket', error, req);
@@ -11160,9 +11184,45 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       const message = await storage.createSupportChatMessage(messageData);
       
-      // Update ticket to IN_PROGRESS if it was OPEN and agent responded
-      if (isAdmin && ticket.status === 'OPEN') {
-        await storage.updateSupportTicketStatus(ticketId, 'IN_PROGRESS');
+      // If agent/admin responded: update status and record reply time for stale-ticket detection
+      if (isAdmin) {
+        const updatePayload: any = { lastAgentReplyAt: new Date() };
+        if (ticket.status === 'OPEN') {
+          updatePayload.status = 'IN_PROGRESS';
+        }
+        await storage.updateSupportTicket(ticketId, updatePayload);
+      } else {
+        // Consumer replied — notify the assigned agent (or all agents) if they want newMessage notifications
+        try {
+          const agentUserIds: number[] = [];
+          if (ticket.assignedTo) {
+            agentUserIds.push(ticket.assignedTo);
+          } else {
+            const allUsers = await storage.getAllUsers({ limit: 200 });
+            allUsers
+              .filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''))
+              .forEach(u => agentUserIds.push(u.id));
+          }
+          for (const agentId of agentUserIds) {
+            const agentUser = await storage.getUser(agentId);
+            if (!agentUser) continue;
+            const prefs = agentUser.supportNotificationPrefs;
+            if (!prefs || prefs.newMessage !== false) {
+              await storage.createUserNotification({
+                userId: agentId,
+                senderName: ticket.userName || 'Customer',
+                senderPhoto: null,
+                type: 'ticket_new_message',
+                details: `New message on ticket #${ticketId}: ${req.body.message?.substring(0, 100) || ''}`,
+                icon: 'message-square',
+                deepLink: '/support-dashboard',
+                isRead: false,
+              });
+            }
+          }
+        } catch (notifyErr) {
+          logger.warn('[SupportTicket] Failed to notify agent of new message:', notifyErr);
+        }
       }
       
       res.status(201).json(message);
@@ -11280,6 +11340,31 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.markArticleHelpful(id, helpful);
+
+      // Notify support/admin agents who have feedbackReceived enabled
+      try {
+        const article = await storage.getKnowledgeBaseArticle(id);
+        const allUsers = await storage.getAllUsers({ limit: 200 });
+        const agents = allUsers.filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''));
+        await Promise.all(agents.map(async agent => {
+          const prefs = agent.supportNotificationPrefs;
+          if (!prefs || prefs.feedbackReceived !== false) {
+            await storage.createUserNotification({
+              userId: agent.id,
+              senderName: 'KB Rating',
+              senderPhoto: null,
+              type: 'kb_article_rated',
+              details: `KB article "${article?.title || `#${id}`}" received a ${helpful ? '👍 helpful' : '👎 not helpful'} rating.`,
+              icon: helpful ? 'thumbs-up' : 'thumbs-down',
+              deepLink: '/support-dashboard',
+              isRead: false,
+            });
+          }
+        }));
+      } catch (notifyErr) {
+        logger.warn('[KBRating] Failed to notify agents of article rating:', notifyErr);
+      }
+
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error rating article', error, req);
@@ -22816,6 +22901,305 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error fetching support stats', error, req);
       res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT: AGENT STATUS
+  // =====================================================
+
+  // Get availability status of all SUPPORT/ADMIN agents
+  app.get('/api/support/agent-status', async (req, res) => {
+    try {
+      const allUsers = await storage.getAllUsers({ limit: 200 });
+      const agents = allUsers
+        .filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''))
+        .map(u => ({
+          id: u.id,
+          username: u.username,
+          fullName: u.fullName,
+          agentStatus: u.agentStatus || 'online',
+        }));
+      res.json(agents);
+    } catch (error: any) {
+      logRouteError('Error fetching agent status', error, req);
+      res.status(500).json({ error: 'Failed to fetch agent status' });
+    }
+  });
+
+  // Set own availability status (SUPPORT/ADMIN only)
+  app.patch('/api/support/agent-status', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const { status } = req.body;
+      if (!['online', 'away', 'busy'].includes(status)) {
+        return res.status(400).json({ error: "status must be 'online', 'away', or 'busy'" });
+      }
+      const updated = await storage.updateUser(req.user!.id, { agentStatus: status });
+      res.json({ id: updated.id, agentStatus: updated.agentStatus });
+    } catch (error: any) {
+      logRouteError('Error updating agent status', error, req);
+      res.status(500).json({ error: 'Failed to update agent status' });
+    }
+  });
+
+  // Get list of SUPPORT/ADMIN staff for ticket transfer picker
+  app.get('/api/support/staff', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const allUsers = await storage.getAllUsers({ limit: 200 });
+      const staff = allUsers
+        .filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''))
+        .map(u => ({
+          id: u.id,
+          username: u.username,
+          fullName: u.fullName,
+          role: u.role,
+          agentStatus: u.agentStatus || 'online',
+        }));
+      res.json(staff);
+    } catch (error: any) {
+      logRouteError('Error fetching staff list', error, req);
+      res.status(500).json({ error: 'Failed to fetch staff list' });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT: NOTIFICATION PREFERENCES
+  // =====================================================
+
+  app.get('/api/support/notification-prefs', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const user = await storage.getUser(req.user!.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      const defaultPrefs = { newTicket: true, ticketEscalated: true, newMessage: true, feedbackReceived: true };
+      res.json(user.supportNotificationPrefs || defaultPrefs);
+    } catch (error: any) {
+      logRouteError('Error fetching notification prefs', error, req);
+      res.status(500).json({ error: 'Failed to fetch notification preferences' });
+    }
+  });
+
+  app.patch('/api/support/notification-prefs', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const { newTicket, ticketEscalated, newMessage, feedbackReceived } = req.body;
+      const prefs = {
+        newTicket: newTicket !== false,
+        ticketEscalated: ticketEscalated !== false,
+        newMessage: newMessage !== false,
+        feedbackReceived: feedbackReceived !== false,
+      };
+      await storage.updateUser(req.user!.id, { supportNotificationPrefs: prefs });
+      res.json(prefs);
+    } catch (error: any) {
+      logRouteError('Error updating notification prefs', error, req);
+      res.status(500).json({ error: 'Failed to update notification preferences' });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT: BUSINESS MODERATION ACTIONS
+  // =====================================================
+
+  app.post('/api/support/businesses/:id/action', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+
+      const { action, note } = req.body;
+      if (!['suspend', 'warn', 'flag'].includes(action)) {
+        return res.status(400).json({ error: "action must be 'suspend', 'warn', or 'flag'" });
+      }
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      if (action === 'suspend') {
+        await storage.updateBusiness(businessId, { status: 'SUSPENDED' });
+      } else if (action === 'flag') {
+        await storage.updateBusiness(businessId, { status: 'FLAGGED' });
+      }
+
+      const auditNote = note ? `[${action.toUpperCase()}] ${note}` : `[${action.toUpperCase()}] Action taken by support agent ${req.user!.username}`;
+
+      // Persist moderation audit record
+      await db.insert(moderationLogs).values({
+        userId: req.user!.id,
+        endpoint: `/api/support/businesses/${businessId}/action`,
+        method: 'POST',
+        flaggedContent: `Business #${businessId} (${business.name}): ${note || 'No note provided'}`,
+        violationCategory: action,
+        action: action.toUpperCase(),
+        status: 'resolved',
+        resolvedBy: req.user!.id,
+        resolvedAt: new Date(),
+      });
+
+      // Notify the business owner
+      if (business.ownerId) {
+        await storage.createUserNotification({
+          userId: business.ownerId,
+          senderName: 'inBonaire Support',
+          senderPhoto: null,
+          type: `business_${action}`,
+          details: auditNote,
+          icon: action === 'suspend' ? 'ban' : action === 'flag' ? 'flag' : 'alert-triangle',
+          deepLink: null,
+          isRead: false,
+        });
+      }
+
+      logSecurityEvent('support.business_action', {
+        event: `SUPPORT_BUSINESS_${action.toUpperCase()}`,
+        performedBy: req.user!.id,
+        businessId,
+        note: auditNote,
+      });
+
+      const appliedStatus = action === 'suspend' ? 'SUSPENDED' : action === 'flag' ? 'FLAGGED' : null;
+      res.json({ success: true, action, businessId, note: auditNote, newStatus: appliedStatus });
+    } catch (error: any) {
+      logRouteError('Error applying business action', error, req);
+      res.status(500).json({ error: 'Failed to apply business action' });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT: TICKET ESCALATION (server-side admin assignment)
+  // =====================================================
+
+  // Proper escalation: server finds an Admin/Superadmin, assigns, bumps priority, posts system message
+  app.post('/api/support/tickets/:id/escalate', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: 'Invalid ticket ID' });
+
+      const ticket = await storage.getSupportTicket(ticketId);
+      if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+
+      // Find available Admin/Superadmin users
+      const allUsers = await storage.getAllUsers({ limit: 200 });
+      const admins = allUsers.filter(u => ['ADMIN', 'SUPERADMIN'].includes(u.role || ''));
+
+      if (admins.length === 0) {
+        return res.status(422).json({ message: 'No admin users available to escalate to' });
+      }
+
+      // Prefer online admins; fall back to all admins
+      const online = admins.filter(u => u.agentStatus === 'online');
+      const pool = online.length > 0 ? online : admins;
+      const assignee = pool[Math.floor(Math.random() * pool.length)];
+
+      // Atomically: assign, bump priority, mark IN_PROGRESS
+      await storage.updateSupportTicket(ticketId, {
+        assignedTo: assignee.id,
+        priority: 'URGENT',
+        status: 'IN_PROGRESS',
+      });
+
+      // System message visible in ticket thread
+      const escalatingUser = req.user!.username || `agent #${req.user!.id}`;
+      await storage.createSupportChatMessage({
+        ticketId,
+        senderId: req.user!.id,
+        senderRole: 'SYSTEM',
+        message: `⚠️ Escalated by ${escalatingUser} → assigned to ${assignee.fullName || assignee.username} (Admin). Priority: URGENT.`,
+      });
+
+      // Notify the admin if their prefs allow
+      const prefs = assignee.supportNotificationPrefs;
+      if (!prefs || prefs.ticketEscalated !== false) {
+        await storage.createUserNotification({
+          userId: assignee.id,
+          senderName: 'inBonaire Support',
+          senderPhoto: null,
+          type: 'ticket_escalated',
+          details: `Ticket #${ticketId} from ${ticket.userName} has been escalated to you as URGENT by ${escalatingUser}.`,
+          icon: 'alert-circle',
+          deepLink: '/support-dashboard',
+          isRead: false,
+        });
+      }
+
+      logSecurityEvent('support.ticket_escalate', {
+        event: 'SUPPORT_TICKET_ESCALATED',
+        ticketId,
+        escalatedBy: req.user!.id,
+        assignedTo: assignee.id,
+      });
+
+      res.json({ success: true, assignedTo: { id: assignee.id, name: assignee.fullName || assignee.username } });
+    } catch (error: any) {
+      logRouteError('Error escalating ticket', error, req);
+      res.status(500).json({ message: 'Failed to escalate ticket' });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT: KNOWLEDGE BASE ARTICLE RATING (canonical support-namespace endpoint)
+  // =====================================================
+
+  // POST /api/support/knowledge-base/:id/rate — canonical support endpoint; delegates to the
+  // shared markArticleHelpful logic and respects feedbackReceived notification preferences.
+  app.post('/api/support/knowledge-base/:id/rate', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid article ID' });
+
+      const { helpful } = req.body;
+      if (typeof helpful !== 'boolean') {
+        return res.status(400).json({ message: "'helpful' must be a boolean" });
+      }
+
+      await storage.markArticleHelpful(id, helpful);
+
+      // Notify agents whose feedbackReceived preference is enabled
+      try {
+        const article = await storage.getKnowledgeBaseArticle(id);
+        const allUsers = await storage.getAllUsers({ limit: 200 });
+        const agents = allUsers.filter(u => ['SUPPORT', 'ADMIN', 'SUPERADMIN'].includes(u.role || ''));
+        await Promise.all(agents.map(async agent => {
+          const prefs = agent.supportNotificationPrefs;
+          if (!prefs || prefs.feedbackReceived !== false) {
+            await storage.createUserNotification({
+              userId: agent.id,
+              senderName: 'KB Rating',
+              senderPhoto: null,
+              type: 'kb_article_rated',
+              details: `KB article "${article?.title || `#${id}`}" received a ${helpful ? '👍 helpful' : '👎 not helpful'} rating.`,
+              icon: helpful ? 'thumbs-up' : 'thumbs-down',
+              deepLink: '/support-dashboard',
+              isRead: false,
+            });
+          }
+        }));
+      } catch (notifyErr) {
+        logger.warn('[KBRating] Failed to notify agents of article rating:', notifyErr);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error rating KB article', error, req);
+      res.status(500).json({ message: 'Failed to rate article' });
+    }
+  });
+
+  // Append a system message when agent escalates or transfers ticket
+  app.post('/api/support/tickets/:id/system-message', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
+    try {
+      const ticketId = parseInt(req.params.id);
+      if (isNaN(ticketId)) return res.status(400).json({ message: 'Invalid ticket ID' });
+      const { message } = req.body;
+      if (!message) return res.status(400).json({ message: 'message is required' });
+
+      const msg = await storage.createSupportChatMessage({
+        ticketId,
+        senderId: req.user!.id,
+        senderRole: 'SYSTEM',
+        message,
+      });
+      res.status(201).json(msg);
+    } catch (error: any) {
+      logRouteError('Error creating system message', error, req);
+      res.status(500).json({ message: 'Failed to create system message' });
     }
   });
 

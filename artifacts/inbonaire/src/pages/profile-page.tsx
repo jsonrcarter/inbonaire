@@ -92,6 +92,9 @@ import {
   Sparkles,
   Share2,
   Check,
+  ThumbsUp,
+  ThumbsDown,
+  BookOpen,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -653,6 +656,117 @@ function GiftCardWallet() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function KnowledgeBaseSection() {
+  const [open, setOpen] = React.useState(false);
+  const [expandedId, setExpandedId] = React.useState<number | null>(null);
+  const [rated, setRated] = React.useState<Record<number, 'helpful' | 'not_helpful'>>(() => {
+    try { return JSON.parse(localStorage.getItem('kb_ratings') || '{}'); } catch { return {}; }
+  });
+
+  const { data: articles = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/knowledge-base/articles'],
+    enabled: open,
+    staleTime: 5 * 60_000,
+  });
+
+  const rateMutation = useMutation({
+    mutationFn: async ({ id, helpful }: { id: number; helpful: boolean }) => {
+      const res = await apiRequest('POST', `/api/support/knowledge-base/${id}/rate`, { helpful });
+      return res.json();
+    },
+    onSuccess: (_, vars) => {
+      const updated: Record<number, 'helpful' | 'not_helpful'> = { ...rated, [vars.id]: vars.helpful ? 'helpful' : 'not_helpful' };
+      setRated(updated);
+      try { localStorage.setItem('kb_ratings', JSON.stringify(updated)); } catch {}
+      queryClient.invalidateQueries({ queryKey: ['/api/knowledge-base/articles'] });
+    },
+  });
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <Button variant="outline" className="w-full justify-between text-left">
+          <span className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4" />
+            Browse Help Articles
+          </span>
+          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-2 space-y-2">
+        {isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : articles.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-3">No help articles available yet.</p>
+        ) : (
+          articles.map((article: any) => (
+            <div key={article.id} className="rounded-lg border overflow-hidden">
+              <button
+                className="w-full text-left p-3 flex items-center justify-between hover:bg-muted/50 transition-colors"
+                onClick={() => setExpandedId(expandedId === article.id ? null : article.id)}
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{article.title}</p>
+                  <p className="text-xs text-muted-foreground">{article.category}</p>
+                </div>
+                {expandedId === article.id ? <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" /> : <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />}
+              </button>
+              {expandedId === article.id && (
+                <div className="px-3 pb-3 border-t bg-muted/20">
+                  <p className="text-sm leading-relaxed pt-3 whitespace-pre-wrap">{article.content}</p>
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                    <span className="text-xs text-muted-foreground">Was this helpful?</span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant={rated[article.id] === 'helpful' ? 'default' : 'outline'}
+                        className="h-7 gap-1 text-xs"
+                        disabled={!!rated[article.id] || rateMutation.isPending}
+                        onClick={() => rateMutation.mutate({ id: article.id, helpful: true })}
+                      >
+                        <ThumbsUp className="h-3 w-3" /> Yes
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={rated[article.id] === 'not_helpful' ? 'destructive' : 'outline'}
+                        className="h-7 gap-1 text-xs"
+                        disabled={!!rated[article.id] || rateMutation.isPending}
+                        onClick={() => rateMutation.mutate({ id: article.id, helpful: false })}
+                      >
+                        <ThumbsDown className="h-3 w-3" /> No
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function AgentAvailabilityBadge() {
+  const { data: agents = [] } = useQuery<any[]>({
+    queryKey: ['/api/support/agent-status'],
+    staleTime: 60_000,
+  });
+  const onlineCount = agents.filter((a: any) => a.agentStatus === 'online').length;
+  const hasOnline = onlineCount > 0;
+  return (
+    <div className={`flex items-center gap-2 text-xs rounded-md px-3 py-2 border ${hasOnline ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300' : 'border-yellow-200 bg-yellow-50 text-yellow-700 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-300'}`}>
+      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${hasOnline ? 'bg-green-500' : 'bg-yellow-500'}`} />
+      {hasOnline
+        ? `${onlineCount} support agent${onlineCount !== 1 ? 's' : ''} online — we'll respond shortly`
+        : 'All agents are currently away — we\'ll respond as soon as possible'}
+    </div>
   );
 }
 
@@ -3834,6 +3948,7 @@ export default function ProfilePage() {
                 <CardDescription>{t('profile.submitOrViewTickets', 'Submit a support ticket or view your existing tickets')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                <KnowledgeBaseSection />
                 <Button
                   variant="outline"
                   className="w-full justify-start text-left"
@@ -3891,6 +4006,7 @@ export default function ProfilePage() {
                   <DialogTitle>{t('profile.submitSupportTicket', 'Submit Support Ticket')}</DialogTitle>
                   <DialogDescription>{t('profile.supportTicketDesc', "Describe your issue and we'll get back to you as soon as possible.")}</DialogDescription>
                 </DialogHeader>
+                <AgentAvailabilityBadge />
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
                     <Label htmlFor="ticket-subject">{t('profile.subject', 'Subject')}</Label>

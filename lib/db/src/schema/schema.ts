@@ -61,6 +61,15 @@ export const users = pgTable("users", {
   profileQrToken: text("profile_qr_token").unique(),
   termsAcceptedAt: timestamp("terms_accepted_at"),
   privacyAcceptedAt: timestamp("privacy_accepted_at"),
+  // Support agent availability
+  agentStatus: text("agent_status").default('online'), // 'online' | 'away' | 'busy'
+  // Support notification preferences (JSONB stored as JSON)
+  supportNotificationPrefs: json("support_notification_prefs").$type<{
+    newTicket: boolean;
+    ticketEscalated: boolean;
+    newMessage: boolean;
+    feedbackReceived: boolean;
+  }>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -2057,6 +2066,9 @@ export const supportTickets = pgTable("support_tickets", {
   category: text("category").default('GENERAL'),
   message: text("message").notNull(),
   status: text("status").default('OPEN').notNull(),
+  priority: text("priority").default('MEDIUM').notNull(), // 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
+  assignedTo: integer("assigned_to").references(() => users.id),
+  lastAgentReplyAt: timestamp("last_agent_reply_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

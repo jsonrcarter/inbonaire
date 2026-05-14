@@ -51,7 +51,17 @@ import {
   XCircle,
   Loader2,
   RotateCcw,
-  ArrowLeftRight
+  ArrowLeftRight,
+  MoreHorizontal,
+  ThumbsUp,
+  ThumbsDown,
+  ShieldAlert,
+  Flag,
+  AlertTriangle,
+  Bell,
+  UserCheck,
+  ArrowRightLeft,
+  ChevronsUp
 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import LoadingFallback from "@/components/loading-fallback";
@@ -651,6 +661,17 @@ export default function SupportDashboardPage() {
 
   const hasAccess = !!user && ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role ?? '');
 
+  // Business action modal state
+  const [businessActionModal, setBusinessActionModal] = useState<{
+    business: SupportBusiness | null;
+    action: 'suspend' | 'warn' | 'flag' | null;
+    note: string;
+  }>({ business: null, action: null, note: '' });
+
+  // Transfer/escalate modal state
+  const [transferModal, setTransferModal] = useState<{ open: boolean; targetUserId: number | null }>({ open: false, targetUserId: null });
+  const [escalateOpen, setEscalateOpen] = useState(false);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedUserSearch(userSearchQuery);
@@ -948,6 +969,102 @@ export default function SupportDashboardPage() {
     }
   });
 
+  // Agent status
+  const { data: myAgentStatus, refetch: refetchAgentStatus } = useQuery<{ agentStatus: string }>({
+    queryKey: ['/api/support/agent-status/me'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/support/agent-status');
+      const agents = await res.json();
+      const mine = agents.find((a: any) => a.id === user?.id);
+      return mine || { agentStatus: 'online' };
+    },
+    enabled: hasAccess,
+  });
+
+  const updateAgentStatusMutation = useMutation({
+    mutationFn: async (status: string) => {
+      return await apiRequest('PATCH', '/api/support/agent-status', { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/agent-status/me'] });
+      toast({ title: "Status updated" });
+    },
+    onError: () => toast({ title: "Failed to update status", variant: "destructive" }),
+  });
+
+  // Staff list for transfer picker
+  const { data: staffList = [] } = useQuery<any[]>({
+    queryKey: ['/api/support/staff'],
+    enabled: hasAccess,
+  });
+
+  // Escalate mutation: single server-side endpoint that finds an Admin and assigns properly
+  const escalateMutation = useMutation({
+    mutationFn: async (ticketId: number) => {
+      const res = await apiRequest('POST', `/api/support/tickets/${ticketId}/escalate`, {});
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || 'Escalation failed');
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      refetchTickets();
+      setEscalateOpen(false);
+      const name = data?.assignedTo?.name ? ` (assigned to ${data.assignedTo.name})` : '';
+      toast({ title: `Ticket escalated to Admin${name}` });
+    },
+    onError: (err: any) => toast({ title: err.message || "Escalation failed", variant: "destructive" }),
+  });
+
+  // Transfer mutation: assign to selected staff member + system message
+  const transferMutation = useMutation({
+    mutationFn: async ({ ticketId, agentId }: { ticketId: number; agentId: number }) => {
+      await apiRequest('POST', `/api/support/tickets/${ticketId}/assign`, { agentId });
+      const agent = staffList.find((s: any) => s.id === agentId);
+      await apiRequest('POST', `/api/support/tickets/${ticketId}/system-message`, {
+        message: `🔄 Ticket transferred to ${agent?.fullName || agent?.username || `agent #${agentId}`}.`,
+      });
+    },
+    onSuccess: () => {
+      refetchTickets();
+      setTransferModal({ open: false, targetUserId: null });
+      toast({ title: "Ticket transferred" });
+    },
+    onError: () => toast({ title: "Transfer failed", variant: "destructive" }),
+  });
+
+  // Business moderation action
+  const businessActionMutation = useMutation({
+    mutationFn: async ({ businessId, action, note }: { businessId: number; action: string; note: string }) => {
+      return await apiRequest('POST', `/api/support/businesses/${businessId}/action`, { action, note });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/businesses'] });
+      setBusinessActionModal({ business: null, action: null, note: '' });
+      toast({ title: "Business action applied" });
+    },
+    onError: () => toast({ title: "Action failed", variant: "destructive" }),
+  });
+
+  // Notification preferences
+  const defaultPrefs = { newTicket: true, ticketEscalated: true, newMessage: true, feedbackReceived: true };
+  const { data: notifPrefs = defaultPrefs } = useQuery<typeof defaultPrefs>({
+    queryKey: ['/api/support/notification-prefs'],
+    enabled: hasAccess,
+  });
+
+  const updateNotifPrefsMutation = useMutation({
+    mutationFn: async (prefs: typeof defaultPrefs) => {
+      return await apiRequest('PATCH', '/api/support/notification-prefs', prefs);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/notification-prefs'] });
+      toast({ title: "Notification preferences saved" });
+    },
+    onError: () => toast({ title: "Failed to save preferences", variant: "destructive" }),
+  });
+
   if (!hasAccess) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -988,9 +1105,37 @@ export default function SupportDashboardPage() {
                 <TicketIcon className="w-5 h-5" />
                 {t('support.title', 'Support Dashboard')}
               </h1>
-              <Button variant="ghost" size="icon" onClick={() => refetchTickets()} data-testid="button-refresh-tickets">
-                <RefreshCw className="w-4 h-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                {/* Agent availability status dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="gap-2 text-xs">
+                      <span className={`w-2 h-2 rounded-full ${
+                        myAgentStatus?.agentStatus === 'online' ? 'bg-green-500' :
+                        myAgentStatus?.agentStatus === 'away' ? 'bg-yellow-500' :
+                        'bg-red-500'
+                      }`} />
+                      {myAgentStatus?.agentStatus === 'online' ? 'Online' :
+                       myAgentStatus?.agentStatus === 'away' ? 'Away' : 'Busy'}
+                      <ChevronDown className="w-3 h-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => updateAgentStatusMutation.mutate('online')}>
+                      <span className="w-2 h-2 rounded-full bg-green-500 mr-2" /> Online
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => updateAgentStatusMutation.mutate('away')}>
+                      <span className="w-2 h-2 rounded-full bg-yellow-500 mr-2" /> Away
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => updateAgentStatusMutation.mutate('busy')}>
+                      <span className="w-2 h-2 rounded-full bg-red-500 mr-2" /> Busy
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button variant="ghost" size="icon" onClick={() => refetchTickets()} data-testid="button-refresh-tickets">
+                  <RefreshCw className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
             
             <div className="relative">
@@ -1082,20 +1227,113 @@ export default function SupportDashboardPage() {
                       <span>Created {format(new Date(selectedTicket.createdAt), 'MMM d, yyyy h:mm a')}</span>
                     </div>
                   </div>
-                  <Select 
-                    value={selectedTicket.status} 
-                    onValueChange={(status) => updateStatusMutation.mutate({ ticketId: selectedTicket.id, status })}
-                  >
-                    <SelectTrigger className="w-40" data-testid="select-ticket-status">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="OPEN">Open</SelectItem>
-                      <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                      <SelectItem value="RESOLVED">Resolved</SelectItem>
-                      <SelectItem value="CLOSED">Closed</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2">
+                    <Select 
+                      value={selectedTicket.status} 
+                      onValueChange={(status) => updateStatusMutation.mutate({ ticketId: selectedTicket.id, status })}
+                    >
+                      <SelectTrigger className="w-40" data-testid="select-ticket-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="OPEN">Open</SelectItem>
+                        <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                        <SelectItem value="RESOLVED">Resolved</SelectItem>
+                        <SelectItem value="CLOSED">Closed</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    {/* Actions dropdown — Escalate & Transfer */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="outline" className="gap-1">
+                          <MoreHorizontal className="w-3.5 h-3.5" />
+                          Actions
+                          <ChevronDown className="w-3 h-3" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="text-orange-600 gap-2"
+                          onClick={() => setEscalateOpen(true)}
+                        >
+                          <ChevronsUp className="w-3.5 h-3.5" />
+                          Escalate to Admin
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="gap-2"
+                          onClick={() => setTransferModal({ open: true, targetUserId: null })}
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                          Transfer to Agent
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    {/* Escalate confirmation dialog (state-controlled) */}
+                    <AlertDialog open={escalateOpen} onOpenChange={setEscalateOpen}>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Escalate ticket to Admin?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will mark the ticket as URGENT and assign it to an Admin. A system message will be posted in the conversation.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            className="bg-orange-600 hover:bg-orange-700"
+                            onClick={() => escalateMutation.mutate(selectedTicket.id)}
+                          >
+                            Escalate
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+
+                    {/* Transfer dialog (state-controlled) */}
+                    <Dialog open={transferModal.open} onOpenChange={(open) => setTransferModal({ open, targetUserId: null })}>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Transfer ticket to agent</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-3 py-2">
+                          <p className="text-sm text-muted-foreground">Select a staff member to take over this ticket:</p>
+                          <div className="space-y-2 max-h-60 overflow-y-auto">
+                            {staffList.filter((s: any) => s.id !== user?.id).map((agent: any) => (
+                              <div
+                                key={agent.id}
+                                onClick={() => setTransferModal(prev => ({ ...prev, targetUserId: agent.id }))}
+                                className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
+                                  transferModal.targetUserId === agent.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                                }`}
+                              >
+                                <span className={`w-2 h-2 rounded-full ${
+                                  agent.agentStatus === 'online' ? 'bg-green-500' :
+                                  agent.agentStatus === 'away' ? 'bg-yellow-500' : 'bg-red-500'
+                                }`} />
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium">{agent.fullName || agent.username}</p>
+                                  <p className="text-xs text-muted-foreground capitalize">{agent.role} · {agent.agentStatus}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <Button
+                            className="w-full"
+                            disabled={!transferModal.targetUserId || transferMutation.isPending}
+                            onClick={() => {
+                              if (transferModal.targetUserId) {
+                                transferMutation.mutate({ ticketId: selectedTicket.id, agentId: transferModal.targetUserId });
+                              }
+                            }}
+                          >
+                            {transferMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Transfer Ticket'}
+                          </Button>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
                 </div>
               </div>
 
@@ -1109,18 +1347,29 @@ export default function SupportDashboardPage() {
                   {messages.map((msg) => (
                     <div
                       key={msg.id}
-                      className={`flex ${msg.senderRole === 'AGENT' ? 'justify-end' : 'justify-start'}`}
+                      className={`flex ${
+                        msg.senderRole === 'SYSTEM' ? 'justify-center' :
+                        msg.senderRole === 'AGENT' ? 'justify-end' : 'justify-start'
+                      }`}
                     >
-                      <div className={`max-w-[70%] rounded-lg p-3 ${
-                        msg.senderRole === 'AGENT' 
-                          ? 'bg-primary text-primary-foreground' 
-                          : 'bg-muted'
-                      }`}>
-                        <p className="text-sm">{msg.message}</p>
-                        <p className="text-xs opacity-70 mt-1">
-                          {format(new Date(msg.createdAt), 'h:mm a')}
-                        </p>
-                      </div>
+                      {msg.senderRole === 'SYSTEM' ? (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/60 rounded-full px-3 py-1 max-w-[90%]">
+                          <AlertTriangle className="w-3 h-3 flex-shrink-0" />
+                          <span>{msg.message}</span>
+                          <span className="opacity-60">· {format(new Date(msg.createdAt), 'h:mm a')}</span>
+                        </div>
+                      ) : (
+                        <div className={`max-w-[70%] rounded-lg p-3 ${
+                          msg.senderRole === 'AGENT' 
+                            ? 'bg-primary text-primary-foreground' 
+                            : 'bg-muted'
+                        }`}>
+                          <p className="text-sm">{msg.message}</p>
+                          <p className="text-xs opacity-70 mt-1">
+                            {format(new Date(msg.createdAt), 'h:mm a')}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1274,6 +1523,40 @@ export default function SupportDashboardPage() {
                         ))}
                       </div>
                     )}
+                  </CardContent>
+                </Card>
+
+                {/* Notification Preferences Card */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Bell className="w-4 h-4" />
+                      Notification Preferences
+                    </CardTitle>
+                    <CardDescription>Choose which events trigger in-app notifications for you</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {([
+                        { key: 'newTicket', label: 'New ticket submitted', desc: 'Alert when a consumer submits a new support ticket' },
+                        { key: 'ticketEscalated', label: 'Ticket escalated', desc: 'Alert when a ticket is escalated to you or by you' },
+                        { key: 'newMessage', label: 'New message on ticket', desc: 'Alert when a consumer or agent replies on a ticket' },
+                        { key: 'feedbackReceived', label: 'KB article feedback', desc: 'Alert when a knowledge base article is rated' },
+                      ] as { key: keyof typeof defaultPrefs; label: string; desc: string }[]).map(({ key, label, desc }) => (
+                        <div key={key} className="flex items-center justify-between py-2">
+                          <div>
+                            <p className="text-sm font-medium">{label}</p>
+                            <p className="text-xs text-muted-foreground">{desc}</p>
+                          </div>
+                          <Switch
+                            checked={notifPrefs[key]}
+                            onCheckedChange={(checked) =>
+                              updateNotifPrefsMutation.mutate({ ...notifPrefs, [key]: checked })
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -1973,15 +2256,46 @@ export default function SupportDashboardPage() {
                   <>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {businesses.map((biz) => (
-                      <Card key={biz.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setSelectedBusiness(biz)}>
+                      <Card key={biz.id} className="hover:shadow-md transition-shadow">
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between">
-                            <CardTitle className="text-lg">{biz.name}</CardTitle>
-                            <Badge variant="outline">{biz.status || 'active'}</Badge>
+                            <CardTitle className="text-lg cursor-pointer" onClick={() => setSelectedBusiness(biz)}>{biz.name}</CardTitle>
+                            <div className="flex items-center gap-1">
+                              <Badge variant="outline">{biz.status || 'active'}</Badge>
+                              {/* Business moderation menu */}
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => e.stopPropagation()}>
+                                    <MoreHorizontal className="w-3.5 h-3.5" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem
+                                    onClick={() => setBusinessActionModal({ business: biz as any, action: 'warn', note: '' })}
+                                  >
+                                    <AlertTriangle className="w-3.5 h-3.5 mr-2 text-yellow-600" />
+                                    Send Warning
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => setBusinessActionModal({ business: biz as any, action: 'flag', note: '' })}
+                                  >
+                                    <Flag className="w-3.5 h-3.5 mr-2 text-orange-600" />
+                                    Flag for Review
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-red-600"
+                                    onClick={() => setBusinessActionModal({ business: biz as any, action: 'suspend', note: '' })}
+                                  >
+                                    <ShieldAlert className="w-3.5 h-3.5 mr-2" />
+                                    Suspend Business
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </div>
                           <Badge variant="secondary" className="w-fit">{biz.type}</Badge>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="cursor-pointer" onClick={() => setSelectedBusiness(biz)}>
                           <div className="space-y-2">
                             {biz.address && (
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -2009,6 +2323,54 @@ export default function SupportDashboardPage() {
                       </Card>
                     ))}
                   </div>
+
+                  {/* Business action confirmation dialog */}
+                  <Dialog open={!!businessActionModal.action} onOpenChange={(open) => { if (!open) setBusinessActionModal({ business: null, action: null, note: '' }); }}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>
+                          {businessActionModal.action === 'suspend' && '🚫 Suspend Business'}
+                          {businessActionModal.action === 'flag' && '🚩 Flag Business for Review'}
+                          {businessActionModal.action === 'warn' && '⚠️ Send Warning to Business'}
+                        </DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-3 py-2">
+                        <p className="text-sm text-muted-foreground">
+                          {businessActionModal.action === 'suspend'
+                            ? `Suspend "${businessActionModal.business?.name}"? This will prevent them from receiving orders.`
+                            : businessActionModal.action === 'flag'
+                            ? `Flag "${businessActionModal.business?.name}" for admin review.`
+                            : `Send a policy warning to "${businessActionModal.business?.name}".`}
+                        </p>
+                        <Textarea
+                          placeholder="Add a note or reason (optional)..."
+                          value={businessActionModal.note}
+                          onChange={(e) => setBusinessActionModal(prev => ({ ...prev, note: e.target.value }))}
+                          className="min-h-[80px]"
+                        />
+                        <div className="flex gap-2 justify-end">
+                          <Button variant="outline" onClick={() => setBusinessActionModal({ business: null, action: null, note: '' })}>
+                            Cancel
+                          </Button>
+                          <Button
+                            variant={businessActionModal.action === 'suspend' ? 'destructive' : 'default'}
+                            disabled={businessActionMutation.isPending}
+                            onClick={() => {
+                              if (businessActionModal.business && businessActionModal.action) {
+                                businessActionMutation.mutate({
+                                  businessId: businessActionModal.business.id,
+                                  action: businessActionModal.action,
+                                  note: businessActionModal.note,
+                                });
+                              }
+                            }}
+                          >
+                            {businessActionMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm'}
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
                   <Dialog open={!!selectedBusiness} onOpenChange={(open) => { if (!open) setSelectedBusiness(null); }}>
                     <DialogContent className="max-w-md">
                       <DialogHeader>
@@ -2217,7 +2579,10 @@ export default function SupportDashboardPage() {
                           <div className="flex items-center justify-between mt-4">
                             <div className="flex items-center gap-4 text-xs text-muted-foreground">
                               <span>{article.viewCount} views</span>
-                              <span>{article.helpfulCount} helpful</span>
+                              <span className="flex items-center gap-1">
+                                <ThumbsUp className="w-3 h-3 text-green-600" />
+                                {article.helpfulCount} helpful
+                              </span>
                             </div>
                             <div className="flex items-center gap-1">
                               <Button
