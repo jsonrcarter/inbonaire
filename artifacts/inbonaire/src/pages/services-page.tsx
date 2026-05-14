@@ -525,6 +525,18 @@ export default function ServicesPage() {
           rentalCategories.includes(service.subCategory) ||
           service.categories?.some((cat: string) => rentalCategories.includes(cat));
         if (!isRental) return false;
+
+        if (budgetFilterActive) {
+          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
+          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
+          if (min !== null && Number.isFinite(min)) {
+            if (min > budgetLimit) return false;
+          } else if (max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else {
+            return false;
+          }
+        }
       }
       
       return true;
@@ -896,15 +908,22 @@ export default function ServicesPage() {
                                   color: '#00A822'
                                 }}
                               >
-                                {service.priceRangeMin !== null && service.priceRangeMax !== null
-                                  ? (service.priceRangeMin === service.priceRangeMax 
-                                      ? `$${service.priceRangeMin}` 
-                                      : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
-                                  : service.priceRange === 'LOW' ? '$5 - $15'
-                                  : service.priceRange === 'MEDIUM' ? '$15 - $35'
-                                  : service.priceRange === 'HIGH' ? '$35 - $75'
-                                  : null
-                                }
+                                {(() => {
+                                  const min = service.priceRangeMin;
+                                  const max = service.priceRangeMax;
+                                  if (min !== null && max !== null) {
+                                    if (min === max) return `$${min}`;
+                                    const exceedsBudget = budgetFilterActive && Number(max) > budgetLimit;
+                                    return exceedsBudget
+                                      ? `from $${min} – $${max}`
+                                      : `$${min} – $${max}`;
+                                  }
+                                  if (min !== null) return `from $${min}`;
+                                  return service.priceRange === 'LOW' ? '$5 – $15'
+                                    : service.priceRange === 'MEDIUM' ? '$15 – $35'
+                                    : service.priceRange === 'HIGH' ? '$35 – $75'
+                                    : null;
+                                })()}
                               </div>
                             </div>
                           )}
@@ -1315,15 +1334,22 @@ export default function ServicesPage() {
                                 className="inline-block font-bold text-sm"
                                 style={{ color: '#00A822' }}
                               >
-                                {service.priceRangeMin !== null && service.priceRangeMax !== null
-                                  ? (service.priceRangeMin === service.priceRangeMax 
-                                      ? `$${service.priceRangeMin}` 
-                                      : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
-                                  : service.priceRange === 'LOW' ? '$5 - $15'
-                                  : service.priceRange === 'MEDIUM' ? '$15 - $35'
-                                  : service.priceRange === 'HIGH' ? '$35 - $75'
-                                  : null
-                                }
+                                {(() => {
+                                  const min = service.priceRangeMin;
+                                  const max = service.priceRangeMax;
+                                  if (min !== null && max !== null) {
+                                    if (min === max) return `$${min}`;
+                                    const exceedsBudget = budgetFilterActive && Number(max) > budgetLimit;
+                                    return exceedsBudget
+                                      ? `from $${min} – $${max}`
+                                      : `$${min} – $${max}`;
+                                  }
+                                  if (min !== null) return `from $${min}`;
+                                  return service.priceRange === 'LOW' ? '$5 – $15'
+                                    : service.priceRange === 'MEDIUM' ? '$15 – $35'
+                                    : service.priceRange === 'HIGH' ? '$35 – $75'
+                                    : null;
+                                })()}
                               </div>
                             </div>
                           )}
