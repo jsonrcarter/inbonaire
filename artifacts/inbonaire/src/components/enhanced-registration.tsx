@@ -1042,17 +1042,14 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button 
-                            variant="link" 
-                            className="p-0 h-auto text-primary underline"
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setTermsDialogOpen(true);
-                            }}
+                          <a
+                            href="/terms"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary underline font-medium"
                           >
                             Terms and Conditions
-                          </Button>
+                          </a>
                         </FormLabel>
                         <FormMessage />
                       </div>
@@ -1074,9 +1071,14 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button variant="link" className="p-0 h-auto text-primary underline" type="button" onClick={(e) => { e.preventDefault(); setPrivacyDialogOpen(true); }}>
+                          <a
+                            href="/privacy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary underline font-medium"
+                          >
                             Privacy Policy
-                          </Button>
+                          </a>
                         </FormLabel>
                         <FormMessage />
                       </div>

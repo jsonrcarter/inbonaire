@@ -4942,5 +4942,16 @@
     "totalPaid": "支付总额",
     "noItemsYet": "尚无商品",
     "discount": "折扣"
+  },
+  "legal": {
+    "termsOfService": "服务条款",
+    "privacyPolicy": "隐私政策",
+    "cookieNotice": "Cookie 声明",
+    "footerTitle": "法律",
+    "agreeToTermsPrefix": "我同意",
+    "and": "和",
+    "agreeMustAccept": "您必须接受服务条款和隐私政策才能继续。",
+    "checkoutAcknowledge": "下单即表示我已阅读并同意服务条款和隐私政策。",
+    "checkoutRequired": "请确认条款后再下单。"
   }
 }

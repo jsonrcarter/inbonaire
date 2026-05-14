@@ -4942,5 +4942,16 @@
     "totalPaid": "Total Pagado",
     "noItemsYet": "Aún no hay artículos",
     "discount": "Descuento"
+  },
+  "legal": {
+    "termsOfService": "Términos de Servicio",
+    "privacyPolicy": "Política de Privacidad",
+    "cookieNotice": "Aviso de Cookies",
+    "footerTitle": "Legal",
+    "agreeToTermsPrefix": "Acepto los",
+    "and": "y la",
+    "agreeMustAccept": "Debes aceptar los Términos de Servicio y la Política de Privacidad para continuar.",
+    "checkoutAcknowledge": "Al realizar este pedido confirmo que he leído y acepto los Términos de Servicio y la Política de Privacidad.",
+    "checkoutRequired": "Por favor, confirma los términos para realizar tu pedido."
   }
 }

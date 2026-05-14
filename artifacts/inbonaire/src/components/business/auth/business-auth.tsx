@@ -5,9 +5,10 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { useLocation } from 'wouter';
+import { useLocation, Link } from 'wouter';
 
 export function BusinessAuthForm() {
   const { t } = useLanguage();
@@ -22,6 +23,7 @@ export function BusinessAuthForm() {
   // Sign-up only state
   const [name, setName] = React.useState('');
   const [username, setUsername] = React.useState('');
+  const [termsAccepted, setTermsAccepted] = React.useState(false);
 
   // Sign in using the standard backend login — same as every other account.
   // This ensures the password stored in the DB matches what the user types,
@@ -93,6 +95,15 @@ export function BusinessAuthForm() {
       toast({
         title: t('error'),
         description: t('business.auth.allFieldsRequired'),
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!termsAccepted) {
+      toast({
+        title: t('error'),
+        description: t('legal.agreeMustAccept', 'You must accept the Terms of Service and Privacy Policy to continue.'),
         variant: "destructive"
       });
       return;
@@ -257,6 +268,25 @@ export function BusinessAuthForm() {
                   required
                 />
                 <p className="text-xs text-muted-foreground">At least 8 characters. This is the password you will use to log in and access your settings.</p>
+              </div>
+
+              <div className="flex items-start gap-3 pt-1">
+                <Checkbox
+                  id="terms-business"
+                  checked={termsAccepted}
+                  onCheckedChange={(checked) => setTermsAccepted(checked === true)}
+                  className="mt-0.5"
+                />
+                <label htmlFor="terms-business" className="text-sm text-muted-foreground leading-snug cursor-pointer">
+                  {t('legal.agreeToTermsPrefix', 'I agree to the')}{' '}
+                  <Link href="/terms" className="text-primary underline font-medium" target="_blank">
+                    {t('legal.termsOfService', 'Terms of Service')}
+                  </Link>
+                  {' '}{t('legal.and', 'and')}{' '}
+                  <Link href="/privacy" className="text-primary underline font-medium" target="_blank">
+                    {t('legal.privacyPolicy', 'Privacy Policy')}
+                  </Link>
+                </label>
               </div>
             </CardContent>
             <CardFooter className="flex-col space-y-2">

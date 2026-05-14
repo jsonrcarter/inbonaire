@@ -61,6 +61,13 @@ export function CookieConsentBanner() {
             >
               Privacy Policy
             </Link>
+            {" · "}
+            <Link
+              href="/cookies"
+              style={{ color: "#C9943A", fontWeight: 600, textDecoration: "underline" }}
+            >
+              Cookie Notice
+            </Link>
           </p>
         </div>
       </div>

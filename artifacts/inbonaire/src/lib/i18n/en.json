@@ -4942,5 +4942,16 @@
     "totalPaid": "Total Paid",
     "noItemsYet": "No items yet",
     "discount": "Discount"
+  },
+  "legal": {
+    "termsOfService": "Terms of Service",
+    "privacyPolicy": "Privacy Policy",
+    "cookieNotice": "Cookie Notice",
+    "footerTitle": "Legal",
+    "agreeToTermsPrefix": "I agree to the",
+    "and": "and",
+    "agreeMustAccept": "You must accept the Terms of Service and Privacy Policy to continue.",
+    "checkoutAcknowledge": "By placing this order I confirm I have read and agree to the Terms of Service and Privacy Policy.",
+    "checkoutRequired": "Please acknowledge the terms to place your order."
   }
 }

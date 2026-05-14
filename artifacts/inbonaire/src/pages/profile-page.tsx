@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -4237,6 +4237,32 @@ export default function ProfilePage() {
                   <Trash2 className="mr-2 h-4 w-4" />
                   {t('settings.deleteAccount', 'Delete Account')}
                 </Button>
+              </CardContent>
+            </Card>
+
+            {/* Legal Links */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ExternalLink className="h-4 w-4" />
+                  {t('legal.footerTitle', 'Legal')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Link href="/terms" className="flex items-center justify-between w-full py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span>{t('legal.termsOfService', 'Terms of Service')}</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-50" />
+                </Link>
+                <Separator />
+                <Link href="/privacy" className="flex items-center justify-between w-full py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span>{t('legal.privacyPolicy', 'Privacy Policy')}</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-50" />
+                </Link>
+                <Separator />
+                <Link href="/cookies" className="flex items-center justify-between w-full py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span>{t('legal.cookieNotice', 'Cookie Notice')}</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-50" />
+                </Link>
               </CardContent>
             </Card>
           </TabsContent>

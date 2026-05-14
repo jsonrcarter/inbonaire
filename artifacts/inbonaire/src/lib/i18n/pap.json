@@ -4943,5 +4943,16 @@
     "totalPaid": "Total Pagá",
     "noItemsYet": "Ainda no tin artíkulo",
     "discount": "Deskuento"
+  },
+  "legal": {
+    "termsOfService": "Kondishonnan di Servisio",
+    "privacyPolicy": "Polítika di Privashidad",
+    "cookieNotice": "Notisia di Cookie",
+    "footerTitle": "Legal",
+    "agreeToTermsPrefix": "Mi ta akordá ku e",
+    "and": "i e",
+    "agreeMustAccept": "Mester akordá ku e Kondishonnan di Servisio i Polítika di Privashidad pa kontinuá.",
+    "checkoutAcknowledge": "Pa pone e òrdu aki mi konfirmá ku mi a lesa i mi ta akordá ku e Kondishonnan di Servisio i Polítika di Privashidad.",
+    "checkoutRequired": "Por fabor konfirmá e kondishonnan pa pone bo òrdu."
   }
 }

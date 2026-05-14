@@ -456,6 +456,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Duplicate check-email route removed (already defined in auth.ts)
 
+  // Record the authenticated user's acceptance of Terms of Service and Privacy Policy.
+  // The accepted version is always the server-side constant — client input is ignored
+  // to prevent arbitrary version strings from being written.
+  const CURRENT_LEGAL_VERSION = "2025-01";
+  app.post("/api/users/me/accept-terms", authMiddleware, async (req, res) => {
+    try {
+      const now = new Date();
+      const updated = await storage.updateUser(req.user!.id, {
+        termsAcceptedAt: now,
+        termsVersionAccepted: CURRENT_LEGAL_VERSION,
+        privacyAcceptedAt: now,
+      });
+      res.json({ ok: true, termsAcceptedAt: updated.termsAcceptedAt, privacyAcceptedAt: updated.privacyAcceptedAt, termsVersionAccepted: updated.termsVersionAccepted });
+    } catch (error) {
+      logRouteError('Error recording terms acceptance', error, req);
+      res.status(500).json({ error: 'Failed to record terms acceptance' });
+    }
+  });
+
   app.post("/api/pool-shares/sync", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {

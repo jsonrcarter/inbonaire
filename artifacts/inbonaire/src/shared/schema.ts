@@ -61,6 +61,7 @@ export const users = pgTable("users", {
   profileQrToken: text("profile_qr_token").unique(),
   termsAcceptedAt: timestamp("terms_accepted_at"),
   privacyAcceptedAt: timestamp("privacy_accepted_at"),
+  termsVersionAccepted: text("terms_version_accepted"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -86,6 +87,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   shareConfirmedEvents: true,
   termsAcceptedAt: true,
   privacyAcceptedAt: true,
+  termsVersionAccepted: true,
 });
 
 // Type for user profile visibility

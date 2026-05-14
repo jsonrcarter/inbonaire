@@ -61,6 +61,7 @@ export const users = pgTable("users", {
   profileQrToken: text("profile_qr_token").unique(),
   termsAcceptedAt: timestamp("terms_accepted_at"),
   privacyAcceptedAt: timestamp("privacy_accepted_at"),
+  termsVersionAccepted: text("terms_version_accepted"),
   // Support agent availability
   agentStatus: text("agent_status").default('online'), // 'online' | 'away' | 'busy'
   // Support notification preferences (JSONB stored as JSON)
@@ -95,6 +96,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   shareConfirmedEvents: true,
   termsAcceptedAt: true,
   privacyAcceptedAt: true,
+  termsVersionAccepted: true,
 });
 
 // Type for user profile visibility

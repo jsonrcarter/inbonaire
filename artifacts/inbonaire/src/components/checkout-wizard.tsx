@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
+import { CURRENT_TERMS_VERSION } from '@/lib/terms-and-conditions';
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 
 function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE'): number {
@@ -163,6 +164,8 @@ export function CheckoutWizard({
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderData, setOrderData] = useState<any>(null);
   const [transactionId, setTransactionId] = useState<string | null>(null);
+  const termsCurrentVersionAccepted = !!user?.termsAcceptedAt && user?.termsVersionAccepted === CURRENT_TERMS_VERSION;
+  const [termsAcknowledged, setTermsAcknowledged] = useState(() => termsCurrentVersionAccepted);
   
   const [tipPercentage, setTipPercentage] = useState<number | null>(null);
   const [customTip, setCustomTip] = useState('');
@@ -1053,6 +1056,19 @@ export function CheckoutWizard({
       setTransactionId(transactionId);
       setOrderPlaced(true);
       setCurrentTab('receipt');
+
+      if (termsAcknowledged && !termsCurrentVersionAccepted) {
+        fetch('/api/users/me/accept-terms', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: CURRENT_TERMS_VERSION }),
+        }).then(() => {
+          queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+        }).catch((err: unknown) => {
+          console.error('[checkout] Failed to persist legal acceptance:', err);
+        });
+      }
     } catch (error: any) {
       console.error('Order placement error:', error);
       const friendlyMsg = getUserFriendlyErrorMessage(error);
@@ -3278,23 +3294,47 @@ export function CheckoutWizard({
             )}
             
             {currentTab === 'payment' && (
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={handleBack} data-testid="btn-back-payment">
-                  <ArrowLeft className="h-4 w-4 mr-2" /> {t('common.back', 'Back')}
-                </Button>
-                <Button className="flex-1" onClick={handlePlaceOrder} 
-                  disabled={!canProceedFromPayment || isProcessing}
-                  data-testid="btn-place-order">
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('checkout.processing', 'Processing...')}
-                    </>
-                  ) : (
-                    <>
-                      <Check className="h-4 w-4 mr-2" /> {t('checkout.placeOrder', 'Place Order')} - {formatCurrency(total)}
-                    </>
-                  )}
-                </Button>
+              <div className="flex flex-col gap-2">
+                {!termsCurrentVersionAccepted && (
+                  <div className="flex items-start gap-3 px-1 pb-1">
+                    <input
+                      type="checkbox"
+                      id="checkout-terms"
+                      checked={termsAcknowledged}
+                      onChange={(e) => setTermsAcknowledged(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                    />
+                    <label htmlFor="checkout-terms" className="text-xs text-muted-foreground leading-snug cursor-pointer">
+                      {t('legal.checkoutAcknowledge', 'By placing this order I confirm I have read and agree to the')}{' '}
+                      <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        {t('legal.termsOfService', 'Terms of Service')}
+                      </a>
+                      {' '}{t('legal.and', 'and')}{' '}
+                      <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        {t('legal.privacyPolicy', 'Privacy Policy')}
+                      </a>
+                      .
+                    </label>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={handleBack} data-testid="btn-back-payment">
+                    <ArrowLeft className="h-4 w-4 mr-2" /> {t('common.back', 'Back')}
+                  </Button>
+                  <Button className="flex-1" onClick={handlePlaceOrder} 
+                    disabled={!canProceedFromPayment || isProcessing || (!termsCurrentVersionAccepted && !termsAcknowledged)}
+                    data-testid="btn-place-order">
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('checkout.processing', 'Processing...')}
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4 mr-2" /> {t('checkout.placeOrder', 'Place Order')} - {formatCurrency(total)}
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
             

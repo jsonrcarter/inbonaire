@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
+import { LegalFooterLinks } from '@/components/legal-footer-links';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
 import { PwaInstallBanner } from '@/components/pwa-install-banner';
@@ -114,6 +115,7 @@ const CustomerDisplayPage = lazy(() => import('@/pages/customer-display-page'));
 const TradingPage = lazy(() => import('@/pages/trading-page'));
 const TermsPage = lazy(() => import('@/pages/terms-page'));
 const PrivacyPage = lazy(() => import('@/pages/privacy-page'));
+const CookiesPage = lazy(() => import('@/pages/cookies-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -240,6 +242,7 @@ export default function App() {
                               <Route path="/trading" component={TradingPage} />
                               <Route path="/terms" component={TermsPage} />
                               <Route path="/privacy" component={PrivacyPage} />
+                              <Route path="/cookies" component={CookiesPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />
                               <ProtectedRoute path="/inwallet" component={WalletRedirect} />
@@ -256,6 +259,7 @@ export default function App() {
                             </Switch>
                             </Suspense>
                             <BottomNavigation />
+                            <LegalFooterLinks />
                             <TeamsWrapper />
                             <OrderNotificationBanner />
                             <PoolFloatingButton />
