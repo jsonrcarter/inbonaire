@@ -170,6 +170,8 @@ function EventCard({
             <img
               src={event.imageUrl}
               alt={event.title}
+              loading="lazy"
+              decoding="async"
               className="relative w-full object-cover aspect-square"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
             />
@@ -427,6 +429,8 @@ function ChallengeCard({
           <img
             src={challenge.imageUrl}
             alt={challenge.title}
+            loading="lazy"
+            decoding="async"
             className="w-full object-cover aspect-square"
           />
           {/* Right fade overlay on image */}
@@ -1869,6 +1873,8 @@ export default function EventsPage() {
                               <img 
                                 src={listing.imageUrl} 
                                 alt={listing.title}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             ) : (

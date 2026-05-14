@@ -95,6 +95,8 @@ export function BundleDealCard({
           <img 
             src={bundle.image} 
             alt={bundle.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-40 object-cover"
           />
         ) : (
@@ -166,6 +168,8 @@ export function BundleDealCard({
                     <img 
                       src={item.image} 
                       alt={item.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-8 h-8 rounded object-cover"
                     />
                   ) : (

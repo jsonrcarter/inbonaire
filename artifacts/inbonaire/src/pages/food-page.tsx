@@ -658,6 +658,8 @@ export default function FoodPage() {
                             <img
                               src={item.imageUrl}
                               alt={item.name}
+                              loading="lazy"
+                              decoding="async"
                               className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
                             />
                           )}
@@ -850,6 +852,8 @@ export default function FoodPage() {
                         <img
                           src={item.imageUrl}
                           alt={item.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-20 h-20 object-cover rounded-lg"
                           onError={(e) => {
                             (e.target as HTMLImageElement).style.display = 'none';
@@ -1038,6 +1042,8 @@ export default function FoodPage() {
                 <img
                   src={selectedMenuItem.imageUrl}
                   alt={selectedMenuItem.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-48 object-cover rounded-lg"
                 />
               )}

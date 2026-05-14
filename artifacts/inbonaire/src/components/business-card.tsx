@@ -108,6 +108,8 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 <img
                   src={business.imageUrl}
                   alt={business.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -221,6 +223,8 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           <img
             src={business.imageUrl}
             alt={business.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
             onError={(e) => {
               e.currentTarget.style.display = 'none';

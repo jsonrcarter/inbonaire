@@ -197,6 +197,8 @@ export default function SearchPage() {
           <img
             src={item.imageUrl}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-32 object-cover rounded-t-lg"
           />
         </div>
@@ -235,6 +237,8 @@ export default function SearchPage() {
           <img
             src={item.imageUrl}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-32 object-cover rounded-t-lg"
           />
         </div>
@@ -276,6 +280,8 @@ export default function SearchPage() {
           <img
             src={item.photos[0]}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-32 object-cover rounded-t-lg"
           />
         </div>
@@ -320,6 +326,8 @@ export default function SearchPage() {
           <img
             src={item.thumbnail}
             alt={item.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-32 object-cover rounded-t-lg"
           />
         </div>
@@ -354,6 +362,8 @@ export default function SearchPage() {
           <img
             src={event.imageUrl}
             alt={event.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-40 object-cover rounded-t-lg"
           />
           {event.category && (
