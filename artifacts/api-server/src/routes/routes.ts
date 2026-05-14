@@ -30329,39 +30329,72 @@ The image must be print-ready and commercially polished. Do not include any spel
         testEvents: 0,
       };
 
-      // --- Test event cleanup (event id 5128) ---
-      await db.delete(eventAttendees).where(sql`event_id = 5128`);
-      await db.delete(eventPhotos).where(sql`event_id = 5128`);
-      const eventRes = await db.delete(events).where(sql`id = 5128`).returning();
-      deleted.testEvents = eventRes.length;
+      // Resolve test records by stable identifiers (email / name / title) — never hardcoded IDs
+      const TEST_USER_EMAILS = ['testuser@kjnjkn.com', 'testsgop@mail.com'];
+      const TEST_BUSINESS_NAMES = ['Test S', 'Testfood'];
+      const TEST_EVENT_TITLE = 'Test event by inb';
 
-      // --- Test business cleanup (ids 14497, 14498) ---
-      // Remove child records that may cause FK constraint violations before deleting businesses
-      const orderRes = await db.delete(newOrders).where(sql`business_id IN (14497, 14498)`).returning();
-      deleted.testOrders = orderRes.length;
-      await db.delete(menuItems).where(sql`business_id IN (14497, 14498)`);
-      await db.delete(menuCategories).where(sql`business_id IN (14497, 14498)`);
-      await db.delete(productsTable).where(sql`business_id IN (14497, 14498)`);
-      await db.delete(inventoryItems).where(sql`business_id IN (14497, 14498)`);
-      await db.delete(reviews).where(sql`business_id IN (14497, 14498)`);
-      await db.delete(businessLocations).where(sql`business_id IN (14497, 14498)`);
-      const bizRes = await db.delete(businesses).where(sql`id IN (14497, 14498)`).returning();
-      deleted.testBusinesses = bizRes.length;
+      const testUserRows = await db.select({ id: users.id })
+        .from(users)
+        .where(inArray(users.email, TEST_USER_EMAILS));
+      const testUserIds = testUserRows.map(r => r.id);
 
-      // --- Test user cleanup (ids 104, 105) ---
-      await db.delete(supportTickets).where(sql`user_id IN (104, 105)`);
-      await db.delete(userFeedback).where(sql`user_id IN (104, 105)`);
-      await db.delete(eventAttendees).where(sql`user_id IN (104, 105)`);
-      await db.delete(knowledgeBaseArticles).where(sql`author_id IN (104, 105)`);
-      await db.delete(walletTransactions).where(sql`user_id IN (104, 105)`);
-      await db.delete(friendships).where(sql`user_id IN (104, 105) OR friend_id IN (104, 105)`);
-      const userRes = await db.delete(users).where(sql`id IN (104, 105)`).returning();
-      deleted.testUsers = userRes.length;
+      const testBizRows = await db.select({ id: businesses.id })
+        .from(businesses)
+        .where(inArray(businesses.name, TEST_BUSINESS_NAMES));
+      const testBizIds = testBizRows.map(r => r.id);
+
+      const testEventRows = await db.select({ id: events.id })
+        .from(events)
+        .where(eq(events.title, TEST_EVENT_TITLE));
+      const testEventIds = testEventRows.map(r => r.id);
+
+      // --- Test event cleanup ---
+      if (testEventIds.length > 0) {
+        await db.delete(eventAttendees).where(inArray(eventAttendees.eventId, testEventIds));
+        await db.delete(eventPhotos).where(inArray(eventPhotos.eventId, testEventIds));
+        const eventRes = await db.delete(events).where(inArray(events.id, testEventIds)).returning();
+        deleted.testEvents = eventRes.length;
+      }
+
+      // --- Test business cleanup ---
+      // Remove child records first to avoid FK constraint violations
+      if (testBizIds.length > 0) {
+        const orderRes = await db.delete(newOrders).where(inArray(newOrders.businessId, testBizIds)).returning();
+        deleted.testOrders = orderRes.length;
+        await db.delete(menuItems).where(inArray(menuItems.businessId, testBizIds));
+        await db.delete(menuCategories).where(inArray(menuCategories.businessId, testBizIds));
+        await db.delete(productsTable).where(inArray(productsTable.businessId, testBizIds));
+        await db.delete(inventoryItems).where(inArray(inventoryItems.businessId, testBizIds));
+        await db.delete(reviews).where(inArray(reviews.businessId, testBizIds));
+        await db.delete(businessLocations).where(inArray(businessLocations.businessId, testBizIds));
+        const bizRes = await db.delete(businesses).where(inArray(businesses.id, testBizIds)).returning();
+        deleted.testBusinesses = bizRes.length;
+      }
+
+      // --- Test user cleanup ---
+      if (testUserIds.length > 0) {
+        await db.delete(supportTickets).where(inArray(supportTickets.userId, testUserIds));
+        await db.delete(userFeedback).where(inArray(userFeedback.userId, testUserIds));
+        await db.delete(eventAttendees).where(inArray(eventAttendees.userId, testUserIds));
+        await db.delete(knowledgeBaseArticles).where(inArray(knowledgeBaseArticles.authorId, testUserIds));
+        await db.delete(walletTransactions).where(inArray(walletTransactions.userId, testUserIds));
+        await db.delete(friendships).where(
+          or(inArray(friendships.userId, testUserIds), inArray(friendships.friendId, testUserIds))
+        );
+        const userRes = await db.delete(users).where(inArray(users.id, testUserIds)).returning();
+        deleted.testUsers = userRes.length;
+      }
 
       res.json({
         success: true,
         message: 'Mock data cleanup complete',
         deleted,
+        resolved: {
+          userIds: testUserIds,
+          businessIds: testBizIds,
+          eventIds: testEventIds,
+        },
         summary: `Removed ${deleted.testUsers} test users, ${deleted.testBusinesses} test businesses, ${deleted.testOrders} related orders, ${deleted.testEvents} test events.`
       });
     } catch (error) {
