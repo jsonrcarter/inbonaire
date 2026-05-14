@@ -2617,7 +2617,7 @@ function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
                       <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">No driver assigned</p>
                     )}
                   </div>
-                  {!delivery.driverUserId && availableDrivers.length > 0 && (
+                  {availableDrivers.length > 0 && (
                     <div className="shrink-0">
                       {isAssigning ? (
                         <div className="flex items-center gap-2">
@@ -2639,7 +2639,7 @@ function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
                             disabled={!selectedDriverId || assignDriver.isPending}
                             onClick={() => assignDriver.mutate({ orderId: delivery.orderId, driverUserId: Number(selectedDriverId) })}
                           >
-                            {assignDriver.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Assign'}
+                            {assignDriver.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : (delivery.driverUserId ? 'Reassign' : 'Assign')}
                           </Button>
                           <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSelectedOrderId(null)}>
                             Cancel
@@ -2653,7 +2653,7 @@ function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
                           onClick={() => setSelectedOrderId(delivery.orderId)}
                         >
                           <Truck className="h-3 w-3" />
-                          Assign Driver
+                          {delivery.driverUserId ? 'Reassign Driver' : 'Assign Driver'}
                         </Button>
                       )}
                     </div>

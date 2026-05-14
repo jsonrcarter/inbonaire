@@ -7,7 +7,7 @@ import { Redirect } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Truck, MapPin, Package, CheckCircle, Navigation, Phone, RefreshCw, ClipboardList } from "lucide-react";
+import { Loader2, Truck, MapPin, Package, CheckCircle, Navigation, Phone, RefreshCw, ClipboardList, User } from "lucide-react";
 
 interface DeliveryOrder {
   id: number;
@@ -22,6 +22,7 @@ interface DeliveryOrder {
     fullAddress?: string;
   };
   customerPhone?: string;
+  customerName?: string;
   deliveryNotes?: string;
   driverAssignedAt?: string;
   order?: {
@@ -126,6 +127,14 @@ function DeliveryCard({ delivery, onStatusUpdate }: { delivery: DeliveryOrder; o
                 Navigate
               </Button>
             </a>
+          </div>
+        )}
+
+        {delivery.customerName && (
+          <div className="flex items-center gap-2">
+            <User className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm">{delivery.customerName}</span>
+            <span className="text-xs text-muted-foreground">Customer</span>
           </div>
         )}
 

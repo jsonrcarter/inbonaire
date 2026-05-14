@@ -4944,6 +4944,7 @@ function DriversManagementTab() {
   const [search, setSearch] = useState('');
   const [addEmail, setAddEmail] = useState('');
   const [addNotes, setAddNotes] = useState('');
+  const [addBusinessId, setAddBusinessId] = useState<string>('');
   const [showAddForm, setShowAddForm] = useState(false);
 
   const { data: drivers = [], isLoading, refetch } = useQuery<any[]>({
@@ -4955,15 +4956,21 @@ function DriversManagementTab() {
     },
   });
 
+  const { data: businesses = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses'],
+    select: (data: any) => Array.isArray(data) ? data : (data?.businesses ?? []),
+  });
+
   const addDriver = useMutation({
-    mutationFn: async ({ email, notes }: { email: string; notes: string }) => {
-      const res = await apiRequest('POST', '/api/admin/drivers', { email, notes });
+    mutationFn: async ({ email, notes, assignedBusinessId }: { email: string; notes: string; assignedBusinessId?: number | null }) => {
+      const res = await apiRequest('POST', '/api/admin/drivers', { email, notes, assignedBusinessId });
       return res.json();
     },
     onSuccess: () => {
       toast({ title: 'Driver added', description: `${addEmail} is now a registered driver.` });
       setAddEmail('');
       setAddNotes('');
+      setAddBusinessId('');
       setShowAddForm(false);
       refetch();
     },
@@ -5028,6 +5035,25 @@ function DriversManagementTab() {
               />
             </div>
             <div>
+              <Label htmlFor="driver-business">Assigned Business (optional)</Label>
+              <select
+                id="driver-business"
+                className="w-full text-sm border rounded-md px-3 py-2 bg-background mt-1"
+                value={addBusinessId}
+                onChange={(e) => setAddBusinessId(e.target.value)}
+              >
+                <option value="">Platform-wide (no specific business)</option>
+                {businesses.map((b: any) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} {b.type ? `(${b.type})` : ''}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Platform-wide drivers can be assigned to any order. Business-scoped drivers can only be assigned to that business's orders.
+              </p>
+            </div>
+            <div>
               <Label htmlFor="driver-notes">Notes (optional)</Label>
               <Input
                 id="driver-notes"
@@ -5038,7 +5064,7 @@ function DriversManagementTab() {
             </div>
             <div className="flex gap-2">
               <Button
-                onClick={() => addDriver.mutate({ email: addEmail, notes: addNotes })}
+                onClick={() => addDriver.mutate({ email: addEmail, notes: addNotes, assignedBusinessId: addBusinessId ? Number(addBusinessId) : null })}
                 disabled={!addEmail || addDriver.isPending}
               >
                 {addDriver.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}

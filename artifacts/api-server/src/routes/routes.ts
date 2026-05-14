@@ -29937,7 +29937,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       const enriched = await Promise.all(deliveryList.map(async (d) => {
         const order = await storage.getOrder(d.orderId);
         const business = d.businessId ? await storage.getBusiness(d.businessId) : null;
-        return { ...d, order, businessName: business?.name };
+        const customer = d.customerId ? await storage.getUser(d.customerId) : null;
+        const customerName = customer?.fullName || customer?.username || null;
+        return { ...d, order, businessName: business?.name, customerName };
       }));
       res.json(enriched);
     } catch (error) {

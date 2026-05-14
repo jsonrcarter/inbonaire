@@ -1,2 +1,10 @@
 User-agent: *
 Allow: /
+
+# Block private/authenticated areas from indexing
+Disallow: /admin
+Disallow: /business-dashboard
+Disallow: /driver
+Disallow: /api/
+
+Sitemap: https://inbonaire.replit.app/sitemap.xml
