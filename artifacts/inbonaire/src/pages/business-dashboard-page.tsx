@@ -2532,10 +2532,10 @@ function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
   });
 
   const { data: availableDrivers = [] } = useQuery<any[]>({
-    queryKey: ['/api/business/delivery-drivers', businessId],
+    queryKey: ['/api/business/drivers', businessId],
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await fetch(`/api/business/delivery-drivers`, { credentials: 'include' });
+      const res = await fetch(`/api/business/${businessId}/drivers`, { credentials: 'include' });
       if (!res.ok) return [];
       return res.json();
     },

@@ -29918,9 +29918,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   // ==================== DRIVER ROUTES ====================
 
   // GET /api/driver/orders — assigned delivery orders for the logged-in driver
-  app.get('/api/driver/orders', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    if (req.user!.role !== 'DRIVER') return res.status(403).json({ message: 'Driver access only' });
+  app.get('/api/driver/orders', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (req.user!.role !== 'DRIVER') { res.status(403).json({ message: 'Driver access only' }); return; }
     try {
       const deliveryList = await db.select().from(orderDeliveries)
         .where(eq(orderDeliveries.driverUserId, req.user!.id))
@@ -29938,22 +29938,22 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // PATCH /api/driver/orders/:orderId/status — advance delivery status
-  app.patch('/api/driver/orders/:orderId/status', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    if (req.user!.role !== 'DRIVER') return res.status(403).json({ message: 'Driver access only' });
+  app.patch('/api/driver/orders/:orderId/status', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (req.user!.role !== 'DRIVER') { res.status(403).json({ message: 'Driver access only' }); return; }
     try {
       const orderId = parseInt(req.params.orderId);
       const { status } = req.body;
       const ALLOWED = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'FAILED'];
-      if (!ALLOWED.includes(status)) {
-        return res.status(400).json({ message: 'Invalid status transition' });
+      if (!ALLOWED.includes(String(status))) {
+        res.status(400).json({ message: 'Invalid status transition' }); return;
       }
       const [delivery] = await db.select().from(orderDeliveries)
         .where(eq(orderDeliveries.orderId, orderId)).limit(1);
       if (!delivery || delivery.driverUserId !== req.user!.id) {
-        return res.status(403).json({ message: 'Not authorized to update this delivery' });
+        res.status(403).json({ message: 'Not authorized to update this delivery' }); return;
       }
-      const updated = await storage.updateDeliveryStatus(orderId, status);
+      const updated = await storage.updateDeliveryStatus(orderId, String(status));
       if (status === 'DELIVERED') {
         await storage.updateOrderStatus(orderId, 'COMPLETED');
       } else if (status === 'IN_TRANSIT' || status === 'PICKED_UP') {
@@ -29967,31 +29967,38 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // POST /api/orders/:orderId/assign-driver — assign a driver to a delivery order
-  app.post('/api/orders/:orderId/assign-driver', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    const role = req.user!.role;
+  app.post('/api/orders/:orderId/assign-driver', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    const role = req.user!.role ?? '';
     if (!['ADMIN', 'SUPERADMIN', 'BUSINESS', 'MANAGER'].includes(role)) {
-      return res.status(403).json({ message: 'Business or admin access required' });
+      res.status(403).json({ message: 'Business or admin access required' }); return;
     }
     try {
       const orderId = parseInt(req.params.orderId);
       const { driverUserId } = req.body;
-      if (!driverUserId) return res.status(400).json({ message: 'driverUserId is required' });
+      if (!driverUserId) { res.status(400).json({ message: 'driverUserId is required' }); return; }
       const order = await storage.getOrder(orderId);
-      if (!order) return res.status(404).json({ message: 'Order not found' });
-      const driverUser = await storage.getUser(driverUserId);
+      if (!order) { res.status(404).json({ message: 'Order not found' }); return; }
+      // Enforce business ownership for non-admin callers
+      if (['BUSINESS', 'MANAGER'].includes(role)) {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        if (!userBusiness || userBusiness.id !== order.businessId) {
+          res.status(403).json({ message: 'You do not own this order\'s business' }); return;
+        }
+      }
+      const driverUser = await storage.getUser(Number(driverUserId));
       if (!driverUser || driverUser.role !== 'DRIVER') {
-        return res.status(400).json({ message: 'User is not a registered driver' });
+        res.status(400).json({ message: 'User is not a registered driver' }); return;
       }
       let delivery = await storage.getOrderDelivery(orderId);
       if (!delivery) {
         delivery = await storage.createOrderDelivery({
           orderId,
           businessId: order.businessId,
-          customerId: (order as any).customerId || (order as any).userId || 0,
+          customerId: order.userId || 0,
           deliveryStatus: 'PENDING',
-          deliveryAddress: (order as any).deliveryAddress || null,
-          customerPhone: (order as any).customerPhone || null,
+          deliveryAddress: (order.deliveryAddress as Record<string, unknown> | null) ?? null,
+          customerPhone: null,
           driverId: null,
           driverUserId: null,
           deliveryNotes: null,
@@ -29999,10 +30006,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           estimatedDeliveryTime: null,
         });
       }
-      const updated = await storage.assignDeliveryDriver(orderId, 0, driverUserId);
+      const updated = await storage.assignDeliveryDriver(orderId, 0, driverUser.id);
       await storage.updateDeliveryStatus(orderId, 'ASSIGNED');
       await sendNotificationToUser(
-        driverUserId,
+        driverUser.id,
         'New Delivery Assigned',
         `You have been assigned delivery order #${orderId}.`,
         '/driver',
@@ -30016,10 +30023,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // GET /api/admin/drivers — list all drivers
-  app.get('/api/admin/drivers', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-      return res.status(403).json({ message: 'Admin access required' });
+  app.get('/api/admin/drivers', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+      res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const allDrivers = await db.select().from(drivers);
@@ -30049,25 +30056,25 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // POST /api/admin/drivers — register a driver (by email or userId)
-  app.post('/api/admin/drivers', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-      return res.status(403).json({ message: 'Admin access required' });
+  app.post('/api/admin/drivers', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+      res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const { userId, email, assignedBusinessId, notes } = req.body;
       let targetUser = userId
         ? await storage.getUser(Number(userId))
         : email
-        ? await storage.getUserByEmail(email)
+        ? await storage.getUserByEmail(String(email))
         : null;
-      if (!targetUser) return res.status(404).json({ message: 'User not found' });
+      if (!targetUser) { res.status(404).json({ message: 'User not found' }); return; }
       const [existingDriver] = await db.select().from(drivers)
         .where(eq(drivers.userId, targetUser.id)).limit(1);
       if (existingDriver) {
-        return res.status(409).json({ message: 'User is already a registered driver' });
+        res.status(409).json({ message: 'User is already a registered driver' }); return;
       }
-      await storage.updateUser(targetUser.id, { role: 'DRIVER' } as any);
+      await storage.updateUser(targetUser.id, { role: 'DRIVER' });
       const [newDriver] = await db.insert(drivers).values({
         userId: targetUser.id,
         assignedBusinessId: assignedBusinessId ? Number(assignedBusinessId) : null,
@@ -30092,27 +30099,32 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // PATCH /api/admin/drivers/:userId — activate or deactivate a driver
-  app.patch('/api/admin/drivers/:userId', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
-    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
-      return res.status(403).json({ message: 'Admin access required' });
+  app.patch('/api/admin/drivers/:userId', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+      res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const targetUserId = parseInt(req.params.userId);
       const { isActive, assignedBusinessId, notes } = req.body;
       const [existingDriver] = await db.select().from(drivers)
         .where(eq(drivers.userId, targetUserId)).limit(1);
-      if (!existingDriver) return res.status(404).json({ message: 'Driver not found' });
-      const updateData: any = { updatedAt: new Date() };
+      if (!existingDriver) { res.status(404).json({ message: 'Driver not found' }); return; }
+      const updateData: {
+        updatedAt: Date;
+        isActive?: boolean;
+        assignedBusinessId?: number | null;
+        notes?: string | null;
+      } = { updatedAt: new Date() };
       if (isActive !== undefined) updateData.isActive = Boolean(isActive);
       if (assignedBusinessId !== undefined) updateData.assignedBusinessId = assignedBusinessId ? Number(assignedBusinessId) : null;
-      if (notes !== undefined) updateData.notes = notes;
+      if (notes !== undefined) updateData.notes = typeof notes === 'string' ? notes : null;
       const [updated] = await db.update(drivers).set(updateData)
         .where(eq(drivers.userId, targetUserId)).returning();
       if (isActive === false) {
-        await storage.updateUser(targetUserId, { role: 'CUSTOMER' } as any);
+        await storage.updateUser(targetUserId, { role: 'CUSTOMER' });
       } else if (isActive === true) {
-        await storage.updateUser(targetUserId, { role: 'DRIVER' } as any);
+        await storage.updateUser(targetUserId, { role: 'DRIVER' });
       }
       res.json(updated);
     } catch (error) {
@@ -30121,11 +30133,18 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // GET /api/business/:businessId/drivers — list drivers available to a business
-  app.get('/api/business/:businessId/drivers', async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+  // GET /api/business/:businessId/drivers — list drivers available to a business (owner or admin only)
+  app.get('/api/business/:businessId/drivers', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     try {
       const businessId = parseInt(req.params.businessId);
+      // Restrict to admin roles or the business owner
+      if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+        const userBusiness = await storage.getBusinessByOwner(req.user!.id);
+        if (!userBusiness || userBusiness.id !== businessId) {
+          res.status(403).json({ message: 'Not authorized to view drivers for this business' }); return;
+        }
+      }
       const allDrivers = await db.select().from(drivers)
         .where(eq(drivers.isActive, true));
       const businessDrivers = allDrivers.filter(
