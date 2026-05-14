@@ -412,56 +412,57 @@ export function ServiceLayout({
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Hero Banner */}
-      <div className="relative h-32 md:h-40 rounded-xl overflow-hidden group">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-          <Store className="h-16 w-16 text-white/20" />
-        </div>
-        {business.imageUrl && (
-          <img 
-            src={business.imageUrl}
-            alt={business.name}
-            className="absolute inset-0 w-full h-full object-cover"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-          />
-        )}
+      {/* Hero Banner + Logo Wrapper */}
+      <div className="relative pb-12 sm:pb-14 md:pb-16">
+        {/* Hero Banner */}
+        <div className="relative h-32 md:h-40 rounded-xl overflow-hidden group">
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+            <Store className="h-16 w-16 text-white/20" />
+          </div>
+          {business.imageUrl && (
+            <img
+              src={business.imageUrl}
+              alt={business.name}
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
+          )}
 
-        {isOwner && onEditHero && (
-          <Button 
-            variant="secondary" 
-            size="sm" 
-            className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-            onClick={onEditHero}
-            data-testid="button-edit-hero"
+          {isOwner && onEditHero && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+              onClick={onEditHero}
+              data-testid="button-edit-hero"
+            >
+              <Pencil className="h-4 w-4 mr-1" />
+              {t('businessProfile.editImages', 'Edit Images')}
+            </Button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+            onClick={handleToggleFavorite}
+            disabled={toggleFavoriteMutation.isPending}
           >
-            <Pencil className="h-4 w-4 mr-1" />
-            {t('businessProfile.editImages', 'Edit Images')}
+            <Heart
+              className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`}
+            />
           </Button>
-        )}
+        </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
-          onClick={handleToggleFavorite}
-          disabled={toggleFavoriteMutation.isPending}
-        >
-          <Heart 
-            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
-          />
-        </Button>
-      </div>
-
-      {/* Profile Photo & Business Name - Below Banner */}
-      <div className="relative -mt-12 sm:-mt-14 md:-mt-16 mb-2 flex justify-center">
-        <div className="flex flex-col items-center gap-2">
+        {/* Logo — absolutely positioned, 50% overlapping banner bottom */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
           <div className="relative group/logo flex-shrink-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full border-[3px] border-white dark:border-gray-800 ring-2 ring-black/10 dark:ring-white/20 overflow-hidden shadow-xl bg-background">
               <div className="absolute inset-0 flex items-center justify-center">
                 <Store className="w-10 h-10 sm:w-12 sm:h-12 text-muted-foreground opacity-20" />
               </div>
               {business.profileImageUrl && (
-                <img 
+                <img
                   src={business.profileImageUrl}
                   alt={`${business.name} profile`}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -470,8 +471,8 @@ export function ServiceLayout({
               )}
             </div>
             {isOwner && onEditLogo && (
-              <Button 
-                variant="secondary" 
+              <Button
+                variant="secondary"
                 size="sm"
                 className="absolute -bottom-1 -right-1 h-8 w-8 p-0 rounded-full shadow-lg opacity-0 group-hover/logo:opacity-100 transition-opacity"
                 onClick={onEditLogo}
@@ -481,13 +482,18 @@ export function ServiceLayout({
               </Button>
             )}
           </div>
-          <div className="text-center">
+        </div>
+      </div>
+
+      {/* Business Name */}
+      <div className="flex justify-center">
+        <div className="text-center">
             <div className="flex items-center justify-center gap-2 flex-wrap">
               <h1 className="text-2xl md:text-3xl font-bold">{business.name}</h1>
               <PremiumTag isPremium={business.isPremium || false} size="lg" />
             </div>
           </div>
-        </div>
+      </div>
         {/* Feature Badges */}
         <div className="flex items-center justify-center gap-2 mt-2">
           {business.bookingsEnabled && (
@@ -503,7 +509,6 @@ export function ServiceLayout({
             </Badge>
           )}
         </div>
-      </div>
 
       {/* Flex container for mobile reordering */}
       <div className="flex flex-col gap-6">
