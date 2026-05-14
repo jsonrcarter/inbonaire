@@ -19,6 +19,15 @@ const registerSchema = z.object({
   phoneNumber: z.string().max(20).optional(),
 });
 
+const businessRegistrationSchema = z.object({
+  businessName: z.string().min(2, 'Business name must be at least 2 characters'),
+  businessType: z.enum(['RESTAURANT', 'SHOP', 'SERVICE'], { error: 'Business type must be Restaurant, Shop, or Service' }),
+  businessCategory: z.string().min(1, 'Please select a business category'),
+  businessDescription: z.string().min(10, 'Please provide a description of at least 10 characters'),
+  businessAddress: z.string().min(5, 'Business address must be at least 5 characters'),
+  businessPhone: z.string().min(6, 'A valid business phone number is required'),
+});
+
 const loginSchema = z.object({
   username: z.string().min(1, 'Username or email is required'),
   password: z.string().min(1, 'Password is required'),
@@ -137,6 +146,22 @@ export function setupAuth(app: Express) {
       const existingEmail = await storage.getUserByEmail(req.body.email);
       if (existingEmail) {
         return res.status(400).send("Email already exists");
+      }
+
+      // Validate business-specific fields when registering as a business
+      if (req.body.accountType === 'BUSINESS') {
+        const bizResult = businessRegistrationSchema.safeParse(req.body);
+        if (!bizResult.success) {
+          const fieldErrors: Record<string, string> = {};
+          for (const err of bizResult.error.errors) {
+            const field = String(err.path[0]);
+            if (!fieldErrors[field]) fieldErrors[field] = err.message;
+          }
+          return res.status(400).json({
+            message: bizResult.error.errors[0].message,
+            fieldErrors,
+          });
+        }
       }
 
       const validUserFields = {

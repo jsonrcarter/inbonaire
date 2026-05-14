@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,11 +63,24 @@ export default function BusinessSetupPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: existingBusiness, isLoading: isCheckingBusiness } = useQuery({
+    queryKey: ["/api/user/business"],
+    enabled: !!user && !isLoading,
+    retry: false,
+  });
+
   useEffect(() => {
     if (!isLoading && !user) {
       navigate("/auth", { replace: true });
     }
   }, [user, isLoading, navigate]);
+
+  // Redirect users who already have a business — they should use the dashboard
+  useEffect(() => {
+    if (!isCheckingBusiness && existingBusiness) {
+      navigate("/business-dashboard", { replace: true });
+    }
+  }, [existingBusiness, isCheckingBusiness, navigate]);
 
   const form = useForm<BusinessSetupValues>({
     resolver: zodResolver(businessSetupSchema),

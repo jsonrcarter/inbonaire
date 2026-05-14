@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -139,6 +140,7 @@ export default function EnhancedRegistration({
   onClose, 
   accountType 
 }: EnhancedRegistrationProps) {
+  const [, setLocation] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<any>({});
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
@@ -376,8 +378,23 @@ export default function EnhancedRegistration({
       await registerMutation.mutateAsync(registrationData);
       localStorage.removeItem('registrationFormData');
       onClose();
-    } catch (error) {
-      console.error("Registration error:", error);
+      if (accountType === 'business') {
+        setLocation('/business-dashboard');
+      }
+    } catch (error: any) {
+      // Try to parse structured field errors returned by the server
+      try {
+        const parsed = JSON.parse(error?.message || '');
+        if (parsed?.fieldErrors && typeof parsed.fieldErrors === 'object') {
+          for (const [field, msg] of Object.entries(parsed.fieldErrors)) {
+            step3Form.setError(field as any, { type: 'server', message: String(msg) });
+          }
+          setCurrentStep(3);
+          return;
+        }
+      } catch {
+        // not JSON — the toast from registerMutation.onError is enough
+      }
     }
   };
 

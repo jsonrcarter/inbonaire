@@ -889,9 +889,35 @@ export default function BusinessDashboardPage() {
     { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("ads") },
   ];
 
+  const trialDaysLeft = React.useMemo(() => {
+    if (!business?.isInFreeTrial || !business?.trialEndsAt) return null;
+    const end = new Date(business.trialEndsAt);
+    const now = new Date();
+    const diff = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    return diff > 0 ? diff : 0;
+  }, [business]);
+
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader />
+
+      {trialDaysLeft !== null && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800">
+          <div className="container mx-auto px-4 py-2 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>
+                {trialDaysLeft > 0
+                  ? `Free trial — ${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} remaining`
+                  : 'Your free trial has ended'}
+              </span>
+            </div>
+            <Badge variant="outline" className="text-xs border-amber-400 text-amber-700 dark:text-amber-300 shrink-0">
+              30-day trial
+            </Badge>
+          </div>
+        </div>
+      )}
 
       {businessType === 'SERVICE' ? (
         <ServiceDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
