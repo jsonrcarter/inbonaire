@@ -141,8 +141,10 @@ export function buildBusinessJsonLd(
     jsonLd.email = biz.email;
   }
 
+  // sameAs: array of external identity URLs (business's own site, social profiles, etc.)
+  // Use an array per Schema.org convention; keeps the door open for social media URLs later.
   if (biz.website) {
-    jsonLd.sameAs = biz.website;
+    jsonLd.sameAs = [biz.website];
   }
 
   // Images
