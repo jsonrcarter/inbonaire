@@ -19,7 +19,7 @@ import {
   DocumentData,
   QueryConstraint
 } from 'firebase/firestore';
-import { COLLECTIONS } from '../../../../shared/firestore/schema';
+import { COLLECTIONS } from './schema';
 
 export { COLLECTIONS };
 

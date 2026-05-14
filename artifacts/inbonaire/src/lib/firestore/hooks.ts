@@ -33,7 +33,7 @@ import type {
   FirestoreAd,
   FirestoreTransaction,
   FirestoreTeamsSubscription
-} from '../../../../shared/firestore/schema';
+} from './schema';
 
 type WithId<T> = T & { id: string };
 

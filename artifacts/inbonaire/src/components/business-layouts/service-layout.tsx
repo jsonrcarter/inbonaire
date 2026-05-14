@@ -105,6 +105,11 @@ interface ServiceLayoutProps {
     managerName?: string;
     managerBio?: string;
     managerPhotoUrl?: string;
+    vacationInfo?: {
+      isOnVacation: boolean;
+      returnDate?: string | null;
+      vacationMessage?: string | null;
+    };
   };
   services?: ServiceItem[];
   newProducts?: NewProduct[];

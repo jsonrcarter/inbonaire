@@ -827,6 +827,7 @@ export default function ProfilePage() {
       }, 300);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [location]);
   
   // Update URL when tab changes via UI using Wouter's navigate

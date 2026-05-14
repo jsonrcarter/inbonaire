@@ -115,6 +115,7 @@ export default function LoadingFallback({
 
       return () => clearInterval(timer);
     }
+    return undefined;
   }, [showProgress, type]);
 
   const handleRetry = async () => {

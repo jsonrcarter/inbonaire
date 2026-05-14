@@ -20,7 +20,8 @@ export function BarcodeScanner({ onScan, onError, onClose, title }: BarcodeScann
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    if (videoRef.current && !isInitialized) {
+    if (!videoRef.current || isInitialized) return undefined;
+    {
       Quagga.init({
         inputStream: {
           name: "Live",

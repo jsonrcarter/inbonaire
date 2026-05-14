@@ -187,6 +187,11 @@ interface RestaurantLayoutProps {
     bookingsEnabled?: boolean;
     keyFeatures?: string[];
     categories?: string[];
+    vacationInfo?: {
+      isOnVacation: boolean;
+      returnDate?: string | null;
+      vacationMessage?: string | null;
+    };
   };
   menuItems?: MenuItem[];
   galleryPhotos?: GalleryPhoto[];

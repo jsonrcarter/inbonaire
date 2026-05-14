@@ -286,6 +286,7 @@ export function usePosOffline(businessId: number | undefined, posType: string) {
       const timer = setTimeout(() => syncOfflineQueue(), 2000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isOnline, offlineQueue.length, syncOfflineQueue]);
 
   useEffect(() => {

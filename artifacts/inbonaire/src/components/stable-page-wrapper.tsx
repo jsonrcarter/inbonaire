@@ -50,6 +50,7 @@ export default function StablePageWrapper({
       return () => clearInterval(interval);
     } else {
       setProgress(100);
+      return undefined;
     }
   }, [isLoading, error]);
 

@@ -215,7 +215,7 @@ interface MessageInputProps {
   selectedChat: number | null;
   onSendText: (content: string) => void;
   sendIsPending: boolean;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
 }
 
 function MessageInput({ selectedChat, onSendText, sendIsPending, inputRef }: MessageInputProps) {
@@ -626,7 +626,7 @@ interface ChatViewProps {
   selectedChat: number | null;
   onBack: () => void;
   currentMessages: ChatMessage[];
-  messagesEndRef: React.RefObject<HTMLDivElement>;
+  messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onClearChat: () => void;
   onMute: () => void;
   onReport: () => void;

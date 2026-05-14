@@ -1525,7 +1525,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     handlePaymentComplete(paymentData);
                   }}
                   items={cart.map(item => ({
-                    id: item.id,
+                    id: String(item.id),
                     name: item.name,
                     price: item.price,
                     quantity: item.quantity,

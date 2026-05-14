@@ -64,7 +64,7 @@ function queueTranslation(text: string, targetLanguage: string, context?: string
 interface TranslatableTextProps {
   text: string;
   context?: string;
-  as?: keyof JSX.IntrinsicElements;
+  as?: React.ElementType;
   className?: string;
   showToggle?: boolean;
 }

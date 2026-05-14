@@ -65,6 +65,7 @@ interface Order {
   createdAt: string;
   status: string;
   paymentStatus?: string;
+  paymentMethod?: string;
   disputeStatus?: string | null;
   totalAmount: number;
   businessId?: number;

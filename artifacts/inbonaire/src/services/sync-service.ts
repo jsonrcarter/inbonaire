@@ -268,4 +268,5 @@ class SyncService {
 }
 
 export const syncService = new SyncService();
-export { SyncService, SyncOptions, SyncMessage };
+export { SyncService };
+export type { SyncOptions, SyncMessage };

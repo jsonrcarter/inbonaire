@@ -2604,7 +2604,7 @@ export function CheckoutWizard({
                 </div>
               ) : !showPoolMode ? (
                 <>
-                  {!isBusinessPOS && !(['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType)) && (
+                  {!isBusinessPOS && !(['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType ?? '')) && (
                     <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
                       <Wallet className="h-4 w-4 text-primary" />
                       <span className="text-sm text-primary font-medium">All orders are paid via inWallet</span>
@@ -2677,7 +2677,7 @@ export function CheckoutWizard({
                     </RadioGroup>
                   ) : (
                     <div className="space-y-3">
-                      {['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType) ? (
+                      {['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType ?? '') ? (
                         <RadioGroup value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
                           <Label htmlFor="consumer-pay-wallet"
                             className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
@@ -2734,7 +2734,7 @@ export function CheckoutWizard({
                           )}
                         </>
                       )}
-                      {paymentMethod === 'wallet' && userWalletBalance < total && ['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType) && (
+                      {paymentMethod === 'wallet' && userWalletBalance < total && ['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType ?? '') && (
                         <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 space-y-2">
                           <p className="text-sm text-destructive font-medium">
                             Insufficient balance. You need {formatCurrency(total - userWalletBalance)} more.

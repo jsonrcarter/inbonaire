@@ -56,6 +56,7 @@ export function AdBanner() {
 
       return () => clearInterval(intervalId);
     }
+    return undefined;
   }, [emblaApi, currentAds.length]);
 
   const scrollPrev = useCallback(() => {

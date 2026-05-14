@@ -236,6 +236,7 @@ export default function UserTour({
         target.style.zIndex = '';
       };
     }
+    return undefined;
   }, [currentStep, currentStepData, isActive]);
 
   // Handle screen rotation and resize

@@ -283,6 +283,7 @@ export default function FoodPage() {
 
       return () => clearInterval(intervalId);
     }
+    return undefined;
   }, [emblaApi]);
 
   const scrollPrev = useCallback(() => {

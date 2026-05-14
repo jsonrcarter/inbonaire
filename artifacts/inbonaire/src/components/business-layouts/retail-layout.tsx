@@ -126,6 +126,11 @@ interface RetailLayoutProps {
     giftsEnabled?: boolean;
     pickupEnabled?: boolean;
     keyFeatures?: string[];
+    vacationInfo?: {
+      isOnVacation: boolean;
+      returnDate?: string | null;
+      vacationMessage?: string | null;
+    };
   };
   products?: Product[];
   onAddToCart?: (product: Product) => void;

@@ -861,6 +861,7 @@ export default function EventsPage() {
 
       return () => clearInterval(intervalId);
     }
+    return undefined;
   }, [emblaApi]);
 
   const scrollPrev = React.useCallback(() => {

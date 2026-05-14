@@ -69,7 +69,7 @@ export function ModifierLinkSection({ businessId, menuItemId, enabled }: Modifie
               <div className="flex-1">
                 <span className="text-sm font-medium">{group.name}</span>
                 <span className="text-xs text-muted-foreground ml-2">
-                  ({group.selectionType === 'single' ? t('business.modifiers.chooseOne', 'Choose one') : t('business.modifiers.chooseMultiple', 'Choose multiple')}
+                  ({group.selectionType === 'SINGLE' ? t('business.modifiers.chooseOne', 'Choose one') : t('business.modifiers.chooseMultiple', 'Choose multiple')}
                   {group.isRequired && ` • ${t('business.modifiers.required', 'Required')}`})
                 </span>
                 {group.modifiers?.length > 0 && (

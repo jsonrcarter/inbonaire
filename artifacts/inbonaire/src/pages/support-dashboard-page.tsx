@@ -218,6 +218,7 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
       return () => clearTimeout(t);
     } else {
       setDebouncedSearch('');
+      return undefined;
     }
   };
 

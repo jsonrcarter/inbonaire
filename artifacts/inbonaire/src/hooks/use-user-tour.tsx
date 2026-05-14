@@ -49,6 +49,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
       
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [user, hasCompletedInitialTour, tourProgress]);
 
   // Update current tab based on route

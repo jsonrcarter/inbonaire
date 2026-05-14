@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { insertUserSchema, userRoleEnum } from "@shared/schema";
+import { userRoleEnum } from "@shared/schema";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Building2, User, Mail, Lock, Facebook, LogIn, UserPlus, AlertCircle } from "lucide-react";
@@ -44,9 +44,12 @@ const loginSchema = z.object({
   keepLoggedIn: z.boolean().default(false),
 });
 
-const registerSchema = insertUserSchema
-  .extend({
+const registerSchema = z.object({
+    username: z.string().min(1, "Username is required"),
+    email: z.string().email("Valid email is required"),
+    password: z.string().min(8, "Password must be at least 8 characters"),
     confirmPassword: z.string().min(1, "Confirm password is required"),
+    fullName: z.string().optional(),
     role: z.enum(['CUSTOMER', 'BUSINESS']).default('CUSTOMER'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -99,6 +102,7 @@ export default function AuthPage() {
         logoElement.classList.remove("animate-logo-pulse");
       };
     }
+    return undefined;
   }, []);
 
   // Login form
@@ -130,7 +134,7 @@ export default function AuthPage() {
   const onRegisterSubmit = (values: RegisterValues) => {
     // Remove confirmPassword as it's not in the API schema
     const { confirmPassword, ...registerData } = values;
-    registerMutation.mutate(registerData);
+    registerMutation.mutate(registerData as Parameters<typeof registerMutation.mutate>[0]);
   };
 
   // Handle social login
