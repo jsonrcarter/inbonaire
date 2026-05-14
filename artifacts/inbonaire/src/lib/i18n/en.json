@@ -3414,6 +3414,8 @@
     "addedToCart": "Added To Cart",
     "addToCart": "Add to Cart",
     "switchWarning": "Switch Warning",
+    "missingExpressInfo": "Missing required info for express checkout",
+    "cartNameRequired": "Cart name is required",
     "orderPlaced": "Order Placed!",
     "expressOrderDesc": "Express order confirmed. Pick up in ~20 minutes.",
     "expressCheckoutFailed": "Express Checkout Failed",

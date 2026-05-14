@@ -83,7 +83,7 @@ export function FloatingCartSummary({
 
   const expressCheckoutMutation = useMutation({
     mutationFn: async () => {
-      if (!businessId || !defaultPaymentMethod) throw new Error('Missing required info for express checkout');
+      if (!businessId || !defaultPaymentMethod) throw new Error(t('cart.missingExpressInfo', 'Missing required info for express checkout'));
       
       const orderItems = items.map(item => ({
         menuItemId: item.menuItemId,
@@ -142,7 +142,7 @@ export function FloatingCartSummary({
   
   const saveCartMutation = useMutation({
     mutationFn: async () => {
-      if (!businessId || !saveCartName.trim()) throw new Error('Cart name is required');
+      if (!businessId || !saveCartName.trim()) throw new Error(t('cart.cartNameRequired', 'Cart name is required'));
       
       const cartItems = items.map(item => ({
         menuItemId: item.menuItemId,
