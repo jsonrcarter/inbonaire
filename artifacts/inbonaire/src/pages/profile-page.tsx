@@ -1103,31 +1103,22 @@ export default function ProfilePage() {
     enabled: !!user
   });
 
-  // Combine into gift requests object (with fallback to demo data for empty database)
   const giftRequests = React.useMemo(() => {
-    const hasRealData = pendingGifts.length > 0 || sentGifts.length > 0;
-    if (hasRealData) {
-      return {
-        received: pendingGifts.map((gift: any) => ({
-          id: gift.id,
-          from: gift.senderName || gift.sender?.username || 'Someone',
-          type: gift.giftType || 'Gift',
-          description: gift.giftDescription || gift.description || 'Gift item',
-          status: gift.status || 'PENDING'
-        })),
-        sent: sentGifts.filter((g: any) => g.status === 'PENDING').map((gift: any) => ({
-          id: gift.id,
-          to: gift.receiverName || gift.receiver?.username || 'Someone',
-          type: gift.giftType || 'Gift',
-          description: gift.giftDescription || gift.description || 'Gift item',
-          status: gift.status || 'PENDING'
-        }))
-      };
-    }
-    // Fallback to demo data when no real gifts exist
     return {
-      received: [],
-      sent: []
+      received: pendingGifts.map((gift: any) => ({
+        id: gift.id,
+        from: gift.senderName || gift.sender?.username || 'Someone',
+        type: gift.giftType || 'Gift',
+        description: gift.giftDescription || gift.description || 'Gift item',
+        status: gift.status || 'PENDING'
+      })),
+      sent: sentGifts.filter((g: any) => g.status === 'PENDING').map((gift: any) => ({
+        id: gift.id,
+        to: gift.receiverName || gift.receiver?.username || 'Someone',
+        type: gift.giftType || 'Gift',
+        description: gift.giftDescription || gift.description || 'Gift item',
+        status: gift.status || 'PENDING'
+      }))
     };
   }, [pendingGifts, sentGifts]);
 

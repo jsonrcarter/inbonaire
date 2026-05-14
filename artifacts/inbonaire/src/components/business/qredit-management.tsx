@@ -1,13 +1,8 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -16,18 +11,14 @@ import {
   Plus, 
   TrendingUp, 
   TrendingDown,
-  Clock,
-  CheckCircle,
-  Pause,
-  Play,
-  Calendar,
   Target,
   Eye,
   MousePointer,
   ShoppingCart,
   CreditCard,
   History,
-  Sparkles
+  Sparkles,
+  BarChart3
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { Progress } from "@/components/ui/progress";
@@ -81,14 +72,6 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
   const [activeTab, setActiveTab] = useState("overview");
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<typeof CREDIT_PACKAGES[0] | null>(null);
-  const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
-  const [campaignForm, setCampaignForm] = useState({
-    name: "",
-    budget: "",
-    startDate: "",
-    endDate: "",
-    targetAudience: "all"
-  });
 
   const { data: creditInfo, isLoading: creditLoading } = useQuery<CreditInfo>({
     queryKey: ['/api/business/credits', businessId],
@@ -120,34 +103,27 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
     }
   });
 
-  const campaigns: Campaign[] = [
-    {
-      id: 1,
-      name: "Summer Sale Promotion",
-      budget: 100,
-      spent: 45,
-      status: 'ACTIVE',
-      startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-      impressions: 1250,
-      clicks: 85,
-      conversions: 12
-    },
-    {
-      id: 2,
-      name: "Weekend Special",
-      budget: 50,
-      spent: 50,
-      status: 'ENDED',
-      startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      endDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-      impressions: 890,
-      clicks: 62,
-      conversions: 8
+  const { data: campaigns = [] } = useQuery<Campaign[]>({
+    queryKey: ['/api/business/credits', businessId, 'campaigns'],
+    queryFn: async () => {
+      const response = await fetch(`/api/business/credits/${businessId}/campaigns`, {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        if (response.status === 404) return [];
+        return [];
+      }
+      return response.json();
     }
-  ];
+  });
 
   const balance = creditInfo?.balance || 0;
+
+  const totalImpressions = campaigns.reduce((sum, c) => sum + c.impressions, 0);
+  const totalClicks = campaigns.reduce((sum, c) => sum + c.clicks, 0);
+  const totalConversions = campaigns.reduce((sum, c) => sum + c.conversions, 0);
+  const clickRate = totalImpressions > 0 ? ((totalClicks / totalImpressions) * 100).toFixed(1) : null;
+  const conversionRate = totalClicks > 0 ? ((totalConversions / totalClicks) * 100).toFixed(1) : null;
 
   const handlePurchase = () => {
     if (!selectedPackage) return;
@@ -159,15 +135,6 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
     setPurchaseDialogOpen(false);
     setSelectedPackage(null);
     queryClient.invalidateQueries({ queryKey: ['/api/business/credits', businessId] });
-  };
-
-  const handleCreateCampaign = () => {
-    toast({
-      title: t("business.dashboard.advertisementCredits.campaignCreated"),
-      description: `Campaign "${campaignForm.name}" has been created`,
-    });
-    setCampaignDialogOpen(false);
-    setCampaignForm({ name: "", budget: "", startDate: "", endDate: "", targetAudience: "all" });
   };
 
   const formatTransactionType = (type: string) => {
@@ -304,7 +271,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.impressions")}</p>
-                <p className="text-2xl font-bold">{campaigns.reduce((sum, c) => sum + c.impressions, 0).toLocaleString()}</p>
+                <p className="text-2xl font-bold">{totalImpressions.toLocaleString()}</p>
               </div>
               <Eye className="h-8 w-8 text-purple-600" />
             </div>
@@ -316,7 +283,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.conversions")}</p>
-                <p className="text-2xl font-bold">{campaigns.reduce((sum, c) => sum + c.conversions, 0)}</p>
+                <p className="text-2xl font-bold">{totalConversions}</p>
               </div>
               <ShoppingCart className="h-8 w-8 text-green-600" />
             </div>
@@ -348,40 +315,50 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                 <CardDescription>{t("business.dashboard.advertisementCredits.last30Days")}</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.advertisementCredits.impressions")}</span>
-                      <span className="font-medium">2,140</span>
-                    </div>
-                    <Progress value={75} className="h-2" />
+                {campaigns.length === 0 ? (
+                  <div className="text-center py-10">
+                    <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                    <p className="font-medium text-muted-foreground">No campaign data yet</p>
+                    <p className="text-sm text-muted-foreground mt-1">Analytics will appear here once your first campaign is active.</p>
                   </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.advertisementCredits.clicks")}</span>
-                      <span className="font-medium">147</span>
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="flex items-center gap-1"><Eye className="h-3 w-3" />{t("business.dashboard.advertisementCredits.impressions")}</span>
+                          <span className="font-medium">{totalImpressions.toLocaleString()}</span>
+                        </div>
+                        <Progress value={100} className="h-2" />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="flex items-center gap-1"><MousePointer className="h-3 w-3" />{t("business.dashboard.advertisementCredits.clicks")}</span>
+                          <span className="font-medium">{totalClicks.toLocaleString()}</span>
+                        </div>
+                        <Progress value={totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0} className="h-2" />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="flex items-center gap-1"><ShoppingCart className="h-3 w-3" />{t("business.dashboard.advertisementCredits.conversions")}</span>
+                          <span className="font-medium">{totalConversions.toLocaleString()}</span>
+                        </div>
+                        <Progress value={totalClicks > 0 ? (totalConversions / totalClicks) * 100 : 0} className="h-2" />
+                      </div>
                     </div>
-                    <Progress value={45} className="h-2" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.advertisementCredits.conversions")}</span>
-                      <span className="font-medium">20</span>
-                    </div>
-                    <Progress value={25} className="h-2" />
-                  </div>
-                </div>
 
-                <div className="mt-6 pt-4 border-t grid grid-cols-2 gap-4 text-center">
-                  <div>
-                    <p className="text-2xl font-bold text-green-600">6.9%</p>
-                    <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.clickRate")}</p>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-blue-600">13.6%</p>
-                    <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.conversionRate")}</p>
-                  </div>
-                </div>
+                    <div className="mt-6 pt-4 border-t grid grid-cols-2 gap-4 text-center">
+                      <div>
+                        <p className="text-2xl font-bold text-green-600">{clickRate !== null ? `${clickRate}%` : '—'}</p>
+                        <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.clickRate")}</p>
+                      </div>
+                      <div>
+                        <p className="text-2xl font-bold text-blue-600">{conversionRate !== null ? `${conversionRate}%` : '—'}</p>
+                        <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.conversionRate")}</p>
+                      </div>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
 
@@ -435,92 +412,11 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
 
         <TabsContent value="campaigns" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader>
               <div>
                 <CardTitle>{t("business.dashboard.advertisementCredits.campaigns")}</CardTitle>
                 <CardDescription>{t("business.dashboard.advertisementCredits.manageCampaigns")}</CardDescription>
               </div>
-              <Dialog open={campaignDialogOpen} onOpenChange={setCampaignDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("business.dashboard.advertisementCredits.createCampaign")}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{t("business.dashboard.advertisementCredits.createCampaign")}</DialogTitle>
-                    <DialogDescription>
-                      {t("business.dashboard.advertisementCredits.createCampaignDesc")}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="campaignName">{t("business.dashboard.advertisementCredits.campaignName")}</Label>
-                      <Input
-                        id="campaignName"
-                        value={campaignForm.name}
-                        onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })}
-                        placeholder={t("business.qredit.campaignNamePlaceholder", "Summer Sale Promotion")}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="budget">{t("business.dashboard.advertisementCredits.budget")}</Label>
-                      <Input
-                        id="budget"
-                        type="number"
-                        value={campaignForm.budget}
-                        onChange={(e) => setCampaignForm({ ...campaignForm, budget: e.target.value })}
-                        placeholder="100"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="startDate">{t("business.dashboard.advertisementCredits.startDate")}</Label>
-                        <Input
-                          id="startDate"
-                          type="date"
-                          value={campaignForm.startDate}
-                          onChange={(e) => setCampaignForm({ ...campaignForm, startDate: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="endDate">{t("business.dashboard.advertisementCredits.endDate")}</Label>
-                        <Input
-                          id="endDate"
-                          type="date"
-                          value={campaignForm.endDate}
-                          onChange={(e) => setCampaignForm({ ...campaignForm, endDate: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="targetAudience">{t("business.dashboard.advertisementCredits.targetAudience")}</Label>
-                      <Select
-                        value={campaignForm.targetAudience}
-                        onValueChange={(value) => setCampaignForm({ ...campaignForm, targetAudience: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">{t("business.dashboard.advertisementCredits.allUsers")}</SelectItem>
-                          <SelectItem value="locals">{t("business.dashboard.advertisementCredits.locals")}</SelectItem>
-                          <SelectItem value="tourists">{t("business.dashboard.advertisementCredits.tourists")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setCampaignDialogOpen(false)}>
-                      {t("common.cancel")}
-                    </Button>
-                    <Button onClick={handleCreateCampaign} disabled={!campaignForm.name || !campaignForm.budget}>
-                      {t("business.dashboard.advertisementCredits.createCampaign")}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
             </CardHeader>
             <CardContent>
               {campaigns.length === 0 ? (
@@ -533,47 +429,17 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                 <div className="space-y-4">
                   {campaigns.map((campaign) => (
                     <div key={campaign.id} className="p-4 rounded-lg border">
-                      <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-start justify-between mb-3">
                         <div>
                           <div className="flex items-center gap-2 mb-1">
                             <h4 className="font-medium">{campaign.name}</h4>
-                            <Badge className={`${getCampaignStatusColor(campaign.status)} text-white text-xs`}>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium text-white ${getCampaignStatusColor(campaign.status)}`}>
                               {t(`business.dashboard.advertisementCredits.${campaign.status.toLowerCase()}`)}
-                            </Badge>
+                            </span>
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {format(new Date(campaign.startDate), 'MMM d')} - {format(new Date(campaign.endDate), 'MMM d, yyyy')}
                           </p>
-                        </div>
-                        <div className="flex gap-2">
-                          {campaign.status === 'ACTIVE' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                toast({
-                                  title: t("business.dashboard.advertisementCredits.campaignPaused") || "Campaign Paused",
-                                  description: `Campaign "${campaign.name}" has been paused`,
-                                });
-                              }}
-                            >
-                              <Pause className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {campaign.status === 'PAUSED' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                toast({
-                                  title: t("business.dashboard.advertisementCredits.campaignResumed") || "Campaign Resumed",
-                                  description: `Campaign "${campaign.name}" has been resumed`,
-                                });
-                              }}
-                            >
-                              <Play className="h-4 w-4" />
-                            </Button>
-                          )}
                         </div>
                       </div>
 
