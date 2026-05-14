@@ -45,16 +45,17 @@ import { queryClient } from "@/lib/queryClient";
 
 export default function FoodPage() {
   const { user } = useAuth();
-  const [, navigate] = useLocation();
+  const [currentPath, navigate] = useLocation();
   const { currentLocation } = useUserLocation();
   const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
   const { t } = useLanguage();
 
+  const isHomepage = currentPath === '/' || currentPath === '/home';
   useDocumentMeta({
-    title: 'Restaurants & Food in Bonaire',
-    description: 'Order food from local restaurants, food trucks, and cafés in Bonaire. Browse menus, discover local cuisine, and get delivery or takeout.',
-    ogUrl: 'https://inbonaire.com/food',
-    canonicalUrl: 'https://inbonaire.com/food',
+    title: isHomepage ? undefined : 'Restaurants & Food in Bonaire',
+    description: isHomepage ? undefined : 'Order food from local restaurants, food trucks, and cafés in Bonaire. Browse menus, discover local cuisine, and get delivery or takeout.',
+    ogUrl: isHomepage ? undefined : 'https://inbonaire.com/food',
+    canonicalUrl: isHomepage ? undefined : 'https://inbonaire.com/food',
   });
   const { toast } = useToast();
   const cartStore = useCartStore();

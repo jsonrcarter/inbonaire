@@ -268,13 +268,17 @@ export default function BusinessDetailPage() {
     business?.businessType === 'SHOP' ? 'Shop' :
     business?.businessType === 'SERVICE' ? 'Service' : 'Business';
 
+  const businessDescription = business?.name
+    ? business.description
+      ? `${business.description.slice(0, 140)} — ${business.name} on inBonaire.`
+      : `${business.name} is a local ${businessTypeLabel.toLowerCase()} in Bonaire. Find contact info, hours, products, and more on inBonaire.`
+    : undefined;
+
   useDocumentMeta({
     title: business?.name
       ? `${business.name} — ${businessTypeLabel} in Bonaire`
       : undefined,
-    description: business?.description
-      ? `${business.description.slice(0, 140)} — ${business.name} on inBonaire.`
-      : undefined,
+    description: businessDescription,
     ogImage: business?.logoUrl || business?.imageUrl || undefined,
     ogUrl: `https://inbonaire.com/business/${id}`,
     ogType: 'business.business',
