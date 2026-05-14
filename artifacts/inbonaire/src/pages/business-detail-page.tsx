@@ -14,6 +14,8 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
+import { buildBusinessJsonLd } from "@/lib/json-ld";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { ServiceAppointment } from "@/components/service-appointment";
 import { TableReservation } from "@/components/table-reservation";
@@ -284,6 +286,30 @@ export default function BusinessDetailPage() {
     ogType: 'business.business',
     canonicalUrl: `https://inbonaire.com/business/${id}`,
   });
+
+  useJsonLd(
+    business
+      ? buildBusinessJsonLd({
+          id: business.id,
+          name: business.name,
+          description: business.description,
+          address: business.address,
+          phone: business.phone,
+          website: business.website,
+          email: business.email,
+          logoUrl: business.logoUrl,
+          imageUrl: business.imageUrl,
+          latitude: business.latitude,
+          longitude: business.longitude,
+          priceRange: business.priceRange,
+          businessType: business.businessType,
+          operatingHours: business.operatingHours,
+          avgRating: business.avgRating,
+          reviewCount: business.reviewCount,
+          cuisineCategories: business.cuisineCategories,
+        })
+      : null,
+  );
 
   // Fetch the current user's business account associations to check access
   const { data: userBusinessAccounts = [] } = useQuery<Array<{ businessId: number }>>({
