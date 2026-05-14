@@ -69,7 +69,7 @@ const PLAN_META = {
     badgeVariant: "default" as const,
     cost: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.monthlyCost,
     features: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.features,
-    description: "Full POS system, order management, staff tools & everything in inBonaire Business",
+    description: "Full POS system, order management, staff tools & everything in the inBonaire Business plan",
   },
 };
 

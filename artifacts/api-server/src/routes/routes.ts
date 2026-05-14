@@ -29606,7 +29606,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         '=== SUBSCRIPTION PLANS ===',
         'Plan Name,Monthly Cost,First Month,Features',
         'inBonaire Business,$40,Free,"Dashboard, Analytics, Menu, Profile, Reviews"',
-        'inBonaire Business Pro,$65,Free,"POS, Order Mgmt, Staff, Inventory, All BA features"',
+        'inBonaire Business Pro,$65,Free,"POS, Order Mgmt, Staff, Inventory, All inBonaire Business features"',
         'Happy Hour Club,$80,Paid,"Premium Listing, Featured, Badge, Analytics"',
         '',
         '=== ADVERTISING OPTIONS ===',
