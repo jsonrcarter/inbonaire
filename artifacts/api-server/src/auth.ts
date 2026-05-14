@@ -132,7 +132,7 @@ export function setupAuth(app: Express) {
       // Validate required fields
       const parseResult = registerSchema.safeParse(req.body);
       if (!parseResult.success) {
-        const firstError = parseResult.error.errors[0];
+        const firstError = parseResult.error.issues[0];
         return res.status(400).send(firstError.message);
       }
 
@@ -153,12 +153,12 @@ export function setupAuth(app: Express) {
         const bizResult = businessRegistrationSchema.safeParse(req.body);
         if (!bizResult.success) {
           const fieldErrors: Record<string, string> = {};
-          for (const err of bizResult.error.errors) {
+          for (const err of bizResult.error.issues) {
             const field = String(err.path[0]);
             if (!fieldErrors[field]) fieldErrors[field] = err.message;
           }
           return res.status(400).json({
-            message: bizResult.error.errors[0].message,
+            message: bizResult.error.issues[0].message,
             fieldErrors,
           });
         }
@@ -314,7 +314,7 @@ export function setupAuth(app: Express) {
   app.post("/api/login", (req, res, next) => {
     const parseResult = loginSchema.safeParse(req.body);
     if (!parseResult.success) {
-      return res.status(400).json({ error: parseResult.error.errors[0].message });
+      return res.status(400).json({ error: parseResult.error.issues[0].message });
     }
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
