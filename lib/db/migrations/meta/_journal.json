@@ -5,20 +5,6 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1778728911634,
-      "tag": "0000_lush_marvel_zombies",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1748909000000,
-      "tag": "0001_pos_shifts_and_staff_pin",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
       "when": 1748910000000,
       "tag": "0002_add_driver_role_and_table",
       "breakpoints": true
