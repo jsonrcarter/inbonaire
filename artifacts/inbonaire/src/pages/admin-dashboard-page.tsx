@@ -59,7 +59,7 @@ import {
   Key
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -890,6 +890,7 @@ function BusinessManagementTab() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -1056,6 +1057,14 @@ function BusinessManagementTab() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigate(`/business-dashboard?businessId=${business.id}`)}
+                            title="View Business Dashboard"
+                          >
+                            <LayoutDashboard className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"

@@ -2059,7 +2059,7 @@ export default function ProfilePage() {
             </div>
           </div>
           {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && !isInBonaireUser && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => navigate('/admin-dashboard')}
                 variant="outline"
@@ -2079,6 +2079,16 @@ export default function ProfilePage() {
               >
                 <CreditCard className="h-4 w-4" />
                 Credits
+              </Button>
+              <Button
+                onClick={() => navigate('/business-dashboard')}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-teal-500 text-teal-600 hover:bg-teal-50"
+                data-testid="button-admin-business-dashboard"
+              >
+                <Store className="h-4 w-4" />
+                Business Dashboard
               </Button>
             </div>
           )}

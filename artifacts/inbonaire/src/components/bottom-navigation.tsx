@@ -51,7 +51,7 @@ export function BottomNavigation() {
   );
 
   // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES) — but not when superadmin is in consumer mode
-  if (user && effectiveRole === "BUSINESS") {
+  if (user && (effectiveRole === "BUSINESS" || effectiveRole === "ADMIN" || effectiveRole === "SUPERADMIN")) {
     const businessId = business?.id;
     const isServiceBusiness = business?.businessType === "SERVICE";
 

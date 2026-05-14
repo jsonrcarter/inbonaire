@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useLocation, Link } from "wouter";
+import { useLocation, Link, useSearch } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadToServer } from "@/lib/upload";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -572,7 +572,11 @@ export default function BusinessDashboardPage() {
   const { user } = useAuth();
   const { business: ownBusiness, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
   const isAdminUser = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
-  const [adminBusinessId, setAdminBusinessId] = React.useState<number | null>(null);
+  const searchParams = useSearch();
+  const urlBusinessIdParam = new URLSearchParams(searchParams).get('businessId');
+  const [adminBusinessId, setAdminBusinessId] = React.useState<number | null>(
+    urlBusinessIdParam ? Number(urlBusinessIdParam) : null
+  );
   const [adminSearchQuery, setAdminSearchQuery] = React.useState('');
 
   const { data: adminSearchResults = [] } = useQuery<any[]>({
