@@ -10,6 +10,7 @@ import { BusinessCard } from "@/components/business-card";
 import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag, ShoppingBag, Car, Compass, Users } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getEventCategoryLabel } from "@shared/constants";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -18,6 +19,13 @@ export default function SearchPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const { user: currentUser } = useAuth();
+
+  useDocumentMeta({
+    title: 'Search — Businesses, Food & Events in Bonaire',
+    description: 'Search across all local businesses, restaurants, shops, services, and events in Bonaire. Find exactly what you need on the island.',
+    ogUrl: 'https://inbonaire.com/search',
+    canonicalUrl: 'https://inbonaire.com/search',
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [debouncedQuery, setDebouncedQuery] = useState("");

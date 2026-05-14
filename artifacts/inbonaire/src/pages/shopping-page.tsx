@@ -21,6 +21,7 @@ import { useLocation } from "wouter";
 import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
@@ -39,6 +40,13 @@ export default function ShoppingPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, navigate] = useLocation();
+
+  useDocumentMeta({
+    title: 'Local Shops & Shopping in Bonaire',
+    description: 'Shop local stores and boutiques in Bonaire. Find clothing, souvenirs, groceries, electronics, home goods, and more from island businesses.',
+    ogUrl: 'https://inbonaire.com/shopping',
+    canonicalUrl: 'https://inbonaire.com/shopping',
+  });
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");

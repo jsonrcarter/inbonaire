@@ -68,6 +68,7 @@ import { AddHappyHourModal } from '@/components/events/AddHappyHourModal';
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { calculateOnlineFee } from "@shared/pricing";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
@@ -533,6 +534,14 @@ function ChallengeCard({
 
 export default function EventsPage() {
   const { t } = useLanguage();
+
+  useDocumentMeta({
+    title: 'Events & Activities in Bonaire',
+    description: 'Discover upcoming events, activities, happy hours, and challenges in Bonaire. Join local experiences, community events, and island entertainment.',
+    ogUrl: 'https://inbonaire.com/events',
+    canonicalUrl: 'https://inbonaire.com/events',
+  });
+
   const { user } = useAuth();
   const effectiveRole = useEffectiveRole();
   const { toast } = useToast();

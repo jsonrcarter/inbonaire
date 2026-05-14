@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
@@ -48,6 +49,13 @@ export default function FoodPage() {
   const { currentLocation } = useUserLocation();
   const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
   const { t } = useLanguage();
+
+  useDocumentMeta({
+    title: 'Restaurants & Food in Bonaire',
+    description: 'Order food from local restaurants, food trucks, and cafés in Bonaire. Browse menus, discover local cuisine, and get delivery or takeout.',
+    ogUrl: 'https://inbonaire.com/food',
+    canonicalUrl: 'https://inbonaire.com/food',
+  });
   const { toast } = useToast();
   const cartStore = useCartStore();
   const [selectedCategory, setSelectedCategory] = useState(() => localStorage.getItem("inbonaire_food_category") || "ALL");

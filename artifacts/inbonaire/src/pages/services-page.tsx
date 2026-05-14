@@ -61,6 +61,7 @@ import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { ViewServicesPopup } from "@/components/view-services-popup";
@@ -146,6 +147,14 @@ function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, 
 
 export default function ServicesPage() {
   const { t } = useLanguage();
+
+  useDocumentMeta({
+    title: 'Services in Bonaire',
+    description: 'Find local services in Bonaire: beauty, wellness, fitness, home repair, healthcare, professional services, and more from trusted island providers.',
+    ogUrl: 'https://inbonaire.com/services',
+    canonicalUrl: 'https://inbonaire.com/services',
+  });
+
   const cartStore = useCartStore();
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");

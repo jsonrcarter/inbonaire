@@ -13,6 +13,7 @@ import { usePremiumStatus } from "@/hooks/use-premium-status";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { ServiceAppointment } from "@/components/service-appointment";
 import { TableReservation } from "@/components/table-reservation";
@@ -260,6 +261,24 @@ export default function BusinessDetailPage() {
       if (!res.ok) throw new Error("Failed to fetch business details");
       return res.json();
     }
+  });
+
+  const businessTypeLabel =
+    business?.businessType === 'RESTAURANT' ? 'Restaurant' :
+    business?.businessType === 'SHOP' ? 'Shop' :
+    business?.businessType === 'SERVICE' ? 'Service' : 'Business';
+
+  useDocumentMeta({
+    title: business?.name
+      ? `${business.name} — ${businessTypeLabel} in Bonaire`
+      : undefined,
+    description: business?.description
+      ? `${business.description.slice(0, 140)} — ${business.name} on inBonaire.`
+      : undefined,
+    ogImage: business?.logoUrl || business?.imageUrl || undefined,
+    ogUrl: `https://inbonaire.com/business/${id}`,
+    ogType: 'business.business',
+    canonicalUrl: `https://inbonaire.com/business/${id}`,
   });
 
   // Fetch the current user's business account associations to check access
