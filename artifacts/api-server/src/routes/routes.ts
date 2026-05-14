@@ -26725,12 +26725,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           sql`${employeeClockSessions.clockInTime} <= ${end}`
         ));
 
-      const periodTipAllocations = await db.select().from(tipAllocationsTable)
-        .where(and(
-          eq(tipAllocationsTable.businessId, businessId),
-          gte(tipAllocationsTable.createdAt, start),
-          sql`${tipAllocationsTable.createdAt} <= ${end}`
-        )).catch(() => [] as any[]);
+      type TipRow = typeof tipAllocationsTable.$inferSelect;
+      let periodTipAllocations: TipRow[] = [];
+      try {
+        periodTipAllocations = await db.select().from(tipAllocationsTable)
+          .where(and(
+            eq(tipAllocationsTable.businessId, businessId),
+            gte(tipAllocationsTable.createdAt, start),
+            sql`${tipAllocationsTable.createdAt} <= ${end}`
+          ));
+      } catch {
+        // Tips may not have been allocated for this period; treat as zero
+      }
 
       const payrollData = employees.map((emp) => {
         const empSessions = sessions.filter(s => s.employeeId === emp.id);
@@ -26754,8 +26760,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const regularPay = regularHours * hourlyRate;
         const overtimePay = overtimeHours * hourlyRate * overtimeMultiplier;
         const grossPay = regularPay + overtimePay;
-        const empTips = periodTipAllocations.filter((t: any) => t.employeeId === emp.id);
-        const totalTips = empTips.reduce((sum: number, t: any) => sum + parseFloat(t.amount || '0'), 0);
+        const empTips = periodTipAllocations.filter(t => t.employeeId === emp.id);
+        const totalTips = empTips.reduce((sum, t) => sum + parseFloat(t.amount || '0'), 0);
         return {
           employeeId: emp.id,
           userId: emp.userId,

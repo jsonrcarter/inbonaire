@@ -221,6 +221,12 @@ export default function TeamsDashboardPage() {
     }
   });
 
+  // Single resolved permission booleans — all UI gates derive from these.
+  // Combines server-side capabilities (subscription + DB role) with client-side role check.
+  const hasInventoryAccess = !!(portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole));
+  const hasStaffAccess = !!(portalData?.capabilities?.myPeople || canAccessPeople(portalData?.employee?.posRole));
+  const hasPayrollAccess = canAccessPeople(portalData?.employee?.posRole);
+
   const sendChatMutation = useMutation({
     mutationFn: async (content: string) => {
       return apiRequest("POST", "/api/teams/chat", { content });
@@ -550,7 +556,7 @@ export default function TeamsDashboardPage() {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            {(portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole)) && (
+            {hasInventoryAccess && (
               <TabsTrigger value="inventory" className="flex items-center gap-2 py-3 px-4">
                 <Package className="h-4 w-4" />
                 Inventory
@@ -572,7 +578,7 @@ export default function TeamsDashboardPage() {
               <MessageSquare className="h-4 w-4" />
               Team Chat
             </TabsTrigger>
-            {canAccessPeople(portalData?.employee?.posRole) && (
+            {hasPayrollAccess && (
               <TabsTrigger value="payroll" className="flex items-center gap-2 py-3 px-4">
                 <BarChart3 className="h-4 w-4" />
                 Payroll
@@ -595,9 +601,9 @@ export default function TeamsDashboardPage() {
 
             <EmployeeQuickActions posRole={portalData?.employee?.posRole} permissions={[
               ...(portalData?.capabilities?.orders ? ['orders'] : []),
-              ...((portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole)) ? ['inventory'] : []),
+              ...(hasInventoryAccess ? ['inventory'] : []),
               ...(portalData?.capabilities?.pos ? ['pos'] : []),
-              ...((portalData?.capabilities?.myPeople || canAccessPeople(portalData?.employee?.posRole)) ? ['staff'] : [])
+              ...(hasStaffAccess ? ['staff'] : [])
             ]} />
           </TabsContent>
 
@@ -821,7 +827,7 @@ export default function TeamsDashboardPage() {
           <TabsContent value="inventory" className="space-y-4">
             <InventoryTabContent
               businessAccount={{ businessId: portalData?.business?.id }}
-              skipPasscode={canAccessInventory(portalData?.employee?.posRole)}
+              skipPasscode={hasInventoryAccess}
             />
           </TabsContent>
 
@@ -1096,7 +1102,7 @@ export default function TeamsDashboardPage() {
           </TabsContent>
 
           {/* Payroll tab — MANAGER / OWNER only */}
-          {canAccessPeople(portalData?.employee?.posRole) && (
+          {hasPayrollAccess && (
             <TabsContent value="payroll" className="space-y-4">
               <EnhancedStaffManagement businessId={portalData?.business?.id} />
             </TabsContent>

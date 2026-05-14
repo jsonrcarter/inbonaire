@@ -377,7 +377,9 @@ export function EmployeePerformanceWidget() {
 }
 
 export function EmployeeQuickActions({ permissions = [], posRole }: { permissions?: string[]; posRole?: string }) {
-  const inventoryAllowed = canAccessInventory(posRole) || permissions.includes('inventory');
+  // permissions array is pre-resolved by the parent using both capabilities and posRole;
+  // use it as the single source of truth here.
+  const inventoryAllowed = permissions.includes('inventory');
   const { toast } = useToast();
   const [showTimeOffDialog, setShowTimeOffDialog] = useState(false);
   const [timeOffStartDate, setTimeOffStartDate] = useState("");

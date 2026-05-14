@@ -113,6 +113,9 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     if (membersError) toast({ title: "Failed to load team members", variant: "destructive" });
   }, [membersError]);
 
+  // Single resolved inventory gate: server capability takes precedence, posRole is fallback.
+  const hasInventoryAccess = !!(portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole));
+
   // Real-time order updates via WebSocket
   useEffect(() => {
     if (!isOpen) return;
@@ -267,7 +270,7 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            {(portalData?.capabilities.inventory || canAccessInventory(portalData?.employee.posRole)) && (
+            {hasInventoryAccess && (
               <TabsTrigger value="inventory" className="flex items-center gap-2">
                 <Package className="h-4 w-4" />
                 Inventory
