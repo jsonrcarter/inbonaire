@@ -72,8 +72,8 @@ export function generatePricingPDF() {
   yPosition += 3;
 
   const subscriptions = [
-    { name: 'Business Account', cost: '$40/month', trial: 'First month free' },
-    { name: 'inBonaire Teams (POS)', cost: '$65/month', trial: 'First month free' },
+    { name: 'inBonaire Business', cost: '$40/month', trial: 'First month free' },
+    { name: 'inBonaire Business Pro (POS)', cost: '$65/month', trial: 'First month free' },
     { name: 'Happy Hour Club', cost: '$80/month', trial: 'No free trial' }
   ];
 

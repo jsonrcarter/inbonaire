@@ -1183,7 +1183,7 @@ export default function BusinessDashboardPage() {
                       {t('business.dashboard.advancedManagement', 'Advanced Business Management')}
                     </CardTitle>
                     <CardDescription className="text-blue-700 dark:text-blue-400">
-                      {t('business.dashboard.accessAdvancedFeatures', 'Access advanced features through inBonaire Teams')}
+                      {t('business.dashboard.accessAdvancedFeatures', 'Access advanced features through inBonaire Business Pro')}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="text-blue-700 dark:text-blue-400">

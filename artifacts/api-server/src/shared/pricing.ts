@@ -74,7 +74,7 @@ export const PRICING = {
     BUSINESS_ACCOUNT: {
       monthlyCost: 40,
       firstMonthFree: true,
-      name: "Business Account",
+      name: "inBonaire Business",
       description: "Includes business dashboard, analytics, menu management, and profile listing",
       features: [
         "Business dashboard",
@@ -87,7 +87,7 @@ export const PRICING = {
     INBONAIRE_TEAMS: {
       monthlyCost: 65,
       firstMonthFree: true,
-      name: "inBonaire Teams",
+      name: "inBonaire Business Pro",
       description: "Includes full POS system, order management, and restaurant tools",
       features: [
         "Full POS system",
@@ -96,7 +96,7 @@ export const PRICING = {
         "Staff management",
         "Inventory tracking",
         "Real-time sync",
-        "All Business Account features"
+        "All inBonaire Business features"
       ]
     },
     HAPPY_HOUR_CLUB: {

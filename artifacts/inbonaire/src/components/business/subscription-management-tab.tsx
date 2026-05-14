@@ -52,7 +52,7 @@ interface SubscriptionDetails {
 
 const PLAN_META = {
   BUSINESS_ACCOUNT: {
-    label: "Business Account",
+    label: "inBonaire Business",
     icon: Package,
     color: "text-blue-600",
     bg: "bg-blue-50 border-blue-200",
@@ -62,14 +62,14 @@ const PLAN_META = {
     description: "Core business presence — dashboard, analytics, menu & profile listing",
   },
   INBONAIRE_TEAMS: {
-    label: "inBonaire Teams",
+    label: "inBonaire Business Pro",
     icon: Monitor,
     color: "text-purple-600",
     bg: "bg-purple-50 border-purple-200",
     badgeVariant: "default" as const,
     cost: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.monthlyCost,
     features: PRICING.SUBSCRIPTIONS.INBONAIRE_TEAMS.features,
-    description: "Full POS system, order management, staff tools & everything in Business Account",
+    description: "Full POS system, order management, staff tools & everything in inBonaire Business",
   },
 };
 

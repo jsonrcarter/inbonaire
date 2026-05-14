@@ -377,7 +377,7 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       if (!businessId || isNaN(businessId)) {
         return res.status(403).json({
           error: 'UPGRADE_REQUIRED',
-          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' : 'inBonaire Business'} subscription.`,
           requiredTier: minTier,
           currentTier: null,
         });
@@ -387,7 +387,7 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       if (!business) {
         return res.status(403).json({
           error: 'UPGRADE_REQUIRED',
-          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' : 'inBonaire Business'} subscription.`,
           requiredTier: minTier,
           currentTier: null,
           businessId,
@@ -409,7 +409,7 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       if (business.subscriptionStatus !== 'active' || currentLevel < requiredLevel) {
         return res.status(403).json({
           error: 'UPGRADE_REQUIRED',
-          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account'} subscription.`,
+          message: `This feature requires an ${minTier === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' : 'inBonaire Business'} subscription.`,
           requiredTier: minTier,
           currentTier: currentTier === 'NONE' ? null : currentTier,
           businessId,
@@ -29605,8 +29605,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         '',
         '=== SUBSCRIPTION PLANS ===',
         'Plan Name,Monthly Cost,First Month,Features',
-        'Business Account,$40,Free,"Dashboard, Analytics, Menu, Profile, Reviews"',
-        'inBonaire Teams,$65,Free,"POS, Order Mgmt, Staff, Inventory, All BA features"',
+        'inBonaire Business,$40,Free,"Dashboard, Analytics, Menu, Profile, Reviews"',
+        'inBonaire Business Pro,$65,Free,"POS, Order Mgmt, Staff, Inventory, All BA features"',
         'Happy Hour Club,$80,Paid,"Premium Listing, Featured, Badge, Analytics"',
         '',
         '=== ADVERTISING OPTIONS ===',

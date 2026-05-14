@@ -11,8 +11,8 @@ interface UpgradeRequiredAlertProps {
 }
 
 const TIER_LABELS: Record<string, string> = {
-  BUSINESS_ACCOUNT: "Business Account",
-  INBONAIRE_TEAMS: "inBonaire Teams",
+  BUSINESS_ACCOUNT: "inBonaire Business",
+  INBONAIRE_TEAMS: "inBonaire Business Pro",
 };
 
 export function UpgradeRequiredAlert({

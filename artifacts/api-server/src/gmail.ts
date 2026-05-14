@@ -706,7 +706,7 @@ export async function sendSubscriptionExpiryWarningEmail(
 ): Promise<boolean> {
   const emailSubject = `Subscription Expiring Soon — ${businessName}`;
   const formattedDate = expiryDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  const planLabel = subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Teams' : 'Business Account';
+  const planLabel = subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' : 'inBonaire Business';
 
   const htmlBody = `
     <!DOCTYPE html>

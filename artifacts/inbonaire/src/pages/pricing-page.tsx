@@ -140,13 +140,13 @@ export default function PricingPage() {
           <div className="grid md:grid-cols-3 gap-6">
             {[
               {
-                name: "Business Account",
+                name: "inBonaire Business",
                 cost: "$40",
                 trial: "First month free",
                 features: ["Business dashboard", "Analytics & insights", "Menu management", "Profile listing", "Customer reviews"]
               },
               {
-                name: "inBonaire Teams",
+                name: "inBonaire Business Pro",
                 cost: "$65",
                 trial: "First month free",
                 features: ["Full POS system", "Order management", "Restaurant tools", "Staff management", "Inventory tracking", "Real-time sync"]
