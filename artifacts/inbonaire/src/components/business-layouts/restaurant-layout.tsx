@@ -721,7 +721,7 @@ export function RestaurantLayout({
       className="restaurant-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex flex-col"
       onClick={() => openItemDetails(item)}
     >
-      <div className="aspect-[4/3] relative bg-muted">
+      <div className="aspect-[3/4] relative bg-muted">
         <img
           src={item.image}
           alt={item.name}
@@ -729,15 +729,15 @@ export function RestaurantLayout({
           loading="lazy"
           onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
         />
-        <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
+        <div className="absolute top-1.5 left-1.5 flex gap-0.5 flex-wrap max-w-[90%]">
           {(item.popular || item.isPopular) && (
-            <Badge className="text-[10px] bg-amber-500 hover:bg-amber-600 text-white">{t('businessProfile.popular', 'Popular')}</Badge>
+            <Badge className="text-[9px] px-1 py-0 bg-amber-500 hover:bg-amber-600 text-white">{t('businessProfile.popular', 'Popular')}</Badge>
           )}
           {item.isSeasonal && (
-            <Badge className="text-[10px] bg-orange-500 hover:bg-orange-600 text-white">{t('businessProfile.seasonal', 'Seasonal')}</Badge>
+            <Badge className="text-[9px] px-1 py-0 bg-orange-500 hover:bg-orange-600 text-white">{t('businessProfile.seasonal', 'Seasonal')}</Badge>
           )}
           {item.isSpecial && (
-            <Badge className="text-[10px] bg-gradient-to-r from-amber-500 to-yellow-400 text-white">Chef's Special</Badge>
+            <Badge className="text-[9px] px-1 py-0 bg-gradient-to-r from-amber-500 to-yellow-400 text-white">Special</Badge>
           )}
         </div>
         {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
@@ -746,34 +746,33 @@ export function RestaurantLayout({
           </div>
         )}
       </div>
-      <div className="p-3 flex flex-col flex-1">
-        <h3 className="font-semibold text-sm mb-1 line-clamp-2">{item.name}</h3>
-        <p className="text-muted-foreground text-xs mb-2 line-clamp-2">{item.description}</p>
+      <div className="p-2 flex flex-col flex-1 min-h-0">
+        <h3 className="font-semibold text-xs leading-tight line-clamp-1">{item.name}</h3>
         {item.dietary && item.dietary.length > 0 && (
-          <div className="flex gap-1 mb-2 flex-wrap">
-            {item.dietary.slice(0, 3).map(diet => (
-              <Badge key={diet} variant="outline" className="text-[10px] capitalize">{diet.replace('-', ' ')}</Badge>
+          <div className="flex gap-0.5 mt-1 flex-wrap">
+            {item.dietary.slice(0, 2).map(diet => (
+              <Badge key={diet} variant="outline" className="text-[9px] px-1 py-0 capitalize">{diet.replace('-', ' ')}</Badge>
             ))}
           </div>
         )}
         {(item.sizeKidsAvailable || item.sizeSmallAvailable || item.sizeLargeAvailable) && (
-          <div className="flex gap-1 mb-2">
-            {item.sizeKidsAvailable && <Badge variant="outline" className="text-[10px] bg-blue-50 border-blue-200 text-blue-700">Kids</Badge>}
-            {item.sizeSmallAvailable && <Badge variant="outline" className="text-[10px] bg-green-50 border-green-200 text-green-700">Small</Badge>}
-            {item.sizeLargeAvailable && <Badge variant="outline" className="text-[10px] bg-purple-50 border-purple-200 text-purple-700">Large</Badge>}
+          <div className="flex gap-0.5 mt-1">
+            {item.sizeKidsAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-blue-50 border-blue-200 text-blue-700">Kids</Badge>}
+            {item.sizeSmallAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-green-50 border-green-200 text-green-700">S</Badge>}
+            {item.sizeLargeAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-purple-50 border-purple-200 text-purple-700">L</Badge>}
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between pt-1">
-          <span className="font-bold text-base">{formatCurrency(item.price)}</span>
+        <div className="mt-auto flex flex-col gap-1 pt-1">
+          <span className="font-bold text-sm leading-none">{formatCurrency(item.price)}</span>
           {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-            <Button size="sm" disabled variant="outline" className="h-8 text-xs px-2">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+            <Button size="sm" disabled variant="outline" className="h-7 text-[10px] px-2 py-0 w-full">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+            <div className="flex items-center justify-center gap-1">
+              <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
                 <Minus className="h-3 w-3" />
               </Button>
-              <span className="w-5 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
-              <Button size="sm" variant="outline" className="h-8 w-8 p-0"
+              <span className="w-4 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
+              <Button size="sm" variant="outline" className="h-7 w-7 p-0"
                 onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                 disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
               >
@@ -781,51 +780,11 @@ export function RestaurantLayout({
               </Button>
             </div>
           ) : (
-            <Button size="sm" className="h-8 text-xs px-2" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
+            <Button size="sm" className="h-7 text-[10px] px-2 py-0 w-full" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
               {t('businessProfile.addToCart', 'Add')}
             </Button>
           )}
         </div>
-        {ownerVerified && (
-          <div className="flex items-center justify-between mt-2 pt-2 border-t border-border" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-1">
-              <Switch
-                checked={item.isAvailable !== false}
-                onCheckedChange={(checked) => toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked })}
-              />
-              <span className="text-[10px] text-muted-foreground">
-                {item.isAvailable !== false ? "On" : "Off"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => {
-                setEditingMenuItem({
-                  id: item.id, name: item.name, description: item.description,
-                  price: Number(item.price), categoryId: item.categoryId, imageUrl: item.image,
-                  isAvailable: item.isAvailable ?? true, dietaryTags: item.dietary || [],
-                  isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
-                  sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
-                  sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: item.budgetEligible,
-                  itemType: item.itemType, preparationTime: item.preparationTime,
-                  calories: item.calories, spiceLevel: item.spiceLevel,
-                  allergens: item.allergens, ingredients: item.ingredients,
-                  priceKids: item.priceKids, priceSmall: item.priceSmall, priceLarge: item.priceLarge,
-                  displayPriceOption: item.displayPriceOption, prepStation: item.prepStation,
-                  prepTimeMinutes: item.prepTimeMinutes, quantityMode: item.quantityMode,
-                });
-                setShowEditMenuItemDialog(true);
-              }}>
-                <Pencil className="h-2.5 w-2.5" />
-              </Button>
-              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px] text-destructive hover:text-destructive" onClick={() => {
-                setDeletingMenuItemId(item.id);
-                setShowDeleteConfirm(true);
-              }}>
-                <Trash2 className="h-2.5 w-2.5" />
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -1472,7 +1431,7 @@ export function RestaurantLayout({
                   const paginatedItems = filteredMenuItems.slice(safePage * ITEMS_PER_PAGE, (safePage + 1) * ITEMS_PER_PAGE);
                   return (
                     <>
-                      <div className={menuViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid gap-3"}>
+                      <div className={menuViewMode === "grid" ? "grid grid-cols-3 gap-2" : "grid gap-3"}>
                         {menuViewMode === "grid" ? (
                           paginatedItems.map(item => renderMenuGridCard(item))
                         ) : (
@@ -1639,7 +1598,7 @@ export function RestaurantLayout({
 
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
-                  <div className={menuViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid gap-3"}>
+                  <div className={menuViewMode === "grid" ? "grid grid-cols-3 gap-2" : "grid gap-3"}>
                     {menuViewMode === "grid" ? (
                       filteredMenuItems
                         .filter(item => item.category === category)
