@@ -30326,25 +30326,43 @@ The image must be print-ready and commercially polished. Do not include any spel
         testUsers: 0,
         testBusinesses: 0,
         testOrders: 0,
+        testEvents: 0,
       };
-      // Delete orders for test businesses first (FK constraint)
+
+      // --- Test event cleanup (event id 5128) ---
+      await db.delete(eventAttendees).where(sql`event_id = 5128`);
+      await db.delete(eventPhotos).where(sql`event_id = 5128`);
+      const eventRes = await db.delete(events).where(sql`id = 5128`).returning();
+      deleted.testEvents = eventRes.length;
+
+      // --- Test business cleanup (ids 14497, 14498) ---
+      // Remove child records that may cause FK constraint violations before deleting businesses
       const orderRes = await db.delete(newOrders).where(sql`business_id IN (14497, 14498)`).returning();
       deleted.testOrders = orderRes.length;
-      // Delete test businesses
+      await db.delete(menuItems).where(sql`business_id IN (14497, 14498)`);
+      await db.delete(menuCategories).where(sql`business_id IN (14497, 14498)`);
+      await db.delete(productsTable).where(sql`business_id IN (14497, 14498)`);
+      await db.delete(inventoryItems).where(sql`business_id IN (14497, 14498)`);
+      await db.delete(reviews).where(sql`business_id IN (14497, 14498)`);
+      await db.delete(businessLocations).where(sql`business_id IN (14497, 14498)`);
       const bizRes = await db.delete(businesses).where(sql`id IN (14497, 14498)`).returning();
       deleted.testBusinesses = bizRes.length;
-      // Delete test users and cascade through referencing tables
+
+      // --- Test user cleanup (ids 104, 105) ---
       await db.delete(supportTickets).where(sql`user_id IN (104, 105)`);
       await db.delete(userFeedback).where(sql`user_id IN (104, 105)`);
       await db.delete(eventAttendees).where(sql`user_id IN (104, 105)`);
       await db.delete(knowledgeBaseArticles).where(sql`author_id IN (104, 105)`);
+      await db.delete(walletTransactions).where(sql`user_id IN (104, 105)`);
+      await db.delete(friendships).where(sql`user_id IN (104, 105) OR friend_id IN (104, 105)`);
       const userRes = await db.delete(users).where(sql`id IN (104, 105)`).returning();
       deleted.testUsers = userRes.length;
+
       res.json({
         success: true,
         message: 'Mock data cleanup complete',
         deleted,
-        summary: `Removed ${deleted.testUsers} test users, ${deleted.testBusinesses} test businesses, ${deleted.testOrders} related orders.`
+        summary: `Removed ${deleted.testUsers} test users, ${deleted.testBusinesses} test businesses, ${deleted.testOrders} related orders, ${deleted.testEvents} test events.`
       });
     } catch (error) {
       logRouteError('Error cleaning mock data', error, req);
