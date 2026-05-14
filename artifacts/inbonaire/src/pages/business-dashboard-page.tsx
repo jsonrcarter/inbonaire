@@ -570,7 +570,36 @@ function CustomerQRCodeSection({ businessId, businessName }: { businessId?: numb
 export default function BusinessDashboardPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
-  const { business, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
+  const { business: ownBusiness, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
+  const isAdminUser = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const [adminBusinessId, setAdminBusinessId] = React.useState<number | null>(null);
+  const [adminSearchQuery, setAdminSearchQuery] = React.useState('');
+
+  const { data: adminSearchResults = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses/admin-search', adminSearchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams({ limit: '15' });
+      if (adminSearchQuery) params.set('search', adminSearchQuery);
+      const res = await fetch(`/api/businesses?${params}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : (data.businesses || []);
+    },
+    enabled: isAdminUser && !hasBusinessAccount,
+  });
+
+  const { data: adminBusinessData, isLoading: isAdminBusinessLoading } = useQuery<any>({
+    queryKey: ['/api/businesses', adminBusinessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${adminBusinessId}`, { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: isAdminUser && !!adminBusinessId,
+  });
+
+  const isAdminViewMode = isAdminUser && !ownBusiness && !!adminBusinessId && !!adminBusinessData;
+  const business = ownBusiness ?? (isAdminViewMode ? (adminBusinessData as typeof ownBusiness) : undefined);
   const urlTab = useUrlTab();
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
@@ -863,7 +892,65 @@ export default function BusinessDashboardPage() {
     );
   }
 
-  if (!hasBusinessAccount) {
+  if (!hasBusinessAccount && !isAdminViewMode) {
+    if (isAdminUser) {
+      if (adminBusinessId && isAdminBusinessLoading) {
+        return (
+          <div className="min-h-screen bg-background">
+            <AppHeader />
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="min-h-screen bg-background">
+          <AppHeader />
+          <div className="container mx-auto px-4 py-8 max-w-lg">
+            <div className="text-center mb-6">
+              <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+              <h2 className="text-xl font-semibold mb-1">Select a Business to Manage</h2>
+              <p className="text-sm text-muted-foreground">Search for any business on the platform to view its dashboard</p>
+            </div>
+            <div className="relative mb-4">
+              <Input
+                placeholder="Search businesses by name..."
+                value={adminSearchQuery}
+                onChange={(e) => setAdminSearchQuery(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              {adminSearchResults.map((biz: any) => (
+                <button
+                  key={biz.id}
+                  onClick={() => setAdminBusinessId(biz.id)}
+                  className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted/60 transition-colors flex items-center gap-3"
+                >
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                    {biz.logoUrl ? (
+                      <img src={biz.logoUrl} alt={biz.name} className="w-10 h-10 rounded-full object-cover" />
+                    ) : (
+                      <Store className="h-5 w-5 text-primary" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm truncate">{biz.name}</p>
+                    <p className="text-xs text-muted-foreground">{biz.businessType}</p>
+                  </div>
+                </button>
+              ))}
+              {adminSearchResults.length === 0 && adminSearchQuery && (
+                <p className="text-center text-sm text-muted-foreground py-4">No businesses found for "{adminSearchQuery}"</p>
+              )}
+              {adminSearchResults.length === 0 && !adminSearchQuery && (
+                <p className="text-center text-sm text-muted-foreground py-4">Start typing to search businesses</p>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="container mx-auto py-6">
         <Alert>
@@ -901,6 +988,25 @@ export default function BusinessDashboardPage() {
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader />
+
+      {isAdminViewMode && (
+        <div className="bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800">
+          <div className="container mx-auto px-4 py-2 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-sm text-blue-800 dark:text-blue-300">
+              <Eye className="h-4 w-4 shrink-0" />
+              <span>Viewing <strong>{business?.name}</strong> as admin</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs h-7 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40"
+              onClick={() => setAdminBusinessId(null)}
+            >
+              Switch business
+            </Button>
+          </div>
+        </div>
+      )}
 
       {trialDaysLeft !== null && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800">
