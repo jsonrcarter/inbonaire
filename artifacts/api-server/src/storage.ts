@@ -320,7 +320,8 @@ export interface IStorage {
   countActivePoolParticipation(userId: number): Promise<number>;
   createPoolShare(pool: InsertPoolShare): Promise<PoolShare>;
   updatePoolShare(id: number, data: Partial<InsertPoolShare> & { collectedAmount?: string }): Promise<PoolShare>;
-  
+  deletePoolShare(poolId: number): Promise<void>;
+
   // Pool Participant methods
   getPoolParticipants(poolId: number): Promise<PoolParticipant[]>;
   getPoolParticipant(poolId: number, userId: number): Promise<PoolParticipant | undefined>;
@@ -2429,6 +2430,13 @@ export class MemStorage {
     const updated = { ...existing, ...data, updatedAt: new Date() };
     this.poolShares.set(id, updated);
     return updated;
+  }
+
+  async deletePoolShare(poolId: number): Promise<void> {
+    for (const [id, p] of this.poolParticipants.entries()) {
+      if (p.poolId === poolId) this.poolParticipants.delete(id);
+    }
+    this.poolShares.delete(poolId);
   }
 
   async getPoolParticipants(poolId: number): Promise<PoolParticipant[]> {
@@ -6898,6 +6906,11 @@ export class DatabaseStorage {
       .where(eq(poolShares.id, id))
       .returning();
     return updated;
+  }
+
+  async deletePoolShare(poolId: number): Promise<void> {
+    await db.delete(poolParticipants).where(eq(poolParticipants.poolId, poolId));
+    await db.delete(poolShares).where(eq(poolShares.id, poolId));
   }
 
   // Pool Participant methods (DatabaseStorage)

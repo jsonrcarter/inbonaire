@@ -8122,6 +8122,22 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.delete("/api/admin/pool-shares/by-code/:code", authMiddleware, async (req, res) => {
+    if (req.user!.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: "SUPERADMIN access required" });
+    }
+    try {
+      const pool = await storage.getPoolShareByCode(req.params.code);
+      if (!pool) return res.status(404).json({ message: "Pool share not found" });
+      await storage.deletePoolShare(pool.id);
+      req.log.info({ poolCode: req.params.code, poolId: pool.id }, "Pool share deleted by SUPERADMIN");
+      res.json({ success: true, message: `Pool share ${req.params.code} deleted` });
+    } catch (error) {
+      logRouteError('Error deleting pool share', error, req);
+      res.status(500).json({ message: "Failed to delete pool share" });
+    }
+  });
+
   app.get("/api/pool-shares/:id", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view pool share" });
