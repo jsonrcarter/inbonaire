@@ -134,7 +134,12 @@ export default function AuthPage() {
   const onRegisterSubmit = (values: RegisterValues) => {
     // Remove confirmPassword as it's not in the API schema
     const { confirmPassword, ...registerData } = values;
-    registerMutation.mutate(registerData as Parameters<typeof registerMutation.mutate>[0]);
+    registerMutation.mutate({
+      username: registerData.username,
+      email: registerData.email,
+      password: registerData.password,
+      fullName: registerData.fullName,
+    });
   };
 
   // Handle social login
