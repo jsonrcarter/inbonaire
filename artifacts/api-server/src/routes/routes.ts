@@ -25843,7 +25843,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (delivery.driverUserId) {
             driverUser = await storage.getUser(delivery.driverUserId);
           }
+        } else if (delivery.driverUserId) {
+          // Assigned via new driver-role flow (no legacy businessEmployee entry)
+          driverUser = await storage.getUser(delivery.driverUserId);
         }
+        
+        const driverName = driverUser?.fullName || driverUser?.username || null;
         
         return {
           ...delivery,
@@ -25864,8 +25869,12 @@ The image must be print-ready and commercially polished. Do not include any spel
             id: driver.id,
             position: driver.position,
             userId: driver.userId,
-            name: driverUser?.fullName || driverUser?.username || 'Unknown'
+            name: driverName || 'Unknown'
+          } : driverUser ? {
+            id: delivery.driverUserId,
+            name: driverName,
           } : null,
+          driverName,
           businessType: business.businessType
         };
       }));
@@ -29944,14 +29953,26 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const orderId = parseInt(req.params.orderId);
       const { status } = req.body;
-      const ALLOWED = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'FAILED'];
-      if (!ALLOWED.includes(String(status))) {
-        res.status(400).json({ message: 'Invalid status transition' }); return;
-      }
       const [delivery] = await db.select().from(orderDeliveries)
         .where(eq(orderDeliveries.orderId, orderId)).limit(1);
       if (!delivery || delivery.driverUserId !== req.user!.id) {
         res.status(403).json({ message: 'Not authorized to update this delivery' }); return;
+      }
+      // Enforce strict forward-only status transitions
+      const VALID_TRANSITIONS: Record<string, string[]> = {
+        'ASSIGNED':  ['PICKED_UP', 'FAILED'],
+        'PICKED_UP': ['IN_TRANSIT', 'FAILED'],
+        'IN_TRANSIT': ['DELIVERED', 'FAILED'],
+        'DELIVERED': [],
+        'FAILED':    [],
+        'CANCELLED': [],
+      };
+      const currentStatus = delivery.deliveryStatus ?? 'ASSIGNED';
+      const allowedNext = VALID_TRANSITIONS[currentStatus] ?? [];
+      if (!allowedNext.includes(String(status))) {
+        res.status(400).json({
+          message: `Invalid status transition: ${currentStatus} → ${status}. Allowed: ${allowedNext.join(', ') || 'none'}`,
+        }); return;
       }
       const updated = await storage.updateDeliveryStatus(orderId, String(status));
       if (status === 'DELIVERED') {
@@ -30068,7 +30089,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         : email
         ? await storage.getUserByEmail(String(email))
         : null;
-      if (!targetUser) { res.status(404).json({ message: 'User not found' }); return; }
+      // If no existing user found by email, create a provisional driver account
+      if (!targetUser && email) {
+        const emailStr = String(email).trim().toLowerCase();
+        const baseUsername = emailStr.split('@')[0].replace(/[^a-z0-9]/g, '') || 'driver';
+        targetUser = await storage.createUser({
+          email: emailStr,
+          username: `${baseUsername}_${Date.now()}`,
+          password: null,
+          role: 'DRIVER',
+          fullName: notes || null,
+          emailVerified: false,
+        });
+      }
+      if (!targetUser) { res.status(404).json({ message: 'User not found and no email provided to invite' }); return; }
       const [existingDriver] = await db.select().from(drivers)
         .where(eq(drivers.userId, targetUser.id)).limit(1);
       if (existingDriver) {
@@ -30130,6 +30164,39 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error updating driver', error, req);
       res.status(500).json({ message: 'Failed to update driver' });
+    }
+  });
+
+  // GET /api/admin/active-deliveries — live board of all active deliveries across all businesses
+  app.get('/api/admin/active-deliveries', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+      res.status(403).json({ message: 'Admin access required' }); return;
+    }
+    try {
+      const activeDeliveries = await db.select().from(orderDeliveries)
+        .where(
+          sql`${orderDeliveries.deliveryStatus} NOT IN ('DELIVERED', 'FAILED', 'CANCELLED')`
+        )
+        .orderBy(orderDeliveries.createdAt);
+      const enriched = await Promise.all(activeDeliveries.map(async (d) => {
+        const order = await storage.getOrder(d.orderId);
+        const business = d.businessId ? await storage.getBusiness(d.businessId) : null;
+        const driverUser = d.driverUserId ? await storage.getUser(d.driverUserId) : null;
+        const customer = d.customerId ? await storage.getUser(d.customerId) : null;
+        return {
+          ...d,
+          businessName: business?.name ?? null,
+          driverName: driverUser?.fullName || driverUser?.username || null,
+          customerName: customer?.fullName || customer?.username || null,
+          orderTotal: order?.totalAmount ?? null,
+          elapsedMs: d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : null,
+        };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching admin active deliveries', error, req);
+      res.status(500).json({ message: 'Failed to fetch active deliveries' });
     }
   });
 

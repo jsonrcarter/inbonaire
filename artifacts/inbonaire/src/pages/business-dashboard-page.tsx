@@ -2607,7 +2607,11 @@ function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
                     )}
                     {delivery.driverUserId ? (
                       <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                        Driver assigned
+                        {delivery.driverName
+                          ? `Driver: ${delivery.driverName}`
+                          : delivery.driver?.name
+                          ? `Driver: ${delivery.driver.name}`
+                          : `Driver assigned (#${delivery.driverUserId})`}
                       </p>
                     ) : (
                       <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">No driver assigned</p>

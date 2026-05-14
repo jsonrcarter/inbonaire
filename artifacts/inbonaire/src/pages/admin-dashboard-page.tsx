@@ -5153,6 +5153,90 @@ function DriversManagementTab() {
           )}
         </div>
       )}
+
+      <ActiveDeliveriesBoard />
+    </div>
+  );
+}
+
+function ActiveDeliveriesBoard() {
+  const { data: deliveries = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/active-deliveries'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/active-deliveries', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const formatElapsed = (ms: number | null) => {
+    if (!ms) return '';
+    const mins = Math.floor(ms / 60000);
+    if (mins < 60) return `${mins}m ago`;
+    return `${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+  };
+
+  const statusColors: Record<string, string> = {
+    PENDING: 'bg-gray-100 text-gray-700',
+    ASSIGNED: 'bg-blue-100 text-blue-700',
+    PICKED_UP: 'bg-amber-100 text-amber-700',
+    IN_TRANSIT: 'bg-purple-100 text-purple-700',
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+          Live Deliveries ({deliveries.length})
+        </h3>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2].map(i => <div key={i} className="h-16 bg-muted rounded animate-pulse" />)}
+        </div>
+      ) : deliveries.length === 0 ? (
+        <Card>
+          <CardContent className="py-6 text-center text-sm text-muted-foreground">
+            No active deliveries right now
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {deliveries.map((d: any) => (
+            <Card key={d.id}>
+              <CardContent className="p-3">
+                <div className="flex items-start justify-between gap-2 flex-wrap">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap text-sm">
+                      <span className="font-medium">Order #{d.orderId}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColors[d.deliveryStatus] ?? 'bg-gray-100 text-gray-600'}`}>
+                        {d.deliveryStatus}
+                      </span>
+                      {d.elapsedMs && (
+                        <span className="text-xs text-muted-foreground">{formatElapsed(d.elapsedMs)}</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {d.businessName && <span>{d.businessName} → </span>}
+                      {d.customerName || `Customer #${d.customerId}`}
+                    </p>
+                    <p className="text-xs mt-0.5">
+                      {d.driverName
+                        ? <span className="text-green-600 dark:text-green-400">Driver: {d.driverName}</span>
+                        : <span className="text-amber-600 dark:text-amber-400">Unassigned</span>}
+                    </p>
+                  </div>
+                  {d.orderTotal && (
+                    <span className="text-xs font-medium shrink-0">${Number(d.orderTotal).toFixed(2)}</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
