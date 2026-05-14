@@ -26,8 +26,20 @@ export interface CXPayResponse {
   error?: string;
 }
 
-const CYBERSOURCE_HOST = 'api.cybersource.com';
 const REQUEST_TIMEOUT_MS = 30000;
+
+function getCybersourceHost(): string {
+  const baseUrl = process.env.CXPAY_BASE_URL;
+  if (baseUrl) {
+    return baseUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+  return 'api.cybersource.com';
+}
+
+function getNmiUrl(): string {
+  return process.env.CXPAY_NMI_URL || 'https://cxpay.transactiongateway.com/api/transact.php';
+}
+
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
 
@@ -147,17 +159,18 @@ async function cybersourceRequest(
   body: any,
   creds: CybersourceCredentials
 ): Promise<any> {
+  const host = getCybersourceHost();
   const date = new Date().toUTCString();
   const payload = body ? JSON.stringify(body) : '';
   const digest = body ? generateDigest(payload) : null;
 
   const signature = generateSignature(
-    method, resource, CYBERSOURCE_HOST, date, digest,
+    method, resource, host, date, digest,
     creds.merchantId, creds.keyId, creds.sharedSecret
   );
 
   const headers: Record<string, string> = {
-    'Host': CYBERSOURCE_HOST,
+    'Host': host,
     'Date': date,
     'v-c-merchant-id': creds.merchantId,
     'Signature': signature,
@@ -172,7 +185,7 @@ async function cybersourceRequest(
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const url = `https://${CYBERSOURCE_HOST}${resource}`;
+    const url = `https://${host}${resource}`;
     const response = await fetch(url, {
       method,
       headers,
@@ -258,7 +271,7 @@ async function legacyCreateCharge(amount: number, token: string, description: st
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+    const response = await fetch(getNmiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -288,7 +301,7 @@ async function legacyCreateCustomerVault(token: string): Promise<CXPayResponse> 
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+    const response = await fetch(getNmiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -316,7 +329,7 @@ async function legacyChargeVault(vaultId: string, amount: number, description: s
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch('https://cxpay.transactiongateway.com/api/transact.php', {
+    const response = await fetch(getNmiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -337,6 +350,15 @@ async function legacyChargeVault(vaultId: string, amount: number, description: s
     return { configured: true, success: false, error: mapNmiError(params.get('responsetext') || undefined) };
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+export function verifyCxpayWebhookSignature(rawBody: string, signature: string, secret: string): boolean {
+  const expected = crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
+  try {
+    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  } catch {
+    return false;
   }
 }
 

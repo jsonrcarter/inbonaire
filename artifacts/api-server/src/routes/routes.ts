@@ -165,7 +165,7 @@ async function getAdPricing() {
 }
 import { syncManager } from '../sync-manager';
 import { randomUUID, createHash } from 'crypto';
-import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount } from '../cxpayClient';
+import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount, verifyCxpayWebhookSignature } from '../cxpayClient';
 import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from '../sentooClient';
 import { SubscriptionService } from '../subscription-service';
 import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '../shared/pricing';
@@ -18601,12 +18601,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else {
         const signature = req.headers['x-sentoo-signature'] as string | undefined;
         if (!signature) {
-          logger.warn('Sentoo webhook: missing signature header');
+          logSecurityEvent('Sentoo webhook rejected: missing signature header', {
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+            path: req.path,
+          });
           return res.status(401).json({ error: 'Missing signature' });
         }
         const rawBody = (req as any).rawBody || JSON.stringify(req.body);
         if (!verifySentooSignature(rawBody, signature, webhookSecret)) {
-          logger.warn('Sentoo webhook: invalid signature');
+          logSecurityEvent('Sentoo webhook rejected: invalid HMAC signature', {
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+            path: req.path,
+          });
           return res.status(401).json({ error: 'Invalid signature' });
         }
       }
@@ -18733,6 +18741,182 @@ The image must be print-ready and commercially polished. Do not include any spel
       logRouteError('Sentoo webhook error', error, req);
       res.sendStatus(500);
     }
+  });
+
+  // CXPay Webhook — called by CXPay/Cybersource after a payment event
+  app.post('/api/webhooks/cxpay', async (req, res) => {
+    try {
+      const webhookSecret = process.env.CXPAY_WEBHOOK_SECRET;
+      if (!webhookSecret) {
+        logger.error('CXPay webhook: CXPAY_WEBHOOK_SECRET not configured — rejecting request');
+        return res.status(503).json({ error: 'Webhook verification not configured' });
+      }
+
+      const signature = (req.headers['x-cxpay-signature'] || req.headers['v-c-signature']) as string | undefined;
+      if (!signature) {
+        logSecurityEvent('CXPay webhook rejected: missing signature header', {
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+          path: req.path,
+        });
+        return res.status(401).json({ error: 'Missing signature' });
+      }
+
+      const rawBody = (req as any).rawBody || JSON.stringify(req.body);
+      if (!verifyCxpayWebhookSignature(rawBody, signature, webhookSecret)) {
+        logSecurityEvent('CXPay webhook rejected: invalid HMAC signature', {
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+          path: req.path,
+        });
+        return res.status(401).json({ error: 'Invalid signature' });
+      }
+
+      const { id: transactionId, status, clientReferenceInformation } = req.body;
+      logger.info(`CXPay webhook: transactionId=${transactionId} status=${status}`, {
+        clientRef: clientReferenceInformation?.code,
+      });
+
+      if (status === 'AUTHORIZED' || status === 'COMPLETED') {
+        const orderId = clientReferenceInformation?.code
+          ? String(clientReferenceInformation.code).replace(/^inbonaire_/, '')
+          : null;
+
+        if (orderId && !isNaN(Number(orderId))) {
+          const order = await storage.getOrder(Number(orderId));
+          if (order && order.paymentStatus === 'PENDING') {
+            await db.transaction(async (tx) => {
+              const [lockedOrder] = await tx.select().from(newOrders)
+                .where(eq(newOrders.id, order.id)).for('update');
+              if (!lockedOrder || lockedOrder.paymentStatus !== 'PENDING') {
+                logger.info(`CXPay webhook: order #${order.id} already updated, skipping`);
+                return;
+              }
+              await tx.update(newOrders)
+                .set({ paymentStatus: 'PAID' })
+                .where(eq(newOrders.id, order.id));
+              await tx.update(payments)
+                .set({ status: 'PAID' })
+                .where(and(
+                  eq(payments.transactionId, transactionId),
+                  eq(payments.status, 'PENDING')
+                ));
+              logger.info(`CXPay webhook: marked order #${order.id} as PAID`);
+            });
+
+            if (order.userId) {
+              sendPaymentConfirmationNotification(
+                order.userId,
+                order.orderNumber || `ORD-${order.id}`,
+                String(order.totalAmount || '0')
+              ).catch(err => logger.error('CXPay webhook: failed to send push notification', err));
+            }
+          }
+        }
+      } else if (status === 'DECLINED' || status === 'INVALID_REQUEST') {
+        logger.warn(`CXPay webhook: payment ${transactionId} declined/invalid`, { status });
+      }
+
+      res.sendStatus(200);
+    } catch (error) {
+      logRouteError('CXPay webhook error', error, req);
+      res.sendStatus(500);
+    }
+  });
+
+  // Payment gateway health check — admin only
+  app.get('/api/admin/payments/health', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
+    const results: Record<string, {
+      credentialsPresent: boolean;
+      mode: 'live' | 'sandbox' | 'unknown';
+      reachable?: boolean;
+      latencyMs?: number;
+      error?: string;
+    }> = {};
+
+    // CXPay / Cybersource
+    const hasCxpayRest = !!(process.env.CXPAY_MERCHANT_ID && process.env.CXPAY_REST_KEY_ID && process.env.CXPAY_REST_SHARED_SECRET);
+    const hasCxpayLegacy = !!process.env.CXPAY_API_KEY;
+    const cxpayBaseUrl = process.env.CXPAY_BASE_URL || 'api.cybersource.com';
+    const cxpayMode: 'live' | 'sandbox' | 'unknown' = cxpayBaseUrl.includes('sandbox') ? 'sandbox' : (hasCxpayRest || hasCxpayLegacy) ? 'live' : 'unknown';
+
+    if (hasCxpayRest || hasCxpayLegacy) {
+      const cxpayStart = Date.now();
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        const host = cxpayBaseUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+        const pingRes = await fetch(`https://${host}/health`, { method: 'GET', signal: controller.signal });
+        clearTimeout(timeoutId);
+        results.cxpay = {
+          credentialsPresent: true,
+          mode: cxpayMode,
+          reachable: pingRes.ok || pingRes.status < 500,
+          latencyMs: Date.now() - cxpayStart,
+        };
+      } catch (err: any) {
+        results.cxpay = {
+          credentialsPresent: true,
+          mode: cxpayMode,
+          reachable: false,
+          latencyMs: Date.now() - cxpayStart,
+          error: err?.name === 'AbortError' ? 'Timed out' : 'Unreachable',
+        };
+      }
+    } else {
+      results.cxpay = { credentialsPresent: false, mode: 'unknown' };
+    }
+
+    // Sentoo
+    const hasSentoo = !!(process.env.SENTOO_MERCHANT_KEY && process.env.SENTOO_MERCHANT_ID);
+    const sentooBaseUrl = process.env.SENTOO_BASE_URL || 'https://api.sentoo.io';
+    const sentooMode: 'live' | 'sandbox' | 'unknown' = sentooBaseUrl.includes('sandbox') || sentooBaseUrl.includes('test') ? 'sandbox' : hasSentoo ? 'live' : 'unknown';
+
+    if (hasSentoo) {
+      const sentooStart = Date.now();
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        const pingRes = await fetch(`${sentooBaseUrl.replace(/\/$/, '')}/health`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${process.env.SENTOO_MERCHANT_KEY}`,
+            'X-Merchant-Id': process.env.SENTOO_MERCHANT_ID!,
+          },
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        results.sentoo = {
+          credentialsPresent: true,
+          mode: sentooMode,
+          reachable: pingRes.ok || pingRes.status < 500,
+          latencyMs: Date.now() - sentooStart,
+        };
+      } catch (err: any) {
+        results.sentoo = {
+          credentialsPresent: true,
+          mode: sentooMode,
+          reachable: false,
+          latencyMs: Date.now() - sentooStart,
+          error: err?.name === 'AbortError' ? 'Timed out' : 'Unreachable',
+        };
+      }
+    } else {
+      results.sentoo = { credentialsPresent: false, mode: 'unknown' };
+    }
+
+    const allConfigured = results.cxpay.credentialsPresent && results.sentoo.credentialsPresent;
+    const anyUnreachable = (results.cxpay.reachable === false) || (results.sentoo.reachable === false);
+
+    res.json({
+      status: allConfigured && !anyUnreachable ? 'ok' : 'degraded',
+      gateways: results,
+      webhookSecrets: {
+        cxpay: !!process.env.CXPAY_WEBHOOK_SECRET,
+        sentoo: !!process.env.SENTOO_WEBHOOK_SECRET,
+      },
+      checkedAt: new Date().toISOString(),
+    });
   });
 
   // Check Sentoo bank payment status (for polling on return page)

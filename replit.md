@@ -60,6 +60,38 @@ _Populate as you build — explicit user instructions worth remembering across s
 - `pnpm --filter @workspace/inbonaire run typecheck` — verify frontend types (not `build`)
 - Firebase/Firestore features require `FIREBASE_SERVICE_ACCOUNT` env var
 
+## Payment Gateway Secrets
+
+All secrets are managed via Replit Secrets (environment variables). Never hardcode credentials in source.
+
+### CXPay (Cybersource REST + NMI legacy)
+| Variable | Required | Description |
+|---|---|---|
+| `CXPAY_MERCHANT_ID` | Yes | Merchant ID from CXPay / Cybersource Business Center |
+| `CXPAY_REST_KEY_ID` | Yes (primary) | REST API Key ID — obtain from CXPay merchant portal |
+| `CXPAY_REST_SHARED_SECRET` | Yes (primary) | REST API Shared Secret (Base64) — from CXPay merchant portal |
+| `CXPAY_REST_KEY_ID_BACKUP` | No | Backup REST Key ID for automatic failover |
+| `CXPAY_REST_SHARED_SECRET_BACKUP` | No | Backup REST Shared Secret for automatic failover |
+| `CXPAY_API_KEY` | No | Legacy NMI security key (fallback if REST creds absent) |
+| `CXPAY_TOKENIZATION_KEY` | No | Frontend card tokenization key (public-safe) |
+| `CXPAY_BASE_URL` | No | Override Cybersource host (default: `api.cybersource.com`; set to sandbox host for testing) |
+| `CXPAY_NMI_URL` | No | Override NMI endpoint (default: `https://cxpay.transactiongateway.com/api/transact.php`) |
+| `CXPAY_WEBHOOK_SECRET` | Yes | HMAC-SHA256 secret for verifying inbound CXPay webhooks — set in CXPay merchant portal |
+
+### Sentoo (Local Bank / BES Islands)
+| Variable | Required | Description |
+|---|---|---|
+| `SENTOO_MERCHANT_KEY` | Yes | Bearer token from Sentoo merchant dashboard |
+| `SENTOO_MERCHANT_ID` | Yes | Merchant ID from Sentoo dashboard |
+| `SENTOO_CALLBACK_URL` | Yes | Your app's return URL after payment (e.g. `https://yourdomain.com/payment/bank-return`) |
+| `SENTOO_WEBHOOK_SECRET` | Yes | HMAC-SHA256 secret for verifying inbound Sentoo webhooks — set in Sentoo dashboard |
+| `SENTOO_API_SECRET` | No | HMAC signing key for outgoing Sentoo API requests (optional request signing) |
+| `SENTOO_BASE_URL` | No | Override Sentoo API base URL (default: `https://api.sentoo.io`; set to sandbox URL for testing) |
+
+> **Obtaining credentials:**
+> - CXPay: Log in to the CXPay / Cybersource Business Center at https://businesscenter.cybersource.com
+> - Sentoo: Log in to your Sentoo merchant portal and navigate to API Settings
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details

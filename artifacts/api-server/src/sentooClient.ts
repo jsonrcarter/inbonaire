@@ -5,11 +5,14 @@
  *   SENTOO_MERCHANT_KEY   — Bearer token from your Sentoo merchant dashboard
  *   SENTOO_MERCHANT_ID    — Merchant ID from Sentoo dashboard
  *   SENTOO_CALLBACK_URL   — Your app's Sentoo return URL, e.g. https://yourdomain.com/payment/bank-return
- *   SENTOO_WEBHOOK_SECRET — (Optional) If set, webhook signature verification is enforced.
- *                          When absent, webhooks are accepted without signature checks.
+ *   SENTOO_WEBHOOK_SECRET — Required. Inbound webhook requests are verified with HMAC-SHA256
+ *                          against this secret. Requests with a missing or invalid
+ *                          x-sentoo-signature header are rejected with 401.
  *   SENTOO_API_SECRET     — (Optional) HMAC signing key for outgoing API requests.
  *                          Sentoo's current API uses Bearer token auth; if they add request
  *                          signing in the future, set this key to enable HMAC signatures.
+ *   SENTOO_BASE_URL       — (Optional) Override the Sentoo API base URL.
+ *                          Default: https://api.sentoo.io. Set to sandbox URL for testing.
  *
  * Without SENTOO_MERCHANT_KEY/SENTOO_MERCHANT_ID the client returns { configured: false }
  * and the app shows a graceful fallback.
@@ -29,6 +32,12 @@ export interface SentooResponse {
 }
 
 const REQUEST_TIMEOUT_MS = 30000;
+
+function getSentooBaseUrl(): string {
+  const baseUrl = process.env.SENTOO_BASE_URL;
+  if (baseUrl) return baseUrl.replace(/\/$/, '');
+  return 'https://api.sentoo.io';
+}
 
 function mapSentooError(statusCode: number, statusText: string, body?: any): string {
   if (statusCode === 401 || statusCode === 403) {
@@ -97,7 +106,7 @@ export async function createTransaction(rawAmount: number, description: string):
       headers['X-Timestamp'] = timestamp;
     }
 
-    const response = await fetch('https://api.sentoo.io/v1/transactions', {
+    const response = await fetch(`${getSentooBaseUrl()}/v1/transactions`, {
       method: 'POST',
       headers,
       body: requestBody,
@@ -112,7 +121,7 @@ export async function createTransaction(rawAmount: number, description: string):
       return { configured: true, success: false, error: userMessage };
     }
 
-    const data = await response.json();
+    const data = await response.json() as { paymentUrl?: string; transactionId?: string };
     return {
       configured: true,
       success: true,
@@ -160,7 +169,7 @@ export async function getTransactionStatus(transactionId: string): Promise<Sento
       headers['X-Timestamp'] = timestamp;
     }
 
-    const response = await fetch(`https://api.sentoo.io/v1/transactions/${transactionId}`, {
+    const response = await fetch(`${getSentooBaseUrl()}/v1/transactions/${transactionId}`, {
       method: 'GET',
       headers,
       signal: controller.signal,
@@ -174,7 +183,7 @@ export async function getTransactionStatus(transactionId: string): Promise<Sento
       return { configured: true, success: false, error: userMessage };
     }
 
-    const data = await response.json();
+    const data = await response.json() as { status?: SentooResponse['status'] };
     return {
       configured: true,
       success: true,

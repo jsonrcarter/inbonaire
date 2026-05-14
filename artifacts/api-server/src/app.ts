@@ -57,7 +57,7 @@ app.use(
   express.json({
     limit: "50mb",
     verify: (req: any, _res, buf) => {
-      if (req.url === "/api/webhooks/sentoo") {
+      if (req.url === "/api/webhooks/sentoo" || req.url === "/api/webhooks/cxpay") {
         req.rawBody = buf.toString("utf8");
       }
     },
