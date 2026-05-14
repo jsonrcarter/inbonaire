@@ -1,9 +1,8 @@
 import type { Plugin, ViteDevServer } from 'vite';
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-
-const BOT_UA_RE =
-  /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|linkedinbot|slackbot|discordbot|googlebot|bingbot|applebot|pinterestbot|yandexbot|metainspector|w3c_validator|scraper/i;
+// @ts-expect-error — plain ESM utility shared with serve.mjs (no .d.ts needed)
+import { BOT_UA_RE, injectMeta, buildBusinessMeta, fetchBusiness } from './seo-utils.mjs';
 
 const LISTING_META: Record<string, { title: string; description: string }> = {
   '/food': {
@@ -33,75 +32,6 @@ const LISTING_META: Record<string, { title: string; description: string }> = {
   },
 };
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function injectMeta(
-  html: string,
-  meta: {
-    title: string;
-    description: string;
-    ogImage?: string;
-    ogUrl?: string;
-    ogType?: string;
-    canonical?: string;
-  },
-): string {
-  const {
-    title,
-    description,
-    ogImage = 'https://inbonaire.com/opengraph.jpg',
-    ogUrl = 'https://inbonaire.com/',
-    ogType = 'website',
-    canonical = ogUrl,
-  } = meta;
-
-  const replacements: [RegExp, string][] = [
-    [/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`],
-    [/<meta name="description"[^>]*>/i, `<meta name="description" content="${esc(description)}">`],
-    [/<meta property="og:title"[^>]*>/i, `<meta property="og:title" content="${esc(title)}">`],
-    [/<meta property="og:description"[^>]*>/i, `<meta property="og:description" content="${esc(description)}">`],
-    [/<meta property="og:image"[^>]*>/i, `<meta property="og:image" content="${esc(ogImage)}">`],
-    [/<meta property="og:url"[^>]*>/i, `<meta property="og:url" content="${esc(ogUrl)}">`],
-    [/<meta property="og:type"[^>]*>/i, `<meta property="og:type" content="${esc(ogType)}">`],
-    [/<meta name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${esc(title)}">`],
-    [/<meta name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${esc(description)}">`],
-    [/<meta name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${esc(ogImage)}">`],
-    [/<link rel="canonical"[^>]*>/i, `<link rel="canonical" href="${esc(canonical)}">`],
-  ];
-
-  let result = html;
-  for (const [pattern, replacement] of replacements) {
-    result = result.replace(pattern, replacement);
-  }
-  return result;
-}
-
-interface BusinessData {
-  name?: string;
-  description?: string;
-  logoUrl?: string;
-  imageUrl?: string;
-  businessType?: string;
-}
-
-async function fetchBusiness(apiPort: number, id: string): Promise<BusinessData | null> {
-  try {
-    const res = await fetch(`http://127.0.0.1:${apiPort}/api/businesses/${id}`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as BusinessData;
-  } catch {
-    return null;
-  }
-}
-
 export function botMetaPlugin(apiPort = 8080): Plugin {
   let server: ViteDevServer;
 
@@ -126,27 +56,9 @@ export function botMetaPlugin(apiPort = 8080): Plugin {
           if (businessMatch) {
             const id = businessMatch[1];
             const biz = await fetchBusiness(apiPort, id);
-            if (biz?.name) {
-              const typeLabel =
-                biz.businessType === 'RESTAURANT'
-                  ? 'Restaurant'
-                  : biz.businessType === 'SHOP'
-                    ? 'Shop'
-                    : biz.businessType === 'SERVICE'
-                      ? 'Service'
-                      : 'Business';
-              const title = `${biz.name} — ${typeLabel} in Bonaire | inBonaire`;
-              const description = biz.description
-                ? `${biz.description.slice(0, 140)} — ${biz.name} on inBonaire.`
-                : `${biz.name} is a local ${typeLabel.toLowerCase()} in Bonaire. Find info, hours, and more on inBonaire.`;
-              html = injectMeta(html, {
-                title,
-                description,
-                ogImage: biz.logoUrl || biz.imageUrl,
-                ogUrl: `https://inbonaire.com/business/${id}`,
-                ogType: 'business.business',
-                canonical: `https://inbonaire.com/business/${id}`,
-              });
+            const meta = buildBusinessMeta(biz, id);
+            if (meta) {
+              html = injectMeta(html, meta);
             }
           } else {
             const listingMeta = LISTING_META[pathname];
