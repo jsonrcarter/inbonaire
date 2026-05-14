@@ -11,7 +11,7 @@ declare module "express-session" {
 }
 
 // User roles (must match the schema.ts userRoleEnum)
-type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN' | 'SUPPORT';
+type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN' | 'SUPPORT' | 'DRIVER';
 
 // Define role hierarchy (higher roles inherit permissions from lower roles)
 const roleHierarchy: Record<string, UserRole[]> = {
@@ -19,7 +19,8 @@ const roleHierarchy: Record<string, UserRole[]> = {
   'ADMIN': ['MANAGER', 'BUSINESS', 'CUSTOMER'],
   'MANAGER': ['BUSINESS', 'CUSTOMER'],
   'BUSINESS': ['CUSTOMER'],
-  'CUSTOMER': []
+  'CUSTOMER': [],
+  'DRIVER': []
 };
 
 // Default permissions mapping
@@ -95,6 +96,18 @@ const defaultPermissions = {
     'ADMIN': [],
     'SYSTEM': [],
     'RETURN': ['READ', 'WRITE', 'MANAGE']
+  },
+  // Drivers can read and update their own assigned delivery orders
+  'DRIVER': {
+    'USER': [],
+    'BUSINESS': ['READ'],
+    'ORDER': ['READ', 'WRITE'],
+    'PAYMENT': [],
+    'ANALYTICS': [],
+    'CONTENT': [],
+    'ADMIN': [],
+    'SYSTEM': [],
+    'RETURN': []
   }
 };
 

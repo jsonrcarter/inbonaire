@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 
 // User schema
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
-export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT']);
+export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT', 'DRIVER']);
 export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACCEPTED', 'BLOCKED', 'DECLINED']);
 export const profileVisibilityEnum = pgEnum('profile_visibility', ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']);
 
@@ -4218,3 +4218,24 @@ export const insertPosShiftSchema = createInsertSchema(posShifts).omit({
 
 export type PosShift = typeof posShifts.$inferSelect;
 export type InsertPosShift = z.infer<typeof insertPosShiftSchema>;
+
+// ==================== DRIVERS ====================
+
+export const drivers = pgTable("drivers", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  assignedBusinessId: integer("assigned_business_id"),
+  isActive: boolean("is_active").default(true),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDriverSchema = createInsertSchema(drivers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Driver = typeof drivers.$inferSelect;
+export type InsertDriver = z.infer<typeof insertDriverSchema>;

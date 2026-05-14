@@ -69,7 +69,7 @@ import { OfflineIndicator } from '@/components/offline-indicator';
 
 // Route protection (kept eager — tiny, required before any page renders)
 import { ProtectedRoute } from "@/lib/protected-route";
-import { AdminRoute, SupportRoute } from "@/lib/admin-route";
+import { AdminRoute, SupportRoute, DriverRoute } from "@/lib/admin-route";
 import { BusinessRoute } from "@/lib/business-route";
 
 // Lazy-loaded pages — each loads only when its route is first visited
@@ -99,6 +99,7 @@ const BankPaymentReturnPage = lazy(() => import('@/pages/bank-payment-return-pag
 const AdminCreditsPage = lazy(() => import('@/pages/admin-credits-page'));
 const SupportDashboardPage = lazy(() => import('@/pages/support-dashboard-page'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard-page'));
+const DriverPage = lazy(() => import('@/pages/driver-page'));
 const TeamsDashboardPage = lazy(() => import('@/pages/teams-dashboard-page'));
 const LeaderboardPage = lazy(() => import('@/pages/leaderboard-page'));
 const MyPeoplePage = lazy(() => import('@/pages/my-people-page'));
@@ -246,6 +247,7 @@ export default function App() {
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
+                              <DriverRoute path="/driver" component={() => <SectionErrorBoundary fallbackTitle="Driver portal error"><DriverPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />
                               <SupportRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />

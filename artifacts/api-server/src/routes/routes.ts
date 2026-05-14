@@ -111,7 +111,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -29912,6 +29912,238 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json({ success: true, media });
     } catch (error) {
       res.status(500).json({ message: 'Failed to remove media' });
+    }
+  });
+
+  // ==================== DRIVER ROUTES ====================
+
+  // GET /api/driver/orders — assigned delivery orders for the logged-in driver
+  app.get('/api/driver/orders', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    if (req.user!.role !== 'DRIVER') return res.status(403).json({ message: 'Driver access only' });
+    try {
+      const deliveryList = await db.select().from(orderDeliveries)
+        .where(eq(orderDeliveries.driverUserId, req.user!.id))
+        .orderBy(orderDeliveries.createdAt);
+      const enriched = await Promise.all(deliveryList.map(async (d) => {
+        const order = await storage.getOrder(d.orderId);
+        const business = d.businessId ? await storage.getBusiness(d.businessId) : null;
+        return { ...d, order, businessName: business?.name };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching driver orders', error, req);
+      res.status(500).json({ message: 'Failed to fetch driver orders' });
+    }
+  });
+
+  // PATCH /api/driver/orders/:orderId/status — advance delivery status
+  app.patch('/api/driver/orders/:orderId/status', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    if (req.user!.role !== 'DRIVER') return res.status(403).json({ message: 'Driver access only' });
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { status } = req.body;
+      const ALLOWED = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'FAILED'];
+      if (!ALLOWED.includes(status)) {
+        return res.status(400).json({ message: 'Invalid status transition' });
+      }
+      const [delivery] = await db.select().from(orderDeliveries)
+        .where(eq(orderDeliveries.orderId, orderId)).limit(1);
+      if (!delivery || delivery.driverUserId !== req.user!.id) {
+        return res.status(403).json({ message: 'Not authorized to update this delivery' });
+      }
+      const updated = await storage.updateDeliveryStatus(orderId, status);
+      if (status === 'DELIVERED') {
+        await storage.updateOrderStatus(orderId, 'COMPLETED');
+      } else if (status === 'IN_TRANSIT' || status === 'PICKED_UP') {
+        await storage.updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
+      }
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating driver delivery status', error, req);
+      res.status(500).json({ message: 'Failed to update delivery status' });
+    }
+  });
+
+  // POST /api/orders/:orderId/assign-driver — assign a driver to a delivery order
+  app.post('/api/orders/:orderId/assign-driver', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    const role = req.user!.role;
+    if (!['ADMIN', 'SUPERADMIN', 'BUSINESS', 'MANAGER'].includes(role)) {
+      return res.status(403).json({ message: 'Business or admin access required' });
+    }
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { driverUserId } = req.body;
+      if (!driverUserId) return res.status(400).json({ message: 'driverUserId is required' });
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: 'Order not found' });
+      const driverUser = await storage.getUser(driverUserId);
+      if (!driverUser || driverUser.role !== 'DRIVER') {
+        return res.status(400).json({ message: 'User is not a registered driver' });
+      }
+      let delivery = await storage.getOrderDelivery(orderId);
+      if (!delivery) {
+        delivery = await storage.createOrderDelivery({
+          orderId,
+          businessId: order.businessId,
+          customerId: (order as any).customerId || (order as any).userId || 0,
+          deliveryStatus: 'PENDING',
+          deliveryAddress: (order as any).deliveryAddress || null,
+          customerPhone: (order as any).customerPhone || null,
+          driverId: null,
+          driverUserId: null,
+          deliveryNotes: null,
+          driverPhone: null,
+          estimatedDeliveryTime: null,
+        });
+      }
+      const updated = await storage.assignDeliveryDriver(orderId, 0, driverUserId);
+      await storage.updateDeliveryStatus(orderId, 'ASSIGNED');
+      await sendNotificationToUser(
+        driverUserId,
+        'New Delivery Assigned',
+        `You have been assigned delivery order #${orderId}.`,
+        '/driver',
+        '/images/icon-192x192.svg'
+      );
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error assigning driver to order', error, req);
+      res.status(500).json({ message: 'Failed to assign driver' });
+    }
+  });
+
+  // GET /api/admin/drivers — list all drivers
+  app.get('/api/admin/drivers', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    try {
+      const allDrivers = await db.select().from(drivers);
+      const enriched = await Promise.all(allDrivers.map(async (d) => {
+        const user = await storage.getUser(d.userId);
+        const business = d.assignedBusinessId ? await storage.getBusiness(d.assignedBusinessId) : null;
+        const activeDeliveries = await db.select().from(orderDeliveries)
+          .where(eq(orderDeliveries.driverUserId, d.userId));
+        const activeCount = activeDeliveries.filter(
+          (x) => !['DELIVERED', 'FAILED', 'CANCELLED'].includes(x.deliveryStatus ?? '')
+        ).length;
+        return {
+          ...d,
+          username: user?.username,
+          fullName: user?.fullName,
+          email: user?.email,
+          phoneNumber: user?.phoneNumber,
+          businessName: business?.name,
+          activeDeliveryCount: activeCount,
+        };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching admin drivers', error, req);
+      res.status(500).json({ message: 'Failed to fetch drivers' });
+    }
+  });
+
+  // POST /api/admin/drivers — register a driver (by email or userId)
+  app.post('/api/admin/drivers', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    try {
+      const { userId, email, assignedBusinessId, notes } = req.body;
+      let targetUser = userId
+        ? await storage.getUser(Number(userId))
+        : email
+        ? await storage.getUserByEmail(email)
+        : null;
+      if (!targetUser) return res.status(404).json({ message: 'User not found' });
+      const [existingDriver] = await db.select().from(drivers)
+        .where(eq(drivers.userId, targetUser.id)).limit(1);
+      if (existingDriver) {
+        return res.status(409).json({ message: 'User is already a registered driver' });
+      }
+      await storage.updateUser(targetUser.id, { role: 'DRIVER' } as any);
+      const [newDriver] = await db.insert(drivers).values({
+        userId: targetUser.id,
+        assignedBusinessId: assignedBusinessId ? Number(assignedBusinessId) : null,
+        isActive: true,
+        notes: notes || null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }).returning();
+      await storage.createUserNotification({
+        userId: targetUser.id,
+        senderName: 'inBonaire',
+        type: 'info',
+        details: 'You have been registered as a delivery driver on the inBonaire platform.',
+        icon: 'truck',
+        isRead: false,
+      });
+      res.status(201).json(newDriver);
+    } catch (error) {
+      logRouteError('Error creating driver', error, req);
+      res.status(500).json({ message: 'Failed to create driver' });
+    }
+  });
+
+  // PATCH /api/admin/drivers/:userId — activate or deactivate a driver
+  app.patch('/api/admin/drivers/:userId', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    try {
+      const targetUserId = parseInt(req.params.userId);
+      const { isActive, assignedBusinessId, notes } = req.body;
+      const [existingDriver] = await db.select().from(drivers)
+        .where(eq(drivers.userId, targetUserId)).limit(1);
+      if (!existingDriver) return res.status(404).json({ message: 'Driver not found' });
+      const updateData: any = { updatedAt: new Date() };
+      if (isActive !== undefined) updateData.isActive = Boolean(isActive);
+      if (assignedBusinessId !== undefined) updateData.assignedBusinessId = assignedBusinessId ? Number(assignedBusinessId) : null;
+      if (notes !== undefined) updateData.notes = notes;
+      const [updated] = await db.update(drivers).set(updateData)
+        .where(eq(drivers.userId, targetUserId)).returning();
+      if (isActive === false) {
+        await storage.updateUser(targetUserId, { role: 'CUSTOMER' } as any);
+      } else if (isActive === true) {
+        await storage.updateUser(targetUserId, { role: 'DRIVER' } as any);
+      }
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating driver', error, req);
+      res.status(500).json({ message: 'Failed to update driver' });
+    }
+  });
+
+  // GET /api/business/:businessId/drivers — list drivers available to a business
+  app.get('/api/business/:businessId/drivers', async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: 'Unauthorized' });
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const allDrivers = await db.select().from(drivers)
+        .where(eq(drivers.isActive, true));
+      const businessDrivers = allDrivers.filter(
+        (d) => !d.assignedBusinessId || d.assignedBusinessId === businessId
+      );
+      const enriched = await Promise.all(businessDrivers.map(async (d) => {
+        const user = await storage.getUser(d.userId);
+        return {
+          ...d,
+          username: user?.username,
+          fullName: user?.fullName,
+          phoneNumber: user?.phoneNumber,
+        };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching business drivers', error, req);
+      res.status(500).json({ message: 'Failed to fetch drivers' });
     }
   });
 

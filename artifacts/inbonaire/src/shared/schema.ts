@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 
 // User schema
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
-export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT']);
+export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT', 'DRIVER']);
 export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACCEPTED', 'BLOCKED', 'DECLINED']);
 export const profileVisibilityEnum = pgEnum('profile_visibility', ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']);
 

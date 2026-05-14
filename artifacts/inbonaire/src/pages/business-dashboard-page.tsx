@@ -65,7 +65,8 @@ import {
   Sparkles,
   Save,
   Palmtree,
-  ChevronDown
+  ChevronDown,
+  Truck
 } from "lucide-react";
 import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
@@ -1168,6 +1169,11 @@ export default function BusinessDashboardPage() {
                     </CardContent>
                   </Card>
                 </div>
+
+                {/* Delivery Driver Assignment */}
+                {business?.deliveryAvailable && (
+                  <BusinessDeliveryDriverPanel businessId={business.id} />
+                )}
 
                 {/* Teams App Notice */}
                 <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
@@ -2505,5 +2511,155 @@ export function VacationModeControl({ businessId }: { businessId?: number }) {
         )}
       </div>
     </div>
+  );
+}
+
+function BusinessDeliveryDriverPanel({ businessId }: { businessId?: number }) {
+  const { toast } = useToast();
+  const [selectedOrderId, setSelectedOrderId] = React.useState<number | null>(null);
+  const [selectedDriverId, setSelectedDriverId] = React.useState<string>('');
+
+  const { data: deliveryOrders = [], refetch: refetchDeliveries } = useQuery<any[]>({
+    queryKey: ['/api/business/deliveries', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/deliveries`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+    refetchInterval: 30000,
+  });
+
+  const { data: availableDrivers = [] } = useQuery<any[]>({
+    queryKey: ['/api/business/delivery-drivers', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/business/delivery-drivers`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const assignDriver = useMutation({
+    mutationFn: async ({ orderId, driverUserId }: { orderId: number; driverUserId: number }) => {
+      const res = await apiRequest('POST', `/api/orders/${orderId}/assign-driver`, { driverUserId });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Driver assigned', description: 'The delivery has been assigned to the selected driver.' });
+      setSelectedOrderId(null);
+      setSelectedDriverId('');
+      refetchDeliveries();
+    },
+    onError: (err: Error) => {
+      toast({ title: 'Assignment failed', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const activeDeliveries = deliveryOrders.filter(
+    (d: any) => !['DELIVERED', 'FAILED', 'CANCELLED'].includes(d.deliveryStatus ?? '')
+  );
+
+  if (activeDeliveries.length === 0 && availableDrivers.length === 0) return null;
+
+  return (
+    <Card className="border-amber-200 bg-amber-50/30 dark:bg-amber-950/10 dark:border-amber-800/50">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Truck className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          Deliveries
+        </CardTitle>
+        <CardDescription>
+          {activeDeliveries.length > 0 ? `${activeDeliveries.length} active delivery orders` : 'No active deliveries'}
+          {availableDrivers.length > 0 ? ` • ${availableDrivers.length} driver${availableDrivers.length > 1 ? 's' : ''} available` : ''}
+        </CardDescription>
+      </CardHeader>
+      {activeDeliveries.length > 0 && (
+        <CardContent>
+          <div className="space-y-3">
+            {activeDeliveries.slice(0, 5).map((delivery: any) => {
+              const statusColors: Record<string, string> = {
+                PENDING: 'bg-gray-100 text-gray-700',
+                ASSIGNED: 'bg-blue-100 text-blue-700',
+                PICKED_UP: 'bg-amber-100 text-amber-700',
+                IN_TRANSIT: 'bg-purple-100 text-purple-700',
+              };
+              const statusColor = statusColors[delivery.deliveryStatus] ?? 'bg-gray-100 text-gray-600';
+              const isAssigning = selectedOrderId === delivery.orderId;
+
+              return (
+                <div key={delivery.id} className="flex items-start justify-between gap-3 p-3 rounded-lg bg-background border">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium text-sm">Order #{delivery.orderId}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor}`}>
+                        {delivery.deliveryStatus}
+                      </span>
+                    </div>
+                    {delivery.deliveryAddress && (
+                      <p className="text-xs text-muted-foreground mt-1 truncate">
+                        {typeof delivery.deliveryAddress === 'object'
+                          ? (delivery.deliveryAddress.street || delivery.deliveryAddress.fullAddress || JSON.stringify(delivery.deliveryAddress))
+                          : String(delivery.deliveryAddress)}
+                      </p>
+                    )}
+                    {delivery.driverUserId ? (
+                      <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                        Driver assigned
+                      </p>
+                    ) : (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">No driver assigned</p>
+                    )}
+                  </div>
+                  {!delivery.driverUserId && availableDrivers.length > 0 && (
+                    <div className="shrink-0">
+                      {isAssigning ? (
+                        <div className="flex items-center gap-2">
+                          <select
+                            className="text-xs border rounded px-2 py-1 bg-background"
+                            value={selectedDriverId}
+                            onChange={(e) => setSelectedDriverId(e.target.value)}
+                          >
+                            <option value="">Select driver...</option>
+                            {availableDrivers.map((d: any) => (
+                              <option key={d.userId} value={d.userId}>
+                                {d.fullName || d.username || `Driver #${d.userId}`}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs"
+                            disabled={!selectedDriverId || assignDriver.isPending}
+                            onClick={() => assignDriver.mutate({ orderId: delivery.orderId, driverUserId: Number(selectedDriverId) })}
+                          >
+                            {assignDriver.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Assign'}
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSelectedOrderId(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1"
+                          onClick={() => setSelectedOrderId(delivery.orderId)}
+                        >
+                          <Truck className="h-3 w-3" />
+                          Assign Driver
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      )}
+    </Card>
   );
 }

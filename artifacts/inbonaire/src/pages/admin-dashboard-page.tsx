@@ -59,7 +59,7 @@ import {
   Key
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -329,6 +329,10 @@ export default function AdminDashboardPage() {
                 <Building2 className="h-4 w-4" />
                 <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
               </TabsTrigger>
+              <TabsTrigger value="drivers" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Truck className="h-4 w-4" />
+                <span className="hidden sm:inline">Drivers</span>
+              </TabsTrigger>
               {user?.role === 'SUPERADMIN' && (
                 <TabsTrigger value="subscriptions" className="flex items-center gap-1 text-xs sm:text-sm">
                   <Crown className="h-4 w-4" />
@@ -394,6 +398,10 @@ export default function AdminDashboardPage() {
 
           <TabsContent value="businesses">
             <BusinessManagementTab />
+          </TabsContent>
+
+          <TabsContent value="drivers">
+            <DriversManagementTab />
           </TabsContent>
 
           {user?.role === 'SUPERADMIN' && (
@@ -4927,6 +4935,224 @@ function SuperadminProfileTab() {
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function DriversManagementTab() {
+  const { toast } = useToast();
+  const [search, setSearch] = useState('');
+  const [addEmail, setAddEmail] = useState('');
+  const [addNotes, setAddNotes] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const { data: drivers = [], isLoading, refetch } = useQuery<any[]>({
+    queryKey: ['/api/admin/drivers'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/drivers', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to load drivers');
+      return res.json();
+    },
+  });
+
+  const addDriver = useMutation({
+    mutationFn: async ({ email, notes }: { email: string; notes: string }) => {
+      const res = await apiRequest('POST', '/api/admin/drivers', { email, notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Driver added', description: `${addEmail} is now a registered driver.` });
+      setAddEmail('');
+      setAddNotes('');
+      setShowAddForm(false);
+      refetch();
+    },
+    onError: (err: Error) => {
+      toast({ title: 'Failed to add driver', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const toggleDriver = useMutation({
+    mutationFn: async ({ userId, isActive }: { userId: number; isActive: boolean }) => {
+      const res = await apiRequest('PATCH', `/api/admin/drivers/${userId}`, { isActive });
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      toast({ title: variables.isActive ? 'Driver activated' : 'Driver deactivated' });
+      refetch();
+    },
+    onError: (err: Error) => {
+      toast({ title: 'Update failed', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const filtered = drivers.filter((d: any) =>
+    !search ||
+    d.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+    d.email?.toLowerCase().includes(search.toLowerCase()) ||
+    d.username?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const active = filtered.filter((d: any) => d.isActive);
+  const inactive = filtered.filter((d: any) => !d.isActive);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">Driver Roster</h2>
+          <p className="text-sm text-muted-foreground">
+            {drivers.filter((d: any) => d.isActive).length} active of {drivers.length} total drivers
+          </p>
+        </div>
+        <Button onClick={() => setShowAddForm(!showAddForm)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Add Driver
+        </Button>
+      </div>
+
+      {showAddForm && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Register New Driver</CardTitle>
+            <CardDescription>Enter the email of an existing user to make them a driver</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <Label htmlFor="driver-email">User Email</Label>
+              <Input
+                id="driver-email"
+                placeholder="user@example.com"
+                value={addEmail}
+                onChange={(e) => setAddEmail(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="driver-notes">Notes (optional)</Label>
+              <Input
+                id="driver-notes"
+                placeholder="e.g. Main courier, covers north side"
+                value={addNotes}
+                onChange={(e) => setAddNotes(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => addDriver.mutate({ email: addEmail, notes: addNotes })}
+                disabled={!addEmail || addDriver.isPending}
+              >
+                {addDriver.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Register Driver
+              </Button>
+              <Button variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          className="pl-9"
+          placeholder="Search drivers..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="h-20 animate-pulse bg-muted" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <Truck className="h-10 w-10 text-muted-foreground mb-3" />
+            <p className="font-medium">No drivers found</p>
+            <p className="text-sm text-muted-foreground mt-1">Add a driver using the button above</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {active.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                Active ({active.length})
+              </h3>
+              {active.map((driver: any) => (
+                <Card key={driver.id}>
+                  <CardContent className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                        <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                      </div>
+                      <div>
+                        <p className="font-medium">{driver.fullName || driver.username || `Driver #${driver.id}`}</p>
+                        <p className="text-sm text-muted-foreground">{driver.email}</p>
+                        {driver.phoneNumber && (
+                          <p className="text-xs text-muted-foreground">{driver.phoneNumber}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {driver.activeDeliveryCount > 0 && (
+                        <Badge className="bg-blue-100 text-blue-700 border-0 text-xs">
+                          {driver.activeDeliveryCount} active
+                        </Badge>
+                      )}
+                      <Badge className="bg-green-100 text-green-700 border-0 text-xs">Active</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleDriver.mutate({ userId: driver.userId, isActive: false })}
+                        disabled={toggleDriver.isPending}
+                      >
+                        Deactivate
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {inactive.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                Inactive ({inactive.length})
+              </h3>
+              {inactive.map((driver: any) => (
+                <Card key={driver.id} className="opacity-60">
+                  <CardContent className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
+                        <Truck className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="font-medium">{driver.fullName || driver.username || `Driver #${driver.id}`}</p>
+                        <p className="text-sm text-muted-foreground">{driver.email}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-gray-100 text-gray-600 border-0 text-xs">Inactive</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleDriver.mutate({ userId: driver.userId, isActive: true })}
+                        disabled={toggleDriver.isPending}
+                      >
+                        Reactivate
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
