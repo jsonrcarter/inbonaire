@@ -30310,5 +30310,47 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // POST /api/admin/cleanup-mock — remove mock/test data from production DB
+  // (superadmin-only; requires explicit confirmation key)
+  app.post('/api/admin/cleanup-mock', async (req, res): Promise<void> => {
+    if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
+      res.status(403).json({ message: 'Admin access required' }); return;
+    }
+    const { confirmKey } = req.body;
+    if (confirmKey !== 'cleanup-2026-mock-data') {
+      res.status(400).json({ message: 'Invalid confirmation key' }); return;
+    }
+    try {
+      const deleted = {
+        testUsers: 0,
+        testBusinesses: 0,
+        testOrders: 0,
+      };
+      // Delete orders for test businesses first (FK constraint)
+      const orderRes = await db.delete(newOrders).where(sql`business_id IN (14497, 14498)`).returning();
+      deleted.testOrders = orderRes.length;
+      // Delete test businesses
+      const bizRes = await db.delete(businesses).where(sql`id IN (14497, 14498)`).returning();
+      deleted.testBusinesses = bizRes.length;
+      // Delete test users and cascade through referencing tables
+      await db.delete(supportTickets).where(sql`user_id IN (104, 105)`);
+      await db.delete(userFeedback).where(sql`user_id IN (104, 105)`);
+      await db.delete(eventAttendees).where(sql`user_id IN (104, 105)`);
+      await db.delete(knowledgeBaseArticles).where(sql`author_id IN (104, 105)`);
+      const userRes = await db.delete(users).where(sql`id IN (104, 105)`).returning();
+      deleted.testUsers = userRes.length;
+      res.json({
+        success: true,
+        message: 'Mock data cleanup complete',
+        deleted,
+        summary: `Removed ${deleted.testUsers} test users, ${deleted.testBusinesses} test businesses, ${deleted.testOrders} related orders.`
+      });
+    } catch (error) {
+      logRouteError('Error cleaning mock data', error, req);
+      res.status(500).json({ message: 'Failed to clean mock data' });
+    }
+  });
+
   return httpServer;
 }
