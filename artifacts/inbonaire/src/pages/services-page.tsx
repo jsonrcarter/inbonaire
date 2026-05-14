@@ -1643,7 +1643,9 @@ export default function ServicesPage() {
           )}
         </DialogContent>
       </Dialog>
-      <LegalFooterLinks />
+      <div className="mt-4">
+        <LegalFooterLinks />
+      </div>
     </div>
   );
 }

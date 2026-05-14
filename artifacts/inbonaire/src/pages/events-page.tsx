@@ -3082,7 +3082,9 @@ export default function EventsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <LegalFooterLinks />
+      <div className="mt-4">
+        <LegalFooterLinks />
+      </div>
     </div>
   );
 }

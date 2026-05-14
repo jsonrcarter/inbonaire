@@ -5967,7 +5967,9 @@ export default function ProfilePage() {
         open={showConsumerPoolWindow}
         onClose={() => setShowConsumerPoolWindow(false)}
       />
-      <LegalFooterLinks />
+      <div className="mt-4">
+        <LegalFooterLinks />
+      </div>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
-import { LegalFooterLinks } from '@/components/legal-footer-links';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
 import { PwaInstallBanner } from '@/components/pwa-install-banner';

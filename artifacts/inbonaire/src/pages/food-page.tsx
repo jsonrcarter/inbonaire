@@ -1214,7 +1214,9 @@ export default function FoodPage() {
         />
         </SectionErrorBoundary>
       )}
-      <LegalFooterLinks />
+      <div className="mt-4">
+        <LegalFooterLinks />
+      </div>
     </div>
   );
 }
