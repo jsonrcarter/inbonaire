@@ -3171,6 +3171,7 @@
   },
   "businessProfile": {
     "about": "Over",
+    "unavailable": "Niet beschikbaar",
     "aboutUs": "Over Ons",
     "location": "Locatie",
     "locationAndHours": "Locatie & Openingstijden",

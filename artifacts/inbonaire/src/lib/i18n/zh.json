@@ -3171,6 +3171,7 @@
   },
   "businessProfile": {
     "about": "关于",
+    "unavailable": "不可用",
     "aboutUs": "关于我们",
     "location": "位置",
     "locationAndHours": "位置与营业时间",

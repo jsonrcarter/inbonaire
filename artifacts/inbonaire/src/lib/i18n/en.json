@@ -3171,6 +3171,7 @@
   },
   "businessProfile": {
     "about": "About",
+    "unavailable": "Unavailable",
     "aboutUs": "About Us",
     "location": "Location",
     "locationAndHours": "Location & Opening Hours",
