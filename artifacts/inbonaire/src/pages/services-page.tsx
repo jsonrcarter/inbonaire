@@ -470,6 +470,35 @@ export default function ServicesPage() {
         if (!nameMatch && !descMatch) return false;
       }
       
+      // Resolve numeric price bounds — prefer explicit fields, fall back to enum
+      const enumToRange = (pr: string): { min: number; max: number } | null => {
+        if (pr === 'LOW') return { min: 5, max: 15 };
+        if (pr === 'MEDIUM') return { min: 15, max: 35 };
+        if (pr === 'HIGH') return { min: 35, max: 75 };
+        return null;
+      };
+      const resolvePrice = (raw: any): number | null => {
+        if (raw == null) return null;
+        const v = parseFloat(String(raw).replace(/[^0-9.]/g, ''));
+        return Number.isFinite(v) ? v : null;
+      };
+      const getServicePriceBounds = (svc: any): { min: number | null; max: number | null } => {
+        let min = resolvePrice(svc.priceRangeMin);
+        let max = resolvePrice(svc.priceRangeMax);
+        if (min === null && max === null && svc.priceRange) {
+          const r = enumToRange(svc.priceRange);
+          if (r) { min = r.min; max = r.max; }
+        }
+        return { min, max };
+      };
+      const exceedsBudget = (svc: any): boolean => {
+        const { min, max } = getServicePriceBounds(svc);
+        if (min !== null && max !== null) return max > budgetLimit;
+        if (min !== null) return min > budgetLimit;
+        if (max !== null) return max > budgetLimit;
+        return true; // No price data — exclude when budget filter active
+      };
+
       // Tab-specific filtering
       if (activeTab === 'WELLNESS') {
         // Wellness sub-tab category filtering using actual DB enum values
@@ -487,19 +516,7 @@ export default function ServicesPage() {
           if (!service.categories?.includes(selectedCategory)) return false;
         }
         
-        if (budgetFilterActive) {
-          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
-          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else if (min !== null && Number.isFinite(min)) {
-            if (min > budgetLimit) return false;
-          } else if (max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else {
-            return false; // No price data — exclude when budget filter is active
-          }
-        }
+        if (budgetFilterActive && exceedsBudget(service)) return false;
       } else if (activeTab === 'SPECIALISTS') {
         const specialistMainCategories = ['SPECIALISTS', 'TECHNICIANS'];
         const specialistSubCategories = ['TECHNICIAN', 'EDUCATION', 'LAW_FINANCE', 'MEDIA', 'OTHER', 'TECHNICIANS', 'BUILDERS'];
@@ -519,19 +536,7 @@ export default function ServicesPage() {
           } else if (!matchesCategory) return false;
         }
 
-        if (budgetFilterActive) {
-          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
-          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else if (min !== null && Number.isFinite(min)) {
-            if (min > budgetLimit) return false;
-          } else if (max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else {
-            return false; // No price data — exclude when budget filter is active
-          }
-        }
+        if (budgetFilterActive && exceedsBudget(service)) return false;
       }
       if (activeTab === 'RENTAL') {
         const rentalCategories = ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT', 'RENTAL', 'VEHICLES', 'HOUSING', 'EQUIPMENT'];
@@ -540,19 +545,7 @@ export default function ServicesPage() {
           service.categories?.some((cat: string) => rentalCategories.includes(cat));
         if (!isRental) return false;
 
-        if (budgetFilterActive) {
-          const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
-          const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else if (min !== null && Number.isFinite(min)) {
-            if (min > budgetLimit) return false;
-          } else if (max !== null && Number.isFinite(max)) {
-            if (max > budgetLimit) return false;
-          } else {
-            return false;
-          }
-        }
+        if (budgetFilterActive && exceedsBudget(service)) return false;
       }
       
       return true;

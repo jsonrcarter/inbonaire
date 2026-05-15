@@ -17798,13 +17798,27 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const allServices = await storage.getBusinessesByType('SERVICE');
 
+      // Map price_range enum to approximate numeric bounds for filtering
+      const enumToRange = (pr: string | null | undefined): { min: number; max: number } | null => {
+        if (pr === 'LOW') return { min: 5, max: 15 };
+        if (pr === 'MEDIUM') return { min: 15, max: 35 };
+        if (pr === 'HIGH') return { min: 35, max: 75 };
+        return null;
+      };
+
       const budgetServices = allServices
         .filter((service) => {
           // Skip businesses in vacation/inactive mode
           if (service.isActive === false) return false;
 
-          const min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
-          const max = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+          // Prefer explicit numeric fields; fall back to the price_range enum
+          let min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
+          let max = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+
+          if ((min === null || isNaN(min)) && (max === null || isNaN(max))) {
+            const enumRange = enumToRange((service as any).priceRange);
+            if (enumRange) { min = enumRange.min; max = enumRange.max; }
+          }
 
           // Require parseable price data — exclude services with no pricing info.
           // When both min and max are known, the max must fit within the budget.
@@ -17815,7 +17829,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (max !== null && !isNaN(max)) return max <= priceLimit;
           return false;
         })
-        .map((service) => ({
+        .map((service) => {
+          // Resolve numeric range for response (so the frontend card display works)
+          let resolvedMin = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
+          let resolvedMax = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+          if ((resolvedMin === null || isNaN(resolvedMin)) && (resolvedMax === null || isNaN(resolvedMax))) {
+            const enumRange = enumToRange((service as any).priceRange);
+            if (enumRange) { resolvedMin = enumRange.min; resolvedMax = enumRange.max; }
+          }
+          return ({
           id: service.id,
           name: service.name,
           description: service.description,
@@ -17823,9 +17845,9 @@ The image must be print-ready and commercially polished. Do not include any spel
           address: service.address,
           businessType: service.businessType,
           categories: service.categories,
-          priceRangeMin: service.priceRangeMin,
-          priceRangeMax: service.priceRangeMax,
-          priceRange: service.priceRange,
+          priceRangeMin: resolvedMin,
+          priceRangeMax: resolvedMax,
+          priceRange: (service as any).priceRange,
           avgRating: service.avgRating,
           reviewCount: service.reviewCount,
           isOpen: service.isOpen,
@@ -17838,7 +17860,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           mainCategory: service.mainCategory,
           subCategory: service.subCategory,
           isActive: service.isActive,
-        }));
+        });
+        });
 
       res.json(budgetServices);
     } catch (error) {
