@@ -345,13 +345,9 @@ export function setupAuth(app: Express) {
         }
       }
 
-      // Remove password from the response
-      const userResponse = { ...user, password: undefined };
-
-      req.login(user, (err) => {
-        if (err) return next(err);
-        res.status(201).json(userResponse);
-      });
+      // Do NOT create an authenticated session — user must verify their email before
+      // they can log in. The verification email was already sent above.
+      return res.status(201).json({ requiresVerification: true, email: user.email });
     } catch (error) {
       next(error);
     }

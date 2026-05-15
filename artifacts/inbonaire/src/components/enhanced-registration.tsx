@@ -390,10 +390,12 @@ export default function EnhancedRegistration({
     };
 
     try {
-      await registerMutation.mutateAsync(registrationData);
+      const result = await registerMutation.mutateAsync(registrationData);
       localStorage.removeItem('registrationFormData');
       onClose();
-      if (accountType === 'business') {
+      // Only redirect after a session is established (no verification required).
+      // When requiresVerification is true the user has no session yet.
+      if (!('requiresVerification' in result && result.requiresVerification) && accountType === 'business') {
         setLocation('/business-dashboard');
       }
     } catch (error: any) {

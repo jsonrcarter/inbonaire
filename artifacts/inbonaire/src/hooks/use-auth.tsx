@@ -9,13 +9,15 @@ import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { removeSubscriptionFromServer } from "@/lib/notifications";
 
+type RegistrationResult = { requiresVerification: true; email: string } | SelectUser;
+
 type AuthContextType = {
   user: SelectUser | null;
   isLoading: boolean;
   error: Error | null;
   loginMutation: UseMutationResult<SelectUser, Error, LoginData>;
   logoutMutation: UseMutationResult<void, Error, void>;
-  registerMutation: UseMutationResult<SelectUser, Error, InsertUser>;
+  registerMutation: UseMutationResult<RegistrationResult, Error, InsertUser>;
 };
 
 type LoginData = {
@@ -91,19 +93,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
-  const registerMutation = useMutation({
+  const registerMutation = useMutation<RegistrationResult, Error, InsertUser>({
     mutationFn: async (credentials: InsertUser) => {
       const res = await apiRequest("POST", "/api/register", credentials);
       return await res.json();
     },
-    onSuccess: async (user: SelectUser) => {
-      queryClient.setQueryData(["/api/user"], user);
+    onSuccess: async (result: RegistrationResult) => {
+      if ('requiresVerification' in result && result.requiresVerification) {
+        toast({
+          title: "Account created!",
+          description: "We sent a verification link to your email. Please check your inbox and click it before logging in.",
+        });
+        // No session established — do not set the user in the query cache.
+        return;
+      }
+      queryClient.setQueryData(["/api/user"], result);
       toast({
         title: "Welcome to InBonaire!",
         description: "Your account has been created successfully.",
       });
-
-      // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
       toast({
