@@ -490,7 +490,9 @@ export default function ServicesPage() {
         if (budgetFilterActive) {
           const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
           const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min)) {
+          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else if (min !== null && Number.isFinite(min)) {
             if (min > budgetLimit) return false;
           } else if (max !== null && Number.isFinite(max)) {
             if (max > budgetLimit) return false;
@@ -506,7 +508,7 @@ export default function ServicesPage() {
           specialistSubCategories.includes(service.subCategory) ||
           service.categories?.some((cat: string) => specialistCategoryTags.includes(cat));
         if (!isSpecialist) return false;
-        
+
         if (selectedCategory) {
           const matchesCategory = service.subCategory === selectedCategory ||
             service.mainCategory === selectedCategory ||
@@ -516,11 +518,13 @@ export default function ServicesPage() {
             if (!technicianAliases.includes(service.subCategory) && !technicianAliases.includes(service.mainCategory) && !service.categories?.some((c: string) => technicianAliases.includes(c))) return false;
           } else if (!matchesCategory) return false;
         }
-        
+
         if (budgetFilterActive) {
           const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
           const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min)) {
+          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else if (min !== null && Number.isFinite(min)) {
             if (min > budgetLimit) return false;
           } else if (max !== null && Number.isFinite(max)) {
             if (max > budgetLimit) return false;
@@ -539,7 +543,9 @@ export default function ServicesPage() {
         if (budgetFilterActive) {
           const min = service.priceRangeMin != null ? parseFloat(String(service.priceRangeMin).replace(/[^0-9.]/g, '')) : null;
           const max = service.priceRangeMax != null ? parseFloat(String(service.priceRangeMax).replace(/[^0-9.]/g, '')) : null;
-          if (min !== null && Number.isFinite(min)) {
+          if (min !== null && Number.isFinite(min) && max !== null && Number.isFinite(max)) {
+            if (max > budgetLimit) return false;
+          } else if (min !== null && Number.isFinite(min)) {
             if (min > budgetLimit) return false;
           } else if (max !== null && Number.isFinite(max)) {
             if (max > budgetLimit) return false;

@@ -9538,7 +9538,7 @@ export class DatabaseStorage {
     return await db.select().from(menuItems)
       .where(
         and(
-          lte(menuItems.price, String(maxPrice)),
+          lte(sql`${menuItems.price}::numeric`, maxPrice),
           or(isNull(menuItems.budgetEligible), eq(menuItems.budgetEligible, true))
         )
       );
@@ -9548,7 +9548,7 @@ export class DatabaseStorage {
     return await db.select().from(products)
       .where(
         and(
-          lte(products.price, String(maxPrice)),
+          lte(sql`${products.price}::numeric`, maxPrice),
           or(isNull(products.inStock), eq(products.inStock, true)),
           or(isNull(products.isActive), eq(products.isActive, true))
         )

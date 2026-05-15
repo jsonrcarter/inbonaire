@@ -17806,7 +17806,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           const min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
           const max = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
 
-          // Require parseable price data — exclude services with no pricing info
+          // Require parseable price data — exclude services with no pricing info.
+          // When both min and max are known, the max must fit within the budget.
+          if (min !== null && !isNaN(min) && max !== null && !isNaN(max)) {
+            return max <= priceLimit;
+          }
           if (min !== null && !isNaN(min)) return min <= priceLimit;
           if (max !== null && !isNaN(max)) return max <= priceLimit;
           return false;
