@@ -2112,7 +2112,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           profileVisibility: users.profileVisibility,
         })
         .from(users)
-        .where(and(or(...conditions), gt(users.id, 2)))
+        .where(and(or(...conditions), or(lt(users.id, 0), gt(users.id, 2))))
         .limit(20);
       
       const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;
