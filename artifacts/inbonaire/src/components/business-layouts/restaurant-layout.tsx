@@ -726,7 +726,7 @@ export function RestaurantLayout({
       className="restaurant-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex flex-col"
       onClick={() => openItemDetails(item)}
     >
-      <div className="aspect-[3/4] relative bg-muted">
+      <div className="aspect-[2/3] relative bg-muted">
         <img
           src={item.image}
           alt={item.name}
@@ -1441,7 +1441,7 @@ export function RestaurantLayout({
                   const paginatedItems = filteredMenuItems.slice(safePage * ITEMS_PER_PAGE, (safePage + 1) * ITEMS_PER_PAGE);
                   return (
                     <>
-                      <div className={menuViewMode === "grid" ? "grid grid-cols-3 gap-2" : "grid gap-3"}>
+                      <div className={menuViewMode === "grid" ? "grid grid-cols-2 md:grid-cols-3 gap-2" : "grid gap-3"}>
                         {menuViewMode === "grid" ? (
                           paginatedItems.map(item => renderMenuGridCard(item))
                         ) : (
@@ -1608,7 +1608,7 @@ export function RestaurantLayout({
 
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
-                  <div className={menuViewMode === "grid" ? "grid grid-cols-3 gap-2" : "grid gap-3"}>
+                  <div className={menuViewMode === "grid" ? "grid grid-cols-2 md:grid-cols-3 gap-2" : "grid gap-3"}>
                     {menuViewMode === "grid" ? (
                       filteredMenuItems
                         .filter(item => item.category === category)
