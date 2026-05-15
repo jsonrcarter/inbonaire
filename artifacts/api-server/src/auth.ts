@@ -387,6 +387,7 @@ export function setupAuth(app: Express) {
         return res.status(403).json({
           message: "Please verify your email address before logging in. Check your inbox for a verification link.",
           code: "EMAIL_NOT_VERIFIED",
+          email: user.email,
         });
       }
 
@@ -417,6 +418,10 @@ export function setupAuth(app: Express) {
     })(req, res, next);
   });
 
+  // Rate limit map: email → timestamp of last resend (in-memory, resets on restart).
+  const resendRateLimit = new Map<string, number>();
+  const RESEND_COOLDOWN_MS = 60_000; // 60 seconds per email
+
   // Public resend-verification endpoint — used when a user can't log in yet because
   // their email is unverified. Accepts { email } in the body. Always responds with
   // success to avoid leaking whether an account with that email exists.
@@ -425,8 +430,20 @@ export function setupAuth(app: Express) {
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ error: 'Email is required' });
     }
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Enforce per-email cooldown — check before any DB lookup to fail fast.
+    const lastSent = resendRateLimit.get(normalizedEmail);
+    if (lastSent && Date.now() - lastSent < RESEND_COOLDOWN_MS) {
+      const retryAfterSec = Math.ceil((RESEND_COOLDOWN_MS - (Date.now() - lastSent)) / 1000);
+      return res.status(429).json({
+        error: 'Please wait before requesting another verification email.',
+        retryAfter: retryAfterSec,
+      });
+    }
+
     try {
-      const user = await storage.getUserByEmail(email.toLowerCase().trim());
+      const user = await storage.getUserByEmail(normalizedEmail);
       if (!user || user.emailVerified) {
         return res.json({ success: true });
       }
@@ -437,6 +454,8 @@ export function setupAuth(app: Express) {
       const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
       const { sendVerificationEmail } = await import("./gmail");
       await sendVerificationEmail(user.email!, verifyUrl, user.fullName || user.username);
+      // Record successful send time for rate limiting.
+      resendRateLimit.set(normalizedEmail, Date.now());
       logSecurityEvent('email.verification_resent_public', {
         event: 'EMAIL_VERIFICATION_RESENT_PUBLIC',
         userId: user.id,

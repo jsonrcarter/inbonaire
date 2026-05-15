@@ -59,7 +59,8 @@ export function BusinessAuthForm() {
         if (response.status === 403) {
           const data = await response.json().catch(() => ({}));
           if (data.code === 'EMAIL_NOT_VERIFIED') {
-            setUnverifiedEmail(email);
+            // Use the canonical email returned by the server (user may have typed the username field).
+            setUnverifiedEmail(data.email || email);
             return;
           }
         }

@@ -124,7 +124,15 @@ export default function AuthPage() {
     loginMutation.mutate(values, {
       onError: (error: Error) => {
         if (error.message.includes('EMAIL_NOT_VERIFIED')) {
-          setUnverifiedEmail(values.username);
+          // The server includes the canonical email in the 403 body.
+          // Parse it so we always resend to the correct address, even when
+          // the user logged in with a username or phone number.
+          try {
+            const parsed = JSON.parse(error.message);
+            setUnverifiedEmail(parsed.email || values.username);
+          } catch {
+            setUnverifiedEmail(values.username);
+          }
         }
       },
     });
