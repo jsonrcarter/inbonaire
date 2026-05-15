@@ -146,9 +146,20 @@ export function ServiceAppointment({
     notes: "",
   });
 
+  const selectedDateStr = selectedDate?.toISOString().split('T')[0];
+
   const { data: timeSlots = [], isLoading: isLoadingSlots } = useQuery<TimeSlot[]>({
-    queryKey: [`/api/businesses/${businessId}/available-slots`, selectedDate?.toISOString().split('T')[0], selectedStaff?.id],
-    enabled: !!selectedDate && isOpen,
+    queryKey: [`/api/businesses/${businessId}/available-slots`, selectedDateStr, selectedStaff?.id],
+    queryFn: async () => {
+      if (!selectedDateStr) return [];
+      const params = new URLSearchParams({ date: selectedDateStr });
+      if (selectedStaff?.id) params.set('staffId', String(selectedStaff.id));
+      const res = await fetch(`/api/businesses/${businessId}/available-slots?${params}`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedDateStr && isOpen,
+    staleTime: 0,
   });
 
   const { data: fetchedServicesRaw = [], isLoading: isLoadingServices } = useQuery<any[]>({
@@ -159,6 +170,7 @@ export function ServiceAppointment({
       return res.json();
     },
     enabled: isOpen && !!businessId,
+    staleTime: 0,
   });
 
   const { data: fetchedStaffRaw = [], isLoading: isLoadingStaff } = useQuery<any[]>({
@@ -169,6 +181,7 @@ export function ServiceAppointment({
       return res.json();
     },
     enabled: isOpen && !!businessId,
+    staleTime: 0,
   });
 
   const services: Service[] = fetchedServicesRaw
@@ -265,6 +278,7 @@ export function ServiceAppointment({
       const savedBooking = await res.json();
       
       queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}/available-slots`] });
       
       const appointment: AppointmentDetails = {
         serviceId: selectedService.id,

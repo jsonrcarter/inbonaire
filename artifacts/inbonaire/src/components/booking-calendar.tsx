@@ -87,18 +87,20 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
       return res.json();
     },
     enabled: isOpen && !!businessId,
+    staleTime: 0,
   });
 
   const activeServices = services.filter((s: ServiceItem) => s.isActive !== false);
 
   const { data: businessData } = useQuery<any>({
-    queryKey: ["/api/businesses", businessId],
+    queryKey: [`/api/businesses/${businessId}`],
     queryFn: async () => {
       const res = await fetch(`/api/businesses/${businessId}`, { credentials: "include" });
       if (!res.ok) return null;
       return res.json();
     },
     enabled: isOpen && !!businessId,
+    staleTime: 0,
   });
 
   const operatingHours: Record<string, any> = businessData?.operatingHours || {};
@@ -111,6 +113,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
       return res.json();
     },
     enabled: isOpen && !!businessId,
+    staleTime: 0,
   });
 
   const createBookingMutation = useMutation({
