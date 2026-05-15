@@ -8,6 +8,7 @@ import { startVibesJobs } from "./vibes-jobs";
 import { startBookingReminderJobs } from "./booking-reminder-jobs";
 import { startSupportEscalationJobs } from "./support-escalation-jobs";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
+import { seedFounderAccounts } from "./seed-founders";
 
 const rawPort = process.env["PORT"];
 
@@ -61,6 +62,12 @@ process.on("unhandledRejection", (reason) => {
 });
 
 (async () => {
+  try {
+    await seedFounderAccounts();
+  } catch (err: any) {
+    logger.error(`[seed-founders] Startup seed failed — continuing without founder accounts: ${err?.message ?? err}`);
+  }
+
   const httpServer = await registerRoutes(app);
   (globalThis as any).__httpServer = httpServer;
 

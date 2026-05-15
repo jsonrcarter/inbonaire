@@ -82,18 +82,38 @@ export function setupAuth(app: Express) {
   app.use(passport.initialize());
   app.use(passport.session());
 
+  // Map founder display aliases to their real user IDs.
+  // J-son (id=-1) can sign in as "01" or "-1".
+  // Lexie (id=-2) can sign in as "02" or "-2".
+  const FOUNDER_ALIAS_MAP: Record<string, number> = {
+    "01": -1,
+    "-1": -1,
+    "02": -2,
+    "-2": -2,
+  };
+
   passport.use(
     new LocalStrategy(async (username, password, done) => {
       try {
-        // Try username first
-        let user = await storage.getUserByUsername(username);
+        // Resolve founder display aliases before any other lookup
+        let user = null;
+        const founderAliasId = FOUNDER_ALIAS_MAP[username];
+        if (founderAliasId !== undefined) {
+          user = await storage.getUser(founderAliasId);
+        }
+
+        // Try username
+        if (!user) {
+          user = await storage.getUserByUsername(username);
+        }
 
         // If not found, try email
         if (!user) {
           user = await storage.getUserByEmail(username);
         }
 
-        // If not found, try user ID (numeric)
+        // If not found, try user ID (positive integers only — negative IDs are
+        // founder accounts and are already handled by the alias map above)
         if (!user && /^\d+$/.test(username)) {
           user = await storage.getUser(parseInt(username, 10));
         }
