@@ -72,7 +72,7 @@ export function ProfileView({
   // Edit states
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
   const [showPhotoDialog, setShowPhotoDialog] = React.useState(false);
-  const [showBannerDialog, setShowBannerDialog] = React.useState(false);
+  const [activePhotoTab, setActivePhotoTab] = React.useState<"photo" | "banner">("photo");
   
   // Form values
   const [editDisplayName, setEditDisplayName] = React.useState(displayName || "");
@@ -144,7 +144,7 @@ export function ProfileView({
         )}
         {isOwner && (
           <button
-            onClick={() => setShowBannerDialog(true)}
+            onClick={() => { setActivePhotoTab("banner"); setShowPhotoDialog(true); }}
             className="absolute bottom-2 right-2 p-2 bg-primary text-primary-foreground rounded-full shadow-md hover:bg-primary/90 transition-colors"
             data-testid="button-edit-banner"
             aria-label="Change banner image"
@@ -171,7 +171,7 @@ export function ProfileView({
             {/* Photo edit button - only for owners */}
             {isOwner && (
               <button
-                onClick={() => setShowPhotoDialog(true)}
+                onClick={() => { setActivePhotoTab("photo"); setShowPhotoDialog(true); }}
                 className="absolute bottom-0 right-0 p-2 bg-primary text-primary-foreground rounded-full shadow-md hover:bg-primary/90 transition-colors"
                 data-testid="button-edit-photo"
               >
@@ -349,21 +349,25 @@ export function ProfileView({
       <ImageUploadDialog
         open={showPhotoDialog}
         onOpenChange={setShowPhotoDialog}
-        title="Change Profile Photo"
-        description="Upload a photo of yourself"
-        currentImageUrl={profilePicture}
-        aspectHint="profile"
+        title="Change Photos"
         onSave={handleProfilePhotoSave}
-      />
-
-      <ImageUploadDialog
-        open={showBannerDialog}
-        onOpenChange={setShowBannerDialog}
-        title="Change Banner Image"
-        description="Upload a banner image for your profile"
-        currentImageUrl={bannerImage}
-        aspectHint="banner"
-        onSave={handleBannerPhotoSave}
+        defaultTab={activePhotoTab}
+        tabs={[
+          {
+            key: "photo",
+            label: "Profile Photo",
+            aspectHint: "profile",
+            currentImageUrl: profilePicture,
+            onSave: handleProfilePhotoSave,
+          },
+          {
+            key: "banner",
+            label: "Hero Banner",
+            aspectHint: "banner",
+            currentImageUrl: bannerImage,
+            onSave: handleBannerPhotoSave,
+          },
+        ]}
       />
     </div>
   );
