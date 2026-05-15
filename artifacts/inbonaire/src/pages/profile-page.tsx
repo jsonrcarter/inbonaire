@@ -970,8 +970,6 @@ export default function ProfilePage() {
   const [editedEmail, setEditedEmail] = React.useState(user?.email || '');
   const [editedPhone, setEditedPhone] = React.useState((user as any)?.phoneNumber || (user as any)?.phone || '');
   const [editedDOB, setEditedDOB] = React.useState((user as any)?.dateOfBirth ? format(new Date((user as any).dateOfBirth), 'yyyy-MM-dd') : '');
-  const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
-  const bannerInputRef = React.useRef<HTMLInputElement>(null);
 
   const [showSupportDialog, setShowSupportDialog] = React.useState(false);
   const [ticketSubject, setTicketSubject] = React.useState('');
@@ -1614,33 +1612,6 @@ export default function ProfilePage() {
     }
   });
 
-  // Handle banner image upload
-  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    if (!file.type.startsWith('image/')) {
-      toast({ title: "Error", description: "Please select an image file.", variant: "destructive" });
-      return;
-    }
-
-    setIsUploadingBanner(true);
-    try {
-      const url = await uploadToServer(file, 'banner-images');
-
-      const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
-      if (res.status === 401) throw new Error('Unauthorized');
-      if (!res.ok) throw new Error('Failed to save banner');
-
-      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
-      toast({ title: "Banner updated" });
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to upload banner image.", variant: "destructive" });
-    } finally {
-      setIsUploadingBanner(false);
-    }
-  };
-
   // Update wishlist item mutation
   const updateWishlistMutation = useMutation({
     mutationFn: async ({ itemId, updates }: { itemId: number; updates: any }) => {
@@ -1996,45 +1967,6 @@ export default function ProfilePage() {
       <AppHeader />
 
       <div className="container mx-auto px-4 py-6 max-w-7xl">
-        {/* Banner Image */}
-        <div className="relative mb-6 rounded-xl overflow-hidden group">
-          <div 
-            className="h-32 md:h-48 bg-gradient-to-r from-primary/20 to-primary/40"
-            style={(user as any)?.bannerImage ? { 
-              backgroundImage: `url(${(user as any).bannerImage})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center'
-            } : undefined}
-          />
-          {!!user && (
-            <button
-              onClick={() => bannerInputRef.current?.click()}
-              disabled={isUploadingBanner}
-              className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-              title="Change banner image"
-            >
-              {isUploadingBanner ? (
-                <div className="flex items-center gap-2 text-white text-sm font-medium">
-                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Uploading...
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-white text-sm font-medium">
-                  <Camera className="h-5 w-5" />
-                  Change Banner
-                </div>
-              )}
-            </button>
-          )}
-          <input
-            ref={bannerInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleBannerUpload}
-          />
-        </div>
-
         {/* Profile Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
