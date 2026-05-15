@@ -82,7 +82,7 @@ export function setupAuth(app: Express) {
   app.use(passport.initialize());
   app.use(passport.session());
 
-  // Map founder display aliases to their real user IDs.
+  // Map founder display aliases to their canonical user IDs.
   // J-son (id=-1) can sign in as "01" or "-1".
   // Lexie (id=-2) can sign in as "02" or "-2".
   const FOUNDER_ALIAS_MAP: Record<string, number> = {
@@ -90,6 +90,12 @@ export function setupAuth(app: Express) {
     "-1": -1,
     "02": -2,
     "-2": -2,
+  };
+
+  // Fallback emails for when the canonical id doesn't match production reality.
+  const FOUNDER_EMAILS: Record<number, string> = {
+    [-1]: "j-soncarter@hotmail.com",
+    [-2]: "Alexandra_canhigh@hotmail.com",
   };
 
   passport.use(
@@ -100,6 +106,13 @@ export function setupAuth(app: Express) {
         const founderAliasId = FOUNDER_ALIAS_MAP[username];
         if (founderAliasId !== undefined) {
           user = await storage.getUser(founderAliasId);
+          if (!user) {
+            // Fallback: the real account may have a different id but same email
+            const email = FOUNDER_EMAILS[founderAliasId];
+            if (email) {
+              user = await storage.getUserByEmail(email);
+            }
+          }
         }
 
         // Try username

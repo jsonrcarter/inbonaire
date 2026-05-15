@@ -44,13 +44,21 @@ export async function seedFounderAccounts(): Promise<void> {
         if (existing.rows.length > 0) {
           // Existing account: update password to current temp password so founders
           // can always log in with the latest FOUNDER_TEMP_PASSWORD.
-          await client.query(
+          // Use the actual returned id in case it differs from the canonical id.
+          const actualId = existing.rows[0].id;
+          const result = await client.query(
             `UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2`,
-            [passwordHash, founder.id]
+            [passwordHash, actualId]
           );
-          logger.info(
-            `[seed-founders] Account ${founder.username} (id=${founder.id}) already exists — password updated to current FOUNDER_TEMP_PASSWORD`
-          );
+          if (result.rowCount && result.rowCount > 0) {
+            logger.info(
+              `[seed-founders] Account ${founder.username} (canonical id=${founder.id}, actual id=${actualId}) already exists — password updated to current FOUNDER_TEMP_PASSWORD`
+            );
+          } else {
+            logger.warn(
+              `[seed-founders] Account ${founder.username} (canonical id=${founder.id}, actual id=${actualId}) exists but UPDATE affected 0 rows — password NOT changed`
+            );
+          }
           seededCount++;
           continue;
         }
