@@ -22,6 +22,8 @@ export function BusinessAuthForm() {
   const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = React.useState(false);
   const [verificationResent, setVerificationResent] = React.useState(false);
+  const [resendCooldown, setResendCooldown] = React.useState(0);
+  const resendCooldownRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sign-up only state
   const [name, setName] = React.useState('');
@@ -163,18 +165,45 @@ export function BusinessAuthForm() {
     }
   };
 
+  React.useEffect(() => {
+    return () => {
+      if (resendCooldownRef.current) clearInterval(resendCooldownRef.current);
+    };
+  }, []);
+
+  const startResendCooldown = (seconds: number) => {
+    if (resendCooldownRef.current) clearInterval(resendCooldownRef.current);
+    setResendCooldown(seconds);
+    resendCooldownRef.current = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(resendCooldownRef.current!);
+          resendCooldownRef.current = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   const handleResendVerification = async () => {
-    if (!unverifiedEmail) return;
+    if (!unverifiedEmail || resendCooldown > 0) return;
     setIsResendingVerification(true);
     try {
-      await fetch('/api/resend-verification', {
+      const response = await fetch('/api/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: unverifiedEmail }),
       });
+      if (response.status === 429) {
+        const data = await response.json().catch(() => ({}));
+        startResendCooldown(data.retryAfter ?? 60);
+        return;
+      }
       setVerificationResent(true);
+      startResendCooldown(60);
     } catch {
-      setVerificationResent(true);
+      // silently ignore network errors — do NOT start cooldown so the user can retry
     } finally {
       setIsResendingVerification(false);
     }
@@ -232,18 +261,22 @@ export function BusinessAuthForm() {
                   <p className="text-amber-700 dark:text-amber-400 mt-1">
                     Please check your inbox and click the verification link before logging in.
                   </p>
-                  {verificationResent ? (
+                  {verificationResent && resendCooldown === 0 ? (
                     <p className="mt-2 text-green-700 dark:text-green-400 font-medium">Verification email resent.</p>
                   ) : (
                     <Button
                       type="button"
                       variant="link"
                       size="sm"
-                      className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline"
+                      className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline disabled:no-underline disabled:opacity-60"
                       onClick={handleResendVerification}
-                      disabled={isResendingVerification}
+                      disabled={isResendingVerification || resendCooldown > 0}
                     >
-                      {isResendingVerification ? 'Sending...' : 'Resend verification email'}
+                      {isResendingVerification
+                        ? 'Sending...'
+                        : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : 'Resend verification email'}
                     </Button>
                   )}
                 </div>

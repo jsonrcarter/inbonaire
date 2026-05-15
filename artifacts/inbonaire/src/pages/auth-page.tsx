@@ -74,6 +74,8 @@ export default function AuthPage() {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const resendCooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -138,19 +140,45 @@ export default function AuthPage() {
     });
   };
 
+  useEffect(() => {
+    return () => {
+      if (resendCooldownRef.current) clearInterval(resendCooldownRef.current);
+    };
+  }, []);
+
+  const startResendCooldown = (seconds: number) => {
+    if (resendCooldownRef.current) clearInterval(resendCooldownRef.current);
+    setResendCooldown(seconds);
+    resendCooldownRef.current = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(resendCooldownRef.current!);
+          resendCooldownRef.current = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   const handleResendVerification = async () => {
-    if (!unverifiedEmail) return;
+    if (!unverifiedEmail || resendCooldown > 0) return;
     setIsResendingVerification(true);
     try {
-      await fetch('/api/resend-verification', {
+      const response = await fetch('/api/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: unverifiedEmail }),
       });
+      if (response.status === 429) {
+        const data = await response.json().catch(() => ({}));
+        startResendCooldown(data.retryAfter ?? 60);
+        return;
+      }
       setVerificationResent(true);
+      startResendCooldown(60);
     } catch {
-      // silently ignore — always show success to avoid enumeration
-      setVerificationResent(true);
+      // silently ignore network errors — do NOT start cooldown so the user can retry
     } finally {
       setIsResendingVerification(false);
     }
@@ -375,7 +403,7 @@ export default function AuthPage() {
                     <p className="text-amber-700 dark:text-amber-400 mt-0.5">
                       Please check your inbox and click the verification link before logging in.
                     </p>
-                    {verificationResent ? (
+                    {verificationResent && resendCooldown === 0 ? (
                       <p className="mt-2 text-green-700 dark:text-green-400 font-medium">
                         Verification email resent — please check your inbox.
                       </p>
@@ -384,11 +412,15 @@ export default function AuthPage() {
                         type="button"
                         variant="link"
                         size="sm"
-                        className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline"
+                        className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline disabled:no-underline disabled:opacity-60"
                         onClick={handleResendVerification}
-                        disabled={isResendingVerification}
+                        disabled={isResendingVerification || resendCooldown > 0}
                       >
-                        {isResendingVerification ? "Sending..." : "Resend verification email"}
+                        {isResendingVerification
+                          ? "Sending..."
+                          : resendCooldown > 0
+                          ? `Resend in ${resendCooldown}s`
+                          : "Resend verification email"}
                       </Button>
                     )}
                   </div>

@@ -14,6 +14,10 @@ import { z } from "zod";
 import type { User as SchemaUser, PoolParticipant } from "@workspace/db";
 import { safeErrorMessage, safeErrorStack } from "../utils/errors";
 
+// Rate limit map for authenticated /api/verify-email/resend — keyed by user ID.
+const verifyEmailResendRateLimit = new Map<number, number>();
+const VERIFY_EMAIL_RESEND_COOLDOWN_MS = 60_000;
+
 const activePaymentOps = new Set<string>();
 function acquirePaymentLock(key: string): boolean {
   if (activePaymentOps.has(key)) return false;
@@ -1298,6 +1302,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/verify-email/resend", authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
+
+      // Enforce per-user cooldown of 60 seconds between resend requests.
+      const lastSent = verifyEmailResendRateLimit.get(userId);
+      if (lastSent && Date.now() - lastSent < VERIFY_EMAIL_RESEND_COOLDOWN_MS) {
+        const retryAfterSec = Math.ceil((VERIFY_EMAIL_RESEND_COOLDOWN_MS - (Date.now() - lastSent)) / 1000);
+        return res.status(429).json({
+          error: 'Please wait before requesting another verification email.',
+          retryAfter: retryAfterSec,
+        });
+      }
+      verifyEmailResendRateLimit.set(userId, Date.now());
+
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ error: 'User not found' });
 
