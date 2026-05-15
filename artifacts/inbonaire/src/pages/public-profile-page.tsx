@@ -33,6 +33,7 @@ interface PublicProfileData {
   bannerImage: string | null;
   bio: string | null;
   profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
+  role: string;
   isOwner: boolean;
   favorites: any[];
   wishlist: any[];
@@ -444,7 +445,7 @@ export default function PublicProfilePage() {
         </Card>
 
         {/* Add Friend Button (if viewing someone else's profile) */}
-        {currentUser && !profile.isOwner && !isInBonairePage && (
+        {currentUser && !profile.isOwner && !isInBonairePage && profile.role !== 'BUSINESS' && (
           <div className="mt-4 flex justify-center">
             <Button data-testid="button-add-friend" onClick={async () => {
               try {

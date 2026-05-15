@@ -9612,6 +9612,7 @@ export class DatabaseStorage {
     shareWishlist: boolean | null;
     shareChallenges: boolean | null;
     shareConfirmedEvents: boolean | null;
+    role: string;
   } | undefined> {
     const [user] = await db.select({
       id: users.id,
@@ -9624,7 +9625,8 @@ export class DatabaseStorage {
       shareFavorites: users.shareFavorites,
       shareWishlist: users.shareWishlist,
       shareChallenges: users.shareChallenges,
-      shareConfirmedEvents: users.shareConfirmedEvents
+      shareConfirmedEvents: users.shareConfirmedEvents,
+      role: users.role
     }).from(users).where(eq(users.id, userId));
     return user || undefined;
   }

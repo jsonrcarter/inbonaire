@@ -2112,9 +2112,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: users.email,
           profilePicture: users.profilePicture,
           profileVisibility: users.profileVisibility,
+          role: users.role,
         })
         .from(users)
-        .where(and(or(...conditions), ne(users.id, 0)))
+        .where(and(or(...conditions), ne(users.id, 0), ne(users.role, 'BUSINESS')))
         .limit(20);
       
       const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;
@@ -2341,6 +2342,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         bannerImage: profile.bannerImage,
         bio: profile.bio,
         profileVisibility: profile.profileVisibility,
+        role: (profile as any).role,
         isOwner,
         favorites: favorites,
         wishlist: wishlist,
@@ -21010,6 +21012,12 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (requesterId === addresseeId) {
         return res.status(400).json({ error: 'Cannot send friend request to yourself' });
+      }
+
+      // Block friend requests to business accounts
+      const addressee = await storage.getUser(addresseeId);
+      if (addressee?.role === 'BUSINESS') {
+        return res.status(400).json({ error: 'Cannot send friend request to a business account' });
       }
 
       // Atomically: check for active record, delete stale DECLINED, and insert PENDING.
