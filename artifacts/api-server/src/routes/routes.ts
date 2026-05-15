@@ -10098,6 +10098,19 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (startTime < fiveMinutesAgo) {
         return res.status(400).json({ message: "Cannot create a booking in the past" });
       }
+
+      // Block bookings when the business has no hours configured for the requested day
+      if (req.body.businessId) {
+        const configuredHours = await storage.getBusinessHours(Number(req.body.businessId));
+        const requestedDay = startTime.getDay(); // 0 = Sunday … 6 = Saturday
+        const dayEntry = configuredHours.find(h => h.dayOfWeek === requestedDay);
+        if (!dayEntry || dayEntry.isClosed) {
+          return res.status(400).json({
+            message: "This business is not accepting bookings on that day — operating hours have not been configured."
+          });
+        }
+      }
+
       const allowedBookingFields = [
         'businessId', 'serviceId', 'staffId', 'fullName',
         'phone', 'email', 'notes', 'status', 'paymentStatus',
