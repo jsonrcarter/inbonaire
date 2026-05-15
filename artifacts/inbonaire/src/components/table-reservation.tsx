@@ -535,14 +535,16 @@ export function TableReservation({
                           className={cn(
                             "flex flex-col items-center py-2 h-auto relative",
                             !slot.available && "opacity-40 cursor-not-allowed line-through",
-                            slot.available && slot.tablesAvailable <= 2 && selectedTime !== slot.time && "border-amber-400 text-amber-700 dark:text-amber-400"
+                            slot.available && slot.tablesAvailable <= 3 && selectedTime !== slot.time && "border-amber-400 text-amber-700 dark:text-amber-400"
                           )}
                           disabled={!slot.available}
                           onClick={() => setSelectedTime(slot.time)}
                         >
                           <span className="text-sm font-medium">{slot.time}</span>
-                          {slot.available && slot.tablesAvailable <= 2 && (
-                            <span className="text-[10px] text-amber-600 dark:text-amber-400">{slot.label}</span>
+                          {slot.available && slot.tablesAvailable <= 3 && (
+                            <span className="text-[10px] text-amber-600 dark:text-amber-400">
+                              {slot.tablesAvailable === 1 ? "1 table left" : `${slot.tablesAvailable} tables left`}
+                            </span>
                           )}
                         </Button>
                       ))}
