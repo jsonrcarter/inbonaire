@@ -7635,6 +7635,34 @@ export class DatabaseStorage {
         }
       }
 
+      // When a specific staff member is requested, prevent double-booking.
+      // Lock the staff row first to serialise concurrent requests targeting
+      // the same staff member, then check for any overlapping active bookings.
+      if (booking.staffId) {
+        await tx
+          .select({ id: businessStaff.id })
+          .from(businessStaff)
+          .where(eq(businessStaff.id, booking.staffId))
+          .for("update");
+
+        const staffOverlapping = await tx
+          .select({ id: bookings.id })
+          .from(bookings)
+          .where(
+            and(
+              eq(bookings.staffId, booking.staffId),
+              eq(bookings.businessId, booking.businessId),
+              lt(bookings.startTime, booking.endTime as Date),
+              gt(bookings.endTime, booking.startTime as Date),
+              not(eq(bookings.status, "CANCELLED"))
+            )
+          );
+
+        if (staffOverlapping.length > 0) {
+          throw new BookingCapacityError();
+        }
+      }
+
       const [newBooking] = await tx.insert(bookings).values({
         ...booking,
         createdAt: new Date(),

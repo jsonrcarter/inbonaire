@@ -335,15 +335,21 @@ export function ServiceAppointment({
         description: `${selectedService.name} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
       });
     } catch (error: any) {
+      let title = "Booking Failed";
       let description = "Please try again or call the business directly.";
       try {
         const parsed = JSON.parse(error?.message || "");
-        if (parsed?.message) description = parsed.message;
+        if (parsed?.message) {
+          description = parsed.message;
+          if (/slot.*filled|filled.*up/i.test(description)) {
+            title = "Slot Unavailable";
+          }
+        }
       } catch {
         if (error?.message) description = error.message;
       }
       toast({
-        title: "Booking Failed",
+        title,
         description,
         variant: "destructive",
       });

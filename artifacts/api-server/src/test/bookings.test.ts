@@ -114,7 +114,7 @@ vi.mock('../sentooClient', () => ({
 
 import { storage } from '../storage.js';
 import { db } from '../db.js';
-import { bookings, floorPlanTables } from '@workspace/db';
+import { bookings, floorPlanTables, businessStaff } from '@workspace/db';
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from '../auth.js';
 import { registerRoutes } from '../routes/routes.js';
@@ -344,5 +344,146 @@ describe('POST /api/bookings — concurrent booking protection', () => {
     } finally {
       await db.delete(floorPlanTables).where(eq(floorPlanTables.id, table.id));
     }
+  });
+});
+
+describe('POST /api/bookings — staff appointment capacity protection', () => {
+  let testStaffId: number;
+
+  beforeAll(async () => {
+    const [staffRow] = await db.insert(businessStaff).values({
+      businessId: testBusinessId,
+      name: `Staff ${testTag}`,
+      isActive: true,
+    }).returning();
+    testStaffId = staffRow.id;
+  });
+
+  afterAll(async () => {
+    await db.delete(businessStaff).where(eq(businessStaff.id, testStaffId));
+  });
+
+  it('allows a booking when the staff member has no existing appointments', async () => {
+    const agent = await loginAgent();
+    const slot = futureSlot(144);
+
+    const res = await agent
+      .post('/api/bookings')
+      .send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'First Client',
+        phone: '5990001111',
+        ...slot,
+        status: 'PENDING',
+      });
+
+    expect(res.status).toBe(201);
+    await db.delete(bookings).where(eq(bookings.id, res.body.id));
+  });
+
+  it('returns 409 when the staff member is already booked in that slot', async () => {
+    const agent = await loginAgent();
+    const slot = futureSlot(168);
+
+    const first = await agent
+      .post('/api/bookings')
+      .send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'First Client',
+        phone: '5990001111',
+        ...slot,
+        status: 'PENDING',
+      });
+    expect(first.status).toBe(201);
+
+    const second = await agent
+      .post('/api/bookings')
+      .send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'Second Client',
+        phone: '5990002222',
+        ...slot,
+        status: 'PENDING',
+      });
+    expect(second.status).toBe(409);
+    expect(second.body.message).toMatch(/slot just filled up/i);
+
+    await db.delete(bookings).where(eq(bookings.id, first.body.id));
+  });
+
+  it('does not count cancelled staff appointments toward the block', async () => {
+    const agent = await loginAgent();
+    const slot = futureSlot(192);
+
+    const cancelled = await agent
+      .post('/api/bookings')
+      .send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'Canceller',
+        phone: '5990001111',
+        ...slot,
+        status: 'PENDING',
+      });
+    expect(cancelled.status).toBe(201);
+
+    await storage.updateBookingStatus(cancelled.body.id, 'CANCELLED');
+
+    const fresh = await agent
+      .post('/api/bookings')
+      .send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'New Client',
+        phone: '5990003333',
+        ...slot,
+        status: 'PENDING',
+      });
+    expect(fresh.status).toBe(201);
+
+    await db.delete(bookings).where(inArray(bookings.id, [cancelled.body.id, fresh.body.id]));
+  });
+
+  it('returns 409 for concurrent requests racing to book the same staff member', async () => {
+    const slot = futureSlot(216);
+
+    const agent1 = await loginAgent();
+    const agent2 = await loginAgent();
+
+    const [res1, res2] = await Promise.all([
+      agent1.post('/api/bookings').send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'Staff Racer A',
+        phone: '5990001111',
+        ...slot,
+        status: 'PENDING',
+      }),
+      agent2.post('/api/bookings').send({
+        businessId: testBusinessId,
+        serviceId: 1,
+        staffId: testStaffId,
+        fullName: 'Staff Racer B',
+        phone: '5990002222',
+        ...slot,
+        status: 'PENDING',
+      }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort();
+    // Exactly one should succeed (201) and the other should be rejected (409)
+    expect(statuses).toEqual([201, 409]);
+
+    const winner = res1.status === 201 ? res1 : res2;
+    await db.delete(bookings).where(eq(bookings.id, winner.body.id));
   });
 });
