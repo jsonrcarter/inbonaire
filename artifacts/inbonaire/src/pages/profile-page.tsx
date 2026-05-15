@@ -900,6 +900,7 @@ export default function ProfilePage() {
   const [showChallengesPopup, setShowChallengesPopup] = React.useState(false);
   const [showConfirmedEventsPopup, setShowConfirmedEventsPopup] = React.useState(false);
   const [showPoolSharePopup, setShowPoolSharePopup] = React.useState(false);
+  const [poolPopupTab, setPoolPopupTab] = React.useState<'active' | 'history'>('active');
   const [showConsumerPoolWindow, setShowConsumerPoolWindow] = React.useState(false);
   const [showPoolDetailPopup, setShowPoolDetailPopup] = React.useState(false);
   const [selectedPool, setSelectedPool] = React.useState<any>(null);
@@ -1224,6 +1225,13 @@ export default function ProfilePage() {
   const { data: poolShares = [], isLoading: loadingPools } = useQuery<any[]>({
     queryKey: ["/api/pool-shares"],
     enabled: !!user,
+    refetchInterval: 60000,
+  });
+
+  // Fetch pool share history (settled/closed)
+  const { data: poolHistory = [], isLoading: loadingPoolHistory } = useQuery<any[]>({
+    queryKey: ["/api/pool-shares/history"],
+    enabled: !!user && showPoolSharePopup && poolPopupTab === 'history',
     refetchInterval: 60000,
   });
 
@@ -5306,19 +5314,22 @@ export default function ProfilePage() {
       </Dialog>
 
       {/* Pool Shares List Popup */}
-      <Dialog open={showPoolSharePopup} onOpenChange={setShowPoolSharePopup}>
+      <Dialog open={showPoolSharePopup} onOpenChange={(open) => {
+        setShowPoolSharePopup(open);
+        if (!open) setPoolPopupTab('active');
+      }}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
-              {t('profile.activePoolShares', 'Pool Shares')}
+              {t('profile.poolShares', 'Pool Shares')}
             </DialogTitle>
             <DialogDescription>
               {t('profile.splitPayments', 'Split payments with friends')}
             </DialogDescription>
           </DialogHeader>
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             className="w-full mb-2"
             onClick={() => {
               setShowPoolSharePopup(false);
@@ -5328,102 +5339,190 @@ export default function ProfilePage() {
             <QrCode className="h-4 w-4 mr-2" />
             {t('profile.joinPoolByCode', 'Join Pool by Code')}
           </Button>
-          <div className="space-y-3 py-4">
-            {/* Pending Invites */}
-            {poolInvites.length > 0 && (
-              <div className="mb-4">
-                <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
-                  <Badge variant="outline">{poolInvites.length}</Badge>
-                  {t('profile.pendingInvites', 'Pending Invites')}
-                </h4>
-                {poolInvites.map((invite: any) => (
-                  <div key={invite.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-2 mb-2">
-                    <div className="flex items-center justify-between">
-                      <p className="font-medium text-sm">{invite.business?.name || 'Pool Invitation'}</p>
-                      <Badge variant="outline" className="text-yellow-600 border-yellow-400">Invited</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">From: {invite.inviterName}</p>
-                    <div className="flex gap-2">
-                      <Button 
-                        size="sm" 
-                        className="h-7 text-xs" 
-                        onClick={() => handlePoolInviteResponse(invite.id, true)}
-                        disabled={poolInviteResponseMutation.isPending}
-                      >
-                        {t('common.accept', 'Accept')}
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-7 text-xs" 
-                        onClick={() => handlePoolInviteResponse(invite.id, false)}
-                        disabled={poolInviteResponseMutation.isPending}
-                      >
-                        {t('common.decline', 'Decline')}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
 
-            {/* Active Pools */}
-            {loadingPools ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
-              </div>
-            ) : poolShares.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>{t('profile.noPoolShares', 'No pool shares')}</p>
-                <p className="text-sm mt-1">{t('profile.startPoolHint', 'Start a pool when ordering to split payments with friends!')}</p>
-              </div>
-            ) : (
-              poolShares.map((pool: any) => {
-                const totalAmount = parseFloat(pool.totalAmount || '0');
-                const collectedAmount = parseFloat(pool.collectedAmount || '0');
-                const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
-                return (
-                  <div 
-                    key={pool.id} 
-                    className="p-4 bg-muted/50 rounded-lg space-y-3 cursor-pointer hover:bg-muted/70 transition-colors"
-                    onClick={() => {
-                      setSelectedPool(pool);
-                      setShowPoolSharePopup(false);
-                      setShowPoolDetailPopup(true);
-                    }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        {pool.business?.logoUrl ? (
-                          <Avatar className="h-10 w-10">
-                            <AvatarImage src={pool.business.logoUrl} />
-                            <AvatarFallback>{pool.business?.name?.charAt(0) || 'P'}</AvatarFallback>
-                          </Avatar>
-                        ) : (
-                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <Users className="h-5 w-5 text-primary" />
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Code: {pool.poolCode}
-                          </p>
+          {/* Active / History tabs */}
+          <div className="flex gap-2 mb-2">
+            <Button
+              variant={poolPopupTab === 'active' ? 'default' : 'outline'}
+              size="sm"
+              className="flex-1"
+              onClick={() => setPoolPopupTab('active')}
+            >
+              {t('profile.active', 'Active')}
+            </Button>
+            <Button
+              variant={poolPopupTab === 'history' ? 'default' : 'outline'}
+              size="sm"
+              className="flex-1"
+              onClick={() => setPoolPopupTab('history')}
+            >
+              {t('profile.history', 'History')}
+            </Button>
+          </div>
+
+          <div className="space-y-3 py-2">
+            {poolPopupTab === 'active' ? (
+              <>
+                {/* Pending Invites */}
+                {poolInvites.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
+                      <Badge variant="outline">{poolInvites.length}</Badge>
+                      {t('profile.pendingInvites', 'Pending Invites')}
+                    </h4>
+                    {poolInvites.map((invite: any) => (
+                      <div key={invite.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-2 mb-2">
+                        <div className="flex items-center justify-between">
+                          <p className="font-medium text-sm">{invite.business?.name || 'Pool Invitation'}</p>
+                          <Badge variant="outline" className="text-yellow-600 border-yellow-400">Invited</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">From: {invite.inviterName}</p>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => handlePoolInviteResponse(invite.id, true)}
+                            disabled={poolInviteResponseMutation.isPending}
+                          >
+                            {t('common.accept', 'Accept')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => handlePoolInviteResponse(invite.id, false)}
+                            disabled={poolInviteResponseMutation.isPending}
+                          >
+                            {t('common.decline', 'Decline')}
+                          </Button>
                         </div>
                       </div>
-                      <Badge variant={pool.status === 'COMPLETED' ? 'secondary' : 'default'}>
-                        {pool.status === 'COLLECTING' ? 'Collecting' : pool.status === 'COMPLETED' ? 'Completed' : 'Open'}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{pool.participants?.length || 0} participant{(pool.participants?.length || 0) !== 1 ? 's' : ''}</span>
-                      <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
-                    </div>
-                    {totalAmount > 0 && <Progress value={progress} className="h-2" />}
+                    ))}
                   </div>
-                );
-              })
+                )}
+
+                {/* Active Pools */}
+                {loadingPools ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+                  </div>
+                ) : poolShares.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p>{t('profile.noPoolShares', 'No pool shares')}</p>
+                    <p className="text-sm mt-1">{t('profile.startPoolHint', 'Start a pool when ordering to split payments with friends!')}</p>
+                  </div>
+                ) : (
+                  poolShares.map((pool: any) => {
+                    const totalAmount = parseFloat(pool.totalAmount || '0');
+                    const collectedAmount = parseFloat(pool.collectedAmount || '0');
+                    const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
+                    return (
+                      <div
+                        key={pool.id}
+                        className="p-4 bg-muted/50 rounded-lg space-y-3 cursor-pointer hover:bg-muted/70 transition-colors"
+                        onClick={() => {
+                          setSelectedPool(pool);
+                          setShowPoolSharePopup(false);
+                          setShowPoolDetailPopup(true);
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {pool.business?.logoUrl ? (
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={pool.business.logoUrl} />
+                                <AvatarFallback>{pool.business?.name?.charAt(0) || 'P'}</AvatarFallback>
+                              </Avatar>
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                <Users className="h-5 w-5 text-primary" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Code: {pool.poolCode}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant={pool.status === 'COMPLETED' ? 'secondary' : 'default'}>
+                            {pool.status === 'COLLECTING' ? 'Collecting' : pool.status === 'COMPLETED' ? 'Completed' : 'Open'}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{pool.participants?.length || 0} participant{(pool.participants?.length || 0) !== 1 ? 's' : ''}</span>
+                          <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
+                        </div>
+                        {totalAmount > 0 && <Progress value={progress} className="h-2" />}
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            ) : (
+              /* History tab */
+              <>
+                {loadingPoolHistory ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+                  </div>
+                ) : poolHistory.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p>{t('profile.noCompletedPools', 'No completed pools yet')}</p>
+                    <p className="text-sm mt-1">{t('profile.completedPoolsHint', 'Pools you settled or closed will appear here.')}</p>
+                  </div>
+                ) : (
+                  poolHistory.map((pool: any) => {
+                    const totalAmount = parseFloat(pool.totalAmount || '0');
+                    const collectedAmount = parseFloat(pool.collectedAmount || '0');
+                    const closedDate = pool.updatedAt ? format(new Date(pool.updatedAt), 'MMM d, yyyy') : '';
+                    return (
+                      <div
+                        key={pool.id}
+                        className="p-4 bg-muted/50 rounded-lg space-y-3 cursor-pointer hover:bg-muted/70 transition-colors"
+                        onClick={() => {
+                          setSelectedPool(pool);
+                          setShowPoolSharePopup(false);
+                          setShowPoolDetailPopup(true);
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {pool.business?.logoUrl ? (
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={pool.business.logoUrl} />
+                                <AvatarFallback>{pool.business?.name?.charAt(0) || 'P'}</AvatarFallback>
+                              </Avatar>
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                <Users className="h-5 w-5 text-primary" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Code: {pool.poolCode}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant="secondary">
+                            {pool.status === 'SETTLED' ? 'Settled' : 'Closed'}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{pool.participants?.length || 0} participant{(pool.participants?.length || 0) !== 1 ? 's' : ''}</span>
+                          <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
+                        </div>
+                        {closedDate && (
+                          <p className="text-xs text-muted-foreground">{t('profile.closedOn', 'Closed')}: {closedDate}</p>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </>
             )}
           </div>
         </DialogContent>

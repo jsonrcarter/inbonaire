@@ -8010,6 +8010,64 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.get("/api/pool-shares/history", authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const allPools = await storage.getPoolSharesByUser(userId);
+      const historyPools = allPools
+        .filter(pool => pool.status === 'SETTLED' || pool.status === 'CLOSED')
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .slice(0, 50);
+
+      const enrichedPools = await Promise.all(historyPools.map(async (pool) => {
+        const [business, participants, items] = await Promise.all([
+          storage.getBusiness(pool.businessId),
+          storage.getPoolParticipants(pool.id),
+          storage.getPoolItems(pool.id)
+        ]);
+
+        const participantsWithUsers = await Promise.all(participants.map(async (p) => {
+          const user = await storage.getUser(p.userId);
+          return {
+            ...p,
+            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            profilePhoto: user?.profilePicture || null
+          };
+        }));
+
+        const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
+          const user = await storage.getUser(item.addedByUserId);
+          let itemImageUrl = (item as any).itemImageUrl || null;
+          if (!itemImageUrl && item.menuItemId) {
+            const menuItem = await storage.getMenuItem(item.menuItemId);
+            itemImageUrl = menuItem?.imageUrl || null;
+          }
+          return {
+            ...item,
+            addedAt: item.createdAt,
+            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            addedByProfilePhoto: user?.profilePicture || null,
+            itemImageUrl,
+            size: (item as any).size || null,
+            specialInstructions: item.specialInstructions || null
+          };
+        }));
+
+        return {
+          ...pool,
+          business,
+          participants: participantsWithUsers,
+          items: itemsWithAddedBy
+        };
+      }));
+
+      res.json(enrichedPools);
+    } catch (error) {
+      logRouteError('Error fetching pool share history', error, req);
+      res.status(500).json({ message: "Failed to fetch pool share history" });
+    }
+  });
+
   app.get("/api/pool-shares/by-code/:code", async (req, res) => {
     try {
       const poolCode = req.params.code;
