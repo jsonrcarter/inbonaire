@@ -31,7 +31,8 @@ import {
   Plus,
   Trash2,
   ShoppingBag,
-  Crown
+  Crown,
+  Lock
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -379,7 +380,10 @@ export function ConsumerPoolWindow({
                          effectiveRole === 'ADMIN' || effectiveRole === 'SUPERADMIN';
   const isEmployee = effectiveRole === 'MANAGER';
   const isBusinessOrEmployee = isBusinessUser || isEmployee;
-  
+
+  // Pools in SETTLED or CLOSED status are read-only — no mutations allowed
+  const isReadOnly = pool?.status === 'SETTLED' || pool?.status === 'CLOSED';
+
   // Check if user is the pool creator
   const isPoolCreator = pool?.creatorId === user?.id;
   
@@ -395,7 +399,7 @@ export function ConsumerPoolWindow({
   const isFullyPaid = remainingAmount <= 0 && totalAmount > 0;
   
   // Check if user can checkout (pool creator, business users, or employees)
-  const canCheckout = isFullyPaid && (isPoolCreator || isBusinessOrEmployee);
+  const canCheckout = !isReadOnly && isFullyPaid && (isPoolCreator || isBusinessOrEmployee);
   
   // Helper function to check if an item can be removed by current user
   const canRemoveItem = (item: any) => {
@@ -510,6 +514,14 @@ export function ConsumerPoolWindow({
             </div>
           </div>
         </div>
+
+        {/* Read-only notice for settled/closed pools */}
+        {isReadOnly && (
+          <div className="mx-3 mb-0 rounded-lg p-3 bg-gradient-to-r from-gray-500 to-slate-600 text-white flex items-center gap-2 text-sm">
+            <Lock className="h-4 w-4" />
+            <span>This pool is {pool.status === 'SETTLED' ? 'settled' : 'closed'}. View-only mode — no edits allowed.</span>
+          </div>
+        )}
 
         {/* Scrollable content */}
         <ScrollArea className="flex-1 overflow-y-auto">
@@ -634,7 +646,7 @@ export function ConsumerPoolWindow({
                             </div>
 
                             {/* Business/Employee only: per-participant payment method buttons */}
-                            {isBusinessUser && !isPaidFull && (
+                            {isBusinessUser && !isPaidFull && !isReadOnly && (
                               <div className="mt-3 pt-3 border-t border-border/50">
                                 <p className="text-xs text-muted-foreground font-medium mb-2">
                                   Record payment for {p.name || 'this member'} ({formatCurrency(pRemaining)} left)
@@ -699,14 +711,16 @@ export function ConsumerPoolWindow({
                   <ShoppingBag className="h-4 w-4" />
                   Order Items ({displayItems.length})
                 </Label>
-                <Button
-                  size="sm"
-                  onClick={handleAddToOrder}
-                  className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Add Item
-                </Button>
+                {!isReadOnly && (
+                  <Button
+                    size="sm"
+                    onClick={handleAddToOrder}
+                    className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Item
+                  </Button>
+                )}
               </div>
 
             {displayItems && displayItems.length > 0 ? (
@@ -781,7 +795,7 @@ export function ConsumerPoolWindow({
                               </div>
                               
                               {/* Remove button */}
-                              {itemCanBeRemoved && (
+                              {itemCanBeRemoved && !isReadOnly && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -881,7 +895,7 @@ export function ConsumerPoolWindow({
                 </div>
               </div>
 
-              {myRemaining > 0 && (
+              {myRemaining > 0 && !isReadOnly && (
                 <div className="space-y-3 pt-2">
                   {/* Custom Amount Input */}
                   <div className="flex gap-2">
@@ -895,7 +909,7 @@ export function ConsumerPoolWindow({
                         className="pl-8"
                       />
                     </div>
-                    <Button 
+                    <Button
                       onClick={() => handlePayMyShare(customAmountMethod)}
                       disabled={contributeMutation.isPending}
                     >
@@ -1025,14 +1039,16 @@ export function ConsumerPoolWindow({
                   <span className="font-mono font-bold">{pool.poolCode}</span>
                 </div>
 
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={handleInviteFriend}
-                >
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Share Invite Link
-                </Button>
+                {!isReadOnly && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleInviteFriend}
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Share Invite Link
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1181,7 +1197,7 @@ export function ConsumerPoolWindow({
         </div>
       </DialogContent>
 
-      {pool?.businessId && user && (
+      {pool?.businessId && user && !isReadOnly && (
         <PoolMenuPicker
           open={menuPickerOpen}
           onClose={() => setMenuPickerOpen(false)}

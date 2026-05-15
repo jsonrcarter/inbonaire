@@ -5485,7 +5485,7 @@ export default function ProfilePage() {
                         onClick={() => {
                           setSelectedPool(pool);
                           setShowPoolSharePopup(false);
-                          setShowPoolDetailPopup(true);
+                          setShowConsumerPoolWindow(true);
                         }}
                       >
                         <div className="flex items-center justify-between">
@@ -6061,6 +6061,7 @@ export default function ProfilePage() {
       <ConsumerPoolWindow
         open={showConsumerPoolWindow}
         onClose={() => setShowConsumerPoolWindow(false)}
+        pool={selectedPool || undefined}
       />
       <div className="mt-4">
         <LegalFooterLinks />
