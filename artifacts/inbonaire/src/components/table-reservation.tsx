@@ -242,10 +242,16 @@ export function TableReservation({
         description: `Table for ${partySize} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
       });
     } catch (error) {
-      console.error("Reservation error:", error);
+      let description = "Please try again or call the restaurant directly.";
+      try {
+        const parsed = JSON.parse(error instanceof Error ? error.message : "");
+        if (parsed?.message) description = parsed.message;
+      } catch {
+        if (error instanceof Error) description = error.message;
+      }
       toast({
         title: "Reservation Failed",
-        description: error instanceof Error ? error.message : "Please try again or call the restaurant directly.",
+        description,
         variant: "destructive",
       });
     } finally {

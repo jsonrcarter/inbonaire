@@ -6201,6 +6201,13 @@ import session from "express-session";
 import { db } from "./db";
 import { eq, and, or, desc, asc, gt, lt, gte, lte, inArray, not, like, ilike, sql, count, sum, avg, isNull, isNotNull } from "drizzle-orm";
 
+export class BookingCapacityError extends Error {
+  constructor(message = "That slot just filled up — please choose another time.") {
+    super(message);
+    this.name = "BookingCapacityError";
+  }
+}
+
 export class DatabaseStorage {
   sessionStore: any;
 
@@ -7596,12 +7603,45 @@ export class DatabaseStorage {
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
-    const [newBooking] = await db.insert(bookings).values({
-      ...booking,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    }).returning();
-    return newBooking;
+    return await db.transaction(async (tx) => {
+      // Lock the floor plan rows for this business so concurrent inserts
+      // for the same slot are serialised — only one transaction proceeds
+      // through the capacity check at a time.
+      const tables = await tx
+        .select({ id: floorPlanTables.id })
+        .from(floorPlanTables)
+        .where(eq(floorPlanTables.businessId, booking.businessId))
+        .for("update");
+
+      const tableCount = tables.length;
+
+      // Only enforce capacity when the business has a floor plan configured.
+      // Service businesses with no floor plan have no table capacity to check.
+      if (tableCount > 0) {
+        const overlapping = await tx
+          .select({ id: bookings.id })
+          .from(bookings)
+          .where(
+            and(
+              eq(bookings.businessId, booking.businessId),
+              lt(bookings.startTime, booking.endTime as Date),
+              gt(bookings.endTime, booking.startTime as Date),
+              not(eq(bookings.status, "CANCELLED"))
+            )
+          );
+
+        if (overlapping.length >= tableCount) {
+          throw new BookingCapacityError();
+        }
+      }
+
+      const [newBooking] = await tx.insert(bookings).values({
+        ...booking,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }).returning();
+      return newBooking;
+    });
   }
 
   async updateBookingStatus(id: number, status: string): Promise<Booking> {

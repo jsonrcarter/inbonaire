@@ -6,7 +6,7 @@ import { promisify } from "util";
 import * as os from "os";
 import * as path from "path";
 import * as fs from "fs";
-import { storage } from "../storage";
+import { storage, BookingCapacityError } from "../storage";
 import { setupAuth, hashPassword, comparePasswords } from "../auth";
 import { contentModerationMiddleware, checkContent } from "../content-moderation";
 import { format, addDays, subDays, addHours } from "date-fns";
@@ -10128,6 +10128,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       res.status(201).json(booking);
     } catch (error) {
+      if (error instanceof BookingCapacityError) {
+        return res.status(409).json({ message: "Sorry, that slot just filled up — please choose another time." });
+      }
       logRouteError('Error creating booking', error, req);
       res.status(500).json({ message: "Failed to create booking" });
     }
@@ -10195,6 +10198,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       res.status(201).json(booking);
     } catch (error) {
+      if (error instanceof BookingCapacityError) {
+        return res.status(409).json({ message: "Sorry, that slot just filled up — please choose another time." });
+      }
       logRouteError('Error creating reservation', error, req);
       res.status(500).json({ message: "Failed to create reservation" });
     }

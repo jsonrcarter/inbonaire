@@ -335,9 +335,16 @@ export function ServiceAppointment({
         description: `${selectedService.name} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
       });
     } catch (error: any) {
+      let description = "Please try again or call the business directly.";
+      try {
+        const parsed = JSON.parse(error?.message || "");
+        if (parsed?.message) description = parsed.message;
+      } catch {
+        if (error?.message) description = error.message;
+      }
       toast({
         title: "Booking Failed",
-        description: error?.message || "Please try again or call the business directly.",
+        description,
         variant: "destructive",
       });
     } finally {
