@@ -15613,7 +15613,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     const { type } = req.params;
-    const { businessId, itemId } = req.body;
+    const { businessId, itemId } = req.body ?? {};
     const userRole = req.user!.role;
 
     try {
