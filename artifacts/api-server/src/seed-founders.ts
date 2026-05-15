@@ -60,29 +60,41 @@ export async function migrateFounderIds(): Promise<void> {
 
         logger.info(`[migrate-founders] Migrating ${founder.name}: id ${actualId} → ${founder.canonicalId}...`);
 
-        // FK-constrained child tables first (NO ACTION = checked per statement)
-        await client.query(`UPDATE event_attendees        SET user_id   = $1 WHERE user_id   = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE knowledge_base_articles SET author_id = $1 WHERE author_id = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE support_chat_messages  SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE support_tickets        SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE support_tickets        SET assigned_to = $1 WHERE assigned_to = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE user_feedback          SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        // Wrap in a transaction with deferred FK checks. The intermediate steps
+        // temporarily orphan child rows (new FK target doesn't exist yet), so
+        // deferral is required to avoid violating per-statement NO ACTION checks.
+        await client.query('BEGIN');
+        await client.query('SET CONSTRAINTS ALL DEFERRED');
 
-        // Non-FK tables with confirmed data
-        await client.query(`UPDATE notification_preferences SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE qr_tokens               SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE tickets                 SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE tickets                 SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE tickets                 SET receiver_id = $1 WHERE receiver_id = $2`, [founder.canonicalId, actualId]);
-        await client.query(`UPDATE user_notifications      SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        try {
+          // FK-constrained child tables
+          await client.query(`UPDATE event_attendees        SET user_id   = $1 WHERE user_id   = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE knowledge_base_articles SET author_id = $1 WHERE author_id = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE support_chat_messages  SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE support_tickets        SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE support_tickets        SET assigned_to = $1 WHERE assigned_to = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE user_feedback          SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
 
-        // Finally update the primary key and canonical username
-        await client.query(
-          `UPDATE users SET id = $1, username = $2, updated_at = NOW() WHERE id = $3`,
-          [founder.canonicalId, founder.canonicalUsername, actualId]
-        );
+          // Non-FK tables with confirmed data
+          await client.query(`UPDATE notification_preferences SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE qr_tokens               SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE tickets                 SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE tickets                 SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE tickets                 SET receiver_id = $1 WHERE receiver_id = $2`, [founder.canonicalId, actualId]);
+          await client.query(`UPDATE user_notifications      SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
 
-        logger.info(`[migrate-founders] Done: ${founder.name} → id=${founder.canonicalId}, username="${founder.canonicalUsername}"`);
+          // Finally update the primary key and canonical username
+          await client.query(
+            `UPDATE users SET id = $1, username = $2, updated_at = NOW() WHERE id = $3`,
+            [founder.canonicalId, founder.canonicalUsername, actualId]
+          );
+
+          await client.query('COMMIT');
+          logger.info(`[migrate-founders] Done: ${founder.name} → id=${founder.canonicalId}, username="${founder.canonicalUsername}"`);
+        } catch (innerErr: any) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw innerErr;
+        }
       } catch (err: any) {
         logger.error(`[migrate-founders] Failed for ${founder.name}: ${err?.message ?? err}`);
       }
