@@ -592,7 +592,8 @@ export function setupAuth(app: Express) {
             authProvider: authProvider,
             authProviderId: decodedToken.uid,
             profilePicture: decodedToken.picture || existingUser.profilePicture,
-            fullName: decodedToken.name || existingUser.fullName
+            fullName: decodedToken.name || existingUser.fullName,
+            emailVerified: true
           });
         } else {
           // Social login always creates CUSTOMER accounts only
@@ -605,11 +606,15 @@ export function setupAuth(app: Express) {
             authProvider: authProvider,
             authProviderId: decodedToken.uid,
             role: 'CUSTOMER',
+            emailVerified: true,
             password: await hashPassword(Math.random().toString(36))
           });
 
           logger.info(`New CUSTOMER user created via ${authProvider}: ${user.id} (${user.email})`);
         }
+      } else if (!user.emailVerified) {
+        // Returning social login user whose emailVerified flag was never set — backfill it now
+        user = await storage.updateUser(user.id, { emailVerified: true });
       }
 
       // Create session using passport login
