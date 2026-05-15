@@ -540,18 +540,35 @@ export function TableReservation({
                           size="sm"
                           className={cn(
                             "flex flex-col items-center py-2 h-auto relative",
-                            !slot.available && "opacity-40 cursor-not-allowed line-through",
-                            slot.available && slot.tablesAvailable <= 3 && selectedTime !== slot.time && "border-amber-400 text-amber-700 dark:text-amber-400"
+                            !slot.available && "opacity-50 cursor-not-allowed",
+                            slot.available && slot.tablesAvailable === 1 && selectedTime !== slot.time && "border-red-400 text-red-700 dark:text-red-400",
+                            slot.available && slot.tablesAvailable > 1 && slot.tablesAvailable <= 3 && selectedTime !== slot.time && "border-amber-400 text-amber-700 dark:text-amber-400"
                           )}
                           disabled={!slot.available}
                           onClick={() => setSelectedTime(slot.time)}
                         >
-                          <span className="text-sm font-medium">{slot.time}</span>
-                          {slot.available && slot.tablesAvailable <= 3 && (
-                            <span className="text-[10px] text-amber-600 dark:text-amber-400">
-                              {slot.tablesAvailable === 1 ? "1 table left" : `${slot.tablesAvailable} tables left`}
+                          <span className={cn("text-sm font-medium", !slot.available && "line-through")}>{slot.time}</span>
+                          {!slot.available ? (
+                            <span className="text-[10px] font-semibold text-muted-foreground">Full</span>
+                          ) : slot.tablesAvailable === 1 ? (
+                            <span className={cn(
+                              "text-[10px] font-semibold",
+                              selectedTime === slot.time ? "text-red-200" : "text-red-600 dark:text-red-400"
+                            )}>
+                              Last table
                             </span>
-                          )}
+                          ) : slot.tablesAvailable != null ? (
+                            <span className={cn(
+                              "text-[10px]",
+                              selectedTime === slot.time
+                                ? "text-primary-foreground/80"
+                                : slot.tablesAvailable <= 3
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-muted-foreground"
+                            )}>
+                              {slot.tablesAvailable} tables left
+                            </span>
+                          ) : null}
                         </Button>
                       ))}
                     </div>
