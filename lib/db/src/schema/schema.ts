@@ -3094,7 +3094,7 @@ export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
 export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
 
 // Pool Shares - for group/shared orders
-export const poolShareStatusEnum = pgEnum('pool_share_status', ['OPEN', 'COLLECTING', 'PAID', 'COMPLETED', 'CANCELLED']);
+export const poolShareStatusEnum = pgEnum('pool_share_status', ['OPEN', 'COLLECTING', 'PAID', 'COMPLETED', 'CANCELLED', 'SETTLED', 'CLOSED']);
 
 export const poolShares = pgTable("pool_shares", {
   id: serial("id").primaryKey(),

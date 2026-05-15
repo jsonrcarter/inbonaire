@@ -32,7 +32,8 @@ import {
   Trash2,
   ShoppingBag,
   Crown,
-  Lock
+  Lock,
+  Loader2
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -150,6 +151,15 @@ export function ConsumerPoolWindow({
       toast({
         title: 'Pool fully paid!',
         description: 'All contributions have been collected. This pool is now settled.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    } else if (eventType === 'CLOSED') {
+      toast({
+        title: 'Order closed',
+        description: 'This pool order has been completed and closed.',
       });
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       lookupByCode(pool.poolCode).then(updatedPool => {
@@ -456,14 +466,39 @@ export function ConsumerPoolWindow({
     removeItemMutation.mutate(numericId);
   };
   
+  // Close/settle pool mutation
+  const checkoutMutation = useMutation({
+    mutationFn: async () => {
+      if (isBusinessOrEmployee) {
+        return apiRequest('POST', `/api/pool-shares/${pool.id}/settle`, {
+          businessId: pool.businessId,
+          settledBy: user?.username || 'Staff',
+        });
+      } else {
+        return apiRequest('POST', `/api/pool-shares/${pool.id}/close`, {});
+      }
+    },
+    onSuccess: () => {
+      toast({
+        title: "Order completed!",
+        description: "The Pool Share has been finalized and closed.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to close order",
+        description: error?.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Handle checkout/close pool
   const handleCheckout = () => {
-    if (!canCheckout) return;
-    toast({ 
-      title: "Order completed!", 
-      description: "The Pool Share has been finalized and closed." 
-    });
-    onClose();
+    if (!canCheckout || checkoutMutation.isPending) return;
+    checkoutMutation.mutate();
   };
 
   // Participant card gradient colors for borders
@@ -1149,10 +1184,15 @@ export function ConsumerPoolWindow({
               {canCheckout && (
                 <Button 
                   onClick={handleCheckout}
-                  className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 font-bold text-lg py-6"
+                  disabled={checkoutMutation.isPending}
+                  className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 font-bold text-lg py-6 disabled:opacity-70"
                 >
-                  <CheckCircle className="h-5 w-5 mr-2" />
-                  Complete & Close Order
+                  {checkoutMutation.isPending ? (
+                    <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-5 w-5 mr-2" />
+                  )}
+                  {checkoutMutation.isPending ? "Closing..." : "Complete & Close Order"}
                 </Button>
               )}
               
