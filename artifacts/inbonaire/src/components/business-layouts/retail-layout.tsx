@@ -908,14 +908,18 @@ export function RetailLayout({
             </div>
 
             {viewMode === "grid" ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
                 {paginatedProducts.map(product => (
-                  <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
-                    <div className="aspect-[2/3] relative">
-                      <img 
+                  <Card key={product.id} className="retail-item overflow-hidden cursor-pointer aspect-[2/3]" onClick={() => handleProductClick(product)}>
+                    {/* Image zone — fixed 60% of card height */}
+                    <div className="h-[60%] flex-shrink-0 relative bg-muted overflow-hidden">
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <ShoppingBag className="h-8 w-8 text-muted-foreground opacity-25" />
+                      </div>
+                      <img
                         src={getDisplayImage(product)}
                         alt={product.name}
-                        className="w-full h-full object-cover transition-transform hover:scale-105"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform hover:scale-105"
                         loading="lazy"
                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                       />
@@ -938,11 +942,12 @@ export function RetailLayout({
                         </Button>
                       </div>
                     </div>
-                    <CardContent className="p-2 flex flex-col gap-1">
-                      <h3 className="font-medium text-xs line-clamp-2 min-w-0">{product.name}</h3>
-                      <div className="flex items-center justify-between gap-1 min-w-0">
-                        <div className="flex items-center gap-1 flex-wrap min-w-0">
-                          <span className="font-bold text-sm leading-tight">{formatCurrency(getDisplayPrice(product))}</span>
+                    {/* Content zone — fixed 40% of card height */}
+                    <CardContent className="h-[40%] flex-shrink-0 p-2 flex flex-col overflow-hidden">
+                      <h3 className="font-medium text-xs line-clamp-1 min-w-0">{product.name}</h3>
+                      <div className="mt-auto flex items-center justify-between gap-1 min-w-0 overflow-hidden">
+                        <div className="flex items-center gap-0.5 min-w-0 overflow-hidden">
+                          <span className="font-bold text-xs leading-tight flex-shrink-0">{formatCurrency(getDisplayPrice(product))}</span>
                           {product.rating && (
                             <div className="flex items-center gap-0.5 shrink-0">
                               <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
@@ -952,7 +957,7 @@ export function RetailLayout({
                         </div>
                         <Button
                           size="icon"
-                          className="h-8 w-8 shrink-0"
+                          className="h-7 w-7 shrink-0"
                           disabled={!product.inStock}
                           aria-label={t('businessProfile.addToCart', 'Add to Cart')}
                           onClick={(e) => {
@@ -960,18 +965,20 @@ export function RetailLayout({
                             handleAddToCart(product.id);
                           }}
                         >
-                          <ShoppingCart className="h-4 w-4" />
+                          <ShoppingCart className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                      {product.inStock ? (
-                        product.stockQuantity <= 5 ? (
-                          <LowStockBadge stock={product.stockQuantity} threshold={5} />
+                      <div className="overflow-hidden flex-shrink-0">
+                        {product.inStock ? (
+                          product.stockQuantity <= 5 ? (
+                            <LowStockBadge stock={product.stockQuantity} threshold={5} />
+                          ) : (
+                            <p className="text-[10px] text-green-600">{t('businessProfile.inStock', 'In Stock')}</p>
+                          )
                         ) : (
-                          <p className="text-[10px] text-green-600">{t('businessProfile.inStock', 'In Stock')}</p>
-                        )
-                      ) : (
-                        <LowStockBadge stock={0} />
-                      )}
+                          <LowStockBadge stock={0} />
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 ))}

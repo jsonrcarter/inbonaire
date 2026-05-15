@@ -723,14 +723,18 @@ export function RestaurantLayout({
   const renderMenuGridCard = (item: MenuItem) => (
     <div
       key={item.id}
-      className="restaurant-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex flex-col"
+      className="restaurant-item border rounded-lg overflow-hidden hover:shadow-md transition-shadow cursor-pointer aspect-[2/3]"
       onClick={() => openItemDetails(item)}
     >
-      <div className="aspect-[2/3] relative bg-muted">
+      {/* Image zone — fixed 60% of card height */}
+      <div className="h-[60%] flex-shrink-0 relative bg-muted overflow-hidden">
+        <div className="absolute inset-0 flex items-center justify-center">
+          <ChefHat className="h-8 w-8 text-muted-foreground opacity-25" />
+        </div>
         <img
           src={item.image}
           alt={item.name}
-          className="w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full object-cover"
           loading="lazy"
           onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
         />
@@ -751,41 +755,42 @@ export function RestaurantLayout({
           </div>
         )}
       </div>
-      <div className="p-2 flex flex-col flex-1 min-h-0">
+      {/* Content zone — fixed 40% of card height */}
+      <div className="h-[40%] flex-shrink-0 p-2 flex flex-col overflow-hidden">
         <h3 className="font-semibold text-xs leading-tight line-clamp-1">{item.name}</h3>
         {item.dietary && item.dietary.length > 0 && (
-          <div className="flex gap-0.5 mt-1 flex-wrap">
+          <div className="flex gap-0.5 mt-0.5 overflow-hidden max-h-[18px]">
             {item.dietary.slice(0, 2).map(diet => (
-              <Badge key={diet} variant="outline" className="text-[9px] px-1 py-0 capitalize">{diet.replace('-', ' ')}</Badge>
+              <Badge key={diet} variant="outline" className="text-[9px] px-1 py-0 capitalize flex-shrink-0">{diet.replace('-', ' ')}</Badge>
             ))}
           </div>
         )}
         {(item.sizeKidsAvailable || item.sizeSmallAvailable || item.sizeLargeAvailable) && (
-          <div className="flex gap-0.5 mt-1">
-            {item.sizeKidsAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-blue-50 border-blue-200 text-blue-700">Kids</Badge>}
-            {item.sizeSmallAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-green-50 border-green-200 text-green-700">S</Badge>}
-            {item.sizeLargeAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-purple-50 border-purple-200 text-purple-700">L</Badge>}
+          <div className="flex gap-0.5 mt-0.5 overflow-hidden max-h-[18px]">
+            {item.sizeKidsAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-blue-50 border-blue-200 text-blue-700 flex-shrink-0">Kids</Badge>}
+            {item.sizeSmallAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-green-50 border-green-200 text-green-700 flex-shrink-0">S</Badge>}
+            {item.sizeLargeAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-purple-50 border-purple-200 text-purple-700 flex-shrink-0">L</Badge>}
           </div>
         )}
-        <div className="mt-auto flex flex-col gap-1 pt-1">
-          <span className="font-bold text-sm leading-none">{formatCurrency(item.price)}</span>
+        <div className="mt-auto flex flex-col gap-0.5">
+          <span className="font-bold text-xs leading-none flex-shrink-0">{formatCurrency(item.price)}</span>
           {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
-            <Button size="sm" disabled variant="outline" className="h-7 text-[10px] px-2 py-0 w-full">{t('businessProfile.soldOut', 'Sold Out')}</Button>
+            <Button size="sm" disabled variant="outline" className="h-6 text-[9px] px-1 py-0 w-full flex-shrink-0">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
-            <div className="flex items-center justify-center gap-1">
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
-                <Minus className="h-3 w-3" />
+            <div className="flex items-center justify-center gap-0.5 flex-shrink-0">
+              <Button size="sm" variant="outline" className="h-6 w-6 p-0" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+                <Minus className="h-2.5 w-2.5" />
               </Button>
               <span className="w-4 text-center text-xs font-medium">{cart[item.id]?.quantity || 0}</span>
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+              <Button size="sm" variant="outline" className="h-6 w-6 p-0"
                 onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                 disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-2.5 w-2.5" />
               </Button>
             </div>
           ) : (
-            <Button size="sm" className="h-7 text-[10px] px-2 py-0 w-full" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
+            <Button size="sm" className="h-6 text-[9px] px-1 py-0 w-full flex-shrink-0" onClick={(e) => { e.stopPropagation(); openItemDetails(item); }}>
               {t('businessProfile.addToCart', 'Add')}
             </Button>
           )}
@@ -1441,7 +1446,7 @@ export function RestaurantLayout({
                   const paginatedItems = filteredMenuItems.slice(safePage * ITEMS_PER_PAGE, (safePage + 1) * ITEMS_PER_PAGE);
                   return (
                     <>
-                      <div className={menuViewMode === "grid" ? "grid grid-cols-2 md:grid-cols-3 gap-2" : "grid gap-3"}>
+                      <div className={menuViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" : "grid gap-3"}>
                         {menuViewMode === "grid" ? (
                           paginatedItems.map(item => renderMenuGridCard(item))
                         ) : (
@@ -1608,7 +1613,7 @@ export function RestaurantLayout({
 
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
-                  <div className={menuViewMode === "grid" ? "grid grid-cols-2 md:grid-cols-3 gap-2" : "grid gap-3"}>
+                  <div className={menuViewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" : "grid gap-3"}>
                     {menuViewMode === "grid" ? (
                       filteredMenuItems
                         .filter(item => item.category === category)
