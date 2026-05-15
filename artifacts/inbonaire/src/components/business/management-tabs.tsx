@@ -244,7 +244,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => navigate("/business-profile")}
+            onClick={() => navigate(business?.id ? `/business/${business.id}` : '/business-profile')}
           >
             <Pencil className="h-4 w-4" />
             {t('common.edit', 'Edit')}
@@ -315,7 +315,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
-            onClick={() => navigate("/business-profile")}
+            onClick={() => navigate(business?.id ? `/business/${business.id}` : '/business-profile')}
           >
             <Pencil className="h-4 w-4" />
             {t('common.edit', 'Edit')}

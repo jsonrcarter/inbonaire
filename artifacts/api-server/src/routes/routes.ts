@@ -7317,7 +7317,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               ownerAccount.userId,
               `New ${reviewData.rating}-Star Review`,
               `${reviewerName} left a ${stars} review for ${business.name}`,
-              `/business-profile`
+              `/business/${business.id}`
             ).catch(err => logger.error('Failed to send review push notification:', err));
           }
         }

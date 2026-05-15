@@ -3187,7 +3187,7 @@ export default function ProfilePage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => navigate('/business-profile')}
+                        onClick={() => navigate(business?.id ? `/business/${business.id}` : '/business-profile')}
                       >
                         <ExternalLink className="h-4 w-4 mr-1" />
                         {t('profile.manageBusiness', 'Manage')}
@@ -3210,7 +3210,7 @@ export default function ProfilePage() {
                           size="sm"
                           variant="link"
                           className="mt-2"
-                          onClick={() => navigate('/business-profile')}
+                          onClick={() => navigate(business?.id ? `/business/${business.id}` : '/business-profile')}
                         >
                           {t('profile.viewBusinessProfile', 'View Business Profile')}
                         </Button>
