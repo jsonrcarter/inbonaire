@@ -39,14 +39,21 @@ export async function seedFounderAccounts(): Promise<void> {
           [founder.id, founder.username, founder.email]
         );
 
+        const passwordHash = await hashPassword(tempPassword);
+
         if (existing.rows.length > 0) {
-          logger.info(
-            `[seed-founders] Account ${founder.username} (id=${founder.id}) already exists — skipping`
+          // Existing account: update password to current temp password so founders
+          // can always log in with the latest FOUNDER_TEMP_PASSWORD.
+          await client.query(
+            `UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2`,
+            [passwordHash, founder.id]
           );
+          logger.info(
+            `[seed-founders] Account ${founder.username} (id=${founder.id}) already exists — password updated to current FOUNDER_TEMP_PASSWORD`
+          );
+          seededCount++;
           continue;
         }
-
-        const passwordHash = await hashPassword(tempPassword);
 
         await client.query(
           `INSERT INTO users (id, username, email, password, role, auth_provider, email_verified, created_at, updated_at)
