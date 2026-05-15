@@ -68,6 +68,7 @@ interface ServiceItem {
   imageUrl?: string;
   staff?: string[];
   popular?: boolean;
+  isAvailable?: boolean;
   requirements?: string;
   benefits?: string[];
   photos?: string[]; // For rental listings - max 7 photos
@@ -1791,6 +1792,11 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
               {t('businessProfile.popular', 'Popular')}
             </Badge>
           )}
+          {service.isAvailable === false && (
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <Badge variant="secondary" className="text-xs bg-gray-700 text-white">{t('businessProfile.unavailable', 'Unavailable')}</Badge>
+            </div>
+          )}
         </div>
         <div className="p-3 flex flex-col flex-1">
           <h3 className="font-semibold text-sm mb-1 line-clamp-2">{service.name}</h3>
@@ -1842,6 +1848,9 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
                 <Badge variant="secondary" className="text-xs flex-shrink-0">
                   {t('businessProfile.popular', 'Popular')}
                 </Badge>
+              )}
+              {service.isAvailable === false && (
+                <Badge variant="secondary" className="text-xs flex-shrink-0 bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">{t('businessProfile.unavailable', 'Unavailable')}</Badge>
               )}
             </div>
             <p className="text-muted-foreground text-xs mb-2 line-clamp-2">

@@ -131,7 +131,7 @@ export function ProductDetailsPopup({
 
   const isInStock = selectedSize 
     ? selectedSizeData?.inStock || false
-    : product.inStock;
+    : product.inStock ?? true;
 
   const currentStockQuantity = selectedSizeData?.stockQuantity ?? product.stockQuantity ?? 999;
 

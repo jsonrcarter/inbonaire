@@ -912,6 +912,10 @@ export function RetailLayout({
                 {paginatedProducts.map(product => (
                   <Card key={product.id} className="retail-item overflow-hidden cursor-pointer aspect-[2/3]" onClick={() => handleProductClick(product)}>
                     {/* Image zone — fixed 60% of card height */}
+                    {(() => {
+                      const isOutOfStock = !product.inStock || product.stockQuantity === 0;
+                      return (
+                        <>
                     <div className="h-[60%] flex-shrink-0 relative bg-muted overflow-hidden">
                       <div className="absolute inset-0 flex items-center justify-center">
                         <ShoppingBag className="h-8 w-8 text-muted-foreground opacity-25" />
@@ -923,7 +927,7 @@ export function RetailLayout({
                         loading="lazy"
                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                       />
-                      {!product.inStock && (
+                      {isOutOfStock && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                           <Badge variant="destructive" className="text-[10px] px-1">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
                         </div>
@@ -958,7 +962,7 @@ export function RetailLayout({
                         <Button
                           size="icon"
                           className="h-7 w-7 shrink-0"
-                          disabled={!product.inStock}
+                          disabled={isOutOfStock}
                           aria-label={t('businessProfile.addToCart', 'Add to Cart')}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -969,17 +973,18 @@ export function RetailLayout({
                         </Button>
                       </div>
                       <div className="overflow-hidden flex-shrink-0">
-                        {product.inStock ? (
+                        {(product.inStock && product.stockQuantity !== 0) ? (
                           product.stockQuantity <= 5 ? (
                             <LowStockBadge stock={product.stockQuantity} threshold={5} />
                           ) : (
                             <p className="text-[10px] text-green-600">{t('businessProfile.inStock', 'In Stock')}</p>
                           )
-                        ) : (
-                          <LowStockBadge stock={0} />
-                        )}
+                        ) : null}
                       </div>
                     </CardContent>
+                        </>
+                      );
+                    })()}
                   </Card>
                 ))}
               </div>
@@ -988,6 +993,9 @@ export function RetailLayout({
                 {paginatedProducts.map(product => (
                   <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow overflow-hidden" onClick={() => handleProductClick(product)}>
                     <CardContent className="p-3">
+                      {(() => {
+                        const isOutOfStock = !product.inStock || product.stockQuantity === 0;
+                        return (
                       <div className="flex gap-3">
                         <div className="w-20 h-20 relative flex-shrink-0">
                           <img 
@@ -997,7 +1005,7 @@ export function RetailLayout({
                             loading="lazy"
                             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                           />
-                          {!product.inStock && (
+                          {isOutOfStock && (
                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
                               <Badge variant="destructive" className="text-[10px] px-1">{t('businessProfile.outOfStock', 'Out of Stock')}</Badge>
                             </div>
@@ -1027,13 +1035,13 @@ export function RetailLayout({
                                     <span className="text-xs">{product.rating}</span>
                                   </div>
                                 )}
-                                {product.inStock ? (
-                                  <Badge variant="outline" className="text-green-600 text-[10px]">
-                                    {t('businessProfile.inStock', 'In Stock')}
-                                  </Badge>
-                                ) : (
+                                {(!product.inStock || product.stockQuantity === 0) ? (
                                   <Badge variant="destructive" className="text-[10px]">
                                     {t('businessProfile.outOfStock', 'Out of Stock')}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-green-600 text-[10px]">
+                                    {t('businessProfile.inStock', 'In Stock')}
                                   </Badge>
                                 )}
                               </div>
@@ -1062,7 +1070,7 @@ export function RetailLayout({
                               </Button>
                               <Button
                                 size="sm"
-                                disabled={!product.inStock}
+                                disabled={isOutOfStock}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleAddToCart(product.id);
@@ -1075,6 +1083,8 @@ export function RetailLayout({
                           </div>
                         </div>
                       </div>
+                        );
+                      })()}
                     </CardContent>
                   </Card>
                 ))}

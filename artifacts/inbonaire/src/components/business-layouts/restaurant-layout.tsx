@@ -754,6 +754,11 @@ export function RestaurantLayout({
             <Badge variant="destructive" className="text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Badge>
           </div>
         )}
+        {item.isAvailable === false && !(isManualMode(item.quantityMode) && item.availableQuantity === 0) && (
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+            <Badge variant="secondary" className="text-xs bg-gray-700 text-white">{t('businessProfile.unavailable', 'Unavailable')}</Badge>
+          </div>
+        )}
       </div>
       {/* Content zone — fixed 40% of card height */}
       <div className="h-[40%] flex-shrink-0 p-2 flex flex-col overflow-hidden">
@@ -771,6 +776,9 @@ export function RestaurantLayout({
             {item.sizeSmallAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-green-50 border-green-200 text-green-700 flex-shrink-0">S</Badge>}
             {item.sizeLargeAvailable && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-purple-50 border-purple-200 text-purple-700 flex-shrink-0">L</Badge>}
           </div>
+        )}
+        {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
+          <Badge variant="outline" className="text-[9px] px-1 py-0 text-orange-600 border-orange-600 flex-shrink-0 w-fit mt-0.5">{t('businessProfile.onlyLeft', 'Only')} {item.availableQuantity} {t('businessProfile.left', 'left')}</Badge>
         )}
         <div className="mt-auto flex flex-col gap-0.5">
           <span className="font-bold text-xs leading-none flex-shrink-0">{formatCurrency(item.price)}</span>
@@ -1483,6 +1491,9 @@ export function RestaurantLayout({
                                       )}
                                       {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
                                         <Badge variant="destructive" className="text-xs">{t('businessProfile.soldOut', 'Sold Out')}</Badge>
+                                      )}
+                                      {item.isAvailable === false && (
+                                        <Badge variant="secondary" className="text-xs bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">{t('businessProfile.unavailable', 'Unavailable')}</Badge>
                                       )}
                                     </div>
                                     <p className="text-muted-foreground text-sm mb-2 line-clamp-2">{item.description}</p>
