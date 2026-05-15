@@ -782,7 +782,9 @@ export function RestaurantLayout({
         )}
         <div className="mt-auto flex flex-col gap-0.5">
           <span className="font-bold text-xs leading-none flex-shrink-0">{formatCurrency(item.price)}</span>
-          {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
+          {item.isAvailable === false ? (
+            <Button size="sm" disabled variant="outline" className="h-6 text-[9px] px-1 py-0 w-full flex-shrink-0 opacity-50">{t('businessProfile.unavailable', 'Unavailable')}</Button>
+          ) : isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
             <Button size="sm" disabled variant="outline" className="h-6 text-[9px] px-1 py-0 w-full flex-shrink-0">{t('businessProfile.soldOut', 'Sold Out')}</Button>
           ) : cart[item.id]?.quantity ? (
             <div className="flex items-center justify-center gap-0.5 flex-shrink-0">
@@ -1515,7 +1517,9 @@ export function RestaurantLayout({
                                   <div className="text-right flex-shrink-0 ml-2">
                                     <span className="text-base font-bold">{formatCurrency(item.price)}</span>
                                     <div className="flex items-center gap-1 mt-1">
-                                      {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
+                                      {item.isAvailable === false ? (
+                                        <Button size="sm" disabled variant="outline" className="opacity-50">{t('businessProfile.unavailable', 'Unavailable')}</Button>
+                                      ) : isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
                                         <Button size="sm" disabled variant="outline">{t('businessProfile.soldOut', 'Sold Out')}</Button>
                                       ) : cart[item.id]?.quantity ? (
                                         <div className="flex items-center gap-1">

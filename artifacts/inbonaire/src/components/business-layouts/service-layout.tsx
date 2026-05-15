@@ -1812,6 +1812,7 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
             <Button
               size="icon"
               className="h-8 w-8 shrink-0"
+              disabled={service.isAvailable === false}
               onClick={(e) => {
                 e.stopPropagation();
                 onBook();
@@ -1883,6 +1884,7 @@ function ServiceCard({ service, onBook, onViewDetails, viewMode = "list" }: Serv
           <Button 
             size="icon"
             className="h-8 w-8 shrink-0"
+            disabled={service.isAvailable === false}
             onClick={(e) => {
               e.stopPropagation();
               onBook();
