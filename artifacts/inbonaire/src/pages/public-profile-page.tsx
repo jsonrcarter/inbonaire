@@ -448,7 +448,7 @@ export default function PublicProfilePage() {
           <div className="mt-4 flex justify-center">
             <Button data-testid="button-add-friend" onClick={async () => {
               try {
-                await apiRequest("POST", `/api/users/${numericUserId}/friend-request`);
+                await apiRequest("POST", `/api/friends/request`, { userId: numericUserId });
                 toast({ title: t('profile.friendRequestSent'), description: `${profile.displayName}` });
               } catch (error: unknown) {
                 const message = error instanceof Error ? error.message : t('profile.failedFriendRequest');

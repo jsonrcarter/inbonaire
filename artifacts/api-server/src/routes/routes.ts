@@ -113,7 +113,7 @@ declare global {
 
 import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries } from "@workspace/db";
 import { db } from "../db";
-import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql } from "drizzle-orm";
+import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "../gmail";
@@ -2093,12 +2093,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ilike(users.email, `%${query}%`),
       ];
 
-      if (isNumeric) {
+      const FOUNDER_ALIAS_MAP: Record<string, number> = { '01': -1, '02': -2 };
+      if (FOUNDER_ALIAS_MAP[query] !== undefined) {
+        conditions.push(eq(users.id, FOUNDER_ALIAS_MAP[query]));
+      } else if (isNumeric) {
         const numVal = parseInt(query, 10);
         if (numVal >= 0 && numVal <= 2147483647) {
           conditions.push(eq(users.id, numVal));
         }
-        
       }
 
       const results = await db
@@ -2112,7 +2114,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           profileVisibility: users.profileVisibility,
         })
         .from(users)
-        .where(and(or(...conditions), or(lt(users.id, 0), gt(users.id, 2))))
+        .where(and(or(...conditions), ne(users.id, 0)))
         .limit(20);
       
       const currentUserId = req.isAuthenticated() ? req.user!.id : undefined;

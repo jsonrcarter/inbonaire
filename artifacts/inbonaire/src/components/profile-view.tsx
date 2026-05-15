@@ -228,7 +228,7 @@ export function ProfileView({
           {/* User ID# (visible to everyone) */}
           <div className="flex items-center gap-1 text-muted-foreground text-sm">
             <Hash className="h-3.5 w-3.5" />
-            <span data-testid="text-user-id">{userId}</span>
+            <span data-testid="text-user-id">{userId === -1 ? '01' : userId === -2 ? '02' : userId}</span>
           </div>
 
           {/* Birthday display */}
