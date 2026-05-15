@@ -18,7 +18,7 @@ interface FounderAccount {
 }
 
 const FOUNDER_ACCOUNTS: FounderAccount[] = [
-  { id: -1, username: "J-son", email: "j-soncarter@hotmail.com" },
+  { id: -1, username: "J-son", email: "j-son@founders.inbonaire.com" },
   { id: -2, username: "Lexie", email: "Alexandra_canhigh@hotmail.com" },
 ];
 
@@ -28,8 +28,8 @@ const FOUNDER_ACCOUNTS: FounderAccount[] = [
  */
 export async function migrateFounderIds(): Promise<void> {
   const founders = [
-    { canonicalId: -1, email: "j-soncarter@hotmail.com",       name: "J-son", canonicalUsername: "J-son" },
-    { canonicalId: -2, email: "Alexandra_canhigh@hotmail.com",  name: "Lexie", canonicalUsername: "Lexie" },
+    { canonicalId: -1, email: "j-son@founders.inbonaire.com",   name: "J-son", canonicalUsername: "J-son" },
+    { canonicalId: -2, email: "Alexandra_canhigh@hotmail.com",   name: "Lexie", canonicalUsername: "Lexie" },
   ];
 
   const client = await pool.connect();
