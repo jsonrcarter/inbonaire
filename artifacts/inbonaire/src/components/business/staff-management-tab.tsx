@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,7 +32,10 @@ import {
   RefreshCw,
   Trash2,
   Edit,
-  User as UserIcon
+  User as UserIcon,
+  BookOpen,
+  Phone,
+  Mail
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -101,6 +105,31 @@ interface Schedule {
 
 const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+type StaffDaySchedule = {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  isOff: boolean;
+};
+
+interface BookingStaffMember {
+  id: number;
+  businessId: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isActive: boolean;
+  weeklySchedule: StaffDaySchedule[] | null;
+  createdAt: string;
+}
+
+const DEFAULT_WEEK: StaffDaySchedule[] = DAYS_OF_WEEK.map((_, i) => ({
+  dayOfWeek: i,
+  startTime: "09:00",
+  endTime: "17:00",
+  isOff: i === 0 || i === 6, // off on Sunday and Saturday by default
+}));
+
 interface StaffManagementTabProps {
   businessId?: number;
 }
@@ -117,7 +146,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
 
   const effectiveBusinessId = businessId || contextBusiness?.id;
 
-  const [activeSection, setActiveSection] = React.useState<"clock" | "records" | "schedule" | "employees">("clock");
+  const [activeSection, setActiveSection] = React.useState<"clock" | "records" | "schedule" | "employees" | "booking-staff">("clock");
   const [showAddEmployee, setShowAddEmployee] = React.useState(false);
   const [showPasswordDialog, setShowPasswordDialog] = React.useState(false);
   const [showSetPasswordDialog, setShowSetPasswordDialog] = React.useState(false);
@@ -141,6 +170,87 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   });
 
   const [upgradeRequired, setUpgradeRequired] = React.useState<{ requiredTier: string; businessId?: number } | null>(null);
+
+  // Booking staff state
+  const [showAddBookingStaff, setShowAddBookingStaff] = React.useState(false);
+  const [editingBookingStaff, setEditingBookingStaff] = React.useState<BookingStaffMember | null>(null);
+  const [bookingStaffForm, setBookingStaffForm] = React.useState({ name: "", email: "", phone: "" });
+  const [editingSchedule, setEditingSchedule] = React.useState<StaffDaySchedule[]>(DEFAULT_WEEK);
+
+  // Booking staff queries & mutations
+  const { data: bookingStaff = [], isLoading: bookingStaffLoading } = useQuery<BookingStaffMember[]>({
+    queryKey: [`/api/business/${effectiveBusinessId}/staff`],
+    queryFn: async () => {
+      if (!effectiveBusinessId) return [];
+      const res = await fetch(`/api/business/${effectiveBusinessId}/staff`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!effectiveBusinessId,
+  });
+
+  const createBookingStaffMutation = useMutation({
+    mutationFn: async (data: { name: string; email?: string; phone?: string }) => {
+      const res = await apiRequest("POST", `/api/business/${effectiveBusinessId}/staff`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      setShowAddBookingStaff(false);
+      setBookingStaffForm({ name: "", email: "", phone: "" });
+      toast({ title: "Staff member added" });
+    },
+    onError: () => toast({ title: "Failed to add staff member", variant: "destructive" }),
+  });
+
+  const updateBookingStaffMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<BookingStaffMember> }) => {
+      const res = await apiRequest("PATCH", `/api/staff/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      setEditingBookingStaff(null);
+      toast({ title: "Staff member updated" });
+    },
+    onError: () => toast({ title: "Failed to update staff member", variant: "destructive" }),
+  });
+
+  const deleteBookingStaffMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/staff/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      toast({ title: "Staff member removed" });
+    },
+    onError: () => toast({ title: "Failed to remove staff member", variant: "destructive" }),
+  });
+
+  const updateScheduleMutationForBookingStaff = useMutation({
+    mutationFn: async ({ id, weeklySchedule }: { id: number; weeklySchedule: StaffDaySchedule[] }) => {
+      const res = await apiRequest("PATCH", `/api/staff/${id}`, { weeklySchedule });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      setEditingBookingStaff(null);
+      toast({ title: "Schedule saved" });
+    },
+    onError: () => toast({ title: "Failed to save schedule", variant: "destructive" }),
+  });
+
+  const openEditBookingStaff = (member: BookingStaffMember) => {
+    setEditingBookingStaff(member);
+    setBookingStaffForm({ name: member.name, email: member.email || "", phone: member.phone || "" });
+    const existing = member.weeklySchedule ?? [];
+    const merged = DEFAULT_WEEK.map(def => existing.find(e => e.dayOfWeek === def.dayOfWeek) ?? def);
+    setEditingSchedule(merged);
+  };
+
+  const updateDaySchedule = (dayOfWeek: number, patch: Partial<StaffDaySchedule>) => {
+    setEditingSchedule(prev => prev.map(d => d.dayOfWeek === dayOfWeek ? { ...d, ...patch } : d));
+  };
 
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: [`/api/business/${effectiveBusinessId}/employees`],
@@ -348,6 +458,14 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
         >
           <Users className="h-4 w-4" />
           Employees
+        </Button>
+        <Button
+          variant={activeSection === "booking-staff" ? "default" : "outline"}
+          onClick={() => setActiveSection("booking-staff")}
+          className="gap-2"
+        >
+          <BookOpen className="h-4 w-4" />
+          Booking Staff
         </Button>
       </div>
 
@@ -743,6 +861,268 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
           </CardContent>
         </Card>
       )}
+
+      {activeSection === "booking-staff" && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Booking Staff ({bookingStaff.filter(s => s.isActive).length})
+                </CardTitle>
+                <CardDescription>
+                  Manage the staff members customers can choose when booking appointments. Set their weekly availability so only real open slots are shown.
+                </CardDescription>
+              </div>
+              <Button onClick={() => { setBookingStaffForm({ name: "", email: "", phone: "" }); setShowAddBookingStaff(true); }}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Staff
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {bookingStaffLoading ? (
+              <div className="text-center py-8 text-muted-foreground">Loading...</div>
+            ) : bookingStaff.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No booking staff added yet. Add staff members that customers can select when booking appointments.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {bookingStaff.map((member) => {
+                  const schedule = member.weeklySchedule ?? [];
+                  return (
+                    <div key={member.id} className="border rounded-lg p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                            <UserIcon className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium">{member.name}</p>
+                              <Badge variant={member.isActive ? "default" : "secondary"} className="text-xs">
+                                {member.isActive ? "Active" : "Inactive"}
+                              </Badge>
+                            </div>
+                            <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                              {member.email && (
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Mail className="h-3 w-3" />{member.email}
+                                </p>
+                              )}
+                              {member.phone && (
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Phone className="h-3 w-3" />{member.phone}
+                                </p>
+                              )}
+                            </div>
+                            {schedule.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {schedule.map(d => (
+                                  <Badge
+                                    key={d.dayOfWeek}
+                                    variant={d.isOff ? "secondary" : "outline"}
+                                    className={`text-xs ${!d.isOff ? "text-green-700 border-green-300 bg-green-50 dark:text-green-400 dark:border-green-800 dark:bg-green-950/30" : ""}`}
+                                  >
+                                    {DAYS_OF_WEEK[d.dayOfWeek]?.slice(0, 3)}
+                                    {!d.isOff && ` ${d.startTime}–${d.endTime}`}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-amber-600 mt-1">No schedule set — all slots hidden from customers</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-1 shrink-0">
+                          <Button variant="outline" size="sm" onClick={() => openEditBookingStaff(member)} className="gap-1.5">
+                            <Calendar className="h-3.5 w-3.5" />
+                            Edit Schedule
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              if (confirm(`Remove ${member.name}?`)) deleteBookingStaffMutation.mutate(member.id);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Add Booking Staff Dialog */}
+      <Dialog open={showAddBookingStaff} onOpenChange={setShowAddBookingStaff}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Booking Staff Member</DialogTitle>
+            <DialogDescription>
+              Add a staff member that customers can choose when booking appointments.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Name *</Label>
+              <Input
+                placeholder="e.g., Maria Santos"
+                value={bookingStaffForm.name}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Email (optional)</Label>
+              <Input
+                type="email"
+                placeholder="staff@example.com"
+                value={bookingStaffForm.email}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Phone (optional)</Label>
+              <Input
+                placeholder="+599 000 0000"
+                value={bookingStaffForm.phone}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, phone: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddBookingStaff(false)}>Cancel</Button>
+            <Button
+              onClick={() => createBookingStaffMutation.mutate({
+                name: bookingStaffForm.name,
+                email: bookingStaffForm.email || undefined,
+                phone: bookingStaffForm.phone || undefined,
+              })}
+              disabled={!bookingStaffForm.name.trim() || createBookingStaffMutation.isPending}
+            >
+              {createBookingStaffMutation.isPending ? "Adding..." : "Add Staff Member"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Booking Staff Schedule Dialog */}
+      <Dialog open={!!editingBookingStaff} onOpenChange={(open) => { if (!open) setEditingBookingStaff(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Staff Schedule — {editingBookingStaff?.name}</DialogTitle>
+            <DialogDescription>
+              Set working hours for each day. Customers will only see available time slots within these hours.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Basic info fields */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Name</Label>
+              <Input
+                value={bookingStaffForm.name}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Email</Label>
+              <Input
+                type="email"
+                value={bookingStaffForm.email}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Phone</Label>
+              <Input
+                value={bookingStaffForm.phone}
+                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, phone: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Weekly schedule grid */}
+          <div className="space-y-3">
+            <p className="text-sm font-medium">Weekly Availability</p>
+            <div className="space-y-2">
+              {editingSchedule.map((day) => (
+                <div key={day.dayOfWeek} className="flex items-center gap-3 py-1">
+                  <div className="w-24 shrink-0">
+                    <span className="text-sm font-medium">{DAYS_OF_WEEK[day.dayOfWeek]}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={!day.isOff}
+                      onCheckedChange={(checked) => updateDaySchedule(day.dayOfWeek, { isOff: !checked })}
+                    />
+                    <span className="text-xs text-muted-foreground w-12">{day.isOff ? "Off" : "On"}</span>
+                  </div>
+                  {!day.isOff && (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="time"
+                        value={day.startTime}
+                        onChange={(e) => updateDaySchedule(day.dayOfWeek, { startTime: e.target.value })}
+                        className="h-8 w-28 text-sm"
+                      />
+                      <span className="text-muted-foreground text-xs">to</span>
+                      <Input
+                        type="time"
+                        value={day.endTime}
+                        onChange={(e) => updateDaySchedule(day.dayOfWeek, { endTime: e.target.value })}
+                        className="h-8 w-28 text-sm"
+                      />
+                    </div>
+                  )}
+                  {day.isOff && (
+                    <span className="text-xs text-muted-foreground italic">Not available</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingBookingStaff(null)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                if (!editingBookingStaff) return;
+                updateScheduleMutationForBookingStaff.mutate({
+                  id: editingBookingStaff.id,
+                  weeklySchedule: editingSchedule,
+                });
+                if (
+                  bookingStaffForm.name !== editingBookingStaff.name ||
+                  bookingStaffForm.email !== (editingBookingStaff.email ?? "") ||
+                  bookingStaffForm.phone !== (editingBookingStaff.phone ?? "")
+                ) {
+                  updateBookingStaffMutation.mutate({
+                    id: editingBookingStaff.id,
+                    data: {
+                      name: bookingStaffForm.name,
+                      email: bookingStaffForm.email || null,
+                      phone: bookingStaffForm.phone || null,
+                    },
+                  });
+                }
+              }}
+              disabled={updateScheduleMutationForBookingStaff.isPending || updateBookingStaffMutation.isPending}
+            >
+              {updateScheduleMutationForBookingStaff.isPending ? "Saving..." : "Save Schedule"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) setEditingEmployee(null); }}>
         <DialogContent>

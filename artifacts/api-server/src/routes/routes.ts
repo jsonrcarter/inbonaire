@@ -737,17 +737,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const businessId = parseInt(req.params.id);
       const dateStr = req.query.date as string;
+      const staffIdParam = req.query.staffId as string | undefined;
+      const staffId = staffIdParam !== undefined ? parseInt(staffIdParam, 10) : undefined;
+
       if (isNaN(businessId) || !dateStr) {
         return res.status(400).json({ message: "Invalid business ID or date" });
+      }
+
+      if (staffIdParam !== undefined && (!/^\d+$/.test(staffIdParam) || isNaN(staffId!))) {
+        return res.status(400).json({ message: "Invalid staffId" });
       }
 
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
 
       const date = new Date(dateStr);
+      const dayOfWeek = date.getDay();
       const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-      const dayName = dayNames[date.getDay()];
+      const dayName = dayNames[dayOfWeek];
 
+      // --- Staff schedule filtering ---
+      // When a staffId is supplied, use that staff member's working hours instead of
+      // business hours, and count only that person's existing bookings for conflicts.
+      if (staffId && !isNaN(staffId)) {
+        const staffMember = await storage.getBusinessStaffMember(staffId);
+        if (!staffMember || staffMember.businessId !== businessId) {
+          return res.status(404).json({ message: "Staff member not found" });
+        }
+
+        const schedule = (staffMember.weeklySchedule as Array<{
+          dayOfWeek: number; startTime: string; endTime: string; isOff: boolean;
+        }> | null | undefined) ?? [];
+
+        const daySchedule = schedule.find(s => s.dayOfWeek === dayOfWeek);
+
+        // Staff has no schedule entry for this day, or is marked off → no slots
+        if (!daySchedule || daySchedule.isOff) {
+          return res.json([]);
+        }
+
+        const parsedOpen = daySchedule.startTime.split(':').map(Number);
+        const parsedClose = daySchedule.endTime.split(':').map(Number);
+        if (parsedOpen.length < 2 || parsedClose.length < 2) return res.json([]);
+
+        const [openHour, openMin] = parsedOpen;
+        const [closeHour, closeMin] = parsedClose;
+        const slotDuration = 30;
+
+        const startOfDay = new Date(dateStr);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(dateStr);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        // Only look at bookings for this specific staff member
+        const staffBookings = await db.select().from(bookings).where(
+          and(
+            eq(bookings.businessId, businessId),
+            eq(bookings.staffId, staffId),
+            lt(bookings.startTime, endOfDay),
+            gt(bookings.endTime, startOfDay)
+          )
+        );
+
+        const slots = [];
+        let currentHour = openHour;
+        let currentMin = openMin;
+
+        while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
+          const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
+          const slotStart = new Date(dateStr);
+          slotStart.setHours(currentHour, currentMin, 0, 0);
+          const slotEnd = new Date(slotStart);
+          slotEnd.setMinutes(slotEnd.getMinutes() + slotDuration);
+
+          const isBooked = staffBookings.some(booking => {
+            const bStart = new Date(booking.startTime);
+            const bEnd = new Date(booking.endTime);
+            return slotStart < bEnd && bStart < slotEnd;
+          });
+
+          slots.push({
+            time: timeStr,
+            available: !isBooked,
+            staffId,
+            label: isBooked ? "Booked" : "Available",
+          });
+
+          currentMin += slotDuration;
+          if (currentMin >= 60) {
+            currentHour += Math.floor(currentMin / 60);
+            currentMin = currentMin % 60;
+          }
+        }
+
+        return res.json(slots);
+      }
+
+      // --- No staffId: fall back to business operating hours + table capacity ---
       const opHours = business.operatingHours as any;
       if (!opHours) return res.json([]);
 
@@ -757,7 +843,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let closeStr: string | undefined;
 
         if (Array.isArray(opHours)) {
-          const found = opHours.find((h: any) => h.dayOfWeek === date.getDay());
+          const found = opHours.find((h: any) => h.dayOfWeek === dayOfWeek);
           if (!found || found.isClosed) return res.json([]);
           openStr = found.openTime;
           closeStr = found.closeTime;
@@ -11009,6 +11095,34 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  /**
+   * Validate the shape of a weeklySchedule payload.
+   * Returns an error string if invalid, null if valid.
+   */
+  function validateWeeklySchedule(schedule: unknown): string | null {
+    if (!Array.isArray(schedule)) return "weeklySchedule must be an array";
+    const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+    for (let i = 0; i < schedule.length; i++) {
+      const entry = schedule[i];
+      if (typeof entry !== 'object' || entry === null) return `weeklySchedule[${i}] must be an object`;
+      const { dayOfWeek, startTime, endTime, isOff } = entry as Record<string, unknown>;
+      if (typeof dayOfWeek !== 'number' || !Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6)
+        return `weeklySchedule[${i}].dayOfWeek must be an integer 0–6`;
+      if (typeof isOff !== 'boolean') return `weeklySchedule[${i}].isOff must be a boolean`;
+      if (!isOff) {
+        if (typeof startTime !== 'string' || !TIME_RE.test(startTime))
+          return `weeklySchedule[${i}].startTime must be HH:MM`;
+        if (typeof endTime !== 'string' || !TIME_RE.test(endTime))
+          return `weeklySchedule[${i}].endTime must be HH:MM`;
+        if (startTime >= endTime)
+          return `weeklySchedule[${i}].startTime must be before endTime`;
+      }
+    }
+    const days = (schedule as Array<{ dayOfWeek: number }>).map(e => e.dayOfWeek);
+    if (new Set(days).size !== days.length) return "weeklySchedule must not contain duplicate dayOfWeek entries";
+    return null;
+  }
+
   // Create a staff member
   app.post("/api/business/:businessId/staff", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -11018,11 +11132,21 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const staffData = {
-        ...req.body,
-        businessId
-      };
-      
+
+      if (req.body.weeklySchedule !== undefined) {
+        const err = validateWeeklySchedule(req.body.weeklySchedule);
+        if (err) return res.status(400).json({ message: err });
+      }
+
+      const user = req.user!;
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        const business = await storage.getBusiness(businessId);
+        if (!business || business.ownerId !== user.id) {
+          return res.status(403).json({ message: "You do not own this business" });
+        }
+      }
+
+      const staffData = { ...req.body, businessId };
       const staff = await storage.createBusinessStaff(staffData);
       res.status(201).json(staff);
     } catch (error) {
@@ -11040,6 +11164,23 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+      if (req.body.weeklySchedule !== undefined) {
+        const err = validateWeeklySchedule(req.body.weeklySchedule);
+        if (err) return res.status(400).json({ message: err });
+      }
+
+      const staffMember = await storage.getBusinessStaffMember(id);
+      if (!staffMember) return res.status(404).json({ message: "Staff member not found" });
+
+      const user = req.user!;
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        const business = await storage.getBusiness(staffMember.businessId);
+        if (!business || business.ownerId !== user.id) {
+          return res.status(403).json({ message: "You do not own this business" });
+        }
+      }
+
       const updated = await storage.updateBusinessStaff(id, req.body);
       res.json(updated);
     } catch (error) {
@@ -11057,6 +11198,18 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+      const staffMember = await storage.getBusinessStaffMember(id);
+      if (!staffMember) return res.status(404).json({ message: "Staff member not found" });
+
+      const user = req.user!;
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        const business = await storage.getBusiness(staffMember.businessId);
+        if (!business || business.ownerId !== user.id) {
+          return res.status(403).json({ message: "You do not own this business" });
+        }
+      }
+
       await storage.deleteBusinessStaff(id);
       res.status(204).send();
     } catch (error) {

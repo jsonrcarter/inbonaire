@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex, index, varchar, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, jsonb, decimal, uniqueIndex, index, varchar, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -936,6 +936,12 @@ export const businessStaff = pgTable("business_staff", {
   email: text("email"),
   phone: text("phone"),
   isActive: boolean("is_active").default(true),
+  weeklySchedule: jsonb("weekly_schedule").$type<Array<{
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+    isOff: boolean;
+  }>>(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
