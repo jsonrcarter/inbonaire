@@ -803,7 +803,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const activeTables = await db.select().from(floorPlanTables).where(
         eq(floorPlanTables.businessId, businessId)
       );
-      const tableCount = activeTables.length || 0;
+      const tableCount = activeTables.length > 0 ? activeTables.length : null;
 
       const slots = [];
       let currentHour = openHour;
@@ -826,7 +826,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         slots.push({
           time: timeStr,
           available: !isBooked,
-          tablesAvailable: isBooked ? 0 : tableCount,
+          ...(tableCount !== null && { tablesAvailable: isBooked ? 0 : tableCount }),
           label: isBooked ? "Full" : "Available"
         });
 

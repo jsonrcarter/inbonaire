@@ -87,8 +87,6 @@ interface ServiceAppointmentProps {
   businessName: string;
   isOpen: boolean;
   onClose: () => void;
-  services?: Service[];
-  staff?: StaffMember[];
   onSuccess?: (appointment: AppointmentDetails) => void;
   onScheduleComplete?: (result: ScheduleResult) => void;
   mode?: 'book' | 'schedule';
@@ -121,8 +119,6 @@ export function ServiceAppointment({
   businessName,
   isOpen,
   onClose,
-  services: _servicesProp = [],
-  staff: _staffProp = [],
   onSuccess,
   onScheduleComplete,
   mode = 'book',
@@ -512,6 +508,11 @@ export function ServiceAppointment({
                 </div>
               ) : (
               <>
+              {staff.length === 0 ? (
+                <p className="text-xs text-muted-foreground bg-muted/40 px-3 py-2 rounded-md">
+                  No staff members configured — your appointment will be assigned to the first available team member.
+                </p>
+              ) : (
               <div
                 className={cn(
                   "p-3 border rounded-lg cursor-pointer transition-colors",
@@ -529,6 +530,7 @@ export function ServiceAppointment({
                   </div>
                 </div>
               </div>
+              )}
               
               {staff.map((member) => (
                 <div
