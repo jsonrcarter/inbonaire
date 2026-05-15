@@ -305,7 +305,22 @@ export default function EnhancedRegistration({
       case 1:
         isValid = await step1Form.trigger();
         if (isValid) {
-          stepData = step1Form.getValues();
+          if (checkingUsername || checkingEmail) {
+            step1Form.setError('username', { message: 'Still checking availability, please wait a moment...' });
+            isValid = false;
+          } else {
+            if (usernameAvailable === false) {
+              step1Form.setError('username', { message: 'This username is already taken. Please choose another.' });
+              isValid = false;
+            }
+            if (emailAvailable === false) {
+              step1Form.setError('email', { message: 'This email is already registered. Try signing in instead.' });
+              isValid = false;
+            }
+          }
+          if (isValid) {
+            stepData = step1Form.getValues();
+          }
         }
         break;
       case 2:

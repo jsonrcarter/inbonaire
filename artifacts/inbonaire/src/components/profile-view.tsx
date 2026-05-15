@@ -78,7 +78,6 @@ export function ProfileView({
   const [editDisplayName, setEditDisplayName] = React.useState(displayName || "");
   const [editFullName, setEditFullName] = React.useState(fullName || "");
   const [editBio, setEditBio] = React.useState(bio || "");
-  const [editEmail, setEditEmail] = React.useState(email || "");
   const [editPhone, setEditPhone] = React.useState(phoneNumber || "");
   const [editDOB, setEditDOB] = React.useState(dateOfBirth ? dateOfBirth.split('T')[0] : "");
 
@@ -120,7 +119,6 @@ export function ProfileView({
       displayName: editDisplayName.trim(),
       fullName: editFullName.trim(),
       bio: editBio.slice(0, BIO_MAX_LENGTH),
-      email: editEmail.trim(),
       phoneNumber: editPhone.trim(),
       dateOfBirth: editDOB || null
     });
@@ -285,13 +283,16 @@ export function ProfileView({
             
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-email">Email Address</Label>
+                <Label htmlFor="edit-email" className="flex items-center gap-1">
+                  Email Address
+                  <span className="text-xs text-muted-foreground font-normal">(cannot be changed)</span>
+                </Label>
                 <Input
                   id="edit-email"
                   type="email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  placeholder="Your email"
+                  value={email || ""}
+                  readOnly
+                  className="bg-muted cursor-not-allowed text-muted-foreground"
                 />
               </div>
               <div className="space-y-2">

@@ -118,7 +118,7 @@ import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "../gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "../rbac";
-import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage } from "../firebase";
+import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage, isFirebaseStorageAvailable } from "../firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "../logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
@@ -1839,7 +1839,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const userId = req.user!.id;
-      const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, email, phoneNumber, preferredLanguage } = req.body;
+
+      if (req.body.email !== undefined) {
+        return res.status(400).json({ message: "Email cannot be changed after registration" });
+      }
+
+      const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, phoneNumber, preferredLanguage } = req.body;
 
       const updates: any = {};
       if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
@@ -1848,7 +1853,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
       else if (profilePicture === null) updates.profilePicture = null;
-      if (typeof email === 'string' && email.includes('@')) updates.email = email.toLowerCase().trim();
       if (typeof phoneNumber === 'string') updates.phoneNumber = phoneNumber.trim();
       if (typeof dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) updates.dateOfBirth = dateOfBirth;
       if (typeof preferredLanguage === 'string' && preferredLanguage.length <= 10) updates.preferredLanguage = preferredLanguage;
@@ -15315,6 +15319,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in to update your profile picture" });
     }
 
+    if (!isFirebaseStorageAvailable()) {
+      return res.status(503).json({ message: "Image storage is not available. Please try again later or contact support." });
+    }
+
     try {
       if (!req.files || !(req.files as any).profilePicture) {
         return res.status(400).json({ message: "No file uploaded" });
@@ -15357,6 +15365,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post("/api/upload/profile-image", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload images" });
+    }
+
+    if (!isFirebaseStorageAvailable()) {
+      return res.status(503).json({ message: "Image storage is not available. Please try again later or contact support." });
     }
 
     try {

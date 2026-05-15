@@ -71,6 +71,9 @@ export default function AuthPage() {
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [selectedAccountType, setSelectedAccountType] = useState<'user' | 'business'>('user');
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
+  const [verificationResent, setVerificationResent] = useState(false);
   const logoRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -116,7 +119,33 @@ export default function AuthPage() {
   });
 
   const onLoginSubmit = (values: LoginValues) => {
-    loginMutation.mutate(values);
+    setUnverifiedEmail(null);
+    setVerificationResent(false);
+    loginMutation.mutate(values, {
+      onError: (error: Error) => {
+        if (error.message.includes('EMAIL_NOT_VERIFIED')) {
+          setUnverifiedEmail(values.username);
+        }
+      },
+    });
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    setIsResendingVerification(true);
+    try {
+      await fetch('/api/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: unverifiedEmail }),
+      });
+      setVerificationResent(true);
+    } catch {
+      // silently ignore — always show success to avoid enumeration
+      setVerificationResent(true);
+    } finally {
+      setIsResendingVerification(false);
+    }
   };
 
   // Register form
@@ -327,6 +356,37 @@ export default function AuthPage() {
                 </Button>
               </form>
             </Form>
+
+            {/* Email verification required banner */}
+            {unverifiedEmail && (
+              <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 p-3 text-sm">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                  <div className="flex-1">
+                    <p className="font-medium text-amber-800 dark:text-amber-300">Email verification required</p>
+                    <p className="text-amber-700 dark:text-amber-400 mt-0.5">
+                      Please check your inbox and click the verification link before logging in.
+                    </p>
+                    {verificationResent ? (
+                      <p className="mt-2 text-green-700 dark:text-green-400 font-medium">
+                        Verification email resent — please check your inbox.
+                      </p>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline"
+                        onClick={handleResendVerification}
+                        disabled={isResendingVerification}
+                      >
+                        {isResendingVerification ? "Sending..." : "Resend verification email"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Forgot password link */}
             <div className="mt-2 flex justify-end">

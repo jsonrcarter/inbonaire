@@ -375,6 +375,21 @@ export function setupAuth(app: Express) {
         return res.status(401).send(info?.message || "Authentication failed");
       }
 
+      // Block login for accounts that haven't verified their email.
+      // Founder accounts (negative IDs) bypass this check.
+      if (!user.emailVerified && user.id > 0) {
+        logSecurityEvent('auth.login_blocked_unverified', {
+          event: 'LOGIN_BLOCKED_UNVERIFIED',
+          userId: user.id,
+          ip: req.ip,
+          userAgent: req.get('user-agent') || undefined,
+        });
+        return res.status(403).json({
+          message: "Please verify your email address before logging in. Check your inbox for a verification link.",
+          code: "EMAIL_NOT_VERIFIED",
+        });
+      }
+
       req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
 
@@ -400,6 +415,38 @@ export function setupAuth(app: Express) {
         res.status(200).json(userResponse);
       });
     })(req, res, next);
+  });
+
+  // Public resend-verification endpoint — used when a user can't log in yet because
+  // their email is unverified. Accepts { email } in the body. Always responds with
+  // success to avoid leaking whether an account with that email exists.
+  app.post("/api/resend-verification", async (req, res) => {
+    const { email } = req.body;
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+    try {
+      const user = await storage.getUserByEmail(email.toLowerCase().trim());
+      if (!user || user.emailVerified) {
+        return res.json({ success: true });
+      }
+      const token = await storage.regenerateVerificationToken(user.id);
+      if (!token) return res.json({ success: true });
+      const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
+      const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
+      const { sendVerificationEmail } = await import("./gmail");
+      await sendVerificationEmail(user.email!, verifyUrl, user.fullName || user.username);
+      logSecurityEvent('email.verification_resent_public', {
+        event: 'EMAIL_VERIFICATION_RESENT_PUBLIC',
+        userId: user.id,
+        ip: req.ip,
+      });
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error in public resend-verification:', error);
+      res.json({ success: true });
+    }
   });
 
   app.post("/api/logout", (req, res, next) => {

@@ -19,6 +19,9 @@ export function BusinessAuthForm() {
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [loading, setLoading] = React.useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null);
+  const [isResendingVerification, setIsResendingVerification] = React.useState(false);
+  const [verificationResent, setVerificationResent] = React.useState(false);
 
   // Sign-up only state
   const [name, setName] = React.useState('');
@@ -41,6 +44,8 @@ export function BusinessAuthForm() {
     }
 
     setLoading(true);
+    setUnverifiedEmail(null);
+    setVerificationResent(false);
 
     try {
       const response = await fetch('/api/login', {
@@ -51,6 +56,13 @@ export function BusinessAuthForm() {
       });
 
       if (!response.ok) {
+        if (response.status === 403) {
+          const data = await response.json().catch(() => ({}));
+          if (data.code === 'EMAIL_NOT_VERIFIED') {
+            setUnverifiedEmail(email);
+            return;
+          }
+        }
         const text = await response.text();
         throw new Error(text || 'Login failed');
       }
@@ -152,6 +164,23 @@ export function BusinessAuthForm() {
     }
   };
 
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    setIsResendingVerification(true);
+    try {
+      await fetch('/api/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: unverifiedEmail }),
+      });
+      setVerificationResent(true);
+    } catch {
+      setVerificationResent(true);
+    } finally {
+      setIsResendingVerification(false);
+    }
+  };
+
   return (
     <Card className="w-full max-w-md mx-auto mt-8">
       <CardHeader>
@@ -198,6 +227,28 @@ export function BusinessAuthForm() {
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? t('business.auth.loading') : t('business.auth.signIn')}
               </Button>
+              {unverifiedEmail && (
+                <div className="w-full rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 p-3 text-sm">
+                  <p className="font-medium text-amber-800 dark:text-amber-300">Email verification required</p>
+                  <p className="text-amber-700 dark:text-amber-400 mt-1">
+                    Please check your inbox and click the verification link before logging in.
+                  </p>
+                  {verificationResent ? (
+                    <p className="mt-2 text-green-700 dark:text-green-400 font-medium">Verification email resent.</p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="mt-1 h-auto p-0 text-amber-800 dark:text-amber-300 underline"
+                      onClick={handleResendVerification}
+                      disabled={isResendingVerification}
+                    >
+                      {isResendingVerification ? 'Sending...' : 'Resend verification email'}
+                    </Button>
+                  )}
+                </div>
+              )}
             </CardFooter>
           </form>
         </TabsContent>
