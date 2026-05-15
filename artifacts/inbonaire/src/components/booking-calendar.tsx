@@ -31,7 +31,6 @@ interface ServiceItem {
   isActive?: boolean;
 }
 
-const DEFAULT_HOURS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
 
 const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -163,7 +162,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
     } else if (dayHours && dayHours.open && dayHours.close) {
       baseSlots = generateSlots(dayHours.open, dayHours.close);
     } else {
-      baseSlots = DEFAULT_HOURS;
+      return [];
     }
 
     const bookedTimes = new Set(
@@ -327,8 +326,8 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
             </div>
 
             {isUsingDefaultHours && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 rounded-md">
-                Business hours not set — showing estimated availability (9 AM – 5 PM).
+              <p className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-3 py-1.5 rounded-md">
+                This business has not configured their hours yet — online booking is unavailable.
               </p>
             )}
 

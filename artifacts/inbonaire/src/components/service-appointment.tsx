@@ -114,21 +114,6 @@ interface AppointmentDetails {
   depositPaid?: boolean;
 }
 
-const DEFAULT_SERVICES: Service[] = [
-  { id: 1, name: "Haircut", duration: 30, price: 25, category: "Hair" },
-  { id: 2, name: "Hair Color", duration: 90, price: 85, category: "Hair" },
-  { id: 3, name: "Manicure", duration: 45, price: 35, category: "Nails" },
-  { id: 4, name: "Pedicure", duration: 60, price: 45, category: "Nails" },
-  { id: 5, name: "Facial", duration: 60, price: 75, category: "Skin" },
-  { id: 6, name: "Massage", duration: 60, price: 80, category: "Wellness" },
-];
-
-const DEFAULT_STAFF: StaffMember[] = [
-  { id: 1, name: "Sarah M.", rating: 4.9, reviewCount: 128, specialties: ["Hair", "Color"] },
-  { id: 2, name: "Mike T.", rating: 4.7, reviewCount: 85, specialties: ["Massage", "Wellness"] },
-  { id: 3, name: "Lisa K.", rating: 4.8, reviewCount: 102, specialties: ["Nails", "Skin"] },
-];
-
 import { useQuery } from "@tanstack/react-query";
 
 export function ServiceAppointment({
@@ -136,8 +121,8 @@ export function ServiceAppointment({
   businessName,
   isOpen,
   onClose,
-  services = DEFAULT_SERVICES,
-  staff = DEFAULT_STAFF,
+  services: _servicesProp = [],
+  staff: _staffProp = [],
   onSuccess,
   onScheduleComplete,
   mode = 'book',
@@ -169,6 +154,49 @@ export function ServiceAppointment({
     queryKey: [`/api/businesses/${businessId}/available-slots`, selectedDate?.toISOString().split('T')[0], selectedStaff?.id],
     enabled: !!selectedDate && isOpen,
   });
+
+  const { data: fetchedServicesRaw = [], isLoading: isLoadingServices } = useQuery<any[]>({
+    queryKey: [`/api/business/${businessId}/services`],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/services`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+  });
+
+  const { data: fetchedStaffRaw = [], isLoading: isLoadingStaff } = useQuery<any[]>({
+    queryKey: [`/api/business/${businessId}/staff`],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/staff`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+  });
+
+  const services: Service[] = fetchedServicesRaw
+    .filter((s: any) => s.isActive !== false)
+    .map((s: any) => ({
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      duration: typeof s.duration === 'number' ? s.duration : parseInt(s.duration) || 30,
+      price: typeof s.price === 'number' ? s.price : parseFloat(s.price) || 0,
+      category: s.category,
+      image: s.imageUrl || s.image,
+    }));
+
+  const staff: StaffMember[] = fetchedStaffRaw
+    .filter((m: any) => m.isActive !== false)
+    .map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      avatar: m.avatar || m.imageUrl,
+      rating: m.rating,
+      reviewCount: m.reviewCount,
+      specialties: m.specialties,
+    }));
 
   useEffect(() => {
     if (isOpen && user) {
@@ -391,6 +419,16 @@ export function ServiceAppointment({
 
         {step === 1 && (
           <div className="space-y-4">
+            {isLoadingServices ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : services.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No services available for booking at this time.</p>
+              </div>
+            ) : (
             <Tabs defaultValue={categories[0] || "all"}>
               {categories.length > 1 && (
                 <TabsList className="w-full">
@@ -443,14 +481,17 @@ export function ServiceAppointment({
                 ))}
               </div>
             </Tabs>
+            )}
 
-            <Button
-              className="w-full"
-              onClick={() => setStep(2)}
-              disabled={!selectedService}
-            >
-              Continue <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
+            {!isLoadingServices && services.length > 0 && (
+              <Button
+                className="w-full"
+                onClick={() => setStep(2)}
+                disabled={!selectedService}
+              >
+                Continue <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            )}
           </div>
         )}
 
@@ -465,6 +506,12 @@ export function ServiceAppointment({
             <div className="space-y-2">
               <Label>Select a Staff Member (Optional)</Label>
               
+              {isLoadingStaff ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                </div>
+              ) : (
+              <>
               <div
                 className={cn(
                   "p-3 border rounded-lg cursor-pointer transition-colors",
@@ -519,6 +566,8 @@ export function ServiceAppointment({
                   </div>
                 </div>
               ))}
+              </>
+              )}
             </div>
 
             <div className="flex gap-2">

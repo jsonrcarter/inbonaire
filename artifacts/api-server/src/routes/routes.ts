@@ -748,9 +748,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
       const dayName = dayNames[date.getDay()];
 
-      let openHour = 9, openMin = 0, closeHour = 22, closeMin = 0;
-
       const opHours = business.operatingHours as any;
+      if (!opHours) return res.json([]);
+
+      let openHour = 0, openMin = 0, closeHour = 0, closeMin = 0;
       if (opHours) {
         let openStr: string | undefined;
         let closeStr: string | undefined;
@@ -799,6 +800,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         )
       );
 
+      const activeTables = await db.select().from(floorPlanTables).where(
+        eq(floorPlanTables.businessId, businessId)
+      );
+      const tableCount = activeTables.length || 0;
+
       const slots = [];
       let currentHour = openHour;
       let currentMin = openMin;
@@ -820,7 +826,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         slots.push({
           time: timeStr,
           available: !isBooked,
-          tablesAvailable: isBooked ? 0 : 5, // Simple logic: assume 5 tables max if not booked
+          tablesAvailable: isBooked ? 0 : tableCount,
           label: isBooked ? "Full" : "Available"
         });
 
