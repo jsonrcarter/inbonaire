@@ -629,6 +629,57 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     }
   });
 
+  const createReservationMutation = useMutation({
+    mutationFn: async (reservationData: any) => {
+      const res = await fetch("/api/reservations", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reservationData),
+      });
+      if (!res.ok) {
+        let message = "Failed to create reservation";
+        try {
+          const body = await res.json();
+          if (body.message) message = body.message;
+        } catch {
+          // non-JSON body
+        }
+        throw new Error(JSON.stringify({ status: res.status, message }));
+      }
+      return res.json();
+    },
+    onSuccess: (_data) => {
+      setShowReservationDialog(false);
+      setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "", specialOccasion: "" });
+      toast({ title: t('pos.reservationCreated', 'Reservation created successfully!') });
+    },
+    onError: (error: Error) => {
+      let isConflict = false;
+      let description = error.message;
+      try {
+        const parsed = JSON.parse(error.message);
+        if (parsed.status === 409) isConflict = true;
+        if (parsed.message) description = parsed.message;
+      } catch {
+        // plain string error
+      }
+      if (isConflict) {
+        toast({
+          title: t('pos.slotFilledTitle', 'Slot no longer available'),
+          description: t('pos.slotFilledDesc', 'Sorry, that slot just filled up — please choose another time.'),
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: t('pos.reservationError', 'Reservation Error'),
+          description,
+          variant: "destructive",
+        });
+      }
+    }
+  });
+
   const filteredItems = useMemo(() => {
     return menuItems.filter(item => {
       const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -1745,34 +1796,36 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <Button variant="outline" onClick={() => setShowReservationDialog(false)}>
               {t('pos.cancel', 'Cancel')}
             </Button>
-            <Button onClick={() => {
-              // Validate party size against available tables
-              const requestedPartySize = parseInt(reservationForm.partySize);
-              const availableTable = tables.find(t => t.status === 'available' && t.capacity >= requestedPartySize);
-              if (!availableTable) {
-                const maxCapacity = Math.max(...tables.filter(t => t.status === 'available').map(t => t.capacity), 0);
-                if (maxCapacity === 0) {
-                  toast({ 
-                    title: t('pos.noTablesAvailable', 'No tables available'), 
-                    description: t('pos.allTablesOccupiedOrReserved', 'All tables are currently occupied or reserved.'),
-                    variant: "destructive" 
+            <Button
+              disabled={createReservationMutation.isPending}
+              onClick={() => {
+                if (!reservationForm.name || !reservationForm.phone || !reservationForm.date || !reservationForm.time) {
+                  toast({
+                    title: t('pos.missingInformation', 'Missing Information'),
+                    description: t('pos.fillRequiredFields', 'Please fill in all required fields for the reservation.'),
+                    variant: "destructive",
                   });
-                } else {
-                  toast({ 
-                    title: t('pos.partySizeTooLarge', 'Party size too large'), 
-                    description: t('pos.maxTableCapacity', 'Maximum available table capacity is {{count}} people.').replace('{{count}}', String(maxCapacity)),
-                    variant: "destructive" 
-                  });
+                  return;
                 }
-                return;
-              }
-              const occasionMessage = reservationForm.specialOccasion && reservationForm.specialOccasion !== 'none' 
-                ? ` ${t('pos.specialOccasionLabel', 'Special occasion')}: ${reservationForm.specialOccasion}` 
-                : '';
-              toast({ title: t('pos.reservationCreated', 'Reservation created successfully!'), description: `${t('pos.table', 'Table')} ${availableTable.tableNumber} (${availableTable.capacity} ${t('pos.seats', 'seats')}) ${t('pos.reservedDot', 'reserved.')}${occasionMessage}` });
-              setShowReservationDialog(false);
-              setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "", specialOccasion: "" });
-            }}>
+                const notes = [
+                  reservationForm.notes,
+                  reservationForm.specialOccasion && reservationForm.specialOccasion !== 'none'
+                    ? `${t('pos.specialOccasionLabel', 'Special occasion')}: ${reservationForm.specialOccasion}`
+                    : null,
+                ].filter(Boolean).join('. ');
+                createReservationMutation.mutate({
+                  businessId: business?.id,
+                  customerName: reservationForm.name,
+                  customerPhone: reservationForm.phone,
+                  customerEmail: reservationForm.email,
+                  reservationDate: reservationForm.date,
+                  reservationTime: reservationForm.time,
+                  partySize: parseInt(reservationForm.partySize),
+                  notes: notes || undefined,
+                  status: 'CONFIRMED',
+                });
+              }}
+            >
               {t('pos.createReservation', 'Create Reservation')}
             </Button>
           </DialogFooter>

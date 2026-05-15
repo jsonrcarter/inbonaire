@@ -1100,10 +1100,21 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const createReservationMutation = useMutation({
     mutationFn: async (reservationData: any) => {
-      const res = await apiRequest("POST", "/api/reservations", reservationData);
+      const res = await fetch("/api/reservations", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reservationData),
+      });
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || "Failed to create reservation");
+        let message = "Failed to create reservation";
+        try {
+          const body = await res.json();
+          if (body.message) message = body.message;
+        } catch {
+          // non-JSON body
+        }
+        throw new Error(JSON.stringify({ status: res.status, message }));
       }
       return res.json();
     },
@@ -1133,11 +1144,28 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       });
     },
     onError: (error: Error) => {
-      toast({ 
-        title: t('pos.reservationError', 'Reservation Error'), 
-        description: error.message, 
-        variant: "destructive" 
-      });
+      let isConflict = false;
+      let description = error.message;
+      try {
+        const parsed = JSON.parse(error.message);
+        if (parsed.status === 409) isConflict = true;
+        if (parsed.message) description = parsed.message;
+      } catch {
+        // plain string error
+      }
+      if (isConflict) {
+        toast({
+          title: t('pos.slotFilledTitle', 'Slot no longer available'),
+          description: t('pos.slotFilledDesc', 'Sorry, that slot just filled up — please choose another time.'),
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: t('pos.reservationError', 'Reservation Error'),
+          description,
+          variant: "destructive",
+        });
+      }
     }
   });
 
