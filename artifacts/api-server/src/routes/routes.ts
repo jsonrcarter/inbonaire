@@ -816,18 +816,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const slotEnd = new Date(slotStart);
         slotEnd.setMinutes(slotEnd.getMinutes() + slotDuration);
 
-        // Check if this slot is already booked
-        const isBooked = existingBookings.some(booking => {
+        // Count how many bookings overlap this slot
+        const overlapCount = existingBookings.filter(booking => {
           const bStart = new Date(booking.startTime);
           const bEnd = new Date(booking.endTime);
           return (slotStart < bEnd && bStart < slotEnd);
-        });
+        }).length;
+
+        // A slot is full only when occupied bookings reach the table count.
+        // If there is no floor plan (tableCount === null) the business has no
+        // known capacity — never expose availability; all slots stay unavailable.
+        const isFull = tableCount === null ? true : overlapCount >= tableCount;
+        const tablesLeft = tableCount !== null ? Math.max(0, tableCount - overlapCount) : 0;
 
         slots.push({
           time: timeStr,
-          available: !isBooked,
-          ...(tableCount !== null && { tablesAvailable: isBooked ? 0 : tableCount }),
-          label: isBooked ? "Full" : "Available"
+          available: !isFull,
+          ...(tableCount !== null && { tablesAvailable: tablesLeft }),
+          label: isFull ? "Full" : "Available"
         });
 
         currentMin += slotDuration;
