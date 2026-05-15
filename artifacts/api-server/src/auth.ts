@@ -428,7 +428,9 @@ export function setupAuth(app: Express) {
     }
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Enforce per-email cooldown — check before any DB lookup to fail fast.
+    // Enforce per-email cooldown. Record the attempt immediately — before any DB
+    // lookup — so the response timing/behaviour is the same whether or not an
+    // account with that email exists (prevents enumeration via cooldown differences).
     const lastSent = resendRateLimit.get(normalizedEmail);
     if (lastSent && Date.now() - lastSent < RESEND_COOLDOWN_MS) {
       const retryAfterSec = Math.ceil((RESEND_COOLDOWN_MS - (Date.now() - lastSent)) / 1000);
@@ -437,6 +439,8 @@ export function setupAuth(app: Express) {
         retryAfter: retryAfterSec,
       });
     }
+    // Mark this email as having been attempted (even if no account exists).
+    resendRateLimit.set(normalizedEmail, Date.now());
 
     try {
       const user = await storage.getUserByEmail(normalizedEmail);
@@ -450,8 +454,6 @@ export function setupAuth(app: Express) {
       const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
       const { sendVerificationEmail } = await import("./gmail");
       await sendVerificationEmail(user.email!, verifyUrl, user.fullName || user.username);
-      // Record successful send time for rate limiting.
-      resendRateLimit.set(normalizedEmail, Date.now());
       logSecurityEvent('email.verification_resent_public', {
         event: 'EMAIL_VERIFICATION_RESENT_PUBLIC',
         userId: user.id,

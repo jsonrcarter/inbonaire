@@ -149,11 +149,9 @@ export function BusinessAuthForm() {
 
       toast({
         title: t('success'),
-        description: 'Account created! Complete your business profile to get listed.',
+        description: 'Account created! Check your email and click the verification link, then sign in to complete your business profile.',
       });
-
-      // Step 2: Redirect to business setup to complete the profile
-      setLocation('/business-setup');
+      // Do not redirect — user has no session until they verify and log in.
     } catch (error: any) {
       toast({
         title: t('error'),
