@@ -373,7 +373,19 @@ export function setupAuth(app: Express) {
 
       // Block login for accounts that haven't verified their email.
       // Founder accounts (negative IDs) bypass this check.
-      if (!user.emailVerified && user.id > 0) {
+      // Accounts created before the verification gate was introduced
+      // (2026-05-15) are grandfathered in so existing users are never
+      // locked out on first deploy. Run scripts/src/backfill-email-verified.ts
+      // to permanently mark those pre-existing accounts as verified.
+      // NOTE: this date is intentionally duplicated in
+      // scripts/src/backfill-email-verified.ts (CUTOFF_DATE). If you ever
+      // need to change it, update both files together.
+      const VERIFICATION_GATE_CUTOFF = new Date("2026-05-15T00:00:00.000Z");
+      const isLegacyAccount =
+        user.createdAt instanceof Date
+          ? user.createdAt < VERIFICATION_GATE_CUTOFF
+          : new Date(user.createdAt as string) < VERIFICATION_GATE_CUTOFF;
+      if (!user.emailVerified && user.id > 0 && !isLegacyAccount) {
         logSecurityEvent('auth.login_blocked_unverified', {
           event: 'LOGIN_BLOCKED_UNVERIFIED',
           userId: user.id,
