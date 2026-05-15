@@ -22,6 +22,76 @@ const FOUNDER_ACCOUNTS: FounderAccount[] = [
   { id: -2, username: "Lexie", email: "Alexandra_canhigh@hotmail.com" },
 ];
 
+/**
+ * One-time idempotent migration: moves founder accounts to their canonical negative IDs.
+ * Run at startup before seedFounderAccounts so passwords are stamped on the right row.
+ */
+export async function migrateFounderIds(): Promise<void> {
+  const founders = [
+    { canonicalId: -1, email: "j-soncarter@hotmail.com",       name: "J-son", canonicalUsername: "J-son" },
+    { canonicalId: -2, email: "Alexandra_canhigh@hotmail.com",  name: "Lexie", canonicalUsername: "Lexie" },
+  ];
+
+  const client = await pool.connect();
+  try {
+    for (const founder of founders) {
+      try {
+        const existing = await client.query<{ id: number }>(
+          "SELECT id FROM users WHERE email = $1",
+          [founder.email]
+        );
+        if (existing.rows.length === 0) continue;
+
+        const actualId = existing.rows[0].id;
+        if (actualId === founder.canonicalId) {
+          logger.info(`[migrate-founders] ${founder.name} already at canonical id=${founder.canonicalId} — skipping`);
+          continue;
+        }
+
+        // Ensure the canonical slot is free
+        const slotCheck = await client.query<{ id: number }>(
+          "SELECT id FROM users WHERE id = $1",
+          [founder.canonicalId]
+        );
+        if (slotCheck.rows.length > 0) {
+          logger.warn(`[migrate-founders] Cannot migrate ${founder.name}: id=${founder.canonicalId} already occupied by another user`);
+          continue;
+        }
+
+        logger.info(`[migrate-founders] Migrating ${founder.name}: id ${actualId} → ${founder.canonicalId}...`);
+
+        // FK-constrained child tables first (NO ACTION = checked per statement)
+        await client.query(`UPDATE event_attendees        SET user_id   = $1 WHERE user_id   = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE knowledge_base_articles SET author_id = $1 WHERE author_id = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE support_chat_messages  SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE support_tickets        SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE support_tickets        SET assigned_to = $1 WHERE assigned_to = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE user_feedback          SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+
+        // Non-FK tables with confirmed data
+        await client.query(`UPDATE notification_preferences SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE qr_tokens               SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE tickets                 SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE tickets                 SET sender_id  = $1 WHERE sender_id  = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE tickets                 SET receiver_id = $1 WHERE receiver_id = $2`, [founder.canonicalId, actualId]);
+        await client.query(`UPDATE user_notifications      SET user_id    = $1 WHERE user_id    = $2`, [founder.canonicalId, actualId]);
+
+        // Finally update the primary key and canonical username
+        await client.query(
+          `UPDATE users SET id = $1, username = $2, updated_at = NOW() WHERE id = $3`,
+          [founder.canonicalId, founder.canonicalUsername, actualId]
+        );
+
+        logger.info(`[migrate-founders] Done: ${founder.name} → id=${founder.canonicalId}, username="${founder.canonicalUsername}"`);
+      } catch (err: any) {
+        logger.error(`[migrate-founders] Failed for ${founder.name}: ${err?.message ?? err}`);
+      }
+    }
+  } finally {
+    client.release();
+  }
+}
+
 export async function seedFounderAccounts(): Promise<void> {
   const tempPassword = process.env.FOUNDER_TEMP_PASSWORD;
   if (!tempPassword) {

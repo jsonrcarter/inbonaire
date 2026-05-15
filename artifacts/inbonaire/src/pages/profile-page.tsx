@@ -2063,40 +2063,40 @@ export default function ProfilePage() {
             <div>
               <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
-              <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
+              <p className="text-xs text-muted-foreground">Account ID: #{user?.id === -1 ? '01' : user?.id === -2 ? '02' : user?.id}</p>
             </div>
           </div>
           {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex gap-1.5">
               <Button
                 onClick={() => navigate('/admin-dashboard')}
                 variant="outline"
-                size="sm"
-                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
+                size="icon"
+                className="h-8 w-8 border-amber-500 text-amber-600 hover:bg-amber-50"
+                title="Control Center"
                 data-testid="button-admin-control-center"
               >
                 <LayoutDashboard className="h-4 w-4" />
-                Control Center
               </Button>
               <Button
                 onClick={() => navigate('/admin/credits')}
                 variant="outline"
-                size="sm"
-                className="flex items-center gap-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
+                size="icon"
+                className="h-8 w-8 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
+                title="Credits"
                 data-testid="button-admin-credits"
               >
                 <CreditCard className="h-4 w-4" />
-                Credits
               </Button>
               <Button
                 onClick={() => navigate('/business-dashboard')}
                 variant="outline"
-                size="sm"
-                className="flex items-center gap-2 border-teal-500 text-teal-600 hover:bg-teal-50"
+                size="icon"
+                className="h-8 w-8 border-teal-500 text-teal-600 hover:bg-teal-50"
+                title="Business Dashboard"
                 data-testid="button-admin-business-dashboard"
               >
                 <Store className="h-4 w-4" />
-                Business Dashboard
               </Button>
             </div>
           )}
@@ -2144,7 +2144,7 @@ export default function ProfilePage() {
               )}
               {user?.id !== undefined && (
                 <Badge variant="secondary" className="font-mono text-sm px-3 py-1">
-                  #{user.id}
+                  #{user.id === -1 ? '01' : user.id === -2 ? '02' : user.id}
                 </Badge>
               )}
               <p className="text-xs text-muted-foreground text-center mt-1">

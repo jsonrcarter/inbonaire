@@ -8,7 +8,7 @@ import { startVibesJobs } from "./vibes-jobs";
 import { startBookingReminderJobs } from "./booking-reminder-jobs";
 import { startSupportEscalationJobs } from "./support-escalation-jobs";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
-import { seedFounderAccounts } from "./seed-founders";
+import { seedFounderAccounts, migrateFounderIds } from "./seed-founders";
 
 const rawPort = process.env["PORT"];
 
@@ -62,6 +62,12 @@ process.on("unhandledRejection", (reason) => {
 });
 
 (async () => {
+  try {
+    await migrateFounderIds();
+  } catch (err: any) {
+    logger.error(`[migrate-founders] Startup migration failed — continuing: ${err?.message ?? err}`);
+  }
+
   try {
     await seedFounderAccounts();
   } catch (err: any) {
