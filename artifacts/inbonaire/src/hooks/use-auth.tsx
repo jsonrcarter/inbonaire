@@ -85,6 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
+      // EMAIL_NOT_VERIFIED is handled inline by each login UI (banner + resend).
+      // Suppress the generic toast so the user doesn't see raw JSON alongside the banner.
+      if (error.message.includes('EMAIL_NOT_VERIFIED')) return;
       toast({
         title: "Login failed",
         description: error.message,

@@ -123,17 +123,17 @@ export default function AuthPage() {
     setVerificationResent(false);
     loginMutation.mutate(values, {
       onError: (error: Error) => {
-        if (error.message.includes('EMAIL_NOT_VERIFIED')) {
-          // The server includes the canonical email in the 403 body.
-          // Parse it so we always resend to the correct address, even when
-          // the user logged in with a username or phone number.
-          try {
-            const parsed = JSON.parse(error.message);
-            setUnverifiedEmail(parsed.email || values.username);
-          } catch {
-            setUnverifiedEmail(values.username);
-          }
-        }
+        if (!error.message.includes('EMAIL_NOT_VERIFIED')) return;
+        // The server returns {code,email,...} in the 403 body.
+        // apiRequest throws new Error(responseText), so error.message is JSON.
+        // Extract the canonical email so resend always targets the right address,
+        // even when the user typed a username instead of an email.
+        let canonicalEmail = values.username;
+        try {
+          const parsed = JSON.parse(error.message);
+          if (parsed?.email) canonicalEmail = parsed.email;
+        } catch { /* leave fallback value */ }
+        setUnverifiedEmail(canonicalEmail);
       },
     });
   };
