@@ -977,7 +977,7 @@ export default function BusinessDashboardPage() {
   const businessType = business?.businessType;
 
   const quickActions = [
-    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => navigate(business?.id ? `/business/${business.id}` : '/business-profile') },
+    { label: t('business.dashboard.newMenuItem', 'New Menu Item'), icon: Plus, color: "text-blue-600", action: () => navigate("/business-profile") },
     { label: t('business.dashboard.createPost', 'Create Post'), icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("ads") },
   ];
 
