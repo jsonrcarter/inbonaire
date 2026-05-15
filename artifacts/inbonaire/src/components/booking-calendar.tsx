@@ -475,7 +475,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
             <div className="flex gap-2">
               <Button
                 onClick={handlePayNow}
-                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending}
+                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending || isUsingDefaultHours}
                 className="flex-1"
                 variant="outline"
               >
@@ -484,7 +484,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               </Button>
               <Button
                 onClick={handleBooking}
-                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending}
+                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending || isUsingDefaultHours}
                 className="flex-1"
               >
                 {createBookingMutation.isPending ? (

@@ -114,6 +114,23 @@ interface AppointmentDetails {
 
 import { useQuery } from "@tanstack/react-query";
 
+const SA_DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+function getSaDayHours(operatingHours: Record<string, any>, dayName: string) {
+  if (!operatingHours) return undefined;
+  const capitalized = dayName.charAt(0).toUpperCase() + dayName.slice(1);
+  return operatingHours[dayName] || operatingHours[capitalized] || operatingHours[dayName.toLowerCase()];
+}
+
+function saDateHasNoHours(operatingHours: Record<string, any>, date: Date): boolean {
+  if (!operatingHours || Object.keys(operatingHours).length === 0) return true;
+  const dayName = SA_DAY_NAMES[date.getDay()];
+  const dayHours = getSaDayHours(operatingHours, dayName);
+  if (!dayHours) return true;
+  if (dayHours.closed) return true;
+  return !dayHours.open || !dayHours.close;
+}
+
 export function ServiceAppointment({
   businessId,
   businessName,
@@ -161,6 +178,20 @@ export function ServiceAppointment({
     enabled: !!selectedDateStr && isOpen,
     staleTime: 0,
   });
+
+  const { data: businessData, isLoading: isLoadingBusiness, isError: isBusinessError } = useQuery<any>({
+    queryKey: [`/api/businesses/${businessId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+    staleTime: 0,
+  });
+
+  const saOperatingHours: Record<string, any> = businessData?.operatingHours || {};
+  const saHoursKnown = !isLoadingBusiness && !isBusinessError && businessData !== null;
 
   const { data: fetchedServicesRaw = [], isLoading: isLoadingServices } = useQuery<any[]>({
     queryKey: [`/api/business/${businessId}/services`],
@@ -626,7 +657,8 @@ export function ServiceAppointment({
                     onSelect={setSelectedDate}
                     disabled={(date) =>
                       isBefore(date, startOfToday()) ||
-                      date > addDays(new Date(), 60)
+                      date > addDays(new Date(), 60) ||
+                      (saHoursKnown && saDateHasNoHours(saOperatingHours, date))
                     }
                     initialFocus
                   />
@@ -641,6 +673,13 @@ export function ServiceAppointment({
                   <div className="flex items-center justify-center py-4">
                     <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   </div>
+                ) : timeSlots.length === 0 ? (
+                  <p className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-md flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    {saHoursKnown && selectedDate && saDateHasNoHours(saOperatingHours, selectedDate)
+                      ? "This business hasn't set up hours for this day — please pick another date."
+                      : "No available times for this date — all slots are fully booked. Please try another date."}
+                  </p>
                 ) : (
                   <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
                     {timeSlots.map((slot) => (
