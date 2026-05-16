@@ -120,7 +120,7 @@ import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness } from "../gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness, sendBookingConfirmationEmail } from "../gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "../rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage, isFirebaseStorageAvailable } from "../firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "../logger";
@@ -10296,12 +10296,32 @@ The image must be print-ready and commercially polished. Do not include any spel
               `${bookerName} booked at ${business.name}`,
               '/business-dashboard?tab=bookings'
             ).catch(err => logger.error('Failed to send booking push notification:', err));
+
+            // Send confirmation email to the customer
+            const customerEmail = booking.email || booker?.email;
+            if (customerEmail) {
+              const staff = booking.staffId ? await storage.getBusinessStaffMember(booking.staffId) : null;
+              const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
+              sendBookingConfirmationEmail(
+                customerEmail,
+                {
+                  id: booking.id,
+                  businessName: business.name,
+                  serviceName: service?.name || null,
+                  staffName: staff?.name || null,
+                  startTime: booking.startTime,
+                  endTime: booking.endTime,
+                  customerName: booking.fullName || bookerName,
+                  notes: booking.notes || null,
+                }
+              ).catch(err => logger.error('Failed to send booking confirmation email:', err));
+            }
           }
         }
       } catch (notifyErr) {
         logger.warn('Failed to send booking notification:', notifyErr);
       }
-      
+
       res.status(201).json(booking);
     } catch (error) {
       if (error instanceof BookingCapacityError) {
@@ -19340,6 +19360,44 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       } else if (status === 'DECLINED' || status === 'INVALID_REQUEST') {
         logger.warn(`CXPay webhook: payment ${transactionId} declined/invalid`, { status });
+
+        // Mark the order as FAILED so it doesn't stay stuck as PENDING
+        const orderId = clientReferenceInformation?.code
+          ? String(clientReferenceInformation.code).replace(/^inbonaire_/, '')
+          : null;
+
+        if (orderId && !isNaN(Number(orderId))) {
+          const order = await storage.getOrder(Number(orderId));
+          if (order && order.paymentStatus === 'PENDING') {
+            await db.transaction(async (tx) => {
+              const [lockedOrder] = await tx.select().from(newOrders)
+                .where(eq(newOrders.id, order.id)).for('update');
+              if (!lockedOrder || lockedOrder.paymentStatus !== 'PENDING') {
+                logger.info(`CXPay webhook: order #${order.id} already updated, skipping`);
+                return;
+              }
+              await tx.update(newOrders)
+                .set({ paymentStatus: 'FAILED', status: 'CANCELLED' })
+                .where(eq(newOrders.id, order.id));
+              await tx.update(payments)
+                .set({ status: 'FAILED' })
+                .where(and(
+                  eq(payments.transactionId, transactionId),
+                  eq(payments.status, 'PENDING')
+                ));
+              logger.info(`CXPay webhook: marked order #${order.id} as FAILED / CANCELLED`);
+            });
+
+            if (order.userId) {
+              sendNotificationToUser(
+                order.userId,
+                'Payment Failed',
+                `Your order ${order.orderNumber || `ORD-${order.id}`} could not be processed. Please try again or use a different payment method.`,
+                '/orders'
+              ).catch(err => logger.error('CXPay webhook: failed to send decline notification', err));
+            }
+          }
+        }
       }
 
       res.sendStatus(200);

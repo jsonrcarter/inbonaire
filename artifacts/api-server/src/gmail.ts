@@ -697,6 +697,88 @@ export async function sendDisputeEmailToBusiness(
   return sendEmail(to, emailSubject, htmlBody);
 }
 
+export async function sendBookingConfirmationEmail(
+  to: string,
+  booking: {
+    id: number;
+    businessName: string;
+    serviceName?: string | null;
+    staffName?: string | null;
+    startTime: Date | string;
+    endTime: Date | string;
+    customerName: string;
+    notes?: string | null;
+  }
+): Promise<boolean> {
+  const { id, businessName, serviceName, staffName, startTime, endTime, customerName, notes } = booking;
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+  const dateStr = start.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const timeStr = `${start.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })} – ${end.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+
+  // Build a universal "Add to Calendar" Google Calendar link
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]|[.].*$/g, '').slice(0, 15);
+  const calTitle = encodeURIComponent(`${serviceName ? serviceName + ' @ ' : ''}${businessName}`);
+  const calDetails = encodeURIComponent(`Booking #${id} via inBonaire. ${notes || ''}`);
+  const calDates = `${fmt(start)}/${fmt(end)}`;
+  const addToCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${calTitle}&dates=${calDates}&details=${calDetails}`;
+
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Booking Confirmed</p>
+      </div>
+
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Hi ${customerName || 'there'},</h2>
+        <p>Your appointment has been confirmed.</p>
+
+        <div style="text-align: center; margin: 24px 0;">
+          <div style="display: inline-block; background-color: #22c55e; color: white; padding: 12px 24px; border-radius: 6px; font-weight: bold; font-size: 16px;">
+            Confirmed
+          </div>
+        </div>
+
+        <table style="width: 100%; margin: 16px 0; font-size: 14px; color: #666;">
+          <tr><td><strong>Business</strong></td><td style="text-align: right;">${businessName}</td></tr>
+          ${serviceName ? `<tr><td><strong>Service</strong></td><td style="text-align: right;">${serviceName}</td></tr>` : ''}
+          ${staffName ? `<tr><td><strong>With</strong></td><td style="text-align: right;">${staffName}</td></tr>` : ''}
+          <tr><td><strong>Date</strong></td><td style="text-align: right;">${dateStr}</td></tr>
+          <tr><td><strong>Time</strong></td><td style="text-align: right;">${timeStr}</td></tr>
+        </table>
+
+        ${notes ? `<div style="margin-top: 16px; padding: 12px; background-color: #fef3c7; border-radius: 6px; font-size: 14px;"><strong>Notes:</strong> ${notes}</div>` : ''}
+
+        <div style="text-align: center; margin-top: 24px;">
+          <a href="${addToCalendarUrl}" target="_blank" rel="noopener noreferrer"
+             style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+            Add to Calendar
+          </a>
+        </div>
+
+        <div style="text-align: center; margin-top: 16px;">
+          <p style="color: #666; font-size: 14px;">Need to reschedule or cancel? Log in to your dashboard to manage this booking.</p>
+        </div>
+      </div>
+
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated confirmation from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail(to, `Your Booking Confirmed — ${businessName}`, htmlBody);
+}
+
 export async function sendSubscriptionExpiryWarningEmail(
   to: string,
   businessName: string,
