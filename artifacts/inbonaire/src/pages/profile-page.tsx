@@ -795,6 +795,7 @@ export default function ProfilePage() {
     pendingRequests,
     sentRequests,
     cancelFriendRequest,
+    declineFriendRequest,
     isDeclining: isCancelling,
     acceptFriendRequest,
     isAccepting: isAcceptingFriendRequest,
@@ -807,6 +808,7 @@ export default function ProfilePage() {
   }, []);
   
   const [activeTab, setActiveTab] = React.useState(getTabFromUrl);
+  const [actioningFriendRequestId, setActioningFriendRequestId] = React.useState<{ id: number; action: 'accept' | 'decline' } | null>(null);
   
   // Sync activeTab from URL when location changes (handles redirects and navigation)
   React.useEffect(() => {
@@ -2365,21 +2367,35 @@ export default function ProfilePage() {
                             <Button
                               size="sm"
                               className="h-7 w-7 p-0 bg-green-600 hover:bg-green-700"
-                              onClick={() => acceptFriendRequest(req.id)}
-                              disabled={isAcceptingFriendRequest || isCancelling}
+                              onClick={() => {
+                                setActioningFriendRequestId({ id: req.id, action: 'accept' });
+                                acceptFriendRequest(req.id, {
+                                  onSettled: () => setActioningFriendRequestId(null),
+                                });
+                              }}
+                              disabled={actioningFriendRequestId !== null}
                               title={t('common.accept', 'Accept')}
                             >
-                              {isAcceptingFriendRequest ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserCheck className="h-3 w-3" />}
+                              {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'accept'
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <UserCheck className="h-3 w-3" />}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-7 w-7 p-0 border-red-200 text-red-600 hover:bg-red-50"
-                              onClick={() => cancelFriendRequest(req.id)}
-                              disabled={isAcceptingFriendRequest || isCancelling}
+                              onClick={() => {
+                                setActioningFriendRequestId({ id: req.id, action: 'decline' });
+                                declineFriendRequest(req.id, {
+                                  onSettled: () => setActioningFriendRequestId(null),
+                                });
+                              }}
+                              disabled={actioningFriendRequestId !== null}
                               title={t('common.decline', 'Decline')}
                             >
-                              {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserX className="h-3 w-3" />}
+                              {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'decline'
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <UserX className="h-3 w-3" />}
                             </Button>
                           </div>
                         </div>
