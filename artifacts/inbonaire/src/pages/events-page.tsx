@@ -121,6 +121,7 @@ interface EventCardProps {
   unjoinEventMutation: any;
   setSelectedEventTitle: (title: string) => void;
   setShowInviteDialog: (show: boolean) => void;
+  setSelectedEventId?: (id: number | null) => void;
   t: (key: string, fallback?: string) => string;
 }
 
@@ -145,6 +146,7 @@ function EventCard({
   unjoinEventMutation,
   setSelectedEventTitle,
   setShowInviteDialog,
+  setSelectedEventId,
   t,
 }: EventCardProps) {
   const distance = userLocation ? calculateDistance(
@@ -381,6 +383,7 @@ function EventCard({
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedEventTitle(event.title);
+                  setSelectedEventId?.(event.id);
                   setShowInviteDialog(true);
                 }}
               >
@@ -553,6 +556,7 @@ export default function EventsPage() {
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
 
   // Clear business context and track pool payments on events page
   useCartVisibility({ isBusinessPage: false });
@@ -1027,11 +1031,13 @@ export default function EventsPage() {
         });
       } catch (err) {
         setSelectedEventTitle(event.title);
+        setSelectedEventId(event.id);
         setInviteLink(shareUrl);
         setShowInviteDialog(true);
       }
     } else {
       setSelectedEventTitle(event.title);
+      setSelectedEventId(event.id);
       setInviteLink(shareUrl);
       setShowInviteDialog(true);
     }
@@ -1328,6 +1334,10 @@ export default function EventsPage() {
 
   const sendInvitesMutation = useMutation({
     mutationFn: async (friendIds: number[]) => {
+      if (selectedEventId) {
+        const res = await apiRequest("POST", `/api/events/${selectedEventId}/invite`, { friendIds });
+        return res.json();
+      }
       const results = await Promise.all(
         friendIds.map(friendId =>
           apiRequest("POST", "/api/messages", {
@@ -1341,10 +1351,11 @@ export default function EventsPage() {
     onSuccess: () => {
       toast({
         title: "Invites Sent!",
-        description: `Sent invites to ${selectedFriends.length} friends`,
+        description: `Sent invites to ${selectedFriends.length} friend${selectedFriends.length !== 1 ? 's' : ''}`,
       });
       setShowInviteDialog(false);
       setSelectedFriends([]);
+      setSelectedEventId(null);
     },
     onError: () => {
       toast({
@@ -1802,6 +1813,7 @@ export default function EventsPage() {
                       unjoinEventMutation={unjoinEventMutation}
                       setSelectedEventTitle={setSelectedEventTitle}
                       setShowInviteDialog={setShowInviteDialog}
+                      setSelectedEventId={setSelectedEventId}
                       t={t}
                     />
                   ))
@@ -2780,6 +2792,7 @@ export default function EventsPage() {
                       variant="outline" 
                       onClick={() => {
                         setSelectedEventTitle(selectedEvent.title);
+                        setSelectedEventId(selectedEvent.id);
                         setShowEventDetails(false);
                         setShowInviteDialog(true);
                       }}

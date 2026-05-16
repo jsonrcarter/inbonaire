@@ -8928,6 +8928,153 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Event invite routes
+  app.post("/api/events/:eventId/invite", authMiddleware, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+      const { friendIds } = req.body;
+
+      if (!Array.isArray(friendIds) || friendIds.length === 0) {
+        return res.status(400).json({ message: "friendIds must be a non-empty array" });
+      }
+
+      const inviterId = req.user!.id;
+
+      // Prevent self-invite
+      if (friendIds.includes(inviterId)) {
+        return res.status(400).json({ message: "You cannot invite yourself" });
+      }
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const existingInvites = await storage.getEventInvitesForEvent(eventId);
+      const results: any[] = [];
+
+      for (const friendId of friendIds) {
+        // Enforce that the invitee is actually a friend
+        const isFriend = await storage.areFriends(inviterId, friendId);
+        if (!isFriend) {
+          results.push({ friendId, status: 'not_friend' });
+          continue;
+        }
+
+        const alreadyInvited = existingInvites.find(
+          i => i.inviteeId === friendId && i.inviterId === inviterId && i.status === 'PENDING'
+        );
+        if (alreadyInvited) {
+          results.push({ friendId, status: 'already_invited' });
+          continue;
+        }
+        const invite = await storage.createEventInvite({
+          eventId,
+          inviterId,
+          inviteeId: friendId,
+          status: 'PENDING',
+        });
+        results.push({ friendId, inviteId: invite.id, status: 'invited' });
+      }
+
+      res.status(201).json({ results });
+    } catch (error) {
+      logRouteError('Error inviting to event', error, req);
+      res.status(500).json({ message: "Failed to send event invites" });
+    }
+  });
+
+  app.get("/api/event-invites", authMiddleware, async (req, res) => {
+    try {
+      const invites = await storage.getPendingEventInvitesForUser(req.user!.id);
+
+      const enrichedInvites = await Promise.all(invites.map(async (invite) => {
+        const [event, inviter] = await Promise.all([
+          storage.getEvent(invite.eventId),
+          storage.getUser(invite.inviterId),
+        ]);
+        return {
+          ...invite,
+          event,
+          inviterName: (inviter as any)?.displayName || inviter?.fullName || inviter?.username,
+        };
+      }));
+
+      res.json(enrichedInvites);
+    } catch (error) {
+      logRouteError('Error fetching event invites', error, req);
+      res.status(500).json({ message: "Failed to fetch event invites" });
+    }
+  });
+
+  app.post("/api/event-invites/:id/respond", authMiddleware, async (req, res) => {
+    try {
+      const inviteId = parseInt(req.params.id);
+      if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid ID" });
+      const { accept } = req.body;
+
+      const invites = await storage.getPendingEventInvitesForUser(req.user!.id);
+      const invite = invites.find(i => i.id === inviteId);
+      if (!invite) return res.status(404).json({ message: "Invite not found" });
+
+      const [event, responder] = await Promise.all([
+        storage.getEvent(invite.eventId),
+        storage.getUser(req.user!.id),
+      ]);
+      const responderName = (responder as any)?.displayName || responder?.fullName || responder?.username || 'Someone';
+      const eventTitle = event?.title || 'an event';
+
+      if (accept) {
+        // Add user as an attendee if not already registered
+        const existing = await db
+          .select()
+          .from(eventAttendees)
+          .where(and(eq(eventAttendees.eventId, invite.eventId), eq(eventAttendees.userId, req.user!.id)))
+          .limit(1);
+
+        if (existing.length === 0) {
+          await db.insert(eventAttendees).values({
+            eventId: invite.eventId,
+            userId: req.user!.id,
+            status: 'GOING',
+            registeredAt: new Date(),
+          } as any);
+        }
+        await storage.updateEventInviteStatus(inviteId, 'ACCEPTED');
+
+        // Notify the inviter that their friend accepted
+        await storage.createUserNotification({
+          userId: invite.inviterId,
+          senderName: responderName,
+          senderPhoto: (responder as any)?.profilePicture || null,
+          type: 'event_invite_accepted',
+          details: `${responderName} is coming to ${eventTitle}!`,
+          icon: 'calendar-check',
+          deepLink: `/events`,
+          isRead: false,
+        });
+      } else {
+        await storage.updateEventInviteStatus(inviteId, 'DECLINED');
+
+        // Notify the inviter that their friend declined
+        await storage.createUserNotification({
+          userId: invite.inviterId,
+          senderName: responderName,
+          senderPhoto: (responder as any)?.profilePicture || null,
+          type: 'event_invite_declined',
+          details: `${responderName} declined your invite to ${eventTitle}.`,
+          icon: 'calendar-x',
+          deepLink: `/events`,
+          isRead: false,
+        });
+      }
+
+      res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
+    } catch (error) {
+      logRouteError('Error responding to event invite', error, req);
+      res.status(500).json({ message: "Failed to respond to event invite" });
+    }
+  });
+
   app.post("/api/pool-shares/:id/items", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to add items" });

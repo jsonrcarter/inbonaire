@@ -3197,6 +3197,28 @@ export const insertPoolInviteSchema = createInsertSchema(poolInvites).omit({
 export type PoolInvite = typeof poolInvites.$inferSelect;
 export type InsertPoolInvite = z.infer<typeof insertPoolInviteSchema>;
 
+// Event Invites - invitations sent to friends for specific events
+export const eventInviteStatusEnum = pgEnum('event_invite_status', ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED']);
+
+export const eventInvites = pgTable("event_invites", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+  inviterId: integer("inviter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  inviteeId: integer("invitee_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: eventInviteStatusEnum("status").default('PENDING'),
+  respondedAt: timestamp("responded_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventInviteSchema = createInsertSchema(eventInvites).omit({
+  id: true,
+  respondedAt: true,
+  createdAt: true,
+});
+
+export type EventInvite = typeof eventInvites.$inferSelect;
+export type InsertEventInvite = z.infer<typeof insertEventInviteSchema>;
+
 // QR Token Types for secure, backend-validated QR codes
 export const qrTokenTypeEnum = pgEnum('qr_token_type', [
   'EVENT_TICKET',

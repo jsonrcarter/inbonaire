@@ -98,6 +98,7 @@ import {
   BookOpen,
   UserCheck,
   UserX,
+  CalendarCheck,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -1246,6 +1247,13 @@ export default function ProfilePage() {
     refetchInterval: 60000,
   });
 
+  // Fetch pending event invites
+  const { data: eventInvites = [] } = useQuery<any[]>({
+    queryKey: ["/api/event-invites"],
+    enabled: !!user,
+    refetchInterval: 60000,
+  });
+
   // Fetch user's bookings (confirmations for dashboard)
   const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
     queryKey: ["/api/bookings/customer", user?.id],
@@ -1743,6 +1751,25 @@ export default function ProfilePage() {
 
   const handlePoolInviteResponse = (inviteId: number, accept: boolean) => {
     poolInviteResponseMutation.mutate({ inviteId, accept });
+  };
+
+  // Event invite response mutation
+  const eventInviteResponseMutation = useMutation({
+    mutationFn: async ({ inviteId, accept }: { inviteId: number; accept: boolean }) => {
+      const res = await apiRequest('POST', `/api/event-invites/${inviteId}/respond`, { accept });
+      return res.json();
+    },
+    onSuccess: (_, { accept }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/event-invites'] });
+      toast({ title: accept ? "You're going!" : "Invite declined" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to respond to event invite.", variant: "destructive" });
+    }
+  });
+
+  const handleEventInviteResponse = (inviteId: number, accept: boolean) => {
+    eventInviteResponseMutation.mutate({ inviteId, accept });
   };
 
   // Pool contribution mutation
@@ -2460,6 +2487,63 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Event Invites */}
+            {eventInvites.length > 0 && (
+              <Card data-testid="event-invites-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <CalendarCheck className="h-6 w-6 text-emerald-500" />
+                      <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
+                        {eventInvites.length}
+                      </Badge>
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{t('profile.eventInvites', 'Event Invitations')}</CardTitle>
+                      <CardDescription>{eventInvites.length} {t('orders.pending', 'pending')}</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {eventInvites.map((invite: any) => (
+                      <div key={invite.id} className="p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg space-y-2" data-testid={`event-invite-${invite.id}`}>
+                        <div className="flex items-center justify-between">
+                          <p className="font-medium text-sm truncate max-w-[60%]">{invite.event?.title || 'Event Invitation'}</p>
+                          <Badge variant="outline" className="text-emerald-600 border-emerald-400 text-xs shrink-0">Invited</Badge>
+                        </div>
+                        {invite.event?.startDate && (
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(invite.event.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">{t('profile.invitedBy', 'Invited by')}: {invite.inviterName}</p>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
+                            onClick={() => handleEventInviteResponse(invite.id, true)}
+                            disabled={eventInviteResponseMutation.isPending}
+                          >
+                            {t('common.accept', 'Accept')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => handleEventInviteResponse(invite.id, false)}
+                            disabled={eventInviteResponseMutation.isPending}
+                          >
+                            {t('common.decline', 'Decline')}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Active Pool Shares */}
             <Card data-testid="pool-shares-card">

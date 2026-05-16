@@ -86,6 +86,7 @@ import {
   poolParticipants, PoolParticipant, InsertPoolParticipant,
   poolItems, PoolItem, InsertPoolItem,
   poolInvites, PoolInvite, InsertPoolInvite,
+  eventInvites, EventInvite, InsertEventInvite,
   // Feedback and Support
   userFeedback, UserFeedback, InsertUserFeedback,
   supportTickets, SupportTicket, InsertSupportTicket,
@@ -338,6 +339,12 @@ export interface IStorage {
   getPendingPoolInvitesForUser(userId: number): Promise<PoolInvite[]>;
   createPoolInvite(invite: InsertPoolInvite): Promise<PoolInvite>;
   updatePoolInviteStatus(id: number, status: string): Promise<PoolInvite>;
+
+  // Event Invite methods
+  getEventInvitesForEvent(eventId: number): Promise<EventInvite[]>;
+  getPendingEventInvitesForUser(userId: number): Promise<EventInvite[]>;
+  createEventInvite(invite: InsertEventInvite): Promise<EventInvite>;
+  updateEventInviteStatus(id: number, status: string): Promise<EventInvite>;
 
   // Notification methods
   getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined>;
@@ -2499,6 +2506,33 @@ export class MemStorage {
     if (!existing) throw new Error('Invite not found');
     const updated = { ...existing, status: status as any, respondedAt: new Date() };
     this.poolInvites.set(id, updated);
+    return updated;
+  }
+
+  private eventInvites = new Map<number, EventInvite>();
+  private eventInviteCurrentId = 1;
+
+  async getEventInvitesForEvent(eventId: number): Promise<EventInvite[]> {
+    return Array.from(this.eventInvites.values()).filter(i => i.eventId === eventId);
+  }
+
+  async getPendingEventInvitesForUser(userId: number): Promise<EventInvite[]> {
+    return Array.from(this.eventInvites.values())
+      .filter(i => i.inviteeId === userId && i.status === 'PENDING');
+  }
+
+  async createEventInvite(invite: InsertEventInvite): Promise<EventInvite> {
+    const id = this.eventInviteCurrentId++;
+    const newInvite: EventInvite = { ...invite, id, createdAt: new Date(), respondedAt: null } as any;
+    this.eventInvites.set(id, newInvite);
+    return newInvite;
+  }
+
+  async updateEventInviteStatus(id: number, status: string): Promise<EventInvite> {
+    const existing = this.eventInvites.get(id);
+    if (!existing) throw new Error('Event invite not found');
+    const updated = { ...existing, status: status as any, respondedAt: new Date() };
+    this.eventInvites.set(id, updated);
     return updated;
   }
 
@@ -6987,6 +7021,32 @@ export class DatabaseStorage {
     const [updated] = await db.update(poolInvites)
       .set({ status: status as any, respondedAt: new Date() })
       .where(eq(poolInvites.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Event Invite methods (DatabaseStorage)
+  async getEventInvitesForEvent(eventId: number): Promise<EventInvite[]> {
+    return await db.select().from(eventInvites).where(eq(eventInvites.eventId, eventId));
+  }
+
+  async getPendingEventInvitesForUser(userId: number): Promise<EventInvite[]> {
+    return await db.select().from(eventInvites)
+      .where(and(eq(eventInvites.inviteeId, userId), eq(eventInvites.status, 'PENDING')));
+  }
+
+  async createEventInvite(invite: InsertEventInvite): Promise<EventInvite> {
+    const [newInvite] = await db.insert(eventInvites).values({
+      ...invite,
+      createdAt: new Date()
+    }).returning();
+    return newInvite;
+  }
+
+  async updateEventInviteStatus(id: number, status: string): Promise<EventInvite> {
+    const [updated] = await db.update(eventInvites)
+      .set({ status: status as any, respondedAt: new Date() })
+      .where(eq(eventInvites.id, id))
       .returning();
     return updated;
   }
