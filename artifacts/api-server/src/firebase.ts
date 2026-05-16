@@ -20,8 +20,7 @@ export function initializeFirebase() {
       return;
     }
 
-    const storageBucket = process.env.FIREBASE_STORAGE_BUCKET ||
-      process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    const storageBucket = process.env.INBONAIRE_FIREBASE_BUCKET ||
       `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
     let appConfig: any = {
@@ -68,8 +67,7 @@ export async function uploadToFirebaseStorage(
     throw new Error('Firebase Storage is not initialized. Check VITE_FIREBASE_PROJECT_ID and GOOGLE_APPLICATION_CREDENTIALS_JSON.');
   }
 
-  const bucketName = process.env.FIREBASE_STORAGE_BUCKET ||
-    process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+  const bucketName = process.env.INBONAIRE_FIREBASE_BUCKET ||
     `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
   try {
@@ -159,8 +157,7 @@ export async function deleteFirebaseStorageFile(urlOrPath: string): Promise<void
   if (!firebaseInitialized || !urlOrPath) return;
 
   try {
-    const bucketName = process.env.FIREBASE_STORAGE_BUCKET ||
-      process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    const bucketName = process.env.INBONAIRE_FIREBASE_BUCKET ||
       `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
     let filePath: string;
