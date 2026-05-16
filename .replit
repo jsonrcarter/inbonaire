@@ -42,3 +42,4 @@ channel = "stable-25_05"
 
 [userenv.shared]
 FOUNDER_TEMP_PASSWORD = "12345678"
+VITE_FIREBASE_STORAGE_BUCKET = "inbonaire-v2-1.firebasestorage.app"
