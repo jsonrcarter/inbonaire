@@ -4,7 +4,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Redirect, useLocation } from "wouter";
+import { Redirect, useLocation, Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -554,7 +554,9 @@ function UserManagementTab() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>{t('admin.userManagement', 'User Management')}</CardTitle>
-            <CardDescription>{t('admin.userManagementDesc', 'Manage user accounts, roles, and access')}</CardDescription>
+            <CardDescription>
+              {t('admin.userManagementDesc', 'View, search, and manage all registered user accounts. Suspend, unsuspend, change roles, reset passwords, and click any username to open their public profile.')}
+            </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4 mr-2" />
@@ -598,6 +600,7 @@ function UserManagementTab() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-16">ID</TableHead>
                   <TableHead>{t('admin.username', 'Username')}</TableHead>
                   <TableHead>{t('admin.email', 'Email')}</TableHead>
                   <TableHead>{t('admin.role', 'Role')}</TableHead>
@@ -610,14 +613,19 @@ function UserManagementTab() {
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center text-muted-foreground">
                       {t('admin.noUsersFound', 'No users found')}
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredUsers.map((user) => (
                     <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.username}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{user.id}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/profile/${user.id}`}>
+                          <span className="cursor-pointer hover:underline hover:text-primary transition-colors">{user.username}</span>
+                        </Link>
+                      </TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>
                         <Badge className={roleColors[user.role] || ""}>{user.role}</Badge>
