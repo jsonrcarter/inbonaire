@@ -96,6 +96,8 @@ import {
   ThumbsUp,
   ThumbsDown,
   BookOpen,
+  UserCheck,
+  UserX,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -793,7 +795,9 @@ export default function ProfilePage() {
     pendingRequests,
     sentRequests,
     cancelFriendRequest,
-    isDeclining: isCancelling
+    isDeclining: isCancelling,
+    acceptFriendRequest,
+    isAccepting: isAcceptingFriendRequest,
   } = useFriends();
 
   // Get tab from URL query params
@@ -1786,6 +1790,26 @@ export default function ProfilePage() {
     redeemGiftMutation.mutate(giftId);
   };
 
+  const respondGiftMutation = useMutation({
+    mutationFn: async ({ giftId, response }: { giftId: number; response: 'ACCEPT' | 'REJECT' }) => {
+      const res = await apiRequest('POST', `/api/gifts/${giftId}/respond`, { response });
+      return res.json();
+    },
+    onSuccess: (_, { response }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/gifts'] });
+      toast({
+        title: response === 'ACCEPT' ? t('profile.giftAccepted', 'Gift accepted!') : t('profile.giftDeclined', 'Gift declined'),
+        description: response === 'ACCEPT'
+          ? t('profile.giftAcceptedDesc', 'The order is being prepared for you.')
+          : t('profile.giftDeclinedDesc', 'The gift has been declined.'),
+      });
+    },
+    onError: (error: any) => {
+      toast({ title: t('common.error', 'Error'), description: error?.message || t('profile.giftRespondError', 'Failed to respond to gift.'), variant: 'destructive' });
+    }
+  });
+
   // Unfriend mutation
   const { removeFriend } = useFriends();
   const [unfriendTarget, setUnfriendTarget] = React.useState<any>(null);
@@ -2243,27 +2267,35 @@ export default function ProfilePage() {
                   <div className="space-y-2">
                     {giftRequests.received.length > 0 ? (
                       giftRequests.received.slice(0, 2).map((gift: any) => (
-                        <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm">
-                          <div className="flex flex-col">
-                            <span className="font-medium">Gift Order #{gift.giftCode?.slice(-6) || gift.id}</span>
-                            <span className="text-xs text-muted-foreground">
-                              ${parseFloat(gift.total || 0).toFixed(2)} • {gift.status || 'Pending'}
+                        <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm gap-2">
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <span className="font-medium truncate">
+                              {gift.from ? `${t('profile.giftFrom', 'Gift from')} ${gift.from}` : `Gift #${gift.id}`}
                             </span>
+                            <span className="text-xs text-muted-foreground">{gift.type || 'Gift'} • {gift.status || 'Pending'}</span>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Button 
-                              size="sm" 
-                              variant="outline" 
-                              className="h-8 text-xs"
-                              onClick={() => handleRedeemGift(gift.id)}
-                              disabled={redeemGiftMutation.isPending}
+                          <div className="flex gap-1 shrink-0">
+                            <Button
+                              size="sm"
+                              className="h-7 px-2 text-xs bg-green-600 hover:bg-green-700"
+                              onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'ACCEPT' })}
+                              disabled={respondGiftMutation.isPending}
                             >
-                              {redeemGiftMutation.isPending && redeemGiftMutation.variables === gift.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                              ) : null}
-                              {t('profile.redeem', 'Redeem')}
+                              {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'ACCEPT'
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : t('common.accept', 'Accept')}
                             </Button>
-                            <Badge variant="secondary">Pending</Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                              onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'REJECT' })}
+                              disabled={respondGiftMutation.isPending}
+                            >
+                              {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'REJECT'
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : t('common.decline', 'Decline')}
+                            </Button>
                           </div>
                         </div>
                       ))
@@ -2307,10 +2339,13 @@ export default function ProfilePage() {
                 <CardContent>
                   <div className="space-y-2">
                     {pendingRequests.length > 0 ? (
-                      pendingRequests.slice(0, 2).map((req: any) => (
-                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8">
+                      pendingRequests.slice(0, 3).map((req: any) => (
+                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg gap-2">
+                          <div
+                            className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
+                            onClick={() => navigate(`/profile/${req.requesterId}`)}
+                          >
+                            <Avatar className="h-8 w-8 shrink-0">
                               {req.requesterProfilePicture ? (
                                 <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                               ) : (
@@ -2319,11 +2354,34 @@ export default function ProfilePage() {
                                 </AvatarFallback>
                               )}
                             </Avatar>
-                            <span className="text-sm font-medium">{req.requesterFullName || req.requesterUsername}</span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">{req.requesterFullName || req.requesterUsername}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : t('common.recently', 'Recently')}
+                              </p>
+                            </div>
                           </div>
-                          <span className="text-xs text-muted-foreground">
-                            {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : 'Recently'}
-                          </span>
+                          <div className="flex gap-1 shrink-0">
+                            <Button
+                              size="sm"
+                              className="h-7 w-7 p-0 bg-green-600 hover:bg-green-700"
+                              onClick={() => acceptFriendRequest(req.id)}
+                              disabled={isAcceptingFriendRequest || isCancelling}
+                              title={t('common.accept', 'Accept')}
+                            >
+                              {isAcceptingFriendRequest ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserCheck className="h-3 w-3" />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 w-7 p-0 border-red-200 text-red-600 hover:bg-red-50"
+                              onClick={() => cancelFriendRequest(req.id)}
+                              disabled={isAcceptingFriendRequest || isCancelling}
+                              title={t('common.decline', 'Decline')}
+                            >
+                              {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserX className="h-3 w-3" />}
+                            </Button>
+                          </div>
                         </div>
                       ))
                     ) : (
