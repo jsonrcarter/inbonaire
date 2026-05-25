@@ -19,10 +19,9 @@ export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeP
   const freeUntil = business?.freeSubscriptionUntil;
 
   if (business) {
-    const freeActive = isFree && (!freeUntil || new Date() < new Date(freeUntil as string));
-    const paidActive = status === 'active' && (
-      plan === 'premium' || plan === 'BUSINESS_ACCOUNT' || plan === 'INBONAIRE_TEAMS' || plan === 'HAPPY_HOUR_CLUB'
-    );
+    const qualifyingPlan = plan === 'premium' || plan === 'BUSINESS_ACCOUNT' || plan === 'INBONAIRE_TEAMS' || plan === 'HAPPY_HOUR_CLUB';
+    const freeActive = isFree && qualifyingPlan && (!freeUntil || new Date() < new Date(freeUntil as string));
+    const paidActive = status === 'active' && qualifyingPlan;
     if (!freeActive && !paidActive) return null;
   }
   return (

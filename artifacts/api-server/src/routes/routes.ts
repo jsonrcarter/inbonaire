@@ -405,7 +405,13 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       if ((business as any).isFreeSubscription) {
         const freeUntil = (business as any).freeSubscriptionUntil;
         if (!freeUntil || new Date() < new Date(freeUntil)) {
-          return next();
+          // Free grant is valid — still enforce minimum tier level
+          const freeCurrentTier = (business.subscriptionType as string) || 'NONE';
+          const freeCurrentLevel = TIER_LEVEL[freeCurrentTier] ?? 0;
+          const freeRequiredLevel = TIER_LEVEL[minTier] ?? 0;
+          if (freeCurrentLevel >= freeRequiredLevel) {
+            return next();
+          }
         }
       }
 
@@ -22930,6 +22936,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Change subscription tier and/or grant free subscription for a business (superadmin only)
+  // Accepts: { tier: 'NONE' | 'BUSINESS_ACCOUNT' | 'INBONAIRE_BUSINESS_PRO', free: boolean, freeUntil?: string | null }
   app.patch('/api/admin/businesses/:id/subscription', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req: any, res: any) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -22938,45 +22945,67 @@ The image must be print-ready and commercially polished. Do not include any spel
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ error: 'Business not found' });
 
-      const { subscriptionType, subscriptionStatus, isFreeSubscription, freeSubscriptionUntil } = req.body;
+      const { tier, free, freeUntil } = req.body;
+
+      // Map public alias INBONAIRE_BUSINESS_PRO → internal DB enum value INBONAIRE_TEAMS
+      const TIER_ALIAS: Record<string, string> = { INBONAIRE_BUSINESS_PRO: 'INBONAIRE_TEAMS' };
+      const normalizedTier = tier !== undefined ? (TIER_ALIAS[tier] ?? tier) : undefined;
 
       const validTiers = ['NONE', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
-      if (subscriptionType !== undefined && !validTiers.includes(subscriptionType)) {
-        return res.status(400).json({ error: `subscriptionType must be one of: ${validTiers.join(', ')}` });
+      if (normalizedTier !== undefined && !validTiers.includes(normalizedTier)) {
+        return res.status(400).json({ error: 'tier must be one of: NONE, BUSINESS_ACCOUNT, INBONAIRE_BUSINESS_PRO' });
       }
 
       const updateData: any = {};
       const previousType = (business as any).subscriptionType || 'NONE';
       const previousStatus = (business as any).subscriptionStatus || 'inactive';
+      const previousIsFree = Boolean((business as any).isFreeSubscription);
 
-      if (subscriptionType !== undefined) {
-        updateData.subscriptionType = subscriptionType;
-        updateData.subscriptionPlan = subscriptionType === 'NONE' ? null : subscriptionType;
-        if (subscriptionType === 'NONE') {
+      if (normalizedTier !== undefined) {
+        updateData.subscriptionType = normalizedTier;
+        updateData.subscriptionPlan = normalizedTier === 'NONE' ? null : normalizedTier;
+        if (normalizedTier === 'NONE') {
           updateData.subscriptionStatus = 'inactive';
         }
       }
 
-      if (subscriptionStatus !== undefined) {
-        const validStatuses = ['active', 'inactive', 'canceled', 'past_due'];
-        if (!validStatuses.includes(subscriptionStatus)) {
-          return res.status(400).json({ error: `subscriptionStatus must be one of: ${validStatuses.join(', ')}` });
+      if (free !== undefined) {
+        updateData.isFreeSubscription = Boolean(free);
+        // Auto-activate when granting free on a real tier
+        const effectiveTier = normalizedTier ?? previousType;
+        if (updateData.isFreeSubscription && effectiveTier !== 'NONE') {
+          updateData.subscriptionStatus = 'active';
         }
-        updateData.subscriptionStatus = subscriptionStatus;
       }
 
-      if (isFreeSubscription !== undefined) {
-        updateData.isFreeSubscription = Boolean(isFreeSubscription);
-      }
-
-      if (freeSubscriptionUntil !== undefined) {
-        updateData.freeSubscriptionUntil = freeSubscriptionUntil ? new Date(freeSubscriptionUntil) : null;
+      if (freeUntil !== undefined) {
+        updateData.freeSubscriptionUntil = freeUntil ? new Date(freeUntil) : null;
       }
 
       await storage.updateBusiness(businessId, updateData);
 
       const newType = updateData.subscriptionType ?? previousType;
       const newStatus = updateData.subscriptionStatus ?? previousStatus;
+
+      // Write to DB audit log table
+      await storage.createSecurityAuditLog({
+        userId: req.user!.id,
+        action: 'ADMIN_SUBSCRIPTION_TIER_CHANGED',
+        ipAddress: req.ip || null,
+        userAgent: req.get('user-agent') || null,
+        details: {
+          adminUsername: req.user!.username,
+          businessId,
+          businessName: business.name,
+          previousType,
+          previousStatus,
+          previousIsFree,
+          newType,
+          newStatus,
+          isFreeSubscription: updateData.isFreeSubscription ?? previousIsFree,
+          freeSubscriptionUntil: updateData.freeSubscriptionUntil ?? null,
+        },
+      });
 
       logSecurityEvent('admin.subscription_tier_changed', {
         adminId: req.user!.id,

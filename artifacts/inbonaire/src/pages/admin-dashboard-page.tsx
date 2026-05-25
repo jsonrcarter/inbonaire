@@ -2611,17 +2611,15 @@ function SubscriptionManagementTab() {
 
   const [tierDialogBiz, setTierDialogBiz] = useState<any | null>(null);
   const [tierType, setTierType] = useState('NONE');
-  const [tierStatus, setTierStatus] = useState('inactive');
   const [tierIsFree, setTierIsFree] = useState(false);
   const [tierFreeUntil, setTierFreeUntil] = useState('');
 
   const changeTierMutation = useMutation({
-    mutationFn: async (data: { businessId: number; subscriptionType: string; subscriptionStatus: string; isFreeSubscription: boolean; freeSubscriptionUntil?: string }) => {
+    mutationFn: async (data: { businessId: number; tier: string; free: boolean; freeUntil?: string }) => {
       const res = await apiRequest('PATCH', `/api/admin/businesses/${data.businessId}/subscription`, {
-        subscriptionType: data.subscriptionType,
-        subscriptionStatus: data.subscriptionStatus,
-        isFreeSubscription: data.isFreeSubscription,
-        freeSubscriptionUntil: data.freeSubscriptionUntil || null,
+        tier: data.tier,
+        free: data.free,
+        freeUntil: data.freeUntil || null,
       });
       return res.json();
     },
@@ -2637,8 +2635,7 @@ function SubscriptionManagementTab() {
 
   const openTierDialog = (biz: any) => {
     setTierDialogBiz(biz);
-    setTierType(biz.subscriptionType || 'NONE');
-    setTierStatus(biz.subscriptionStatus || 'inactive');
+    setTierType(biz.subscriptionType === 'INBONAIRE_TEAMS' ? 'INBONAIRE_BUSINESS_PRO' : (biz.subscriptionType || 'NONE'));
     setTierIsFree(biz.isFreeSubscription || false);
     setTierFreeUntil(biz.freeSubscriptionUntil ? biz.freeSubscriptionUntil.slice(0, 10) : '');
   };
@@ -3036,21 +3033,7 @@ function SubscriptionManagementTab() {
                 <SelectContent>
                   <SelectItem value="NONE">None</SelectItem>
                   <SelectItem value="BUSINESS_ACCOUNT">inBonaire Business ($40/mo)</SelectItem>
-                  <SelectItem value="INBONAIRE_TEAMS">inBonaire Business Pro ($65/mo)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={tierStatus} onValueChange={setTierStatus} disabled={tierType === 'NONE'}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="canceled">Canceled</SelectItem>
-                  <SelectItem value="past_due">Past Due</SelectItem>
+                  <SelectItem value="INBONAIRE_BUSINESS_PRO">inBonaire Business Pro ($65/mo)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -3090,10 +3073,9 @@ function SubscriptionManagementTab() {
                 if (!tierDialogBiz) return;
                 changeTierMutation.mutate({
                   businessId: tierDialogBiz.id,
-                  subscriptionType: tierType,
-                  subscriptionStatus: tierType === 'NONE' ? 'inactive' : tierStatus,
-                  isFreeSubscription: tierIsFree,
-                  freeSubscriptionUntil: tierIsFree && tierFreeUntil ? tierFreeUntil : undefined,
+                  tier: tierType,
+                  free: tierIsFree,
+                  freeUntil: tierIsFree && tierFreeUntil ? tierFreeUntil : undefined,
                 });
               }}
               disabled={changeTierMutation.isPending}
