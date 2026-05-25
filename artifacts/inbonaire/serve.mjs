@@ -82,8 +82,12 @@ function readDistFile(filePath) {
   }
 }
 
-function sendHtml(res, html) {
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+function sendHtml(res, html, cacheable = false) {
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': cacheable ? 'public, max-age=3600' : 'no-cache',
+    ...(cacheable ? { 'Vary': 'User-Agent' } : {}),
+  });
   res.end(html);
 }
 
@@ -122,13 +126,14 @@ const server = http.createServer(async (req, res) => {
   // bot-meta-plugin writes dist/public/<slug>/index.html at build time.
   // Serving those files for ALL visitors is safe: the React SPA hydrates
   // normally; browsers just get a head-start on correct meta tags.
+  // Cache for 1h since meta tags are baked and rarely change.
   const cleanSlug = pathname.replace(/\/+$/, '').replace(/^\//, '');
   if (cleanSlug) {
     const prerendered = safeResolve(`/${cleanSlug}/index.html`);
     if (prerendered) {
       const content = readDistFile(prerendered);
       if (content) {
-        sendHtml(res, content);
+        sendHtml(res, content, true);
         return;
       }
     }

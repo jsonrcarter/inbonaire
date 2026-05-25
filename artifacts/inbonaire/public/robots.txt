@@ -6,5 +6,15 @@ Disallow: /admin
 Disallow: /business-dashboard
 Disallow: /driver
 Disallow: /api/
+Disallow: /profile
+Disallow: /user/
+Disallow: /orders
+Disallow: /chat
+Disallow: /dashboard
+Disallow: /business-setup
+Disallow: /business-analytics
+Disallow: /my-business
+Disallow: /my-people
+Disallow: /business-profile
 
 Sitemap: https://inbonaire.com/sitemap.xml

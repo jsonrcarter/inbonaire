@@ -70,7 +70,8 @@ export function botMetaPlugin(apiPort = 8080): Plugin {
 
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache',
+            'Cache-Control': 'public, max-age=3600',
+            'Vary': 'User-Agent',
           });
           res.end(html);
         } catch {
