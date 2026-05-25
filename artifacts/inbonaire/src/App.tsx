@@ -234,7 +234,7 @@ export default function App() {
                               <BusinessRoute path="/my-business" component={MyBusinessPageWrapper} />
                               <BusinessRoute path="/my-people" component={MyPeoplePage} />
                               <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
-                              <Route path="/business/:id" component={BusinessDetailPage} />
+                              <Route path="/business/:id" component={() => <SectionErrorBoundary fallbackTitle="Business page error"><BusinessDetailPage /></SectionErrorBoundary>} />
                               <Route path="/pool/:code" component={PoolJoinPage} />
                               <Route path="/start-tab/:businessId" component={StartTabPage} />
                               <Route path="/settings/theme" component={ThemeSettingsPage} />

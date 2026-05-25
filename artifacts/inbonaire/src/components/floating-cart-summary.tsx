@@ -75,7 +75,7 @@ export function FloatingCartSummary({
     enabled: !!user && !!businessId
   });
 
-  const businessSavedCarts = savedCarts.filter(cart => cart.businessId === businessId);
+  const businessSavedCarts = savedCarts.filter(cart => cart.businessId === businessId && Array.isArray(cart.items));
   const hasSavedCarts = businessSavedCarts.length > 0;
 
   const defaultPaymentMethod = savedPaymentMethods.find(pm => pm.isDefault) || savedPaymentMethods[0];

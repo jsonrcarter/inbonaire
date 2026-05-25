@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumTag } from "@/components/premium-tag";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
@@ -1715,43 +1716,45 @@ export function ServiceLayout({
         }}
       />
 
-      <ServiceAppointment
-        businessId={business.id}
-        businessName={business.name}
-        isOpen={showScheduleWizard}
-        onClose={() => {
-          setShowScheduleWizard(false);
-          setScheduleServiceId(undefined);
-          setScheduleDealPrice(undefined);
-          setScheduleDealName(undefined);
-        }}
-        mode="schedule"
-        preselectedServiceId={scheduleServiceId}
-        onScheduleComplete={(result: ScheduleResult) => {
-          const finalPrice = scheduleDealPrice !== undefined ? scheduleDealPrice : result.price;
-          const finalName = scheduleDealName ? `${result.serviceName} (${scheduleDealName})` : result.serviceName;
-          handleAddToCartWithWarning(() => {
-            cartStore.addItem({
-              menuItemId: result.serviceId,
-              name: finalName,
-              price: finalPrice,
-              quantity: 1,
-              businessId: business.id,
-              businessName: business.name,
-              imageUrl: selectedService?.imageUrl,
-              notes: scheduleDealName ? `Special Offer: ${scheduleDealName}` : undefined,
-              appointment: {
-                date: result.date,
-                time: result.time,
-                staffId: result.staffId,
-                staffName: result.staffName,
-                duration: result.duration,
-                serviceId: result.serviceId,
-              },
+      <SectionErrorBoundary fallbackTitle="Scheduling error">
+        <ServiceAppointment
+          businessId={business.id}
+          businessName={business.name}
+          isOpen={showScheduleWizard}
+          onClose={() => {
+            setShowScheduleWizard(false);
+            setScheduleServiceId(undefined);
+            setScheduleDealPrice(undefined);
+            setScheduleDealName(undefined);
+          }}
+          mode="schedule"
+          preselectedServiceId={scheduleServiceId}
+          onScheduleComplete={(result: ScheduleResult) => {
+            const finalPrice = scheduleDealPrice !== undefined ? scheduleDealPrice : result.price;
+            const finalName = scheduleDealName ? `${result.serviceName} (${scheduleDealName})` : result.serviceName;
+            handleAddToCartWithWarning(() => {
+              cartStore.addItem({
+                menuItemId: result.serviceId,
+                name: finalName,
+                price: finalPrice,
+                quantity: 1,
+                businessId: business.id,
+                businessName: business.name,
+                imageUrl: selectedService?.imageUrl,
+                notes: scheduleDealName ? `Special Offer: ${scheduleDealName}` : undefined,
+                appointment: {
+                  date: result.date,
+                  time: result.time,
+                  staffId: result.staffId,
+                  staffName: result.staffName,
+                  duration: result.duration,
+                  serviceId: result.serviceId,
+                },
+              });
             });
-          });
-        }}
-      />
+          }}
+        />
+      </SectionErrorBoundary>
     </div>
   );
 }

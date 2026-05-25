@@ -814,7 +814,9 @@ export default function BusinessDetailPage() {
       )}
 
       {/* Render business type-specific layout */}
-      {renderBusinessLayout()}
+      <SectionErrorBoundary sectionName="Business profile">
+        {renderBusinessLayout()}
+      </SectionErrorBoundary>
 
       {/* Location Selector for multi-location businesses */}
       {business && (
@@ -1021,22 +1023,24 @@ export default function BusinessDetailPage() {
 
       {/* Floating Cart for Shop and Service businesses */}
       {business && (business.businessType === 'SHOP' || business.businessType === 'SERVICE') && (
-        <FloatingCartSummary
-          items={cartItems}
-          onUpdateQuantity={handleUpdateCartQuantity}
-          onRemoveItem={handleRemoveFromCart}
-          onCheckout={handleCheckout}
-          onClearCart={handleClearCart}
-          businessName={business.name}
-          businessId={business.id}
-          onLoadSavedCart={handleLoadSavedCart}
-          onExpressOrderComplete={(orderData) => {
-            toast({
-              title: "Express Order Placed!",
-              description: `Your order #${orderData?.id || ''} will be ready for pickup soon.`
-            });
-          }}
-        />
+        <SectionErrorBoundary fallbackTitle="Cart error">
+          <FloatingCartSummary
+            items={cartItems}
+            onUpdateQuantity={handleUpdateCartQuantity}
+            onRemoveItem={handleRemoveFromCart}
+            onCheckout={handleCheckout}
+            onClearCart={handleClearCart}
+            businessName={business.name}
+            businessId={business.id}
+            onLoadSavedCart={handleLoadSavedCart}
+            onExpressOrderComplete={(orderData) => {
+              toast({
+                title: "Express Order Placed!",
+                description: `Your order #${orderData?.id || ''} will be ready for pickup soon.`
+              });
+            }}
+          />
+        </SectionErrorBoundary>
       )}
 
       {/* Checkout Wizard for Shop and Service businesses */}
