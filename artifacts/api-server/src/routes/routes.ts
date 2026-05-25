@@ -22983,7 +22983,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ error: 'Business not found' });
 
-      const { tier, free, freeUntil } = req.body;
+      const { tier, free, freeUntil, adminMessage } = req.body;
 
       // Map public alias INBONAIRE_BUSINESS_PRO → internal DB enum value INBONAIRE_TEAMS
       const TIER_ALIAS: Record<string, string> = { INBONAIRE_BUSINESS_PRO: 'INBONAIRE_TEAMS' };
@@ -23059,6 +23059,51 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       logger.info(`SUPERADMIN (${req.user?.username}) changed subscription for business ${businessId} (${business.name}): ${previousType}/${previousStatus} → ${newType}/${newStatus}${updateData.isFreeSubscription ? ' [free grant]' : ''}`);
+
+      // Notify the business owner about the tier change
+      try {
+        const TIER_DISPLAY: Record<string, string> = {
+          NONE: 'No Subscription',
+          BUSINESS_ACCOUNT: 'inBonaire Business',
+          INBONAIRE_TEAMS: 'inBonaire Business Pro',
+        };
+        const tierLabel = TIER_DISPLAY[newType] ?? newType;
+        const isFreeNow = updateData.isFreeSubscription ?? previousIsFree;
+        const freeUntilDate: Date | null = updateData.freeSubscriptionUntil ?? null;
+
+        let notifTitle = 'Subscription Updated';
+        let notifBody = `Your subscription plan has been changed to ${tierLabel}`;
+        if (newType === 'NONE') {
+          notifTitle = 'Subscription Removed';
+          notifBody = 'Your inBonaire subscription has been removed by an administrator.';
+        } else if (isFreeNow) {
+          notifBody += ' (complimentary)';
+          if (freeUntilDate) {
+            const until = freeUntilDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            notifBody += ` — active until ${until}`;
+          }
+          notifBody += '.';
+        } else {
+          notifBody += '.';
+        }
+        if (adminMessage && typeof adminMessage === 'string' && adminMessage.trim()) {
+          notifBody += ` Message from admin: ${adminMessage.trim()}`;
+        }
+
+        const owner = await storage.getUser(business.ownerId);
+        if (owner) {
+          await storage.createUserNotification({
+            userId: owner.id,
+            title: notifTitle,
+            message: notifBody,
+            type: 'PROMOTION',
+            isRead: false,
+          } as any);
+          sendNotificationToUser(owner.id, notifTitle, notifBody, '/dashboard?tab=subscription').catch(() => {});
+        }
+      } catch (notifErr) {
+        logger.warn('Failed to send subscription tier change notification to business owner:', notifErr);
+      }
 
       const updated = await storage.getBusiness(businessId);
       res.json({ success: true, business: updated });
