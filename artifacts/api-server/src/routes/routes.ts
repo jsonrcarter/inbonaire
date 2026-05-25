@@ -10286,36 +10286,40 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const business = await storage.getBusiness(booking.businessId);
         if (business) {
+          const booker = await storage.getUser(req.user!.id);
+          const bookerName = booker?.fullName || booker?.username || 'A customer';
+
+          // Notify business owner (if an owner account exists)
           const ownerAccount = await storage.getBusinessAccountByBusinessId(booking.businessId);
           if (ownerAccount) {
-            const booker = await storage.getUser(req.user!.id);
-            const bookerName = booker?.fullName || booker?.username || 'A customer';
             sendNotificationToUser(
               ownerAccount.userId,
               'New Booking Received',
               `${bookerName} booked at ${business.name}`,
               '/business-dashboard?tab=bookings'
             ).catch(err => logger.error('Failed to send booking push notification:', err));
+          }
 
-            // Send confirmation email to the customer
-            const customerEmail = booking.email || booker?.email;
-            if (customerEmail) {
-              const staff = booking.staffId ? await storage.getBusinessStaffMember(booking.staffId) : null;
-              const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
-              sendBookingConfirmationEmail(
-                customerEmail,
-                {
-                  id: booking.id,
-                  businessName: business.name,
-                  serviceName: service?.name || null,
-                  staffName: staff?.name || null,
-                  startTime: booking.startTime,
-                  endTime: booking.endTime,
-                  customerName: booking.fullName || bookerName,
-                  notes: booking.notes || null,
-                }
-              ).catch(err => logger.error('Failed to send booking confirmation email:', err));
-            }
+          // Send confirmation email to the customer — always, regardless of owner account
+          const customerEmail = booking.email || booker?.email;
+          if (customerEmail) {
+            const [staff, service] = await Promise.all([
+              booking.staffId ? storage.getBusinessStaffMember(booking.staffId) : Promise.resolve(null),
+              booking.serviceId ? storage.getBusinessService(booking.serviceId) : Promise.resolve(null),
+            ]);
+            sendBookingConfirmationEmail(
+              customerEmail,
+              {
+                id: booking.id,
+                businessName: business.name,
+                serviceName: service?.name || null,
+                staffName: staff?.name || null,
+                startTime: booking.startTime,
+                endTime: booking.endTime,
+                customerName: booking.fullName || bookerName,
+                notes: booking.notes || null,
+              }
+            ).catch(err => logger.error('Failed to send booking confirmation email:', err));
           }
         }
       } catch (notifyErr) {
