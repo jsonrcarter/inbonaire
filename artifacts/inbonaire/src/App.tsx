@@ -59,6 +59,7 @@ import { NotificationProvider as SlideInNotificationProvider } from '@/component
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { usePerformanceMonitoring } from '@/hooks/use-performance-monitoring';
 import { WebSocketOrderListener } from '@/components/websocket-order-listener';
+import { FriendRequestNotificationListener } from '@/components/friend-request-notification-listener';
 import { OrphanedSessionRecovery } from '@/components/teams/orphaned-session-recovery';
 
 // Global persistent UI (kept eager — rendered on every route)
@@ -198,6 +199,7 @@ export default function App() {
                           <WebSocketProvider>
                           <BookingReminderWrapper />
                           <WebSocketOrderListener />
+                          <FriendRequestNotificationListener />
                           <OrphanedSessionRecovery />
                           <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                             <div className="min-h-screen bg-background text-foreground">

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef, createContext, useContext, useReducer } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Bell, MessageCircle, ShoppingCart, Calendar, Gift, CreditCard, Users, Star, AlertCircle, CheckCircle, Info } from 'lucide-react';
+import { Bell, MessageCircle, ShoppingCart, Calendar, Gift, CreditCard, Users, Star, AlertCircle, CheckCircle, Info, UserCheck, UserX, Loader2 } from 'lucide-react';
 
 export interface SlideInNotification {
   id: string;
@@ -14,6 +15,8 @@ export interface SlideInNotification {
   icon?: 'message' | 'order' | 'event' | 'gift' | 'payment' | 'social' | 'review' | 'alert' | 'success' | 'info' | 'bell';
   deepLink?: string;
   timestamp?: Date;
+  /** ID of the underlying request (friend request ID or gift ID) for inline action buttons */
+  requestId?: number;
 }
 
 interface NotificationState {
@@ -112,6 +115,16 @@ function resolveDeepLink(type: string, senderId?: string | number): string {
   return typeRoutes[type] || '/profile?tab=dashboard';
 }
 
+function isFriendRequestType(type: string) {
+  const t = type.toLowerCase();
+  return t.includes('friend request') || t.includes('friend invite');
+}
+
+function isGiftRequestType(type: string) {
+  const t = type.toLowerCase();
+  return t.includes('gift') && (t.includes('request') || t.includes('received') || t.includes('sent you'));
+}
+
 function SlideInPopup({ 
   notification, 
   isAnimatingOut, 
@@ -124,24 +137,66 @@ function SlideInPopup({
   onClick: (e?: React.MouseEvent) => void;
 }) {
   const IconComponent = notification.icon ? NOTIFICATION_ICONS[notification.icon] : Bell;
-  
+  const [actionLoading, setActionLoading] = useState<'accept' | 'decline' | null>(null);
+  const [actionDone, setActionDone] = useState(false);
+
+  const isFriendReq = !!notification.requestId && isFriendRequestType(notification.type);
+  const isGiftReq = !!notification.requestId && isGiftRequestType(notification.type);
+  const isActionable = isFriendReq || isGiftReq;
+
+  const handleAction = async (e: React.MouseEvent, action: 'accept' | 'decline') => {
+    e.stopPropagation();
+    if (!notification.requestId || actionLoading) return;
+    setActionLoading(action);
+    try {
+      let res: Response;
+      if (isFriendReq) {
+        if (action === 'accept') {
+          res = await fetch(`/api/friends/accept/${notification.requestId}`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+        } else {
+          res = await fetch(`/api/friends/requests/${notification.requestId}`, {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+        }
+      } else {
+        res = await fetch(`/api/gifts/${notification.requestId}/respond`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ response: action === 'accept' ? 'ACCEPT' : 'REJECT' }),
+        });
+      }
+      if (!res.ok) {
+        throw new Error(`Request failed: ${res.status}`);
+      }
+      setActionDone(true);
+      setTimeout(() => onClick(), 600);
+    } catch {
+      setActionLoading(null);
+    }
+  };
+
   return (
     <div
       className={cn(
-        "fixed top-4 right-4 z-[9999] cursor-pointer",
+        "fixed top-4 right-4 z-[9999]",
+        isActionable ? "cursor-default" : "cursor-pointer",
         "w-[180px] min-h-[200px] max-h-[320px]",
         "bg-white dark:bg-zinc-900",
         "border-2 border-primary rounded-xl",
         "shadow-[0_8px_30px_rgb(0,0,0,0.35)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]",
         "transform-gpu will-change-transform",
         "flex flex-col items-center p-4",
-        "hover:border-primary/80 hover:scale-[1.02] transition-all duration-150",
-        "active:scale-[0.98]",
+        !isActionable && "hover:border-primary/80 hover:scale-[1.02] transition-all duration-150 active:scale-[0.98]",
         isAnimatingOut 
           ? "animate-slide-out-right" 
           : "animate-slide-in-right"
       )}
-      onClick={onClick}
+      onClick={isActionable ? undefined : onClick}
       onAnimationEnd={() => {
         if (isAnimatingOut) {
           onAnimationEnd();
@@ -179,9 +234,43 @@ function SlideInPopup({
       </div>
       
       <div className="mt-auto pt-2 w-full border-t border-primary/30 flex-shrink-0">
-        <div className="text-[10px] text-primary font-bold text-center animate-pulse">
-          Tap to dismiss
-        </div>
+        {isActionable && !actionDone ? (
+          <div className="flex gap-1.5 w-full">
+            <Button
+              size="sm"
+              className="flex-1 h-7 text-[10px] px-1 bg-green-600 hover:bg-green-700 text-white rounded-md"
+              onClick={(e) => handleAction(e, 'accept')}
+              disabled={!!actionLoading}
+            >
+              {actionLoading === 'accept' ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <><UserCheck className="h-3 w-3 mr-0.5" />Accept</>
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 h-7 text-[10px] px-1 border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 rounded-md"
+              onClick={(e) => handleAction(e, 'decline')}
+              disabled={!!actionLoading}
+            >
+              {actionLoading === 'decline' ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <><UserX className="h-3 w-3 mr-0.5" />Decline</>
+              )}
+            </Button>
+          </div>
+        ) : actionDone ? (
+          <div className="text-[10px] text-green-600 font-bold text-center">
+            Done!
+          </div>
+        ) : (
+          <div className="text-[10px] text-primary font-bold text-center animate-pulse">
+            Tap to dismiss
+          </div>
+        )}
       </div>
     </div>
   );

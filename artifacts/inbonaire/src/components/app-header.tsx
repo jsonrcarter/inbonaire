@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -128,6 +128,62 @@ export function AppHeader({
     mutationFn: () => apiRequest('PATCH', '/api/user/notifications/read-all'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] }),
   });
+
+  // Pending friend requests (only fetched when bell is open)
+  const { data: pendingFriendRequests } = useQuery<any[]>({
+    queryKey: ['/api/friends/requests'],
+    enabled: !!user && notifOpen,
+    refetchInterval: notifOpen ? 30000 : false,
+  });
+  const friendRequests: any[] = Array.isArray(pendingFriendRequests) ? pendingFriendRequests : [];
+
+  // Pending gift requests (only fetched when bell is open)
+  const { data: pendingGifts } = useQuery<any[]>({
+    queryKey: ['/api/gifts/pending'],
+    enabled: !!user && notifOpen,
+    refetchInterval: notifOpen ? 30000 : false,
+  });
+  const giftRequests: any[] = Array.isArray(pendingGifts) ? pendingGifts : [];
+
+  // Track per-item loading states for friend/gift actions
+  const [friendActionLoading, setFriendActionLoading] = useState<Record<number, 'accept' | 'decline'>>({});
+  const [giftActionLoading, setGiftActionLoading] = useState<Record<number, 'accept' | 'decline'>>({});
+
+  const handleFriendAction = useCallback(async (requestId: number, action: 'accept' | 'decline') => {
+    setFriendActionLoading(prev => ({ ...prev, [requestId]: action }));
+    try {
+      if (action === 'accept') {
+        await apiRequest('POST', `/api/friends/accept/${requestId}`);
+      } else {
+        await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends'] });
+    } finally {
+      setFriendActionLoading(prev => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+    }
+  }, [queryClient]);
+
+  const handleGiftAction = useCallback(async (giftId: number, action: 'accept' | 'decline') => {
+    setGiftActionLoading(prev => ({ ...prev, [giftId]: action }));
+    try {
+      await apiRequest('POST', `/api/gifts/${giftId}/respond`, {
+        response: action === 'accept' ? 'ACCEPT' : 'REJECT',
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/notifications'] });
+    } finally {
+      setGiftActionLoading(prev => {
+        const next = { ...prev };
+        delete next[giftId];
+        return next;
+      });
+    }
+  }, [queryClient]);
 
   const handleNotifClick = (notif: any) => {
     if (!notif.isRead) markReadMutation.mutate(notif.id);
@@ -302,8 +358,115 @@ export function AppHeader({
                   )}
                 </div>
 
+                {/* Pending Requests section — friend requests + gift requests */}
+                {(friendRequests.length > 0 || giftRequests.length > 0) && (
+                  <div className="border-b">
+                    <div className="px-4 py-2 bg-muted/30">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Requests</p>
+                    </div>
+                    <div className="divide-y">
+                      {friendRequests.map((req: any) => {
+                        const loading = friendActionLoading[req.id];
+                        return (
+                          <div key={`fr-${req.id}`} className="flex items-center gap-3 px-4 py-3 bg-primary/5">
+                            <div className="flex-shrink-0 h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                              {req.requesterProfilePicture ? (
+                                <img src={req.requesterProfilePicture} className="h-8 w-8 rounded-full object-cover" alt="" />
+                              ) : (
+                                <Users className="h-4 w-4 text-blue-500" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium leading-snug truncate">
+                                {req.requesterFullName || req.requesterUsername}
+                              </p>
+                              <p className="text-xs text-muted-foreground">Friend request</p>
+                            </div>
+                            <div className="flex gap-1.5 flex-shrink-0">
+                              <Button
+                                size="sm"
+                                className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"
+                                disabled={!!loading}
+                                onClick={() => handleFriendAction(req.id, 'accept')}
+                                data-testid={`notif-bell-accept-friend-${req.id}`}
+                              >
+                                {loading === 'accept' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <UserCheck className="h-3 w-3" />
+                                )}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 text-xs"
+                                disabled={!!loading}
+                                onClick={() => handleFriendAction(req.id, 'decline')}
+                                data-testid={`notif-bell-decline-friend-${req.id}`}
+                              >
+                                {loading === 'decline' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <UserX className="h-3 w-3" />
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {giftRequests.map((gift: any) => {
+                        const loading = giftActionLoading[gift.id];
+                        return (
+                          <div key={`gift-${gift.id}`} className="flex items-center gap-3 px-4 py-3 bg-primary/5">
+                            <div className="flex-shrink-0 h-8 w-8 rounded-full bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center">
+                              <Gift className="h-4 w-4 text-pink-500" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium leading-snug truncate">
+                                Gift #{gift.giftCode}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {gift.items?.length || 0} item{gift.items?.length !== 1 ? 's' : ''} · ${parseFloat(gift.total || '0').toFixed(2)}
+                              </p>
+                            </div>
+                            <div className="flex gap-1.5 flex-shrink-0">
+                              <Button
+                                size="sm"
+                                className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"
+                                disabled={!!loading}
+                                onClick={() => handleGiftAction(gift.id, 'accept')}
+                                data-testid={`notif-bell-accept-gift-${gift.id}`}
+                              >
+                                {loading === 'accept' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <CheckCircle className="h-3 w-3" />
+                                )}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 text-xs"
+                                disabled={!!loading}
+                                onClick={() => handleGiftAction(gift.id, 'decline')}
+                                data-testid={`notif-bell-decline-gift-${gift.id}`}
+                              >
+                                {loading === 'decline' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Notification list */}
-                <ScrollArea className="max-h-[500px]">
+                <ScrollArea className="max-h-[400px]">
                   {latestTen.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
                       <BellOff className="h-8 w-8 text-muted-foreground/40 mb-2" />
