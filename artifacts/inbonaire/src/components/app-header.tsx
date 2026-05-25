@@ -655,10 +655,6 @@ export function AppHeader({
                 <Palette className="h-4 w-4 mr-2" />
                 {t('navigation.themeSettings', 'Theme')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/pricing')}>
-                <Tag className="h-4 w-4 mr-2" />
-                {t('navigation.pricing', 'Plans & Pricing')}
-              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
                 {t('navigation.helpSupport', 'Help & Support')}
@@ -674,7 +670,7 @@ export function AppHeader({
                   {!(user.email === 'info@inbonaire.com' || user.username === 'inBonaire') && (
                   <DropdownMenuItem onClick={() => navigate('/wishlist')}>
                     <Heart className="h-4 w-4 mr-2" />
-                    {t('navigation.favorites')}
+                    {t('navigation.wishlist', 'Wishlist')}
                   </DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => navigate('/profile')}>

@@ -120,31 +120,6 @@ export default function LocationSettingsPage() {
             </CardContent>
           </Card>
 
-          {/* App Coverage Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Info className="h-5 w-5" />
-                Service Area
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Alert>
-                <MapPin className="h-4 w-4" />
-                <AlertDescription>
-                  <div className="space-y-2">
-                    <p className="font-medium">Dedicated to Bonaire</p>
-                    <p className="text-sm text-muted-foreground">
-                      InBonaire is specifically designed for the beautiful island of Bonaire. 
-                      All businesses, services, and features are tailored to serve the local community 
-                      and visitors of Bonaire, Kralendijk.
-                    </p>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            </CardContent>
-          </Card>
-
           {/* Privacy & Information */}
           <Card>
             <CardHeader>
