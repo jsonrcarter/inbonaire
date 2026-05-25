@@ -306,6 +306,10 @@ export const businesses = pgTable("businesses", {
 
   // Quick messages for customer communication
   quickMessages: json("quick_messages"),
+
+  // Admin-granted free subscription (no payment required)
+  isFreeSubscription: boolean("is_free_subscription").default(false),
+  freeSubscriptionUntil: timestamp("free_subscription_until"), // null = permanent
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({

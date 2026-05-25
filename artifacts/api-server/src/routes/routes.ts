@@ -402,6 +402,13 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
         return next();
       }
 
+      if ((business as any).isFreeSubscription) {
+        const freeUntil = (business as any).freeSubscriptionUntil;
+        if (!freeUntil || new Date() < new Date(freeUntil)) {
+          return next();
+        }
+      }
+
       if (business.subscriptionGracePeriodEnd && new Date() < new Date(business.subscriptionGracePeriodEnd)) {
         return next();
       }
@@ -22789,6 +22796,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           isInFreeTrial: (b as any).isInFreeTrial || false,
           trialEndsAt: (b as any).trialEndsAt,
           subscriptionStartDate: (b as any).subscriptionStartDate,
+          isFreeSubscription: (b as any).isFreeSubscription || false,
+          freeSubscriptionUntil: (b as any).freeSubscriptionUntil || null,
           ownerId: b.ownerId,
         }))
       });
@@ -22917,6 +22926,78 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error revoking subscription', error, req);
       res.status(500).json({ error: 'Failed to revoke subscription' });
+    }
+  });
+
+  // Change subscription tier and/or grant free subscription for a business (superadmin only)
+  app.patch('/api/admin/businesses/:id/subscription', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req: any, res: any) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
+
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      const { subscriptionType, subscriptionStatus, isFreeSubscription, freeSubscriptionUntil } = req.body;
+
+      const validTiers = ['NONE', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
+      if (subscriptionType !== undefined && !validTiers.includes(subscriptionType)) {
+        return res.status(400).json({ error: `subscriptionType must be one of: ${validTiers.join(', ')}` });
+      }
+
+      const updateData: any = {};
+      const previousType = (business as any).subscriptionType || 'NONE';
+      const previousStatus = (business as any).subscriptionStatus || 'inactive';
+
+      if (subscriptionType !== undefined) {
+        updateData.subscriptionType = subscriptionType;
+        updateData.subscriptionPlan = subscriptionType === 'NONE' ? null : subscriptionType;
+        if (subscriptionType === 'NONE') {
+          updateData.subscriptionStatus = 'inactive';
+        }
+      }
+
+      if (subscriptionStatus !== undefined) {
+        const validStatuses = ['active', 'inactive', 'canceled', 'past_due'];
+        if (!validStatuses.includes(subscriptionStatus)) {
+          return res.status(400).json({ error: `subscriptionStatus must be one of: ${validStatuses.join(', ')}` });
+        }
+        updateData.subscriptionStatus = subscriptionStatus;
+      }
+
+      if (isFreeSubscription !== undefined) {
+        updateData.isFreeSubscription = Boolean(isFreeSubscription);
+      }
+
+      if (freeSubscriptionUntil !== undefined) {
+        updateData.freeSubscriptionUntil = freeSubscriptionUntil ? new Date(freeSubscriptionUntil) : null;
+      }
+
+      await storage.updateBusiness(businessId, updateData);
+
+      const newType = updateData.subscriptionType ?? previousType;
+      const newStatus = updateData.subscriptionStatus ?? previousStatus;
+
+      logSecurityEvent('admin.subscription_tier_changed', {
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        businessId,
+        businessName: business.name,
+        previousType,
+        previousStatus,
+        newType,
+        newStatus,
+        isFreeSubscription: updateData.isFreeSubscription,
+        freeSubscriptionUntil: updateData.freeSubscriptionUntil,
+      });
+
+      logger.info(`SUPERADMIN (${req.user?.username}) changed subscription for business ${businessId} (${business.name}): ${previousType}/${previousStatus} → ${newType}/${newStatus}${updateData.isFreeSubscription ? ' [free grant]' : ''}`);
+
+      const updated = await storage.getBusiness(businessId);
+      res.json({ success: true, business: updated });
+    } catch (error: any) {
+      logRouteError('Error changing business subscription tier', error, req);
+      res.status(500).json({ error: 'Failed to update subscription' });
     }
   });
 

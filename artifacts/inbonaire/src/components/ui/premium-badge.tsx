@@ -7,16 +7,23 @@ interface PremiumBadgeProps {
   business?: {
     subscriptionStatus?: string;
     subscriptionPlan?: string;
+    isFreeSubscription?: boolean;
+    freeSubscriptionUntil?: string | Date | null;
   };
 }
 
 export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeProps) {
   const status = business?.subscriptionStatus;
   const plan = business?.subscriptionPlan;
+  const isFree = business?.isFreeSubscription;
+  const freeUntil = business?.freeSubscriptionUntil;
 
-  if (business && (!status || status !== 'active' || 
-      (plan !== 'premium' && plan !== 'BUSINESS_ACCOUNT' && plan !== 'INBONAIRE_TEAMS' && plan !== 'HAPPY_HOUR_CLUB'))) {
-    return null;
+  if (business) {
+    const freeActive = isFree && (!freeUntil || new Date() < new Date(freeUntil as string));
+    const paidActive = status === 'active' && (
+      plan === 'premium' || plan === 'BUSINESS_ACCOUNT' || plan === 'INBONAIRE_TEAMS' || plan === 'HAPPY_HOUR_CLUB'
+    );
+    if (!freeActive && !paidActive) return null;
   }
   return (
     <div 

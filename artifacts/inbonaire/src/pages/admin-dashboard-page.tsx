@@ -2609,6 +2609,40 @@ function SubscriptionManagementTab() {
     },
   });
 
+  const [tierDialogBiz, setTierDialogBiz] = useState<any | null>(null);
+  const [tierType, setTierType] = useState('NONE');
+  const [tierStatus, setTierStatus] = useState('inactive');
+  const [tierIsFree, setTierIsFree] = useState(false);
+  const [tierFreeUntil, setTierFreeUntil] = useState('');
+
+  const changeTierMutation = useMutation({
+    mutationFn: async (data: { businessId: number; subscriptionType: string; subscriptionStatus: string; isFreeSubscription: boolean; freeSubscriptionUntil?: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/businesses/${data.businessId}/subscription`, {
+        subscriptionType: data.subscriptionType,
+        subscriptionStatus: data.subscriptionStatus,
+        isFreeSubscription: data.isFreeSubscription,
+        freeSubscriptionUntil: data.freeSubscriptionUntil || null,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Subscription Updated', description: 'Business subscription has been changed.' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+      setTierDialogBiz(null);
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const openTierDialog = (biz: any) => {
+    setTierDialogBiz(biz);
+    setTierType(biz.subscriptionType || 'NONE');
+    setTierStatus(biz.subscriptionStatus || 'inactive');
+    setTierIsFree(biz.isFreeSubscription || false);
+    setTierFreeUntil(biz.freeSubscriptionUntil ? biz.freeSubscriptionUntil.slice(0, 10) : '');
+  };
+
   const handleSendBreak = () => {
     const payload: any = {
       breakType,
@@ -2848,7 +2882,7 @@ function SubscriptionManagementTab() {
                     <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Plan</TableHead>
-                    <TableHead>Trial Ends</TableHead>
+                    <TableHead>Expires</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -2863,20 +2897,41 @@ function SubscriptionManagementTab() {
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant={biz.subscriptionStatus === 'active' ? 'default' : 'secondary'}
-                          className={biz.subscriptionStatus === 'active' ? 'bg-green-100 text-green-700' : ''}
+                          variant={(biz.subscriptionStatus === 'active' || biz.isFreeSubscription) ? 'default' : 'secondary'}
+                          className={
+                            biz.isFreeSubscription
+                              ? 'bg-amber-100 text-amber-700'
+                              : biz.subscriptionStatus === 'active'
+                                ? 'bg-green-100 text-green-700'
+                                : ''
+                          }
                         >
-                          {biz.isInFreeTrial ? 'Free Trial' : biz.subscriptionStatus}
+                          {biz.isFreeSubscription ? 'Free Grant' : biz.isInFreeTrial ? 'Free Trial' : biz.subscriptionStatus}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-sm">{biz.subscriptionType || 'None'}</TableCell>
                       <TableCell className="text-sm">
-                        {biz.trialEndsAt
-                          ? format(new Date(biz.trialEndsAt), 'MMM d, yyyy')
-                          : '-'}
+                        {biz.subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' :
+                         biz.subscriptionType === 'BUSINESS_ACCOUNT' ? 'inBonaire Business' :
+                         biz.subscriptionType === 'HAPPY_HOUR_CLUB' ? 'Happy Hour Club' :
+                         biz.subscriptionType || 'None'}
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {biz.isFreeSubscription && biz.freeSubscriptionUntil
+                          ? format(new Date(biz.freeSubscriptionUntil), 'MMM d, yyyy')
+                          : biz.trialEndsAt
+                            ? format(new Date(biz.trialEndsAt), 'MMM d, yyyy')
+                            : '-'}
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openTierDialog(biz)}
+                            title="Change subscription tier"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -2959,6 +3014,100 @@ function SubscriptionManagementTab() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!tierDialogBiz} onOpenChange={(open) => { if (!open) setTierDialogBiz(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Crown className="h-5 w-5 text-amber-500" />
+              Change Subscription Tier
+            </DialogTitle>
+            <DialogDescription>
+              {tierDialogBiz?.name} — adjust tier, status, or grant a free subscription.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Subscription Tier</Label>
+              <Select value={tierType} onValueChange={setTierType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">None</SelectItem>
+                  <SelectItem value="BUSINESS_ACCOUNT">inBonaire Business ($40/mo)</SelectItem>
+                  <SelectItem value="INBONAIRE_TEAMS">inBonaire Business Pro ($65/mo)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={tierStatus} onValueChange={setTierStatus} disabled={tierType === 'NONE'}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                  <SelectItem value="canceled">Canceled</SelectItem>
+                  <SelectItem value="past_due">Past Due</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-lg border bg-amber-50 dark:bg-amber-950/20">
+              <input
+                type="checkbox"
+                id="tierIsFree"
+                checked={tierIsFree}
+                onChange={(e) => setTierIsFree(e.target.checked)}
+                className="h-4 w-4 accent-amber-500"
+              />
+              <Label htmlFor="tierIsFree" className="cursor-pointer font-medium text-amber-800 dark:text-amber-300">
+                Grant free subscription (bypasses payment)
+              </Label>
+            </div>
+            {tierIsFree && (
+              <div className="space-y-2">
+                <Label>Free Until (leave blank for permanent)</Label>
+                <Input
+                  type="date"
+                  value={tierFreeUntil}
+                  onChange={(e) => setTierFreeUntil(e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  If blank, the free grant has no expiry date.
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTierDialogBiz(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!tierDialogBiz) return;
+                changeTierMutation.mutate({
+                  businessId: tierDialogBiz.id,
+                  subscriptionType: tierType,
+                  subscriptionStatus: tierType === 'NONE' ? 'inactive' : tierStatus,
+                  isFreeSubscription: tierIsFree,
+                  freeSubscriptionUntil: tierIsFree && tierFreeUntil ? tierFreeUntil : undefined,
+                });
+              }}
+              disabled={changeTierMutation.isPending}
+            >
+              {changeTierMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle className="h-4 w-4 mr-2" />
+              )}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
