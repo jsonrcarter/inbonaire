@@ -16029,12 +16029,28 @@ The image must be print-ready and commercially polished. Do not include any spel
       const isVideoFile = file.mimetype.startsWith('video/');
       const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
       const allowedVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/ogg', 'video/avi', 'video/3gpp', 'video/x-msvideo', 'video/x-matroska'];
-      const allowedTypes = isMediaWithVideo ? [...allowedImageTypes, ...allowedVideoTypes] : allowedImageTypes;
+      const allowedDocumentTypes = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'text/plain',
+      ];
+      // Document uploads are permitted for support-attachments, general, and admin-content types
+      const isDocumentUpload = type === 'support-attachments' || type === 'general' || type === 'admin-content';
+      const allowedTypes = isMediaWithVideo
+        ? [...allowedImageTypes, ...allowedVideoTypes]
+        : isDocumentUpload
+          ? [...allowedImageTypes, ...allowedDocumentTypes]
+          : allowedImageTypes;
 
       if (!allowedTypes.includes(file.mimetype)) {
         const typeDesc = isMediaWithVideo
           ? 'JPEG, PNG, WebP images or MP4, MOV, WebM videos'
-          : 'JPEG, PNG, GIF, and WebP images';
+          : isDocumentUpload
+            ? 'JPEG, PNG, GIF, WebP images or PDF, Word, Excel, plain text documents'
+            : 'JPEG, PNG, GIF, and WebP images';
         return res.status(400).json({ message: `Invalid file type. Allowed: ${typeDesc}.` });
       }
 

@@ -21,7 +21,15 @@ export function initializeFirebase() {
     }
 
     const storageBucket = process.env.INBONAIRE_FIREBASE_BUCKET ||
+      process.env.VITE_INBONAIRE_FIREBASE_BUCKET ||
       `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
+
+    if (!process.env.INBONAIRE_FIREBASE_BUCKET && !process.env.VITE_INBONAIRE_FIREBASE_BUCKET) {
+      logger.warn(
+        `Neither INBONAIRE_FIREBASE_BUCKET nor VITE_INBONAIRE_FIREBASE_BUCKET is set — falling back to derived bucket "${storageBucket}". ` +
+        'Set INBONAIRE_FIREBASE_BUCKET to guarantee the correct production bucket.'
+      );
+    }
 
     let appConfig: any = {
       projectId: process.env.VITE_FIREBASE_PROJECT_ID,
@@ -68,6 +76,7 @@ export async function uploadToFirebaseStorage(
   }
 
   const bucketName = process.env.INBONAIRE_FIREBASE_BUCKET ||
+    process.env.VITE_INBONAIRE_FIREBASE_BUCKET ||
     `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
   try {
@@ -158,6 +167,7 @@ export async function deleteFirebaseStorageFile(urlOrPath: string): Promise<void
 
   try {
     const bucketName = process.env.INBONAIRE_FIREBASE_BUCKET ||
+      process.env.VITE_INBONAIRE_FIREBASE_BUCKET ||
       `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
 
     let filePath: string;

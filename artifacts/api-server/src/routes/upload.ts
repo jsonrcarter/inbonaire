@@ -15,7 +15,16 @@ const requireAuth = (req: Request, res: Response, next: Function) => {
   next();
 };
 
-function extractUploadedFile(req: Request, fieldName: string = 'file') {
+const ALLOWED_DOCUMENT_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+];
+
+function extractUploadedFile(req: Request, fieldName: string = 'file', allowDocuments: boolean = false) {
   if (!req.files || !(req.files as any)[fieldName]) {
     return null;
   }
@@ -23,7 +32,9 @@ function extractUploadedFile(req: Request, fieldName: string = 'file') {
   if (Array.isArray(file)) {
     return null;
   }
-  if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
+  const isImageOrVideo = file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/');
+  const isDocument = allowDocuments && ALLOWED_DOCUMENT_TYPES.includes(file.mimetype);
+  if (!isImageOrVideo && !isDocument) {
     return null;
   }
   return file;
@@ -31,9 +42,9 @@ function extractUploadedFile(req: Request, fieldName: string = 'file') {
 
 router.post('/upload', requireAuth, async (req: Request, res: Response) => {
   try {
-    const file = extractUploadedFile(req);
+    const file = extractUploadedFile(req, 'file', true);
     if (!file) {
-      res.status(400).json({ error: 'No valid file uploaded' });
+      res.status(400).json({ error: 'No valid file uploaded (images, videos, and PDF/Word/Excel/text documents accepted)' });
       return;
     }
 
