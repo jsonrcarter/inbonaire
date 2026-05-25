@@ -4571,13 +4571,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Also grant premium for active subscription (paid or free Pro tier)
         const biz = await storage.getBusiness(businessId);
         if (biz) {
+          const isFreeGrant = Boolean((biz as any).isFreeSubscription);
           const proTier = (biz as any).subscriptionType === 'INBONAIRE_TEAMS';
           const anyQualifyingTier = proTier ||
             (biz as any).subscriptionType === 'BUSINESS_ACCOUNT' ||
             (biz as any).subscriptionType === 'HAPPY_HOUR_CLUB';
-          const paidActive = (biz as any).subscriptionStatus === 'active' && anyQualifyingTier;
+          // Paid active: qualifying tier, truly active (not a free-grant override)
+          const paidActive = !isFreeGrant && (biz as any).subscriptionStatus === 'active' && anyQualifyingTier;
+          // Free grant: only Pro tier qualifies — free Business does not
           const freeUntil = (biz as any).freeSubscriptionUntil;
-          const freeActive = Boolean((biz as any).isFreeSubscription) && proTier &&
+          const freeActive = isFreeGrant && proTier &&
             (!freeUntil || new Date() < new Date(freeUntil));
           isPremium = paidActive || freeActive;
         }

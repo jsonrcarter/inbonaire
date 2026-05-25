@@ -288,10 +288,18 @@ export function calculateTotalWithFee(amount: number, isInPerson: boolean): {
 }
 
 /**
- * Get subscription plan details by type
+ * Canonical alias for the Pro tier — maps to the DB enum value INBONAIRE_TEAMS.
+ * Use INBONAIRE_BUSINESS_PRO in all new code and user-facing references.
  */
-export function getSubscriptionPlan(type: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB') {
-  return PRICING.SUBSCRIPTIONS[type];
+export const INBONAIRE_BUSINESS_PRO = 'INBONAIRE_TEAMS' as const;
+
+/**
+ * Get subscription plan details by type.
+ * Accepts both the canonical alias INBONAIRE_BUSINESS_PRO and the legacy INBONAIRE_TEAMS value.
+ */
+export function getSubscriptionPlan(type: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'INBONAIRE_BUSINESS_PRO' | 'HAPPY_HOUR_CLUB') {
+  const key = type === 'INBONAIRE_BUSINESS_PRO' ? 'INBONAIRE_TEAMS' : type;
+  return PRICING.SUBSCRIPTIONS[key as 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB'];
 }
 
 /**
