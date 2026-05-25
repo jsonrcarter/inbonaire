@@ -308,67 +308,6 @@ export default function ShoppingPage() {
             </section>
           )}
 
-          {/* Budget Products Section - visible when budget filter is active */}
-          {budgetFilterActive && (
-            <section className="mb-6">
-              <h2 className="text-lg font-bold mb-3">Products Under ${budgetLimit}</h2>
-              {budgetProductsError ? (
-                <LoadingFallback
-                  type="error"
-                  title="Unable to load budget products"
-                  description="Please check your connection and try again."
-                  onRetry={() => refetchBudgetProducts()}
-                />
-              ) : budgetProductsLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="h-28 bg-muted animate-pulse rounded-lg" />
-                  ))}
-                </div>
-              ) : budgetProducts.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                  {budgetProducts.map((product: any) => (
-                    <div
-                      key={product.id}
-                      className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer"
-                      onClick={() => navigate(`/business/${product.businessId}`)}
-                    >
-                      <div className="flex gap-3">
-                        {product.imageUrl && (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-sm truncate">{product.name}</h3>
-                          <p className="text-xs text-muted-foreground truncate">{product.business?.name}</p>
-                          <p className="font-bold text-green-600 mt-1">${parseFloat(product.price).toFixed(2)}</p>
-                          {product.category && (
-                            <Badge variant="outline" className="text-[10px] px-1 py-0 mt-1">{product.category}</Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-12 flex flex-col items-center justify-center text-center bg-muted/30 rounded-xl border border-dashed">
-                  <div className="p-3 rounded-full bg-primary/10 mb-4">
-                    <ShoppingBag className="h-8 w-8 text-primary opacity-60" />
-                  </div>
-                  <h3 className="text-lg font-medium text-foreground mb-1">No budget products found</h3>
-                  <p className="text-sm text-muted-foreground max-w-[250px]">
-                    No products found under ${budgetLimit}. Try increasing your budget limit.
-                  </p>
-                </div>
-              )}
-            </section>
-          )}
-
           {/* Category Filter Buttons - 1x1 Grid Style */}
           <div className="mb-4">
             <div className="grid grid-cols-3 md:grid-cols-5 gap-2">
@@ -517,6 +456,67 @@ export default function ShoppingPage() {
               />
             )}
           </div>
+
+          {/* Budget Products Section - visible when budget filter is active */}
+          {budgetFilterActive && (
+            <section className="mb-6 mt-8">
+              <h2 className="text-lg font-bold mb-3">Products Under ${budgetLimit}</h2>
+              {budgetProductsError ? (
+                <LoadingFallback
+                  type="error"
+                  title="Unable to load budget products"
+                  description="Please check your connection and try again."
+                  onRetry={() => refetchBudgetProducts()}
+                />
+              ) : budgetProductsLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="h-28 bg-muted animate-pulse rounded-lg" />
+                  ))}
+                </div>
+              ) : budgetProducts.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {budgetProducts.map((product: any) => (
+                    <div
+                      key={product.id}
+                      className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer"
+                      onClick={() => navigate(`/business/${product.businessId}`)}
+                    >
+                      <div className="flex gap-3">
+                        {product.imageUrl && (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-sm truncate">{product.name}</h3>
+                          <p className="text-xs text-muted-foreground truncate">{product.business?.name}</p>
+                          <p className="font-bold text-green-600 mt-1">${parseFloat(product.price).toFixed(2)}</p>
+                          {product.category && (
+                            <Badge variant="outline" className="text-[10px] px-1 py-0 mt-1">{product.category}</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 flex flex-col items-center justify-center text-center bg-muted/30 rounded-xl border border-dashed">
+                  <div className="p-3 rounded-full bg-primary/10 mb-4">
+                    <ShoppingBag className="h-8 w-8 text-primary opacity-60" />
+                  </div>
+                  <h3 className="text-lg font-medium text-foreground mb-1">No budget products found</h3>
+                  <p className="text-sm text-muted-foreground max-w-[250px]">
+                    No products found under ${budgetLimit}. Try increasing your budget limit.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Favorites Section - Visible only to logged-in users */}
           {user && (
