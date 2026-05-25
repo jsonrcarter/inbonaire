@@ -4558,12 +4558,31 @@ The image must be print-ready and commercially polished. Do not include any spel
   // PREMIUM STATUS ROUTES
   // =====================
 
-  // Check premium status for a business (dynamic based on active paid content)
+  // Check premium status for a business (dynamic based on active paid content or free Pro subscription)
   app.get("/api/businesses/:businessId/premium-status", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
-      const isPremium = await storage.checkBusinessPremiumStatus(businessId);
+
+      // Check paid-content premium (ads/deals)
+      let isPremium = await storage.checkBusinessPremiumStatus(businessId);
+
+      if (!isPremium) {
+        // Also grant premium for active subscription (paid or free Pro tier)
+        const biz = await storage.getBusiness(businessId);
+        if (biz) {
+          const proTier = (biz as any).subscriptionType === 'INBONAIRE_TEAMS';
+          const anyQualifyingTier = proTier ||
+            (biz as any).subscriptionType === 'BUSINESS_ACCOUNT' ||
+            (biz as any).subscriptionType === 'HAPPY_HOUR_CLUB';
+          const paidActive = (biz as any).subscriptionStatus === 'active' && anyQualifyingTier;
+          const freeUntil = (biz as any).freeSubscriptionUntil;
+          const freeActive = Boolean((biz as any).isFreeSubscription) && proTier &&
+            (!freeUntil || new Date() < new Date(freeUntil));
+          isPremium = paidActive || freeActive;
+        }
+      }
+
       res.json({ businessId, isPremium });
     } catch (error) {
       logRouteError('Error checking premium status', error, req);
