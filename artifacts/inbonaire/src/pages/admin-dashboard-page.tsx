@@ -59,7 +59,7 @@ import {
   Key
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -642,6 +642,16 @@ function UserManagementTab() {
                           <Button
                             variant="outline"
                             size="sm"
+                            asChild
+                            title="Visit Profile"
+                          >
+                            <Link href={`/profile/${user.id}`}>
+                              <ExternalLink className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => {
                               setSelectedUser(user);
                               setUserDetailsDialogOpen(true);
@@ -1065,6 +1075,16 @@ function BusinessManagementTab() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            title="View Public Page"
+                          >
+                            <Link href={`/business/${business.id}`}>
+                              <ExternalLink className="h-4 w-4" />
+                            </Link>
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
