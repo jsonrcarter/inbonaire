@@ -42,8 +42,8 @@ export default function ShoppingPage() {
     canonicalUrl: 'https://inbonaire.com/shopping',
   });
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");
-  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_shop_budget") === "true");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const budgetWasActiveOnMount = useRef(false);
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_shop_budget_limit");
@@ -51,9 +51,7 @@ export default function ShoppingPage() {
     return Math.max(10, Number.isFinite(parsed) ? parsed : 25);
   });
 
-  useEffect(() => {
-    localStorage.setItem("inbonaire_shop_budget", budgetFilterActive.toString());
-  }, [budgetFilterActive]);
+  useEffect(() => { localStorage.removeItem("inbonaire_shop_budget"); }, []);
 
   useEffect(() => {
     localStorage.setItem("inbonaire_shop_budget_limit", budgetLimit.toString());

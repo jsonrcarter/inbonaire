@@ -159,8 +159,8 @@ export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_services_budget") === "true");
-  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_services_budget") === "true");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const budgetWasActiveOnMount = useRef(false);
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_services_budget_limit");
@@ -190,9 +190,7 @@ export default function ServicesPage() {
     servicesSubTab: activeSubTab,
   });
 
-  useEffect(() => {
-    localStorage.setItem("inbonaire_services_budget", budgetFilterActive.toString());
-  }, [budgetFilterActive]);
+  useEffect(() => { localStorage.removeItem("inbonaire_services_budget"); }, []);
 
   useEffect(() => {
     localStorage.setItem("inbonaire_services_budget_limit", budgetLimit.toString());

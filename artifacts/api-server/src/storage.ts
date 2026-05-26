@@ -7125,20 +7125,25 @@ export class DatabaseStorage {
   }
 
   async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
+    // Try menu items first (restaurants / shops)
     const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
-
-    if (items.length === 0) {
-      return null;
+    if (items.length > 0) {
+      const prices = items.map(item => parseFloat(item.price.toString())).filter(p => !isNaN(p) && p > 0);
+      if (prices.length > 0) {
+        return { min: Math.round(Math.min(...prices)), max: Math.round(Math.max(...prices)) };
+      }
     }
 
-    const prices = items.map(item => parseFloat(item.price.toString()));
-    const minPrice = Math.min(...prices);
-    const maxPrice = Math.max(...prices);
+    // Fall back to service items (service businesses list individual services with prices)
+    const svcs = await db.select().from(businessServices).where(eq(businessServices.businessId, businessId));
+    const svcPrices = svcs
+      .map(s => s.price != null ? parseFloat(s.price.toString()) : NaN)
+      .filter(p => !isNaN(p) && p > 0);
+    if (svcPrices.length > 0) {
+      return { min: Math.round(Math.min(...svcPrices)), max: Math.round(Math.max(...svcPrices)) };
+    }
 
-    return {
-      min: Math.round(minPrice),
-      max: Math.round(maxPrice)
-    };
+    return null;
   }
 
   async incrementMenuItemOrderCount(menuItemId: number, quantity: number): Promise<void> {

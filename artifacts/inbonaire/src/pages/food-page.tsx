@@ -64,8 +64,8 @@ export default function FoodPage() {
   const [veganFilterActive, setVeganFilterActive] = useState(() => localStorage.getItem("inbonaire_food_vegan") === "true");
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(() => localStorage.getItem("inbonaire_food_gluten_free") === "true");
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(() => localStorage.getItem("inbonaire_food_healthy") === "true");
-  const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_food_budget") === "true");
-  const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_food_budget") === "true");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const budgetWasActiveOnMount = useRef(false);
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
 
   useEffect(() => {
@@ -88,9 +88,7 @@ export default function FoodPage() {
     localStorage.setItem("inbonaire_food_healthy", healthyChoiceFilterActive.toString());
   }, [healthyChoiceFilterActive]);
 
-  useEffect(() => {
-    localStorage.setItem("inbonaire_food_budget", budgetFilterActive.toString());
-  }, [budgetFilterActive]);
+  useEffect(() => { localStorage.removeItem("inbonaire_food_budget"); }, []);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_food_budget_limit");
     const parsed = saved ? parseFloat(saved) : NaN;
