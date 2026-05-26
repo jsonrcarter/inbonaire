@@ -147,23 +147,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme, schedule]);
 
-  // Set up interval to check time-based theme every minute when in automatic mode
+  // Set up interval to check time-based theme every minute when in automatic mode.
+  // The interval is aligned to the next clock-minute boundary so that transitions
+  // happen precisely when the scheduled hour ticks over (e.g. 17:00:00 exactly)
+  // rather than drifting by however many seconds have elapsed since page load.
   useEffect(() => {
     if (theme !== 'automatic') return;
-    
+
     const checkAndUpdateTheme = () => {
       const resolvedTheme = getTimeBasedTheme(schedule);
       setActualTheme(resolvedTheme);
       applyThemeToDOM(resolvedTheme);
     };
-    
-    // Check immediately
+
+    // Apply immediately so the current window is correct on load / schedule change
     checkAndUpdateTheme();
-    
-    // Then check every minute
-    const interval = setInterval(checkAndUpdateTheme, 60000);
-    
-    return () => clearInterval(interval);
+
+    // Calculate ms until the start of the next clock minute (+50 ms buffer)
+    const now = new Date();
+    const msToNextMinute =
+      (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50;
+
+    // Fire once at the minute boundary, then start the regular 60-second interval
+    let interval: NodeJS.Timeout;
+    const alignmentTimeout = setTimeout(() => {
+      checkAndUpdateTheme();
+      interval = setInterval(checkAndUpdateTheme, 60000);
+    }, msToNextMinute);
+
+    return () => {
+      clearTimeout(alignmentTimeout);
+      clearInterval(interval);
+    };
   }, [theme, schedule]);
 
   const setTheme = (newTheme: ThemeMode) => {

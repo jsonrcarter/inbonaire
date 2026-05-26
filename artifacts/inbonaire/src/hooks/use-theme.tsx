@@ -130,10 +130,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         }));
       } catch (error: any) {
         devWarn('Failed to get location or sun times:', error);
-        if (error.code === 1) {
-          setLocationError('Location permission denied. Using system theme instead.');
-        } else {
-          setLocationError('Could not determine sunset time. Using system theme instead.');
+        const msg = error.code === 1
+          ? 'Location permission denied. Using last known sun times or system theme.'
+          : 'Could not determine sunset time. Using last known sun times or system theme.';
+        setLocationError(msg);
+
+        // Graceful fallback: use expired cached sun times rather than falling all
+        // the way back to the system color-scheme preference.  This preserves a
+        // reasonable sunrise/sunset schedule even if the API is unreachable.
+        try {
+          const stored = localStorage.getItem('sunTimes');
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            setSunTimes({
+              sunrise: new Date(parsed.sunrise),
+              sunset: new Date(parsed.sunset),
+              fetchedAt: parsed.fetchedAt
+            });
+          }
+        } catch {
+          // no cached data — will fall back to system preference via existing logic
         }
       } finally {
         setIsLoadingSunTimes(false);
