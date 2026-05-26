@@ -99,6 +99,7 @@ import {
   UserCheck,
   UserX,
   CalendarCheck,
+  Target,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -2896,8 +2897,17 @@ export default function ProfilePage() {
                               data-testid={`challenge-item-${idx}`}
                               onClick={() => openChallengeDetails(challenge)}
                             >
-                              <div className="flex items-start justify-between gap-2 mb-2">
-                                <p className="font-medium text-sm leading-tight">{challenge.title}</p>
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {challenge.type === 'PHOTO_CONTEST' ? <Camera className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   challenge.type === 'CHECK_IN' ? <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   challenge.type === 'PURCHASE_GOAL' ? <Target className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   challenge.type === 'TRIVIA' ? <Star className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   challenge.type === 'SOCIAL_SHARE' ? <Share2 className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   challenge.type === 'SCAVENGER_HUNT' ? <Gift className="h-3 w-3 shrink-0 text-muted-foreground" /> :
+                                   <Trophy className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                                  <p className="font-medium text-sm leading-tight truncate">{challenge.title}</p>
+                                </div>
                                 <Badge
                                   variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
                                   className={`shrink-0 text-[10px] ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
@@ -2905,8 +2915,11 @@ export default function ProfilePage() {
                                   {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
                                 </Badge>
                               </div>
+                              {challenge.description && (
+                                <p className="text-[11px] text-muted-foreground line-clamp-1 mb-1">{challenge.description}</p>
+                              )}
                               {!isUpcoming && (
-                                <div className="mt-2 space-y-1">
+                                <div className="mt-1 space-y-1">
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="text-muted-foreground">{t('profile.progress', 'Progress')}</span>
                                     <span>{progress}%</span>
@@ -4786,7 +4799,18 @@ export default function ProfilePage() {
             return (
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-lg leading-tight">{selectedChallenge.title}</h3>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-muted-foreground shrink-0">
+                      {selectedChallenge.type === 'PHOTO_CONTEST' ? <Camera className="h-5 w-5" /> :
+                       selectedChallenge.type === 'CHECK_IN' ? <MapPin className="h-5 w-5" /> :
+                       selectedChallenge.type === 'PURCHASE_GOAL' ? <Target className="h-5 w-5" /> :
+                       selectedChallenge.type === 'TRIVIA' ? <Star className="h-5 w-5" /> :
+                       selectedChallenge.type === 'SOCIAL_SHARE' ? <Share2 className="h-5 w-5" /> :
+                       selectedChallenge.type === 'SCAVENGER_HUNT' ? <Gift className="h-5 w-5" /> :
+                       <Trophy className="h-5 w-5 text-yellow-500" />}
+                    </span>
+                    <h3 className="font-semibold text-lg leading-tight">{selectedChallenge.title}</h3>
+                  </div>
                   <Badge
                     variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
                     className={`shrink-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
@@ -4820,6 +4844,13 @@ export default function ProfilePage() {
                   <p className="text-sm text-muted-foreground">
                     {selectedChallenge.description}
                   </p>
+                )}
+
+                {selectedChallenge.rules && (
+                  <div className="p-3 bg-muted/40 rounded-lg border text-xs space-y-1">
+                    <p className="font-semibold text-foreground text-sm">Rules</p>
+                    <p className="text-muted-foreground whitespace-pre-line">{selectedChallenge.rules}</p>
+                  </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 text-sm">

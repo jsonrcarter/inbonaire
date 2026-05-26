@@ -2474,6 +2474,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .map(async (p) => {
               const c = await storage.getChallenge(p.challengeId);
               if (!c) return null;
+
+              // Compute progress %
+              const progressRecords = await storage.getUserChallengeProgress(p.challengeId, userId);
+              const stepsRows = await db.select({ id: challengeSteps.id })
+                .from(challengeSteps)
+                .where(eq(challengeSteps.challengeId, p.challengeId));
+              const totalSteps = stepsRows.length;
+              const completedCount = progressRecords.length;
+              const progressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0;
+
               return {
                 id: c.id,
                 title: c.title,
@@ -2481,9 +2491,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 imageUrl: c.imageUrl ?? null,
                 challengeStatus: c.status,
                 participationStatus: p.status,
+                startDate: c.startDate,
                 endDate: c.endDate,
                 prizeDescription: c.prizeDescription ?? null,
                 currentParticipants: c.currentParticipants ?? 0,
+                progress: progressPercent,
+                completedSteps: completedCount,
+                totalSteps,
                 joinedAt: p.createdAt,
               };
             })
@@ -14646,6 +14660,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             participationId: p.id,
             title: challenge.title,
             description: challenge.description,
+            rules: (challenge as any).rules ?? null,
             imageUrl: challenge.imageUrl ?? null,
             type: challenge.type,
             challengeStatus: challenge.status,
@@ -21732,14 +21747,33 @@ The image must be print-ready and commercially polished. Do not include any spel
         for (const join of friendChallengeJoins) {
           if (join.shareChallenges === false) continue;
           const friend = friends.find((f: any) => (f.friendId || f.id) === join.userId);
+
+          // Compute progress % for this friend's participation
+          const [completedCnt, totalCnt] = await Promise.all([
+            db.select({ cnt: sql<number>`count(*)` })
+              .from(userChallengeProgress)
+              .where(and(
+                eq(userChallengeProgress.challengeId, join.challengeId),
+                eq(userChallengeProgress.userId, join.userId)
+              )).then(r => Number(r[0]?.cnt ?? 0)),
+            db.select({ cnt: sql<number>`count(*)` })
+              .from(challengeSteps)
+              .where(eq(challengeSteps.challengeId, join.challengeId))
+              .then(r => Number(r[0]?.cnt ?? 0)),
+          ]);
+          const progressPct = totalCnt > 0 ? Math.round((completedCnt / totalCnt) * 100) : 0;
+
+          const description = join.status === 'COMPLETED' ? 'completed a challenge' : 'joined a challenge';
+          const progressSuffix = join.status !== 'COMPLETED' && progressPct > 0 ? ` — ${progressPct}% complete` : '';
+
           activities.push({
             id: `challenge-${join.id}`,
             type: 'challenge',
             userId: join.userId,
             userName: friend?.fullName || friend?.username || 'Friend',
             userAvatar: friend?.profilePicture || null,
-            description: join.status === 'COMPLETED' ? 'completed a challenge' : 'joined a challenge',
-            detail: join.challengeTitle,
+            description,
+            detail: `${join.challengeTitle}${progressSuffix}`,
             timestamp: join.createdAt,
           });
         }

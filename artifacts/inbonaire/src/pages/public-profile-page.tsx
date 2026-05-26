@@ -8,6 +8,7 @@ import { ProfileView, ProfileViewSkeleton } from "@/components/profile-view";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
@@ -471,6 +472,15 @@ export default function PublicProfilePage() {
                         </div>
                         <div className="p-2 flex flex-col gap-1 flex-1">
                           <p className="font-semibold text-xs leading-tight line-clamp-2">{c.title}</p>
+                          {!isUpcoming && typeof c.progress === 'number' && (
+                            <div className="mt-0.5 space-y-0.5">
+                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                <span>Progress</span>
+                                <span>{c.progress}%</span>
+                              </div>
+                              <Progress value={c.progress} className="h-1" />
+                            </div>
+                          )}
                           {c.prizeDescription && (
                             <p className="text-[11px] text-muted-foreground flex items-center gap-1">
                               <Trophy className="h-2.5 w-2.5 text-yellow-500" />
