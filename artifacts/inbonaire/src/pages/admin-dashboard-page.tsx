@@ -56,7 +56,9 @@ import {
   Trash2,
   Tag,
   Wine,
-  Key
+  Key,
+  History,
+  Filter,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare } from "lucide-react";
@@ -377,6 +379,12 @@ export default function AdminDashboardPage() {
                 </TabsTrigger>
               )}
               {user?.role === 'SUPERADMIN' && (
+                <TabsTrigger value="business-edit-history" className="flex items-center gap-1 text-xs sm:text-sm">
+                  <History className="h-4 w-4" />
+                  <span className="hidden sm:inline">Edit History</span>
+                </TabsTrigger>
+              )}
+              {user?.role === 'SUPERADMIN' && (
                 <TabsTrigger value="profile" className="flex items-center gap-1 text-xs sm:text-sm">
                   <Users className="h-4 w-4" />
                   <span className="hidden sm:inline">My Profile</span>
@@ -436,6 +444,11 @@ export default function AdminDashboardPage() {
           {user?.role === 'SUPERADMIN' && (
             <TabsContent value="platform-settings">
               <PlatformPricingSettings />
+            </TabsContent>
+          )}
+          {user?.role === 'SUPERADMIN' && (
+            <TabsContent value="business-edit-history">
+              <BusinessEditHistoryTab />
             </TabsContent>
           )}
           {user?.role === 'SUPERADMIN' && (
@@ -5510,6 +5523,164 @@ function ActiveDeliveriesBoard() {
             </Card>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+function BusinessEditHistoryTab() {
+  const [businessIdFilter, setBusinessIdFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [applied, setApplied] = useState<{ businessId: string; from: string; to: string }>({
+    businessId: "",
+    from: "",
+    to: "",
+  });
+
+  const params = new URLSearchParams();
+  if (applied.businessId) params.set("businessId", applied.businessId);
+  if (applied.from) params.set("from", applied.from);
+  if (applied.to) params.set("to", applied.to);
+  params.set("limit", "100");
+
+  const { data, isLoading, refetch } = useQuery<{ logs: any[]; total: number }>({
+    queryKey: [`/api/admin/audit-logs/business-edits?${params.toString()}`],
+    staleTime: 30000,
+  });
+
+  const logs = data?.logs ?? [];
+
+  function applyFilters() {
+    setApplied({ businessId: businessIdFilter, from: fromDate, to: toDate });
+  }
+
+  function clearFilters() {
+    setBusinessIdFilter("");
+    setFromDate("");
+    setToDate("");
+    setApplied({ businessId: "", from: "", to: "" });
+  }
+
+  function actionLabel(action: string) {
+    const map: Record<string, string> = {
+      SUPERADMIN_BUSINESS_EDIT: "Profile Edit",
+      SUPERADMIN_BUSINESS_ORDER_SETTINGS_EDIT: "Order Settings Edit",
+      SUPERADMIN_MENU_ITEM_EDIT: "Menu Item Edit",
+      SUPERADMIN_MENU_ITEM_DELETE: "Menu Item Delete",
+    };
+    return map[action] ?? action;
+  }
+
+  function detailsSummary(details: any): string {
+    if (!details) return "—";
+    if (details.menuItemName) return `"${details.menuItemName}"`;
+    const fields = details.changedFields;
+    if (Array.isArray(fields) && fields.length > 0) {
+      return fields.slice(0, 4).join(", ") + (fields.length > 4 ? ` +${fields.length - 4} more` : "");
+    }
+    return "—";
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">Business Edit Audit Log</h2>
+          <p className="text-sm text-muted-foreground">All superadmin edits to business data are recorded here.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          <RefreshCw className="h-4 w-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      <Card>
+        <CardContent className="pt-4">
+          <div className="flex flex-wrap gap-3 items-end">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground">Business ID</label>
+              <Input
+                placeholder="e.g. 42"
+                value={businessIdFilter}
+                onChange={e => setBusinessIdFilter(e.target.value)}
+                className="w-28"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground">From date</label>
+              <Input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} className="w-36" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground">To date</label>
+              <Input type="date" value={toDate} onChange={e => setToDate(e.target.value)} className="w-36" />
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={applyFilters}>
+                <Filter className="h-4 w-4 mr-1" />
+                Filter
+              </Button>
+              {(applied.businessId || applied.from || applied.to) && (
+                <Button size="sm" variant="ghost" onClick={clearFilters}>Clear</Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2, 3].map(i => <div key={i} className="h-12 bg-muted animate-pulse rounded" />)}
+        </div>
+      ) : logs.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-muted-foreground">
+            No superadmin business edits found for the selected filters.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <ScrollArea className="max-h-[600px]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>When</TableHead>
+                  <TableHead>Admin</TableHead>
+                  <TableHead>Business</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Changed Fields</TableHead>
+                  <TableHead>IP</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {logs.map(log => (
+                  <TableRow key={log.id}>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {log.timestamp ? format(new Date(log.timestamp), "MMM d, yyyy HH:mm") : "—"}
+                    </TableCell>
+                    <TableCell className="text-xs font-medium">
+                      {log.adminUsername ?? `#${log.userId}`}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {(log.details as any)?.businessName
+                        ? <><span className="font-medium">{(log.details as any).businessName}</span><span className="text-muted-foreground ml-1">#{log.targetResourceId}</span></>
+                        : `#${log.targetResourceId}`}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs font-mono whitespace-nowrap">
+                        {actionLabel(log.action)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                      {detailsSummary(log.details)}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{log.ipAddress ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        </Card>
       )}
     </div>
   );

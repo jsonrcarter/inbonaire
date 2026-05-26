@@ -168,6 +168,7 @@ async function getAdPricing() {
   return { specialOfferDaily, specialOfferFlat30, promotionalBannerDaily, promotionalBanner15, promotionalBanner30, tourListing, rentalAccess, eventPosting };
 }
 import { syncManager } from '../sync-manager';
+import { logSuperadminBusinessEdit } from '../lib/audit';
 import { randomUUID, createHash } from 'crypto';
 import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount, verifyCxpayWebhookSignature } from '../cxpayClient';
 import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from '../sentooClient';
@@ -2780,6 +2781,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const menuItem = await storage.updateMenuItem(menuItemId, updateData);
 
+      if (['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const bizForAudit = await storage.getBusiness(menuItem.businessId);
+        if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
+          logSuperadminBusinessEdit(req, menuItem.businessId, bizForAudit.name, 'SUPERADMIN_MENU_ITEM_EDIT', {
+            menuItemId,
+            menuItemName: menuItem.name,
+            changedFields: Object.keys(updateData),
+          }).catch(() => {});
+        }
+      }
+
       // Update dietary tags if provided
       if (dietaryTags && Array.isArray(dietaryTags)) {
         // Remove existing tags
@@ -2849,7 +2861,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Delete menu item
       await storage.deleteMenuItem(menuItemId);
-      
+
+      if (['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const bizForAudit = await storage.getBusiness(businessId);
+        if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
+          logSuperadminBusinessEdit(req, businessId, bizForAudit.name, 'SUPERADMIN_MENU_ITEM_DELETE', {
+            menuItemId,
+            menuItemName: menuItemForSync.name,
+          }).catch(() => {});
+        }
+      }
+
       // Sync deletion via WebSocket
       if (businessId) {
         syncManager.syncMenuUpdated(businessId, { action: 'deleted', menuItemId });
@@ -3887,6 +3909,14 @@ app.post("/api/business/setup", async (req, res) => {
 
       const updatedBusiness = await storage.updateBusiness(id, updateData);
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, id, business.name, 'SUPERADMIN_BUSINESS_EDIT', {
+          changedFields: Object.keys(updateData),
+          before: Object.fromEntries(Object.keys(updateData).map(k => [k, (business as any)[k]])),
+          after: updateData,
+        }).catch(() => {});
+      }
+
       // Sync business_categories when category is updated via the category editor
       // categoryValue is the specific enum-valid category (e.g. SPA_WELLNESS, CLOTHING)
       // mainCategory may be a meta-category for services (e.g. WELLNESS, SPECIALISTS)
@@ -4796,6 +4826,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (estimatedDeliveryTime !== undefined) updateData.estimatedDeliveryTime = parseInt(estimatedDeliveryTime);
 
       const updatedBusiness = await storage.updateBusiness(businessId, updateData);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_ORDER_SETTINGS_EDIT', {
+          changedFields: Object.keys(updateData),
+          after: updateData,
+        }).catch(() => {});
+      }
 
       res.json({
         pickupEnabled: updatedBusiness.pickupEnabled ?? true,
@@ -31852,6 +31889,66 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error cleaning mock data', error, req);
       res.status(500).json({ message: 'Failed to clean mock data' });
+    }
+  });
+
+  // =====================================================
+  // ADMIN: BUSINESS EDIT AUDIT LOG
+  // =====================================================
+
+  app.get('/api/admin/audit-logs/business-edits', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId, from, to, limit: limitParam, offset: offsetParam } = req.query;
+      const limitVal = Math.min(parseInt(limitParam as string) || 50, 200);
+      const offsetVal = parseInt(offsetParam as string) || 0;
+
+      const conditions: any[] = [
+        eq(securityAuditLogs.targetResourceType, 'business'),
+        sql`${securityAuditLogs.action} LIKE 'SUPERADMIN_%'`,
+      ];
+
+      if (businessId) {
+        conditions.push(eq(securityAuditLogs.targetResourceId, parseInt(businessId as string)));
+      }
+      if (from) {
+        conditions.push(gte(securityAuditLogs.timestamp as any, new Date(from as string)));
+      }
+      if (to) {
+        const toDate = new Date(to as string);
+        toDate.setHours(23, 59, 59, 999);
+        conditions.push(sql`${securityAuditLogs.timestamp} <= ${toDate}`);
+      }
+
+      const rows = await db
+        .select({
+          id: securityAuditLogs.id,
+          userId: securityAuditLogs.userId,
+          action: securityAuditLogs.action,
+          ipAddress: securityAuditLogs.ipAddress,
+          details: securityAuditLogs.details,
+          timestamp: securityAuditLogs.timestamp,
+          targetResourceType: securityAuditLogs.targetResourceType,
+          targetResourceId: securityAuditLogs.targetResourceId,
+        })
+        .from(securityAuditLogs)
+        .where(and(...conditions))
+        .orderBy(desc(securityAuditLogs.timestamp as any))
+        .limit(limitVal)
+        .offset(offsetVal);
+
+      const enriched = await Promise.all(rows.map(async row => {
+        const admin = row.userId ? await storage.getUser(row.userId) : null;
+        return {
+          ...row,
+          adminUsername: admin?.username ?? null,
+          adminFullName: admin?.fullName ?? null,
+        };
+      }));
+
+      res.json({ logs: enriched, total: enriched.length, limit: limitVal, offset: offsetVal });
+    } catch (error) {
+      logRouteError('Error fetching business edit audit logs', error, req);
+      res.status(500).json({ error: 'Failed to fetch audit logs' });
     }
   });
 

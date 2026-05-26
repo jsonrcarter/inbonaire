@@ -1965,11 +1965,13 @@ export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
 export const securityAuditLogs = pgTable("security_audit_logs", {
   id: serial("id").primaryKey(),
   userId: integer("user_id"),
-  action: text("action").notNull(), // LOGIN, LOGOUT, PROFILE_UPDATE, PASSWORD_CHANGE, etc.
+  action: text("action").notNull(), // LOGIN, LOGOUT, PROFILE_UPDATE, PASSWORD_CHANGE, SUPERADMIN_BUSINESS_EDIT, etc.
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   details: json("details"),
   timestamp: timestamp("timestamp").defaultNow(),
+  targetResourceType: text("target_resource_type"), // 'business', 'user', etc.
+  targetResourceId: integer("target_resource_id"),   // e.g. businessId
 });
 
 export const insertSecurityAuditLogSchema = createInsertSchema(securityAuditLogs).omit({
