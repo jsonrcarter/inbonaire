@@ -94,7 +94,7 @@ export default function FoodPage() {
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_food_budget_limit");
     const parsed = saved ? parseFloat(saved) : NaN;
-    return Number.isFinite(parsed) ? Math.max(10, parsed) : 14.00;
+    return Number.isFinite(parsed) ? Math.max(1, parsed) : 20.00;
   });
 
   useEffect(() => {
@@ -163,9 +163,9 @@ export default function FoodPage() {
 
   // Fetch budget menu items (only when budget filter is active)
   const { data: budgetMenuItems = [], isLoading: budgetItemsLoading, isError: budgetItemsError, refetch: refetchBudgetItems } = useQuery({
-    queryKey: ["/api/budget-menu-items", { minPrice: 10, maxPrice: budgetLimit }],
+    queryKey: ["/api/budget-menu-items", { minPrice: 0, maxPrice: budgetLimit }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-menu-items?minPrice=10&maxPrice=${budgetLimit}`);
+      const res = await fetch(`/api/budget-menu-items?minPrice=0&maxPrice=${budgetLimit}`);
       if (!res.ok) throw new Error("Failed to fetch budget menu items");
       return res.json();
     },

@@ -19175,6 +19175,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         RENTAL: ['RENTAL'],
       };
 
+      // Category IDs that belong to each tab — used to match services whose mainCategory is null
+      const categoryIdsForType: Record<string, string[]> = {
+        WELLNESS: ['SPA_WELLNESS', 'BEAUTY', 'MASSAGE', 'TAILORING', 'FITNESS', 'YOGA', 'DIVE_SHOPS', 'CHILDCARE', 'PETCARE', 'OTHER_SERVICES'],
+        SPECIALISTS: ['TECHNICIAN', 'TECHNICIANS', 'BUILDERS', 'EDUCATION', 'LAW_FINANCE', 'MEDIA', 'OTHER'],
+        RENTAL: ['CAR_RENTAL', 'MOTORBIKE_RENTAL', 'OTHER_VEHICLE', 'LONG_TERM', 'SHORT_TERM', 'COMMERCIAL', 'HEAVY_EQUIPMENT', 'PARTY_RENTAL', 'OTHER_EQUIPMENT'],
+      };
+
       // Wellness sub-tab subType maps to specific subcategories
       const BEAUTY_IDS = ['SPA_WELLNESS', 'BEAUTY', 'MASSAGE', 'TAILORING'];
       const FITNESS_IDS = ['FITNESS', 'YOGA', 'DIVE_SHOPS'];
@@ -19193,7 +19200,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           // Filter by main category (tab scope) if provided
           if (serviceType && mainCategoriesForType[serviceType]) {
             const validMains = mainCategoriesForType[serviceType];
-            if (!validMains.includes((service.mainCategory || '').toUpperCase())) return false;
+            const svcMain = (service.mainCategory || '').toUpperCase();
+            const matchesMain = validMains.includes(svcMain);
+            // When mainCategory is null/unrecognised, fall back to checking the categories array
+            if (!matchesMain) {
+              const validCategoryIds = categoryIdsForType[serviceType] || [];
+              const svcCategories: string[] = ((service as any).categories || []).map((c: string) => c.toUpperCase());
+              const matchesCategory = svcCategories.some((c) => validCategoryIds.includes(c));
+              if (!matchesCategory) return false;
+            }
           }
 
           // Filter by sub-tab (sub-category group) if provided
@@ -19213,21 +19228,17 @@ The image must be print-ready and commercially polished. Do not include any spel
             if (enumRange) { min = enumRange.min; max = enumRange.max; }
           }
 
-          // Require parseable price data — exclude services with no pricing info.
-          // Exclude services whose effective minimum price falls below the floor (sub-$10 services).
+          // Filter by price limit if price data is available; include services with no pricing info.
           if (min !== null && !isNaN(min) && max !== null && !isNaN(max)) {
-            if (priceFloor > 0 && min < priceFloor) return false;
             return max <= priceLimit;
           }
           if (min !== null && !isNaN(min)) {
-            if (priceFloor > 0 && min < priceFloor) return false;
             return min <= priceLimit;
           }
           if (max !== null && !isNaN(max)) {
-            if (priceFloor > 0 && max < priceFloor) return false;
             return max <= priceLimit;
           }
-          return false;
+          return true; // No price data — include rather than exclude
         })
         .map((service) => {
           // Resolve numeric range for response (so the frontend card display works)

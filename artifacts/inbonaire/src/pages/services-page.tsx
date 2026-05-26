@@ -282,10 +282,10 @@ export default function ServicesPage() {
   // Fetch budget services from API (enabled only when budget filter is active)
   // Include activeTab and activeSubTab in the query key so results are scoped to the current category view
   const { data: budgetServices = [] } = useQuery<any[]>({
-    queryKey: ["/api/budget-services", { minPrice: 10, maxPrice: budgetLimit, activeTab, activeSubTab }],
+    queryKey: ["/api/budget-services", { minPrice: 0, maxPrice: budgetLimit, activeTab, activeSubTab }],
     queryFn: async () => {
       const params = new URLSearchParams({
-        minPrice: "10",
+        minPrice: "0",
         maxPrice: String(budgetLimit),
         serviceType: activeTab,
         subType: activeSubTab,
@@ -498,22 +498,18 @@ export default function ServicesPage() {
         }
         return { min, max };
       };
-      const BUDGET_FLOOR = 10;
       const exceedsBudget = (svc: any): boolean => {
         const { min, max } = getServicePriceBounds(svc);
         if (min !== null && max !== null) {
-          if (min < BUDGET_FLOOR) return true; // effective min below floor
           return max > budgetLimit;
         }
         if (min !== null) {
-          if (min < BUDGET_FLOOR) return true;
           return min > budgetLimit;
         }
         if (max !== null) {
-          if (max < BUDGET_FLOOR) return true; // no explicit min — use max as floor proxy
           return max > budgetLimit;
         }
-        return true; // No price data — exclude when budget filter active
+        return false; // No price data — include when budget filter active
       };
 
       // Tab-specific filtering
