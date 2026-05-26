@@ -170,8 +170,18 @@ export const useCartStore = create<CartStore>()(
       
       shouldShowFloatingCart: () => {
         const state = get();
-        // Show floating cart only if on a business page OR if there's an active pool payment
-        return state.items.length > 0 && (state.currentBusinessId !== null || state.hasActivePoolPayment);
+        // Show floating cart when items exist and there is any business context:
+        // - navigating from a business page (currentBusinessId set), OR
+        // - items were added from a non-business page (any cart item has a valid businessId), OR
+        // - an active pool/group payment is open
+        const hasItemBusinessContext = state.items.some(
+          item => item.businessId != null && item.businessId !== 0
+        );
+        return state.items.length > 0 && (
+          state.currentBusinessId !== null ||
+          hasItemBusinessContext ||
+          state.hasActivePoolPayment
+        );
       },
       
       needsBusinessSwitchWarning: (newBusinessId: number) => {

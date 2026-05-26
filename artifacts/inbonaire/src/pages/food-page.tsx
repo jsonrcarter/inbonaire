@@ -379,8 +379,9 @@ export default function FoodPage() {
       }
     }
 
-    // Budget filter: only show restaurants that have at least one menu item within the budget
-    if (budgetFilterActive && !budgetItemsLoading && budgetMenuItems.length > 0) {
+    // Budget filter: only show restaurants that have at least one menu item within the budget.
+    // When query is resolved (not loading), apply strictly — zero matches → zero restaurants shown.
+    if (budgetFilterActive && !budgetItemsLoading) {
       const budgetRestaurantIds = new Set(
         budgetMenuItems.map((item: any) => item.businessId).filter(Boolean)
       );
