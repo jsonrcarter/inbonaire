@@ -8094,7 +8094,27 @@ The image must be print-ready and commercially polished. Do not include any spel
 
     try {
       const items = await storage.getWishlistsByUser(req.user!.id);
-      res.json(items);
+
+      // Enrich with business name and logo via a single batch lookup
+      const businessIds = [...new Set(
+        items.filter((i: any) => i.businessId != null).map((i: any) => i.businessId as number)
+      )];
+      let businessMap: Record<number, { name: string; logoUrl: string | null }> = {};
+      if (businessIds.length > 0) {
+        const bizRows = await db
+          .select({ id: businesses.id, name: businesses.name, logoUrl: businesses.logoUrl })
+          .from(businesses)
+          .where(inArray(businesses.id, businessIds));
+        bizRows.forEach((b) => { businessMap[b.id] = { name: b.name, logoUrl: b.logoUrl }; });
+      }
+
+      const enriched = items.map((item: any) => ({
+        ...item,
+        businessName: item.businessId ? (businessMap[item.businessId]?.name ?? null) : null,
+        businessLogoUrl: item.businessId ? (businessMap[item.businessId]?.logoUrl ?? null) : null,
+      }));
+
+      res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching wishlist', error, req);
       res.status(500).json({ message: "Failed to fetch wishlist" });

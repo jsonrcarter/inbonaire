@@ -3789,46 +3789,98 @@ export default function ProfilePage() {
                     <p className="text-sm">{t('profile.noWishlistItems', 'No wishlist items yet')}</p>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    {wishlistItems.map((item: any) => (
-                      <div 
-                        key={item.id} 
-                        className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
-                        data-testid={`wishlist-${item.id}`}
-                        onClick={() => openWishlistDetails(item)}
-                      >
-                        <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                          {item.itemImageUrl ? (
-                            <img
-                              src={item.itemImageUrl}
-                              alt={item.itemName}
-                              className="w-full h-full object-cover"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                          ) : (
-                            <ShoppingBag className="h-5 w-5 text-muted-foreground" />
-                          )}
+                  <div className="space-y-4">
+                    {(() => {
+                      // Group items by businessId, sorted by business name then item name
+                      const grouped = (wishlistItems as any[]).reduce(
+                        (acc: Record<string, { businessId: number | null; businessName: string; businessLogoUrl: string | null; items: any[] }>, item: any) => {
+                          const key = item.businessId != null ? String(item.businessId) : '__other__';
+                          if (!acc[key]) {
+                            acc[key] = {
+                              businessId: item.businessId ?? null,
+                              businessName: item.businessName || (item.businessId ? `Store #${item.businessId}` : t('profile.otherItems', 'Other')),
+                              businessLogoUrl: item.businessLogoUrl ?? null,
+                              items: [],
+                            };
+                          }
+                          acc[key].items.push(item);
+                          return acc;
+                        },
+                        {}
+                      );
+
+                      type WishlistGroup = { businessId: number | null; businessName: string; businessLogoUrl: string | null; items: any[] };
+                      const sortedGroups = (Object.values(grouped) as WishlistGroup[]).sort((a, b) =>
+                        a.businessName.localeCompare(b.businessName)
+                      );
+
+                      return sortedGroups.map((group) => (
+                        <div key={group.businessId ?? '__other__'} className="space-y-1">
+                          {/* Store header */}
+                          <div className="flex items-center gap-2 py-1 px-1">
+                            <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                              {group.businessLogoUrl ? (
+                                <img
+                                  src={group.businessLogoUrl}
+                                  alt={group.businessName}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
+                              ) : (
+                                <Store className="h-4 w-4 text-muted-foreground" />
+                              )}
+                            </div>
+                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide truncate">
+                              {group.businessName}
+                            </span>
+                            <Badge variant="secondary" className="ml-auto text-xs shrink-0">{group.items.length}</Badge>
+                          </div>
+
+                          {/* Items under this store */}
+                          <div className="space-y-1 pl-1">
+                            {group.items.map((item: any) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors"
+                                data-testid={`wishlist-${item.id}`}
+                                onClick={() => openWishlistDetails(item)}
+                              >
+                                <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                                  {item.itemImageUrl ? (
+                                    <img
+                                      src={item.itemImageUrl}
+                                      alt={item.itemName}
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    />
+                                  ) : (
+                                    <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-medium text-sm truncate">{item.itemName}</p>
+                                  <p className="text-xs text-muted-foreground">{item.itemType || ''}</p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {item.itemPrice != null && (
+                                    <p className="text-sm font-medium text-primary">${Number(item.itemPrice).toFixed(2)}</p>
+                                  )}
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={(e) => { e.stopPropagation(); removeWishlistMutation.mutate(item.id); }}
+                                    data-testid={`button-remove-wishlist-${item.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate">{item.itemName}</p>
-                          <p className="text-xs text-muted-foreground">{item.itemType || item.business?.name || ''}</p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {item.itemPrice != null && (
-                            <p className="text-sm font-medium text-primary">${Number(item.itemPrice).toFixed(2)}</p>
-                          )}
-                          <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            className="text-destructive hover:text-destructive"
-                            onClick={(e) => { e.stopPropagation(); removeWishlistMutation.mutate(item.id); }}
-                            data-testid={`button-remove-wishlist-${item.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
                 )}
               </CardContent>
