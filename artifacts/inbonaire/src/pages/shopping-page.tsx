@@ -8,7 +8,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   ChevronUp, ShoppingBag, Store, Tag,
-  Heart, DollarSign, Sparkles, X
+  Heart, DollarSign, Sparkles, X,
+  LayoutGrid, Shirt, Apple, Gift, Heart as HeartIcon, Laptop, Home
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 
 import { BusinessCard } from "@/components/business-card";
+import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 
 const BUDGET_PRESETS = [10, 15, 25, 50, 75];
 
@@ -42,6 +44,7 @@ export default function ShoppingPage() {
     canonicalUrl: 'https://inbonaire.com/shopping',
   });
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const budgetWasActiveOnMount = useRef(false);
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
@@ -150,9 +153,33 @@ export default function ShoppingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Filter shops — budget only (category filter removed)
+  // Category icons mapped for the pill UI
+  const categoryIcons: Record<string, any> = {
+    ALL: LayoutGrid,
+    CLOTHING: Shirt,
+    GROCERIES: Apple,
+    JEWELRY: Gift,
+    ART: HeartIcon,
+    SOUVENIRS: Gift,
+    ELECTRONICS: Laptop,
+    PRODUCTS: ShoppingBag,
+    OTHER: Home,
+  };
+
+  // Filter shops — category + budget
   const filteredShops = useMemo(() => {
     return shops.filter((shop: any) => {
+      // Category filter
+      if (selectedCategory !== "ALL") {
+        const shopCategories = (shop.categories || []).map((c: string) => c.toUpperCase());
+        const shopMain = (shop.mainCategory || '').toUpperCase();
+        const shopSub = (shop.subCategory || '').toUpperCase();
+        const target = selectedCategory.toUpperCase();
+        const matches = shopCategories.includes(target) || shopMain === target || shopSub === target;
+        if (!matches) return false;
+      }
+
+      // Budget filter
       if (budgetFilterActive) {
         const hasPriceData = shop.priceRangeMin != null || shop.priceRangeMax != null || shop.priceRange != null;
         if (!hasPriceData) return false;
@@ -161,7 +188,7 @@ export default function ShoppingPage() {
       }
       return true;
     });
-  }, [shops, budgetFilterActive, budgetLimit]);
+  }, [shops, selectedCategory, budgetFilterActive, budgetLimit]);
 
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -211,6 +238,68 @@ export default function ShoppingPage() {
               </div>
             </div>
           </Card>
+
+          {/* Shop Category Filters */}
+          <div className="mb-4 -mx-4 px-4">
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
+              {/* All Button */}
+              <button
+                onClick={() => setSelectedCategory("ALL")}
+                className={cn(
+                  "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px] min-w-[72px]",
+                  selectedCategory === "ALL"
+                    ? "bg-primary border-primary text-white shadow-lg"
+                    : "bg-card border-primary/60 text-foreground hover:border-primary/80"
+                )}
+                data-testid="button-category-all"
+              >
+                <LayoutGrid className={cn(
+                  "h-5 w-5 mb-0.5",
+                  selectedCategory === "ALL" ? "text-white" : "text-primary"
+                )} />
+                <span className={cn(
+                  "text-xs font-medium text-center leading-tight",
+                  selectedCategory === "ALL" ? "text-white" : "text-foreground"
+                )}>
+                  {t('common.all')}
+                </span>
+              </button>
+
+              {/* Category Buttons */}
+              {SHOP_CATEGORIES.filter(c => c.id !== "ALL").map((category, idx) => {
+                const IconComponent = categoryIcons[category.id] || ShoppingBag;
+                const isSelected = selectedCategory === category.id;
+                const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60', 'border-cyan-500/60', 'border-rose-500/60', 'border-emerald-500/60'];
+                const borderColor = borderColors[idx % borderColors.length];
+
+                return (
+                  <button
+                    key={category.id}
+                    onClick={() => setSelectedCategory(category.id)}
+                    className={cn(
+                      "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px] min-w-[80px]",
+                      isSelected
+                        ? "bg-primary border-primary text-white shadow-lg"
+                        : cn("bg-card text-foreground hover:border-primary/50", borderColor)
+                    )}
+                  >
+                    <IconComponent className={cn(
+                      "h-5 w-5 mb-0.5",
+                      isSelected ? "text-white" : "text-primary"
+                    )} />
+                    <span className={cn(
+                      "text-xs font-medium text-center leading-tight",
+                      isSelected ? "text-white" : "text-foreground"
+                    )}>
+                      {category.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Special Offers Section - Same layout as business profile page */}
           {(sortedRealDeals.length > 0 || dealsError) && (
@@ -304,6 +393,40 @@ export default function ShoppingPage() {
               </div>
             )}
           </div>
+
+          {/* Active filters bar */}
+          {(selectedCategory !== "ALL" || budgetFilterActive) && (
+            <div className="mb-4 flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Filters:</span>
+              {selectedCategory !== "ALL" && (
+                <Badge variant="secondary" className="flex items-center gap-1 px-2 py-0.5">
+                  {SHOP_CATEGORIES.find(c => c.id === selectedCategory)?.label || selectedCategory}
+                  <button onClick={() => setSelectedCategory("ALL")} aria-label="Clear category filter">
+                    <X className="h-3 w-3 ml-1 cursor-pointer" />
+                  </button>
+                </Badge>
+              )}
+              {budgetFilterActive && (
+                <Badge variant="secondary" className="flex items-center gap-1 px-2 py-0.5 bg-green-50 text-green-700 border-green-200">
+                  Budget &lt; ${budgetLimit}
+                  <button onClick={() => setBudgetFilterActive(false)} aria-label="Clear budget filter">
+                    <X className="h-3 w-3 ml-1 cursor-pointer" />
+                  </button>
+                </Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs h-7 px-2"
+                onClick={() => {
+                  setSelectedCategory("ALL");
+                  setBudgetFilterActive(false);
+                }}
+              >
+                Clear all
+              </Button>
+            </div>
+          )}
 
           <div className="mb-12">
             {shopsError ? (
